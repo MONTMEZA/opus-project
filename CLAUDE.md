@@ -1203,7 +1203,7 @@ Le `.env` et le dossier `.git` voyagent avec le dossier : rien n'est perdu.
 ## Comment vérifier
 
 ```bash
-# 0. les contrôles du projet, sans base (58 depuis le 26/11/2026 au soir)
+# 0. les contrôles du projet, sans base (59 depuis le 27/11/2026 : verifier-apercu)
 npm run verifier                     # lire le CODE de sortie
 
 # 1. le SQL : schema.sql rejoué DEUX fois sur une grappe PostgreSQL 16
@@ -1216,6 +1216,7 @@ npm run essais-sql -- --comme-github # après le commit, avant l'envoi
 # 3. l'application, dans un navigateur
 npx expo export --platform android   # le bundle doit passer
 npx expo start --web                 # puis Playwright + /opt/pw-browsers
+npm run mesure-apercu                # l'aperçu A4 au navigateur (hors npm run verifier)
 ```
 
 **Depuis le 26/11/2026 (étape 2c-E), l'étape 1 ne se fait plus à la main.**
@@ -1343,6 +1344,13 @@ Et un écran qui arrive doit être posé **juste à côté**, comme la page suiv
 d'un carrousel, avec son contenu calé contre le bord par lequel il entre.
 Centré, ce contenu reste caché par la vidéo pendant tout le geste : on ne voit
 qu'une bande noire, et le glissement paraît vide.
+
+> **Sur l'iPhone, jusqu'au 27/11/2026, cette page voisine ne mesurait que
+> 12 points de haut** (simulé, jamais vu) : elle était posée avec
+> `StyleSheet.absoluteFillObject`, que React Native 0.86 n'a pas. Pendant le
+> glissement, la page qui arrivait était presque noire, son texte tassé en
+> haut. Corrigé par `55bdbcc`, pas encore revu sur l'iPhone : voir
+> « `StyleSheet.absoluteFillObject` n'existe pas sur l'iPhone ».
 
 #### Un geste sans inverse s'apprend mal — 02/10/2026
 
@@ -1554,6 +1562,15 @@ code. Ne pas chercher à les corriger.
 Ce qu'on peut y vérifier malgré tout : qu'un lecteur est bien monté, quelle
 source il porte, et combien il y en a. C'est déjà beaucoup. La fluidité
 réelle, elle, ne se juge que sur le téléphone.
+
+**Et il connaît des membres d'API que l'iPhone n'a pas** (constaté le
+27/11/2026). `react-native-web` définit `StyleSheet.absoluteFillObject` ;
+React Native 0.86 non. Une vue posée avec lui était plein écran au
+navigateur et rangée dans le flux sur le téléphone : dix-sept vues (la carte
+de l'aperçu, son attente, et quinze autres), plus un style que plus rien
+n'utilisait. La première date du 13/09, et aucune mesure n'a rougi. Ce qui
+doit exister sur le téléphone se lit dans le code de React Native : voir « `StyleSheet.absoluteFillObject`
+n'existe pas sur l'iPhone ».
 
 ## Principes tenus depuis le début
 
@@ -1832,6 +1849,19 @@ Trois choses à ne pas redécouvrir :
    change rien quand le geste est porté par un PARENT. Corrigé (la barre
    est une sœur posée par-dessus, comme dans `VideoSlide`), voir « Les
    défauts relevés au tournage ».
+
+> **Sur l'iPhone, la barre n'était PAS sur la photo jusqu'au 27/11/2026**
+> (simulé ; et peut-être VU dès le 02/10, sans être reconnu — non établi :
+> le message de `741271a`, commité à 17 h 53 UTC, 74 minutes après
+> `4ec7c5e` (16 h 39 UTC), qui posait cette scène, cite le propriétaire,
+> « les photos ne prennent plus tout le post, une bande blanche est en
+> dessous » ; `741271a` a changé le cadre de la photo et posé la barre
+> dessus, sans expliquer la bande) : la scène du cœur (`DoubleAppui`) étalait
+> `StyleSheet.absoluteFillObject` et tombait dans le flux, sous la photo —
+> chaque carte photo ou vidéo 92 points plus haute, la barre au bas d'une
+> bande vide, le cœur qui s'envolait sous la photo. « Au même pixel » est une
+> mesure du navigateur. Corrigé par `55bdbcc`, pas encore revu sur l'iPhone :
+> voir « `StyleSheet.absoluteFillObject` n'existe pas sur l'iPhone ».
 
 #### Une poignée qui ne s'attrape pas est pire que pas de poignée
 
@@ -2571,6 +2601,14 @@ La brique garantit quatre choses, et aucune n'est cosmétique :
 Et `pointerEvents="box-none"` sur l'ancrage : il occupe tout l'écran pour
 pousser la feuille vers le bas, mais il ne doit RIEN intercepter — sinon il
 avale les touches destinées au voile, et la sortie de secours disparaît.
+
+> **CETTE SORTIE DE SECOURS N'EXISTAIT PAS SUR L'IPHONE jusqu'au
+> 27/11/2026.** Le voile étalait `StyleSheet.absoluteFillObject`, que React
+> Native 0.86 n'a pas : il y mesurait 0 point (simulé), sans assombrissement,
+> et toucher au-dessus d'une feuille ne faisait rien — seule la croix
+> fermait. « Le voile les ferme », plus bas, n'avait été vérifié qu'au
+> navigateur. Corrigé par `55bdbcc`, pas encore revu sur l'iPhone : voir
+> « `StyleSheet.absoluteFillObject` n'existe pas sur l'iPhone ».
 
 #### `defile={false}` : une liste virtualisée ne va pas dans un ScrollView
 
@@ -8420,6 +8458,16 @@ lit en liste, chaque ligne s'éditant dans une **carte qui prend l'écran**
 une urgence acceptée (jamais un rappel), et depuis la fiche d'un client, qui
 montre « Ses devis ». `legal.js` passe à `VERSION = '2026-10-22'`.
 
+> **Sur l'iPhone, ces cartes ne prenaient PAS l'écran jusqu'au 27/11/2026**
+> (simulé) : la carte d'une ligne, puis celles de « Conditions » (2a), « Pour
+> le remettre » (2b-1), « Le chantier » (2b-2), « Déchets » (2b-5) et
+> « Énergie » (2b-6), posées avec `StyleSheet.absoluteFillObject`, se
+> rangeaient SOUS le pied « Total TTC », qui restait au-dessus d'elles, et le
+> bas de certaines passait sous la barre du bas. Chaque « carte plein écran »
+> de ce document ne valait qu'au navigateur jusque-là. Corrigé par
+> `55bdbcc`, pas encore revu sur l'iPhone : voir
+> « `StyleSheet.absoluteFillObject` n'existe pas sur l'iPhone ».
+
 #### Les réponses du propriétaire, le 21/10
 
 | question | réponse |
@@ -13741,6 +13789,19 @@ vient APRÈS elles dans le rendu, donc PAR-DESSUS — c'est ce que vérifie
 `verifier-demarrage`. Un message de commit ne se récrit pas ; c'est ici
 qu'on le dit.)
 
+> **Sur l'iPhone, la plaque n'était PAS plein écran jusqu'au 27/11/2026**
+> (simulé, jamais vu) : elle étalait `StyleSheet.absoluteFillObject`, que
+> React Native 0.86 n'a pas. C'était une BANDE orange de 288 points sous le
+> mot-symbole, et au retrait de l'écran du téléphone le logo sautait (de
+> 39 points, ou de 217 si les polices n'étaient pas encore là). « Pas
+> d'écran blanc », que le propriétaire a constaté, restait vrai. Et
+> `verifier-demarrage` EXIGEAIT `absoluteFillObject` dans la plaque : il
+> tenait le défaut. Corrigé par `55bdbcc` (la plaque et la place du logo en
+> `absoluteFill`, et le contrôle qui refuse l'autre forme) ; pas encore revu
+> sur l'iPhone, et ce passage se juge mieux dans une preview. Le relevé
+> « au navigateur » du tableau plus bas reste juste : au navigateur, les deux
+> formes posent la même chose.
+
 #### Deux applications sur l'iPhone, et ce qui les distingue
 
 | | Opus Dev | Opus |
@@ -13783,6 +13844,15 @@ font planter au démarrage. Deux autres se taisent (`expo-splash-screen`,
 > autres sont vides : 2c-1 ouvrira celles d'`expo-print` et de
 > `react-native-webview`, 2c-4 celle de `react-native-share`, le lot de la
 > connexion les trois dernières.
+
+> **Depuis le 27/11 (2c-1), quatre enveloppes sont ouvertes** :
+> `expo-splash-screen` ; `expo-print` et `@cantoo/pdf-lib` pour
+> `src/lib/devis-pdf.js` ; `react-native-webview` pour
+> `src/components/AfficheurPdf.js`. `@cantoo/pdf-lib` est entré dans la liste
+> avec 2c-1 alors qu'il n'est pas natif : son seul `require` doit rester
+> celui, écrit dans un `try`, de `devis-pdf.js` (« L'aperçu du devis en pages
+> A4 — étape 2c-1 »). Restent vides `react-native-share` (2c-4) et les trois
+> de la connexion.
 
 Elle lit `src/`, `App.js` et `index.js` par l'arbre syntaxique, sous toutes
 les formes (`import`, `export … from`, `require`, `import()`, un
@@ -13956,7 +14026,9 @@ Paris) :
   le lanceur, et les capacités Associated Domains et Sign In with Apple sur
   `com.opusproject.app` n'ont été vus nulle part ;
 - **aucun des modules nouveaux n'a TOURNÉ**, `expo-splash-screen` mis à
-  part : ils sont compilés (la construction a réussi), jamais appelés ;
+  part : ils sont compilés (la construction a réussi), jamais appelés
+  (vrai le 26/11 ; depuis le 27/11, `expo-print` et `react-native-webview`
+  ont tourné sur l'iPhone, avec l'aperçu de 2c-1) ;
   `react-native-share` n'est pas validé par Expo pour le SDK 57 ;
 - la langue de la fenêtre du réseau local (ci-dessus) ; la demande
   d'autorisation du MICRO ; celle d'« Enregistrer dans Photos » ; une pièce
@@ -13974,6 +14046,496 @@ La suite : `docs/A-FAIRE.md`, « Après l'étape 2c-0 — ce qui reste » ;
 `docs/PLAN-DEVIS.md` 10.27. L'étape suivante est **2c-1, le PDF des
 devis** — l'aperçu au format final, qui ouvrira les enveloppes
 d'`expo-print` et de `react-native-webview`.
+
+### L'aperçu du devis en pages A4 — étape 2c-1 (26-27/11/2026)
+
+Ce qui DÉCIDE vit dans des fichiers que `node` fait tourner :
+`src/lib/instantane-devis.js`, `src/lib/document-devis.js`,
+`src/lib/devis-html.js`, `src/lib/format-a4.js`, `src/lib/tampon-apercu.js`,
+`src/lib/fabrication-apercu.js`, `src/lib/etapes-apercu.js`,
+`src/lib/composition-apercu.js`, `src/lib/reglages-afficheur.js`. Ce qui
+BRANCHE le téléphone : `src/lib/devis-pdf.js` et
+`src/components/AfficheurPdf.js` (les deux enveloppes, et leurs jumeaux
+`.web.js`). L'écran : `src/components/CarteApercu.js` (le cadre) et
+`src/components/ApercuDevis.js` (le corps). Les données :
+`src/data/polices-devis.js` et `src/data/pdf-temoin.js` (engendrés),
+`src/data/apercu-exemples.js`, `supabase/champs-instantane.json`. Les
+contrôles : `npm run verifier-apercu` (le 59e), `scripts/lire-exports.mjs`
+(lancé par le job `verifier` de GitHub), `npm run mesure-apercu` (au
+navigateur, hors `npm run verifier`). Commits `cda62aa` (l'aperçu, poussé le
+27/11 vers 7 h 50, heure de Paris), `9fcc74e` (la carte de l'aperçu sur
+l'iPhone, vers 20 h 30) et `55bdbcc` (les seize autres
+`absoluteFillObject`, vers 21 h 45 : la section suivante). Le cahier, archivé
+tel qu'il a servi, avec en tête ce qui a changé depuis :
+`docs/CAHIER-LOT-2C-1.md`. Une seule relecture (« Accélérer »). **Rien n'est
+numéroté, remis ni envoyé** (2c-3 et 2c-4) ; **aucune migration**, rien ne
+change dans Supabase ; **aucune reconstruction** : `expo-print` et
+`react-native-webview` sont dans Opus Dev depuis le 26/11.
+
+> **Un paquet nouveau entre dans le projet : après le `git pull`, Ctrl+C,
+> `npm ci`, puis `npx expo start -c`.** `@cantoo/pdf-lib` 2.11.1 exactement
+> (du JavaScript, aucun code natif ; publié le 15/09/2026, licence MIT), et
+> les quatre paquets qu'il amène (`culori`, `fflate`, `html-entities`,
+> `node-html-better-parser`). Sans `npm ci`, Opus Dev s'ouvre quand même
+> (déduit du paquet que sert Metro, pas essayé sur l'iPhone) et l'aperçu dit
+> la commande à lancer : voir « Ce qu'il ne faut pas redécouvrir ».
+
+#### Ce qui est construit
+
+- **Une rangée « Aperçu du devis (page A4) »**, en bas de la saisie d'un
+  devis, après « Conditions » et « Pour le remettre », avant « Supprimer ce
+  brouillon », sur au moins 44 points. Un brouillon pas encore en base dit à
+  sa place, sur la même hauteur, « L’aperçu sera possible dès que ce devis
+  aura une ligne ou un objet. », ou, s'il a un objet ou une ligne qui partent,
+  « L’aperçu sera possible dès que ce devis sera enregistré. ». Sur Android :
+  « L’aperçu en pages A4 se fait sur iPhone. », sans rien appeler.
+- **Une carte « Aperçu du devis »**, au cadre des autres cartes du devis
+  (`accessibilityViewIsModal`, « ‹ Devis » de 44 × 44). Elle montre un
+  résumé (« 3 pages · « APERÇU » sur chaque page »), une rangée « Ce que
+  montre cet aperçu » qui déplie, À LA PLACE du document, ce qu'il manque et
+  ce qui n'y est pas encore, puis **le PDF lui-même**, dans une `WebView` aux
+  portes fermées (`reglages-afficheur.js` : aucune adresse hors du fichier,
+  aucune étiquette qui cacherait le PDF à VoiceOver). **Aucun bouton pour
+  l'envoyer, le partager ou l'imprimer.** Le fichier est EFFACÉ quand on
+  ferme (le brut d'`expo-print` dès qu'il est lu) ; après une fermeture
+  forcée d'Opus, le prochain aperçu purge le dossier.
+- **La page, telle qu'elle s'imprimera** : la bande de chantier ; à gauche
+  l'identité de l'entreprise, à droite « DEVIS », « N° DEV-2026-···· »,
+  « Date : le jour où ce devis sera remis », la validité et le prix du devis
+  lui-même ; le client ; le chantier ; « Détail des travaux », par zone et
+  par pièce, avec leurs sous-totaux ; les options, « non comprises dans le
+  total » ; les totaux LUS de la base, jamais recalculés, avec UN tableau de
+  TVA par taux ; les conditions ; les assurances, le médiateur, les
+  garanties ; la source de l'identité, en petit. Au régime réel, chaque
+  montant dit HT ou TTC et une option dit aussi son TTC ; l'acompte et le
+  reste à payer disent « sans les options ».
+- **La marque sur CHAQUE page**, posée APRÈS la mise en page par
+  `@cantoo/pdf-lib` (« le tampon ») : en tête, dans un filet, « APERÇU — ce
+  document n’est pas remis · Document d’essai — sans valeur » (Helvetica
+  gras 9,5 pt) ; en diagonale, « APERÇU » (72 pt, le gris `#6A665C` à 30 %,
+  35°) ; en pied, « Devis DEV-2026-···· — Page 2 sur 4 » (8,5 pt). Le tampon
+  écrit dans la MARGE, jamais sur le contenu : les marges (20 mm en haut et
+  en bas, 15 mm sur les côtés) et ses places ne s'écrivent qu'une fois, dans
+  `format-a4.js`.
+- **Ce qui manque s'écrit DANS la page, entre crochets, de trois façons** :
+  « [à compléter : …] » (à l'artisan de le remplir) ; « [pour un
+  particulier : …] » (une mention due à un particulier, quand la réponse « à
+  quel titre » ne l'écarte pas) ; et « [prochaine version d’Opus : …] », la
+  PLACE de ce que 2c-2 écrira. **Neuf places** : ce que la loi dit de la
+  retenue de garantie ; quand la somme demandée d'avance se paie ; la mention
+  de TVA à taux réduit que le client signera sur le devis ; ce que la
+  réparation urgente change pour lui ; ce que deviendront les déchets du
+  chantier ; les travaux d'économies d'énergie et le label RGE ;
+  l'attestation décennale jointe au devis ; et, à la fin, la rétractation et
+  son formulaire, la demande de commencer avant la fin du délai, les pièces
+  remplacées et les signatures (les signatures seules pour un client
+  professionnel). L'écran compte à part ce que la page montre et ce qu'elle
+  ne montre pas encore (`PLACES_DES_MOTIFS`, `devis.js`, écrite une fois).
+- **Trois polices embarquées, en sous-ensembles** : Inter 400 et 700 (avec
+  le latin étendu) et Oswald 600, réservée à des libellés FIXES (« DEVIS »,
+  « Client »…) — jamais à un texte tapé, qu'elle ne sait pas toujours
+  dessiner. `src/data/polices-devis.js` (69 138 octets) est ENGENDRÉ par
+  `npm run generer-polices-devis`, qui demande `pyftsubset` (la CI ne vérifie
+  que l'empreinte et la couverture) ; il n'est jamais importé en haut d'un
+  fichier : un `import` du haut le chargerait au démarrage.
+- **La chaîne** : l'INSTANTANÉ (`instantane-devis.js` — des FAITS, aux noms
+  des colonnes de la base, lus en une fois au moment du geste : le devis, ses
+  lignes, « Mon entreprise », la fiche du client, et la liste « Pour le
+  remettre », dont l'échec ne bloque rien) ; la COMPOSITION
+  (`document-devis.js` — des PHRASES, par les fonctions qui existaient
+  déjà) ; le GABARIT (`devis-html.js`, qui n'importe RIEN, n'écrit que des
+  éléments et des propriétés CSS d'une liste fermée, et échappe chaque
+  texte) ; l'impression par `expo-print` ; le TAMPON (`tampon-apercu.js`, qui
+  reçoit `pdf-lib` en paramètre) ; la FABRICATION (`fabrication-apercu.js` :
+  une mise en page à la fois, un délai doux de 60 s, un délai dur de 90 s,
+  une phrase par étape d'échec) ; et la SÉANCE (`etapes-apercu.js` : la
+  suite des étapes vue par l'écran, et l'arrêt quand on ferme). Les deux
+  enveloppes ne font que brancher le téléphone, et chacune ne se charge
+  qu'au moment de s'en servir.
+- **La liste FERMÉE de l'instantané est un FICHIER**,
+  `supabase/champs-instantane.json` : 110 champs, chacun avec sa source, s'il
+  s'imprime, et ce que 2c-3 en fera (figé en place, copié, posé par la base).
+  C'est lui que l'essai SQL de 2c-3a relira, le jour où la base calculera
+  l'instantané. Le téléphone, l'e-mail et les notes du client n'y entrent
+  jamais, ni le texte d'une demande.
+- **Les jours se résolvent à l'heure de Paris, sans horloge cachée**
+  (`jourAParis`, `formats.js`, sans `Intl`) : la même entrée donne la même
+  page dans tout fuseau, et `verifier-apercu` le prouve dans trois fuseaux et
+  sous deux horloges fausses.
+- **Trois exemples inventés, dans Opus Dev seulement** (`__DEV__` et
+  `STATUT` à `'essai'`, cachés sur Android) : dans « Mes devis », sous « Ma
+  base de postes », « Exemple : 1 ligne », « Exemple : 5 postes (9 lignes) »
+  et « Exemple : 60 lignes ». Ils ne lisent ni n'écrivent rien en base, et
+  chaque page porte « Exemple — données inventées ». Ils s'ouvrent dans un
+  écran à eux (`apercuExemple`, d'`OpusApp`), PAS dans la carte de la saisie.
+- **« Détails de la fabrication »**, Opus Dev seulement : une rangée qui les
+  montre À LA PLACE du document — la version d'iOS, le temps de chaque étape,
+  les pages, les polices lues, et quatre EMPREINTES de huit caractères que
+  `node` calcule aussi (E1 `5347026e`, E5 `b3f32e2a`, E60 `d8af9c98`, tampon
+  `40c9f903`, relevées par `verifier-apercu` après les corrections) : égales
+  sur l'iPhone, elles diraient que Hermes compose et tamponne comme `node`.
+  Ni nom ni adresse. Le cahier les retire dans le commit qui clôt l'essai,
+  sauf décision écrite (`docs/A-FAIRE.md`).
+- **Ce qui change ailleurs** : `enteteImprimeDetaille` (`emetteur.js`) porte
+  la logique de l'en-tête, ligne par ligne, avec la clé de ce qui manque ;
+  `enteteImprime` la lit et rend EXACTEMENT ce qu'il rendait (prouvé, plus
+  bas) ; `totauxDuDevisLu` est la seule écriture des totaux lus (la saisie
+  l'appelle) ; `rowToLigne` et `rowToClient` ont déménagé, identiques au
+  caractère près, dans `devis.js` (`ligneDepuisBase`) et `clients.js`
+  (`clientDepuisBase`), pour que `node` puisse les faire tourner ; la phrase
+  d'`ApercuEntete` renvoie à « Aperçu du devis ».
+- **Trois enveloppes s'ouvrent dans `verifier-imports`** : `expo-print` et
+  `@cantoo/pdf-lib` pour `src/lib/devis-pdf.js`, `react-native-webview` pour
+  `src/components/AfficheurPdf.js`. Et une propriété de plus : rien de tout
+  cela, ni les polices, ni les exemples, ni le témoin, n'entre dans ce que
+  charge le démarrage depuis `App.js`. `react-native-share` reste sans
+  enveloppe (2c-4).
+- **Les contrôles** : `verifier-apercu` FAIT TOURNER la chaîne entière avec
+  le vrai `pdf-lib` (sections A à I : l'instantané, la composition, le
+  gabarit, les polices, le tampon, la fabrication, l'afficheur, la séance,
+  la liste des fichiers), sur trois PDF de données (deux faits par
+  Chromium, et une variante du premier dont chaque page est un XObject,
+  comme sous iOS ;
+  `scripts/donnees/apercu-*.pdf`, données inventées) et sur les 237 cas de
+  `cas-remise.json` — la liste rendue par la VRAIE fonction SQL —, et
+  compare chaque cas à son empreinte figée
+  (`scripts/donnees/apercu-empreintes.json`, par `--figer`, refusé en CI).
+  Dans le job `verifier` de GitHub, deux exports de plus (le navigateur, le
+  paquet iOS de développement) et `lire-exports`, qui lit les quatre
+  paquets : le tampon et `pdf-lib` DANS le paquet iOS, ni `expo-print`, ni
+  la `WebView`, ni `pdf-lib` au navigateur, zéro `asyncRequire`.
+- **Le paquet iOS grossit de 1 385 671 octets** (8 013 403 contre
+  6 627 732, mesuré à la fin de la correction) : `pdf-lib`, les polices, et
+  le témoin et les exemples de développement, que Metro range AUSSI dans le
+  paquet publié. Le cahier s'arrêtait au-delà de 1,5 Mo : c'est 92 % du seuil.
+
+#### Les décisions du propriétaire
+
+| date | sa réponse | ce qu'elle a construit |
+|---|---|---|
+| 25/11 | P2 « Vraie page A4 dans Opus (Recommandé) », P6 « Oui, que des essais (Recommandé) » (`docs/PLAN-DEVIS.md` 10.25) | l'aperçu entier ; « Document d’essai — sans valeur » sur chaque page tant que `STATUT` vaut `'essai'` |
+| 26/11 au soir | le mot « artisan » : **« Jamais pour l'instant (Recommandé) »** | Opus n'écrit jamais ce mot de lui-même. Ce qui vient de l'entreprise (sa forme juridique telle que l'INSEE la nomme, « SARL coopérative artisanale » pour le code 5453 ; son nom) et ce que l'artisan tape s'impriment tels quels : c'est la recommandation A de la question Q1 du cahier, construite par défaut — cette nuance n'a pas eu de réponse à part |
+| 26/11 au soir | le logo : **« Plus tard (Recommandé) »** | aucun logo, aucune migration ; il viendra avec les trois mises en page (ligne du 29/11) |
+| 26/11 au soir | le numéro : **« DEV-2026-0001 (Recommandé) »** | DEV, l'année en entier, un rang qui repart à 1 chaque 1er janvier ; l'aperçu montre sa PLACE, « DEV-2026-···· », à la largeur d'un vrai numéro |
+| 27/11 au soir | les seize autres `absoluteFillObject` : **« Tout corriger (Recommandé) »** | `55bdbcc`, la section suivante |
+| 29/11 | il demande « ok est la proposition de 3 design diferent pour les devis avec le logo de l'entreprise » (prévue depuis sa demande du 17/10) ; à la proposition de les placer juste après 2c-2, avant 2c-3 : **« ok juste après 2c-2 on peut commencer les etapes une par une a la suite comme indiquer »** | une étape « modèles et logo » (Classique, Épuré, Compact, prévus depuis le 17/10 : `docs/DEVIS-DU-PROPRIETAIRE.md` §3) entre 2c-2 et 2c-3a, parce que le numéro de 2c-3 fige le modèle. L'ordre : **2c-2 → modèles et logo → 2c-3a → 2c-3b → 2c-4 → 2c-5** |
+
+#### Ce qu'il ne faut pas redécouvrir
+
+> **Un `require` écrit DANS un bloc `try` devient une dépendance FACULTATIVE
+> de Metro.** Écrit dans une simple fonction, un paquet absent du PC (un
+> `npm ci` oublié) faisait refuser le paquet ENTIER (mesuré par la critique
+> du cahier : l'export iOS rend le code 1, « Unable to resolve module
+> @cantoo/pdf-lib ») : Opus Dev ne se serait plus ouvert, écran rouge en
+> anglais (déduit). Écrit
+> comme première instruction d'un `try`, Metro le traite en dépendance
+> facultative (`allowOptionalDependencies`, lu dans
+> `@expo/metro-config`) : mesuré, l'export iOS passe sans le paquet (code 0)
+> et le paquet de développement servi par Metro le range vide (`[null]`).
+> C'est alors l'aperçu seul qui refuse : « [module] Le module des PDF manque
+> à ce paquet d’Opus : sur l’ordinateur, arrêtez le serveur (Ctrl+C), lancez
+> « npm ci », puis « npx expo start -c ». », avec « Revenir au devis » — un
+> « Réessayer » rejouerait le même échec. Deux contrôles le tiennent :
+> `verifier-apercu` (F.2) exige cette forme — UN seul `require`, instruction
+> directe du bloc d'un `try`, dans une fonction : il doit rester celui-là ;
+> et `verifier-imports` range `@cantoo/pdf-lib` dans les enveloppes, pour
+> `devis-pdf.js` seul, alors qu'il n'est pas natif : il est lourd et ne sert
+> qu'à l'aperçu.
+
+> **Une carte ne ferme pas la saisie qui la porte : `attendreLaFile`, jamais
+> `enregistrerTout`.** `enregistrerTout()` est la garde de SORTIE
+> d'`OpusApp` : elle commence par fermer la carte ouverte. Appelée par
+> l'aperçu, elle l'aurait refermé au premier appui. Trouvé par la critique
+> du cahier, avant la construction ; la saisie expose une seconde fonction,
+> qui attend la file sans rien fermer, et la mesure au navigateur vérifie
+> que la carte est toujours ouverte après l'enregistrement.
+
+> **Une phrase qui promet « tout ce qui viendra est marqué » se relit contre
+> ce qui viendra** — le premier défaut GRAVE de la relecture. L'écran le
+> disait à chaque aperçu : « Ce n’est pas encore le document complet : ce
+> qui viendra est marqué dans la page « [prochaine version d’Opus : …] ». »
+> Or les déchets, le label RGE et l'attestation décennale, prévus en 2c-2,
+> n'avaient aucune place : sur un devis où « Pour le remettre » ne comptait
+> plus rien, l'artisan voyait un document qui avait l'air entier sans eux.
+> L'instantané ne gardait même pas les faits qui en décident. Corrigé : six
+> places devenues neuf, et trois faits de plus dans l'instantané
+> (`dechets_concerne`, `energie_travaux`, `engage_decennale`, qui ne
+> s'impriment pas). C'est la famille du « X est prévenu » du 01/10.
+
+> **Un refus nomme le champ et la carte où il vit, comme la garde de
+> sortie** — le second défaut GRAVE. Une validité de 999 jours refusée dans
+> « Conditions » faisait dire à l'aperçu « l’en-tête du devis n’est pas
+> encore en base » d'un devis qui y ÉTAIT (la rangée n'existe que pour un
+> devis en base), puis « Ce que vous avez écrit dans l’en-tête n’est pas
+> enregistré ». La garde de sortie, elle, nommait déjà le champ. Mesuré au
+> navigateur, après : « … ce que vous avez écrit dans « Validité de l’offre »
+> n’est pas enregistré. Corrigez-le dans « Conditions ». », et la première
+> ligne incomplète est nommée. **Deux écrans qui disent le même échec le
+> disent avec la même fonction.**
+
+> **Une phrase d'attente et un délai sont UNE règle.** À 5 s, l'écran dit
+> « Sur un long devis, cela peut prendre jusqu’à une minute. » ; la
+> fabrication abandonnait à 30 s, et un rendu arrivé ensuite était effacé —
+> « Réessayer » refaisait le même échec. Le délai doux vaut 60 s (mesuré sur
+> une horloge virtuelle : un rendu de 40 s est gardé, un rendu de 70 s est
+> refusé à 60 s). Reste ouvert : un rendu arrivé entre 60 et 90 s (le délai
+> dur) est encore effacé.
+
+> **Un PDF de Chromium prouve la chaîne, pas le document.** L'impression
+> d'iOS compte 1 px du CSS pour 0,8 pt, Chromium pour 0,75 (lu dans six
+> branches de WebKit, D30) : un 9 pt du CSS sort en 9,6 pt sur l'iPhone, et
+> les PDF indicatifs se font à l'échelle 1,0667. Et ce que le HTML ne sait
+> pas répéter sur chaque page (`position: fixed` n'est imprimé qu'une fois ;
+> aucune boîte de marge) se pose APRÈS, par `pdf-lib` : « Page n sur N » et
+> la marque, vus sur l'iPhone le 27/11 (plus bas). Seule la mise en page du
+> téléphone fait foi.
+
+> **Figer une fonction AVANT de la récrire.** `enteteImprime` imprime l'en-tête
+> de chaque devis : ses 24 sorties sur les cas de `verifier-emetteur` ont été
+> figées avant la refonte. Mesuré : sur douze modifications volontaires
+> d'`emetteur.js`, six laissaient ces 24 sorties identiques — d'où 554
+> entrées de plus, écrites en toutes lettres, qui les refusent toutes. Les
+> 24 et les 554 sont rejouées identiques, au caractère près, en UTC et à
+> Paris (les 24 aussi aux Antilles et à Kiritimati), et `verifier-emetteur`
+> rejoue désormais les 554 à chaque passage (`scripts/donnees/entete-figee.json`,
+> dans un sous-processus réglé sur UTC) : le banc des sabotages avait montré
+> qu'une virgule changée dans l'en-tête (S57b) passait sans ce rejeu.
+
+> **Une vérification de PRÉSENCE ne prouve rien quand le mot existe
+> ailleurs.** `lire-exports` prouvait que `pdf-lib` est dans le paquet iOS
+> par le mot `PDFDocument` — qu'Opus écrit lui-même dans `tampon-apercu.js` et
+> `fabrication-apercu.js` : Hermes l'aurait rangé sans `pdf-lib`. Il cherche
+> désormais `PDFHexString` et `PDFRawStream`, avec la contre-épreuve
+> qu'aucun fichier de `src/` ne les écrit (éprouvée : un `PDFHexString`
+> ajouté dans `src/` le fait rougir).
+
+> **Une empreinte qui n'est jamais partie se REFAIT, elle ne se monte pas en
+> version.** La composition a changé après la relecture ; les empreintes de
+> la version 1 n'avaient jamais été commitées ni envoyées : elles ont été
+> refaites (263 cas changés, 13 refus inchangés, 8 cas nouveaux, les trois
+> tampons et le témoin identiques, relu). Une fois envoyée, une empreinte ne
+> change plus sous la même version : `verifier-apercu` le refuse, même avec
+> `--figer`.
+
+> **Le numéro en attente prend la largeur d'un vrai numéro.** « DEV-2026- »,
+> puis un « 0000 » invisible qui tient la place, et « ···· » posé dessus :
+> le jour où 2c-3 numérotera, la page ne bougera pas. Le contrôle le juge
+> sur le document, sur la structure HTML et, dans le PDF, par la POSITION
+> des mots — jamais par « pas de chiffres après DEV », que le gabarit lui-même
+> contredit.
+
+> **Un tableau de valeurs simples est une FEUILLE de l'instantané**
+> (`energie_travaux`, une liste de clés) : l'essai SQL de 2c-3a, qui
+> comparera l'instantané de la base à celui-ci, doit le savoir.
+
+#### Vérifié, et comment
+
+| | relevé |
+|---|---|
+| `npm run verifier` | 59 sur 59 sur l'arbre de `cda62aa` (85,2 s), de `9fcc74e` (122,8 s) et de `55bdbcc` (87,8 s) |
+| `verifier-apercu` | code 0 : 283 vérifications vertes et la ligne de bilan (le message de `cda62aa` dit « 284 vérifications » : il compte le bilan) |
+| le linter | 32, le cliquet, aux trois commits |
+| `npm run essais-sql` | 38 sur 38 : `schema.sql` n'a pas bougé |
+| les quatre exports (iOS, Android, navigateur, iOS de développement) | un « Exported » et zéro « Import stack » chacun, relus par `lire-exports` : les six textes du tampon et de la rangée DANS le `.hbc` d'iOS, en UTF-16, et la contre-épreuve « APERÇU — ce document est remis » absente ; `pdf-lib` dedans ; ni `expo-print`, ni la `WebView`, ni `pdf-lib` au navigateur ; zéro `asyncRequire` dans le paquet de développement |
+| `mesure-apercu`, au navigateur | 200 justes, 0 en échec, sur l'arbre de `9fcc74e` |
+| `mesure-devis`, passage complet | 1 237 justes, 0 en échec, sur l'arbre de `cda62aa` ; pas rejoué après `9fcc74e` ni `55bdbcc`, qui change les six cartes qu'il mesure (l'audit de `55bdbcc` a relevé leurs boîtes au navigateur, identiques avant et après) |
+| `enteteImprime` rejoué | 24 sur 24 et 554 sur 554, identiques au caractère près |
+| le banc des sabotages | les 62 du cahier, en 118 variantes : au premier passage, 114 refusés par la vérification visée, 2 par une autre, **2 verts** (S21b, des sous-totaux refaits au téléphone ; S57b, la virgule de l'en-tête) ; les deux trous fermés, puis 3 sabotages de ces ajouts ; au second passage, 117 refusés par la vérification visée et S52b par une autre (G.3, la bonne), 0 vert. Sur les corrections : 30 posés, 30 refusés (S22, un détail sans échappement, n'a été refusé qu'après un second contrôle de C.2), et la contre-épreuve de `lire-exports` |
+| la relecture unique | quatre angles (contenu, technique, écran, contrôles) : 38 constats ; les deux graves, chacun contredit puis confirmé (le second, jugé « moyen » par son contradicteur, corrigé quand même : il affichait faux), corrigés avec sept moyens et cinq mineurs ; le reste dans `docs/A-FAIRE.md` |
+| GitHub | « Vérifier » vert sur `cda62aa`, `9fcc74e` et `55bdbcc`, les deux jobs (`verifier` et `essais-sql` ; `55bdbcc` relevé le 29/11 par `gh run view`) |
+
+#### ESSAYÉ SUR L'IPHONE le 27/11/2026
+
+Par le propriétaire, dans Opus Dev, après `git pull`, `npm ci` et
+`npx expo start -c` (la consigne ; il ne l'a pas redit, mais sans `npm ci`
+les exemples auraient refusé : déduit). Ses réponses aux quatre questions du
+cahier (§9.3), mot pour mot : **« 1 oui 2 oui 3 non 4 non  rien ne ce passe »**, et, sur
+une question facultative : **« l'apercu en diagonal est tres bien »**.
+
+| question | sa réponse | ce qu'elle établit |
+|---|---|---|
+| 1. Les trois exemples s'ouvrent-ils ? | oui | la chaîne entière tourne sur son iPhone : `expo-print`, la `WebView`, et `pdf-lib` sous Hermes (déduit du code : sans l'un d'eux, l'aperçu refuse) |
+| 2. Page 2 de « Exemple : 60 lignes » : « APERÇU — ce document n’est pas remis » en haut, « Page 2 sur … » en bas ? | oui | la marque est en haut de la page 2 et « Page 2 sur … » en bas. Seul `pdf-lib` les écrit, par la même boucle pour chaque page (déduit du code) : **`pdf-lib` s'exécute sous Hermes**, le premier risque de l'étape |
+| 3. Une ligne coupée entre deux pages, ou les totaux seuls en haut d'une page ? | non | le découpage de WebKit tient sur 60 lignes |
+| 4. Un appui long sur le texte d'une page : un menu (« Copier », « Partager »…) ? | non, « rien ne ce passe » | les portes de l'afficheur sont fermées, sur sa version d'iOS |
+
+Puis il a ouvert l'aperçu d'un de ses vrais brouillons : **« sur mes
+brouillon je met apercu du devis un case souvre en bas de lecran
+ecris devis total ttc est apercu du devis au milieu mais je ne voit pas mon
+apercu de mon devis »**. Sa capture (20 h 17 à l'horloge de l'iPhone) : la
+carte réduite à sa barre, « ‹ Devis — Aperçu du devis », posée SOUS le pied
+« Total TTC … ». La cause, lue dans React Native : la section suivante. Les
+exemples, eux, ne passent pas par la carte : c'est pourquoi les quatre
+questions sont passées et le vrai brouillon non (déduit). Après `9fcc74e` : **« ok
+la sa fonctione corectement »** (27/11).
+
+Ce que ces réponses ne disent PAS : si son vrai brouillon est JUSTE (ses
+informations, son client, ses lignes, ses totaux) et ce qu'il veut garder de
+ses anciens devis — les questions 6 et 9 du cahier (§9.3), restées sans
+réponse comme la 7 (« Devis gratuit » ou « payant » en haut), la 8 (la
+bande, les marges) et la 10 (VoiceOver) ; le
+haut de page en 9,5 points ; les quatre empreintes des « Détails » et la
+version d'iOS, qui ne nous ont pas été rapportées. Et les seize corrections de `55bdbcc`
+ne sont pas encore essayées : « ok je n'est pas encore tester » (29/11).
+
+#### Ce qui n'a PAS été vérifié
+
+- **sur l'iPhone** : son vrai brouillon (juste ou non, ci-dessus), les
+  empreintes, VoiceOver sur la carte et sur le PDF, l'effacement réel des
+  fichiers et la purge, le temps de fabrication d'un long devis, un rendu
+  au-delà de 60 s, les refus (lecture coupée, devis disparu, ligne non
+  enregistrée) ; et `55bdbcc` tout entier ;
+- **au navigateur, l'aperçu n'a ni pages ni tampon** : il montre le HTML
+  dans un cadre `sandbox=""`, sous une bande « APERÇU », et le dit ; tout ce
+  qui touche au PDF ne s'y juge pas ;
+- Android : rien (la rangée y dit que l'aperçu se fait sur iPhone) ;
+- **les textes des places nouvelles et des marqueurs** n'ont été lus ni par
+  le propriétaire ni par un juriste (la liste du juriste : `docs/A-FAIRE.md`,
+  « Après l'étape 2c-1 ») ;
+- le critère « le document garde 60 % de la hauteur » (64 % à 320 × 568)
+  n'est mesuré qu'au navigateur ;
+- la licence OFL des polices n'a été relue par aucun juriste (les noms et le
+  texte de la licence sont gardés dans chaque police).
+
+La suite : `docs/A-FAIRE.md`, « Après l'étape 2c-1 — ce qui reste » ;
+`docs/PLAN-DEVIS.md` 10.28. L'étape suivante est **2c-2, les blocs de droit
+du document**, puis les trois modèles et le logo.
+
+### `StyleSheet.absoluteFillObject` n'existe pas sur l'iPhone — dix-sept vues « plein écran » qui ne l'étaient qu'au navigateur (27/11/2026)
+
+`scripts/verifier-echelles.mjs` (les membres de `StyleSheet`), et, par
+`55bdbcc`, quatorze fichiers de `src/` et trois contrôles. Commits `9fcc74e`
+(la carte de l'aperçu) et `55bdbcc` (les seize autres). (Le message de
+`55bdbcc` dit « Trouvé ce matin » : c'était le soir du 27/11, la capture est
+de 20 h 17. Un message de commit ne se récrit pas ; c'est ici qu'on le dit.)
+
+Constaté par le propriétaire le 27/11, sur son iPhone, capture à l'appui :
+la carte de l'aperçu réduite à sa barre, sous le pied du devis (la section
+précédente). **La cause, lue** :
+`node_modules/react-native/Libraries/StyleSheet/StyleSheetExports.js`
+(React Native 0.86.3) n'exporte que `absoluteFill` ; `react-native-web`
+(`dist/exports/StyleSheet/index.js`) définit `absoluteFill` ET
+`absoluteFillObject`. Étalé dans un style, `...StyleSheet.absoluteFillObject`
+vaut donc `undefined` sur l'iPhone et ne pose RIEN : la vue reste dans le
+flux, rangée après ses sœurs, à la hauteur de son contenu. Au navigateur, il
+pose tout.
+
+React Native est en 0.86.3 depuis le premier commit (`592ce8f`, 13/09/2026,
+relu par `git show`), et le premier `absoluteFillObject` est entré ce
+jour-là, dans `OpusApp.js` (`git log -S`). **Ce défaut existe sur l'iPhone
+depuis toujours.** Il était invisible au navigateur, où chaque mesure —
+Playwright, les captures, `mesure-devis` à 1 237 vérifications — voyait ces
+vues plein écran.
+
+> **Un membre d'API que `react-native-web` connaît et que React Native ne
+> connaît pas passe TOUTES les mesures au navigateur.** Aucune erreur, aucun
+> avertissement, aucun écran rouge : une propriété absente, étalée dans un
+> objet, ne lève rien. Ce qui doit exister sur le téléphone se LIT donc dans
+> le code de React Native, jamais dans le navigateur. **`verifier-echelles`
+> le tient pour `StyleSheet`, et pour lui seul**, sous la seule forme
+> `StyleSheet.<membre>` : ni `StyleSheet['…']`, ni une déstructuration
+> (`const { absoluteFillObject } = StyleSheet`), ni un alias d'import, ni une
+> autre API (`Platform`, `Dimensions`…) ne lui sont visibles ; pour tout
+> cela, la règle ne tient que par la lecture. Il relève chaque
+> `StyleSheet.<membre>` de `src/` et d'`App.js`,
+> et le cherche dans l'objet que `StyleSheetExports.js` exporte — une liste
+> LUE dans `node_modules`, pas écrite à la main. Un membre inconnu de
+> l'iPhone rougit : plafond **0** depuis `55bdbcc` (16 à `9fcc74e`, aucun
+> toléré dans les fichiers de l'aperçu). Le contrôle demande `npm ci`.
+> Éprouvé : l'ancien style remis dans la carte de l'aperçu, dans
+> « Conditions », ou dans la plaque de l'ouverture, est refusé.
+
+> **Copier le cadre d'un voisin copie aussi son défaut.** Le cahier de 2c-1
+> prescrivait pour la carte de l'aperçu « Le cadre, `CarteApercu.js`, est
+> celui des six cartes du devis […] : une vue plein écran
+> (`StyleSheet.absoluteFillObject`, `zIndex: 20`) » (§6.2) : il recopiait
+> ce qui marchait — au navigateur. Ces cartes laissaient déjà, sur l'iPhone,
+> le pied « Total TTC » au-dessus d'elles (simulé, ci-dessous) ; leur
+> contenu, long, remplissait presque la place, et le défaut s'y voyait peu.
+> L'aperçu, lui, n'a rien qui pousse : une `WebView` en `flex: 1` dans une
+> vue sans hauteur vaut 0 point. C'est la première vue où le défaut s'est VU.
+
+> **Un contrôle qui fige une forme fige aussi son défaut** (déjà écrit pour
+> 2b-6, DROIT6-1) : `verifier-demarrage` EXIGEAIT le mot
+> `absoluteFillObject` dans la plaque de l'ouverture, donc il refusait la
+> correction. Il exige désormais `...StyleSheet.absoluteFill` et refuse
+> l'autre ; `verifier-etats` lit la balise des textes légaux avec ses
+> attributs.
+
+#### Avant de toucher : l'audit des seize
+
+Le 27/11 au soir, le propriétaire a d'abord choisi « Tout corriger
+(Recommandé) » (vers 20 h 33, heure de Paris), à la question posée juste
+après son essai de `9fcc74e`. Puis, avant de toucher au code, six
+vérificateurs en lecture seule, et un critique adverse qui a confirmé les
+seize verdicts. **La géométrie de l'iPhone
+d'avant est SIMULÉE, pas vue** : Yoga, le moteur de mise en page de React
+Native, compilé depuis ses sources (`node_modules/react-native/ReactCommon/yoga`,
+0.86.3), avec les réglages de l'application, et ÉTALONNÉ sur le seul défaut
+constaté — le même modèle rend la bande que montrait la capture du
+propriétaire. Les vues ont été mesurées au navigateur avant et après le
+changement : identiques au point près (au navigateur, les deux formes posent
+la même chose). Les appuis, la vidéo, les gestes et l'ordre d'empilement ont
+été relus dans le code natif de React Native.
+
+| où | sur l'iPhone, jusqu'au 27/11 (simulé) | après `55bdbcc` (déduit, pas encore vu) |
+|---|---|---|
+| la carte de l'aperçu (`CarteApercu`, `AfficheurPdf`) | réduite à sa barre, sous le pied, le document à 0 point — **vu par le propriétaire** | plein écran — **vu par lui** après `9fcc74e` |
+| les six cartes du devis : une ligne ouverte (`CarteLigne`), « Conditions », « Le chantier », « Déchets », « Énergie », « Pour le remettre » | la liste du devis à 0 point, le pied « Total TTC » en HAUT, la carte dessous et son bas sous la barre du bas (environ 24 points de contenu hors d'atteinte pour « Conditions », 18 pour « Déchets » et « Énergie ») ; une carte de ZONE, courte, n'était qu'un bloc posé en bas, la liste encore visible et touchable au-dessus | chaque carte couvre l'écran de la saisie, le pied ne se voit plus au-dessus d'elle, tout son contenu s'atteint, et la liste garde sa place dessous |
+| le voile des feuilles du bas : `FeuilleBas` (quinze feuilles dans douze fichiers) et `ChoixPiece` (« Joindre… » d'une conversation) | 0 point de haut : aucun assombrissement, et toucher au-dessus d'une feuille ne faisait RIEN ; seule la croix fermait | le voile couvre l'écran, sous la feuille, et un appui au-dessus la ferme |
+| la plaque de l'ouverture et la place du logo (`Ouverture`) | une BANDE orange de 288 points sous le mot-symbole ; au retrait de l'écran du téléphone, le logo sautait de 39 points (217 si les polices n'étaient pas encore là) | la plaque plein écran, le logo au point de celui de l'écran du téléphone |
+| la page voisine du glissement du fil Vidéos (`VideoSlide`) | 12 points de haut : la page qui arrivait était presque noire, son texte tassé en haut, sous la barre d'état | la page dessinée : fond encre, avatar, nom, « Voir sa page » |
+| la pastille de lecture d'une vidéo à l'arrêt (`Media`) | collée au bord HAUT du cadre (dans la visionneuse, sous la barre d'état ; sur un conseil, à moitié sous « Conseil — touchez pour écouter ») | au centre du cadre |
+| la scène du cœur du double appui (`DoubleAppui`) | sous le média, dans le flux : chaque carte photo ou vidéo du fil 92 points plus haute, la barre d'actions au bas d'une bande vide au lieu d'être sur la photo, le cœur qui s'envolait sous la photo ; dans le fil Vidéos, le cœur partait du haut | la scène couvre le média : la barre sur la photo, le cœur au centre |
+| le chargement avant la connexion (`OpusApp`) | 12 points sous la barre d'accueil : le squelette ne se voyait pas | plein écran, le temps d'un instant |
+| les conditions d'utilisation et la politique de confidentialité ouvertes depuis l'inscription (`OpusApp`) | une bande de 128 points en bas, la barre de retour et le titre, **aucun texte** | plein écran, le texte se lit ; isolées pour VoiceOver (`accessibilityViewIsModal`) |
+| `OpusApp`, le style `loader` | plus rien ne l'utilisait | retiré |
+
+Et deux retouches du même commit : l'ancrage de `ChoixPiece` en
+`pointerEvents="box-none"`, comme `FeuilleBas` (sinon il avale les touches
+destinées au voile, mesuré au navigateur) ; et le trombone de la
+conversation qui ferme le clavier avant d'ouvrir « Joindre… » : une `Modal`
+ne le fait pas descendre, et il recouvrait la feuille (déduit) — le message
+tapé n'est pas perdu, il vit dans `ChampLocal`.
+
+**Ce qui va changer pour le propriétaire, et qu'il faut lui dire** : un
+appui n'importe où au-dessus d'une feuille la ferme désormais (la règle
+voulue depuis le 04/10, jamais vécue sur son téléphone), et dans une feuille
+à champ — Nouveau chantier, « Pour qui ? », Ajouter à ma base, Répondre,
+le nom de l'agent, Signaler, la fiche d'un poste de la base — ce qui était
+tapé part avec elle, y compris quand on touche à côté pour baisser le
+clavier, le réflexe d'iOS (déduit) ; la fenêtre
+« Votre agent a besoin d'un nom » arrive seule, et toucher son voile par
+mégarde compte « Plus tard », un des trois refus (c'était déjà ainsi au
+navigateur) ; le pied « Total TTC » ne se lit plus au-dessus d'une carte
+ouverte (le total et le reste sont dans la barre de « Conditions », le
+sous-total de la pièce dans celle d'une ligne).
+
+**Ce que ce document disait, et qui ne valait qu'au navigateur jusqu'au
+27/11** : « le voile ferme la feuille … C'est la sortie de secours » (le
+clavier de l'iPhone, 04/10) ; « bas de la carte et bas de la photo au même
+pixel » (la barre d'actions sur la photo, 02/10) ; la page voisine « posée
+juste à côté » du glissement (02/10) ; les cartes du devis « qui prennent
+l'écran » (du lot 1 à 2b-6) ; la plaque « plein écran » de l'ouverture
+(2c-0). Ces passages le disent à leur place ; pour les cartes de 2a à 2b-6
+(« Conditions », « Pour le remettre », « Le chantier », « Déchets »,
+« Énergie »), c'est la note de la section du lot 1 qui le dit pour toutes :
+les sections de 2a, 2b-1, 2b-5 et 2b-6, qui les disent « plein écran », n'en
+portent pas.
+
+#### PAS ENCORE ESSAYÉ SUR L'IPHONE
+
+Le propriétaire l'a dit le 29/11, « ok je n'est pas encore tester ». Ce qui
+reste à voir, point par point :
+`docs/A-FAIRE.md`, « Après l'étape 2c-1 ».
+
+#### Ce qui n'a PAS été vérifié
+
+La simulation est un modèle, pas l'appareil (les hauteurs de contenu
+viennent du navigateur) ; VoiceOver,
+qui gagne un élément « Fermer » plein écran, sans rôle de bouton, sur
+chaque feuille (il ne faut PAS lui donner ce rôle : `mesure-devis` exige le
+contraire) ; Android, qui a le même Yoga.
 
 ## L'icône d'Opus — le logo du propriétaire (02/11/2026)
 
@@ -14025,7 +14587,12 @@ transparent (`assets/splash-icon.png`), 288 points, l'orange `#E85C1F`.
 Sans options, le greffon ne fait rien. Puis `Ouverture.js` en pose une copie
 exacte, la « plaque », et retire l'écran du téléphone quand elle est à
 l'écran : le logo se fond dans les barrières au lieu de s'éteindre d'un
-coup. Vu sur l'iPhone le 26/11, dans Opus Dev : une page orange avec le
+coup. (Au navigateur seulement jusqu'au 27/11/2026 : sur l'iPhone, la plaque
+n'était qu'une bande orange de 288 points et le logo sautait — simulé —,
+parce que `StyleSheet.absoluteFillObject` n'existe pas dans React Native
+0.86. Corrigé par `55bdbcc`, pas encore revu : voir
+« `StyleSheet.absoluteFillObject` n'existe pas sur l'iPhone ».) Vu sur
+l'iPhone le 26/11, dans Opus Dev : une page orange avec le
 logo, puis, après le commit B, pas d'écran blanc (le saut du logo n'a pas
 été nommé). Le passage sans le
 lanceur de développement ne se juge que dans une preview (« La

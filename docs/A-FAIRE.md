@@ -5286,6 +5286,11 @@ comment »). Rien de ce qui suit n'est corrigé : règle « Accélérer ».
   2c-4 celle de `react-native-share`, le lot de la connexion celles
   d'`expo-web-browser`, `expo-crypto` et `expo-apple-authentication`.
   Chaque ouverture est une décision écrite dans son commit.
+  **Fait pour 2c-1 (27/11/2026)** : `expo-print` (pour
+  `src/lib/devis-pdf.js`) et `react-native-webview` (pour
+  `src/components/AfficheurPdf.js`) sont ouvertes, et `@cantoo/pdf-lib`,
+  qui n'est pas natif, est entré dans la liste pour `devis-pdf.js` seul.
+  Restent vides `react-native-share` (2c-4) et les trois de la connexion.
 - [ ] **`react-native-share` n'est pas dans la liste d'Expo pour le SDK
   57** : il a compilé le 26/11, il n'a jamais tourné. S'il ne marchait pas
   en 2c-4, la parade est un petit module Expo local — une construction de
@@ -5355,6 +5360,293 @@ comment »). Rien de ce qui suit n'est corrigé : règle « Accélérer ».
 - [ ] **Plus de chemin de retour par l'ancienne application** : elle est
   supprimée. Si Opus Dev cassait, on reconstruirait ; vos données, elles,
   sont toutes dans la base.
+
+### Après l'étape 2c-1 — ce qui reste (27/11/2026)
+
+> **L'aperçu est fait, et vous l'avez essayé.** Le 27/11, dans Opus Dev : les
+> trois exemples s'ouvrent, « APERÇU » est en haut de la page 2 et « Page 2
+> sur … » en bas, aucune ligne n'est coupée entre deux pages, et un appui
+> long sur le texte ne fait rien (« 1 oui 2 oui 3 non 4 non  rien ne ce
+> passe ») ; « l'apercu en diagonal est tres bien ». Sur votre vrai
+> brouillon, l'aperçu n'était qu'une bande en bas de l'écran : c'était
+> `StyleSheet.absoluteFillObject`, que React Native 0.86 n'a pas, corrigé
+> par `9fcc74e` (« ok la sa fonctione corectement »). Le même défaut était
+> à seize autres endroits d'Opus, certains depuis septembre ; vous avez
+> choisi « Tout corriger » : c'est `55bdbcc`, **pas encore essayé**. Le
+> détail : CLAUDE.md, « L'aperçu du devis en pages A4 — étape 2c-1 » et
+> « `StyleSheet.absoluteFillObject` n'existe pas sur l'iPhone ». Les numéros
+> entre parenthèses (1.1, 2.4…) renvoient au relevé de la relecture, qui est
+> dans le dossier de travail de la session et pas dans le dépôt ; ceux qui
+> commencent par une lettre (D20, C-M6…), au cahier archivé,
+> `docs/CAHIER-LOT-2C-1.md`. Chaque point dit sa règle en clair.
+
+**L'ordre décidé le 29/11/2026**
+
+- [x] **Les trois mises en page et le logo passent juste après 2c-2, avant
+  2c-3a.** Vous avez demandé « ok est la proposition de 3 design diferent pour
+  les devis avec le logo de l'entreprise », puis répondu « ok juste après
+  2c-2 on peut commencer les etapes une par une a la suite comme indiquer ».
+  Pourquoi avant 2c-3 : le numéro fige le devis remis, donc son modèle.
+  L'ordre : **2c-2 (les blocs de droit) → modèles et logo → 2c-3a → 2c-3b →
+  2c-4 → 2c-5** (`docs/PLAN-DEVIS.md` 10.25 et 10.28).
+- [ ] **L'étape « modèles et logo »** : Classique, Épuré, Compact, tels que
+  décrits le 17/10 (`docs/DEVIS-DU-PROPRIETAIRE.md` §3 ; `docs/PLAN-DEVIS.md`,
+  « Trois modèles au lieu de cinq ») ; le logo s'envoie une fois, dans « Mon
+  entreprise ». C'est une étape à elle, avec son cahier, et une migration
+  (le plan range le logo dans un espace PUBLIC `logos`, jamais dans la photo
+  de profil : un avatar est rond, un logo rectangulaire).
+
+**À essayer sur l'iPhone : les seize corrections de `55bdbcc`**
+
+Rien n'est à reconstruire : `git pull`, puis `npx expo start -c`, puis Opus
+Dev. Ce qui doit se voir, point par point (deux des seize ne se voient pas :
+le chargement avant la connexion, désormais plein écran, qui ne dure qu'un
+instant, et un style d'`OpusApp` que plus rien n'utilisait, retiré) :
+
+- [ ] **Les cartes du devis** — « Conditions », « Le chantier »,
+  « Déchets », « Énergie », « Pour le remettre », une ligne ouverte, une ZONE
+  comprise : elles prennent l'écran ; le pied « Total TTC » ne se voit plus
+  au-dessus d'elles ; le bas de leur contenu s'atteint en faisant défiler ;
+  en fermant, on retrouve la liste au même endroit.
+- [ ] **Les feuilles du bas** — la loupe du Fil, les filtres de la Place des
+  pros, « Pour qui ? », « À quel titre ? », « Ajouter à ma base »,
+  « Nouveau chantier », « Répondre », « Signaler »… : l'écran derrière est
+  assombri, et **un appui au-dessus de la feuille la ferme**. Attention : ce
+  qui était tapé dans la feuille part avec elle, même quand on touche à côté
+  pour baisser le clavier (déduit). C'était la règle depuis le 04/10, jamais
+  vécue sur le téléphone.
+- [ ] **« Joindre… » dans une conversation** (le trombone) : le clavier se
+  ferme d'abord, la feuille s'ouvre en entier, et le message tapé est
+  toujours là.
+- [ ] **La fenêtre « Votre agent a besoin d'un nom »** arrive seule ; toucher
+  son voile sombre par mégarde compte désormais « Plus tard », un des trois
+  refus (c'était déjà ainsi au navigateur). **Question : le garder ainsi, ou
+  faire que le voile de CETTE fenêtre ne compte pas de refus ?** (Il faudrait
+  une prop de plus dans `FeuilleBas` : une décision.)
+- [ ] **L'ouverture d'Opus** : l'orange plein écran avec le logo, puis les
+  barrières, sans que le logo saute. Dans Opus Dev le lanceur s'intercale :
+  le passage se juge vraiment dans une preview.
+- [ ] **Les conditions d'utilisation et la politique de confidentialité,
+  ouvertes depuis l'inscription** (les liens de la case « J'ai lu et
+  j'accepte ») : le texte se lit, en entier ; avant, une bande en bas, sans
+  aucun texte. Pour l'essayer, il faut être déconnecté : **seulement si vous
+  êtes sûr de votre mot de passe** (Opus n'a pas encore de « mot de passe
+  oublié ») ; « Créer un compte », toucher le lien, lire, revenir, et ne rien
+  envoyer.
+- [ ] **Une vidéo à l'arrêt** (le Fil, le plein écran, une étape de
+  chantier) : le triangle de lecture au centre, pas collé en haut.
+- [ ] **Le glissement du fil Vidéos vers la page de l'artisan** : pendant le
+  geste, la page qui arrive a son fond, sa photo, son nom et « Voir sa
+  page ».
+- [ ] **Le double appui sur une photo du Fil** : la barre d'actions posée
+  SUR la photo, sans bande vide dessous, et le cœur qui s'envole au centre.
+  Selon la simulation, la barre était jusqu'ici au bas d'une bande vide,
+  sous la photo. C'était peut-être ce que vous aviez signalé le 02/10 —
+  « les photos ne prennent plus tout le post, une bande blanche est en
+  dessous » —, le jour même où le double appui est arrivé (non établi). Si
+  ce n'est pas ce que vous voyiez, dites-le — c'est la simulation qui se
+  serait trompée.
+
+**Les questions de l'essai restées sans réponse**
+
+- [ ] **Votre vrai brouillon, dans l'aperçu : tout est-il juste** — vos
+  informations, votre client, vos lignes, vos totaux ? Oui ou non suffit,
+  **sans capture** : il porte l'identité de votre société et celle d'un vrai
+  client, qui n'a rien accepté.
+- [ ] **Ce que vous voulez garder de vos anciens devis** : qu'est-ce qui
+  manque à l'aperçu ? À savoir avant les trois modèles, qui en partent.
+- [ ] **La marque du haut de chaque page, en 9,5 points** : assez visible ?
+  (La diagonale, vous l'avez jugée « tres bien ».) Et « Devis gratuit » ou
+  « payant » en haut, avec la validité : là où vous le voulez ? La bande
+  orange et noire, les marges ? VoiceOver lit-il la page, si vous l'utilisez ?
+- [ ] **« Détails de la fabrication »**, sur « Exemple : 60 lignes » : une
+  photo de cet écran (il ne contient ni nom ni adresse). Elle donnerait la
+  version d'iOS, les temps de chaque étape, et les quatre empreintes, qui
+  doivent valoir E1 `5347026e`, E5 `b3f32e2a`, E60 `d8af9c98`, tampon
+  `40c9f903` : égales, elles prouvent que votre iPhone compose et tamponne
+  exactement comme mon ordinateur. Un écart sur le tampon SEUL peut venir des
+  fonctions trigonométriques de l'iPhone (2.7), sans défaut.
+- [ ] **Le mot « artisan » : la nuance** (Q1 du cahier). Votre réponse du
+  26/11, « Jamais pour l'instant », est tenue : Opus n'écrit jamais ce mot de
+  lui-même. Mais une forme juridique telle que l'INSEE la nomme (« SARL
+  coopérative artisanale »), le nom d'une entreprise et ce que vous tapez
+  s'impriment tels quels : c'est la recommandation A du cahier, construite
+  par défaut. À confirmer — ou B : Opus refuserait de remettre un devis dont
+  une ligne TAPÉE contient le mot.
+
+**À trancher avec vous, avant 2c-3**
+
+- [ ] **1.1 — Le TTC d'une option et le « Total TTC si toutes les options
+  sont commandées » ne tombent pas juste au centime.** Mesuré : une option à
+  10,03 € HT à 20 % s'imprime « soit 12,04 € TTC » ; avec un poste du même
+  prix, le total TTC fait 12,04 € et le total toutes options 24,07 €, alors
+  que 12,04 + 12,04 = 24,08 €. La TVA d'une option est arrondie seule, celle
+  du total une fois par taux, par la base. Trois sorties : ne plus imprimer de
+  TTC par option ; une note sur l'arrondi ; ou le TTC « que l'option ajoute
+  au total ». Puis au juriste (point 6 de sa liste).
+- [ ] **1.5 — L'année du numéro en attente est celle du jour de l'APERÇU** :
+  un aperçu du 31/12 montre « DEV-2026-···· » pour un devis qui sera remis
+  « DEV-2027-… » (lu, pas mesuré). Accepter ; imprimer « DEV-····-···· » ;
+  ou le dire dans « Ce que montre cet aperçu ».
+- [ ] **3.1 — « Revenir au devis » ramène en haut du devis**, pas au champ
+  refusé ni à la ligne incomplète (que la phrase nomme désormais). Ouvrir
+  directement le champ, ou la ligne, comme le fait la garde de sortie ?
+
+**La liste du juriste** (le cahier, §11 bis, et ce que la correction a
+écrit depuis). Rien ne bloque un APERÇU, qui n'est jamais remis ; tout est à
+relire AVANT 2c-3 :
+
+- [ ] l'unité des montants imprimés (HT sur chaque ligne au réel), et le taux
+  horaire TTC des tarifs face à un prix HT ;
+- [ ] ce qu'un franchisé écrit à la place de « HT et TTC », et l'article
+  293 E II sur un devis ;
+- [ ] la valeur d'un « Offert » (le prix gardé, « Offert » à la place du
+  total) ;
+- [ ] l'arrêté du 24/01/2017, art. 4-I, face à un client professionnel ;
+- [ ] R. 123-237 (l'adresse du siège) face au seul RNE ;
+- [ ] le TTC imprimé pour chaque option, calculé option par option (et le
+  point 1.1 ci-dessus) ;
+- [ ] le mot « artisan », et la réponse à Q1 ;
+- [ ] **les frais de déplacement imprimés HORS du total** : « Tarif de
+  déplacement : 35,00 € TTC — au-delà de 20 km. Facturé seulement s’il
+  figure dans le détail des travaux. », face à l'arrêté du 03/12/1987, art. 1
+  (« la somme totale TTC qui devra être effectivement payée ») et à l'arrêté
+  du 24/01/2017, art. 4-I ; et « Déplacement offert » avec une ligne de
+  déplacement facturée, qu'Opus ne détecte pas ;
+- [ ] l'acompte et le reste « sans les options », et la réduction qui ne
+  porte pas sur les options ;
+- [ ] **(1.6) les textes des places écrits par la correction**, que personne
+  n'a encore lus : « la mention de TVA à taux réduit que votre client signera
+  sur le devis » (le CGI dit que le client le CERTIFIE sur le devis : art.
+  279-0 bis, 3, et 278-0 bis A, IV, lus dans le dump LEGI local, pas sur
+  Légifrance) ; « la demande de commencer avant la fin du délai »
+  (L. 221-25) ; « les pièces remplacées (dépannage, réparation, entretien) »
+  (l'arrêté du 24/01/2017 : le consommateur doit être informé qu'il peut
+  conserver les pièces) ; « quand la somme demandée d’avance se paie » (un mot
+  neutre, acompte ou arrhes).
+
+**Avant de clore l'essai de 2c-1**
+
+- [ ] **Retirer, ou garder par décision écrite, « Détails de la
+  fabrication » et les trois exemples** (Opus Dev seulement, `__DEV__`). Le
+  cahier les retire dans le commit qui clôt l'essai (D20), parce qu'un
+  instrument oublié finit dans la version publiée — et ils y sont déjà comme
+  DONNÉES : Metro range le témoin en base64 et les exemples dans le paquet
+  publié, même derrière `if (!__DEV__)` (2.8). Ma proposition : les garder
+  jusqu'aux trois modèles, qui s'en serviront, et l'écrire ; à vous de dire.
+
+**Ce que la relecture a laissé ouvert** (règle « Accélérer » : rien de cela
+ne perd de données ni ne touche à la sécurité ; la preuve de chaque point est
+dans le relevé de la correction, dans le dossier de travail de la session)
+
+*La page*
+
+- [ ] **1.2 — « Acompte 30 % du total, sans les options » ne dit pas HT ou
+  TTC** (c'est 30 % du TTC), ni « Reste à payer ». Au réel seulement : « du
+  total TTC », « Reste à payer TTC ». Les libellés de `rangeesImprimees` sont
+  figés par `verifier-devis` et servent aussi à la saisie : à faire avec un
+  passage sur les libellés des totaux.
+- [ ] **1.3 — Une décennale dont la date est passée** pose sur la page
+  « [à compléter : la nouvelle attestation …] » SANS clé, et l'écran compte
+  ce point parmi ceux qui « n’ont pas encore de place ». Et le compte de
+  l'écran ne nomme jamais les neuf places « [prochaine version d’Opus : …] » :
+  la page porte plus de crochets qu'il n'en annonce. Donner au crochet la clé
+  du rang 11 quand ce point est allumé, ou le dire dans la phrase.
+- [ ] **1.4 — Face à un client « professionnel »**, les deux adresses
+  (l'établissement, le siège) disent « [pour un particulier : …] » alors que
+  la liste les compte toujours, par prudence (R. 123-237) : poser « [à
+  compléter : …] » pour ces deux-là (`enteteImprimeDetaille`).
+
+*La fabrication*
+
+- [ ] **2.1 — Un rendu arrivé entre 60 et 90 s est encore effacé** (le délai
+  doux est passé de 30 à 60 s ; le délai dur reste à 90), et « Réessayer »
+  rejoue le même délai. Mieux : garder un rendu tardif si l'aperçu est
+  toujours ouvert.
+- [ ] **2.2 — Les refus qui ne changeront pas proposent encore
+  « Réessayer »** : la marque refusée pour une cause fixe (un texte hors de
+  la liste, un caractère que la police ne sait pas écrire, une ligne trop
+  large) ; et `pdf-lib` qui PLANTERAIT à son chargement sous Hermes garde
+  « mettez Opus à jour », pas sûr d'être vrai. Non vérifié : le message exact
+  que Metro donne pour un module facultatif absent (la règle en cherche
+  trois ; un seul est mesuré, sous `node`).
+- [ ] **2.3 et 2.4 — La marque et l'écriture du fichier n'ont aucun délai.**
+  Une marque qui ne reviendrait jamais tiendrait le verrou jusqu'au
+  redémarrage d'Opus (mesuré : encore tenu 10 minutes après), et tout aperçu
+  suivant dirait « réessayez dans quelques secondes ». Poser l'échéance de
+  90 s sur toute la section qui tient le verrou.
+- [ ] **2.5 — À faire avant 2c-3 : la purge peut effacer le fichier qu'un
+  autre aperçu montre** (mesuré avec deux séances) ; sans dommage dans
+  l'ordre réel, mais l'ouverture d'un exemple n'a pas de garde contre un
+  double appui, et le devis remis passera lui aussi par `Caches/Print`
+  (déduit).
+- [ ] **2.6 — `effacerApercu` et `purgerApercus` ne sont appelées par
+  personne** : un aperçu laissé par une session tuée reste dans
+  `Library/Caches/apercu-devis` jusqu'au geste suivant (les textes le
+  disent). Les retirer, ou purger une fois au premier écran d'un compte pro,
+  en gardant `verifier-imports` vert.
+- [ ] **2.7 — L'empreinte du TAMPON dépend de `Math.sin` et `Math.cos`**
+  (la diagonale à 35°) : la bibliothèque mathématique d'iOS peut différer de
+  celle de mon ordinateur au dernier chiffre. Le dire à côté de l'empreinte,
+  ou figer le sinus et le cosinus.
+- [ ] **2.8 — Le paquet iOS a grossi de 1 385 671 octets** (92 % des 1,5 Mo
+  au-delà desquels le cahier voulait vous en reparler) et porte des données
+  de développement (le témoin, les exemples). Plus tard : une variante de
+  fichier qui les laisse hors du paquet publié.
+
+*L'écran*
+
+- [ ] **3.2 — Sur un EXEMPLE, VoiceOver annonce « Enregistrement de vos
+  dernières modifications… »**, alors que rien ne s'enregistre : une option de
+  la séance pour sauter cette étape, et « Préparation de l’exemple… ».
+- [ ] **3.3 — Sur l'écran des exemples, « Revenir au devis » mène à « Mes
+  devis »** : il n'y a pas de devis. Un libellé à part.
+- [ ] **3.4 — Sur Android, la phrase de « Mon entreprise » renvoie à
+  « Aperçu du devis »**, qui n'y existe pas (les exemples, eux, ne s'y
+  affichent plus).
+- [ ] **3.5 — L'afficheur qui échoue pour une cause fixe** (le module de la
+  `WebView` absent, une adresse refusée) propose « Réessayer », qui
+  refabrique tout le PDF pour échouer pareil.
+- [ ] **3.6 — « Le document garde 60 % de la hauteur » à 320 × 568** n'est
+  mesuré qu'au navigateur (64 %) ; déduit pour l'iPhone : environ 62 %, et
+  environ 43 % quand la phrase « les polices d’Opus n’ont pas servi »
+  s'affiche.
+- [ ] **3.7 — En démonstration, l'aperçu imprime « Identité : répertoire
+  Sirene (INSEE) … » d'une identité inventée** (« Maçonnerie Ferlane ») ;
+  les exemples, eux, disent « Identité inventée pour l’exemple ». Une source
+  « inventée » pour la démonstration (attention : `verifier-emetteur` et
+  `verifier-siret` lisent cette identité).
+- [ ] **3.8 — Les deux rangées dépliantes ne se comportent pas pareil**
+  (libellé, chevron), et déplier l'une DÉMONTE l'afficheur : en revenant, le
+  PDF se recharge, le zoom et la position sont perdus.
+- [ ] **3.9 — « L’aperçu sera possible dès que ce devis sera enregistré. »
+  après un VRAI échec de création** du brouillon sur la vraie base : déduit,
+  pas vu (au navigateur, la phrase s'affiche pendant l'envoi ralenti).
+
+*Les contrôles*
+
+- [ ] **4.1 — `lire-exports` n'est éprouvé par rien** : sa dernière ligne
+  remplacée par `process.exit(0)`, il écrit cinq « ✘ » et rend 0, et tout
+  reste vert — dans GitHub aussi. Le faire tourner dans `npm run verifier`
+  sur des dossiers fabriqués, comme `verifier-juge-sql` le fait pour les
+  essais SQL.
+- [ ] **4.2 — La liste des fichiers où `verifier-devis` interdit les arrondis
+  à la main** (`FICHIERS_DE_L_APERCU`) est écrite à la main : un fichier
+  nouveau de la chaîne y échapperait. La dériver, ou la comparer à la
+  fermeture des imports.
+- [ ] **4.3 — Rappel : un `.npmrc` commité avec `script-shell=/bin/true`
+  neutralise toujours `npm run` partout** (écrit pour 2c-E ;
+  `verifier-atelier` fige désormais chaque commande `verifier-…`, sans
+  `pre` ni `post`, et en exige au moins 59).
+
+**Pas vérifié sur l'iPhone, à savoir**
+
+- [ ] l'effacement réel des fichiers et la purge ; le temps de fabrication
+  d'un long devis ; un rendu au-delà de 60 s ; les refus (une lecture coupée,
+  un devis disparu, une ligne pas enregistrée) ; VoiceOver sur la carte et
+  sur le PDF.
+- [ ] **Android : rien** — la rangée y dit « L’aperçu en pages A4 se fait sur iPhone. ».
+- [ ] Au navigateur, l'aperçu n'a ni pages ni tampon : il le dit à l'écran.
 
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 

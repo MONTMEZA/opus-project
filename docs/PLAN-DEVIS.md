@@ -3043,6 +3043,15 @@ Revérifiée en lisant le code natif publié (`expo-print@57.0.2`, `expo-sharing
 | envoi « en deux pièces » | une seule feuille de partage (l.1393-1398) | `shareAsync` ne partage **qu'un fichier**, et se résout à la fermeture de la feuille sans dire si l'envoi a eu lieu | deux feuilles successives, ou un autre montage. L'attestation, rangée dans l'espace privé `documents`, doit d'abord être téléchargée sur le téléphone. `remis` signifie « PDF produit et archivé », **jamais** « envoyé au client » |
 | unités | — | qu'un px CSS vaille 1 pt sur iPhone et 0,75 pt dans Chromium n'est pas tranché | tailles du gabarit en **pt ou en mm**, jamais en px |
 
+> **Depuis le 27/11/2026 (2c-1, 10.28), trois lignes de ce tableau ont
+> bougé.** « Page n sur N » existe sur l'iPhone : `@cantoo/pdf-lib` le pose
+> APRÈS la mise en page (vu sur la page 2 d'un exemple de 60 lignes) —
+> WebKit, lui, ne répète toujours rien. L'échelle est LUE (pas mesurée) dans
+> six branches de WebKit : 1 px du CSS vaut 0,8 pt à l'impression d'iOS,
+> 0,75 dans Chromium (D30). Et Oswald est embarqué depuis 2c-1, en
+> sous-ensemble engendré (`src/data/polices-devis.js`), pour des libellés
+> fixes.
+
 Les éliminations du plan restent confirmées. `react-native-html-to-pdf` n'a rien publié depuis le 04/09/2025 ; l'argument « inessayable » tombe avec le build de développement, mais l'élimination tient pour les autres raisons. `react-native-webview` reste écarté. **Plus vrai depuis le 25/11/2026** : le propriétaire veut l'aperçu en vraie page A4 DANS Opus (10.25), et `react-native-webview` 13.16.1 est entré dans la reconstruction du 26/11 (10.27) pour le montrer.
 
 **Signature au doigt.** La **capture** du tracé se fait sans nouveau module : `react-native-gesture-handler` (~2.32.0) est déjà dans l'application, et le tracé se range comme un chemin SVG écrit dans le HTML du PDF ; elle se vérifie ici par de vrais événements tactiles. **L'affichage du trait pendant qu'on signe, lui, demande `react-native-svg` (ou Skia), absent de `package.json`** : c'est un module natif, à mettre dans la **même** reconstruction EAS que `expo-print` et `expo-sharing`. **Décidé autrement depuis** : la signature au doigt est passée au second plan (10.12, point 3), et la reconstruction du 26/11 (10.27) s'est faite SANS `react-native-svg`. Si un jour le client doit signer sur le téléphone : la capture par `react-native-gesture-handler` (déjà là), et le trait dessiné dans une page HTML de `react-native-webview` (installé le 26/11) — piste lue, non essayée. L'autre voie, sans module, dessine le trait en segments de `View` ; sa fluidité est à mesurer avant de la retenir.
@@ -3189,6 +3198,15 @@ Le §5 en prévoyait **cinq**. **Trois, c'est mieux pour commencer** : chaque mo
 
 Le **logo** s'envoie une fois, dans « Mon entreprise » (lot 0), et s'imprime sur les trois. Les bandeaux et lignes alternées du Classique sont des **fonds** : ils dépendent de `print-color-adjust` (10.4) et se jugent sur l'iPhone. L'en-tête répété à chaque page et « Page 2 sur 4 », que ses devis portaient, **ne peuvent pas être promis sur iPhone** (WebKit, 10.4). Ce que ses devis faisaient mal, Opus le rend impossible : un montant jamais coupé en « ##### », toujours deux décimales, « Total HT » écrit, un tableau par taux, « Page … sur … » en français quand il existe.
 
+> **Plus tout à fait vrai depuis le 27/11/2026 (2c-1, 10.28).** WebKit ne
+> répète toujours rien (10.4) ; mais ce qui doit être sur chaque page se pose
+> APRÈS la mise en page, par `@cantoo/pdf-lib` : l'aperçu porte « Page n
+> sur N » en pied et sa marque en tête de chaque page (vus sur la page 2
+> d'un exemple de 60 lignes, sur l'iPhone du propriétaire, le 27/11). Un en-tête d'ENTREPRISE répété à chaque page n'est
+> pas construit : il se poserait de la même façon, et se décide avec les
+> trois modèles. Et Oswald est déjà embarqué (un sous-ensemble, pour des
+> libellés fixes), depuis 2c-1.
+
 À trancher plus tard, pas maintenant : une **couleur d'accent** au choix (et comment la garder lisible en noir et blanc) et Oswald en base64, au lot 5 ; le **format du numéro**, avant le lot 2 — le plan dit `DEV-2026-0001`, stocké et non configurable (l.784) ; ses devis utilisaient « 087/026 ». Un format unique pour tous, jamais un format au choix de chaque artisan.
 
 ### 10.7 L'ordre des lots, corrigé, et les amendements intégrés
@@ -3206,7 +3224,7 @@ Ensuite, l'ordre **0 → 1 → P → 2 → 3 → 4 → 5** (et 6, conditionnel) 
 - **Lot P — la base de postes** **(FAIT le 25/10/2026 — 10.17 ; aucune colonne métier, tranché le 23/10)** (10.6) : nouveau, sans risque juridique, entièrement vérifiable ici. La colonne métier devait s'y trancher avant (10.6) : c'est fait, aucune.
 - **Lot 2** **(sous-lot 2a — la réduction, l'acompte, la validité — FAIT le 04/11/2026 ; 2b découpé en quatre étapes le 05/11, puis en six le 16/11 (2b-4 redécoupée), toutes FAITES : 2b-1 le 08/11, 2b-2 le 10/11, 2b-3 le 13/11, 2b-4 le 17/11, 2b-5 le 22/11, 2b-6 le 24/11 — voir 10.18 et 10.20 à 10.24 ; 2c reste)** : reste le seul palier pénal, et il s'alourdit (question L. 221-2 12°, déchets, formulaire au mot, support durable, tout l'acompte et le « 8e jour », urgence par ligne). Il **commence par la reconstruction EAS** — `expo-print`, `expo-sharing`, et `react-native-svg` si la signature au doigt l'exige — et il imprime « Document d'essai — sans valeur » tant que `STATUT = 'essai'`. **Reconstruction FAITE le 26/11/2026 (étape 2c-0, 10.27)**, et pas tout à fait avec ces modules : `expo-print`, `react-native-webview` (l'aperçu A4 dans Opus, décidé le 25/11) et `react-native-share` (plusieurs fichiers en une feuille, à la place d'`expo-sharing`, qui n'en partage qu'un) ; **pas de `react-native-svg`**, comme le décidait déjà 10.12, point 3 (« La signature au doigt passe au second plan »).
 - **Lot 4** : le mécanisme de purge est une décision, pas un acquis (10.3) ; la question des factures s'y repose.
-- **Lot 5** : trois modèles au lieu de cinq.
+- **Lot 5** : trois modèles au lieu de cinq. **[Avancés le 29/11/2026 (10.28) : les trois modèles et le logo ne sont plus le lot 5 ; ils forment une étape du lot 2, entre 2c-2 et 2c-3a, parce que le numéro de 2c-3 fige le devis remis, donc son modèle. Le logo n'entre plus au lot 0 mais dans cette étape, et Oswald est embarqué depuis 2c-1.]**
 
 **Une seule autorité pour ce qui bloque une remise.** Le premier jet répartissait les refus entre `emetteur_incomplet()` (SQL), `mentions-devis.js` (JS) et `verifier-devis`. Or plusieurs nouveaux blocages ne dépendent pas de l'émetteur : le médiateur dépend du **client** (consommateur ou non), les déchets de la **nature des travaux**, le délai obligatoire du **moment de conclusion**, l'attestation des **lignes**. Ils ne peuvent pas vivre dans `emetteur_incomplet()`. Et la première correction proposait un « miroir JS » de la règle, ce qui la faisait écrire deux fois dans la phrase même qui l'interdisait.
 
@@ -3342,7 +3360,7 @@ Dans les annexes :
 - **Aucun texte n'a été lu sur Légifrance** (403). Les codes viennent des données LEGI/JORF de la DILA, jusqu'au 16/10/2026 au soir, ou de `codes.droit.org` (non officiel) ; rien du JO du 17/10. L'art. 6 de l'arrêté du 17/03/2015 n'est connu que par un extrait de moteur de recherche. Les arrêts de la Cour de cassation du 20/12/2023 et du 05/03/2026 ne sont connus que par des commentaires. Les fiches DGCCRF n'ont pas pu être lues du tout (403).
 - Non trouvés au 16/10 : le décret de l'art. L. 216-33 et l'arrêté de l'art. L. 216-14. Aucun décret de report de la facture électronique n'a été trouvé, sans qu'on puisse l'exclure. Le PLF 2027 n'a pas été lu. Les 250 € d'e-reporting de 2027 peuvent être corrigés par une loi. **Le contenu de la « solution dédiée » de l'art. 242 nonies G (décret 2026-677)** n'a pas été lu.
 - Les normes AFNOR XP Z12-012 à 014, payantes, n'ont pas été lues ; les codes rec20 sont à vérifier dans l'annexe 7 des spécifications.
-- **Rien n'a été essayé sur l'iPhone** : la taille réelle de page, l'en-tête répété, les fonds (bande, lignes alternées du Classique), les polices en base64 et l'échelle px/pt ont été lus dans le code natif, jamais exécutés.
+- **Rien n'a été essayé sur l'iPhone** : la taille réelle de page, l'en-tête répété, les fonds (bande, lignes alternées du Classique), les polices en base64 et l'échelle px/pt ont été lus dans le code natif, jamais exécutés. **[Depuis le 27/11 (2c-1, 10.28), l'aperçu a tourné sur l'iPhone : des pages, la marque et « Page n sur N », posés par `pdf-lib` (vus sur la page 2 d'un exemple de 60 lignes), aucune ligne coupée sur ces 60 lignes. Les fonds, les polices réellement employées et l'échelle n'y ont pas été relevés.]**
 - **Le comportement d'`expo-print` au chargement** (appelle-t-il `requireNativeModule` dès l'import ?) : le paquet n'est pas installé. Et la fluidité d'un trait de signature dessiné en segments de `View`, à mesurer si l'on écarte `react-native-svg`.
 - **Le mécanisme de purge n'existe pas** : `pg_cron` et `pg_net` sont disponibles mais non installés ; rien n'a été choisi.
 - Le format de `entreprise_registre.adresse` ; la date de fin de la décision d'adéquation britannique ; la date française du portefeuille européen d'identité ; l'existence d'une convention d'assistance mutuelle France–Royaume-Uni au sens de LPF L. 102 C.
@@ -4285,6 +4303,15 @@ pièces en JPEG, la cascade de suppression du compte de l'artisan, le modèle
 local du stockage, une version d'Opus en retard qui archiverait un document
 incomplet).
 
+> **Mis à jour le 29/11/2026** (10.28) : une étape « modèles et logo » — les
+> trois mises en page de 10.6 (Classique, Épuré, Compact) et le logo envoyé
+> une fois dans « Mon entreprise » — passe entre 2c-2 et 2c-3a : le
+> propriétaire a demandé les trois modèles, et il a accepté le 29/11 cette
+> place, qui lui était proposée, parce que le numéro de 2c-3 fige le devis
+> remis, donc son modèle.
+> L'ordre : **2c-0 (fait) → 2c-E (fait) → 2c-1 (fait) → 2c-2 → modèles et
+> logo → 2c-3a → 2c-3b → 2c-4 → 2c-5**.
+
 | question | réponse du propriétaire | ce qu'elle change |
 |---|---|---|
 | 2c en essai ? | **« Oui, que des essais »** | `STATUT` reste `'essai'` pendant tout 2c ; chaque PDF porte « Document d'essai — sans valeur » ; aucun ne part chez un vrai client |
@@ -4412,7 +4439,11 @@ Ce que 2c doit savoir :
 - **les enveloppes s'ouvrent une à une, et seulement maintenant** : 2c-1
   ajoute à `verifier-imports` le fichier qui charge `expo-print` et celui
   qui charge `react-native-webview` ; 2c-4, celui de `react-native-share`.
-  Ouvrir une enveloppe est une décision écrite dans son commit ;
+  Ouvrir une enveloppe est une décision écrite dans son commit.
+  **Fait pour 2c-1 le 27/11** (10.28) : `expo-print` et `@cantoo/pdf-lib`
+  pour `src/lib/devis-pdf.js`, `react-native-webview` pour
+  `src/components/AfficheurPdf.js` ; `@cantoo/pdf-lib` n'est pas natif, mais
+  son seul `require`, écrit dans un `try`, doit rester celui-là ;
 - **la « preview » n'est pas encore construite** (l'étape 7, quand il
   voudra) : c'est elle qui montrera le nom « Opus », l'icône orange et le
   démarrage sans le lanceur. Elle ne remplacera plus Opus Dev : les deux
@@ -4429,3 +4460,112 @@ Ce que 2c doit savoir :
 
 **La suite** : 2c-1, le PDF des devis — l'aperçu au format final, marqué
 « APERÇU » sur chaque page, sans bouton pour l'envoyer.
+
+### 10.28 2c-1, et les décisions du 26 au 29/11
+
+**L'étape 2c-1 — FAITE le 27/11/2026 : l'aperçu du devis en pages A4.** Dans
+la saisie d'un brouillon, la rangée « Aperçu du devis (page A4) » ouvre une
+carte qui montre le PDF tel qu'il s'imprimera, marqué sur chaque page
+(« APERÇU — ce document n’est pas remis · Document d’essai — sans valeur »
+en tête, « APERÇU » en diagonale, « Devis DEV-2026-···· — Page n sur N » en
+pied), sans aucun bouton pour l'envoyer, le partager ou l'imprimer, et effacé
+à la fermeture. C'est la réponse P2 du 25/11 (« Vraie page A4 dans
+Opus (Recommandé) », 10.25). Ce qui manque s'écrit DANS la page, entre
+crochets :
+« [à compléter : …] », « [pour un particulier : …] », et « [prochaine version
+d’Opus : …] », la place de ce que 2c-2 écrira (neuf places). **Rien n'est
+numéroté, remis ni envoyé ; aucune migration ; aucune reconstruction** :
+`expo-print` et `react-native-webview` sont dans Opus Dev depuis le 26/11
+(10.27). Un paquet JavaScript entre, `@cantoo/pdf-lib` 2.11.1, qui pose la
+marque APRÈS la mise en page — d'où `npm ci` après le `git pull`.
+
+Commits `cda62aa` (l'aperçu), `9fcc74e` (la carte de l'aperçu sur l'iPhone)
+et `55bdbcc` (seize autres usages : quinze vues « plein écran » et un style
+inutilisé, ci-dessous). Le détail :
+CLAUDE.md, « L'aperçu du devis en pages A4 — étape 2c-1 » et
+« `StyleSheet.absoluteFillObject` n'existe pas sur l'iPhone » ; le cahier
+archivé : `docs/CAHIER-LOT-2C-1.md` ; ce qui reste : `docs/A-FAIRE.md`,
+« Après l'étape 2c-1 ».
+
+| date | réponse du propriétaire | ce qu'elle change |
+|---|---|---|
+| 26/11 au soir | le mot « artisan » : **« Jamais pour l'instant (Recommandé) »** | Opus n'écrit jamais ce mot de lui-même ; une forme juridique telle que l'INSEE la nomme, le nom d'une entreprise et ce que l'artisan tape s'impriment tels quels (la recommandation A de la question Q1 du cahier, construite par défaut : cette nuance n'a pas eu de réponse à part, à confirmer) |
+| 26/11 au soir | le logo : **« Plus tard (Recommandé) »** | aucun logo, aucune migration en 2c-1 |
+| 26/11 au soir | le numéro : **« DEV-2026-0001 (Recommandé) »** | DEV, l'année en entier, un rang qui repart à 1 chaque 1er janvier ; l'aperçu montre « DEV-2026-···· », à la largeur d'un vrai numéro |
+| 27/11 au soir | les seize autres `absoluteFillObject` : **« Tout corriger (Recommandé) »** | `55bdbcc` |
+| 29/11 | il demande « ok est la proposition de 3 design diferent pour les devis avec le logo de l'entreprise » ; à la proposition de les placer juste après 2c-2, avant 2c-3 : **« ok juste après 2c-2 on peut commencer les etapes une par une a la suite comme indiquer »** | une étape « modèles et logo » entre 2c-2 et 2c-3a (le découpage de 10.25, mis à jour) |
+
+**L'essai sur l'iPhone, le 27/11**, dans Opus Dev : aux quatre questions du
+cahier, « 1 oui 2 oui 3 non 4 non  rien ne ce passe », et « l'apercu en
+diagonal est tres bien ». Les trois exemples s'ouvrent ; la marque est en
+haut de la page 2 et « Page 2 sur … » en bas — et seul `pdf-lib` l'écrit :
+**`pdf-lib` s'exécute sous Hermes** (déduit du code), le premier risque de
+l'étape ; aucune ligne n'est coupée sur 60 lignes ; un appui long n'ouvre
+aucun menu. Sur son vrai brouillon, en revanche, l'aperçu n'était qu'une
+bande en bas de l'écran. La cause : **`StyleSheet.absoluteFillObject`
+n'existe pas dans React Native 0.86** (seul `absoluteFill` y est exporté),
+alors que `react-native-web` connaît les deux. Étalé dans un style, il donne
+`undefined` sur le téléphone : la carte tombait dans le flux, sous le pied
+« Total TTC ». Les exemples, qui s'ouvrent dans un écran à eux et non dans
+la carte, n'y passaient pas (déduit). Corrigé par `9fcc74e` : « ok la sa
+fonctione corectement ». Une recherche dans tout `src/` en a trouvé
+**seize autres**, la première depuis le 13/09 — les cartes plein écran du
+devis (du lot 1 à 2b-6), le voile de `FeuilleBas` (la « sortie de secours »
+du 04/10),
+la plaque du démarrage de 2c-0, la scène du double appui du Fil… —, toutes
+justes au navigateur et fausses sur le téléphone (simulé, avec Yoga compilé
+depuis les sources de React Native 0.86.3). Corrigées par `55bdbcc`,
+**pas encore essayé** sur l'iPhone (« ok je n'est pas encore tester », le
+29/11), et
+`verifier-echelles` lit désormais les membres de `StyleSheet` dans le code de
+React Native : plafond 0.
+
+**Vérifié** : les 59 contrôles aux trois commits (dont `verifier-apercu`,
+283 vérifications), le linter à 32, les 38 essais SQL (`schema.sql` n'a pas
+bougé), les quatre exports relus par `lire-exports`, `mesure-apercu` 200
+(sur `9fcc74e`) et `mesure-devis` 1 237 au navigateur (sur `cda62aa` ; pas
+rejoué après `55bdbcc`, qui change les six cartes qu'il mesure), le banc des
+sabotages, et une relecture unique de quatre angles (38 constats, deux graves
+corrigés). GitHub vert sur `cda62aa`, `9fcc74e` et `55bdbcc` (les deux jobs).
+
+Ce que la suite doit savoir :
+
+- **2c-2 remplit les neuf places**, chacune nommée par sa clé dans
+  `A_VENIR` (`src/lib/document-devis.js`) : la retenue de garantie, le
+  moment du paiement d'avance, la mention de TVA à taux réduit, la
+  réparation urgente, les déchets, l'énergie et le label RGE, l'attestation
+  décennale, et les deux fins (pour un particulier, pour un professionnel).
+  `verifier-apercu` (B.12) vérifie chaque place dans les deux sens. La phrase
+  de l'écran « ce qui viendra est marqué dans la page » doit rester vraie à
+  chaque étape — c'est le premier défaut grave de la relecture, corrigé
+  ici. Et les textes des places nouvelles sont à faire relire (A-FAIRE, 1.6) ;
+- **l'étape « modèles et logo » passe AVANT le numéro** : 2c-3 fige le devis
+  remis, donc son modèle. Un seul contenu, trois habillages (10.6) : le
+  gabarit (`src/lib/devis-html.js`) n'écrit que des éléments et des
+  propriétés CSS de listes FERMÉES, et la marque ne s'écrit que dans la
+  marge définie par `format-a4.js`. Le logo demande une migration (l'espace
+  public `logos` que ce plan prévoit) ;
+- **2c-3a relira `supabase/champs-instantane.json`** (110 champs, chacun
+  avec ce que 2c-3 en fera : figé en place, copié, posé par la base) ; un
+  tableau de valeurs simples y est une FEUILLE (`energie_travaux`). Et les
+  trous C5 et C6 de 2c-E sont à fermer avant (10.26) ;
+- **2c-3b doit prouver qu'on remet ce qu'on a vu** (G2) : la même empreinte
+  FNV-1a du CONTENU — sans marques ni numéro — entre le dernier aperçu et le
+  document remis. L'année du numéro en attente est celle de l'aperçu
+  (A-FAIRE, 1.5) ; la purge de `Caches/Print` est à revoir avant que le
+  devis remis y passe (A-FAIRE, 2.5) ;
+- **« Détails de la fabrication » et les trois exemples** (Opus Dev
+  seulement) se retirent dans le commit qui clôt l'essai, sauf décision
+  écrite (D20) ; les empreintes des Détails n'ont pas encore été relevées sur
+  l'iPhone ;
+- **la liste du juriste** (A-FAIRE, « Après l'étape 2c-1 ») est à relire
+  AVANT 2c-3 : rien ne bloque un aperçu, qui n'est jamais remis ;
+- **une règle pour tout ce qui suit** : un membre d'API que
+  `react-native-web` connaît et React Native non passe toutes les mesures du
+  navigateur. Ce qui doit exister sur le téléphone se lit dans le code de
+  React Native ; `verifier-echelles` le tient pour les membres de
+  `StyleSheet` écrits `StyleSheet.<membre>` (plafond 0), et pour eux seuls :
+  une autre forme ou une autre API ne tient que par la lecture.
+
+**La suite** : 2c-2, les blocs de droit du document, puis les modèles et le
+logo, puis 2c-3a.
