@@ -14375,8 +14375,8 @@ ses anciens devis — les questions 6 et 9 du cahier (§9.3), restées sans
 réponse comme la 7 (« Devis gratuit » ou « payant » en haut), la 8 (la
 bande, les marges) et la 10 (VoiceOver) ; le
 haut de page en 9,5 points ; les quatre empreintes des « Détails » et la
-version d'iOS, qui ne nous ont pas été rapportées. Et les seize corrections de `55bdbcc`
-ne sont pas encore essayées : « ok je n'est pas encore tester » (29/11).
+version d'iOS, qui ne nous ont pas été rapportées. Les seize corrections de `55bdbcc`
+sont essayées depuis le 29/11 (section suivante).
 
 #### Ce qui n'a PAS été vérifié
 
@@ -14523,11 +14523,29 @@ l'écran » (du lot 1 à 2b-6) ; la plaque « plein écran » de l'ouverture
 les sections de 2a, 2b-1, 2b-5 et 2b-6, qui les disent « plein écran », n'en
 portent pas.
 
-#### PAS ENCORE ESSAYÉ SUR L'IPHONE
+#### ESSAYÉ SUR L'IPHONE le 29/11/2026
 
-Le propriétaire l'a dit le 29/11, « ok je n'est pas encore tester ». Ce qui
-reste à voir, point par point :
-`docs/A-FAIRE.md`, « Après l'étape 2c-1 ».
+Par le propriétaire, dans Opus Dev, après `git pull` et `npx expo start -c`,
+sur sept points qu'on lui a donnés : l'ouverture (Opus Dev fermé puis
+rouvert), les six cartes d'un devis (prendre l'écran, sans « Total TTC »
+au-dessus, le bas du contenu atteint), l'aperçu, « Signaler » fermé en
+touchant le voile, le trombone d'une conversation (le clavier descend, le
+mot tapé reste), le fil vidéo, le double appui. Ses mots : « ok tout
+fonctionne corectement », puis « jai tester et tout fonctionne aussi ».
+Sans détail point par point.
+
+> **« Could not connect to development server » n'est pas une erreur
+> d'Opus.** Son premier essai s'est arrêté sur cette fenêtre rouge, après
+> avoir fermé Opus Dev pour regarder l'ouverture : l'iPhone ne joignait
+> plus le serveur du PC (`192.168.1.8:8081`). Relancer `npx expo start -c`,
+> même Wi-Fi, puis rouvrir Opus Dev ou scanner le code QR (il porte
+> l'adresse du PC, qui peut changer) suffit. Le même jour, Opus démarrait
+> sans erreur au navigateur.
+
+Ce qui n'a pas été donné à essayer : les textes légaux avant connexion (il
+faut être déconnecté), une vidéo à l'arrêt, le glissement du fil Vidéos vers
+la page de l'artisan, la fenêtre qui propose de nommer l'agent
+(`docs/A-FAIRE.md`, « Après l'étape 2c-1 »).
 
 #### Ce qui n'a PAS été vérifié
 

@@ -5372,7 +5372,8 @@ comment »). Rien de ce qui suit n'est corrigé : règle « Accélérer ».
 > `StyleSheet.absoluteFillObject`, que React Native 0.86 n'a pas, corrigé
 > par `9fcc74e` (« ok la sa fonctione corectement »). Le même défaut était
 > à seize autres endroits d'Opus, certains depuis septembre ; vous avez
-> choisi « Tout corriger » : c'est `55bdbcc`, **pas encore essayé**. Le
+> choisi « Tout corriger » : c'est `55bdbcc`, **essayé sur l'iPhone le 29/11**
+> (« ok tout fonctionne corectement », puis « jai tester et tout fonctionne aussi »). Le
 > détail : CLAUDE.md, « L'aperçu du devis en pages A4 — étape 2c-1 » et
 > « `StyleSheet.absoluteFillObject` n'existe pas sur l'iPhone ». Les numéros
 > entre parenthèses (1.1, 2.4…) renvoient au relevé de la relecture, qui est
@@ -5396,26 +5397,33 @@ comment »). Rien de ce qui suit n'est corrigé : règle « Accélérer ».
   (le plan range le logo dans un espace PUBLIC `logos`, jamais dans la photo
   de profil : un avatar est rond, un logo rectangulaire).
 
-**À essayer sur l'iPhone : les seize corrections de `55bdbcc`**
+**À essayer sur l'iPhone : les seize corrections de `55bdbcc`** — **ESSAYÉ le
+29/11/2026** dans Opus Dev, sur sept points qu'on lui a donnés (l'ouverture,
+les six cartes d'un devis, l'aperçu, « Signaler » fermé par le voile, le
+trombone d'une conversation, le fil vidéo, le double appui) : « ok tout fonctionne corectement », puis « jai tester et tout fonctionne aussi »,
+sans détail point par point. Un premier essai avait affiché « Could not
+connect to development server » : le serveur du PC n'était pas joint après
+avoir fermé Opus Dev ; ce n'était pas Opus. Ce qui reste coché vide n'a
+pas été donné à essayer.
 
 Rien n'est à reconstruire : `git pull`, puis `npx expo start -c`, puis Opus
 Dev. Ce qui doit se voir, point par point (deux des seize ne se voient pas :
 le chargement avant la connexion, désormais plein écran, qui ne dure qu'un
 instant, et un style d'`OpusApp` que plus rien n'utilisait, retiré) :
 
-- [ ] **Les cartes du devis** — « Conditions », « Le chantier »,
+- [x] **Les cartes du devis** — « Conditions », « Le chantier »,
   « Déchets », « Énergie », « Pour le remettre », une ligne ouverte, une ZONE
   comprise : elles prennent l'écran ; le pied « Total TTC » ne se voit plus
   au-dessus d'elles ; le bas de leur contenu s'atteint en faisant défiler ;
   en fermant, on retrouve la liste au même endroit.
-- [ ] **Les feuilles du bas** — la loupe du Fil, les filtres de la Place des
+- [x] **Les feuilles du bas** (essayé par « Signaler » seulement) — la loupe du Fil, les filtres de la Place des
   pros, « Pour qui ? », « À quel titre ? », « Ajouter à ma base »,
   « Nouveau chantier », « Répondre », « Signaler »… : l'écran derrière est
   assombri, et **un appui au-dessus de la feuille la ferme**. Attention : ce
   qui était tapé dans la feuille part avec elle, même quand on touche à côté
   pour baisser le clavier (déduit). C'était la règle depuis le 04/10, jamais
   vécue sur le téléphone.
-- [ ] **« Joindre… » dans une conversation** (le trombone) : le clavier se
+- [x] **« Joindre… » dans une conversation** (le trombone) : le clavier se
   ferme d'abord, la feuille s'ouvre en entier, et le message tapé est
   toujours là.
 - [ ] **La fenêtre « Votre agent a besoin d'un nom »** arrive seule ; toucher
@@ -5423,7 +5431,7 @@ instant, et un style d'`OpusApp` que plus rien n'utilisait, retiré) :
   refus (c'était déjà ainsi au navigateur). **Question : le garder ainsi, ou
   faire que le voile de CETTE fenêtre ne compte pas de refus ?** (Il faudrait
   une prop de plus dans `FeuilleBas` : une décision.)
-- [ ] **L'ouverture d'Opus** : l'orange plein écran avec le logo, puis les
+- [x] **L'ouverture d'Opus** (dans Opus Dev) : l'orange plein écran avec le logo, puis les
   barrières, sans que le logo saute. Dans Opus Dev le lanceur s'intercale :
   le passage se juge vraiment dans une preview.
 - [ ] **Les conditions d'utilisation et la politique de confidentialité,
@@ -5438,7 +5446,7 @@ instant, et un style d'`OpusApp` que plus rien n'utilisait, retiré) :
 - [ ] **Le glissement du fil Vidéos vers la page de l'artisan** : pendant le
   geste, la page qui arrive a son fond, sa photo, son nom et « Voir sa
   page ».
-- [ ] **Le double appui sur une photo du Fil** : la barre d'actions posée
+- [x] **Le double appui sur une photo du Fil** : la barre d'actions posée
   SUR la photo, sans bande vide dessous, et le cœur qui s'envole au centre.
   Selon la simulation, la barre était jusqu'ici au bas d'une bande vide,
   sous la photo. C'était peut-être ce que vous aviez signalé le 02/10 —
