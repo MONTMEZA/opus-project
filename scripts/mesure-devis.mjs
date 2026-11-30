@@ -4815,6 +4815,165 @@ await section('2b-3 : « Conditions » — quand le client paie : la question to
   await attendre(400);
 });
 
+/* 2c-2 — LES DEUX DÉCISIONS DU PROPRIÉTAIRE DU 30/11 AU SOIR, dans la carte
+   « Conditions » :
+     - « Un 2e appui retire » : toucher la pastille DÉJÀ choisie de l'échéance
+       (« Dès le 8e jour » ou « À la signature ») retire le choix — AUCUNE
+       pastille choisie ensuite, UNE écriture part, et la base relit VIDE
+       (`null`) — pour tous les clients ;
+     - « Oui, cette phrase » : pour un client « pour son entreprise » (la
+       réponse « à quel titre » VALABLE), quand rien n'est choisi, l'aide
+       « Rien de choisi : … » SOUS les deux pastilles ; jamais pour un
+       particulier, ni quand la réponse ne vaut plus (un autre client choisi
+       — la réponse BRUTE reste « pour son entreprise », elle ne vaut plus).
+   La phrase est écrite EN TOUTES LETTRES : `verifier-devis` l'égale à
+   `ECHEANCE_DE_L_ACOMPTE.rienDeChoisi` (la leçon T-C2 de 2b-5 : une copie
+   qu'on changerait seule, ou avec la constante, se voit). La section crée
+   SON brouillon et le supprime : l'invariant qui suit ne bouge pas. */
+const RIEN_DE_CHOISI = 'Rien de choisi : le devis ne dira pas quand se paie cette somme.';
+await section('2c-2 : « Conditions » — un second appui retire l’échéance (une écriture part, relue VIDE), et « Rien de choisi » sous les pastilles pour un client « pour son entreprise », jamais pour un particulier ni sur une réponse qui ne vaut plus (décisions du 30/11 au soir)', async () => {
+  const tailleAvant = page.viewportSize();
+  await page.setViewportSize({ width: 393, height: 852 });
+  await attendre(400);
+  await ecouterLaListe(true);
+  const OBJET = 'Échéance retirée (mesure)';
+  const ouvrirC = async () => {
+    await toucher(page.getByLabel(/^Conditions : /).first());
+    await page.getByText(ECHEANCE_ETIQUETTE, { exact: true }).first().waitFor({ timeout: 6000 });
+    await attendre(500);
+  };
+  const fermerC = async () => {
+    await toucher(parLibelle('Enregistrer les conditions et revenir au devis'));
+    await ecrituresEnRepos();
+    await attendre(PAUSE_DEMO + 400);
+  };
+  const pastillesE = () => page.evaluate(() => [...document.querySelectorAll('[role="button"]')]
+    .filter((e) => /^(Dès le 8e jour( \(par défaut\))?|À la signature)$/.test(e.getAttribute('aria-label') || ''))
+    .map((e) => { const b = e.getBoundingClientRect(); return { l: e.getAttribute('aria-label'), sel: e.getAttribute('aria-selected'), bas: b.bottom }; }));
+  const choisies = async () => (await pastillesE()).filter((p) => p.sel === 'true').map((p) => p.l);
+  /* La valeur RELUE dans la base de démonstration (`api.unDevis`) : `false`,
+     `true`, `null` — ou « absent » / « illisible ». */
+  const echeanceEnBase = () => page.evaluate(async (o) => {
+    const api = window.__opusModule('src/lib/api.js');
+    const l = await api.mesDevis();
+    const dv = (l.devis || []).find((x) => x.objet === o);
+    if (!dv) return 'absent';
+    const r = await api.unDevis(dv.id);
+    return r && r.devis ? { echeance: r.devis.acompteALaSignature, pourQui: r.devis.pourQui } : 'illisible';
+  }, OBJET);
+  const toucherPastille = async (l) => {
+    await toucher(page.locator(`[role="button"][aria-label="${l}"]`).first());
+    await ecrituresEnRepos();
+    await attendre(PAUSE_DEMO + 400);
+  };
+
+  await allerAMesDevis();
+  await toucher(bouton('Nouveau devis'));
+  await page.getByText(BANDEAU).first().waitFor({ timeout: 8000 });
+  await attendre(600);
+  await viderEtTaper(parLibelle('Objet du devis'), OBJET);
+  await toucher(parLibelle('Ajouter un premier poste chiffré'));
+  await taper('Recherche de fuite');
+  await toucher(parLibelle('forfait'));
+  await viderEtTaper(parLibelle('Quantité'), '1');
+  await viderEtTaper(parLibelle('Prix unitaire HT'), '120');
+  await toucher(parLibelle('TVA à 20 %'));
+  await fermerCarte();
+  await ecrituresEnRepos();
+  await attendre(PAUSE_DEMO + 400);
+
+  /* 1. SANS CLIENT : « Dès le 8e jour (par défaut) », puis un SECOND appui
+        sur la même pastille — elle n'est plus choisie, une écriture part, la
+        base relit VIDE. Pas de phrase : aucune réponse « à quel titre ». */
+  await ouvrirC();
+  const p0 = await pastillesE();
+  verifier(`sans client : deux pastilles, aucune choisie, et pas de « ${RIEN_DE_CHOISI} » (${JSON.stringify(p0.map((p) => [p.l, p.sel]))})`,
+    p0.length === 2 && p0[0].l === 'Dès le 8e jour (par défaut)' && p0.every((p) => p.sel === 'false') && !(await texteLu()).includes(RIEN_DE_CHOISI));
+  await toucherPastille('Dès le 8e jour (par défaut)');
+  const b1 = await echeanceEnBase();
+  verifier(`un premier appui sur « Dès le 8e jour (par défaut) » : choisie (${JSON.stringify(await choisies())}), relue FAUX en base (${JSON.stringify(b1)})`,
+    JSON.stringify(await choisies()) === '["Dès le 8e jour"]' && b1 && b1.echeance === false);
+  const e0 = await ecrituresDemo();
+  await toucherPastille('Dès le 8e jour');
+  const e1 = await ecrituresDemo();
+  const b2 = await echeanceEnBase();
+  const p2 = await pastillesE();
+  verifier(`un SECOND appui sur « Dès le 8e jour » RETIRE le choix : aucune pastille choisie (${JSON.stringify(p2.map((p) => [p.l, p.sel]))}), `
+    + `${e1 - e0} écriture partie, relue VIDE en base (${JSON.stringify(b2)}), « (par défaut) » revenu`,
+    p2.length === 2 && p2.every((p) => p.sel === 'false') && p2[0].l === 'Dès le 8e jour (par défaut)' && e1 - e0 >= 1
+    && b2 && b2.echeance === null && !(await texteLu()).includes(RIEN_DE_CHOISI));
+  await toucherPastille('À la signature');
+  const b3 = await echeanceEnBase();
+  const e2 = await ecrituresDemo();
+  await toucherPastille('À la signature');
+  const e3 = await ecrituresDemo();
+  const b4 = await echeanceEnBase();
+  verifier(`« À la signature » : un appui la choisit (relue ${JSON.stringify(b3)}), un second la retire (${e3 - e2} écriture, relue ${JSON.stringify(b4)}, choisies ${JSON.stringify(await choisies())})`,
+    b3 && b3.echeance === true && e3 - e2 >= 1 && b4 && b4.echeance === null && (await choisies()).length === 0);
+  await fermerC();
+
+  /* 2. « POUR SON ENTREPRISE, DANS SON ACTIVITÉ PRINCIPALE » : rien de
+        choisi → la phrase, SOUS les pastilles et avant « Validité » ; un
+        choix la fait taire ; un second appui la ramène, et la base relit
+        VIDE. */
+  await choisirAuCarnet('SCI des Verlusses', 'verl');
+  await toucher(bouton('Répondre'));
+  await jusqua(async () => (await page.locator('[aria-modal="true"]').count()) === 1, 4000);
+  await attendre(300);
+  await toucher(rangeeDeLaFeuille(3));
+  await reponseVue(REPONSE_PRO);
+  await ecrituresEnRepos();
+  await ouvrirC();
+  const tPro = await texteLu();
+  const bPhrase = await boiteDuTexte(RIEN_DE_CHOISI);
+  const yValidite = await boiteDuTexte('Validité de l’offre');
+  const basPastilles = Math.max(...(await pastillesE()).map((p) => p.bas));
+  verifier(`« pour son entreprise », rien de choisi : « ${RIEN_DE_CHOISI} », une fois, SOUS les pastilles (bas ${Math.round(basPastilles)}, `
+    + `phrase y ${bPhrase && Math.round(bPhrase.y)}) et avant « Validité de l’offre » (y ${yValidite && Math.round(yValidite.y)}) ; la pastille sans « (par défaut) »`,
+    tPro.split(RIEN_DE_CHOISI).length === 2 && !!bPhrase && !!yValidite && bPhrase.y >= basPastilles - 0.5 && bPhrase.bas <= yValidite.y
+    && JSON.stringify((await pastillesE()).map((p) => p.l)) === '["Dès le 8e jour","À la signature"]');
+  await capture('2c2-rien-de-choisi-pro');
+  await toucherPastille('Dès le 8e jour');
+  const b5 = await echeanceEnBase();
+  verifier(`…« Dès le 8e jour » choisi : la phrase se tait (relue ${JSON.stringify(b5)})`,
+    !(await texteLu()).includes(RIEN_DE_CHOISI) && b5 && b5.echeance === false && b5.pourQui === 'professionnel');
+  await toucherPastille('Dès le 8e jour');
+  const b6 = await echeanceEnBase();
+  verifier(`…un second appui la retire : la phrase revient, une fois, et la base relit VIDE (${JSON.stringify(b6)})`,
+    (await texteLu()).split(RIEN_DE_CHOISI).length === 2 && (await choisies()).length === 0 && b6 && b6.echeance === null);
+  await fermerC();
+
+  /* 3. UNE RÉPONSE QUI NE VAUT PLUS : un AUTRE client choisi — la réponse
+        BRUTE reste « pour son entreprise » (relue en base), mais elle ne
+        vaut que pour la SCI. La phrase ne la lit pas : elle se tait, et la
+        pastille redit « (par défaut) ». */
+  await choisirAuCarnet('Mme Martin', 'mart');
+  await ecrituresEnRepos();
+  await ouvrirC();
+  const b7 = await echeanceEnBase();
+  verifier(`un autre client (Mme Martin), la réponse brute toujours « ${b7 && b7.pourQui} » : pas de phrase, « Dès le 8e jour (par défaut) »`,
+    !(await texteLu()).includes(RIEN_DE_CHOISI) && b7 && b7.pourQui === 'professionnel'
+    && JSON.stringify((await pastillesE()).map((p) => p.l)) === '["Dès le 8e jour (par défaut)","À la signature"]');
+  await fermerC();
+
+  /* 4. UN PARTICULIER (« Oui, à titre privé ») : rien de choisi, pas de
+        phrase — vide vaut le 8e jour, que la pastille dit « (par défaut) ». */
+  await toucher(bouton('Oui, à titre privé'));
+  await reponseVue(REPONSE_PRIVE);
+  await ouvrirC();
+  verifier('un particulier, rien de choisi : pas de phrase, « Dès le 8e jour (par défaut) »',
+    !(await texteLu()).includes(RIEN_DE_CHOISI) && (await choisies()).length === 0
+    && JSON.stringify((await pastillesE()).map((p) => p.l)) === '["Dès le 8e jour (par défaut)","À la signature"]');
+  await fermerC();
+
+  await toucher(bouton('Supprimer ce brouillon'));
+  await toucher(bouton('Confirmer la suppression de ce brouillon'));
+  await jusqua(async () => !(await dansLaSaisie()), 6000);
+  verifier(`le brouillon « ${OBJET} » est supprimé`, !(await texte()).includes(OBJET));
+  await page.setViewportSize(tailleAvant);
+  await attendre(400);
+});
+
 await section('2b-3 : l’invariant de la démonstration — les sections 2b-3 ne laissent AUCUN brouillon derrière elles (§5.5, 13)', async () => {
   /* « Muret de clôture » (« rien ne manque ») et « Terrasse en bois »
      (exactement deux points) sont mesurés par les sections du lot 2b-1,

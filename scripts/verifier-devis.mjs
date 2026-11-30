@@ -13016,18 +13016,29 @@ console.log('\n  42. le lot 2b-3 — la réparation urgente, « à la signature 
          hors de toute condition —, avec son ancre ; deux pastilles, RIEN de
          choisi d'office, écrites par la voie unique (`choisir`) ; sous elles
          la ligne « pourquoi », seulement « à la signature » ET un acompte
-         posé, puis l'aide de l'échéance, qui n'a pas bougé. */
+         posé, puis l'aide de l'échéance, qui n'a pas bougé.
+         CHANGÉ LE 30/11 AU SOIR, EN LE DISANT (décisions du propriétaire
+         « Un 2e appui retire » et « Oui, cette phrase ») : les deux pastilles
+         n'écrivent plus `choisir({ echeance: false|true }, …)` en dur — elles
+         passent par `choisirEcheance(false|true)`, qui appelle
+         `echeanceApresAppui` (un second appui sur la pastille déjà choisie
+         RETIRE le choix) puis `choisir({ echeance }, 'echeance')` ; le
+         compte des `echeance: true|false` écrits en dur passe donc de 2 à 0.
+         Et entre les pastilles et la ligne « pourquoi » vit désormais l'aide
+         « Rien de choisi » (`rienDeChoisi`), pour un client « pour son
+         entreprise » — section « 2c-2 bis », plus bas, qui la tient. La voie
+         unique, elle, ne change pas : `choisir`, puis `lireConditions`. */
   verifier('j3. « Conditions » : « Quand le client paie-t-il cette somme ? » TOUJOURS montrée, juste après l’aide de la nature, avec son '
-    + 'ancre ; deux pastilles, rien de choisi d’office, écrites par `choisir` ; la ligne « pourquoi » sous elles (« à la signature » ET un '
-    + 'acompte posé), puis l’aide de l’échéance',
+    + 'ancre ; deux pastilles, rien de choisi d’office, écrites par `choisirEcheance` (donc `choisir`) ; sous elles « Rien de choisi » '
+    + '(30/11), puis la ligne « pourquoi » (« à la signature » ET un acompte posé), puis l’aide de l’échéance',
   CDj.includes("<Text style={s.aide}>{aides.nature}</Text> <Text style={s.etiquette} onLayout={ancre('echeance')}>{ECHEANCE_DE_L_ACOMPTE.etiquette}</Text> <View style={s.pastilles}>")
-    && CDj.includes("<Pastille label={pastilleHuitieme} choisie={c.echeance === false} onPress={() => choisir({ echeance: false }, 'echeance')} />")
-    && CDj.includes("<Pastille label={pastilleSignature} choisie={c.echeance === true} onPress={() => choisir({ echeance: true }, 'echeance')} />")
+    && CDj.includes('<Pastille label={pastilleHuitieme} choisie={c.echeance === false} onPress={() => choisirEcheance(false)} />')
+    && CDj.includes('<Pastille label={pastilleSignature} choisie={c.echeance === true} onPress={() => choisirEcheance(true)} />')
     && CDj.includes('const [pastilleHuitieme, pastilleSignature] = pastillesDeLEcheance(c.echeance, reponseATitre);')
     && CDj.includes('const pourquoi = c.echeance === true && acomptePose ? pourquoiPasALaSignature({ reponse: reponseATitre, chantierNeufConso, lignes }) : null;')
     && CDj.includes('const acomptePose = present(devis.acompteCentiemes) || present(devis.acompteCentimes);')
-    && CDj.includes('</View> {!!pourquoi && <Text style={s.pourquoi}>{pourquoi}</Text>} {!!aides.echeance && <Text style={s.aide}>{aides.echeance}</Text>}')
-    && (CDj.match(/\becheance: (?:true|false)\b/g) || []).length === 2,
+    && CDj.includes('</View> {!!rienDeChoisi && <Text style={s.aide}>{rienDeChoisi}</Text>} {!!pourquoi && <Text style={s.pourquoi}>{pourquoi}</Text>} {!!aides.echeance && <Text style={s.aide}>{aides.echeance}</Text>}')
+    && (CDj.match(/\becheance: (?:true|false)\b/g) || []).length === 0,
   CDj.slice(CDj.indexOf('{aides.nature}'), CDj.indexOf('{aides.nature}') + 300));
 
   /* j4. JAMAIS UN BOUTON QUI PROPOSE DE MARQUER une ligne « urgente » pour
@@ -16978,6 +16989,166 @@ console.log('\n  2c-2. les quatre avis de l’écran (cahier §6.4, et l’avis 
     + '« Opus ne l’écrit pas encore », « le 8e jour après la signature »)',
   !/Opus imprimera la certification|Opus ne l’écrit pas encore|le 8e jour après la signature/.test(
     [D.ECHEANCE_ACOMPTE, D.ECHEANCE_ACOMPTE_PRUDENCE, D.AIDE_TAUX_REDUIT, D.LE_LABEL.label.aideDeclaration].join(' ')), '');
+}
+
+console.log('\n  2c-2 bis. un second appui RETIRE l’échéance, et « Rien de choisi » pour un client « pour son entreprise » (décisions du 30/11 au soir), FAITS TOURNER');
+{
+  /* POURQUOI (décisions du propriétaire du 30/11 au soir, « Un 2e appui
+     retire » et « Oui, cette phrase ») : son brouillon porte « pour son
+     entreprise » et « Dès le 8e jour » choisi le 16/11 — la page imprime donc
+     « payable au plus tôt le huitième jour », et rien ne permettait de
+     revenir à « rien ». Désormais, toucher la pastille DÉJÀ choisie retire
+     le choix (`acompte_a_la_signature` redevient vide), et pour un client
+     « pour son entreprise » une aide dit ce que la page fait alors.
+     On tient, en les faisant tourner :
+       a. la règle de l'appui, `echeanceApresAppui`, sur tous les cas ;
+       b. la phrase EN TOUTES LETTRES (espaces ordinaires autour de « : »,
+          comme les aides voisines), et quand elle s'affiche,
+          `phraseRienDeChoisi` — la réponse VALABLE « professionnel » ET
+          rien de choisi, jamais autre chose ;
+       c. LA CHAÎNE D'ÉCRITURE porte `null` jusqu'à la base : la carte
+          (`lireConditions`) l'écrit, `validerDevis` l'accepte, la VRAIE file
+          l'envoie (un seul envoi, la seule colonne), `devisVersBase` (le
+          texte d'api.js, FAIT TOURNER) la traduit, `rowToDevis` la relit
+          vide — et la carte rouverte ne choisit rien ;
+       d. la carte : les DEUX pastilles de l'échéance, et elles seules,
+          passent par `choisirEcheance` → `echeanceApresAppui` ; le prix du
+          devis lui-même NE se défait toujours pas (`choisirCout`, T18 de
+          2b-4) ; la phrase est lue sur `reponseATitre`, la réponse VALABLE
+          que la saisie calcule (`pourQuiValable(devis)`) — jamais la
+          réponse brute ;
+       e. la page dit ce que dit la phrase : pour « professionnel » et rien
+          de choisi, `document-devis.js` n'imprime rien de l'échéance (un
+          LIEN de texte : changer la règle de la page oblige à revoir la
+          phrase) ;
+       f. la copie de la phrase dans `mesure-devis` est ÉGALE à la constante
+          (leçon T-C2 de 2b-5), et sa section est à sa place, ses
+          vérifications écrites telles quelles. */
+  const egal = (a, b) => json(a) === json(b);
+  const PHRASE_ATTENDUE = 'Rien de choisi : le devis ne dira pas quand se paie cette somme.';
+
+  /* a. LA RÈGLE DE L'APPUI. */
+  const A = D.echeanceApresAppui;
+  const casA = [
+    [null, false, false], [null, true, true], [undefined, false, false], [undefined, true, true],
+    [false, false, null], [true, true, null], [false, true, true], [true, false, false],
+    [null, undefined, null], [false, 'x', false], [true, null, true], ['true', true, true], ['false', false, false],
+  ];
+  const fautesA = casA.filter(([v, a, r]) => !Object.is(A(v, a), r)).map(([v, a, r]) => `${json(v)}+${json(a)} → ${json(A(v, a))}, attendu ${json(r)}`);
+  verifier('a. `echeanceApresAppui`, FAITE TOURNER sur 13 cas : vide → la pastille touchée ; l’autre pastille → celle touchée ; la pastille '
+    + 'DÉJÀ choisie, touchée une seconde fois → VIDE (`null`), pour « Dès le 8e jour » comme pour « À la signature » ; un appui qui n’est ni '
+    + 'vrai ni faux ne change rien', typeof A === 'function' && fautesA.length === 0, fautesA.join(' | '));
+
+  /* b. LA PHRASE ET QUAND ELLE S'AFFICHE. */
+  const R = D.phraseRienDeChoisi;
+  const phrase = D.ECHEANCE_DE_L_ACOMPTE.rienDeChoisi;
+  const autres = ['consommateur', 'non_professionnel', 'professionnel_hors_activite', null, undefined, 'Professionnel', ''];
+  const fautesB = [];
+  if (R(null, 'professionnel') !== phrase) fautesB.push('pro + vide');
+  if (R(undefined, 'professionnel') !== phrase) fautesB.push('pro + undefined');
+  if (R(false, 'professionnel') !== null) fautesB.push('pro + 8e jour');
+  if (R(true, 'professionnel') !== null) fautesB.push('pro + signature');
+  autres.forEach((r) => [null, undefined, false, true].forEach((v) => { if (R(v, r) !== null) fautesB.push(`${json(r)} + ${json(v)}`); }));
+  verifier('b. la phrase EN TOUTES LETTRES (« Rien de choisi : le devis ne dira pas quand se paie cette somme. », espaces ordinaires) ; '
+    + '`phraseRienDeChoisi` la rend pour « professionnel » ET rien de choisi, `null` pour un choix fait et pour toute autre réponse '
+    + '(particulier, association, petite entreprise hors de son activité, aucune réponse)',
+  phrase === PHRASE_ATTENDUE && !/[\u00a0\u202f]/.test(phrase) && fautesB.length === 0 && Object.isFrozen(D.ECHEANCE_DE_L_ACOMPTE),
+  fautesB.join(' | '));
+
+  /* c. LA CHAÎNE D'ÉCRITURE, de la carte à la base, avec `null`. */
+  const enBase = { id: 'de0000ee-0000-4000-8000-0000000030b1', acompteCentiemes: 3000, acompteNature: 'acompte', validiteJours: 30, acompteALaSignature: false };
+  const retire = D.lireConditions({ devis: enBase, choix: { ...D.etatInitialConditions(enBase), echeance: D.echeanceApresAppui(false, false) },
+    tapes: { acompte: '30' } });
+  const valide = D.validerDevis({ ...enBase, ...retire.changements });
+  const opsC = [];
+  const fileC = F.creerFileEcriture({
+    devisId: enBase.id, devis: { ...enBase, source: 'manuelle' }, devisEnBase: true, horloge: 10, paires: D.PAIRES_DEVIS,
+    ecrire: async (op) => { opsC.push(op); return null; },
+    relireUn: async () => null, relireTotaux: async () => null, avecDelai: ERR.avecDelai,
+  });
+  fileC.devis({ acompteALaSignature: retire.changements.acompteALaSignature });
+  await fileC.attendre(3000);
+  const APIc = sansCommentairesJs(lire('src/lib/api.js'));
+  let versBaseC = null;
+  try {
+    const m = /function\s+devisVersBase\s*\(/.exec(APIc);
+    const corps = corpsDeFonction(APIc, 'devisVersBase');
+    const vb = new Function(`${APIc.slice(m.index, APIc.indexOf(corps, m.index) + corps.length)}\nreturn devisVersBase;`)();
+    versBaseC = { nul: vb({ acompteALaSignature: null }), absent: vb({ acompteALaSignature: undefined }), envoye: opsC[0] ? vb(opsC[0].valeurs) : null };
+  } catch (e) { versBaseC = { plante: String(e && e.message) }; }
+  const relu = D.rowToDevis({ id: enBase.id, acompte_a_la_signature: null });
+  const rouverte = D.etatInitialConditions(relu);
+  verifier('c. `null` PART jusqu’à la base : la carte l’écrit (`acompteALaSignature: null`, présent — pas « pas touché »), `validerDevis` '
+    + 'l’accepte, la VRAIE file envoie UNE modification de cette seule colonne, `devisVersBase` (api.js, FAIT TOURNER) envoie '
+    + '`acompte_a_la_signature: null` (et rien quand la valeur est `undefined`), `rowToDevis` la relit vide, la carte rouverte ne choisit rien',
+  Object.prototype.hasOwnProperty.call(retire.changements, 'acompteALaSignature') && retire.changements.acompteALaSignature === null
+    && valide.ok === true && opsC.length === 1 && opsC[0].action === 'modifier' && egal(opsC[0].valeurs, { acompteALaSignature: null })
+    && fileC.etatDe('devis') === 'enregistree'
+    && versBaseC && egal(versBaseC.nul, { acompte_a_la_signature: null }) && egal(versBaseC.absent, {})
+    && egal(versBaseC.envoye, { acompte_a_la_signature: null })
+    && relu.acompteALaSignature === null && rouverte.echeance === null,
+  json({ changements: retire.changements, valide, ops: opsC.map((o) => [o.action, o.valeurs]), versBaseC, relu: relu.acompteALaSignature }));
+
+  /* d. LA CARTE — lue sur le code, sans ses commentaires (un composant React
+        ne se fait pas tourner par `node` ; ce qui se mesure est dans
+        `mesure-devis`). */
+  const CDb2 = sansCommentairesJs(lireSiExiste('src/components/ConditionsDevis.js') || '');
+  const CD2 = sansEspaces(CDb2);
+  const corpsEch = sansEspaces(corpsFleche(CDb2, 'const choisirEcheance = (appui) =>'));
+  const corpsCout = sansEspaces(corpsFleche(CDb2, 'const choisirCout = (cout) =>'));
+  const balCond2 = balises(ECR.saisie, 'ConditionsDevis')[0] || '';
+  const d1 = corpsEch === "=> { const echeance = echeanceApresAppui(choix.current.echeance, appui); choisir({ echeance }, 'echeance'); "
+    + 'const rien = phraseRienDeChoisi(echeance, reponseATitre); if (rien) retour.annoncer(rien); }';
+  const d2 = (CD2.match(/\bchoisirEcheance\(/g) || []).length === 2
+    && CD2.includes('<Pastille label={pastilleHuitieme} choisie={c.echeance === false} onPress={() => choisirEcheance(false)} />')
+    && CD2.includes('<Pastille label={pastilleSignature} choisie={c.echeance === true} onPress={() => choisirEcheance(true)} />')
+    && (CD2.match(/\becheanceApresAppui\(/g) || []).length === 1;
+  const d3 = corpsCout.startsWith('=> { if (choix.current.cout === cout) return;') && !/echeanceApresAppui|choisirEcheance/.test(corpsCout)
+    && !/\bcout:\s*null\b/.test(CD2);
+  const d4 = CD2.includes('const rienDeChoisi = phraseRienDeChoisi(c.echeance, reponseATitre);')
+    && (CD2.match(/\bphraseRienDeChoisi\(/g) || []).length === 2
+    && (CD2.match(/\{rienDeChoisi\}/g) || []).length === 1
+    && !/\bpourQui\b/.test(CD2)
+    && /reponseATitre=\{pourQuiValable\(devis\)\}/.test(balCond2);
+  verifier('d. la carte : les DEUX pastilles de l’échéance, et elles seules, passent par `choisirEcheance` (un seul `echeanceApresAppui`), '
+    + 'qui écrit par `choisir` et annonce « Rien de choisi » quand il naît ; le prix du devis ne se défait TOUJOURS PAS (`choisirCout` '
+    + 'commence par « ne rien faire si rien ne change », sans `echeanceApresAppui`, et rien n’écrit `cout: null`) ; la phrase est lue sur `reponseATitre`, '
+    + 'que la saisie calcule par `pourQuiValable(devis)` — jamais sur la réponse brute (`pourQui`) — et affichée une fois',
+  d1 && d2 && d3 && d4, json({ d1, d2, d3, d4, corpsEch: corpsEch.slice(0, 160) }));
+
+  /* e. LA PAGE DIT CE QUE DIT LA PHRASE — un lien de texte, pas une preuve
+        (`verifier-apercu` fait tourner la page). */
+  const DOC = sansEspaces(sansCommentairesJs(lire('src/lib/document-devis.js')));
+  verifier('e. la page (`document-devis.js`) n’imprime l’échéance d’un client « professionnel » que si elle est CHOISIE '
+    + '(`acompte_a_la_signature === true` ou `=== false`) : vide, rien — ce que dit la phrase',
+  DOC.includes("if (d.acompte_a_la_signature === true) phraseAcompte = OPUS.payableALaSignature[nature];")
+    && DOC.includes("else if (!droits.septJours && (valable !== 'professionnel' || d.acompte_a_la_signature === false)) {"),
+  DOC.slice(DOC.indexOf('let phraseAcompte'), DOC.indexOf('let phraseAcompte') + 300));
+
+  /* f. LA COPIE DE `mesure-devis` (T-C2), et sa section. */
+  const M2 = sansCommentairesJs(lire('scripts/mesure-devis.mjs'));
+  const copie = (/^const RIEN_DE_CHOISI = '([^'\n]*)';$/m.exec(M2) || [])[1];
+  const TITRE_M = "await section('2c-2 : « Conditions » — un second appui retire l’échéance";
+  const iSec = M2.indexOf(TITRE_M);
+  const iAvant = M2.indexOf("await section('2b-3 : « Conditions » — quand le client paie");
+  const iApres = M2.indexOf("await section('2b-3 : l’invariant de la démonstration");
+  const corpsSec = iSec >= 0 ? M2.slice(iSec, iApres) : '';
+  const f1 = copie === phrase && (M2.match(/\bconst RIEN_DE_CHOISI\b/g) || []).length === 1;
+  const f2 = iSec > iAvant && iAvant > 0 && iApres > iSec && M2.split(TITRE_M).length === 2
+    && /\n\}\);\n\s*$/.test(M2.slice(iSec, iApres).replace(/\n\s*\n/g, '\n'));
+  const f3 = [
+    "p2.length === 2 && p2.every((p) => p.sel === 'false') && p2[0].l === 'Dès le 8e jour (par défaut)' && e1 - e0 >= 1",
+    '&& b2 && b2.echeance === null && !(await texteLu()).includes(RIEN_DE_CHOISI));',
+    'b3 && b3.echeance === true && e3 - e2 >= 1 && b4 && b4.echeance === null && (await choisies()).length === 0);',
+    'tPro.split(RIEN_DE_CHOISI).length === 2 && !!bPhrase && !!yValidite && bPhrase.y >= basPastilles - 0.5 && bPhrase.bas <= yValidite.y',
+    "(await texteLu()).split(RIEN_DE_CHOISI).length === 2 && (await choisies()).length === 0 && b6 && b6.echeance === null);",
+    "!(await texteLu()).includes(RIEN_DE_CHOISI) && b7 && b7.pourQui === 'professionnel'",
+    "verifier('un particulier, rien de choisi : pas de phrase, « Dès le 8e jour (par défaut) »',",
+  ].every((x) => corpsSec.includes(x)) && !/\|\|\s*true\b|\breturn;/.test(corpsSec);
+  verifier('f. `mesure-devis` : la copie `RIEN_DE_CHOISI` est ÉGALE à la constante (une copie changée seule, ou avec la constante, se '
+    + 'voit) ; sa section est à sa place (après « quand le client paie », avant l’invariant des sections 2b-3), et ses vérifications '
+    + 'sont écrites telles quelles — le second appui relu VIDE, la phrase pour « pour son entreprise », pas sur une réponse qui ne vaut '
+    + 'plus, pas pour un particulier', f1 && f2 && f3, json({ copie, f1, f2, f3 }));
 }
 
 console.log('');

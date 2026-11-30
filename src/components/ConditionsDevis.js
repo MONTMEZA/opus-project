@@ -59,8 +59,13 @@
  * propriétaire du 30/11). Elles écrivent
  * par la VOIE UNIQUE de la carte (`etatInitialConditions` → `choisir` →
  * `lireConditions`) : un choix qui ne passait pas par elle repartait vide à
- * la fermeture, en silence (E-B1). Sous elles, quand « À la signature » est
- * choisi, qu'un acompte est posé et que la règle ne le permet pas, UNE
+ * la fermeture, en silence (E-B1). Depuis le 30/11 au soir (« Un 2e appui
+ * retire »), toucher la pastille DÉJÀ choisie RETIRE le choix — l'échéance
+ * redevient vide, pour tous les clients (`echeanceApresAppui`) — et, pour
+ * un client « pour son entreprise », une aide le dit sous les pastilles :
+ * « Rien de choisi : le devis ne dira pas quand se paie cette somme. »
+ * (`phraseRienDeChoisi`, « Oui, cette phrase »). Sous elles, quand « À la
+ * signature » est choisi, qu'un acompte est posé et que la règle ne le permet pas, UNE
  * phrase dit la première cause (`pourquoiPasALaSignature`) — jamais un
  * bouton qui proposerait de marquer des lignes « urgentes » : une marque
  * fausse, c'est la nullité et le pénal. L'aide de l'échéance ne bouge pas :
@@ -113,6 +118,8 @@ import {
   NATURES_ACOMPTE, VALIDITES_PROPOSEES, PHRASE_RETENUE,
   aidesDeLAcompte, AIDE_REDUCTION, AIDE_ACOMPTE, AIDE_VALIDITE, AIDE_RETENUE,
   ECHEANCE_DE_L_ACOMPTE, pastillesDeLEcheance, pourquoiPasALaSignature,
+  /* 30/11 au soir : un second appui retire l'échéance, et « Rien de choisi ». */
+  echeanceApresAppui, phraseRienDeChoisi,
   centiemesEnSaisie, rangeesDesTotaux, effetDeLaReduction, effetDeLAcompte, libelleAcompte,
   etatInitialConditions, lireConditions, texteEnregistreDans, phraseUniteEnAttente, libellesDesConditions,
   ligneDEtatDeLaCarte,
@@ -217,6 +224,24 @@ const ConditionsDevis = forwardRef(function ConditionsDevis({
   /* Un APPUI change un choix, PUIS la carte s'enregistre entière. */
   const choisir = (x, geste) => { poser(x); enregistrer(geste); };
 
+  /* L'ÉCHÉANCE — UN SECOND APPUI RETIRE LE CHOIX (décision du propriétaire
+     du 30/11 au soir, « Un 2e appui retire ») : la règle vit dans
+     `echeanceApresAppui` (`devis.js`, que `verifier-devis` fait tourner).
+     Toucher la pastille DÉJÀ choisie remet l'échéance à vide (`null`), et
+     cette valeur PART vers la base par la voie unique (`choisir` →
+     `lireConditions` → la file d'écriture), comme les autres choix. Lu dans
+     la RÉFÉRENCE, comme `choisirCout` : deux appuis dans la même boucle
+     voient le même choix. Ni vibration ni annonce de plus que les autres
+     choix de la carte — sauf la phrase « Rien de choisi », qui naît sous la
+     pastille qu'on vient de toucher : elle se dit à VoiceOver, à l'appui.
+     LE PRIX DU DEVIS NE SUIT PAS CETTE RÈGLE (`choisirCout`, T18 de 2b-4). */
+  const choisirEcheance = (appui) => {
+    const echeance = echeanceApresAppui(choix.current.echeance, appui);
+    choisir({ echeance }, 'echeance');
+    const rien = phraseRienDeChoisi(echeance, reponseATitre);
+    if (rien) retour.annoncer(rien);
+  };
+
   /* 2b-4 — « GRATUIT » OU « PAYANT » : seulement si le choix CHANGE (T18,
      critique ÉCRAN-4) — une pastille déjà choisie, retouchée « pour
      valider », ne défait rien et n'écrit rien. Lu dans la RÉFÉRENCE : deux
@@ -261,6 +286,9 @@ const ConditionsDevis = forwardRef(function ConditionsDevis({
   const pourquoi = c.echeance === true && acomptePose
     ? pourquoiPasALaSignature({ reponse: reponseATitre, chantierNeufConso, lignes }) : null;
   const [pastilleHuitieme, pastilleSignature] = pastillesDeLEcheance(c.echeance, reponseATitre);
+  /* « Rien de choisi : … » (30/11 au soir) — sur la MÊME réponse VALABLE que
+     les pastilles (`reponseATitre`, jamais `devis.pourQui`). */
+  const rienDeChoisi = phraseRienDeChoisi(c.echeance, reponseATitre);
   const rangees = rangeesDesTotaux(totaux, regime, { nbOptions });
   const total = rangees.find((r) => r.cle === 'total');
   const reste = rangees.find((r) => r.cle === 'reste');
@@ -431,10 +459,13 @@ const ConditionsDevis = forwardRef(function ConditionsDevis({
         <Text style={s.etiquette} onLayout={ancre('echeance')}>{ECHEANCE_DE_L_ACOMPTE.etiquette}</Text>
         <View style={s.pastilles}>
           <Pastille label={pastilleHuitieme} choisie={c.echeance === false}
-            onPress={() => choisir({ echeance: false }, 'echeance')} />
+            onPress={() => choisirEcheance(false)} />
           <Pastille label={pastilleSignature} choisie={c.echeance === true}
-            onPress={() => choisir({ echeance: true }, 'echeance')} />
+            onPress={() => choisirEcheance(true)} />
         </View>
+        {/* « Rien de choisi » (30/11 au soir) : SOUS les pastilles, jamais
+            au-dessus — rien ne naît sous le doigt au-dessus d'elles (E-I2). */}
+        {!!rienDeChoisi && <Text style={s.aide}>{rienDeChoisi}</Text>}
         {/* Sous les pastilles, la cause — jamais un bouton. */}
         {!!pourquoi && <Text style={s.pourquoi}>{pourquoi}</Text>}
         {!!aides.echeance && <Text style={s.aide}>{aides.echeance}</Text>}

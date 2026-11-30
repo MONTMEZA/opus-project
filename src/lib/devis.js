@@ -2652,6 +2652,12 @@ export const ECHEANCE_DE_L_ACOMPTE = Object.freeze({
   huitiemeJourParDefaut: 'Dès le 8e jour (par défaut)',
   huitiemeJour: 'Dès le 8e jour',
   aLaSignature: 'À la signature',
+  /* L'aide SOUS les deux pastilles, pour un client « pour son entreprise »
+     quand rien n'est choisi (décision du propriétaire du 30/11 au soir,
+     « Oui, cette phrase ») : c'est ce que la page fait alors (DROIT-6,
+     `document-devis.js`) — elle n'écrit rien de l'échéance. Mot pour mot,
+     comparée EN TOUTES LETTRES par `verifier-devis`. */
+  rienDeChoisi: 'Rien de choisi : le devis ne dira pas quand se paie cette somme.',
 });
 
 /** Les deux pastilles de l'échéance, « Dès le 8e jour » à GAUCHE.
@@ -2662,6 +2668,51 @@ export function pastillesDeLEcheance(valeur, reponse = null) {
   const E = ECHEANCE_DE_L_ACOMPTE;
   const parDefaut = (valeur === null || valeur === undefined) && reponse !== 'professionnel';
   return [parDefaut ? E.huitiemeJourParDefaut : E.huitiemeJour, E.aLaSignature];
+}
+
+/**
+ * CE QUE DEVIENT L'ÉCHÉANCE APRÈS UN APPUI sur l'une de ses deux pastilles
+ * (décision du propriétaire du 30/11 au soir, « Un 2e appui retire ») —
+ * `valeur` : ce que la carte porte (`false` « Dès le 8e jour », `true` « À
+ * la signature », `null` rien) ; `appui` : la pastille touchée (`false` ou
+ * `true`). Rend la valeur à écrire :
+ *   - une pastille NON choisie se choisit (vide → elle ; l'autre → elle) ;
+ *   - la pastille DÉJÀ choisie, touchée une seconde fois, RETIRE le choix :
+ *     `null`, la colonne `acompte_a_la_signature` redevient VIDE.
+ *
+ * POURQUOI : sans ce geste, un choix fait une fois ne se défaisait plus —
+ * on passait de l'un à l'autre, jamais à « rien ». Pour un client « pour
+ * son entreprise », c'est pourtant « rien » qui fait taire la page (DROIT-6) :
+ * le propriétaire, qui avait touché « Dès le 8e jour » le 16/11, voyait
+ * « payable au plus tôt le huitième jour » sans pouvoir l'enlever. Pour un
+ * particulier, vide vaut le 8e jour (par défaut) : la page ne change pas.
+ *
+ * CE N'EST PAS LA RÈGLE DU PRIX DU DEVIS (2b-4, T18) : là, une pastille
+ * déjà choisie, retouchée « pour valider », ne fait rien — et cela ne change
+ * pas. Ni les autres pastilles de la carte. Un `appui` qui n'est ni `true`
+ * ni `false` ne change rien (la valeur, ramenée à `true`, `false` ou `null`).
+ */
+export function echeanceApresAppui(valeur, appui) {
+  const actuelle = valeur === true || valeur === false ? valeur : null;
+  if (appui !== true && appui !== false) return actuelle;
+  return actuelle === appui ? null : appui;
+}
+
+/**
+ * L'AIDE « Rien de choisi » SOUS les pastilles de l'échéance (décision du
+ * propriétaire du 30/11 au soir, « Oui, cette phrase ») : la phrase quand le
+ * client commande pour son entreprise, dans son activité principale
+ * (`reponse` === 'professionnel' — la réponse « à quel titre » VALABLE, celle
+ * que reçoit `pastillesDeLEcheance`, jamais la réponse brute) ET que rien
+ * n'est choisi ; sinon `null`. Dans ce cas, la page n'écrit rien de
+ * l'échéance (DROIT-6, `document-devis.js`) — ce n'est pas le seul : au
+ * bâtiment neuf, elle n'en écrit rien non plus quand un choix est fait
+ * (DROIT-3), et la phrase ne s'affiche alors pas. Pour toute autre
+ * réponse, vide vaut le 8e jour, que la pastille dit déjà « (par défaut) ».
+ */
+export function phraseRienDeChoisi(valeur, reponse = null) {
+  return reponse === 'professionnel' && (valeur === null || valeur === undefined)
+    ? ECHEANCE_DE_L_ACOMPTE.rienDeChoisi : null;
 }
 
 /** La réduction et l'acompte ne regardent jamais les OPTIONS (DROIT-6) :
