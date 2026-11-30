@@ -3056,6 +3056,10 @@ export default function SaisieDevisScreen({
              ne se récrit jamais (D3). Elle pose une ligne fixe au-dessus de
              l'interrupteur « Réparation urgente », jamais la case cochée. */
           depuisUneUrgence={devis.source === 'urgence'}
+          /* 2c-2 (ECRAN-2) : une VALEUR aussi — « Oui » à « Pour la TVA ».
+             La page de ce devis n'imprime pas la certification du taux
+             réduit : la carte ne doit pas dire qu'elle l'imprime. */
+          tauxReduitNeuf={devis.chantierNeufTva === true}
         />
       )}
 

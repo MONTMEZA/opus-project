@@ -114,6 +114,7 @@ import {
 import * as A4 from '../src/lib/format-a4.js';
 import * as TOUT_DEVIS from '../src/lib/devis.js';
 import * as TOUT_EMETTEUR from '../src/lib/emetteur.js';
+import * as TOUT_ETAPES from '../src/lib/etapes-apercu.js';
 import {
   tamponner, TEXTES_DU_TAMPON, SEPARATEUR_TETE, FORME_DU_NUMERO, POLICES_STANDARD, issueDesPolices, geometrieDuTampon, policesDuDocument,
   lignesDeLaTete, marquesDeLaTete, piedDeLaPage, sEcritTelQuel,
@@ -521,6 +522,16 @@ const CAS_A = [
     devis: { pour_qui: 'professionnel', acompte_centiemes: 3000, acompte_nature: 'arrhes', acompte_ttc_centimes: 18563 },
     emetteur: { ...EM, modalites_paiement_texte: null },
   }),
+  /* DROIT-6 (décision du propriétaire du 30/11, « Ne rien imprimer ») : le
+     cas d'au-dessus laisse « Quand le client paie » VIDE, et la page ne dit
+     plus rien de l'échéance pour un client « pour son entreprise ». Le même,
+     « Dès le 8e jour » CHOISI : la page imprime ce que l'artisan a choisi,
+     « Les arrhes sont payables au plus tôt le huitième jour… ». Sans lui,
+     aucun document n'imprimerait plus cette phrase (B.12, l'échéance). */
+  cas('arrhes, client pour son entreprise, « Dès le 8e jour » choisi', {
+    devis: { pour_qui: 'professionnel', acompte_centiemes: 3000, acompte_nature: 'arrhes', acompte_ttc_centimes: 18563,
+      acompte_a_la_signature: false },
+  }),
   /* 2c-2 (cahier §3.16, A.5, S73) : ce que le devis CHOISIT dans « Mon
      entreprise », et rien d'autre — les lieux dans l'ordre du DEVIS, sans
      doublon ni orphelin ni ligne d'une autre entreprise ; les signes qui
@@ -538,6 +549,11 @@ const CAS_A = [
     devis: { ...DEVIS_QUI_CHOISIT, pour_qui: 'professionnel' }, lieux: LIEUX_RICHES, labels: LABELS_RICHES,
     sousTraitants: SOUS_TRAITANTS_RICHES,
     attendu: { valable: 'professionnel', lieux: ['lieu-2', 'lieu-1'], labels: ['lab-d', 'lab-a', 'lab-b'], sousTraitants: ['st-2', 'st-1'] },
+  }),
+  /* CONTRADICTEUR (CTL-1, S73b) : des lieux dans « Mon entreprise », AUCUN choisi par le devis — l'instantané n'en garde aucun. */
+  cas('des lieux dans « Mon entreprise », aucun choisi par le devis (contradicteur, S73b)', {
+    devis: { ...DEVIS_QUI_CHOISIT, dechets_lieux: null }, lieux: LIEUX_RICHES, labels: LABELS_RICHES, sousTraitants: SOUS_TRAITANTS_RICHES,
+    attendu: { valable: 'consommateur', lieux: [] },
   }),
   /* Un DATE DE BORD (cahier §8.1, A.6, CT13) : 23 h 30 à Paris le 26/11 — le
      jour est le 27 —, un signe qui finit le 27, un sous-traitant dont le
@@ -996,9 +1012,9 @@ section('A.6 Le déterminisme (K7) : trois fuseaux, deux horloges fausses');
      montrer qu'aucun document n'a changé. Le TEMPS 2 écrira « === 2 » pour
      les trois (CT1, S59). */
   verifier('A.6 les versions portées par l’instantané = VERSION_COMPOSITION et VERSION_GABARIT ; TEMPS 2 de 2c-2 : VERSION_INSTANTANE = 2, '
-    + 'VERSION_COMPOSITION = 2 et VERSION_GABARIT = 2, en dur',
+    + 'VERSION_COMPOSITION = 3 (la relecture, DROIT-1) et VERSION_GABARIT = 2, en dur',
     VERSIONS_DU_RENDU.composition === VERSION_COMPOSITION && VERSIONS_DU_RENDU.gabarit === VERSION_GABARIT && VERSION_INSTANTANE === 2
-      && VERSION_COMPOSITION === 2 && VERSION_GABARIT === 2 && RESULTATS_A[0].r.instantane.version === 2
+      && VERSION_COMPOSITION === 3 && VERSION_GABARIT === 2 && RESULTATS_A[0].r.instantane.version === 2
       && RESULTATS_A[0].r.instantane.versions.composition === VERSION_COMPOSITION
       && RESULTATS_A[0].r.instantane.versions.gabarit === VERSION_GABARIT,
     JSON.stringify([VERSIONS_DU_RENDU, VERSION_GABARIT]));
@@ -1615,7 +1631,8 @@ section('B.12 Les blocs de droit : la grille, la suite des genres, « à joindre
      `droitsDuClient` (devis.js) l'écrit pour la composition. Deux écritures,
      dont une qui JUGE : elles se comparent ici, puis la composition est
      comparée à `droitsDuClient` sur CHAQUE document (cas A et 237 cas de la
-     base). `verifier-mentions` juge la même grille sur son plan (946 cas). */
+     base). `verifier-mentions` juge la même grille sur son plan (947 cas
+     depuis le 30/11 : l'acompte « vide » est une valeur de plus). */
   const GRILLE = JSON.parse(lire('scripts/donnees/grille-2c-2.json'));
   const avecDroit = GRILLE.lignes.filter((l) => l.droit);
   /* Des faits NEUTRES : rien ne retire un bloc (pas de neuf, pas tout
@@ -1642,7 +1659,11 @@ section('B.12 Les blocs de droit : la grille, la suite des genres, « à joindre
      grille dit ce que la RÉPONSE donne, puis les FAITS retirent (cahier
      §3.0) : un bâtiment neuf retire l'avis, le formulaire, l'urgence, les
      sept jours ; des lignes toutes urgentes retirent l'avis, les sept jours
-     et la demande ; la TVA du neuf et le régime retirent la certification ;
+     et la demande — SEULEMENT pour les réponses où la ligne « urgence » de la
+     grille n'est pas « aucun », celles où Opus applique l'exception (la
+     règle du rang 10 ; relecture DROIT-1 du 30/11 : avant, une petite
+     entreprise hors de son activité et une réponse vide les perdaient
+     aussi) ; la TVA du neuf et le régime retirent la certification ;
      « Aucun de ces travaux » retire l'énergie. */
   const TOUS = [...DOCS_A.map(({ c, i, d }) => ({ nom: c.nom, i, d })), ...DOCS_REMISE.map(({ k, i, d }) => ({ nom: `cas-remise ${k.n}`, i, d }))];
   const NATURES = Object.fromEntries(avecDroit.map((l) => [l.id, l.natures]));
@@ -1657,10 +1678,14 @@ section('B.12 Les blocs de droit : la grille, la suite des genres, « à joindre
     const auTaux = (t) => du('certification') && regime === 'reel' && i.devis.chantier_neuf_tva !== true
       && chiffrees.some((l) => l.taux_tva_centiemes != null && Number(l.taux_tva_centiemes) === t);
     const t = i.devis.energie_travaux;
-    const avis = du('retractation_avis') && !neuf && !tout;
-    const phraseUrgence = du('urgence') && !neuf && urgentes;
+    /* La ligne « urgence » de la grille dit À QUI l'exception des réparations
+       urgentes s'applique (la règle du rang 10) : des lignes toutes urgentes
+       ne retirent l'avis et les sept jours que pour ces réponses-là. */
+    const exception = du('urgence');
+    const avis = du('retractation_avis') && !neuf && !(tout && exception);
+    const phraseUrgence = exception && !neuf && urgentes;
     return {
-      avis, phraseUrgence, mixte: phraseUrgence && !tout, septJours: du('sept_jours') && !neuf && !tout,
+      avis, phraseUrgence, mixte: phraseUrgence && !tout, septJours: du('sept_jours') && !neuf && !(tout && exception),
       formulaire: du('formulaire') && !neuf, pieces: du('pieces'), certification10: auTaux(1000), certification55: auTaux(550),
       energie: du('energie') && !(Array.isArray(t) && t.length === 1 && t[0] === 'aucun'), toutUrgent: tout,
     };
@@ -1695,7 +1720,9 @@ section('B.12 Les blocs de droit : la grille, la suite des genres, « à joindre
     }
     /* Sur un devis « Oui » au neuf, AUCUNE échéance du paiement ne s'imprime
        (ni « au plus tôt le huitième jour », ni « à la signature ») : ces
-       chantiers sortent du code de la consommation, et « à la signature »
+       chantiers sortent des règles du code de la consommation sur les
+       contrats hors établissement et à distance (L. 221-2 12° ; relecture
+       DROIT-4 du 30/11), et « à la signature »
        y reste interdit (le marqueur du rang 10 le dit) — S20. */
     const echeances = [...Object.values(OPUS_IMPRIME.payableAuHuitiemeJour), ...Object.values(OPUS_IMPRIME.payableALaSignature)];
     if (i.devis.chantier_neuf_conso === true && d.conditions.some((x) => echeances.includes(x))) presence.push(`${nom} : une échéance sur un neuf`);
@@ -1720,6 +1747,61 @@ section('B.12 Les blocs de droit : la grille, la suite des genres, « à joindre
   presence.length === 0 && ecarts.length === 0 && TOUS.length > 270 && vus('toutUrgent') > 0 && vus('mixte') > 0
     && TOUS.some(({ i }) => i.devis.chantier_neuf_conso === true) && vus('certification55') > 0,
   [...presence.slice(0, 5), ...ecarts.slice(0, 3).map((n) => `droitsDuClient ≠ oracle : ${n}`)].join(' | '));
+
+  /* QUAND SE PAIE LA SOMME DEMANDÉE D'AVANCE (relecture 2c-2 du 30/11 :
+     DROIT-3 et DROIT-6, deux décisions du propriétaire) — l'échéance
+     attendue, écrite ICI, à part de la composition, document par document :
+       - « À la signature » choisi, un acompte, et la règle du rang 10 ne le
+         permet pas (elle le permet pour un client « pour son entreprise »,
+         ou quand TOUTES les lignes chiffrées sont urgentes pour une réponse
+         où l'exception s'applique : la ligne « urgence » de la grille) : le
+         marqueur du rang 10 — sa VARIANTE « voyez « Conditions » » sur un
+         devis « Oui » au neuf (DROIT-3 : « pas avant sept jours » y serait
+         faux ou incomplet) ;
+       - sinon, sur un devis « Oui » au neuf : rien ;
+       - « À la signature » permis : « … payable à la signature du devis » ;
+       - avec les sept jours : rien (ils le disent déjà) ;
+       - sans eux : « … au plus tôt le huitième jour… », SAUF pour un client
+         « pour son entreprise » quand l'artisan n'a pas touché « Quand le
+         client paie » (vide : rien, DROIT-6 — « Ne rien imprimer »).
+     Une seule phrase au plus, et le point `devis_acompte_signature` vu
+     exactement quand un marqueur est posé. Chaque branche doit être vue sur
+     au moins un document : sinon la règle n'est pas éprouvée. */
+  const ECHEANCES_ET_MARQUEURS = [...Object.values(OPUS_IMPRIME.payableAuHuitiemeJour), ...Object.values(OPUS_IMPRIME.payableALaSignature),
+    MARQUEURS_DROIT.acompteSignature.texte, MARQUEURS_DROIT.acompteSignatureNeuf.texte];
+  const echeanceAttendue = (i) => {
+    const dv = i.devis;
+    if (dv.acompte_centiemes == null && dv.acompte_centimes == null) return { texte: null, branche: 'sans acompte' };
+    const reponse = dv.pour_qui_valable ?? 'vide';
+    const n = dv.acompte_nature === 'acompte' || dv.acompte_nature === 'arrhes' ? dv.acompte_nature : 'sansNature';
+    const neuf = dv.chantier_neuf_conso === true;
+    const o = oracle(i);
+    const permis = reponse === 'professionnel' || (o.toutUrgent && NATURES.urgence[reponse] !== 'aucun');
+    if (dv.acompte_a_la_signature === true && !permis) {
+      return neuf ? { texte: MARQUEURS_DROIT.acompteSignatureNeuf.texte, branche: 'marqueur du neuf' }
+        : { texte: MARQUEURS_DROIT.acompteSignature.texte, branche: 'marqueur ordinaire' };
+    }
+    if (neuf) return { texte: null, branche: 'neuf, rien' };
+    if (dv.acompte_a_la_signature === true) return { texte: OPUS_IMPRIME.payableALaSignature[n], branche: 'à la signature' };
+    if (o.septJours) return { texte: null, branche: 'les sept jours' };
+    if (reponse === 'professionnel' && dv.acompte_a_la_signature !== false) return { texte: null, branche: 'pour son entreprise, rien de choisi' };
+    return { texte: OPUS_IMPRIME.payableAuHuitiemeJour[n], branche: 'huitième jour' };
+  };
+  const fautesEcheance = [];
+  const branchesVues = {};
+  for (const { nom, i, d } of TOUS) {
+    const { texte, branche } = echeanceAttendue(i);
+    branchesVues[branche] = (branchesVues[branche] || 0) + 1;
+    const trouvees = d.conditions.filter((x) => ECHEANCES_ET_MARQUEURS.includes(x));
+    if (!egal(trouvees, texte ? [texte] : [])) fautesEcheance.push(`${nom} (${branche}) : ${JSON.stringify(trouvees)}`);
+    const marqueur = texte === MARQUEURS_DROIT.acompteSignature.texte || texte === MARQUEURS_DROIT.acompteSignatureNeuf.texte;
+    if (d.marqueursVus.includes('devis_acompte_signature') !== marqueur) fautesEcheance.push(`${nom} (${branche}) : le point du rang 10`);
+  }
+  const BRANCHES = ['marqueur du neuf', 'marqueur ordinaire', 'à la signature', 'huitième jour', 'pour son entreprise, rien de choisi',
+    'les sept jours', 'neuf, rien'];
+  verifier(`B.12 l’échéance de la somme demandée d’avance, document par document, par un oracle écrit ici — ${JSON.stringify(branchesVues)}`,
+    fautesEcheance.length === 0 && BRANCHES.every((b) => branchesVues[b] > 0), fautesEcheance.slice(0, 5).join(' | ')
+      || `branche jamais vue : ${BRANCHES.filter((b) => !(branchesVues[b] > 0)).join(', ')}`);
 
   /* LA SUITE DES GENRES de chaque bloc à forme FIXE, en toutes lettres
      (CT13) : une zone retirée, un genre changé, une case de plus se
@@ -1973,6 +2055,173 @@ section('B.12 Les blocs de droit : la grille, la suite des genres, « à joindre
     + `${d9Juges} blocs, dont ${d9Complets} où rien ne manque`, fautesD9.length === 0 && d9Juges > 50 && d9Complets > 20,
   fautesD9.slice(0, 4).join(' | '));
 
+
+  /* CONTRADICTEUR (relecture 2c-2, CTL-1) — ORACLES DE CONTENU, écrits ici,
+     à part de la composition : qui l'avis et le formulaire nomment, la suite
+     EXACTE de leurs textes, le modèle sous chaque préfixe de certification,
+     la nature dans la phrase du paiement, le taux de la retenue, le nom sous
+     « Pour l’entreprise ». */
+  const fautesC = [];
+  const vusC = { avis: 0, formulaire: 0, signatures: 0, cert10: 0, cert55: 0, arrhes: 0, acompte: 0, sansNature: 0, retenue: 0, clientEtranger: 0 };
+  const netC = (x) => (typeof x === 'string' && x.trim() ? x.trim() : null);
+  const AVT = REPRODUITS_IMPRIMES.avisType;
+  const FOR = REPRODUITS_IMPRIMES.formulaire;
+  const PREF = [[OPUS_IMPRIME.certificationPrefixe10, REPRODUITS_IMPRIMES.certification10[0], 'cert10'],
+    [OPUS_IMPRIME.certificationPrefixe55, REPRODUITS_IMPRIMES.certification55[0], 'cert55'],
+    [OPUS_IMPRIME.certificationPrefixe55Photovoltaique, REPRODUITS_IMPRIMES.certification55[0], 'cert55']];
+  for (const { nom, i, d } of TOUS) {
+    const ent = enteteImprimeDetaille({ entreprise: i.entreprise, emetteur: i.emetteur, assurances: i.assurances, tarifs: i.tarifs, preuveTva: i.preuve_tva });
+    const p0 = ent.identite[0];
+    const nomEnt = p0 && p0.genre === 'nom' && p0.cle == null ? p0.texte : null;
+    const etab = (i.entreprise || i.emetteur) ? TOUT_EMETTEUR.adresseImprimee(i.entreprise, i.emetteur).etablissement.join(', ') : '';
+    const cli = i.client || {};
+    const etranger = (x) => (x && !(nomEnt && nomEnt.includes(x)) && !(etab && etab.includes(x)) ? x : null);
+    const nomCli = etranger(netC(cli.nom));
+    const adrCli = etranger(netC(cli.adresse));
+    if (nomCli) vusC.clientEtranger += 1;
+    const coordonnees = (ou, coord) => {
+      if (nomEnt && !coord.includes(nomEnt)) fautesC.push(`${nom} : ${ou} sans le nom de l’entreprise`);
+      if (etab && !coord.includes(etab)) fautesC.push(`${nom} : ${ou} sans l’adresse de l’entreprise`);
+      if (nomCli && coord.includes(nomCli)) fautesC.push(`${nom} : ${ou} nomme le client`);
+      if (adrCli && coord.includes(adrCli)) fautesC.push(`${nom} : ${ou} porte l’adresse du client`);
+    };
+    const tr = textesDu(d.retractation);
+    if (tr.some((t) => t.includes('vous devez nous notifier'))) {
+      vusC.avis += 1;
+      const k = tr.indexOf(AVT[1]);
+      const suite = k < 0 ? [] : tr.slice(k);
+      const attendus = [AVT[1], AVT[2], AVT[3], null, AVT[5], AVT[6], AVT[7], AVT[8]];
+      if (d.retractation.titre !== AVT[0] || suite.length !== 8 || attendus.some((a, j) => a !== null && suite[j] !== a)) {
+        fautesC.push(`${nom} : l’avis n’est pas la suite EXACTE de l’avis type`);
+      }
+      coordonnees('l’avis', suite[3] || '');
+    }
+    if (d.formulaire) {
+      vusC.formulaire += 1;
+      const tf = textesDu(d.formulaire);
+      const attendus = [FOR[1], null, FOR[3], FOR[4], FOR[5], FOR[6], FOR[7], FOR[8], FOR[9]];
+      if (d.formulaire.titre !== FOR[0] || tf.length !== 9 || attendus.some((a, j) => a !== null && tf[j] !== a)) {
+        fautesC.push(`${nom} : le formulaire n’est pas la suite EXACTE du modèle`);
+      }
+      coordonnees('le formulaire', tf[1] || '');
+    }
+    const colE = d.signatures && d.signatures.colonnes && d.signatures.colonnes[0];
+    if (colE) {
+      vusC.signatures += 1;
+      const textesE = colE.elements.filter((e) => e.genre === 'texte').map((e) => e.texte);
+      if (colE.titre !== OPUS_IMPRIME.signaturesEntreprise || !egal(textesE, nomEnt ? [nomEnt] : [])) {
+        fautesC.push(`${nom} : « Pour l’entreprise » porte ${JSON.stringify(textesE)} au lieu de ${JSON.stringify(nomEnt)}`);
+      }
+    }
+    if (d.certification) {
+      for (const env of d.certification.enveloppes) {
+        for (let j = 0; j < env.length; j += 1) {
+          const p = PREF.find(([pref]) => env[j].texte === pref);
+          if (!p) continue;
+          vusC[p[2]] += 1;
+          const modele = env.slice(j + 1, j + 4).map((e) => e.texte).join('');
+          if (modele !== p[1]) fautesC.push(`${nom} : sous « ${p[0]} », un autre modèle`);
+        }
+      }
+    }
+    const natureC = i.devis.acompte_nature === 'acompte' || i.devis.acompte_nature === 'arrhes' ? i.devis.acompte_nature : 'sansNature';
+    for (const s of d.conditions) {
+      for (const n of ['acompte', 'arrhes', 'sansNature']) {
+        if (s !== OPUS_IMPRIME.payableALaSignature[n] && s !== OPUS_IMPRIME.payableAuHuitiemeJour[n]) continue;
+        vusC[n] += 1;
+        if (n !== natureC) fautesC.push(`${nom} : la phrase du paiement dit « ${n} » pour un devis « ${natureC} »`);
+      }
+    }
+    const retenues = d.conditions.filter((s) => s.startsWith('Retenue de garantie : '));
+    if (i.devis.retenue_garantie_centiemes != null) {
+      vusC.retenue += 1;
+      const debut = `Retenue de garantie : ${TOUT_DEVIS.tauxLisible(i.devis.retenue_garantie_centiemes)} du montant de chaque acompte`;
+      if (retenues.length !== 1 || !retenues[0].startsWith(debut)) fautesC.push(`${nom} : la retenue ne dit pas son taux (${JSON.stringify(retenues)})`);
+    } else if (retenues.length) fautesC.push(`${nom} : une retenue sans retenue demandée`);
+  }
+  verifier(`B.12 (contradicteur) le CONTENU des blocs de droit, par des oracles écrits ici — ${JSON.stringify(vusC)}`,
+    fautesC.length === 0 && vusC.avis > 20 && vusC.formulaire > 20 && vusC.signatures > 100 && vusC.cert10 > 0 && vusC.cert55 > 0
+    && vusC.arrhes > 0 && vusC.acompte > 0 && vusC.retenue > 0 && vusC.clientEtranger > 20, fautesC.slice(0, 5).join(' | '));
+
+  /* CONTRADICTEUR (CTL-1, suite) — déchets et énergie, sur le code JUSTE :
+     le coût, l'unité, les sortes, les lieux ; chaque date « valable jusqu’au »
+     du bloc énergie est celle d'un signe ou d'un sous-traitant de l'instantané,
+     et chaque SIRET celui d'un sous-traitant. */
+  const fautesD = [];
+  const vusD = { cout: 0, unite: 0, collecte: 0, lieux: 0, dates: 0, sirets: 0 };
+  const chiffresSeuls = (x) => String(x || '').replace(/\D/g, '');
+  const jj = (x) => (typeof x === 'string' && /^\d{4}-\d{2}-\d{2}/.test(x) ? `${x.slice(8, 10)}/${x.slice(5, 7)}/${x.slice(0, 4)}` : null);
+  for (const { nom, i, d } of TOUS) {
+    const dv = i.devis;
+    const td = textesDu(d.dechets);
+    if (d.dechets) {
+      if (dv.dechets_cout_centimes != null) {
+        vusD.cout += 1;
+        const c = Number(dv.dechets_cout_centimes);
+        const euros = `${Math.floor(c / 100)}`.replace(/\B(?=(\d{3})+(?!\d))/g, '#');
+        const attendu = `${euros},${String(c % 100).padStart(2, '0')}`;
+        const lu = td.find((t) => t.startsWith('Estimation des coûts'));
+        if (!lu || lu.replace(/[ \u00a0\u202f]/g, '#').indexOf(`: ${attendu}`.replace(/ /g, '#')) < 0) fautesD.push(`${nom} : coût des déchets ${lu} (attendu ${attendu})`);
+      }
+      const q = td.find((t) => t.startsWith('Estimation de la quantité'));
+      if (q && dv.dechets_unite) {
+        vusD.unite += 1;
+        const bon = dv.dechets_unite === 't' ? /tonnes?\.$/ : /m³\.$/;
+        if (!bon.test(q)) fautesD.push(`${nom} : unité ${q} pour ${dv.dechets_unite}`);
+      }
+      const col = td.find((t) => t.startsWith('Collecte séparée prévue pour : '));
+      if (col) {
+        vusD.collecte += 1;
+        const dits = col.slice('Collecte séparée prévue pour : '.length, -1).split(', ');
+        const choisis = TOUT_DEVIS.FLUX_DECHETS.filter((f) => (dv.dechets_flux || []).includes(f.cle)).map((f) => f.libelle);
+        if (!egal(dits, choisis)) fautesD.push(`${nom} : sortes ${JSON.stringify(dits)} au lieu de ${JSON.stringify(choisis)}`);
+      }
+      for (const l of i.lieux || []) {
+        vusD.lieux += 1;
+        const ligne = td.find((t) => t.includes(l.raison_sociale));
+        if (!ligne || !ligne.includes(l.adresse) || !ligne.includes(l.code_postal) || !ligne.includes(l.ville)) fautesD.push(`${nom} : lieu ${l.id} incomplet : ${ligne}`);
+      }
+    }
+    if (d.energie) {
+      const te = textesDu(d.energie).join(' ');
+      const fins = new Set([...(i.labels || []).map((x) => jj(x.valide_jusquau)), ...(i.sous_traitants || []).map((x) => jj(x.label_valide_jusquau))].filter(Boolean));
+      for (const m of te.matchAll(/valable jusqu’au (\d{2}\/\d{2}\/\d{4})/g)) {
+        vusD.dates += 1;
+        if (!fins.has(m[1])) fautesD.push(`${nom} : « valable jusqu’au ${m[1]} », aucune fin de l’instantané (${[...fins].join(', ')})`);
+      }
+      const sirets = new Set((i.sous_traitants || []).map((x) => chiffresSeuls(x.siret)));
+      for (const m of te.matchAll(/SIRET ([\d \u00a0\u202f]{14,20})/g)) {
+        vusD.sirets += 1;
+        if (!sirets.has(chiffresSeuls(m[1]))) fautesD.push(`${nom} : SIRET ${m[1]} d’aucun sous-traitant`);
+      }
+    }
+  }
+  verifier(`B.12 (contradicteur) déchets et énergie, par des oracles écrits ici — ${JSON.stringify(vusD)}`, fautesD.length === 0
+    && vusD.cout > 0 && vusD.unite > 0 && vusD.collecte > 0 && vusD.lieux > 0 && vusD.dates > 0 && vusD.sirets > 0, fautesD.slice(0, 5).join(' | '));
+
+  /* L'ORDRE DES SORTES (épreuve du 30/11, sabotage C8). L'oracle « les
+     sortes » ci-dessus attend l'ordre du CATALOGUE (`FLUX_DECHETS`), mais
+     aucun document des cas ne range ses sortes dans un autre ordre :
+     l'application les range à chaque appui (`ordonnerFlux`). Une
+     composition qui imprimait l'ordre de la LIGNE passait donc au vert,
+     B.15 compris. Or la base ne trie rien : une ligne écrite par une version
+     plus ancienne ou par un client modifié peut porter un autre ordre, et la
+     page doit rester la même. Un document composé ICI, hors des empreintes
+     (comme ceux de B.7) : un cas qui imprime déjà une collecte, ses sortes
+     remplacées par deux sortes du catalogue rangées À L'ENVERS. */
+  const avecCollecte = TOUS.find(({ d }) => textesDu(d.dechets).some((t) => t.startsWith('Collecte séparée prévue pour : ')));
+  const [sorteA, sorteB] = [TOUT_DEVIS.FLUX_DECHETS[1], TOUT_DEVIS.FLUX_DECHETS[5]];
+  let collecteEnvers = null;
+  if (avecCollecte) {
+    const docEnvers = documentDuDevis({ ...avecCollecte.i, devis: { ...avecCollecte.i.devis, dechets_flux: [sorteB.cle, sorteA.cle] } });
+    collecteEnvers = textesDu(docEnvers.dechets).find((t) => t.startsWith('Collecte séparée prévue pour : ')) || null;
+  }
+  verifier('B.12 (contradicteur) deux sortes de déchets rangées à l’envers du catalogue s’impriment dans l’ordre du catalogue '
+    + '(un document composé ici, hors des empreintes)',
+  !!avecCollecte && !!sorteA && !!sorteB && sorteA.cle !== sorteB.cle
+    && collecteEnvers === `Collecte séparée prévue pour : ${sorteA.libelle}, ${sorteB.libelle}.`,
+  `${avecCollecte ? avecCollecte.nom : 'aucun cas n’imprime de collecte'} : ${collecteEnvers}`);
+
   /* Et aucune place « [prochaine version d’Opus : …] » ne s'imprime plus,
      sur aucun cas (Q2 = C : pas même celle du bâtiment neuf). */
   const restent = TOUS.flatMap(({ nom, d }) => texteDeLaPage(d).filter((x) => x.texte.includes(PREFIXE_A_VENIR)).map((x) => `${nom} : ${x.texte}`));
@@ -2002,6 +2251,7 @@ section('B.12 bis Les marqueurs « [à compléter : …] » de la composition, e
     egal(MARQUEURS_DROIT, {
       acompteSignature: { texte: '[à compléter : quand se paie la somme demandée d’avance — pas avant sept jours pour ce client]',
         cle: 'devis_acompte_signature' },
+      acompteSignatureNeuf: { texte: '[à compléter : quand se paie la somme demandée d’avance — voyez « Conditions »]', cle: 'devis_acompte_signature' },
       decennale: { texte: '[à compléter : l’attestation de votre {assuranceDecennale}, ou « Non » dans « Le chantier »]', cle: 'devis_decennale' },
       attestationDate: { texte: '[à compléter : la date de fin de votre attestation décennale]', cle: 'devis_attestation_date' },
       attestation: { texte: '[à compléter : l’attestation de votre {assuranceDecennale}]', cle: 'devis_attestation' },
@@ -2013,7 +2263,8 @@ section('B.12 bis Les marqueurs « [à compléter : …] » de la composition, e
       energieMentionsPrudence: { texte: '[à compléter : {manque} — label RGE et sous-traitance]', cle: 'devis_energie_mentions_prudence' },
       tauxReduitNeuf: { texte: '[à compléter : un taux réduit sur un bâtiment neuf — voyez « Le chantier »]', cle: 'devis_taux_reduit_neuf' },
       voirEnTete: { texte: '[à compléter : voir l’en-tête]', cle: null },
-    }) && !MARQUEURS_DROIT.acompteSignature.texte.includes('à la signature'), JSON.stringify(MARQUEURS_DROIT));
+    }) && !MARQUEURS_DROIT.acompteSignature.texte.includes('à la signature')
+      && !MARQUEURS_DROIT.acompteSignatureNeuf.texte.includes('à la signature'), JSON.stringify(MARQUEURS_DROIT));
   const vide = docDe('devis vide').d;
   /* 2c-2 (DÉCIDÉ) : six marqueurs de 2c-1, plus les deux des blocs
      nouveaux (déchets et énergie : la réponse vide vaut « Oui », la règle
@@ -2272,11 +2523,11 @@ section('B.16 Les aides de l’écran ne s’impriment jamais ; ni case cochée,
      calculé à un espace de noms importé). */
   const exportsDevis = { ...TOUT_DEVIS };
   LISTE_ECRITE.filter((k) => k in exportsDevis).forEach((k) => chainesProfondes(exportsDevis[k]).forEach(ajouter));
-  for (const module of [TOUT_DEVIS, TOUT_EMETTEUR]) {
+  for (const module of [TOUT_DEVIS, TOUT_EMETTEUR, TOUT_ETAPES]) {
     for (const v of Object.values(module)) {
       if (typeof v !== 'function') { chainesProfondes(v).forEach(ajouter); continue; }
-      /* La SORTIE : sans argument, puis sur le devis de quelques cas. */
-      const essais = [[], ...DOCS_A.slice(0, 12).map(({ c }) => [rowToDevis(c.brut.devis)])];
+      /* La SORTIE : sans argument, puis sur le devis de quelques cas (et, contradicteur, quelques formes simples). */
+      const essais = [[], [true, 0], [true, 1], [true, 2], [false, 1], [false, 2], ...DOCS_A.slice(0, 12).map(({ c }) => [rowToDevis(c.brut.devis)])];
       for (const args of essais) {
         try { chainesProfondes(v(...args)).forEach(ajouter); } catch { /* une fonction qui lève n'aide pas */ }
       }
@@ -5052,8 +5303,13 @@ await sousGarde('H.2', async () => {
        par phrase, chacune dans son état (jouées plus bas). */
     numeroEtDate: 'Le numéro et la date du devis se poseront quand vous le remettrez.',
     presentation: 'La présentation changera avec les trois modèles et votre logo ; le contenu, non.',
-    neuf: 'Ce devis porte sur un bâtiment neuf ou une transformation importante (« Le chantier ») : ces chantiers sortent du code '
-      + 'de la consommation, donc la page ne porte ni le droit de rétractation et son formulaire, ni la demande de commencer avant '
+    /* Relecture DROIT-4 du 30/11 : « sortent du code de la consommation » était
+       faux — L. 221-2 n'écarte ces chantiers que du chapitre des contrats hors
+       établissement et à distance ; le médiateur, les informations de
+       L. 111-1, le label RGE restent dus. Copie suivie, mot pour mot. */
+    neuf: 'Ce devis porte sur un bâtiment neuf ou une transformation importante (« Le chantier ») : ces chantiers sortent des règles du code '
+      + 'de la consommation sur les contrats signés hors de vos locaux ou à distance (art. L.\u00a0221-2), donc la page ne porte ni '
+      + 'le droit de rétractation et son formulaire, ni la demande de commencer avant '
       + 'la fin du délai, ni les sept jours avant tout paiement. Ce que le code de la construction peut demander est dit sous '
       + '« À vérifier », dans « Pour le remettre ».',
     exemple: 'Cet exemple est inventé : il ne se remet jamais.',
@@ -5159,7 +5415,15 @@ await sousGarde('H.2', async () => {
      page dit « à joindre » / « à annexer » ; le neuf = « Oui » au neuf pour
      un client protégé (la grille de la page). Les deux tournures sont
      celles des textes imprimés. Et chaque fait est VRAI au moins une fois :
-     un jeu où tout serait faux ne prouverait rien. */
+     un jeu où tout serait faux ne prouverait rien.
+     ATTENTION (relecture TECH-1 du 30/11) : cet oracle compte les tournures
+     dans TOUT le texte de la page ; il ne vaut QUE parce qu'aucun cas A ne
+     porte la tournure dans un texte TAPÉ. Avant la correction, le code
+     faisait exactement ce compte, et cette vérification figeait le défaut
+     (une désignation « Photos à joindre à ce devis » faisait annoncer une
+     attestation décennale que la page ne demandait pas). La vérification
+     qui suit, « un texte tapé ne change jamais les faits », tient l'autre
+     moitié. */
   const compteDe = (textes, mot) => textes.reduce((n, t) => n + t.split(mot).length - 1, 0);
   const vus = { exemple: 0, decennale: 0, justificatifs: 0, neuf: 0 };
   const fauxPage = DOCS_A.map(({ c, i, d }) => {
@@ -5187,6 +5451,70 @@ await sousGarde('H.2', async () => {
     })()
     && OPUS_IMPRIME.decennale.includes(A_JOINDRE) && OPUS_IMPRIME.energieSigne.includes(A_ANNEXER)
     && OPUS_IMPRIME.energieSousTraitantDetient.includes(A_ANNEXER), fauxPage.slice(0, 4).join(' | '));
+  /* UN TEXTE TAPÉ NE CHANGE JAMAIS LES FAITS (relecture TECH-1 du 30/11) :
+     chaque texte libre de chaque cas A — l'objet, le lieu, le délai, les
+     désignations, la fiche du client, les textes de « Mon entreprise »,
+     les assurances, les lieux de dépôt, les signes, les sous-traitants —
+     suffixé des DEUX tournures, doit rendre les MÊMES faits que le cas tel
+     quel. Et la tournure tapée doit bien ARRIVER sur la page au moins une
+     fois (sinon la vérification ne prouverait rien). */
+  const TOURNURES_TAPEES = ` — pièces ${A_JOINDRE} ; plans ${A_ANNEXER}`;
+  /* LA TOURNURE AU MILIEU NE SUFFIT PAS (épreuve des corrections de la
+     relecture, 30/11/2026) : le texte tapé ci-dessus finit toujours par
+     « à annexer à ce devis ». Deux règles fausses passaient donc au vert —
+     la décennale reconnue à une information qui FINIT par « à joindre à ce
+     devis » (avec ou sans point : c'est la forme « finit par » que la
+     relecture avait d'abord proposée pour l'énergie), et les justificatifs
+     comptés sur TOUTE la page, à tout élément qui finit comme un modèle
+     d'Opus. Mesuré : avec la première, une garantie commerciale tapée
+     « Conditions générales de garantie à joindre à ce devis. », sur un devis
+     « Non » à la décennale, faisait rendre à `phraseDesPiecesAJoindre`
+     « L’attestation décennale n’est pas encore jointe : elle partira avec
+     le devis » (l'exemple « 5 postes », mesuré dans node).
+     D'où des FORMES de plus : à la FIN de chaque texte tapé, la fin exacte
+     de chaque modèle d'Opus qui porte une pièce — prise dans le MODÈLE
+     (`mentions-devis.js`), jamais dans `composition-apercu.js`, qu'elle
+     juge —, avec son point et sans lui. La forme « …à annexer à ce devis ; »
+     d'un sous-traitant n'y est pas : c'est le reste connu de TECH-1 (une
+     raison sociale qui la contiendrait mot pour mot compterait une pièce). */
+  const finDuModele = (m) => m.slice(m.lastIndexOf('}') + 1);
+  const FINS_DES_MODELES = [finDuModele(OPUS_IMPRIME.decennale), finDuModele(OPUS_IMPRIME.energieSigne),
+    finDuModele(OPUS_IMPRIME.energieSousTraitantDetient) + finDuModele(OPUS_IMPRIME.energieSousTraitant)];
+  const FORMES_TAPEES = [TOURNURES_TAPEES, ...FINS_DES_MODELES.flatMap((f) => [f, f.replace(/\.$/, '')])];
+  const suffixer = (o, cles, forme) => {
+    if (o && typeof o === 'object') for (const k of cles) if (typeof o[k] === 'string' && o[k]) o[k] += forme;
+  };
+  const fauxTapes = [];
+  let tapesComparables = 0;
+  const surLaPage = new Map(FORMES_TAPEES.map((f) => [f, 0]));
+  for (const { c } of DOCS_A) {
+    const base = composerLApercu(donneesDe(c), c.entrees.maintenant, POLICES_ESSAI);
+    for (const forme of FORMES_TAPEES) {
+      const t = structuredClone(donneesDe(c));
+      if (t.devisLu && t.devisLu.devis) suffixer(t.devisLu.devis, ['objet', 'lieuAdresse', 'lieuVille', 'delaiExecution'], forme);
+      if (t.devisLu && Array.isArray(t.devisLu.lignes)) t.devisLu.lignes.forEach((l) => suffixer(l, ['designation'], forme));
+      suffixer(t.client, ['nom', 'adresse', 'ville'], forme);
+      suffixer(t.emetteur, ['mediateur_nom', 'mediateur_adresse', 'garantie_legale_texte', 'garantie_commerciale_texte', 'sav_texte',
+        'modalites_paiement_texte', 'modalites_execution_texte', 'reclamations_texte'], forme);
+      suffixer(t.tarifs, ['frais_deplacement_texte'], forme);
+      (t.assurances || []).forEach((a) => suffixer(a, ['libelle', 'assureur_nom', 'assureur_coordonnees', 'couverture', 'numero_contrat'], forme));
+      (t.lieux || []).forEach((a) => suffixer(a, ['raison_sociale', 'adresse', 'libelle'], forme));
+      (t.labels || []).forEach((a) => suffixer(a, ['organisme', 'intitule', 'reference'], forme));
+      (t.sousTraitants || []).forEach((a) => suffixer(a, ['raison_sociale'], forme));
+      const tape = composerLApercu(t, c.entrees.maintenant, POLICES_ESSAI);
+      if (!base.ok || !tape.ok) { if (base.ok !== tape.ok) fauxTapes.push(`${c.nom} (« ${forme} ») : ${base.ok ? 'refusé' : 'accepté'} une fois tapé`); continue; }
+      if (forme === TOURNURES_TAPEES) tapesComparables += 1;
+      if (texteDeLaPage(tape.document).some((x) => x.texte.includes(forme))) surLaPage.set(forme, surLaPage.get(forme) + 1);
+      if (!egal(base.faits, tape.faits)) fauxTapes.push(`${c.nom} (« ${forme} ») : ${JSON.stringify(base.faits)} → ${JSON.stringify(tape.faits)}`);
+    }
+  }
+  const tournureSurLaPage = Math.min(...surLaPage.values());
+  verifier(`H.2 un texte TAPÉ ne change jamais les faits : sur ${tapesComparables} cas A, chaque texte libre suffixé de « ${A_JOINDRE} » `
+    + `et « ${A_ANNEXER} » au milieu, puis, À LA FIN, de la fin exacte de chaque modèle d’Opus qui porte une pièce, avec et sans son point `
+    + `(${FORMES_TAPEES.length} formes), rend les mêmes faits (chaque forme arrive sur la page d’au moins ${tournureSurLaPage} cas)`,
+  fauxTapes.length === 0 && tapesComparables >= 20 && tournureSurLaPage >= 20 && FORMES_TAPEES.length === 7
+    && new Set(FORMES_TAPEES).size === 7 && FINS_DES_MODELES.every((f) => /à (joindre|annexer) à ce devis\.$/.test(f)),
+  fauxTapes.slice(0, 4).join(' | '));
   /* LA SÉANCE LES PASSE à l'écran, dans leur forme fermée — et `null` quand
      la composition n'en donne pas. */
   const avecFaits = creerSeanceEssai({ composer: (dn, m) => composerLApercu(dn, m, POLICES_ESSAI) });

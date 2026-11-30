@@ -417,13 +417,21 @@ export const MENTIONS_OBLIGATOIRES = Object.freeze([
     faits: ['devis.pour_qui_valable', 'devis.chantier_neuf_conso', ...IDENTITE_ETABLISSEMENT, 'emetteur.email'], bloque: [],
     nature: N(L, Pr, L, A, Pr),
   }),
-  /* 26 */
+  /* 26 — pour qui Opus applique l'exception des réparations urgentes : un
+     client à titre privé (C) et, par prudence comme pour le rang 10, une
+     association, une copropriété, une société civile (N). Jamais une petite
+     entreprise hors de son activité (H) ni une réponse vide (V) : L. 221-28
+     8° vise « le domicile du consommateur », et la base refuse alors « à la
+     signature » ; la page leur imprime l'avis et les sept jours comme à un
+     devis sans urgence (relecture DROIT-1, 30/11/2026 : H était « loi » et V
+     « prudence »). `conso_L221_3` reste dans `cas` : la famille de la règle,
+     pas la réponse. */
   entree({
     cle: 'pas_de_retractation_urgence', source: S.L221_5,
     citation: "Lorsque le droit de rétractation ne peut être exercé en application de l'article L. 221-28, l'information selon laquelle le consommateur ne bénéficie pas de ce droit",
-    cas: ['conso_L221_5', 'conso_L221_28', 'conso_L221_3'], qui: PROTEGES, quand: 'phraseUrgence', ou: 'retractation',
+    cas: ['conso_L221_5', 'conso_L221_28', 'conso_L221_3'], qui: ['C', 'N'], quand: 'phraseUrgence', ou: 'retractation',
     temoin: [['Les lignes marquées « réparation urgente » sont proposées à ce titre.']], faits: [...PROTECTION], bloque: [],
-    nature: N(L, Pr, L, A, Pr),
+    nature: N(L, Pr, A, A, A),
   }),
   /* 27 */
   entree({

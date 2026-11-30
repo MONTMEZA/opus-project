@@ -54,8 +54,9 @@ export const VERSION_INSTANTANE = 2;
  * gabarit (`VERSION_GABARIT`, `devis-html.js`). Ce fichier n'importe ni l'un
  * ni l'autre — la composition le lit, le gabarit n'importe rien — : les
  * nombres sont écrits ici une seconde fois, et `verifier-apercu` les compare.
+ * Composition 3 depuis la relecture DROIT-1 du 30/11/2026.
  */
-export const VERSIONS_DU_RENDU = Object.freeze({ composition: 2, gabarit: 2 });
+export const VERSIONS_DU_RENDU = Object.freeze({ composition: 3, gabarit: 2 });
 
 /**
  * LES MODES, en liste FERMÉE qui ferme par défaut (K-m7) : un mode hors de

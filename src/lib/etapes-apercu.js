@@ -142,7 +142,8 @@ export const TEXTES_DE_L_ECRAN = Object.freeze({
   numeroEtDate: 'Le numéro et la date du devis se poseront quand vous le remettrez.',
   presentation: 'La présentation changera avec les trois modèles et votre logo ; le contenu, non.',
   neuf: 'Ce devis porte sur un bâtiment neuf ou une transformation importante (« Le chantier ») : ces chantiers '
-    + 'sortent du code de la consommation, donc la page ne porte ni le droit de rétractation et son formulaire, ni '
+    + 'sortent des règles du code de la consommation sur les contrats signés hors de vos locaux ou à distance '
+    + '(art. L.\u00a0221-2), donc la page ne porte ni le droit de rétractation et son formulaire, ni '
     + 'la demande de commencer avant la fin du délai, ni les sept jours avant tout paiement. Ce que le code de la '
     + 'construction peut demander est dit sous « À vérifier », dans « Pour le remettre ».',
   exemple: 'Cet exemple est inventé : il ne se remet jamais.',

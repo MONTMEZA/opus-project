@@ -397,6 +397,7 @@ const COPIE_OPUS = {
 };
 const COPIE_MARQUEURS_DROIT = {
   acompteSignature: { texte: '[à compléter : quand se paie la somme demandée d’avance — pas avant sept jours pour ce client]', cle: 'devis_acompte_signature' },
+  acompteSignatureNeuf: { texte: '[à compléter : quand se paie la somme demandée d’avance — voyez « Conditions »]', cle: 'devis_acompte_signature' },
   decennale: { texte: '[à compléter : l’attestation de votre {assuranceDecennale}, ou « Non » dans « Le chantier »]', cle: 'devis_decennale' },
   attestationDate: { texte: '[à compléter : la date de fin de votre attestation décennale]', cle: 'devis_attestation_date' },
   attestation: { texte: '[à compléter : l’attestation de votre {assuranceDecennale}]', cle: 'devis_attestation' },
@@ -558,7 +559,10 @@ const AXES = {
   taux: ['10', '55', 'les_deux', 'normal'],
   neufTva: [true, false],
   retenue: [false, true],
-  acompte: ['absent', 'huitieme', 'signature'],
+  /* « vide » : un acompte, et « Quand le client paie » jamais touché
+     (`acompte_a_la_signature` vide) — le cas de DROIT-6 (30/11), que le
+     plan ne composait pas. */
+  acompte: ['absent', 'huitieme', 'signature', 'vide'],
   nature: ['acompte', 'arrhes', null],
   dechets: [true, false, null],
   rubriques: ['remplies', 'aucun_depot', 'rien'],
@@ -692,16 +696,21 @@ function faitsDuCas(c, e) {
     garantieEcrite: c.entete === 'complet',
   };
 }
+/* L'exception des réparations urgentes (L. 221-28 8°, L. 221-10 4°, « au
+   domicile du consommateur ») : pour qui le rang 10 l'applique — écrite ICI,
+   en lettres, à part de `REPONSES_EXCEPTION_URGENCE` (devis.js), qu'elle
+   juge. Relecture DROIT-1 du 30/11 : la page l'appliquait aussi à H et V. */
+const EXCEPTION_URGENCE = ['C', 'N'];
 const ORACLE_QUAND = {
   toujours: () => true,
   remise: () => false,
   reel: (f) => f.reel,
   reelTaux10: (f) => f.reel && f.taux10 && !f.neufTva,
   reelTaux55: (f) => f.reel && f.taux55 && !f.neufTva,
-  avis: (f) => !f.neuf && !f.toutUrgent,
+  avis: (f, x) => !f.neuf && !(f.toutUrgent && EXCEPTION_URGENCE.includes(x)),
   formulaire: (f) => !f.neuf,
-  phraseUrgence: (f) => !f.neuf && f.uneUrgente,
-  septJours: (f) => !f.neuf && !f.toutUrgent,
+  phraseUrgence: (f, x) => !f.neuf && f.uneUrgente && EXCEPTION_URGENCE.includes(x),
+  septJours: (f, x) => !f.neuf && !(f.toutUrgent && EXCEPTION_URGENCE.includes(x)),
   pieces: () => true,
   energie: (f) => f.energie,
   retenue: (f) => f.retenue,
@@ -804,6 +813,14 @@ const NOMMES = [
   ['S35 — hors de son activité : pas de bloc énergie', { reponse: 'professionnel_hors_activite', energie: 'cochee' }],
   ['Q2 = C — « Oui » au neuf : ni avis, ni formulaire, ni sept jours, mais les pièces', { reponse: 'consommateur', neuf: true, urgence: 'quelques' }],
   ['S15 — devis mixte, la phrase de l’urgence', { reponse: 'non_professionnel', neuf: false, urgence: 'quelques' }],
+  /* Relecture 2c-2 du 30/11 : les deux décisions du propriétaire sur QUAND
+     se paie la somme demandée d'avance. */
+  ['DROIT-6 — pour son entreprise, « Quand le client paie » jamais touché : aucune échéance',
+    { reponse: 'professionnel', neuf: false, urgence: 'aucune', acompte: 'vide', nature: 'acompte' }],
+  ['DROIT-6 — pour son entreprise, « Dès le 8e jour » choisi : le huitième jour',
+    { reponse: 'professionnel', neuf: false, urgence: 'aucune', acompte: 'huitieme', nature: 'arrhes' }],
+  ['DROIT-3 — « Oui » au neuf, « À la signature » : le marqueur renvoie à « Conditions »',
+    { reponse: 'consommateur', neuf: true, urgence: 'aucune', acompte: 'signature', nature: 'acompte' }],
 ];
 /* S24 ter : l'option porte le taux de la PREMIÈRE ligne ; ici les postes
    sont à 20 %, donc l'option est mise à 10 % à part. */
@@ -815,6 +832,8 @@ const PLAN = [
 
 const fautesPresence = [];
 const fautesPrecision = [];
+const fautesEcheance = [];
+const branchesEcheance = {};
 const fautesPage = [];
 const refus = [];
 let pages = 0;
@@ -843,7 +862,7 @@ for (const { nom, c } of PLAN) {
   for (const m of MENTIONS_OBLIGATOIRES) {
     if (m.ou === 'aucun') continue;
     const textes = chainesDe(doc[m.ou]);
-    const due = m.qui.includes(x) && ORACLE_QUAND[m.quand](f);
+    const due = m.qui.includes(x) && ORACLE_QUAND[m.quand](f, x);
     const presente = m.temoin.every((g) => groupeTrouve(g, textes, doc, i, m));
     if (due && !presente) fautesPresence.push(`${nom} (${x}) : « ${m.cle} » DUE et absente de ${m.ou}`);
     if (!due) {
@@ -866,7 +885,37 @@ for (const { nom, c } of PLAN) {
     const autre = pv ? MD.OPUS.certificationPrefixe55 : MD.OPUS.certificationPrefixe55Photovoltaique;
     if (!cert.includes(attendu) || cert.includes(autre)) fautesPrecision.push(`${nom} : le préfixe du 5,5 % (photovoltaïque ${pv ? 'coché' : 'non coché'})`);
   }
-  const mixte = ['C', 'N', 'H', 'V'].includes(x) && !f.neuf && f.uneUrgente && !f.toutUrgent;
+  /* QUAND SE PAIE LA SOMME DEMANDÉE D'AVANCE (relecture 2c-2 du 30/11 :
+     DROIT-3 et DROIT-6, deux décisions du propriétaire) — l'échéance
+     attendue, écrite ICI avec les COPIES en toutes lettres, à part de la
+     composition : le marqueur du rang 10 quand « À la signature » n'est pas
+     permis (permis : « pour son entreprise », ou tout urgent pour une
+     réponse de l'exception) — sa variante « voyez « Conditions » » sur un
+     neuf ; rien d'autre sur un neuf ; « à la signature » permis ; rien avec
+     les sept jours ; rien pour « pour son entreprise » quand la pastille n'a
+     pas été touchée ; sinon le huitième jour. */
+  if (c.acompte !== 'absent') {
+    const nat = c.nature === 'acompte' || c.nature === 'arrhes' ? c.nature : 'sansNature';
+    const exception = f.toutUrgent && EXCEPTION_URGENCE.includes(x);
+    const permis = x === 'P' || exception;
+    const sept = x !== 'P' && !f.neuf && !exception;
+    let attendue;
+    let branche;
+    if (c.acompte === 'signature' && !permis) {
+      branche = f.neuf ? 'marqueur du neuf' : 'marqueur ordinaire';
+      attendue = f.neuf ? COPIE_MARQUEURS_DROIT.acompteSignatureNeuf.texte : COPIE_MARQUEURS_DROIT.acompteSignature.texte;
+    } else if (f.neuf) { branche = 'neuf, rien'; attendue = null; } else if (c.acompte === 'signature') {
+      branche = 'à la signature'; attendue = COPIE_OPUS.payableALaSignature[nat];
+    } else if (sept) { branche = 'les sept jours'; attendue = null; } else if (x === 'P' && c.acompte === 'vide') {
+      branche = 'pour son entreprise, rien de choisi'; attendue = null;
+    } else { branche = 'huitième jour'; attendue = COPIE_OPUS.payableAuHuitiemeJour[nat]; }
+    branchesEcheance[branche] = (branchesEcheance[branche] || 0) + 1;
+    const toutes = [...Object.values(COPIE_OPUS.payableALaSignature), ...Object.values(COPIE_OPUS.payableAuHuitiemeJour),
+      COPIE_MARQUEURS_DROIT.acompteSignature.texte, COPIE_MARQUEURS_DROIT.acompteSignatureNeuf.texte];
+    const vues = chainesDe(doc.conditions).filter((t) => toutes.includes(t));
+    if (JSON.stringify(vues) !== JSON.stringify(attendue ? [attendue] : [])) fautesEcheance.push(`${nom} (${x}, ${branche}) : ${JSON.stringify(vues)}`);
+  }
+  const mixte = EXCEPTION_URGENCE.includes(x) && !f.neuf && f.uneUrgente && !f.toutUrgent;
   const retr = doc.retractation;
   const premiere = retr && retr.enveloppes[0] ? retr.enveloppes[0].map((el) => el.texte) : [];
   if (mixte !== (premiere.includes(MD.OPUS.urgence) && premiere.includes(MD.OPUS.mixte))) {
@@ -916,6 +965,11 @@ verifier('…et le plan ÉPROUVE chaque mention imprimée pour chaque réponse q
   jamaisVues.length === 0, jamaisVues.join(', '));
 verifier('…et les précisions que les témoins ne voient pas : le préfixe du photovoltaïque (S21 bis), la phrase du devis mixte dans la première '
   + 'enveloppe de la rétractation (S15, S16)', fautesPrecision.length === 0, fautesPrecision.slice(0, 8).join(' | '));
+const BRANCHES_ECHEANCE = ['marqueur du neuf', 'marqueur ordinaire', 'à la signature', 'huitième jour', 'pour son entreprise, rien de choisi',
+  'les sept jours', 'neuf, rien'];
+verifier(`…et QUAND se paie la somme demandée d’avance, sur tout le plan (DROIT-3 et DROIT-6 du 30/11) : la phrase ou le marqueur attendus, `
+  + `et rien d’autre — ${JSON.stringify(branchesEcheance)}`, fautesEcheance.length === 0 && BRANCHES_ECHEANCE.every((b) => branchesEcheance[b] > 0),
+fautesEcheance.slice(0, 8).join(' | ') || `branche jamais vue : ${BRANCHES_ECHEANCE.filter((b) => !(branchesEcheance[b] > 0)).join(', ')}`);
 section('7. Chaque page : les témoins dans le texte du HTML, et les invariants de page (un seul modèle en 2c-2)');
 verifier(`sur les ${pages} pages : chaque témoin du document est dans la page ; les blocs dans l’ordre d’INVARIANTS_DE_PAGE ; le formulaire, et lui `
   + 'seul, commence un bloc .page-a-part ; les signatures jamais seules dans leur enveloppe', pages === PLAN.length && fautesPage.length === 0,

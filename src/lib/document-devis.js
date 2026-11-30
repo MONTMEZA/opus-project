@@ -89,8 +89,24 @@ import { TRAVAUX_ENERGIE } from '../data/travaux-energie.js';
 /** Le numéro de la composition : `verifier-apercu` fige l'empreinte de chaque
  *  document SOUS ce numéro. Une phrase qui change sans lui est refusée.
  *  2 : les blocs de droit de 2c-2 (cahier §3), sans aucune place
- *  « [prochaine version d’Opus : …] ». */
-export const VERSION_COMPOSITION = 2;
+ *  « [prochaine version d’Opus : …] ».
+ *  3 (relecture DROIT-1 du 30/11/2026) : l'exception des réparations
+ *  urgentes ne vaut plus, sur la page, que pour les réponses où la base
+ *  l'applique (`REPONSES_EXCEPTION_URGENCE`) ; pour une petite entreprise
+ *  hors de son activité ou sans réponse, un devis à lignes urgentes garde
+ *  l'avis, la demande de commencer et les sept jours. Les empreintes de la
+ *  version 2 étaient déjà envoyées (252dbcb).
+ *  Toujours 3 — la version 3 n'a JAMAIS été envoyée, ces deux changements
+ *  vont avec elle (décisions du propriétaire du 30/11) :
+ *  - DROIT-6 (« Ne rien imprimer ») : pour un client « pour son entreprise »
+ *    (`professionnel`), quand l'artisan n'a pas touché « Quand le client
+ *    paie », la page ne dit plus rien de l'échéance de l'acompte ; ce qu'il
+ *    choisit (« Dès le 8e jour » ou « À la signature ») s'imprime ;
+ *  - DROIT-3 (« Oui, ce texte ») : sur un devis « Oui » au bâtiment neuf, le
+ *    marqueur du rang 10 renvoie à « Conditions »
+ *    (`MARQUEURS_DROIT.acompteSignatureNeuf`) au lieu de dire « pas avant
+ *    sept jours pour ce client ». */
+export const VERSION_COMPOSITION = 3;
 
 /* L'espace insécable et la case, par leur code : aucun caractère invisible
    ni aucune séquence d'échappement dans ce fichier. */
@@ -184,6 +200,10 @@ function remplir(modele, valeurs) {
     return String(v);
   });
 }
+/* La ligne de l'attestation décennale, écrite UNE fois : la composition la
+   pose, `faitsDeLApercu` la reconnaît par ÉGALITÉ (jamais par un mot qu'un
+   texte tapé pourrait contenir). */
+export const LIGNE_DECENNALE = remplir(OPUS.decennale, { assuranceDecennale: DECENNALE_DANS_LA_PHRASE });
 /* Un morceau d'un modèle remplacé par un autre : le morceau DOIT y être (un
    texte de `mentions-devis.js` qui changerait se verrait ici). */
 function remplacerDans(modele, morceau, par) {
@@ -560,18 +580,35 @@ export function documentDuDevis(instantane) {
        - la phrase de la somme demandée d'avance : le marqueur du rang 10
          quand « À la signature » n'est pas permis (`signaturePermise`, la
          règle de la base — elle ne lit pas le bâtiment neuf, R1 du 13/11) ;
-         rien sur un devis « Oui » au bâtiment neuf ; « à la signature »
-         quand c'est permis ; « au plus tôt le huitième jour » sinon, hors
-         des sept jours (qui le disent déjà). */
+         sur un devis « Oui » au bâtiment neuf, ce marqueur a sa VARIANTE,
+         qui renvoie à « Conditions » au lieu de dire « pas avant sept
+         jours » (décision du propriétaire du 30/11, DROIT-3 : ces chantiers
+         n'ont pas les sept jours, et la construction d'un logement peut en
+         avoir dix, CCH L. 271-1 et L. 271-2) ; hors de ce marqueur, rien
+         sur un devis « Oui » au neuf ; « à la signature » quand c'est
+         permis ; « au plus tôt le huitième jour » sinon, hors des sept
+         jours (qui le disent déjà) ;
+       - SAUF pour un client qui commande pour son entreprise, dans son
+         activité principale (`professionnel`), quand l'artisan n'a PAS
+         touché « Quand le client paie » (`acompte_a_la_signature` vide) :
+         la page ne dit RIEN de l'échéance (décision du propriétaire du
+         30/11, DROIT-6, « Ne rien imprimer »). « Dès le 8e jour » n'est
+         qu'une valeur par défaut, faite pour protéger un particulier : à ce
+         client, la loi n'impose ni les sept jours ni le huitième jour, et
+         une clause que l'artisan n'a pas choisie ne doit pas l'engager. Ce
+         qu'il CHOISIT (« Dès le 8e jour » ou « À la signature ») s'imprime,
+         pour lui comme pour tout autre client. */
   const acompteDemande = d.acompte_centiemes != null || d.acompte_centimes != null;
   const rang10 = d.acompte_a_la_signature === true && acompteDemande
     && !signaturePermise({ reponse: valable, toutUrgent: droits.toutUrgent });
   const nature = d.acompte_nature === 'acompte' || d.acompte_nature === 'arrhes' ? d.acompte_nature : 'sansNature';
   let phraseAcompte = null;
-  if (rang10) phraseAcompte = poser(MARQUEURS_DROIT.acompteSignature);
+  if (rang10) phraseAcompte = poser(droits.neuf ? MARQUEURS_DROIT.acompteSignatureNeuf : MARQUEURS_DROIT.acompteSignature);
   else if (acompteDemande && !droits.neuf) {
     if (d.acompte_a_la_signature === true) phraseAcompte = OPUS.payableALaSignature[nature];
-    else if (!droits.septJours) phraseAcompte = OPUS.payableAuHuitiemeJour[nature];
+    else if (!droits.septJours && (valable !== 'professionnel' || d.acompte_a_la_signature === false)) {
+      phraseAcompte = OPUS.payableAuHuitiemeJour[nature];
+    }
   }
   const paiement = [droits.septJours ? OPUS.septJours : null, phraseAcompte].filter(Boolean);
 
@@ -582,7 +619,7 @@ export function documentDuDevis(instantane) {
   const etatDecennale = d.engage_decennale !== false ? etatDeLAttestation(i.assurances, i.jour) : null;
   const marqueurDecennale = etatDecennale != null && etatDecennale !== 'valable';
   let ligneDecennale = null;
-  if (etatDecennale === 'valable') ligneDecennale = remplir(OPUS.decennale, { assuranceDecennale: DECENNALE_DANS_LA_PHRASE });
+  if (etatDecennale === 'valable') ligneDecennale = LIGNE_DECENNALE;
   else if (marqueurDecennale) {
     let m = MARQUEURS_DROIT.attestation;
     if (d.engage_decennale !== true) m = MARQUEURS_DROIT.decennale;

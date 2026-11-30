@@ -236,7 +236,9 @@ export const REPRODUITS = Object.freeze({
  * LES RÉDACTIONS D'OPUS (annexe A.1, avec les réponses du propriétaire du
  * 29/11 : Q1 = A, Q3 = A, Q4 = A, Q5 = A, Q6 = « Bon pour accord sur le devis
  * n° … d’un montant de … € TTC » ; Q2 = C, donc AUCUN texte du bâtiment neuf
- * dans la page). `{…}` : une place que la composition remplit.
+ * parmi ces rédactions — seul le marqueur du rang 10 a une variante pour lui,
+ * `MARQUEURS_DROIT.acompteSignatureNeuf`, plus bas). `{…}` : une place que la
+ * composition remplit.
  */
 export const OPUS = Object.freeze({
   /* L'information sur la rétractation (§3.1) : son titre et ses intertitres
@@ -383,11 +385,25 @@ export const OPUS = Object.freeze({
  * « Pour le remettre » qu'il montre ; `cle: null` pour la coordonnée absente
  * de l'avis et du formulaire (le point est compté une fois, dans l'en-tête,
  * D9). Le marqueur du rang 10 ne contient plus « à la signature » (CT5).
- * Aucun marqueur du bâtiment neuf (Q2 = C).
+ * Le bâtiment neuf n'a aucun BLOC ni aucun marqueur À LUI (Q2 = C) : la page
+ * ne dit rien du code de la construction, un avis de l'écran le fait. Une
+ * seule VARIANTE pour lui : le marqueur du rang 10 (`acompteSignatureNeuf`,
+ * décision du propriétaire du 30/11, « Oui, ce texte »). Sur un devis « Oui »
+ * au neuf, « pas avant sept jours pour ce client » serait faux ou incomplet
+ * — ces chantiers sortent des règles des contrats hors établissement
+ * (L. 221-2), et pour la construction d'un logement le code de la
+ * construction peut demander dix jours (CCH L. 271-1 et L. 271-2) : le
+ * marqueur renvoie à « Conditions », qui dit la vraie raison. Même clé,
+ * `devis_acompte_signature` : c'est le même point de la liste. Ni l'un ni
+ * l'autre ne dit « à la signature » (CT5).
  */
 export const MARQUEURS_DROIT = Object.freeze({
   acompteSignature: Object.freeze({
     texte: '[à compléter : quand se paie la somme demandée d’avance — pas avant sept jours pour ce client]',
+    cle: 'devis_acompte_signature',
+  }),
+  acompteSignatureNeuf: Object.freeze({
+    texte: '[à compléter : quand se paie la somme demandée d’avance — voyez « Conditions »]',
     cle: 'devis_acompte_signature',
   }),
   decennale: Object.freeze({

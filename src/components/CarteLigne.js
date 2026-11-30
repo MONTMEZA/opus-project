@@ -100,7 +100,7 @@ import { versCentimes } from '../lib/centimes';
 import * as retour from '../lib/retour';
 import {
   UNITES, UNITE_MAIN_OEUVRE, tauxLisible, versMilliemes, milliemesEnSaisie, centimesEnSaisie,
-  milliemesLisibles, AIDE_TAUX_REDUIT,
+  milliemesLisibles, AIDE_TAUX_REDUIT, MOTIFS_DEVIS,
   LE_CHANTIER, LIBELLE_URGENCE, AIDE_URGENCE, URGENCE_SI_ALLUMEE, DEPUIS_UNE_URGENCE,
 } from '../lib/devis';
 import {
@@ -151,6 +151,12 @@ const CarteLigne = forwardRef(function CarteLigne({
      fixe au-dessus de l'interrupteur « Réparation urgente », jamais la case
      cochée. */
   depuisUneUrgence = false,
+  /* LE DEVIS RÉPOND « OUI » À « POUR LA TVA » (2c-2, ECRAN-2) : une VALEUR,
+     calculée par la saisie (`devis.chantierNeufTva === true`) — la carte ne
+     reçoit pas le devis. Sous une ligne à 10 % ou 5,5 %, elle remplace
+     l'aide du taux réduit par la phrase du point du rang 3 : la page de ce
+     devis n'imprime pas la certification. */
+  tauxReduitNeuf = false,
   onEnregistrer, onFermer, onPosteSuivant, onPosteDansPiece, onMonter, onDescendre, onRetirer,
 }, ref) {
   const refDesignation = useRef(null);
@@ -424,12 +430,19 @@ const CarteLigne = forwardRef(function CarteLigne({
                 {/* À 10 % OU 5,5 % (réponse 3 du propriétaire, le 05/11 :
                     « tout permettre ») : aucun refus — une AIDE, qui dit
                     que le client certifiera sur le devis que le logement a
-                    plus de deux ans, et qu'Opus imprimera cette phrase avec
-                    la place de signer (lot 2c). Sous le taux CHOISI
-                    seulement : une aide sous chaque ligne à 20 % ne dirait
-                    rien. */}
+                    plus de deux ans, et que la page imprime la
+                    certification avec la place de signer (elle l'imprime
+                    depuis 2c-2). Sous le taux CHOISI seulement : une aide
+                    sous chaque ligne à 20 % ne dirait rien.
+                    SAUF sur un devis « Oui » à « Pour la TVA » (bâtiment
+                    neuf, 2c-2, ECRAN-2) : la page n'y imprime AUCUNE
+                    certification, seulement un marqueur sur la ligne. Dire
+                    « Le devis imprime … la certification » serait faux :
+                    la carte montre alors la phrase du point du rang 3
+                    (`MOTIFS_DEVIS.devis_taux_reduit_neuf`), un texte qui
+                    existe déjà — aucun texte nouveau. */}
                 {TAUX_REDUITS.includes(Number(ligne.tauxTvaCentiemes)) && (
-                  <Text style={s.aide}>{AIDE_TAUX_REDUIT}</Text>
+                  <Text style={s.aide}>{tauxReduitNeuf ? MOTIFS_DEVIS.devis_taux_reduit_neuf.phrase : AIDE_TAUX_REDUIT}</Text>
                 )}
               </>
             )}

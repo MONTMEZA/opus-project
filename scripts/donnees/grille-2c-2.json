@@ -6,7 +6,7 @@
     "Elle ne dit que la RÉPONSE : les faits du devis (bâtiment neuf, lignes toutes urgentes, régime de TVA, lignes à taux réduit, déchets « Non »…) retirent ensuite des blocs (cahier §3.0).",
     "Hors de src/ : elle ne s’imprime pas et n’entre pas dans le paquet de l’application."
   ],
-  "version": "2026-11-29",
+  "version": "2026-11-30",
   "reponses": [
     "consommateur",
     "non_professionnel",
@@ -390,14 +390,15 @@
       "natures": {
         "consommateur": "loi",
         "non_professionnel": "prudence",
-        "professionnel_hors_activite": "loi",
+        "professionnel_hors_activite": "aucun",
         "professionnel": "aucun",
-        "vide": "prudence"
+        "vide": "aucun"
       },
       "mentions": [
         "pas_de_retractation_urgence"
       ],
-      "droit": "phraseUrgence"
+      "droit": "phraseUrgence",
+      "note": "L’exception des réparations urgentes (L. 221-28 8°, comme L. 221-10 4° pour les sept jours) ne vaut qu’« au domicile du consommateur » : Opus ne l’applique qu’aux deux réponses où la base permet « à la signature » (le rang 10, `REPONSES_EXCEPTION_URGENCE` dans src/lib/devis.js), jamais à une petite entreprise hors de son activité ni sans réponse, par prudence. Ces deux réponses étaient « loi » et « prudence » jusqu’à la relecture DROIT-1 du 30/11/2026 : la page appliquait l’exception que la base refusait."
     },
     {
       "id": "sept_jours",

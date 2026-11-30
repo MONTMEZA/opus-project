@@ -53,7 +53,10 @@
  * le 8e jour (par défaut) » et « À la signature » —, TOUJOURS montrées,
  * acompte ou non : montrées avec l'acompte seulement, elles naissaient sous
  * la pastille touchée et poussaient « Validité » d'environ 90 points (E-I2).
- * Rien n'est choisi d'office : vide, Opus compte le 8e jour. Elles écrivent
+ * Rien n'est choisi d'office : vide, Opus compte le 8e jour — sauf pour un
+ * client « pour son entreprise » : vide, la page ne dit rien de l'échéance,
+ * et la pastille ne dit pas « (par défaut) » (DROIT-6, décision du
+ * propriétaire du 30/11). Elles écrivent
  * par la VOIE UNIQUE de la carte (`etatInitialConditions` → `choisir` →
  * `lireConditions`) : un choix qui ne passait pas par elle repartait vide à
  * la fermeture, en silence (E-B1). Sous elles, quand « À la signature » est
@@ -257,7 +260,7 @@ const ConditionsDevis = forwardRef(function ConditionsDevis({
   const acomptePose = present(devis.acompteCentiemes) || present(devis.acompteCentimes);
   const pourquoi = c.echeance === true && acomptePose
     ? pourquoiPasALaSignature({ reponse: reponseATitre, chantierNeufConso, lignes }) : null;
-  const [pastilleHuitieme, pastilleSignature] = pastillesDeLEcheance(c.echeance);
+  const [pastilleHuitieme, pastilleSignature] = pastillesDeLEcheance(c.echeance, reponseATitre);
   const rangees = rangeesDesTotaux(totaux, regime, { nbOptions });
   const total = rangees.find((r) => r.cle === 'total');
   const reste = rangees.find((r) => r.cle === 'reste');
@@ -421,8 +424,10 @@ const ConditionsDevis = forwardRef(function ConditionsDevis({
         <Text style={s.aide}>{aides.nature}</Text>
 
         {/* QUAND LE CLIENT PAIE (2b-3) — TOUJOURS montrée, rien de choisi
-            d'office : vide, Opus compte le 8e jour. Deux pastilles, pas un
-            second interrupteur (la carte n'en a qu'un, la retenue). */}
+            d'office : vide, Opus compte le 8e jour (pour un client « pour
+            son entreprise » : vide, la page n'en dit rien, DROIT-6). Deux
+            pastilles, pas un second interrupteur (la carte n'en a qu'un, la
+            retenue). */}
         <Text style={s.etiquette} onLayout={ancre('echeance')}>{ECHEANCE_DE_L_ACOMPTE.etiquette}</Text>
         <View style={s.pastilles}>
           <Pastille label={pastilleHuitieme} choisie={c.echeance === false}

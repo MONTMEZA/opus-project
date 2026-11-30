@@ -21,7 +21,8 @@
  * CE FICHIER N'IMPORTE QUE DES FICHIERS PURS : `node` le fait tourner.
  */
 import { instantaneDuDevis } from './instantane-devis.js';
-import { documentDuDevis, MARQUES, RANG_EN_ATTENTE } from './document-devis.js';
+import { documentDuDevis, MARQUES, RANG_EN_ATTENTE, LIGNE_DECENNALE } from './document-devis.js';
+import { OPUS } from '../data/mentions-devis.js';
 import { devisHtml } from './devis-html.js';
 import { compterLesPlaces, droitsDuClient } from './devis.js';
 import { tamponner } from './tampon-apercu.js';
@@ -34,25 +35,35 @@ import { empreinteFnv1a } from './etapes-apercu.js';
    `mentions-devis.js` — `verifier-apercu` vérifie qu'elles y sont). */
 export const A_JOINDRE = 'à joindre à ce devis';
 export const A_ANNEXER = 'à annexer à ce devis';
-/* Le texte de la PAGE : toutes les chaînes du document, sauf ce que
-   l'écran dit (`avisEcran`) et la liste des marqueurs vus. */
-const HORS_DE_LA_PAGE = new Set(['avisEcran', 'marqueursVus']);
-function textesDeLaPage(v, dehors = false, sortie = []) {
-  if (typeof v === 'string') { if (!dehors) sortie.push(v); return sortie; }
-  if (Array.isArray(v)) { v.forEach((x) => textesDeLaPage(x, dehors, sortie)); return sortie; }
-  if (v && typeof v === 'object') {
-    Object.keys(v).forEach((k) => textesDeLaPage(v[k], dehors || HORS_DE_LA_PAGE.has(k), sortie));
-  }
-  return sortie;
+/* Les justificatifs : un ÉLÉMENT du bloc d'énergie compte une fois s'il
+   porte la FIN d'un modèle d'Opus (prise dans le modèle, jamais recopiée) —
+   jamais un mot cherché dans un texte tapé. POURQUOI (relecture TECH-1 du
+   30/11) : les deux faits se comptaient avant dans TOUT le texte de la
+   page ; une désignation « Photos à joindre à ce devis », un nom de client
+   ou un texte de « Mon entreprise » faisait dire à l'écran que l'attestation
+   décennale partirait avec le devis, alors que la page ne la demandait pas.
+   Le reste connu : une raison sociale de sous-traitant SANS label qui
+   contiendrait mot pour mot la fin d'un de ces modèles compterait une pièce
+   de trop (absurde, noté dans ce qui reste). */
+const apresDernierePlace = (m) => m.slice(m.lastIndexOf('}') + 1);
+const FIN_SIGNE = apresDernierePlace(OPUS.energieSigne);
+const FIN_SOUS_TRAITANT = apresDernierePlace(OPUS.energieSousTraitantDetient);
+const FIN_PHRASE = apresDernierePlace(OPUS.energieSousTraitant);
+function piecesDeLEnergie(document) {
+  const e = document && document.energie && Array.isArray(document.energie.enveloppes) ? document.energie.enveloppes.flat() : [];
+  return e.filter((x) => x && typeof x.texte === 'string' && (x.texte.endsWith(FIN_SIGNE)
+    || x.texte.endsWith(FIN_SOUS_TRAITANT + FIN_PHRASE) || x.texte.includes(FIN_SOUS_TRAITANT + OPUS.energieSousTraitantSeparateur))).length;
 }
-const compter = (textes, mot) => textes.reduce((n, t) => n + t.split(mot).length - 1, 0);
 
 /**
  * LES FAITS DE LA PAGE (2c-2, cahier §6.1) — ce que « Ce que montre cet
  * aperçu » doit savoir, calculé UNE fois, ici, sur le document composé :
  *   - `exemple` : la page porte la marque de l'exemple ;
- *   - `decennale` : la page dit l'attestation décennale « à joindre » ;
- *   - `justificatifs` : combien de justificatifs elle dit « à annexer » ;
+ *   - `decennale` : la page porte LA ligne de l'attestation décennale « à
+ *     joindre » (`LIGNE_DECENNALE`, reconnue par ÉGALITÉ dans les
+ *     informations — jamais par un mot qu'un texte tapé pourrait contenir) ;
+ *   - `justificatifs` : combien d'éléments du bloc d'énergie disent un
+ *     justificatif « à annexer » (`piecesDeLEnergie`) ;
  *   - `neuf` : la page ne porte pas les blocs de rétractation PARCE QUE le
  *     devis est « Oui » au bâtiment neuf — la grille de la page
  *     (`droitsDuClient`, la même que la composition) : un client protégé,
@@ -60,13 +71,12 @@ const compter = (textes, mot) => textes.reduce((n, t) => n + t.split(mot).length
  *     n'existent de toute façon pas : la phrase se tait.
  */
 export function faitsDeLApercu(instantane, document) {
-  const textes = textesDeLaPage(document);
   const d = instantane && instantane.devis ? instantane.devis : {};
   const droits = droitsDuClient({ valable: d.pour_qui_valable ?? null, chantierNeuf: d.chantier_neuf_conso });
   return Object.freeze({
     exemple: !!(document && document.marques && document.marques.exemple),
-    decennale: compter(textes, A_JOINDRE) > 0,
-    justificatifs: compter(textes, A_ANNEXER),
+    decennale: Array.isArray(document && document.informations) && document.informations.includes(LIGNE_DECENNALE),
+    justificatifs: piecesDeLEnergie(document),
     neuf: droits.neuf && droits.protege,
   });
 }

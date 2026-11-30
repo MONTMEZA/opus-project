@@ -12009,10 +12009,29 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
     `${balises(SA, 'PourRemettre').length} balise(s) PourRemettre`);
   }
   /* L'AIDE SOUS UN TAUX RÉDUIT (réponse 3 du 05/11 : « tout permettre ») :
-     sous 10 % et 5,5 % seulement, jamais un refus. */
+     sous 10 % et 5,5 % seulement, jamais un refus. Et, depuis 2c-2
+     (ECRAN-2 / DROIT-5), sur un devis « Oui » à « Pour la TVA » la carte
+     montre la phrase du point du rang 3 au lieu d'`AIDE_TAUX_REDUIT` : la
+     page de ce devis n'imprime pas la certification, l'aide dirait
+     « Le devis imprime … la certification » à tort. La SAISIE doit passer
+     la valeur (`tauxReduitNeuf={devis.chantierNeufTva === true}`) : une
+     carte corrigée qui ne la reçoit jamais garderait le défaut.
+     Et la valeur se lit DANS LA BALISE <CarteLigne>, qui doit être unique,
+     porter `tauxReduitNeuf=` UNE seule fois et aucun étalement (`{...x}`) :
+     l'épreuve du 30/11 (sabotage E7) a posé la prop deux fois, la seconde
+     à `{false}` — en JSX la dernière gagne, la carte ne recevait plus jamais
+     « Oui » —, et la seule présence de la bonne ligne passait au vert ; seul
+     le cliquet du linter (une alerte de plus) le refusait, une garde qui se
+     consomme dès qu'une autre alerte est corrigée dans le même changement. */
+  const balisesCarteLigne = balises(ECR.saisie, 'CarteLigne');
+  const propsTauxNeuf = balisesCarteLigne.length === 1 ? (balisesCarteLigne[0].match(/\btauxReduitNeuf=/g) || []).length : -1;
   verifier('l’aide du taux réduit s’affiche sous 10 % et 5,5 % SEULEMENT (une aide, pas un refus)',
     /const TAUX_REDUITS = Object\.freeze\(\[1000, 550\]\);/.test(ECR.carte)
-    && /\{TAUX_REDUITS\.includes\(Number\(ligne\.tauxTvaCentiemes\)\) && \( <Text style=\{s\.aide\}>\{AIDE_TAUX_REDUIT\}<\/Text> \)\}/.test(sansEspaces(ECR.carte)));
+    && /\{TAUX_REDUITS\.includes\(Number\(ligne\.tauxTvaCentiemes\)\) && \( <Text style=\{s\.aide\}>\{tauxReduitNeuf \? MOTIFS_DEVIS\.devis_taux_reduit_neuf\.phrase : AIDE_TAUX_REDUIT\}<\/Text> \)\}/.test(sansEspaces(ECR.carte))
+    && /tauxReduitNeuf=\{devis\.chantierNeufTva === true\}/.test(ECR.saisie)
+    && propsTauxNeuf === 1 && /tauxReduitNeuf=\{devis\.chantierNeufTva === true\}/.test(balisesCarteLigne[0])
+    && !/\{\s*\.\.\./.test(balisesCarteLigne[0]),
+  `${balisesCarteLigne.length} balise(s) CarteLigne, ${propsTauxNeuf} fois tauxReduitNeuf=`);
 }
 
 console.log('\n  41. le lot 2b-2 — « à quel titre », le chantier, et ce qu’ils changent au calcul, FAITS TOURNER');
@@ -12708,7 +12727,8 @@ console.log('\n  42. le lot 2b-3 — la réparation urgente, « à la signature 
     validite: 30, validiteAutre: false, retenue: false }, tapes: { acompte: '30' } });
   verifier('f. la carte « Conditions » et l’échéance : ouverte puis fermée sans geste, `acompteALaSignature` reste VRAI (rien ne diffère, '
     + 'rien ne part) ; l’acompte vidé GARDE l’échéance (la nature, elle, part avec) ; un choix « Dès le 8e jour » s’écrit FAUX ; un choix '
-    + 'qui ne la porte pas n’en dit rien ; les pastilles (« Dès le 8e jour (par défaut) » tant que c’est vide, à gauche) ; le résumé '
+    + 'qui ne la porte pas n’en dit rien ; les pastilles (« Dès le 8e jour (par défaut) » tant que c’est vide, à gauche — jamais '
+    + '« (par défaut) » pour un client « pour son entreprise », DROIT-6) ; le résumé '
     + '« Acompte 30 % à la signature »',
   fermee.changements.acompteALaSignature === true && videe.changements.acompteALaSignature === true
     && videe.changements.acompteNature === null && choisie.changements.acompteALaSignature === false
@@ -12716,6 +12736,14 @@ console.log('\n  42. le lot 2b-3 — la réparation urgente, « à la signature 
     && egal(D.pastillesDeLEcheance(null), ['Dès le 8e jour (par défaut)', 'À la signature'])
     && egal(D.pastillesDeLEcheance(false), ['Dès le 8e jour', 'À la signature'])
     && egal(D.pastillesDeLEcheance(true), ['Dès le 8e jour', 'À la signature'])
+    /* DROIT-6 (30/11) : pour un client « pour son entreprise », vide, la
+       page ne dit rien de l'échéance — jamais « (par défaut) » ; pour toute
+       autre réponse, vide reste « (par défaut) ». */
+    && egal(D.pastillesDeLEcheance(null, 'professionnel'), ['Dès le 8e jour', 'À la signature'])
+    && egal(D.pastillesDeLEcheance(undefined, 'professionnel'), ['Dès le 8e jour', 'À la signature'])
+    && egal(D.pastillesDeLEcheance(false, 'professionnel'), ['Dès le 8e jour', 'À la signature'])
+    && ['consommateur', 'non_professionnel', 'professionnel_hors_activite', null]
+      .every((r) => egal(D.pastillesDeLEcheance(null, r), ['Dès le 8e jour (par défaut)', 'À la signature']))
     && D.ECHEANCE_DE_L_ACOMPTE.etiquette === 'Quand le client paie-t-il cette somme ?'
     /* 2b-4 : le prix du devis lui-même DIT (« gratuit ») — sans lui, le
        résumé commencerait par ce qui manque (section 25). */
@@ -12995,7 +13023,7 @@ console.log('\n  42. le lot 2b-3 — la réparation urgente, « à la signature 
   CDj.includes("<Text style={s.aide}>{aides.nature}</Text> <Text style={s.etiquette} onLayout={ancre('echeance')}>{ECHEANCE_DE_L_ACOMPTE.etiquette}</Text> <View style={s.pastilles}>")
     && CDj.includes("<Pastille label={pastilleHuitieme} choisie={c.echeance === false} onPress={() => choisir({ echeance: false }, 'echeance')} />")
     && CDj.includes("<Pastille label={pastilleSignature} choisie={c.echeance === true} onPress={() => choisir({ echeance: true }, 'echeance')} />")
-    && CDj.includes('const [pastilleHuitieme, pastilleSignature] = pastillesDeLEcheance(c.echeance);')
+    && CDj.includes('const [pastilleHuitieme, pastilleSignature] = pastillesDeLEcheance(c.echeance, reponseATitre);')
     && CDj.includes('const pourquoi = c.echeance === true && acomptePose ? pourquoiPasALaSignature({ reponse: reponseATitre, chantierNeufConso, lignes }) : null;')
     && CDj.includes('const acomptePose = present(devis.acompteCentiemes) || present(devis.acompteCentimes);')
     && CDj.includes('</View> {!!pourquoi && <Text style={s.pourquoi}>{pourquoi}</Text>} {!!aides.echeance && <Text style={s.aide}>{aides.echeance}</Text>}')
@@ -16840,8 +16868,7 @@ console.log('\n  2c-2. les quatre avis de l’écran (cahier §6.4, et l’avis 
     ['5,5 % + photovoltaïque, en franchise', avis({ devis: PV, lignes: [ligne('a', { tauxTvaCentiemes: 550 })], regime: 'franchise' }), []],
     /* le devis mixte : la phrase de l'urgence ET des lignes qui ne le sont pas */
     ['une ligne urgente et une autre, à titre privé', avis({ lignes: [urgente, ligne('n')] }), ['avis_devis_mixte']],
-    ['une urgente et une autre, réponse vide', avis({ devis: { pourQui: null }, lignes: [urgente, ligne('n')] }),
-      ['avis_devis_mixte', 'avis_urgence_hors_domicile']],
+    ['une urgente et une autre, réponse vide', avis({ devis: { pourQui: null }, lignes: [urgente, ligne('n')] }), []],
     ['tout urgent, à titre privé', avis({ lignes: [urgente, ligne('v', { urgence: true })] }), []],
     ['une urgente et une autre, pour son entreprise', avis({ devis: { pourQui: 'professionnel' }, lignes: [urgente, ligne('n')] }), []],
     ['une urgente et une autre, « Oui » au neuf', avis({ devis: { chantierNeufConso: true }, lignes: [urgente, ligne('n')] }),
@@ -16854,10 +16881,8 @@ console.log('\n  2c-2. les quatre avis de l’écran (cahier §6.4, et l’avis 
       ['avis_urgence_hors_domicile']],
     ['urgent, à titre privé, fiche sans adresse (rien ne prouve un autre lieu)', avis({ lignes: [urgente], client: { nom: 'x' } }), []],
     ['urgent, association', avis({ devis: { pourQui: 'non_professionnel' }, lignes: [urgente] }), ['avis_urgence_hors_domicile']],
-    ['urgent, petite entreprise hors de son activité', avis({ devis: { pourQui: 'professionnel_hors_activite' }, lignes: [urgente] }),
-      ['avis_urgence_hors_domicile']],
-    ['urgent, réponse donnée pour un AUTRE client (pas valable)', avis({ devis: { pourQuiClient: 'c2' }, lignes: [urgente] }),
-      ['avis_urgence_hors_domicile']],
+    ['urgent, petite entreprise hors de son activité', avis({ devis: { pourQui: 'professionnel_hors_activite' }, lignes: [urgente] }), []],
+    ['urgent, réponse donnée pour un AUTRE client (pas valable)', avis({ devis: { pourQuiClient: 'c2' }, lignes: [urgente] }), []],
     ['urgent, pour son entreprise (pas de rétractation du tout)', avis({ devis: { pourQui: 'professionnel' }, lignes: [urgente] }), []],
     ['urgent, « Oui » au neuf (L. 221-2 12°)', avis({ devis: { chantierNeufConso: true }, lignes: [urgente] }), ['avis_chantier_neuf']],
     ['aucune ligne urgente, association', avis({ devis: { pourQui: 'non_professionnel' } }), []],
@@ -16874,6 +16899,52 @@ console.log('\n  2c-2. les quatre avis de l’écran (cahier §6.4, et l’avis 
   const fauxAvis = CAS.filter(([, a, b]) => !egal(a, b)).map(([n, a]) => `${n} : ${json(a)}`);
   verifier(`2c-2 : les quatre avis parlent EXACTEMENT là où la grille de la page le dit (${CAS.length} cas, avec et sans chaque fait)`,
     fauxAvis.length === 0 && CAS.length >= 25, fauxAvis.join(' | '));
+  /* LA PAGE, L'AIDE ET LA BASE NE DIVERGENT PLUS EN SILENCE (relecture
+     DROIT-1, DROIT-2 et ECRAN-1 du 30/11). Avant, pour une petite
+     entreprise hors de son activité ou sans réponse, un devis tout urgent :
+     la page imprimait « Le droit de rétractation ne peut être exercé… » sans
+     l'avis ni les sept jours, pendant que la base refusait « à la
+     signature » (elle n'applique pas l'exception de l'urgence) et que
+     l'aide de « Conditions » disait « le devis le dit à votre client ».
+     Sur 5 réponses × aucune / une / toutes les lignes urgentes × « Oui » ou
+     non au neuf : (1) l'aide `ECHEANCE_ACOMPTE` ne se montre que si la page
+     imprime les sept jours ; (2) la phrase de l'urgence s'imprime EXACTEMENT
+     là où la base applique l'exception (`signaturePermise` d'un devis tout
+     urgent, hors « pour son entreprise ») ; (3) un devis tout urgent ne perd
+     l'avis et les sept jours que là aussi. La liste des réponses où vaut
+     l'exception est écrite une fois (`REPONSES_EXCEPTION_URGENCE`), et en
+     lettres ici. */
+  const fautesMatrice = [];
+  let casMatrice = 0;
+  const LIGNES_MATRICE = {
+    aucune: [ligne('a'), ligne('b')],
+    une: [ligne('a', { urgence: true }), ligne('b')],
+    toutes: [ligne('a', { urgence: true }), ligne('b', { urgence: true })],
+  };
+  for (const reponse of [null, 'consommateur', 'non_professionnel', 'professionnel_hors_activite', 'professionnel']) {
+    for (const [nomLignes, lignesM] of Object.entries(LIGNES_MATRICE)) {
+      for (const neufM of [null, true]) {
+        casMatrice += 1;
+        const nomCas = `${reponse}/${nomLignes}/neuf ${neufM}`;
+        const dr = D.droitsDuClient({ valable: reponse, chantierNeuf: neufM, lignes: lignesM });
+        const aide = D.aidesDeLAcompte({ reponse, chantierNeufConso: neufM, toutUrgent: dr.toutUrgent });
+        if (aide.echeance === D.ECHEANCE_ACOMPTE && !dr.septJours) fautesMatrice.push(`${nomCas} : l’aide dit « le devis le dit », la page non`);
+        const exception = reponse !== 'professionnel' && D.signaturePermise({ reponse, toutUrgent: true });
+        const protegeM = reponse !== 'professionnel';
+        if (dr.phraseUrgence !== (protegeM && neufM !== true && dr.urgentes && exception)) {
+          fautesMatrice.push(`${nomCas} : la phrase de l’urgence ${dr.phraseUrgence ? 'imprimée' : 'absente'} (rang 10 : ${exception})`);
+        }
+        const attendu = protegeM && neufM !== true && !(dr.toutUrgent && exception);
+        if (dr.avis !== attendu || dr.septJours !== attendu) fautesMatrice.push(`${nomCas} : l’avis ${dr.avis}, les sept jours ${dr.septJours}`);
+      }
+    }
+  }
+  verifier(`2c-2 : la page, l’aide de l’échéance et le rang 10 disent la même chose (${casMatrice} cas : 5 réponses × aucune, une, `
+    + 'toutes les lignes urgentes × neuf ou non) — l’exception de l’urgence pour « à titre privé » et « association, copropriété, '
+    + 'société civile » seulement, écrite une fois',
+  fautesMatrice.length === 0 && casMatrice === 30
+    && egal(D.REPONSES_EXCEPTION_URGENCE, ['consommateur', 'non_professionnel']) && Object.isFrozen(D.REPONSES_EXCEPTION_URGENCE),
+  fautesMatrice.slice(0, 4).join(' | '));
   verifier('2c-2 : ils viennent APRÈS les avis d’avant, et un devis sans rien de tout cela n’en a aucun (les cas de 2b restent justes)',
     egal(D.avisDuDevis({ devis: { objet: '  ' }, lignes: [ligne('p')], totaux: { ttc: 0 }, etat: 'liste' }).map((a) => a.cle),
       ['avis_objet', 'avis_gratuit'])

@@ -383,7 +383,8 @@ export const CHAMPS_DEVIS = Object.freeze([
      contrainte seule) — « Ces travaux peuvent-ils engager votre garantie
      décennale ? » (« Le chantier », vide = « Oui » compté par prudence) et
      « Quand le client paie-t-il cette somme ? » (« Conditions », vide ou
-     faux = dès le 8e jour). Aucune date : personne ne la lirait. */
+     faux = dès le 8e jour ; vide, pour un client « pour son entreprise » :
+     la page n'en dit rien, DROIT-6). Aucune date : personne ne la lirait. */
   'engageDecennale', 'acompteALaSignature',
   /* 2b-4 : le prix du devis LUI-MÊME (« Conditions », en dernier), en
      centimes TTC — vide = pas encore dit (le motif du rang 12), 0 = gratuit
@@ -2640,7 +2641,12 @@ export function aidesDeLAcompte({
 
 /** LA QUESTION DE L'ÉCHÉANCE, dans la carte « Conditions » (2b-3, réponse P2
  *  du 12/11, annexe A.4) : « Dès le 8e jour (par défaut) » tant que la
- *  valeur est vide — vide = le 8e jour —, puis « Dès le 8e jour ». */
+ *  valeur est vide — vide = le 8e jour —, puis « Dès le 8e jour ».
+ *  SAUF pour un client « pour son entreprise » (relecture 2c-2, DROIT-6,
+ *  décision du propriétaire du 30/11) : vide, la page ne dit RIEN de
+ *  l'échéance. « (par défaut) » y serait faux : la pastille dit « Dès le 8e
+ *  jour », comme une fois choisie — un texte qui existe, aucun texte
+ *  nouveau. */
 export const ECHEANCE_DE_L_ACOMPTE = Object.freeze({
   etiquette: 'Quand le client paie-t-il cette somme ?',
   huitiemeJourParDefaut: 'Dès le 8e jour (par défaut)',
@@ -2648,10 +2654,14 @@ export const ECHEANCE_DE_L_ACOMPTE = Object.freeze({
   aLaSignature: 'À la signature',
 });
 
-/** Les deux pastilles de l'échéance, « Dès le 8e jour » à GAUCHE. */
-export function pastillesDeLEcheance(valeur) {
+/** Les deux pastilles de l'échéance, « Dès le 8e jour » à GAUCHE.
+ *  `reponse` : la réponse « à quel titre » VALABLE de l'écran (celle que
+ *  reçoivent les aides de l'acompte) — pour « pour son entreprise », jamais
+ *  « (par défaut) » (DROIT-6). */
+export function pastillesDeLEcheance(valeur, reponse = null) {
   const E = ECHEANCE_DE_L_ACOMPTE;
-  return [valeur === null || valeur === undefined ? E.huitiemeJourParDefaut : E.huitiemeJour, E.aLaSignature];
+  const parDefaut = (valeur === null || valeur === undefined) && reponse !== 'professionnel';
+  return [parDefaut ? E.huitiemeJourParDefaut : E.huitiemeJour, E.aLaSignature];
 }
 
 /** La réduction et l'acompte ne regardent jamais les OPTIONS (DROIT-6) :
@@ -3737,7 +3747,8 @@ export function texteEnregistreDans(devis, prefixe, unite) {
  * - 2b-3 (E-B1) : `echeance`, le moment où le client paie l'acompte — `true`
  *   (« À la signature ») si `acompteALaSignature === true`, `false` (« Dès
  *   le 8e jour ») s'il vaut `false`, `null` (rien de choisi : le 8e jour par
- *   défaut) sinon. « Corriger » le rouvre comme on l'a laissé.
+ *   défaut — pour un client « pour son entreprise », rien sur la page,
+ *   DROIT-6) sinon. « Corriger » le rouvre comme on l'a laissé.
  * - 2b-4 : `cout`, le prix du devis LUI-MÊME — `'gratuit'` si
  *   `coutDevisCentimes` vaut 0, `'payant'` s'il est plus grand, `null` s'il
  *   est vide. JAMAIS d'après les tarifs (« Opus propose, l'artisan
@@ -4767,6 +4778,21 @@ export function toutUrgent(lignes) {
   return chiffrees.length > 0 && chiffrees.every((l) => l.urgence === true);
 }
 
+/* LES RÉPONSES « À QUEL TITRE » POUR LESQUELLES OPUS APPLIQUE L'EXCEPTION
+   DES RÉPARATIONS URGENTES — écrites UNE fois, lues par `signaturePermise`
+   (le rang 10) ET par `droitsDuClient` (la page). L. 221-10 4° (les sept
+   jours) et L. 221-28 8° (la rétractation) portent la MÊME condition : « au
+   domicile du consommateur ». Opus l'applique à un client à titre privé et,
+   comme depuis 2b-3, à une association, une copropriété ou une société
+   civile ; jamais à une petite entreprise hors de son activité, ni sans
+   réponse, par prudence (`POURQUOI_PAS_A_LA_SIGNATURE.professionnel_hors_activite`).
+   Avant la relecture DROIT-1 du 30/11, la page l'appliquait aussi à ces deux
+   réponses : elle imprimait « Le droit de rétractation ne peut être
+   exercé… » et retirait l'avis et les sept jours, pendant que la base
+   refusait « à la signature » pour le même devis. Une seule liste, pour que
+   la page et la base ne puissent plus diverger en silence. */
+export const REPONSES_EXCEPTION_URGENCE = Object.freeze(['consommateur', 'non_professionnel']);
+
 /**
  * « À LA SIGNATURE » EST-IL PERMIS ? (2b-3, réponse P2 du 12/11) — LA règle,
  * écrite UNE fois côté téléphone, la même que le rang 10 de la base
@@ -4793,7 +4819,7 @@ export function toutUrgent(lignes) {
  */
 export function signaturePermise({ reponse = null, toutUrgent: tout = false } = {}) {
   return reponse === 'professionnel'
-    || (tout === true && (reponse === 'consommateur' || reponse === 'non_professionnel'));
+    || (tout === true && REPONSES_EXCEPTION_URGENCE.includes(reponse));
 }
 
 /**
@@ -4887,17 +4913,22 @@ export function pourquoiPasALaSignature({ reponse = null, chantierNeufConso = nu
  *     refusée ;
  *   - `avis` : l'information sur la rétractation (l'avis type) ET la
  *     demande de commencer avant la fin du délai — un client protégé, pas de
- *     bâtiment neuf, pas un devis tout urgent (L. 221-28 8°) ;
+ *     bâtiment neuf, pas un devis tout urgent POUR UNE RÉPONSE OÙ OPUS
+ *     APPLIQUE L'EXCEPTION (L. 221-28 8°, `REPONSES_EXCEPTION_URGENCE`) : pour
+ *     une petite entreprise hors de son activité, ou sans réponse, un devis
+ *     tout urgent garde l'avis (relecture DROIT-1, 30/11) ;
  *   - `formulaire` : un client protégé, pas de bâtiment neuf — UN DEVIS TOUT
  *     URGENT COMPRIS (L. 221-9 al. 4 le veut sans condition, L. 242-6 punit
  *     son absence ; DR4) ;
  *   - `phraseUrgence` : « Le droit de rétractation ne peut être exercé… » —
- *     un client protégé, pas de bâtiment neuf, une ligne urgente ;
+ *     un client protégé, pas de bâtiment neuf, une ligne urgente, et une
+ *     réponse où Opus applique l'exception (`REPONSES_EXCEPTION_URGENCE`) ;
  *   - `mixte` : la phrase du devis mixte (et, à l'écran, « faites deux
  *     devis ») — la phrase de l'urgence sur un devis qui n'est PAS tout
  *     urgent ;
  *   - `septJours` : « Aucun paiement … avant l'expiration d'un délai de sept
- *     jours » — comme `avis` (L. 221-10 4° lève le délai pour l'urgence) ;
+ *     jours » — comme `avis` (L. 221-10 4° lève le délai pour l'urgence, avec
+ *     la même condition que L. 221-28 8°) ;
  *   - `pieces` : « Souhaitez-vous conserver les pièces … remplacées ? » —
  *     un client protégé, sur TOUS ses devis (Q4 = A du 29/11), un devis tout
  *     urgent et un devis « Oui » au neuf compris ;
@@ -4933,7 +4964,12 @@ export function droitsDuClient({
   const neuf = chantierNeuf === true;
   const tout = toutUrgent(chiffrees);
   const urgentes = chiffrees.some((l) => l.urgence === true);
-  const phraseUrgence = protege && !neuf && urgentes;
+  /* L'exception des réparations urgentes, la règle du rang 10 (voir
+     `REPONSES_EXCEPTION_URGENCE`) : sans elle, des lignes marquées ne
+     retirent rien de la page. */
+  const exceptionUrgence = REPONSES_EXCEPTION_URGENCE.includes(valable);
+  const phraseUrgence = protege && !neuf && urgentes && exceptionUrgence;
+  const sansDelai = tout && exceptionUrgence;
   const auTaux = (t) => regime === 'reel' && chantierNeufTva !== true
     && chiffrees.some((l) => present(l.tauxTvaCentiemes) && Number(l.tauxTvaCentiemes) === t);
   const certification10 = auTaux(1000);
@@ -4943,11 +4979,11 @@ export function droitsDuClient({
     neuf,
     toutUrgent: tout,
     urgentes,
-    avis: protege && !neuf && !tout,
+    avis: protege && !neuf && !sansDelai,
     formulaire: protege && !neuf,
     phraseUrgence,
     mixte: phraseUrgence && !tout,
-    septJours: protege && !neuf && !tout,
+    septJours: protege && !neuf && !sansDelai,
     pieces: protege,
     energie: energieConcerne(valable) && !estAucun(energieTravaux),
     certification10,
@@ -5609,10 +5645,11 @@ export const AVIS_DU_DEVIS = Object.freeze({
  *   - `avis_devis_mixte` : la page imprime la phrase de l'urgence et des
  *     lignes qui ne le sont pas (`mixte`, D6) ;
  *   - `avis_urgence_hors_domicile` : la page imprime la phrase de
- *     l'urgence (`phraseUrgence`), et le client n'est pas, selon l'écran, un
- *     particulier à titre privé (une réponse vide compte : Opus ne le sait
- *     pas), ou le lieu des travaux n'est pas son adresse
- *     (`lieuAutreQueLAdresse`, D32) ;
+ *     l'urgence (`phraseUrgence`, donc une réponse « à titre privé » ou
+ *     « association, copropriété, société civile » depuis la relecture
+ *     DROIT-1 du 30/11), et le client n'est pas, selon l'écran, un
+ *     particulier à titre privé, ou le lieu des travaux n'est pas son
+ *     adresse (`lieuAutreQueLAdresse`, D32) ;
  *   - `avis_chantier_neuf` : « Oui » au bâtiment neuf, quelle que soit la
  *     réponse « à quel titre » (Q2 = C).
  */
