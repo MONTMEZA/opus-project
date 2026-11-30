@@ -1,0 +1,573 @@
+{
+  "_lisez_moi": [
+    "LA GRILLE « QUI » de l’étape 2c-2, écrite UNE fois, en toutes lettres (cahier §3.0 ; D4, CT7).",
+    "Pour chaque ligne et chaque réponse à « À quel titre ce client commande-t-il ? » (la réponse VALABLE, ou vide) : « loi » (la loi le demande), « prudence » (Opus le traite comme dû sans le savoir), « regle_opus » (une règle d’Opus), « aucun » (rien ne s’imprime pour ce client).",
+    "Elle JUGE : la nature de chaque entrée de MENTIONS_OBLIGATOIRES (scripts/donnees/mentions-obligatoires.mjs) doit lui être égale, et `droitsDuClient` (src/lib/devis.js) doit poser un bloc qui a un `droit` exactement pour les réponses où la ligne n’est pas « aucun ».",
+    "Elle ne dit que la RÉPONSE : les faits du devis (bâtiment neuf, lignes toutes urgentes, régime de TVA, lignes à taux réduit, déchets « Non »…) retirent ensuite des blocs (cahier §3.0).",
+    "Hors de src/ : elle ne s’imprime pas et n’entre pas dans le paquet de l’application."
+  ],
+  "version": "2026-11-29",
+  "reponses": [
+    "consommateur",
+    "non_professionnel",
+    "professionnel_hors_activite",
+    "professionnel",
+    "vide"
+  ],
+  "natures": [
+    "loi",
+    "prudence",
+    "regle_opus",
+    "aucun"
+  ],
+  "convention_hors_etablissement": "« loi » pour un consommateur et pour une petite entreprise hors de son activité veut dire : la loi le demande pour un contrat conclu HORS ÉTABLISSEMENT, le cas qu’Opus suppose pour tous les devis (décision du 09/11) ; l’écran dit « Par prudence » là où Opus ne sait pas.",
+  "lignes": [
+    {
+      "id": "date_redaction",
+      "titre": "La date de rédaction (posée par la remise, 2c-3)",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "regle_opus",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "date_redaction"
+      ],
+      "droit": null
+    },
+    {
+      "id": "nom_adresse_entreprise",
+      "titre": "Le nom et l’adresse de l’entreprise",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "loi",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "loi",
+        "vide": "loi"
+      },
+      "mentions": [
+        "nom_adresse_entreprise"
+      ],
+      "droit": null
+    },
+    {
+      "id": "forme_juridique",
+      "titre": "La forme juridique (et le capital d’une société)",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "loi",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "loi",
+        "vide": "loi"
+      },
+      "mentions": [
+        "forme_juridique"
+      ],
+      "droit": null
+    },
+    {
+      "id": "immatriculation",
+      "titre": "L’immatriculation (RCS ou RNE)",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "loi",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "loi",
+        "vide": "loi"
+      },
+      "mentions": [
+        "immatriculation"
+      ],
+      "droit": null
+    },
+    {
+      "id": "telephone_email",
+      "titre": "Le téléphone et l’e-mail de l’entreprise",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "aucun",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "telephone_email"
+      ],
+      "droit": null
+    },
+    {
+      "id": "numero_tva",
+      "titre": "Le numéro de TVA intracommunautaire (règle d’Opus du 05/11)",
+      "natures": {
+        "consommateur": "regle_opus",
+        "non_professionnel": "regle_opus",
+        "professionnel_hors_activite": "regle_opus",
+        "professionnel": "regle_opus",
+        "vide": "regle_opus"
+      },
+      "mentions": [
+        "numero_tva"
+      ],
+      "droit": null
+    },
+    {
+      "id": "nom_client",
+      "titre": "Le nom du client",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "prudence",
+        "professionnel": "regle_opus",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "nom_client"
+      ],
+      "droit": null
+    },
+    {
+      "id": "lieu_execution",
+      "titre": "Le lieu d’exécution",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "prudence",
+        "professionnel": "regle_opus",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "lieu_execution"
+      ],
+      "droit": null
+    },
+    {
+      "id": "nature_travaux",
+      "titre": "La nature des travaux",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "regle_opus",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "nature_travaux"
+      ],
+      "droit": null
+    },
+    {
+      "id": "decompte_detaille",
+      "titre": "Le décompte détaillé",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "prudence",
+        "professionnel": "regle_opus",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "decompte_detaille"
+      ],
+      "droit": null
+    },
+    {
+      "id": "frais_deplacement",
+      "titre": "Les frais de déplacement",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "prudence",
+        "professionnel": "regle_opus",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "frais_deplacement"
+      ],
+      "droit": null
+    },
+    {
+      "id": "somme_globale",
+      "titre": "La somme globale",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "regle_opus",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "somme_globale"
+      ],
+      "droit": null
+    },
+    {
+      "id": "taux_tva_par_taux",
+      "titre": "Le taux de TVA",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "prudence",
+        "professionnel": "regle_opus",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "taux_tva_par_taux"
+      ],
+      "droit": null
+    },
+    {
+      "id": "validite",
+      "titre": "La durée de validité de l’offre",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "prudence",
+        "professionnel": "regle_opus",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "validite"
+      ],
+      "droit": null
+    },
+    {
+      "id": "payant_gratuit",
+      "titre": "Le devis gratuit ou payant",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "prudence",
+        "professionnel": "regle_opus",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "payant_gratuit"
+      ],
+      "droit": null
+    },
+    {
+      "id": "delai_execution",
+      "titre": "Le délai d’exécution",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "regle_opus",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "delai_execution"
+      ],
+      "droit": null
+    },
+    {
+      "id": "garanties_legales",
+      "titre": "Les garanties légales",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "aucun",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "garanties_legales"
+      ],
+      "droit": null
+    },
+    {
+      "id": "garantie_commerciale_sav",
+      "titre": "La garantie commerciale et le service après-vente, s’il y en a",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "prudence",
+        "professionnel": "aucun",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "garantie_commerciale_sav"
+      ],
+      "droit": null
+    },
+    {
+      "id": "mediateur",
+      "titre": "Le médiateur de la consommation",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "aucun",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "mediateur"
+      ],
+      "droit": null
+    },
+    {
+      "id": "modalites_paiement_execution_reclamations",
+      "titre": "Les modalités de paiement, d’exécution et de réclamation",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "aucun",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "modalites_paiement_execution",
+        "traitement_reclamations"
+      ],
+      "droit": null
+    },
+    {
+      "id": "assurance_professionnelle",
+      "titre": "L’assurance de responsabilité professionnelle",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "prudence",
+        "professionnel": "regle_opus",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "assurance_professionnelle"
+      ],
+      "droit": null
+    },
+    {
+      "id": "profession_reglementee",
+      "titre": "La profession réglementée (pas encore imprimée)",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "prudence",
+        "professionnel": "aucun",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "profession_reglementee"
+      ],
+      "droit": null
+    },
+    {
+      "id": "retractation_avis",
+      "titre": "Rétractation (l’avis type) et demande de commencer avant la fin du délai",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "aucun",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "retractation_information",
+        "demande_execution_anticipee"
+      ],
+      "droit": "avis"
+    },
+    {
+      "id": "formulaire",
+      "titre": "Le formulaire de rétractation",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "aucun",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "formulaire_retractation"
+      ],
+      "droit": "formulaire"
+    },
+    {
+      "id": "urgence",
+      "titre": "« Pas de droit de rétractation » (réparation urgente)",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "aucun",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "pas_de_retractation_urgence"
+      ],
+      "droit": "phraseUrgence"
+    },
+    {
+      "id": "sept_jours",
+      "titre": "Sept jours sans paiement",
+      "natures": {
+        "consommateur": "regle_opus",
+        "non_professionnel": "regle_opus",
+        "professionnel_hors_activite": "regle_opus",
+        "professionnel": "aucun",
+        "vide": "regle_opus"
+      },
+      "mentions": [
+        "sept_jours"
+      ],
+      "droit": "septJours",
+      "note": "Une règle d’Opus faite des mots de L. 221-10, qui ne cite pas la loi (DR2) : la loi ne le demande qu’à un consommateur et, par L. 221-3, à une petite entreprise hors de son activité, hors établissement."
+    },
+    {
+      "id": "pieces",
+      "titre": "Les pièces remplacées",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "prudence",
+        "professionnel": "aucun",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "pieces_remplacees"
+      ],
+      "droit": "pieces",
+      "note": "« loi » pour un consommateur : pour un dépannage, une réparation ou un entretien (arrêté du 24/01/2017, art. 1er) ; Opus ne le sait pas et l’imprime sur tous ces devis (Q4 = A, 29/11)."
+    },
+    {
+      "id": "certification",
+      "titre": "La certification du taux réduit",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "loi",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "loi",
+        "vide": "loi"
+      },
+      "mentions": [
+        "certification_10",
+        "certification_55"
+      ],
+      "droit": "certification"
+    },
+    {
+      "id": "retenue",
+      "titre": "La retenue de garantie",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "loi",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "loi",
+        "vide": "loi"
+      },
+      "mentions": [
+        "retenue_garantie"
+      ],
+      "droit": null
+    },
+    {
+      "id": "dechets",
+      "titre": "Les déchets du chantier",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "loi",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "loi",
+        "vide": "loi"
+      },
+      "mentions": [
+        "dechets"
+      ],
+      "droit": null
+    },
+    {
+      "id": "energie",
+      "titre": "Le label RGE et les sous-traitants",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "aucun",
+        "professionnel": "aucun",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "label_et_sous_traitants"
+      ],
+      "droit": "energie",
+      "note": "L. 221-3 n’étend pas L. 224-114 aux petites entreprises (la règle du rang 14, energieConcerne)."
+    },
+    {
+      "id": "decennale",
+      "titre": "L’attestation décennale",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "loi",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "loi",
+        "vide": "loi"
+      },
+      "mentions": [
+        "attestation_decennale"
+      ],
+      "droit": null
+    },
+    {
+      "id": "franchise",
+      "titre": "La mention de franchise",
+      "natures": {
+        "consommateur": "loi",
+        "non_professionnel": "loi",
+        "professionnel_hors_activite": "loi",
+        "professionnel": "loi",
+        "vide": "loi"
+      },
+      "mentions": [
+        "regime_franchise"
+      ],
+      "droit": null
+    },
+    {
+      "id": "signatures",
+      "titre": "Les signatures",
+      "natures": {
+        "consommateur": "regle_opus",
+        "non_professionnel": "regle_opus",
+        "professionnel_hors_activite": "regle_opus",
+        "professionnel": "regle_opus",
+        "vide": "regle_opus"
+      },
+      "mentions": [
+        "exemplaire_date_signe"
+      ],
+      "droit": "signatures"
+    },
+    {
+      "id": "nature_acompte",
+      "titre": "Acompte ou arrhes (décision du 03/11 : à chaque devis, sans défaut)",
+      "natures": {
+        "consommateur": "regle_opus",
+        "non_professionnel": "regle_opus",
+        "professionnel_hors_activite": "regle_opus",
+        "professionnel": "regle_opus",
+        "vide": "regle_opus"
+      },
+      "mentions": [
+        "nature_acompte"
+      ],
+      "droit": null
+    },
+    {
+      "id": "information_construction_neuve",
+      "titre": "L’information du code de la construction pour un bâtiment neuf (NON imprimée)",
+      "natures": {
+        "consommateur": "prudence",
+        "non_professionnel": "prudence",
+        "professionnel_hors_activite": "prudence",
+        "professionnel": "prudence",
+        "vide": "prudence"
+      },
+      "mentions": [
+        "information_construction_neuve"
+      ],
+      "droit": null,
+      "note": "Q2 = C (29/11) : le devis « Oui » au bâtiment neuf se remet sans bloc de rétractation, sans date de paiement et sans place ; rien de cette ligne ne s’imprime. Un avis à l’écran, sous « À vérifier », le dit à l’entreprise."
+    }
+  ]
+}

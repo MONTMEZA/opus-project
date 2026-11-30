@@ -145,6 +145,9 @@ function entreesDe({ devis, lignes, client }) {
   return {
     devisLu: { devis: rowToDevis(d), lignes: lignesRangees.map(ligneDepuisBase), ventilation: totauxDepuisBase({ ...d, devis_tva: tva }).ventilation },
     entreprise: ENTREPRISE, emetteur: EMETTEUR, assurances: [...ASSURANCES], tarifs: TARIFS, preuveTva: null,
+    /* 2c-2 : l'instantané exige les trois listes de « Mon entreprise » ; ces
+       exemples n'en choisissent aucune (lues, vides). */
+    lieux: [], labels: [], sousTraitants: [],
     client: clientDepuisBase(client), maintenant: MAINTENANT, statut: 'essai', mode: 'exemple',
   };
 }

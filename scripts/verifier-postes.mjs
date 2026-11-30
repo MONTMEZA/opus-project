@@ -2088,16 +2088,33 @@ const extraire = (nom, injecte = {}) => {
     emetteur_lieux_depot: [{ id: 'l1' }], emetteur_labels: [{ id: 'g1' }], emetteur_sous_traitants: [{ id: 's1' }],
     preuves_tva: { siren: '000049007', numero: 'FR00000049007' },
   };
+  /* Une erreur peut dépendre des COLONNES demandées (2c-2) : `erreurs[table]`
+     est alors une fonction du `select` — la colonne manquante d'une base en
+     retard d'une migration (42703) ne mord que la lecture qui la nomme. */
+  /* `lectures` compte les `select` de chaque table (2c-2, banc du temps 1) :
+     une relecture qui n'aurait pas dû partir se COMPTE — sans ce compte, une
+     relecture déclenchée par n'importe quel 42703 rendait la même preuve, et
+     le banc la laissait au vert. */
+  const lectures = {};
   const fauxClient = (erreurs) => ({
     from: (table) => {
-      const r = erreurs[table] ? { data: null, error: erreurs[table] } : { data: LIGNES_LUES[table], error: null };
-      const q = { select: () => q, eq: () => q, order: () => q, maybeSingle: () => q, then: (ok, ko) => Promise.resolve(r).then(ok, ko) };
+      let colonnes = '';
+      const erreur = () => (typeof erreurs[table] === 'function' ? erreurs[table](colonnes) : erreurs[table]);
+      const q = {
+        select: (c) => { colonnes = String(c); lectures[table] = (lectures[table] || 0) + 1; return q; }, eq: () => q, order: () => q,
+        maybeSingle: () => q,
+        then: (ok, ko) => {
+          const e = erreur();
+          return Promise.resolve(e ? { data: null, error: e } : { data: LIGNES_LUES[table], error: null }).then(ok, ko);
+        },
+      };
       return q;
     },
   });
   const tableAbsenteApi = extraire('tableAbsente');
   const colonneAbsenteApi = extraire('colonneAbsente');
   const lireAvec = async (erreurs) => {
+    for (const k of Object.keys(lectures)) delete lectures[k];
     const f = extraire('monEmetteurSupabase', { supabase: fauxClient(erreurs), currentUserId: 'p', tableAbsente: tableAbsenteApi,
       colonneAbsente: colonneAbsenteApi });
     if (typeof f !== 'function') return { plante: 'introuvable' };
@@ -2127,10 +2144,39 @@ const extraire = (nom, injecte = {}) => {
       const r = await lireAvec({ [table]: { code: '42501', message: 'permission denied' } });
       if (!r.erreur || r.erreur.code !== '42501') fauxAbsente.push(`${table} : un refus (42501) avalé → ${json(r.rendu)}`);
     }
+    /* 2c-2 : la preuve de TVA d'une base en retard d'une migration — la
+       colonne `declare_le` ou `declaration_texte` absente (42703) — se RELIT
+       sans les deux, et la preuve est rendue. (Une erreur qui SURVIT à la
+       relecture lève : c'est le refus 42501 d'au-dessus.) */
+    for (const colonne of ['declare_le', 'declaration_texte']) {
+      const r = await lireAvec({
+        preuves_tva: (c) => (c.includes(colonne) ? { code: '42703', message: `column preuves_tva.${colonne} does not exist` } : null),
+      });
+      if (!r.rendu || json(r.rendu) !== json(attendu)) fauxAbsente.push(`preuves_tva sans ${colonne} (42703) → ${json(r.rendu || (r.erreur && r.erreur.message) || r.plante)}`);
+      else if (lectures.preuves_tva !== 2) fauxAbsente.push(`preuves_tva sans ${colonne} (42703) : ${lectures.preuves_tva} lecture(s) au lieu de 2`);
+    }
+    /* …et SEULEMENT pour ces deux colonnes, NOMMÉES (le TROU du banc du
+       temps 1, 30/11/2026 : « tout 42703 se relit » passait au vert). Une
+       AUTRE colonne absente (42703 qui nomme `numero`), ou un refus qui nomme
+       `declare_le` sans être un 42703 (42501), LÈVE — l'erreur de la
+       PREMIÈRE lecture, sans relecture : une preuve relue sans ce que la
+       base a refusé de dire ressemblerait à une preuve lue. L'erreur ne
+       mord que la lecture qui nomme `declare_le` : une relecture fautive
+       RÉUSSIRAIT, et se verrait. */
+    for (const [nom, e] of [
+      ['une AUTRE colonne absente (42703 sur numero)', { code: '42703', message: 'column preuves_tva.numero does not exist' }],
+      ['un refus sur declare_le (42501)', { code: '42501', message: 'permission denied for column declare_le' }],
+    ]) {
+      const r = await lireAvec({ preuves_tva: (c) => (c.includes('declare_le') ? e : null) });
+      if (!r.erreur || r.erreur !== e) fauxAbsente.push(`preuves_tva, ${nom} : avalée → ${json(r.rendu || r.plante || (r.erreur && r.erreur.message))}`);
+      else if (lectures.preuves_tva !== 1) fauxAbsente.push(`preuves_tva, ${nom} : ${lectures.preuves_tva} lecture(s) au lieu d’une seule`);
+    }
   }
   verifier('`monEmetteurSupabase`, FAIT TOURNER sur un faux client : la table ABSENTE (PGRST205 ou 42P01) des lieux, des signes de '
     + 'qualité, des sous-traitants ou de la preuve de TVA rend `null` pour ELLE SEULE — jamais `[]` —, les autres restent lues ; toute '
-    + 'autre erreur LÈVE, et la table absente aussi pour la fiche, les assurances et les tarifs (banc 2b-6, S31)',
+    + 'autre erreur LÈVE, et la table absente aussi pour la fiche, les assurances et les tarifs (banc 2b-6, S31) ; la preuve d’une base '
+    + 'sans `declare_le` ou sans `declaration_texte` (42703) se relit sans elles, et pour elles seulement : une autre colonne absente, ou '
+    + 'un refus qui nomme `declare_le`, lève sans relecture (2c-2)',
   fauxAbsente.length === 0, fauxAbsente.join(' ; '));
 
   /* -- LA CLÉ DE RAPPROCHEMENT, NULLE PART DANS L'APPLICATION ------------ */
@@ -3289,10 +3335,18 @@ try {
      compte qu'un signe de qualité ou un sous-traitant de l'entreprise du
      DEVIS — une appartenance de ligne de « Mon entreprise », pas celle d'un
      poste. */
+  /* …ni, depuis 2c-2 (29/11/2026), `lieuxDuDevis`, `sousTraitantsDuDevis` et
+     `signesDuDevis` : ce qu'un devis CHOISIT dans « Mon entreprise » pour sa
+     page (cahier §3.16) — elles lisent le `proId` du DEVIS pour ne garder que
+     les lieux, sous-traitants et signes de qualité de CETTE entreprise, la
+     même appartenance que les rangs 13 et 14 ci-dessus, pas celle d'un
+     poste. Retirées ici une à une, par leur nom : une AUTRE fonction de
+     `devis.js` qui lirait `proId` fait toujours rougir la vérification. */
   const AIDES_2B6 = [/\nconst entrepriseDeLaLigne = [^\n]*\n/, /\nconst deLEntreprise = [^\n]*\n[^\n]*\n/];
   const sansLecturesDuDevis = (t) => AIDES_2B6.reduce((s, re) => s.replace(re, '\n'),
     ['rowToDevis', 'totauxDepuisBase', 'motifsDeRemise', 'etatDeLAttestation', 'finDeLAttestation',
-      'rubriquesDesDechets', 'entrepriseDuLieu', 'etatsDesTravaux', 'sousTraitantComplet', 'rubriquesDeLEnergie']
+      'rubriquesDesDechets', 'entrepriseDuLieu', 'etatsDesTravaux', 'sousTraitantComplet', 'rubriquesDeLEnergie',
+      'lieuxDuDevis', 'sousTraitantsDuDevis', 'signesDuDevis']
       .reduce((s, nom) => {
         const f = fonctionJs(s, nom);
         return f ? s.slice(0, f.debut) + s.slice(f.fin) : s;

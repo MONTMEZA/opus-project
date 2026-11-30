@@ -32,7 +32,8 @@
  *
  * LES EXEMPLES DE L'APERÇU (2c-1, cahier §6.4) — Opus Dev SEULEMENT : sous
  * « Ma base de postes », quand `__DEV__` ET `STATUT === 'essai'`, une ligne et
- * trois boutons EN COLONNE (trois côte à côte ne tiennent pas à 320 points).
+ * cinq boutons EN COLONNE (trois côte à côte ne tenaient déjà pas à 320
+ * points ; deux de plus en 2c-2).
  * Ils ne lisent ni n'écrivent la base : l'exemple est fabriqué en mémoire, au
  * geste (`apercu-exemples.js`, chargé à ce moment-là par OpusApp). Une
  * version publiée ne les montre jamais : `__DEV__` y est faux.
@@ -56,12 +57,15 @@ import { dateFrancaise } from '../lib/entreprise';
 import { TEXTES_DE_L_ECRAN } from '../lib/etapes-apercu';
 import { STATUT } from '../data/legal';
 
-/* Les trois exemples, dans l'ordre de l'écran et du protocole : la fonction
-   d'`apercu-exemples.js` que l'appui demande, et son nom à l'écran. */
+/* Les cinq exemples (trois depuis 2c-1, deux de plus en 2c-2), dans l'ordre
+   de l'écran et du protocole : la fonction d'`apercu-exemples.js` que l'appui
+   demande, et son nom à l'écran. */
 const EXEMPLES_APERCU = Object.freeze([
   Object.freeze({ fonction: 'exempleUneLigne', libelle: TEXTES_DE_L_ECRAN.exempleUneLigne }),
   Object.freeze({ fonction: 'exempleCinqPostes', libelle: TEXTES_DE_L_ECRAN.exempleCinqPostes }),
   Object.freeze({ fonction: 'exempleSoixanteLignes', libelle: TEXTES_DE_L_ECRAN.exempleSoixanteLignes }),
+  Object.freeze({ fonction: 'exempleToutUrgent', libelle: TEXTES_DE_L_ECRAN.exempleToutUrgent }),
+  Object.freeze({ fonction: 'exempleBatimentNeuf', libelle: TEXTES_DE_L_ECRAN.exempleBatimentNeuf }),
 ]);
 
 /* Le fond de la pastille « Brouillon » — son ENCRE se calcule (`surFond`) :

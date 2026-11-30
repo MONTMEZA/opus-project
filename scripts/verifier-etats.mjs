@@ -627,7 +627,13 @@ console.log('\nCe que l’écran dit d’une entreprise : jamais « vérifiée �
        K-m4) : un fichier nouveau qui n'y serait pas rougit là-bas. */
     'src/lib/composition-apercu.js', 'src/lib/devis-pdf.js', 'src/lib/devis-pdf.web.js', 'src/components/ApercuDevis.js',
     'src/components/CarteApercu.js', 'src/components/AfficheurPdf.js', 'src/components/AfficheurPdf.web.js',
-    'src/data/apercu-exemples.js'];
+    'src/data/apercu-exemples.js',
+    /* …et, depuis l'étape 2c-2 (30/11/2026, cahier §8.1, DÉCIDÉ), les
+       textes de droit que la page IMPRIME (`mentions-devis.js`). Les textes
+       officiels qu'il reproduit disent « certifie » (les modèles de
+       l'administration) mais jamais « vérifié » ni « registre » en mot
+       entier : rien n'y est excepté. */
+    'src/data/mentions-devis.js'];
   const fautifsDevis = [];
   DEVIS.forEach((f) => {
     const c = sansCommentaires(lire(f));

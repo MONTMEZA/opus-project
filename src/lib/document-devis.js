@@ -1,39 +1,64 @@
 /**
  * LE DOCUMENT D'UN DEVIS — l'instantané devenu des PHRASES (étape 2c-1,
- * cahier §4.2 à §4.8).
+ * cahier §4.2 à §4.8 ; étape 2c-2, cahier §3 : les blocs de droit).
  *
  * CE QUE CE FICHIER FAIT
  * ----------------------
  * Il reçoit un instantané (`instantane-devis.js` : des FAITS aux noms de la
  * base) et rend un objet de CHAÎNES, bloc par bloc, dans l'ordre de la page
- * (§4.3). Le gabarit (`devis-html.js`) ne fera que les ranger et les
- * échapper : il ne calcule rien. Rien ici ne lit une horloge, un fuseau ou
- * la base : une même entrée donne la même sortie, partout (A.6).
+ * (§4.3 de 2c-1, §3.0 de 2c-2). Le gabarit (`devis-html.js`) ne fera que les
+ * ranger et les échapper : il ne calcule rien. Rien ici ne lit une horloge,
+ * un fuseau ou la base : une même entrée donne la même sortie, partout (A.6).
  *
  * IL N'ÉCRIT AUCUNE PHRASE QU'UNE FONCTION EXISTANTE ÉCRIT DÉJÀ (§4.2) :
  * l'identité, les mentions et la source viennent d'`enteteImprimeDetaille` ;
  * les totaux de `rangeesImprimees` ; les montants de `centimesLisibles`, le
  * seul formateur d'argent de la chaîne ; les taux de `tauxLisible`, les
  * quantités de `milliemesLisibles`, le pluriel de `nombreDe`, la TVA d'une
- * option de `tvaDe` (le miroir de `devis_tva_de`). Ce qu'il écrit de neuf
- * est une LISTE FERMÉE de libellés (annexe A.1 du cahier), que
- * `verifier-apercu` relit en toutes lettres.
+ * option de `tvaDe` (le miroir de `devis_tva_de`). LES TEXTES DE DROIT
+ * (2c-2) viennent TOUS de `../data/mentions-devis.js` — les textes
+ * reproduits (`REPRODUITS`), les rédactions d'Opus (`OPUS`), les marqueurs
+ * (`MARQUEURS_DROIT`) — et QUI les reçoit, des règles de `devis.js`, écrites
+ * une fois : `droitsDuClient` (la grille du §3.0), `signaturePermise` (le
+ * rang 10), `etatDeLAttestation` (le rang 11), `motifDesDechets` et
+ * `rubriquesDesDechets` (le rang 13), `motifDeLEnergie`,
+ * `rubriquesDeLEnergie` et `etatsDesTravaux` (le rang 14),
+ * `cleDuTauxDeLaLigne` (le rang 3). Ce fichier n'en réécrit aucune : un
+ * marqueur posé dans la page est le point que la liste « Pour le remettre »
+ * compte, par la même fonction (B.4).
  *
- * LES TROIS SORTES DE CROCHETS, et aucune ne se confond :
+ * LES DEUX SORTES DE CROCHETS, et aucune ne se confond :
  *   - « [à compléter : …] » (`PREFIXE_MANQUE`) : ce que l'artisan doit encore
  *     dire. Chacun porte la CLÉ du point de la liste « Pour le remettre »
  *     qu'il montre ; les clés posées sont dans `marqueursVus` ;
  *   - « [pour un particulier : …] » : la même chose, due à un particulier
- *     seulement (`enteteImprimeDetaille`) ;
- *   - « [prochaine version d’Opus : …] » (`PREFIXE_A_VENIR`, D24) : la PLACE
- *     de ce que 2c-2 imprimera. Ce n'est pas à l'artisan de le remplir : pas
- *     de clé.
+ *     seulement (`enteteImprimeDetaille`).
+ * Les places « [prochaine version d’Opus : …] » de 2c-1 ont DISPARU (2c-2) :
+ * chaque bloc qu'elles annonçaient est imprimé. Le bâtiment neuf n'en a pas
+ * (décision du propriétaire du 29/11, Q2 = C) : un avis de l'écran le dit.
  *
- * Deux « [à compléter : …] » ne montrent AUCUN point de la liste, et n'ont
+ * Trois « [à compléter : …] » ne montrent AUCUN point de la liste, et n'ont
  * donc pas de clé : la désignation vide (la base l'interdit,
  * `devis_ligne_designation_check` ; le marqueur n'est qu'un filet de
- * sécurité) et une attestation d'assurance échue (D8 : la liste juge la
- * décennale autrement, au rang 11).
+ * sécurité), une attestation d'assurance échue (D8 : la liste juge la
+ * décennale autrement, au rang 11 — et pour la décennale, le marqueur du
+ * rang 11 la REMPLACE, les deux ne se cumulent pas), et une coordonnée de
+ * l'entreprise qui manque dans l'information sur la rétractation ou dans le
+ * formulaire (« voir l’en-tête », D9 : le point est compté une fois, par
+ * l'en-tête).
+ *
+ * LA FORME D'UN BLOC DE DROIT (2c-2, §3.0) — B.1 refuse tout booléen hors de
+ * `numero.enAttente`, et C.9 veut que le gabarit n'écrive aucun texte :
+ *   bloc        = { titre, enveloppes: [ [ element, … ], … ] }
+ *   element     = { genre, texte } — `genre` dans `GENRES_DES_ELEMENTS`
+ *   signatures  = { titre, colonnes: [ { titre, elements }, … ], pied }
+ * Une ENVELOPPE est ce que le découpage en pages ne coupe pas
+ * (`grouperDroit`) : un intertitre reste avec le paragraphe qui le suit ; la
+ * phrase de l'urgence, celle du devis mixte, le premier intertitre et le
+ * premier paragraphe font une enveloppe (« ci-dessous » doit désigner
+ * quelque chose) ; chaque autre paragraphe, zone ou ligne est la sienne.
+ * Les signatures, elles, sont rangées par le GABARIT dans la dernière
+ * enveloppe de ce qui les précède (D10) : jamais seules.
  *
  * LE MOT « ARTISAN » (décision du propriétaire, Q1, recommandation A) : Opus
  * ne l'écrit jamais de lui-même ; la forme juridique telle que l'INSEE la
@@ -41,25 +66,36 @@
  * QUELS.
  *
  * CE FICHIER N'IMPORTE QUE DES FICHIERS PURS (`devis.js`, `emetteur.js`,
- * `centimes.js`, `formats.js`) : `node` le fait tourner.
+ * `centimes.js`, `formats.js`, `../data/mentions-devis.js`,
+ * `../data/travaux-energie.js`) : `node` le fait tourner.
  */
 
 import {
   UNITES_IMPRIMEES, tauxLisible, milliemesLisibles, tvaDe, lignesDeLaPiece, sommeDesLignesLues,
-  totauxDuDevisLu, rangeesImprimees, mentionComptee, DETAIL_URGENCE, texteNet, typeDe, travauxCoches, energieConcerne,
+  totauxDuDevisLu, rangeesImprimees, mentionComptee, DETAIL_URGENCE, texteNet, typeDe, travauxCoches,
+  droitsDuClient, signaturePermise, cleDuTauxDeLaLigne, etatDeLAttestation, libellesDesTotaux,
+  motifDesDechets, rubriquesDesDechets, triNommeUneSorte, RUBRIQUES_DES_DECHETS, FLUX_DECHETS, SUR_PLACE_DECHETS,
+  motifDeLEnergie, rubriquesDeLEnergie, etatsDesTravaux,
 } from './devis.js';
 import {
-  enteteImprimeDetaille, PREFIXE_MANQUE, LIBELLES_IMPRIMES, avisEmetteur, formaterSiret, NATURES_ASSURANCE,
+  enteteImprimeDetaille, adresseImprimee, PREFIXE_MANQUE, LIBELLES_IMPRIMES, avisEmetteur, formaterSiret,
+  NATURES_ASSURANCE,
 } from './emetteur.js';
 import { centimesLisibles } from './centimes.js';
 import { nombreDe } from './formats.js';
+import { REPRODUITS, OPUS, MARQUEURS_DROIT, TYPES_INSTALLATION_IMPRIMES } from '../data/mentions-devis.js';
+import { TRAVAUX_ENERGIE } from '../data/travaux-energie.js';
 
 /** Le numéro de la composition : `verifier-apercu` fige l'empreinte de chaque
- *  document SOUS ce numéro. Une phrase qui change sans lui est refusée. */
-export const VERSION_COMPOSITION = 1;
+ *  document SOUS ce numéro. Une phrase qui change sans lui est refusée.
+ *  2 : les blocs de droit de 2c-2 (cahier §3), sans aucune place
+ *  « [prochaine version d’Opus : …] ». */
+export const VERSION_COMPOSITION = 2;
 
-/** La place de ce que la prochaine version imprimera (D24). */
-export const PREFIXE_A_VENIR = '[prochaine version d’Opus : ';
+/* L'espace insécable et la case, par leur code : aucun caractère invisible
+   ni aucune séquence d'échappement dans ce fichier. */
+const NBSP = String.fromCharCode(0xa0);
+const CASE = String.fromCharCode(0x25a1);
 
 /** Les trois marques de la page (D14, P2, P6, D19). */
 export const MARQUES = Object.freeze({
@@ -80,8 +116,21 @@ export const SOURCE_EXEMPLE = 'Identité inventée pour l’exemple';
  *  les contient pas, la page le dit. */
 export const FRAIS_HORS_DU_TOTAL = 'Facturé seulement s’il figure dans le détail des travaux.';
 
+/** Les GENRES d'un élément de bloc de droit (2c-2, §3.0), une liste FERMÉE.
+ *  Le gabarit range chacun par son genre, jamais par son texte :
+ *   - `texte` : un paragraphe, ou un morceau d'une rangée (« OUI », « NON ») ;
+ *   - `intertitre` : « Droit de rétractation », « Effets de rétractation » —
+ *     en Inter gras, jamais en Oswald ;
+ *   - `zone` : un libellé suivi d'une place pour écrire (une date, un nom) ;
+ *   - `zone_signature` : la même chose, haute assez pour une signature —
+ *     un genre À PART : le gabarit ne lit pas le texte pour savoir laquelle
+ *     est une signature (écart au cahier, qui en comptait cinq) ;
+ *   - `case` : « □ », jamais cochée ;
+ *   - `pointilles` : la suite de points d'un modèle, le MÊME texte, élargie
+ *     par le gabarit. */
+export const GENRES_DES_ELEMENTS = Object.freeze(['texte', 'intertitre', 'zone', 'zone_signature', 'case', 'pointilles']);
+
 const aCompleter = (quoi) => `${PREFIXE_MANQUE}${quoi}]`;
-const aVenir = (quoi) => `${PREFIXE_A_VENIR}${quoi}]`;
 
 /* Le nom de la décennale DANS une phrase, tiré de `NATURES_ASSURANCE` (donc
    de `pieces-justificatives.js`), jamais recopié — la règle de
@@ -91,33 +140,10 @@ const DECENNALE_DANS_LA_PHRASE = (() => {
   return n ? `${n.libelle.charAt(0).toLowerCase()}${n.libelle.slice(1)}` : 'assurance';
 })();
 
-/**
- * Les places marquées de 2c-2 (D24), écrites une fois. CHAQUE bloc que 2c-2
- * imprimera a la sienne (relecture « contenu » du 27/11) : l'écran dit
- * « ce qui viendra est marqué dans la page », et c'était faux pour les
- * déchets, le label RGE, l'attestation décennale, la demande de commencer
- * avant la fin du délai de rétractation et les pièces remplacées. Le mot
- * « attestation » ne dit plus le taux réduit : depuis le 01/03/2025, le
- * client le certifie sur le devis (CGI, art. 279-0 bis, 3, et 278-0 bis A,
- * IV), il ne signe plus d'attestation à part. Et la somme demandée d'avance
- * ne dit ni « acompte » ni « arrhes » : sa place suit l'une comme l'autre.
- */
-export const A_VENIR = Object.freeze({
-  retenue: aVenir('ce que la loi dit de la retenue de garantie'),
-  acompte: aVenir('quand la somme demandée d’avance se paie'),
-  tauxReduit: aVenir('la mention de TVA à taux réduit que votre client signera sur le devis'),
-  urgence: aVenir('ce que la réparation urgente change pour votre client'),
-  dechets: aVenir('ce que deviendront les déchets du chantier'),
-  energie: aVenir('les travaux d’économies d’énergie et le label RGE'),
-  decennale: aVenir(`l’attestation de votre ${DECENNALE_DANS_LA_PHRASE}, jointe au devis`),
-  finConsommateur: aVenir('la rétractation et son formulaire, la demande de commencer avant la fin du délai, '
-    + 'les pièces remplacées (dépannage, réparation, entretien), les signatures'),
-  finProfessionnel: aVenir('les signatures'),
-});
-
-/** Les marqueurs « [à compléter : …] » que la composition pose elle-même
- *  (les autres viennent d'`enteteImprimeDetaille`), avec la clé du point de
- *  la liste qu'ils montrent. */
+/** Les marqueurs « [à compléter : …] » de 2c-1 que la composition pose
+ *  elle-même (les autres viennent d'`enteteImprimeDetaille`, ceux des blocs
+ *  de droit de `MARQUEURS_DROIT`), avec la clé du point de la liste qu'ils
+ *  montrent. */
 export const MARQUEURS = Object.freeze({
   client: Object.freeze({ texte: aCompleter('le client de ce devis'), cle: 'devis_client' }),
   lieu: Object.freeze({ texte: aCompleter('le lieu des travaux'), cle: 'devis_lieu' }),
@@ -134,7 +160,7 @@ export const MARQUEURS = Object.freeze({
    (« 30 jours », « 12,5 m² » ne se coupent pas en fin de ligne). `nombreDe`
    choisit le singulier ou le pluriel ; le nombre écrit n'a jamais d'espace
    ordinaire (`milliemesLisibles` sépare les milliers par une insécable). */
-const nombreSurLePapier = (n, singulier, pluriel, ecrit = null) => nombreDe(n, singulier, pluriel, ecrit).replace(' ', ' ');
+const nombreSurLePapier = (n, singulier, pluriel, ecrit = null) => nombreDe(n, singulier, pluriel, ecrit).replace(' ', NBSP);
 
 /* Un montant ; `null` ne s'imprime jamais (une page qui dirait « null »). */
 const montant = (c) => centimesLisibles(c) || '—';
@@ -145,11 +171,113 @@ function jourFrancais(jour) {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : null;
 }
 
+/**
+ * REMPLIR UN MODÈLE DE `mentions-devis.js` : chaque `{place}` reçoit sa
+ * valeur, par une FONCTION de remplacement (un « $ » tapé ne se lit jamais
+ * comme un motif). Une place sans valeur LÈVE : une page qui imprimerait
+ * « {nom} » ou « null » est pire que pas d'aperçu.
+ */
+function remplir(modele, valeurs) {
+  return String(modele).replace(/\{([A-Za-z]+)\}/g, (tout, cle) => {
+    const v = valeurs ? valeurs[cle] : undefined;
+    if (v == null) throw new Error(`documentDuDevis : la place « ${cle} » n’a pas de valeur`);
+    return String(v);
+  });
+}
+/* Un morceau d'un modèle remplacé par un autre : le morceau DOIT y être (un
+   texte de `mentions-devis.js` qui changerait se verrait ici). */
+function remplacerDans(modele, morceau, par) {
+  if (!String(modele).includes(morceau)) throw new Error(`documentDuDevis : « ${morceau} » manque au modèle`);
+  return String(modele).split(morceau).join(par);
+}
+
+/* Une liste dans une phrase : « a », « a et b », « a, b et c ». */
+function enumeration(liste) {
+  const l = liste.filter(Boolean);
+  if (l.length <= 1) return l.join('');
+  return `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}`;
+}
+
+/* Un élément, un paragraphe. `lie` : ce paragraphe reste avec le suivant
+   (dans la même enveloppe) ; il ne sort jamais de ce fichier. */
+const element = (genre, texte) => {
+  if (!GENRES_DES_ELEMENTS.includes(genre)) throw new Error(`documentDuDevis : un genre inconnu (${genre})`);
+  if (typeof texte !== 'string' || texte === '') throw new Error('documentDuDevis : un élément sans texte');
+  return { genre, texte };
+};
+const paragraphe = (elements, lie = false) => ({ elements, lie });
+const texte = (t) => paragraphe([element('texte', t)]);
+
+/**
+ * LES ENVELOPPES (2c-2, §3.0, D29), écrites UNE fois : des paragraphes
+ * `{ elements, lie }` → des enveloppes (des listes d'éléments). Un
+ * paragraphe `lie` reste avec le suivant ; un paragraphe fait d'un seul
+ * INTERTITRE aussi, toujours (« Droit de rétractation » ne se sépare jamais
+ * du sien). Chaque autre paragraphe ferme son enveloppe.
+ */
+export function grouperDroit(paragraphes) {
+  const sortie = [];
+  let attente = [];
+  for (const p of paragraphes) {
+    if (!p || !Array.isArray(p.elements) || !p.elements.length) continue;
+    attente.push(...p.elements);
+    const seulIntertitre = p.elements.length === 1 && p.elements[0].genre === 'intertitre';
+    if (p.lie || seulIntertitre) continue;
+    sortie.push(attente);
+    attente = [];
+  }
+  if (attente.length) sortie.push(attente);
+  return sortie;
+}
+const bloc = (titre, paragraphes) => {
+  const enveloppes = grouperDroit(paragraphes);
+  return enveloppes.length ? { titre, enveloppes } : null;
+};
+
+/* Une suite de mots où « □ » est une case : « OUI □ NON □ » → quatre
+   éléments, dans l'ordre du texte reproduit. */
+const motsEtCases = (t) => String(t).split(' ').filter(Boolean)
+  .map((m) => element(m === CASE ? 'case' : 'texte', m));
+
+/* Un modèle de certification : « Je soussigné(e) », ses POINTS (le même
+   texte, élargi par le gabarit), et la suite — mot pour mot. */
+function modeleCertifie(t) {
+  const m = /^(Je soussigné\(e\))(\.{3,})([\s\S]+)$/.exec(String(t));
+  if (!m) throw new Error('documentDuDevis : le modèle de certification n’a plus sa forme');
+  return [element('texte', m[1]), element('pointilles', m[2]), element('texte', m[3])];
+}
+
 /* La vue d'une ligne de l'instantané aux noms de l'application : les
-   fonctions de `devis.js` (`lignesDeLaPiece`, `sommeDesLignesLues`) lisent
-   ceux-là. Un simple renommage, rien n'est calculé. */
+   fonctions de `devis.js` lisent ceux-là. Un simple renommage, rien n'est
+   calculé. */
 const vueDeLaLigne = (l) => ({
   id: l.id, ordre: l.ordre, type: typeDe(l), designation: l.designation, totalCentimes: l.total_centimes,
+  urgence: l.urgence, tauxTvaCentiemes: l.taux_tva_centiemes,
+});
+
+/* La vue du devis aux noms de l'application, pour les règles des rangs 10,
+   11, 13 et 14. `proId: null` : les listes de l'instantané sont DÉJÀ celles
+   de l'entreprise du devis (la RLS et `.eq('pro_id')` du téléphone ; l'
+   instantané ne garde pas `pro_id`). */
+const vueDuDevis = (d) => ({
+  proId: null,
+  acompteCentiemes: d.acompte_centiemes,
+  acompteCentimes: d.acompte_centimes,
+  acompteNature: d.acompte_nature,
+  acompteALaSignature: d.acompte_a_la_signature,
+  engageDecennale: d.engage_decennale,
+  dechetsConcerne: d.dechets_concerne,
+  dechetsQuantiteMilliemes: d.dechets_quantite_milliemes,
+  dechetsUnite: d.dechets_unite,
+  dechetsFlux: d.dechets_flux,
+  dechetsSurPlace: d.dechets_sur_place,
+  dechetsLieux: d.dechets_lieux,
+  dechetsSansDepot: d.dechets_sans_depot,
+  dechetsCoutCentimes: d.dechets_cout_centimes,
+  energieTravaux: d.energie_travaux,
+  energieSansLabel: d.energie_sans_label,
+  energieSousTraitance: d.energie_sous_traitance,
+  energieSousTraitants: d.energie_sous_traitants,
 });
 
 /* Les totaux de l'instantané, lus par `totauxDuDevisLu` (la même fonction que
@@ -204,7 +332,7 @@ function detailDeLaLigne(l, reel) {
   const quantite = q && u ? nombreSurLePapier(Number(l.quantite_milliemes) / 1000, u.singulier, u.pluriel, q) : q;
   const prix = centimesLisibles(l.prix_unitaire_centimes);
   const morceaux = [];
-  if (quantite && prix) morceaux.push(`${quantite} × ${prix}${reel ? ' HT' : ''}`);
+  if (quantite && prix) morceaux.push(`${quantite} × ${prix}${reel ? `${NBSP}HT` : ''}`);
   if (reel && l.taux_tva_centiemes != null) {
     const taux = tauxLisible(l.taux_tva_centiemes);
     morceaux.push(taux ? `TVA ${taux}` : 'sans TVA');
@@ -222,11 +350,33 @@ function detailDeLaLigne(l, reel) {
  * double pas son point final.
  */
 function phraseDesFrais(t, reel) {
-  const texte = texteNet(t.frais_deplacement_texte);
+  const texteLibre = texteNet(t.frais_deplacement_texte);
   const debut = t.frais_deplacement_centimes != null
-    ? `${montant(t.frais_deplacement_centimes)}${reel ? ' TTC' : ''}${texte ? ` — ${texte}` : ''}`
-    : texte;
+    ? `${montant(t.frais_deplacement_centimes)}${reel ? `${NBSP}TTC` : ''}${texteLibre ? ` — ${texteLibre}` : ''}`
+    : texteLibre;
   return `Tarif de déplacement : ${debut}${/[.!?…]$/.test(debut) ? ' ' : '. '}${FRAIS_HORS_DU_TOTAL}`;
+}
+
+/* Les libellés des travaux d'énergie, dans l'ORDRE DU DEVIS, ceux de
+   `TRAVAUX_ENERGIE` (la seule liste) — une clé inconnue ne s'imprime pas. */
+const libellesDesTravaux = (cles) => cles.map((c) => (TRAVAUX_ENERGIE.find((t) => t.cle === c) || {}).libelle)
+  .filter(Boolean).join(', ');
+
+/**
+ * LES COORDONNÉES DE L'ENTREPRISE dans l'information sur la rétractation et
+ * dans le formulaire (§3.1, §3.4) : le nom tel que l'en-tête l'imprime,
+ * l'adresse de l'ÉTABLISSEMENT telle que l'en-tête l'imprime
+ * (`adresseImprimee`, jamais une autre), puis, dans l'information, le
+ * téléphone, et l'adresse électronique. Une coordonnée qui manque devient
+ * « [à compléter : voir l’en-tête] » (D9) — une seule fois pour plusieurs
+ * qui se suivent.
+ */
+function coordonnees({ nom, etablissement, telephone, email }, avecTelephone) {
+  const parties = [nom, etablissement.length ? etablissement.join(', ') : null];
+  if (avecTelephone) parties.push(telephone ? `tél. ${telephone}` : null);
+  parties.push(email);
+  const voir = MARQUEURS_DROIT.voirEnTete.texte;
+  return parties.map((x) => x || voir).filter((x, k, t) => !(x === voir && k > 0 && t[k - 1] === voir)).join(', ');
 }
 
 /**
@@ -248,8 +398,23 @@ export function documentDuDevis(instantane) {
   const valable = d.pour_qui_valable ?? null;
   const lignes = Array.isArray(i.lignes) ? i.lignes : [];
   const vues = lignes.map(vueDeLaLigne);
+  const vue = vueDuDevis(d);
   const vus = [];
-  const poser = (m) => { if (m.cle) vus.push(m.cle); return m.texte; };
+  const poser = (m, valeurs = null) => {
+    if (m.cle) vus.push(m.cle);
+    return valeurs ? remplir(m.texte, valeurs) : m.texte;
+  };
+  const lieux = Array.isArray(i.lieux) ? i.lieux : [];
+  const labels = Array.isArray(i.labels) ? i.labels : [];
+  const sousTraitants = Array.isArray(i.sous_traitants) ? i.sous_traitants : [];
+
+  /* LES DROITS DU CLIENT (2c-2, §3.0) : la grille, écrite UNE fois dans
+     `devis.js` — qui reçoit quel bloc, selon la réponse « à quel titre »
+     VALABLE, le bâtiment neuf, les lignes urgentes et le régime. */
+  const droits = droitsDuClient({
+    valable, chantierNeuf: d.chantier_neuf_conso, chantierNeufTva: d.chantier_neuf_tva, regime, lignes: vues,
+    energieTravaux: d.energie_travaux,
+  });
 
   /* LES MARQUES (D14) : l'aperçu toujours ; l'essai tant que `STATUT` vaut
      « essai » (P6) ; l'exemple en mode exemple (D19). */
@@ -259,6 +424,7 @@ export function documentDuDevis(instantane) {
     exemple: i.mode === 'exemple' ? MARQUES.exemple : null,
   };
   const prefixe = `DEV-${i.annee}-`;
+  const numeroAffiche = `${prefixe}${RANG_EN_ATTENTE}`;
 
   /* L'EN-TÊTE DE DROITE (§4.3, bloc 2). */
   let validite;
@@ -267,7 +433,7 @@ export function documentDuDevis(instantane) {
   } else validite = poser(MARQUEURS.validite);
   let cout;
   if (d.cout_devis_centimes === 0) cout = 'Devis gratuit';
-  else if (d.cout_devis_centimes != null) cout = `Devis payant : ${montant(d.cout_devis_centimes)}${reel ? ' TTC' : ''}`;
+  else if (d.cout_devis_centimes != null) cout = `Devis payant : ${montant(d.cout_devis_centimes)}${reel ? `${NBSP}TTC` : ''}`;
   else cout = poser(MARQUEURS.cout);
 
   /* L'ÉMETTEUR (D7) : chaque ligne de l'en-tête, sauf une ligne qui MANQUE
@@ -281,6 +447,17 @@ export function documentDuDevis(instantane) {
   const identite = entete.identite.filter(garder).map(texteDe);
   const exemple = i.mode === 'exemple' || (i.entreprise && i.entreprise.source === 'exemple');
   const source = exemple ? SOURCE_EXEMPLE : (entete.source || null);
+  /* Le NOM de l'entreprise, tel que l'en-tête l'imprime (sa première ligne,
+     quand ce n'est pas un marqueur) : celui des coordonnées de la
+     rétractation, du formulaire et des signatures. */
+  const premiere = entete.identite[0];
+  const nomImprime = premiere && premiere.genre === 'nom' && premiere.cle == null ? premiere.texte : null;
+  const contact = {
+    nom: nomImprime,
+    etablissement: i.entreprise || i.emetteur ? adresseImprimee(i.entreprise, i.emetteur).etablissement : [],
+    telephone: texteNet(e.telephone),
+    email: texteNet(e.email),
+  };
 
   /* LE CLIENT (§4.3, bloc 4) : le SIRET d'une entreprise seulement ; jamais
      son type (J9), son téléphone, son e-mail ni ses notes (l'instantané ne
@@ -308,10 +485,18 @@ export function documentDuDevis(instantane) {
 
   /* LE DÉTAIL DES TRAVAUX (§4.3, bloc 6) et LES OPTIONS (bloc 7). */
   const designation = (l) => texteNet(l.designation) || MARQUEURS.designation.texte;
-  /* Le marqueur d'une ligne sans TVA au réel (D13) : un taux ÉCRIT à 0 —
-     une ligne sans taux du tout ne contredit rien (`ligneContreditLeRegime`). */
-  const marqueursDeLaLigne = (l) => (reel && l.taux_tva_centiemes != null && Number(l.taux_tva_centiemes) === 0
-    ? [poser(MARQUEURS.tauxDeLaLigne)] : []);
+  /* Le marqueur d'une ligne, par LA clé du rang 3 (`cleDuTauxDeLaLigne`, la
+     règle de la liste) : au réel, un taux ÉCRIT à 0 (D13) ; et, quand
+     l'artisan a répondu « Oui » à la question TVA du chantier, une ligne à
+     10 % ou 5,5 % (2c-2, `devis_taux_reduit_neuf`) — sur CHAQUE ligne
+     fautive, comme la liste. */
+  const marqueursDeLaLigne = (l) => {
+    const vueLigne = vueDeLaLigne(l);
+    const cle = cleDuTauxDeLaLigne(vueLigne, regime, d.chantier_neuf_tva);
+    if (cle === MARQUEURS.tauxDeLaLigne.cle) return [poser(MARQUEURS.tauxDeLaLigne)];
+    if (cle === MARQUEURS_DROIT.tauxReduitNeuf.cle) return [poser(MARQUEURS_DROIT.tauxReduitNeuf)];
+    return [];
+  };
   const decompte = [];
   const options = [];
   /* Le TYPE d'une ligne se lit par `typeDe` (sans type, c'est un poste) :
@@ -324,7 +509,7 @@ export function documentDuDevis(instantane) {
       decompte.push({
         genre: type,
         titre: designation(l),
-        sousTotal: somme == null ? null : `Sous-total : ${montant(somme)}${reel ? ' HT' : ''}`,
+        sousTotal: somme == null ? null : `Sous-total : ${montant(somme)}${reel ? `${NBSP}HT` : ''}`,
       });
     } else if (type === 'reserve') {
       decompte.push({ genre: 'reserve', texte: `Réserve : ${designation(l)}` });
@@ -333,7 +518,7 @@ export function documentDuDevis(instantane) {
       if (l.offert === true) total = 'Offert';
       else if (reel) {
         const tva = tvaDe(l.total_centimes, l.taux_tva_centiemes);
-        total = `${montant(l.total_centimes)} HT, soit ${montant(tva == null ? null : l.total_centimes + tva)} TTC`;
+        total = `${montant(l.total_centimes)}${NBSP}HT, soit ${montant(tva == null ? null : l.total_centimes + tva)}${NBSP}TTC`;
       } else total = montant(l.total_centimes);
       options.push({
         genre: 'ligne', designation: designation(l), detail: detailDeLaLigne(l, reel), total, marqueurs: marqueursDeLaLigne(l),
@@ -343,28 +528,12 @@ export function documentDuDevis(instantane) {
         genre: 'ligne',
         designation: designation(l),
         detail: detailDeLaLigne(l, reel),
-        total: l.offert === true ? 'Offert' : `${montant(l.total_centimes)}${reel ? ' HT' : ''}`,
+        total: l.offert === true ? 'Offert' : `${montant(l.total_centimes)}${reel ? `${NBSP}HT` : ''}`,
         marqueurs: marqueursDeLaLigne(l),
       });
     }
   }
   const decompteVide = lignes.some((l) => typeDe(l) === 'poste') ? null : poser(MARQUEURS.lignes);
-  /* Les places de 2c-2 au bout du décompte (D24) : ce que la réparation
-     urgente change (sauf pour un client professionnel), la mention de TVA à
-     taux réduit (au réel, une ligne à 10 % ou 5,5 %), ce que deviendront
-     les déchets (tant que la réponse n'est pas « Non » : vide vaut « Oui »,
-     la règle du rang 13), et les travaux d'énergie (des travaux cochés, et
-     un client pour qui la loi les demande : `energieConcerne`, la règle du
-     rang 14, écrite une fois). */
-  const decompteAVenir = [];
-  if (lignes.some((l) => l.urgence === true) && valable !== 'professionnel') decompteAVenir.push(A_VENIR.urgence);
-  if (reel && lignes.some((l) => ['poste', 'option'].includes(typeDe(l)) && [550, 1000].includes(Number(l.taux_tva_centiemes)))) {
-    decompteAVenir.push(A_VENIR.tauxReduit);
-  }
-  if (d.dechets_concerne !== false) decompteAVenir.push(A_VENIR.dechets);
-  if (travauxCoches({ energieTravaux: d.energie_travaux }).length > 0 && energieConcerne(valable)) {
-    decompteAVenir.push(A_VENIR.energie);
-  }
 
   /* LES TOTAUX (§4.3, bloc 8 ; D12, D27) : ceux de la BASE. */
   const totaux = totauxDeLInstantane(i);
@@ -378,10 +547,48 @@ export function documentDuDevis(instantane) {
   const rangeesImprimeesTexte = rangees.map((r) => {
     if (r.natureManque) vus.push(MARQUEURS.nature.cle);
     return {
-      cle: r.cle, libelle: r.libelle, montant: r.moins ? `− ${montant(r.centimes)}` : montant(r.centimes),
+      cle: r.cle, libelle: r.libelle, montant: r.moins ? `−${NBSP}${montant(r.centimes)}` : montant(r.centimes),
       ton: r.fort ? 'fort' : 'normal',
     };
   });
+
+  /* QUAND LE CLIENT PAIE (2c-2, §3.6 ; Q1 = A) — juste après les modalités
+     de paiement :
+       - la phrase des SEPT JOURS, sur CHAQUE devis où `droits.septJours`
+         vaut (un client protégé, ni bâtiment neuf, ni tout urgent), acompte
+         ou non — une règle d'Opus faite des mots de L. 221-10, sans le citer ;
+       - la phrase de la somme demandée d'avance : le marqueur du rang 10
+         quand « À la signature » n'est pas permis (`signaturePermise`, la
+         règle de la base — elle ne lit pas le bâtiment neuf, R1 du 13/11) ;
+         rien sur un devis « Oui » au bâtiment neuf ; « à la signature »
+         quand c'est permis ; « au plus tôt le huitième jour » sinon, hors
+         des sept jours (qui le disent déjà). */
+  const acompteDemande = d.acompte_centiemes != null || d.acompte_centimes != null;
+  const rang10 = d.acompte_a_la_signature === true && acompteDemande
+    && !signaturePermise({ reponse: valable, toutUrgent: droits.toutUrgent });
+  const nature = d.acompte_nature === 'acompte' || d.acompte_nature === 'arrhes' ? d.acompte_nature : 'sansNature';
+  let phraseAcompte = null;
+  if (rang10) phraseAcompte = poser(MARQUEURS_DROIT.acompteSignature);
+  else if (acompteDemande && !droits.neuf) {
+    if (d.acompte_a_la_signature === true) phraseAcompte = OPUS.payableALaSignature[nature];
+    else if (!droits.septJours) phraseAcompte = OPUS.payableAuHuitiemeJour[nature];
+  }
+  const paiement = [droits.septJours ? OPUS.septJours : null, phraseAcompte].filter(Boolean);
+
+  /* L'ATTESTATION DÉCENNALE (2c-2, §3.11) : la règle du rang 11
+     (`etatDeLAttestation`), au jour de l'instantané. Les assurances de
+     l'instantané sont DÉJÀ celles de l'entreprise (la lecture le fait) :
+     aucune n'a de `pro_id`. */
+  const etatDecennale = d.engage_decennale !== false ? etatDeLAttestation(i.assurances, i.jour) : null;
+  const marqueurDecennale = etatDecennale != null && etatDecennale !== 'valable';
+  let ligneDecennale = null;
+  if (etatDecennale === 'valable') ligneDecennale = remplir(OPUS.decennale, { assuranceDecennale: DECENNALE_DANS_LA_PHRASE });
+  else if (marqueurDecennale) {
+    let m = MARQUEURS_DROIT.attestation;
+    if (d.engage_decennale !== true) m = MARQUEURS_DROIT.decennale;
+    else if (etatDecennale === 'sans_date') m = MARQUEURS_DROIT.attestationDate;
+    ligneDecennale = poser(m, { assuranceDecennale: DECENNALE_DANS_LA_PHRASE });
+  }
 
   /* LES CONDITIONS (§4.3, bloc 9) et LES INFORMATIONS (bloc 10), rangées par
      le GENRE de la ligne de l'en-tête. Les frais montrent la phrase de D25,
@@ -390,12 +597,11 @@ export function documentDuDevis(instantane) {
   const conditions = [];
   const informations = [];
   const t = i.tarifs || {};
-  const acompteDemande = d.acompte_centiemes != null || d.acompte_centimes != null;
-  /* La place de l'acompte suit les modalités de paiement — et elle ne
-     disparaît pas avec elles : face à un client professionnel, la ligne qui
-     manque est retirée (`mentionComptee`), la place reste, en tête des
-     conditions. La même demande donne la même page. */
-  let acomptePose = false;
+  /* Le paiement suit les modalités de paiement — et il ne disparaît pas avec
+     elles : face à un client professionnel, la ligne qui manque est retirée
+     (`mentionComptee`), le paiement reste, en tête des conditions. La même
+     demande donne la même page. */
+  let paiementPose = false;
   /* L'attestation décennale se place après les assurances (L. 243-2 : elle
      est jointe au devis, quel que soit le client) — en tête des
      informations s'il n'y en a aucune. */
@@ -404,7 +610,7 @@ export function documentDuDevis(instantane) {
     if (!garder(l)) continue;
     if (l.genre === 'modalites_paiement') {
       conditions.push(texteDe(l));
-      if (acompteDemande) { conditions.push(A_VENIR.acompte); acomptePose = true; }
+      if (!paiementPose) { conditions.push(...paiement); paiementPose = true; }
     } else if (l.genre === 'modalites_execution') {
       conditions.push(texteDe(l));
     } else if (l.genre === 'frais') {
@@ -412,26 +618,284 @@ export function documentDuDevis(instantane) {
       conditions.push(montre ? phraseDesFrais(t, reel) : texteDe(l));
     } else {
       informations.push(texteDe(l));
+      /* Une attestation échue (D8) : le marqueur sans clé — sauf pour une
+         décennale quand le marqueur du rang 11 est posé : les deux ne se
+         cumulent pas (cahier §8.1, B.7). */
       if (l.genre === 'assurance' && l.assurance && l.assurance.valideJusquau
-        && l.assurance.valideJusquau.slice(0, 10) < i.jour) {
+        && l.assurance.valideJusquau.slice(0, 10) < i.jour
+        && !(marqueurDecennale && l.assurance.nature === 'decennale')) {
         informations.push(aCompleter(`la nouvelle attestation de votre ${natureDansLaPhrase(l.assurance)}, la précédente était `
           + `valable jusqu’au ${jourFrancais(l.assurance.valideJusquau)}`));
       }
       if (l.genre === 'assurance') apresLesAssurances = informations.length;
     }
   }
-  if (acompteDemande && !acomptePose) conditions.unshift(A_VENIR.acompte);
-  if (d.engage_decennale !== false) informations.splice(apresLesAssurances, 0, A_VENIR.decennale);
-  if (d.retenue_garantie_centiemes != null) {
-    conditions.push(`Retenue de garantie : ${tauxLisible(d.retenue_garantie_centiemes)}`);
-    conditions.push(A_VENIR.retenue);
+  if (!paiementPose) conditions.unshift(...paiement);
+  if (ligneDecennale) informations.splice(apresLesAssurances, 0, ligneDecennale);
+  /* LA RETENUE DE GARANTIE (2c-2, §3.8) : la phrase de la loi n° 71-584, à
+     la place de la ligne de 2c-1. */
+  const tauxRetenue = d.retenue_garantie_centiemes != null ? tauxLisible(d.retenue_garantie_centiemes) : null;
+  if (tauxRetenue) conditions.push(remplir(OPUS.retenue, { taux: tauxRetenue }));
+
+  /* BLOC 11 — LES DÉCHETS (2c-2, §3.9 ; Q5 = A) : tant que la réponse n'est
+     pas « Non » (vide vaut « Oui », la règle du rang 13). Les rubriques
+     présentes s'impriment ; ce qui manque, un marqueur, avec la clé que
+     choisit `motifDesDechets`. Les lieux : ceux de l'instantané, déjà
+     choisis par le devis (`lieuxDuDevis`). */
+  let dechets = null;
+  if (d.dechets_concerne !== false) {
+    const p = [];
+    const flux = Array.isArray(d.dechets_flux) ? d.dechets_flux : [];
+    const unite = OPUS.dechetsUnites[d.dechets_unite];
+    if (d.dechets_quantite_milliemes != null && unite) {
+      const q = d.dechets_quantite_milliemes;
+      const mesure = nombreSurLePapier(Number(q) / 1000, unite.singulier, unite.pluriel, milliemesLisibles(q));
+      p.push(texte(remplir(remplacerDans(OPUS.dechetsQuantite, '{quantite} {unite}', '{mesure}'), { mesure })));
+    }
+    if (triNommeUneSorte(flux)) {
+      const noms = FLUX_DECHETS.filter((f) => flux.includes(f.cle)).map((f) => f.libelle);
+      if (noms.length) p.push(texte(remplir(OPUS.dechetsCollecte, { flux: noms.join(', ') })));
+    } else if (flux.length) p.push(texte(OPUS.dechetsAucuneCollecte));
+    const surPlace = SUR_PLACE_DECHETS.filter((s) => Array.isArray(d.dechets_sur_place) && d.dechets_sur_place.includes(s.cle))
+      .map((s) => s.libelle);
+    if (surPlace.length) p.push(texte(remplir(OPUS.dechetsSurPlace, { surPlace: surPlace.join(' ; ') })));
+    if (d.dechets_sans_depot === true && !triNommeUneSorte(flux)) p.push(texte(OPUS.dechetsAucunDepot));
+    else if (lieux.length) {
+      p.push(paragraphe([element('texte', OPUS.dechetsPoints)], true));
+      for (const l of lieux) {
+        const imprime = TYPES_INSTALLATION_IMPRIMES.find((x) => x.cle === l.type_installation);
+        const type = imprime ? (imprime.libelle || texteNet(l.libelle)) : null;
+        const ligneLieu = remplir(type ? OPUS.dechetsLieu : remplacerDans(OPUS.dechetsLieu, ' — {type}', ''), {
+          raisonSociale: texteNet(l.raison_sociale), adresse: texteNet(l.adresse), codePostal: texteNet(l.code_postal),
+          commune: texteNet(l.ville), type,
+        });
+        p.push(texte(ligneLieu));
+      }
+    }
+    if (d.dechets_cout_centimes != null) {
+      const ht = libellesDesTotaux(regime).taxe ? `${NBSP}HT` : '';
+      p.push(texte(remplir(OPUS.dechetsCout, { montant: `${montant(d.dechets_cout_centimes)}${ht}` })));
+    }
+    const cleDechets = motifDesDechets(vue, lieux);
+    if (cleDechets === MARQUEURS_DROIT.dechets.cle) p.push(texte(poser(MARQUEURS_DROIT.dechets)));
+    else if (cleDechets === MARQUEURS_DROIT.dechetsRubriques.cle) {
+      const r = rubriquesDesDechets(vue, lieux);
+      const manquent = RUBRIQUES_DES_DECHETS.filter((k) => r[k] !== true).map((k) => OPUS.dechetsRubriques[k]);
+      p.push(texte(poser(MARQUEURS_DROIT.dechetsRubriques, { rubriques: enumeration(manquent) })));
+    }
+    dechets = bloc(OPUS.dechetsTitre, p);
+  }
+
+  /* BLOC 12 — LE LABEL RGE ET LES SOUS-TRAITANTS (2c-2, §3.10 ; Q3 = A) :
+     pour un client à qui la loi les doit (`droits.energie`, la règle du rang
+     14), sauf « Aucun de ces travaux ». Des FAITS déclarés, regroupés : une
+     phrase par SIGNE (celui qu'`etatsDesTravaux` retient pour chaque travail
+     couvert), une pour les travaux déclarés sans label, une par
+     sous-traitant, la phrase des aides une fois — et le marqueur que choisit
+     `motifDeLEnergie`. Les travaux pas dits : le marqueur seul. */
+  let energie = null;
+  if (droits.energie) {
+    const p = [];
+    const coches = travauxCoches(vue);
+    let unNeDetientPas = false;
+    if (coches.length) {
+      const etats = etatsDesTravaux(vue, labels, { proId: null, jour: i.jour }) || [];
+      /* Le signe retenu pour un travail couvert : le PREMIER de la liste
+         (l'ordre de l'instantané) qui, seul, le couvre jusqu'à la même date
+         — exactement celui que `plusTardif` garde (le premier à la date la
+         plus tardive). La règle reste celle d'`etatsDesTravaux`. */
+      const signes = [];
+      for (const x of etats.filter((y) => y.etat === 'couvert')) {
+        const lab = labels.find((l) => {
+          const seul = etatsDesTravaux({ energieTravaux: [x.cle] }, [l], { proId: null, jour: i.jour });
+          return seul && seul[0] && seul[0].etat === 'couvert' && seul[0].fin === x.fin;
+        });
+        if (!lab) continue;
+        let g = signes.find((s) => s.label === lab);
+        if (!g) { g = { label: lab, cles: [] }; signes.push(g); }
+        g.cles.push(x.cle);
+      }
+      for (const g of signes) {
+        const organisme = texteNet(g.label.organisme);
+        const reference = texteNet(g.label.reference);
+        let delivre = '';
+        if (organisme) delivre = remplir(reference ? OPUS.energieDelivreParNumero : OPUS.energieDelivrePar, { organisme, reference });
+        p.push(texte(remplir(OPUS.energieSigne, {
+          travaux: libellesDesTravaux(g.cles), intitule: texteNet(g.label.intitule), delivre, fin: jourFrancais(g.label.valide_jusquau),
+        })));
+      }
+      /* Les travaux déclarés sans label sur CE devis : seulement ceux
+         qu'aucun signe valable ne porte (expirés ou absents) — on ne déclare
+         pas ne pas détenir ce qu'on a dit détenir (la règle du rang 14). */
+      const declares = Array.isArray(d.energie_sans_label) ? d.energie_sans_label : [];
+      const sansLabel = etats.filter((x) => (x.etat === 'expire' || x.etat === 'absent') && declares.includes(x.cle)).map((x) => x.cle);
+      if (sansLabel.length) {
+        p.push(texte(remplir(OPUS.energieNonDetenu, { travaux: libellesDesTravaux(sansLabel) })));
+        unNeDetientPas = true;
+      }
+      if (d.energie_sous_traitance === false) p.push(texte(OPUS.energieSansSousTraitant));
+      else if (d.energie_sous_traitance === true && sousTraitants.length) {
+        p.push(paragraphe([element('texte', OPUS.energieSousTraitants)], true));
+        for (const s of sousTraitants) {
+          const qui = { raisonSociale: texteNet(s.raison_sociale), siret: s.siret ? formaterSiret(s.siret) : null };
+          if (s.label_detient !== true && s.label_detient !== false) {
+            /* Le label pas dit : le nom et le SIRET seuls ; le marqueur le
+               dit (le sous-traitant n'est pas complet). */
+            p.push(texte(remplir(remplacerDans(OPUS.energieSousTraitant, ' : {etat}', ''), qui)));
+            continue;
+          }
+          /* Son label, comparé aux TRAVAUX COCHÉS (DR6) : valable au jour de
+             l'instantané, il dit ce qu'il couvre ; expiré, ou qui ne couvre
+             aucun travail coché : « ne détient pas » pour tous. « Ce signe
+             porte ce travail » ne s'écrit qu'UNE fois, dans
+             `etatsDesTravaux` (CTL6-5) : le label du sous-traitant lui est
+             passé comme un signe à lui seul. Valable suffit, justificatif
+             joint ou non (`couvert` ou `sans_certificat`) : la phrase dit
+             « son justificatif à annexer à ce devis ». */
+          const sonSigne = s.label_detient === true ? [{
+            categories: s.label_categories, valide_jusquau: s.label_valide_jusquau,
+            justificatif_chemin: s.label_justificatif_chemin,
+          }] : [];
+          const etatsDuSien = etatsDesTravaux({ energieTravaux: coches }, sonSigne, { proId: null, jour: i.jour }) || [];
+          const couverts = etatsDuSien.filter((e) => e.etat === 'couvert' || e.etat === 'sans_certificat').map((e) => e.cle);
+          const autres = coches.filter((c) => !couverts.includes(c));
+          const morceaux = [];
+          if (couverts.length) {
+            morceaux.push(remplir(OPUS.energieSousTraitantDetient, {
+              travaux: libellesDesTravaux(couverts), fin: jourFrancais(s.label_valide_jusquau),
+            }));
+          }
+          if (autres.length) {
+            morceaux.push(remplir(OPUS.energieSousTraitantNeDetientPas, { travaux: libellesDesTravaux(autres) }));
+            unNeDetientPas = true;
+          }
+          p.push(texte(remplir(OPUS.energieSousTraitant, { ...qui, etat: morceaux.join(OPUS.energieSousTraitantSeparateur) })));
+        }
+      }
+      if (unNeDetientPas) p.push(texte(OPUS.energieAides));
+    }
+    const cleEnergie = motifDeLEnergie(vue, labels, sousTraitants, i.jour, valable);
+    if (cleEnergie === MARQUEURS_DROIT.energie.cle) p.push(texte(poser(MARQUEURS_DROIT.energie)));
+    else if (cleEnergie) {
+      const r = rubriquesDeLEnergie(vue, labels, sousTraitants, i.jour);
+      const manque = enumeration([r.label !== true ? OPUS.energieManque.label : null,
+        r.sousTraitance !== true ? OPUS.energieManque.sousTraitance : null]);
+      const m = cleEnergie === MARQUEURS_DROIT.energieMentions.cle ? MARQUEURS_DROIT.energieMentions
+        : MARQUEURS_DROIT.energieMentionsPrudence;
+      p.push(texte(poser(m, { manque })));
+    }
+    energie = bloc(OPUS.energieTitre, p);
+  }
+
+  /* BLOC 13 — LA RÉTRACTATION ET LA RÉPARATION URGENTE (2c-2, §3.1, §3.2) :
+     l'information type, reproduite (`REPRODUITS.avisType`), quand
+     `droits.avis` vaut ; la phrase de l'urgence en tête, et, sur un devis
+     MIXTE, la phrase du devis mixte, dans l'enveloppe du premier paragraphe ;
+     un devis TOUT urgent : la phrase de l'urgence seule, sous « Droit de
+     rétractation ». Les coordonnées : celles de l'en-tête. */
+  let retractation = null;
+  const a = REPRODUITS.avisType;
+  if (droits.avis) {
+    const p = [];
+    /* La phrase de l'urgence et celle du devis mixte restent avec le premier
+       intertitre et son paragraphe : une seule enveloppe. */
+    if (droits.mixte) {
+      p.push(paragraphe([element('texte', OPUS.urgence)], true), paragraphe([element('texte', OPUS.mixte)], true));
+    }
+    p.push(paragraphe([element('intertitre', a[1]), element('texte', a[2])]), texte(a[3]));
+    p.push(texte(remplacerDans(a[4], '{nom}, {adresse}, {codePostal} {commune}, tél. {telephone}, {email}',
+      coordonnees(contact, true))));
+    p.push(texte(a[5]), paragraphe([element('intertitre', a[6])]), texte(a[7]), texte(a[8]));
+    retractation = bloc(a[0], p);
+  } else if (droits.phraseUrgence) {
+    retractation = bloc(OPUS.titreUrgenceSeule, [texte(OPUS.urgence)]);
+  }
+
+  /* BLOC 14 — LES PIÈCES REMPLACÉES (2c-2, §3.5 ; Q4 = A) : pour un client
+     protégé, sur tous ses devis. Les cases ne sont jamais cochées, « Lu et
+     approuvé » n'est jamais écrit à la place du client. */
+  let piecesRemplacees = null;
+  if (droits.pieces) {
+    const r = REPRODUITS.piecesRemplacees;
+    piecesRemplacees = bloc(OPUS.piecesTitre, [paragraphe([element('texte', r[0]), ...motsEtCases(r[1]),
+      element('zone_signature', r[2])])]);
+  }
+
+  /* BLOC 15 — LA CERTIFICATION DU TAUX RÉDUIT (2c-2, §3.7) : au régime réel,
+     une ligne à 10 % ou 5,5 %, et pas « Oui » à la question TVA du chantier
+     (`droits.certification`). Un modèle PAR TAUX ; le préfixe du
+     photovoltaïque quand le devis le coche ; la date et la signature dans
+     l'enveloppe du dernier modèle. */
+  let certification = null;
+  if (droits.certification) {
+    const modeles = [];
+    if (droits.certification10) {
+      modeles.push([element('texte', OPUS.certificationPrefixe10), ...modeleCertifie(REPRODUITS.certification10[0])]);
+    }
+    if (droits.certification55) {
+      const photovoltaique = Array.isArray(d.energie_travaux) && d.energie_travaux.includes('photovoltaique');
+      modeles.push([element('texte', photovoltaique ? OPUS.certificationPrefixe55Photovoltaique : OPUS.certificationPrefixe55),
+        ...modeleCertifie(REPRODUITS.certification55[0])]);
+    }
+    modeles[modeles.length - 1].push(element('zone', OPUS.certificationDate), element('zone_signature', OPUS.certificationSignature));
+    certification = bloc(OPUS.certificationTitre, modeles.map((m) => paragraphe(m)));
+  }
+
+  /* BLOC 16 — LA DEMANDE DE COMMENCER AVANT LA FIN DU DÉLAI (2c-2, §3.3) :
+     avec l'information sur la rétractation ; la case jamais cochée. Le
+     gabarit y range les signatures (D30) : la signature du devis la couvre. */
+  const executionAnticipee = droits.avis
+    ? bloc(OPUS.demandeTitre, [paragraphe([element('case', CASE), element('texte', OPUS.demande)])]) : null;
+
+  /* BLOC 17 — LES SIGNATURES (2c-2, §3.13 ; Q6 = B) : toujours. Au-dessus de
+     la signature du client, le devis qu'il accepte : son numéro tel que
+     l'en-tête l'imprime, et son total LU, suivi de « TTC » au régime réel
+     (`libellesDesTotaux`) — en franchise, « Total » seul, comme dans les
+     totaux. Une seule date par signataire. */
+  const unite = libellesDesTotaux(regime).unite;
+  const nomDuClient = i.client ? texteNet(i.client.nom) : null;
+  const signatures = {
+    titre: OPUS.signaturesTitre,
+    colonnes: [
+      {
+        titre: OPUS.signaturesEntreprise,
+        elements: [nomImprime ? element('texte', nomImprime) : null, element('zone', OPUS.signaturesDate),
+          element('zone_signature', OPUS.signaturesSignature)].filter(Boolean),
+      },
+      {
+        titre: OPUS.signaturesClient,
+        elements: [nomDuClient ? element('texte', nomDuClient) : null,
+          element('texte', remplir(OPUS.signaturesBonPourAccord, {
+            numero: numeroAffiche, montant: `${montant(totaux.ttc)}${unite ? `${NBSP}${unite}` : ''}`,
+          })),
+          element('zone', OPUS.signaturesDate), element('zone_signature', OPUS.signaturesSignature)].filter(Boolean),
+      },
+    ],
+    pied: OPUS.signaturesPied,
+  };
+
+  /* BLOC 19 — LE FORMULAIRE DE RÉTRACTATION (2c-2, §3.4), au mot, au début
+     d'une page (le gabarit) : pour un client protégé, hors bâtiment neuf, un
+     devis tout urgent COMPRIS (L. 221-9 al. 4, DR4). Le crochet de l'annexe
+     remplacé par le nom, l'adresse et l'adresse électronique de
+     l'entreprise ; six lignes deviennent des zones ; rien n'est pré-rempli. */
+  let formulaire = null;
+  if (droits.formulaire) {
+    const f = REPRODUITS.formulaire;
+    formulaire = bloc(f[0], [
+      texte(f[1]),
+      texte(remplacerDans(f[2], '{nom}, {adresse}, {codePostal} {commune}, {email}', coordonnees(contact, false))),
+      paragraphe([element('zone', f[3])]), paragraphe([element('zone', f[4])]), paragraphe([element('zone', f[5])]),
+      paragraphe([element('zone', f[6])]), paragraphe([element('zone_signature', f[7])]), paragraphe([element('zone', f[8])]),
+      texte(f[9]),
+    ]);
   }
 
   /* CE QUE L'ÉCRAN DIT, jamais la page (C-M8) : l'avis des modalités qui
      parlent d'un paiement à la signature — la phrase d'`avisEmetteur`, au
      jour de l'instantané (aucune horloge). */
   const avisEcran = avisEmetteur({ assurances: [], emetteur: i.emetteur, aujourdhui: i.jour })
-    .filter((a) => a.cle === 'a_la_signature').map((a) => a.texte);
+    .filter((x) => x.cle === 'a_la_signature').map((x) => x.texte);
 
   return {
     version: VERSION_COMPOSITION,
@@ -445,14 +909,20 @@ export function documentDuDevis(instantane) {
     chantier,
     decompte,
     decompteVide,
-    decompteAVenir,
     options: options.length ? { titre: 'Options, non comprises dans le total', lignes: options } : null,
     totaux: { tableau, rangees: rangeesImprimeesTexte, notes },
     conditions,
     informations,
-    aVenir: valable === 'professionnel' ? A_VENIR.finProfessionnel : A_VENIR.finConsommateur,
+    dechets,
+    energie,
+    retractation,
+    piecesRemplacees,
+    certification,
+    executionAnticipee,
+    signatures,
+    formulaire,
     avisEcran,
     marqueursVus: vus,
-    numeroAffiche: `${prefixe}${RANG_EN_ATTENTE}`,
+    numeroAffiche,
   };
 }

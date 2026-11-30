@@ -23,15 +23,59 @@
 import { instantaneDuDevis } from './instantane-devis.js';
 import { documentDuDevis, MARQUES, RANG_EN_ATTENTE } from './document-devis.js';
 import { devisHtml } from './devis-html.js';
-import { compterLesPlaces } from './devis.js';
+import { compterLesPlaces, droitsDuClient } from './devis.js';
 import { tamponner } from './tampon-apercu.js';
 import * as A4 from './format-a4.js';
 import { empreinteFnv1a } from './etapes-apercu.js';
 
+/* Ce que la page porte de ce qui n'y est pas encore joint (2c-2, DR8) : les
+   deux tournures du document, et elles seules (`OPUS.decennale`,
+   `OPUS.energieSigne`, `OPUS.energieSousTraitantDetient`, dans
+   `mentions-devis.js` — `verifier-apercu` vérifie qu'elles y sont). */
+export const A_JOINDRE = 'à joindre à ce devis';
+export const A_ANNEXER = 'à annexer à ce devis';
+/* Le texte de la PAGE : toutes les chaînes du document, sauf ce que
+   l'écran dit (`avisEcran`) et la liste des marqueurs vus. */
+const HORS_DE_LA_PAGE = new Set(['avisEcran', 'marqueursVus']);
+function textesDeLaPage(v, dehors = false, sortie = []) {
+  if (typeof v === 'string') { if (!dehors) sortie.push(v); return sortie; }
+  if (Array.isArray(v)) { v.forEach((x) => textesDeLaPage(x, dehors, sortie)); return sortie; }
+  if (v && typeof v === 'object') {
+    Object.keys(v).forEach((k) => textesDeLaPage(v[k], dehors || HORS_DE_LA_PAGE.has(k), sortie));
+  }
+  return sortie;
+}
+const compter = (textes, mot) => textes.reduce((n, t) => n + t.split(mot).length - 1, 0);
+
 /**
- * `{ ok: true, html, document, places }`, ou le refus de l'instantané tel
- * quel (`{ ok: false, raison, phrase? }`) : la séance en fait sa phrase.
- * `places` : `{ page, pasEncore }` sur la liste lue, ou `null`.
+ * LES FAITS DE LA PAGE (2c-2, cahier §6.1) — ce que « Ce que montre cet
+ * aperçu » doit savoir, calculé UNE fois, ici, sur le document composé :
+ *   - `exemple` : la page porte la marque de l'exemple ;
+ *   - `decennale` : la page dit l'attestation décennale « à joindre » ;
+ *   - `justificatifs` : combien de justificatifs elle dit « à annexer » ;
+ *   - `neuf` : la page ne porte pas les blocs de rétractation PARCE QUE le
+ *     devis est « Oui » au bâtiment neuf — la grille de la page
+ *     (`droitsDuClient`, la même que la composition) : un client protégé,
+ *     et « Oui ». Pour un client « pour son entreprise », ces blocs
+ *     n'existent de toute façon pas : la phrase se tait.
+ */
+export function faitsDeLApercu(instantane, document) {
+  const textes = textesDeLaPage(document);
+  const d = instantane && instantane.devis ? instantane.devis : {};
+  const droits = droitsDuClient({ valable: d.pour_qui_valable ?? null, chantierNeuf: d.chantier_neuf_conso });
+  return Object.freeze({
+    exemple: !!(document && document.marques && document.marques.exemple),
+    decennale: compter(textes, A_JOINDRE) > 0,
+    justificatifs: compter(textes, A_ANNEXER),
+    neuf: droits.neuf && droits.protege,
+  });
+}
+
+/**
+ * `{ ok: true, html, document, places, faits }`, ou le refus de
+ * l'instantané tel quel (`{ ok: false, raison, phrase? }`) : la séance en
+ * fait sa phrase. `places` : `{ page, horsPage, pasEncore }` sur la liste
+ * lue (2c-2, `compterLesPlaces`), ou `null`. `faits` : `faitsDeLApercu`.
  */
 export function composerLApercu(donnees, maintenant, polices) {
   const { motifs = null, ...entrees } = donnees && typeof donnees === 'object' ? donnees : {};
@@ -43,13 +87,14 @@ export function composerLApercu(donnees, maintenant, polices) {
     html: devisHtml(document, polices),
     document,
     places: Array.isArray(motifs) ? compterLesPlaces(motifs) : null,
+    faits: faitsDeLApercu(r.instantane, document),
   };
 }
 
 /**
  * LES EMPREINTES DE CONTRÔLE (K9, cahier §6.2) — de quoi prouver, sur
  * l'iPhone, que Hermes compose et tamponne comme `node` : l'empreinte FNV-1a
- * (huit caractères) de la page HTML des trois exemples composés à un instant
+ * (huit caractères) de la page HTML des cinq exemples composés à un instant
  * FIXÉ, et celle du tampon posé sur le PDF témoin
  * (`scripts/donnees/apercu-chromium-1.pdf`, recopié dans `pdf-temoin.js`)
  * avec les marques d'essai. `verifier-apercu` (H.4) imprime les valeurs
@@ -65,7 +110,10 @@ export const MARQUES_DU_TEMOIN = Object.freeze({ apercu: MARQUES.apercu, essai: 
 
 export async function empreintesDeControle({ exemples, temoin, pdfLib, polices }) {
   const e = {};
-  const LISTE = [['E1', 'exempleUneLigne'], ['E5', 'exempleCinqPostes'], ['E60', 'exempleSoixanteLignes']];
+  /* 2c-2 (cahier §7) : deux exemples de plus, Eu (« tout urgent ») et En
+     (« bâtiment neuf ») — six empreintes en tout, dans l'ordre de l'écran. */
+  const LISTE = [['E1', 'exempleUneLigne'], ['E5', 'exempleCinqPostes'], ['E60', 'exempleSoixanteLignes'],
+    ['Eu', 'exempleToutUrgent'], ['En', 'exempleBatimentNeuf']];
   for (const [nom, fonction] of LISTE) {
     const lu = await exemples[fonction](MAINTENANT_DES_EMPREINTES);
     const c = lu && lu.ok ? composerLApercu(lu.donnees, MAINTENANT_DES_EMPREINTES, polices) : null;

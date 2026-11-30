@@ -43,6 +43,7 @@ import {
   editeurComplet, manquesEditeur, rappelStatut,
   CE_QUI_RESTE_EN_LIGNE, CE_QUI_EST_GARDE, CE_QUE_LA_SUPPRESSION_GARDE,
   EFFACEMENT_CLOUDINARY, PAYS_CLOUDINARY, EXCLUSIONS_DE_L_EXPORT, BORNES_DE_L_EXPORT,
+  MENTIONS_RELUES_PAR, MENTIONS_RELUES_LE, MENTIONS_RELUES_EMPREINTE,
 } from '../src/data/legal.js';
 import {
   AVERTISSEMENT_SUSPENSION, RAPPEL_SUSPENSION, METIERS_FIGES_SUSPENSION,
@@ -3806,6 +3807,153 @@ console.log('\nÉtape 2b-6 — le label RGE et les sous-traitants : les textes e
   if (/certifi(?!cats?(?![\p{L}_]))/iu.test(toutJoint)) fautes6.push('« certifié » ou une autre forme que « certificat »');
   verifier('le vocabulaire (T10) : jamais « certifié RGE », « agréé » ni « Reconnu garant de l’environnement » — de la famille « certifi », seul « certificat », la pièce',
     fautes6.length === 0, fautes6.join(' · '));
+}
+
+/* LA RELECTURE DES MENTIONS DES DEVIS (étape 2c-2, cahier §5.5 ; CT10,
+   DR22, D23). Trois drapeaux humains dans `legal.js` : le RÔLE de celui qui
+   a relu, le jour, et l'EMPREINTE de ce qu'il a relu.
+
+   L'EMPREINTE est écrite UNE fois, ici : le SHA-256 des OCTETS (UTF-8) d'un
+   JSON CANONIQUE — clés triées à chaque niveau, AUCUNE normalisation des
+   blancs (une espace insécable changée en espace ordinaire change
+   l'empreinte : S54) — de TOUT ce qu'exporte `src/data/mentions-devis.js`
+   (les textes reproduits, les rédactions d'Opus, les paires, les
+   marqueurs, les types d'installation, la mention de franchise, la version
+   des sources, et le TEXTE SOURCE de `commeImprime`), de la grille
+   (`scripts/donnees/grille-2c-2.json`) et de `MENTIONS_OBLIGATOIRES`. Ce
+   n'est PAS l'empreinte des textes légaux plus haut, qui réduit les blancs
+   (`\s+`) : elle n'aurait pas vu une insécable.
+
+   LA RÈGLE est une fonction PURE, `fautesDeRelecture`, appelée une fois
+   avec les VRAIES valeurs (`statut: STATUT` — un appel qui passerait
+   `'essai'` en dur ne garderait plus rien, S55 bis : l'appel est relu mot
+   pour mot), et éprouvée sur des entrées FABRIQUÉES (un `return []` caché
+   dans la règle rougit, S55). Elle garde le passage de `STATUT`, pas la
+   remise d'un devis : un devis d'essai porte de toute façon « Document
+   d'essai — sans valeur ». */
+const RELECTEURS = Object.freeze(['avocat', 'juriste']);
+const AVERTISSEMENT_RELECTURE = 'aucun programme ne peut savoir si une liste de mentions légales est complète, ni si une phrase dit '
+  + 'bien ce que la loi veut : seul un juriste le peut — faites relire les mentions des devis (src/data/mentions-devis.js, '
+  + 'scripts/donnees/), puis écrivez dans src/data/legal.js son rôle, le jour et l’empreinte affichée ici';
+
+function canonique(v) {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v);
+  if (Array.isArray(v)) return `[${v.map(canonique).join(',')}]`;
+  return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonique(v[k])}`).join(',')}}`;
+}
+
+/** La règle, pure : rend la liste des fautes (vide si tout tient). */
+function fautesDeRelecture({ statut, relecture, empreinte, aujourdhui }) {
+  const fautes = [];
+  const { par, le, empreinte: relue } = relecture || {};
+  const remplis = [par, le, relue].filter((x) => x != null).length;
+  if (remplis !== 0 && remplis !== 3) {
+    fautes.push('les trois valeurs MENTIONS_RELUES_* se remplissent ENSEMBLE (le rôle, le jour, l’empreinte), ou restent vides ensemble');
+  }
+  if (par != null && !RELECTEURS.includes(par)) fautes.push(`MENTIONS_RELUES_PAR vaut « ${par} » : un rôle, ${RELECTEURS.join(' ou ')}`);
+  if (le != null) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(le));
+    const d = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+    const bienForme = !!m && d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+    if (!bienForme) fautes.push(`MENTIONS_RELUES_LE vaut « ${le} » : un jour qui existe, écrit AAAA-MM-JJ`);
+    else if (typeof aujourdhui !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(aujourdhui)) fautes.push('le jour d’aujourd’hui manque à la règle');
+    else if (le > aujourdhui) fautes.push(`MENTIONS_RELUES_LE vaut ${le} : un jour à venir`);
+  }
+  if (relue != null && relue !== empreinte) {
+    fautes.push(`la relecture est PÉRIMÉE : elle porte l’empreinte ${String(relue).slice(0, 12)}…, les textes d’aujourd’hui ont `
+      + `${String(empreinte).slice(0, 12)}… — un texte a changé depuis qu’il a été relu`);
+  }
+  if (statut !== 'essai' && remplis !== 3) fautes.push(`Opus quitte « essai » sans relecture des mentions des devis : ${AVERTISSEMENT_RELECTURE}`);
+  return fautes;
+}
+
+console.log('\nLa relecture des mentions des devis (2c-2) : trois drapeaux, et l’empreinte de ce qui a été relu');
+{
+  const { createHash } = await import('node:crypto');
+  const MD = await import('../src/data/mentions-devis.js');
+  const { MENTIONS_OBLIGATOIRES } = await import('./donnees/mentions-obligatoires.mjs');
+  const { jourAParis } = await import('../src/lib/formats.js');
+  const GRILLE = JSON.parse(readFileSync(new URL('./donnees/grille-2c-2.json', import.meta.url), 'utf8'));
+  /* Tout ce qu'exporte `mentions-devis.js`, RELEVÉ (et non nommé à la
+     main) : un export ajouté demain entre dans l'empreinte tout seul ; une
+     fonction y entre par son texte source. La liste attendue est écrite
+     plus bas : un export inconnu se DÉCIDE. */
+  const exportsMentions = Object.keys(MD).sort();
+  const objet = {
+    mentionsDevis: Object.fromEntries(exportsMentions.map((k) => [k, typeof MD[k] === 'function' ? MD[k].toString() : MD[k]])),
+    grille: GRILLE,
+    mentionsObligatoires: MENTIONS_OBLIGATOIRES,
+  };
+  const EMPREINTE_DES_MENTIONS = createHash('sha256').update(Buffer.from(canonique(objet), 'utf8')).digest('hex');
+  console.log(`  · l’empreinte de ce qu’il y a à relire aujourd’hui : ${EMPREINTE_DES_MENTIONS}`);
+  const EXPORTS_ATTENDUS = ['MARQUEURS_DROIT', 'MENTION_FRANCHISE', 'OPUS', 'PAIRES', 'REPRODUITS', 'TYPES_INSTALLATION_IMPRIMES',
+    'VERSION_MENTIONS', 'commeImprime'];
+  verifier('l’empreinte couvre EXACTEMENT les huit exports de `mentions-devis.js` (dont `commeImprime` par son texte), la grille et '
+    + 'les mentions obligatoires — un export nouveau se décide ici',
+  JSON.stringify(exportsMentions) === JSON.stringify(EXPORTS_ATTENDUS) && Array.isArray(GRILLE.lignes) && GRILLE.lignes.length > 0
+    && Array.isArray(MENTIONS_OBLIGATOIRES) && MENTIONS_OBLIGATOIRES.length > 0
+    && objet.mentionsDevis.commeImprime.includes('replace'),
+  JSON.stringify(exportsMentions));
+  const NBSP = String.fromCharCode(0xa0);
+  const avecUneEspace = { ...objet, mentionsDevis: { ...objet.mentionsDevis, OPUS: { ...MD.OPUS, certificationPrefixe10: MD.OPUS.certificationPrefixe10.split(NBSP).join(' ') } } };
+  verifier('…et elle lit les OCTETS : la même chose, une insécable changée en espace ordinaire, rend une AUTRE empreinte (S54) ; '
+    + 'un ordre de clés différent rend la MÊME',
+  MD.OPUS.certificationPrefixe10.includes(NBSP)
+    && createHash('sha256').update(Buffer.from(canonique(avecUneEspace), 'utf8')).digest('hex') !== EMPREINTE_DES_MENTIONS
+    && canonique({ b: 1, a: [2, { d: 3, c: 4 }] }) === canonique({ a: [2, { c: 4, d: 3 }], b: 1 }));
+
+  /* LA CONTRE-ÉPREUVE, sur des entrées fabriquées. */
+  const E = EMPREINTE_DES_MENTIONS;
+  const J = '2026-11-30';
+  const vide = { par: null, le: null, empreinte: null };
+  const bonne = { par: 'juriste', le: '2026-11-15', empreinte: E };
+  const cas = [
+    ['en essai, rien de relu', { statut: 'essai', relecture: vide }, 0],
+    ['en essai, une relecture juste', { statut: 'essai', relecture: bonne }, 0],
+    ['hors essai, une relecture juste', { statut: 'micro', relecture: bonne }, 0],
+    ['hors essai (société), rien de relu', { statut: 'societe', relecture: vide }, 1],
+    ['hors essai (particulier), rien de relu', { statut: 'particulier', relecture: vide }, 1],
+    ['en essai, le rôle seul', { statut: 'essai', relecture: { ...vide, par: 'avocat' } }, 1],
+    ['en essai, le jour et l’empreinte sans le rôle', { statut: 'essai', relecture: { ...bonne, par: null } }, 1],
+    ['un rôle hors de la liste', { statut: 'essai', relecture: { ...bonne, par: 'Maître Dupont' } }, 1],
+    ['un jour mal écrit (30/11/2026)', { statut: 'essai', relecture: { ...bonne, le: '30/11/2026' } }, 1],
+    ['un jour qui n’existe pas (2026-02-30)', { statut: 'essai', relecture: { ...bonne, le: '2026-02-30' } }, 1],
+    ['un jour à venir', { statut: 'essai', relecture: { ...bonne, le: '2026-12-01' } }, 1],
+    ['le jour même', { statut: 'essai', relecture: { ...bonne, le: J } }, 0],
+    ['une relecture PÉRIMÉE (une autre empreinte)', { statut: 'essai', relecture: { ...bonne, empreinte: `0${E.slice(1)}` } }, 1],
+    ['une relecture périmée hors essai', { statut: 'micro', relecture: { ...bonne, empreinte: 'f'.repeat(64) } }, 1],
+  ];
+  const ratés = cas.filter(([, entree, n]) => {
+    const f = fautesDeRelecture({ ...entree, empreinte: E, aujourdhui: J });
+    return n === 0 ? f.length !== 0 : f.length === 0;
+  }).map(([nom]) => nom);
+  verifier(`fautesDeRelecture, éprouvée sur ${cas.length} entrées fabriquées : les trois ensemble ou aucune, un rôle d’une liste fermée `
+    + `(${RELECTEURS.join(', ')}), un jour qui existe et n’est pas à venir, l’empreinte d’AUJOURD’HUI (une relecture périmée rougit), `
+    + 'et hors essai les trois remplies', ratés.length === 0, ratés.join(' | '));
+  const horsEssai = fautesDeRelecture({ statut: 'micro', relecture: vide, empreinte: E, aujourdhui: J }).join(' ');
+  verifier('…et hors essai, le refus DIT pourquoi : « aucun programme ne peut savoir si une liste de mentions légales est complète »',
+    horsEssai.includes('aucun programme ne peut savoir si une liste de mentions légales est complète'));
+
+  /* L'APPEL RÉEL, une fois, avec les vraies valeurs. Et relu dans ce
+     fichier, mot pour mot : passer `'essai'` en dur, ou une empreinte
+     relue en guise d'empreinte calculée, ne garderait plus rien (S55 bis). */
+  const reelles = fautesDeRelecture({
+    statut: STATUT,
+    relecture: { par: MENTIONS_RELUES_PAR, le: MENTIONS_RELUES_LE, empreinte: MENTIONS_RELUES_EMPREINTE },
+    empreinte: EMPREINTE_DES_MENTIONS,
+    aujourdhui: jourAParis(new Date()),
+  });
+  verifier(`la relecture des mentions des devis, pour le statut « ${STATUT} » : `
+    + `${MENTIONS_RELUES_PAR == null ? 'personne n’a encore relu (permis tant qu’Opus est en essai)' : `relue par un ${MENTIONS_RELUES_PAR} le ${MENTIONS_RELUES_LE}`}`,
+  reelles.length === 0, reelles.join(' | '));
+  const moi = readFileSync(new URL(import.meta.url), 'utf8').replace(/\s+/g, ' ');
+  /* (coupé en deux morceaux pour que ce littéral ne soit pas lui-même pris
+     pour un appel par le compte ci-dessous) */
+  const APPEL = 'const reelles = fautesDeRelecture(' + '{ statut: STATUT, relecture: { par: MENTIONS_RELUES_PAR, le: MENTIONS_RELUES_LE, '
+    + 'empreinte: MENTIONS_RELUES_EMPREINTE }, empreinte: EMPREINTE_DES_MENTIONS, aujourdhui: jourAParis(new Date()), });';
+  verifier('…et cet appel réel est écrit mot pour mot, UNE fois : `statut: STATUT` (jamais `\'essai\'` en dur), les trois valeurs de '
+    + '`legal.js`, l’empreinte CALCULÉE, le jour de Paris', moi.split(APPEL).length === 2
+    && (moi.match(/\bfautesDeRelecture\(\{ statut: STATUT\b/g) || []).length === 1);
 }
 
 console.log('');

@@ -23,7 +23,10 @@
  * CE QUI N'Y ENTRE JAMAIS (§3.9) : le téléphone, l'e-mail et les NOTES d'un
  * client — une fiche passée avec ces champs ressort sans eux —, la source du
  * devis, le texte d'une demande ou d'une urgence (décision du 29/10), les
- * dates du devis, son numéro d'écriture, un badge, un prix de référence.
+ * dates du devis (sa création, sa dernière modification), son numéro
+ * d'écriture, un badge, un prix de référence — et, depuis 2c-2, les lignes de
+ * « Mon entreprise » que le devis ne nomme pas, ni le `pro_id` ni le
+ * `created_at` de celles qu'il nomme.
  *
  * CE FICHIER N'IMPORTE QUE DEUX FICHIERS PURS (`devis.js`, `formats.js`) :
  * `node` le fait tourner, dans trois fuseaux et sous deux horloges fausses,
@@ -31,11 +34,19 @@
  * donné par l'appelant, et le jour se résout à PARIS (`jourAParis`, D28).
  */
 
-import { coherenceRegime, pourQuiValable, trierLignes } from './devis.js';
+import {
+  coherenceRegime, pourQuiValable, trierLignes, lieuxDuDevis, signesDuDevis, sousTraitantsDuDevis, listesNecessaires,
+} from './devis.js';
 import { jourAParis } from './formats.js';
 
-/** Le numéro de la forme de l'instantané : 2c-3 le figera avec lui. */
-export const VERSION_INSTANTANE = 1;
+/** Le numéro de la forme de l'instantané : 2c-3 le figera avec lui.
+ *  2 depuis le 29/11/2026 (2c-2, TEMPS 1 du cahier §3.17) : 14 colonnes du
+ *  devis de plus, les trois listes de « Mon entreprise » que le devis CHOISIT,
+ *  et le texte de la déclaration sur l'honneur du n° de TVA. Au TEMPS 1, la
+ *  composition et le gabarit ne les lisaient pas (`verifier-apercu`, B.15, a
+ *  prouvé qu'aucun document n'avait changé) ; au TEMPS 2, ils les lisent, et
+ *  leurs versions sont montées à 2 (`VERSIONS_DU_RENDU`). */
+export const VERSION_INSTANTANE = 2;
 
 /**
  * LES VERSIONS DU RENDU qu'un instantané porte (`versions`) : celle de la
@@ -44,7 +55,7 @@ export const VERSION_INSTANTANE = 1;
  * ni l'autre — la composition le lit, le gabarit n'importe rien — : les
  * nombres sont écrits ici une seconde fois, et `verifier-apercu` les compare.
  */
-export const VERSIONS_DU_RENDU = Object.freeze({ composition: 1, gabarit: 1 });
+export const VERSIONS_DU_RENDU = Object.freeze({ composition: 2, gabarit: 2 });
 
 /**
  * LES MODES, en liste FERMÉE qui ferme par défaut (K-m7) : un mode hors de
@@ -94,6 +105,27 @@ const DEVIS = Object.freeze([
   ['dechets_concerne', 'dechetsConcerne'],
   ['energie_travaux', 'energieTravaux'],
   ['engage_decennale', 'engageDecennale'],
+  /* QUATORZE FAITS DE PLUS (2c-2, cahier §3.16) — ceux qui décident des blocs
+     de droit et de ce qu'ils disent : quand le client paie, les deux
+     réponses du chantier (et la date du « Oui », que la base seule pose : elle
+     ne s'imprime pas), les déchets du chantier, le label RGE et la
+     sous-traitance. Les identifiants choisis (`dechets_lieux`,
+     `energie_sous_traitants`) ne s'impriment pas : ils CHOISISSENT les lignes
+     des listes ci-dessous. */
+  ['acompte_a_la_signature', 'acompteALaSignature'],
+  ['chantier_neuf_conso', 'chantierNeufConso'],
+  ['chantier_neuf_conso_le', 'chantierNeufConsoLe'],
+  ['chantier_neuf_tva', 'chantierNeufTva'],
+  ['dechets_quantite_milliemes', 'dechetsQuantiteMilliemes'],
+  ['dechets_unite', 'dechetsUnite'],
+  ['dechets_flux', 'dechetsFlux'],
+  ['dechets_sur_place', 'dechetsSurPlace'],
+  ['dechets_lieux', 'dechetsLieux'],
+  ['dechets_sans_depot', 'dechetsSansDepot'],
+  ['dechets_cout_centimes', 'dechetsCoutCentimes'],
+  ['energie_sans_label', 'energieSansLabel'],
+  ['energie_sous_traitance', 'energieSousTraitance'],
+  ['energie_sous_traitants', 'energieSousTraitants'],
 ]);
 const VENTILATION = Object.freeze([
   ['taux_tva_centiemes', 'taux'],
@@ -147,7 +179,18 @@ const ASSURANCES = Object.freeze([
   'valide_jusquau', 'created_at', 'attestation_chemin',
 ]);
 const TARIFS = Object.freeze(['frais_deplacement_centimes', 'frais_deplacement_texte']);
-const PREUVE_TVA = Object.freeze(['numero', 'siren', 'source', 'reconnu_le', 'declare_le']);
+/* `declaration_texte` (2c-2) : le texte que l'artisan a coché en déclarant
+   son n° de TVA sur l'honneur. Il ne s'imprime JAMAIS (la provenance d'un
+   numéro ne s'imprime pas) ; 2c-3 le figera avec le devis remis. */
+const PREUVE_TVA = Object.freeze(['numero', 'siren', 'source', 'reconnu_le', 'declare_le', 'declaration_texte']);
+/* LES TROIS LISTES DE « MON ENTREPRISE » (2c-2, cahier §3.16), aux noms de la
+   base, SANS `pro_id` ni `created_at` : l'appartenance est au LECTEUR (la RLS
+   et `.eq('pro_id', …)`), l'ordre est déjà posé à la capture. */
+const LIEUX = Object.freeze(['id', 'raison_sociale', 'adresse', 'code_postal', 'ville', 'type_installation', 'libelle']);
+const LABELS = Object.freeze(['id', 'organisme', 'intitule', 'reference', 'categories', 'valide_jusquau', 'justificatif_chemin']);
+const SOUS_TRAITANTS = Object.freeze([
+  'id', 'raison_sociale', 'siret', 'label_detient', 'label_categories', 'label_valide_jusquau', 'label_justificatif_chemin',
+]);
 
 /** Les colonnes, par table : lues par `verifier-apercu` pour comparer au
  *  fichier de la liste. */
@@ -161,6 +204,9 @@ export const COLONNES_DE_L_INSTANTANE = Object.freeze({
   assurances: ASSURANCES,
   tarifs: TARIFS,
   preuve_tva: PREUVE_TVA,
+  lieux: LIEUX,
+  labels: LABELS,
+  sous_traitants: SOUS_TRAITANTS,
 });
 
 /* Une valeur absente de la ligne source vaut `null` : une clé de la liste
@@ -168,6 +214,15 @@ export const COLONNES_DE_L_INSTANTANE = Object.freeze({
 const valeur = (o, cle) => (o && Object.prototype.hasOwnProperty.call(o, cle) && o[cle] !== undefined ? o[cle] : null);
 const depuisLApplication = (o, colonnes) => Object.fromEntries(colonnes.map(([base, appli]) => [base, valeur(o, appli)]));
 const depuisLaBase = (o, colonnes) => Object.fromEntries(colonnes.map((c) => [c, valeur(o, c)]));
+/* Une ligne d'une liste, aux noms de la base : ses tableaux (`categories`,
+   `label_categories`) RECOPIÉS — l'instantané ne partage rien avec la
+   lecture. */
+const ligneDeLaListe = (o, colonnes) => Object.fromEntries(colonnes.map((c) => {
+  const v = valeur(o, c);
+  return [c, Array.isArray(v) ? [...v] : v];
+}));
+/* Une liste filtrée par le devis : `null` (pas lue) reste `null`. */
+const listeDeLInstantane = (liste, colonnes) => (Array.isArray(liste) ? liste.map((x) => ligneDeLaListe(x, colonnes)) : null);
 
 /* Comparaison PAR POINTS DE CODE (jamais `localeCompare`, §3.6). */
 const parPointsDeCode = (a, b) => {
@@ -184,14 +239,20 @@ function instantValable(m) {
 }
 
 const ENTREES = Object.freeze([
-  'devisLu', 'entreprise', 'emetteur', 'assurances', 'tarifs', 'preuveTva', 'client', 'maintenant', 'statut', 'mode',
+  'devisLu', 'entreprise', 'emetteur', 'assurances', 'tarifs', 'preuveTva', 'lieux', 'labels', 'sousTraitants', 'client',
+  'maintenant', 'statut', 'mode',
 ]);
+
+/** Les listes qu'un aperçu peut refuser de deviner (`liste_non_lue`), sous
+ *  le nom que l'instantané leur donne. */
+export const LISTES_DE_L_INSTANTANE = Object.freeze(['lieux', 'labels', 'sous_traitants']);
 
 /**
  * L'INSTANTANÉ D'UN DEVIS (§3.10).
  *
  * `entrees` = `{ devisLu, entreprise, emetteur, assurances, tarifs,
- * preuveTva, client, maintenant, statut, mode }`, TOUTES obligatoires : une
+ * preuveTva, lieux, labels, sousTraitants, client, maintenant, statut, mode }`,
+ * TOUTES obligatoires : une
  * absence se passe en `null` EXPLICITE (une clé oubliée LÈVE — un appelant
  * qui oublie le client ne doit pas fabriquer un devis « sans client »).
  *   - `devisLu` : ce que rend `api.unDevis(id)` (`{ devis, lignes,
@@ -199,6 +260,11 @@ const ENTREES = Object.freeze([
  *   - `entreprise` : la ligne de `entreprise_registre` (`api.monEntreprise`) ;
  *   - `emetteur`, `assurances`, `tarifs`, `preuveTva` : les lignes brutes de
  *     `api.monEmetteur()` ;
+ *   - `lieux`, `labels`, `sousTraitants` : les listes ENTIÈRES de
+ *     `api.monEmetteur()` (lignes brutes), ou `null` quand la lecture n'a
+ *     pas pu les rendre (une table que la base ne connaît pas encore) ; seules
+ *     les lignes que le devis CHOISIT entrent dans l'instantané (`lieuxDuDevis`,
+ *     `signesDuDevis`, `sousTraitantsDuDevis`, `devis.js`) ;
  *   - `client` : la fiche du carnet (`clientDepuisBase`), ou `null` ;
  *   - `maintenant` : une `Date` ou des millisecondes, donnée par l'appelant ;
  *   - `statut` : `STATUT` (`legal.js`) ; `mode` : `apercu` ou `exemple`.
@@ -209,7 +275,12 @@ const ENTREES = Object.freeze([
  *     cas de D13 seulement — la franchise avec des lignes taxées, le régime
  *     non déclaré avec des lignes chiffrées —, avec la phrase EXACTE de
  *     `coherenceRegime`. Au régime réel, une ligne à 0 n'empêche PAS
- *     l'aperçu (C-m1) : elle imprime « sans TVA » et un marqueur.
+ *     l'aperçu (C-m1) : elle imprime « sans TVA » et un marqueur ;
+ *   - `{ ok: false, raison: 'liste_non_lue', liste }` (2c-2, cahier §3.16,
+ *     D17) quand une liste dont le devis a besoin (`listesNecessaires`) n'a
+ *     pas été lue ET que le devis y cherche quelque chose : `liste` vaut
+ *     `lieux`, `labels` ou `sous_traitants`. Jamais un bloc deviné : ce
+ *     qu'Opus n'a pas lu ne s'imprime pas.
  * LÈVE sur un mode hors liste, un `maintenant` absent ou illisible, un statut
  * inconnu, une clé d'entrée manquante, ou une fiche de client qui n'est pas
  * celle du devis : des fautes de programmation, pas des états de l'écran.
@@ -235,6 +306,21 @@ export function instantaneDuDevis(entrees) {
     const phrase = coherenceRegime(lignesLues, regime === 'franchise' ? 'franchise' : null);
     if (phrase) return { ok: false, raison: 'regime_contradictoire', phrase };
   }
+
+  /* LES TROIS LISTES, FILTRÉES PAR LE DEVIS (2c-2, cahier §3.16, BA7) : les
+     lieux qu'il choisit, les signes qui portent un travail coché, les
+     sous-traitants qu'il nomme — par les règles de `devis.js`, celles de la
+     composition et du miroir de la liste « Pour le remettre ». `null` : le
+     devis y cherche quelque chose, et la liste n'a pas été lue. */
+  const choisis = {
+    lieux: lieuxDuDevis(d, e.lieux),
+    labels: signesDuDevis(d, e.labels),
+    sous_traitants: sousTraitantsDuDevis(d, e.sousTraitants),
+  };
+  const necessaires = listesNecessaires(d, pourQuiValable(d));
+  const besoin = { lieux: necessaires.lieux, labels: necessaires.labels, sous_traitants: necessaires.sousTraitants };
+  const nonLue = LISTES_DE_L_INSTANTANE.find((l) => besoin[l] && choisis[l] === null);
+  if (nonLue) return { ok: false, raison: 'liste_non_lue', liste: nonLue };
 
   /* La fiche du client ne vaut que pour le client du DEVIS. Sans client au
      devis, aucune fiche ; une fiche d'un AUTRE client est une faute de
@@ -283,6 +369,9 @@ export function instantaneDuDevis(entrees) {
     assurances,
     tarifs: e.tarifs ? depuisLaBase(e.tarifs, TARIFS) : null,
     preuve_tva: e.preuveTva ? depuisLaBase(e.preuveTva, PREUVE_TVA) : null,
+    lieux: listeDeLInstantane(choisis.lieux, LIEUX),
+    labels: listeDeLInstantane(choisis.labels, LABELS),
+    sous_traitants: listeDeLInstantane(choisis.sous_traitants, SOUS_TRAITANTS),
     client,
     jour,
     annee: Number(jour.slice(0, 4)),

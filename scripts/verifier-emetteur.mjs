@@ -508,10 +508,14 @@ if (E && M && D) {
        d'un signe de qualité — une seule source, que `devis.js` importe aussi.
        Il n'importe RIEN : la condition ci-dessous le vérifie dans la même
        ligne. */
+    /* `mentions-devis.js` (30/11/2026, étape 2c-2, D16, DÉCIDÉ) : le
+       fichier des textes IMPRIMÉS ; `emetteur.js` y lit la mention de
+       franchise au lieu de la réécrire. Il n'importe RIEN : la condition
+       ci-dessous le vérifie dans la même ligne. */
     const permis = ['./entreprise.js', '../data/formes-juridiques.js', './siret.js', '../data/mediateurs.js',
-      '../data/pieces-justificatives.js', './tva.js', './centimes.js', '../data/travaux-energie.js'];
+      '../data/pieces-justificatives.js', './tva.js', './centimes.js', '../data/travaux-energie.js', '../data/mentions-devis.js'];
     const pur = (f) => !/\bfrom\s+['"]|\bimport\s*['"(]|^\s*import\b|\brequire\s*\(/m.test(sansCommentaires(lire(f)));
-    const centimesPur = pur('src/lib/centimes.js') && pur('src/data/travaux-energie.js');
+    const centimesPur = pur('src/lib/centimes.js') && pur('src/data/travaux-energie.js') && pur('src/data/mentions-devis.js');
     verifier('`emetteur.js` n’importe que des fichiers purs, et seulement ceux-là',
       imports.length > 0 && imports.every((i) => permis.includes(i)) && !/\brequire\(|import\(/.test(src)
       && centimesPur,
@@ -2850,10 +2854,14 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
        migration (42703 sur CETTE colonne) est relue SANS elle, et seulement
        elle. Les deux `select` sont écrits en toutes lettres (`verifier-lectures`
        ne lit pas une liste rangée dans une variable), et ce sont les deux
-       seules lectures de la table dans `api.js`. */
-    && /from\('preuves_tva'\)\.select\('siren, numero, reconnu_le, source, declare_le'\)\.eq\('pro_id', currentUserId\)\s*\.maybeSingle\(\),\s*\]\);/.test(corps(api, 'async function monEmetteurSupabase('))
+       seules lectures de la table dans `api.js`.
+       2c-2 (cahier §3.16), CHANGÉ en le disant : la lecture gagne
+       `declaration_texte` (l'instantané de l'aperçu le garde, sans
+       l'imprimer), et la relecture SANS les deux colonnes se fait quand la
+       base n'a pas l'une OU l'autre (elles sont nées ensemble, en 2b-2). */
+    && /from\('preuves_tva'\)\.select\('siren, numero, reconnu_le, source, declare_le, declaration_texte'\)\.eq\('pro_id', currentUserId\)\s*\.maybeSingle\(\),\s*\]\);/.test(corps(api, 'async function monEmetteurSupabase('))
     && /function colonneAbsente\(erreur, colonne\) \{\s*return !!erreur && erreur\.code === '42703' && String\(erreur\.message \|\| ''\)\.includes\(colonne\);\s*\}/.test(api)
-    && /if \(v\.error && colonneAbsente\(v\.error, 'declare_le'\)\) \{\s*v = await supabase\.from\('preuves_tva'\)\.select\('siren, numero, reconnu_le, source'\)\.eq\('pro_id', currentUserId\)\s*\.maybeSingle\(\);\s*\}/.test(corps(api, 'async function monEmetteurSupabase('))
+    && /if \(v\.error && \(colonneAbsente\(v\.error, 'declare_le'\) \|\| colonneAbsente\(v\.error, 'declaration_texte'\)\)\) \{\s*v = await supabase\.from\('preuves_tva'\)\.select\('siren, numero, reconnu_le, source'\)\.eq\('pro_id', currentUserId\)\s*\.maybeSingle\(\);\s*\}/.test(corps(api, 'async function monEmetteurSupabase('))
     && (api.match(/from\('preuves_tva'\)/g) || []).length === 2);
   verifier('l’assurance et son retrait ne visent que la fiche du compte connecté',
     /\.eq\('id', id\)\.eq\('pro_id', currentUserId\)/.test(corps(api, 'async function enregistrerAssuranceSupabase('))
@@ -3640,7 +3648,10 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
       ['detient', 'A.5', 'Détient-il un label RGE ?'],
       ['non', 'A.5', 'Non'],
       ['oui', 'A.5', 'Oui'],
-      ['nonAide', 'relecture', 'Le devis le dira à votre client. Ce que cela change pour ses aides, Opus ne l’écrit pas encore.'],
+      /* 2c-2 (cahier §6.2, DR19) : la page imprime la phrase des aides ;
+         sa source devient « 2c-2 §6.2 ». */
+      ['nonAide', '2c-2 §6.2', 'Le devis le dira à votre client, avec une phrase sur ce que l’absence de label peut changer pour '
+        + 'ses aides.'],
       ['retraitDuLabel', 'A.5', 'En enregistrant, son label et son justificatif seront retirés de cette fiche.'],
       ['travaux', 'A.5', 'Travaux couverts'],
       ['fin', 'A.5', 'Valable jusqu’au'],
@@ -3668,13 +3679,16 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
     verifier('…les textes des deux sections et des deux formulaires (`TEXTES_SIGNES_DE_QUALITE`, `TEXTES_SOUS_TRAITANTS`), MOT POUR MOT '
       + `et dans l’ordre : l’annexe A.5 du cahier 2b-6 (A.3 pour trois d’entre eux), ${composesA5} textes composés par la construction, `
       + 'figés tels quels et À MONTRER AU PROPRIÉTAIRE (banc 2b-6, S27), et les deux aides des pièces BORNÉES à titre privé par la '
-      + 'relecture (DROIT6-5), et la phrase sous « Non » d’un sous-traitant (DROIT6-8), et la phrase du second appui de « Retirer ce '
-      + 'signe de qualité », écrite par le propriétaire le 24/11 (ÉCRAN-6)',
+      + 'relecture (DROIT6-5), et la phrase sous « Non » d’un sous-traitant (DROIT6-8, au présent depuis 2c-2, §6.2), et la phrase du '
+      + 'second appui de « Retirer ce signe de qualité », écrite par le propriétaire le 24/11 (ÉCRAN-6)',
     !!E && Object.isFrozen(TL) && Object.isFrozen(TS) && ecartsA5.length === 0
       && A5_SIGNES_DE_QUALITE.length === 27 && A5_SOUS_TRAITANTS.length === 29
-      && [...A5_SIGNES_DE_QUALITE, ...A5_SOUS_TRAITANTS].every(([, src]) => ['A.5', 'A.3', 'composé', 'relecture', 'propriétaire 24/11']
-        .includes(src))
-      && [...A5_SIGNES_DE_QUALITE, ...A5_SOUS_TRAITANTS].filter(([, src]) => src === 'relecture').length === 3
+      && [...A5_SIGNES_DE_QUALITE, ...A5_SOUS_TRAITANTS].every(([, src]) => ['A.5', 'A.3', 'composé', 'relecture', 'propriétaire 24/11',
+        '2c-2 §6.2'].includes(src))
+      /* 2c-2 (§6.2) : la phrase sous « Non » quitte « relecture » pour
+         « 2c-2 §6.2 » — deux relectures, une phrase de 2c-2. */
+      && [...A5_SIGNES_DE_QUALITE, ...A5_SOUS_TRAITANTS].filter(([, src]) => src === 'relecture').length === 2
+      && [...A5_SIGNES_DE_QUALITE, ...A5_SOUS_TRAITANTS].filter(([, src]) => src === '2c-2 §6.2').length === 1
       && [...A5_SIGNES_DE_QUALITE, ...A5_SOUS_TRAITANTS].filter(([, src]) => src === 'propriétaire 24/11').length === 1,
     ecartsA5.map((k) => {
       const [nom, cle] = k.split('.');

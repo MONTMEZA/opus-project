@@ -1979,7 +1979,7 @@ export default function SaisieDevisScreen({
     setFeuille(null);
     if (!fiche || !fiche.id) return;
     setClientAffiche({
-      nom: fiche.nom, ville: fiche.ville || null, type: fiche.type ?? null, siret: fiche.siret ?? null,
+      nom: fiche.nom, ville: fiche.ville || null, codePostal: fiche.codePostal || null, type: fiche.type ?? null, siret: fiche.siret ?? null,
     });
     const changements = { clientId: fiche.id };
     const lieu = refEntete.current ? refEntete.current.lire() : {};
@@ -2308,6 +2308,15 @@ export default function SaisieDevisScreen({
         assurances: Array.isArray(me.assurances) ? me.assurances : [],
         tarifs: me.tarifs || null,
         preuveTva: me.preuveTva || null,
+        /* 2c-2 (cahier §3.16) : les trois listes de « Mon entreprise »,
+           ENTIÈRES — l'instantané ne garde que les lignes que le devis
+           choisit. `null` (une table que la base ne connaît pas encore)
+           reste `null` : jamais `[]`, qui dirait « aucun » à un artisan qui
+           en a. Une liste dont le devis a besoin et qui n'est pas lue
+           arrête l'aperçu (`liste_non_lue`). */
+        lieux: Array.isArray(me.lieux) ? me.lieux : null,
+        labels: Array.isArray(me.labels) ? me.labels : null,
+        sousTraitants: Array.isArray(me.sousTraitants) ? me.sousTraitants : null,
         client: rClient.value || null,
         statut: STATUT,
         mode: 'apercu',
@@ -2549,10 +2558,17 @@ export default function SaisieDevisScreen({
   /* LE TYPE ET LE SIRET DE LA FICHE (2b-2) : le bloc « À quel titre ? » ne
      propose « à titre privé » que pour un type LU, et les avis lisent le
      SIRET. Ceux du carnet sont sûrs (la colonne n'est jamais vide) ; sinon,
-     ce que le devis ouvert a joint, sans valeur par défaut. */
+     ce que le devis ouvert a joint, sans valeur par défaut. 2c-2 (cahier
+     §3.2, D32) : et le CODE POSTAL, que l'avis de la réparation urgente
+     compare au lieu des travaux (`lieuAutreQueLAdresse`) — absent, il ne
+     prouve rien. */
   const client = clientFiche
     ? {
-      nom: clientFiche.nom, ville: clientFiche.ville, type: clientFiche.type ?? null, siret: clientFiche.siret ?? null,
+      nom: clientFiche.nom,
+      ville: clientFiche.ville,
+      codePostal: clientFiche.codePostal ?? null,
+      type: clientFiche.type ?? null,
+      siret: clientFiche.siret ?? null,
     }
     : clientAffiche;
   const nbIncompletes = lignes.filter((l) => !ligneVierge(l) && (erreurs[l.id] || etats[l.id] === 'locale')).length;

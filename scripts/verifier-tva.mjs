@@ -1710,11 +1710,19 @@ const verifierApplication = () => {
     ordre.every((x, k) => x > 0 && (k === 0 || x > ordre[k - 1])), ordre.join(','));
   const lecture = corps(api, 'async function monEmetteurSupabase(');
   /* 2b-2 : avec la date d'une déclaration sur l'honneur (`declare_le`) ; et
-     une base en retard d'une migration est relue sans elle (critique base M9). */
-  verifier('`monEmetteur` lit la preuve avec le reste de la fiche, sa source et la date d’une déclaration comprises — et, sur une '
-    + 'base sans `declare_le` (42703), la relit sans elle',
-    /from\('preuves_tva'\)\.select\('siren, numero, reconnu_le, source, declare_le'\)/.test(lecture)
-    && /colonneAbsente\(v\.error, 'declare_le'\)\) \{\s*v = await supabase\.from\('preuves_tva'\)\.select\('siren, numero, reconnu_le, source'\)/.test(lecture));
+     une base en retard d'une migration est relue sans elle (critique base M9).
+     2c-2 (cahier §3.16), CHANGÉ en le disant le 30/11/2026 : la lecture
+     gagne `declaration_texte` (le texte coché, que l'instantané de l'aperçu
+     garde sans l'imprimer), et la relecture SANS les deux colonnes se fait
+     quand la base n'a pas l'une OU l'autre — elles sont nées ensemble, en
+     2b-2. Rien n'est relâché : la lecture doit nommer les deux colonnes, et
+     la relecture n'est permise que pour CES deux colonnes, nommées
+     (`colonneAbsente`, qui lit le message) — jamais pour tout 42703
+     (`verifier-postes` le fait tourner). */
+  verifier('`monEmetteur` lit la preuve avec le reste de la fiche, sa source, la date et le texte d’une déclaration compris — et, '
+    + 'sur une base sans `declare_le` ou sans `declaration_texte` (42703), la relit sans elles',
+    /from\('preuves_tva'\)\.select\('siren, numero, reconnu_le, source, declare_le, declaration_texte'\)/.test(lecture)
+    && /if \(v\.error && \(colonneAbsente\(v\.error, 'declare_le'\) \|\| colonneAbsente\(v\.error, 'declaration_texte'\)\)\) \{\s*v = await supabase\.from\('preuves_tva'\)\.select\('siren, numero, reconnu_le, source'\)/.test(lecture));
   verifier('…et une erreur de lecture LÈVE — sauf la table absente, et elle seule',
     /if \(v\.error && !tableAbsente\(v\.error\)\) throw v\.error;/.test(lecture)
     && /function tableAbsente\(erreur\) \{\s*return !!erreur && \(erreur\.code === 'PGRST205' \|\| erreur\.code === '42P01'\);\s*\}/.test(api));

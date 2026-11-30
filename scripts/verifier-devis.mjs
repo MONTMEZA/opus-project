@@ -1519,31 +1519,48 @@ console.log('\n  8. une seule écriture des montants');
      avec les MÊMES clés que les signes de qualité de « Mon entreprise » ;
      une seule source, que `emetteur.js` importe aussi (les deux ne
      s'importent pas l'un l'autre, CTL-9). Il n'importe RIEN (vérifié juste
-     en dessous). Un septième fichier rougit. */
+     en dessous). Un SEPTIÈME depuis 2c-2 (30/11/2026, D16, DÉCIDÉ) :
+     `../data/mentions-devis.js`, pour `MENTION_FRANCHISE` SEUL — la mention
+     de franchise écrite UNE fois, dans le fichier des textes imprimés, que
+     ce fichier réexporte (`export { MENTION_FRANCHISE };`) au lieu de la
+     réécrire. Il n'importe RIEN (vérifié juste en dessous). Un huitième
+     fichier rougit, et une seconde copie de la mention aussi (S68). */
   verifier('`devis.js` importe EXACTEMENT `./centimes.js` (`centimesLisibles`, `versCentimes` — lot 2a), `./entreprise.js` (`dateFrancaise`, `isoLisible`), '
     + '`./rapprochement.js` (`aPlat`, `cleDeRapprochement` — lot P), `./formats.js` (`joursEntre` — 2b-4), `./meme-valeur.js` '
-    + '(`memeValeur` — 2b-5) et `../data/travaux-energie.js` (`TRAVAUX_ENERGIE` — 2b-6) — six instructions, aucune autre forme '
-    + '(ni import nu, ni réexportation, ni `import()`)',
-  imps.length === 6 && json(imps.find((x) => x.de === './centimes.js')) === json({ de: './centimes.js', noms: ['centimesLisibles', 'versCentimes'] })
+    + '(`memeValeur` — 2b-5), `../data/travaux-energie.js` (`TRAVAUX_ENERGIE` — 2b-6) et `../data/mentions-devis.js` '
+    + '(`MENTION_FRANCHISE` — 2c-2, D16) — sept instructions, aucune autre forme (ni import nu, ni réexportation `from`, ni `import()`)',
+  imps.length === 7 && json(imps.find((x) => x.de === './centimes.js')) === json({ de: './centimes.js', noms: ['centimesLisibles', 'versCentimes'] })
+    && json(imps.find((x) => x.de === '../data/mentions-devis.js')) === json({ de: '../data/mentions-devis.js', noms: ['MENTION_FRANCHISE'] })
     && json(imps.find((x) => x.de === './entreprise.js')) === json({ de: './entreprise.js', noms: ['dateFrancaise', 'isoLisible'] })
     && json(imps.find((x) => x.de === './rapprochement.js')) === json({ de: './rapprochement.js', noms: ['aPlat', 'cleDeRapprochement'] })
     && json(imps.find((x) => x.de === './formats.js')) === json({ de: './formats.js', noms: ['joursEntre'] })
     && json(imps.find((x) => x.de === './meme-valeur.js')) === json({ de: './meme-valeur.js', noms: ['memeValeur'] })
     && json(imps.find((x) => x.de === '../data/travaux-energie.js')) === json({ de: '../data/travaux-energie.js', noms: ['TRAVAUX_ENERGIE'] })
-    && json(modulesDe(srcDevis).sort()) === json(['../data/travaux-energie.js', './centimes.js', './entreprise.js', './formats.js',
-      './meme-valeur.js', './rapprochement.js'])
-    && instructionsDImport(srcDevis) === 6
+    && json(modulesDe(srcDevis).sort()) === json(['../data/mentions-devis.js', '../data/travaux-energie.js', './centimes.js',
+      './entreprise.js', './formats.js', './meme-valeur.js', './rapprochement.js'])
+    && instructionsDImport(srcDevis) === 7
     && !/\brequire\s*\(|\bimport\s*\(/.test(srcDevis), `${json(imps)} ; modules ${json(modulesDe(srcDevis))} ; `
     + `${instructionsDImport(srcDevis)} instruction(s)`);
   /* 2b-5 (T4) : `file-ecriture.js` n'est plus pur — il importe
      `memeValeur`, et lui SEUL, d'un fichier qui n'importe rien : `node` fait
      toujours tourner la file. `meme-valeur.js` rejoint les fichiers purs. */
   const purs = ['src/lib/centimes.js', 'src/lib/identifiant.js', 'src/lib/formats.js', 'src/lib/meme-valeur.js',
-    'src/data/travaux-energie.js']
+    'src/data/travaux-energie.js', 'src/data/mentions-devis.js']
     .filter((f) => chargeQuelqueChose(sansCommentairesJs(lire(f))));
-  verifier('`centimes.js`, `identifiant.js`, `formats.js` (2b-4), `meme-valeur.js` (2b-5) et `travaux-energie.js` (2b-6) n’importent '
-    + 'RIEN — sous aucune forme, import nu compris',
+  verifier('`centimes.js`, `identifiant.js`, `formats.js` (2b-4), `meme-valeur.js` (2b-5), `travaux-energie.js` (2b-6) et '
+    + '`mentions-devis.js` (2c-2) n’importent RIEN — sous aucune forme, import nu compris',
     purs.length === 0, purs.join(', '));
+  /* S68 (2c-2, D16) : la mention de franchise n'est écrite qu'UNE fois, dans
+     `mentions-devis.js` ; `devis.js` la réexporte telle quelle, et aucune
+     copie n'est écrite à la main dans `devis.js` ni dans `emetteur.js`. */
+  const srcEmF = sansCommentairesJs(lire('src/lib/emetteur.js'));
+  verifier('S68. la mention de franchise vient de `mentions-devis.js` : `devis.js` la réexporte (`export { MENTION_FRANCHISE };`) '
+    + 'et `emetteur.js` la lit (`franchise: MENTION_FRANCHISE`) — ni l’un ni l’autre n’en écrit une copie, et les trois valeurs sont égales',
+  /export\s*\{\s*MENTION_FRANCHISE\s*\}\s*;/.test(srcDevis) && !/\bconst\s+MENTION_FRANCHISE\b/.test(srcDevis)
+    && !/(['"`])TVA non applicable, article 293 B du CGI\1/.test(srcDevis)
+    && /\bfranchise:\s*MENTION_FRANCHISE\b/.test(srcEmF) && !/(['"`])TVA non applicable, article 293 B du CGI\1/.test(srcEmF)
+    && D.MENTION_FRANCHISE === E.LIBELLES_IMPRIMES.franchise,
+  'une copie écrite à la main, ou l’import retiré');
   const srcFile = sansCommentairesJs(lire('src/lib/file-ecriture.js'));
   const impsFile = importsDe(srcFile);
   verifier('…et `file-ecriture.js` importe EXACTEMENT `memeValeur` de `./meme-valeur.js` (2b-5, T4) — une instruction, aucune autre forme',
@@ -6501,7 +6518,10 @@ console.log('\n  32. dans les fichiers du calcul : une seule orthographe, jamais
   const FICHIERS_DE_L_APERCU = ['src/lib/instantane-devis.js', 'src/lib/document-devis.js', 'src/lib/devis-html.js',
     'src/lib/composition-apercu.js', 'src/lib/devis-pdf.js', 'src/lib/devis-pdf.web.js', 'src/lib/etapes-apercu.js',
     'src/components/ApercuDevis.js', 'src/components/CarteApercu.js', 'src/components/AfficheurPdf.js',
-    'src/components/AfficheurPdf.web.js', 'src/data/apercu-exemples.js'];
+    'src/components/AfficheurPdf.web.js', 'src/data/apercu-exemples.js',
+    /* 2c-2 (30/11/2026) : les textes IMPRIMÉS du devis — ni `acceptee`, ni
+       un calcul d'argent en flottant n'y ont leur place non plus. */
+    'src/data/mentions-devis.js'];
   const MODULE = ['src/lib/devis.js', 'src/lib/centimes.js', 'src/lib/file-ecriture.js', 'src/lib/identifiant.js',
     'src/lib/rapprochement.js', 'src/lib/postes.js', 'src/data/devis-demo.js', ...Object.values(ECRANS_DEVIS), ...ECRANS_POSTES,
     ...ECRANS_2B2, ...FICHIERS_DE_L_APERCU];
@@ -6881,10 +6901,17 @@ console.log('\n  35. le lot 2a — les conditions, FAITES TOURNER');
     /* 2b-2 (annexe A.6, critique droit B3, B4) : « hors de son ACTIVITÉ
        PRINCIPALE » (les mots de L. 221-3), et DEUX exceptions — l'urgence,
        et le bâtiment neuf ou la transformation importante (L. 221-2 12°),
-       à dire dans « Le chantier ». */
+       à dire dans « Le chantier ». 2c-2 (cahier §6.2, réponse Q1 du
+       propriétaire, « La phrase de la loi ») : les mots que la page
+       imprime (« avant l’expiration d’un délai de sept jours à compter de
+       la conclusion du contrat »), et le 8e jour n'est plus qu'un conseil
+       d'Opus (DR16). */
     ECHEANCE_ACOMPTE: 'Devis signé hors de vos locaux (chez le client, sur le chantier) par un particulier, ou par une '
       + 'entreprise de 5\u00a0salariés au plus pour des travaux hors de son activité principale : vous ne pouvez recevoir '
-      + 'aucun paiement avant le 8e jour après la signature — pas même un chèque à encaisser plus tard. Exceptions : des '
+      + 'aucun paiement avant l’expiration d’un délai de sept jours à compter de la conclusion du contrat — le jour où vous '
+      + 'recevez le devis signé —, pas même un chèque à encaisser plus tard ; le devis le dit à votre client. Par prudence, '
+      + 'Opus vous conseille d’attendre le 8e jour après ce jour-là, et le lendemain du premier jour ouvrable qui suit si '
+      + 'ce 7e jour tombe un samedi, un dimanche ou un jour férié. Exceptions : des '
       + 'travaux d’entretien ou de réparation urgents qu’il vous a expressément demandés chez lui, et seulement pour les '
       + 'pièces et travaux strictement nécessaires à l’urgence ; et la construction d’un bâtiment neuf ou la '
       + 'transformation importante d’un bâtiment existant, à indiquer dans « Le chantier » (Code de la consommation, '
@@ -6892,8 +6919,8 @@ console.log('\n  35. le lot 2a — les conditions, FAITES TOURNER');
     /* …ET SES DEUX VARIANTES, ET L'AIDE DE LA NATURE POUR UN PROFESSIONNEL
        (annexe A.6, critique droit I5 et M9). */
     ECHEANCE_ACOMPTE_PRUDENCE: 'Pour une association, une copropriété ou une société civile sans activité professionnelle, '
-      + 'la loi ne pose peut-être pas cette règle ; Opus la compte, par prudence : ne recevez aucun paiement avant le 8e jour '
-      + 'après la signature.',
+      + 'la loi ne pose peut-être pas cette règle ; Opus la compte, par prudence : ne recevez aucun paiement avant l’expiration '
+      + 'd’un délai de sept jours à compter de la conclusion du contrat.',
     AIDE_NATURE_ACOMPTE_PRO: 'Des arrhes : chacun peut renoncer — le client en les perdant, vous en lui rendant le double. Un '
       + 'acompte engage les deux. Écrivez lequel des deux vous demandez.',
     AIDE_VALIDITE: 'À compter de la date du devis, celle qui sera imprimée dessus : le jour où vous le remettrez au client, '
@@ -9616,7 +9643,8 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
     LISTE_AVANT_LA_PREMIERE_LIGNE: 'Écrivez une première ligne : la liste se calculera ensuite.',
     LISTE_EN_ROUTE: 'Des changements partent : la liste sera à jour juste après.',
     LISTE_NON_LUE: 'Liste non lue — Réessayer',
-    AIDE_TAUX_REDUIT: 'À 10 % ou 5,5 %, le client devra certifier sur le devis que les conditions du taux réduit sont remplies : un logement achevé depuis plus de deux ans, des travaux qui ne créent pas un immeuble neuf et n’agrandissent pas la surface de plus de 10 % ; à 5,5 %, des travaux de rénovation énergétique. Opus imprimera la certification prévue par la loi, avec la place de signer.',
+    AIDE_TAUX_REDUIT: 'À 10 % ou 5,5 %, le client devra certifier sur le devis que les conditions du taux réduit sont remplies : un logement achevé depuis plus de deux ans, des travaux qui ne créent pas un immeuble neuf et n’agrandissent pas la surface de plus de 10 % ; à 5,5 %, des travaux de rénovation énergétique. Le devis imprime, au-dessus des signatures, la certification proposée par l’administration, avec la place où votre client signe. Gardez le devis qu’il vous renvoie signé : sans lui, le taux normal s’applique.',
+    /* 2c-2 (cahier §6.2, DR12) : AIDE_TAUX_REDUIT au PRÉSENT — la page imprime la certification. */
     /* La relecture de 2b-1 (05/11/2026) : une partie qui se relit (ECR-1),
        un brouillon pas en base qui porte quelque chose (ECR-3). */
     CE_DEVIS_SE_MET_A_JOUR: 'Ce devis : la liste se met à jour.',
@@ -9635,13 +9663,20 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
      elle ne nommait que « le logement a plus de deux ans » — un artisan
      pouvait en déduire le 10 % pour une extension —, et promettait
      d'imprimer « cette phrase ». Comparée EXACTEMENT, insécables comprises :
-     les QUATRE espaces entre un nombre et « % ». */
+     les QUATRE espaces entre un nombre et « % ». 2c-2 (cahier §6.2,
+     DR12) : la dernière phrase passe AU PRÉSENT — la page imprime la
+     certification, « proposée par l’administration » (des illustrations
+     du BOFiP, pas « le texte officiel ») —, et dit de garder le devis
+     renvoyé signé. */
   const nb = '\u00a0';
   verifier('…l’aide du taux réduit nomme les conditions (deux ans, ni immeuble neuf ni plus de 10 % de surface, rénovation énergétique à '
-    + '5,5 %), promet « la certification prévue par la loi » — et garde ses QUATRE espaces INSÉCABLES avant « % », écrites `\\u00a0` dans le source',
+    + '5,5 %), dit qu’elle est imprimée « au-dessus des signatures » et de garder le devis signé (2c-2, DR12) — et garde ses QUATRE '
+    + 'espaces INSÉCABLES avant « % », écrites `\\u00a0` dans le source',
   D.AIDE_TAUX_REDUIT === `À 10${nb}% ou 5,5${nb}%, le client devra certifier sur le devis que les conditions du taux réduit sont remplies : un `
     + 'logement achevé depuis plus de deux ans, des travaux qui ne créent pas un immeuble neuf et n’agrandissent pas la surface de plus '
-    + `de 10${nb}% ; à 5,5${nb}%, des travaux de rénovation énergétique. Opus imprimera la certification prévue par la loi, avec la place de signer.`
+    + `de 10${nb}% ; à 5,5${nb}%, des travaux de rénovation énergétique. Le devis imprime, au-dessus des signatures, la certification `
+    + 'proposée par l’administration, avec la place où votre client signe. Gardez le devis qu’il vous renvoie signé : sans lui, le taux '
+    + 'normal s’applique.'
     && /export const AIDE_TAUX_REDUIT = 'À 10\\u00a0% ou 5,5\\u00a0%, /.test(lire('src/lib/devis.js'))
     && (D.AIDE_TAUX_REDUIT.match(/\d \u00a0?%/g) || []).length === 0 && (D.AIDE_TAUX_REDUIT.match(/\u00a0%/g) || []).length === 4
     && !/cette phrase/.test(D.AIDE_TAUX_REDUIT), JSON.stringify(D.AIDE_TAUX_REDUIT));
@@ -9724,6 +9759,24 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
         + 'janvier suivant. D’autres plafonds peuvent s’appliquer selon les matériaux que vous fournissez, ou si '
         + 'votre entreprise a été créée cette année. Opus ne connaît pas votre chiffre d’affaires : vérifiez avec '
         + 'votre comptable avant de remettre ce devis.',
+      /* 2c-2 (cahier §6.4, DÉCIDÉ ; l'avis du bâtiment neuf promis au
+         propriétaire avec sa réponse Q2 = C, le 29/11, relu contre CCH
+         L. 271-1 et L. 271-2) : QUATRE avis de plus, mot pour mot, en
+         DERNIER — ils suivent l'écran et lisent la grille de la page
+         (`droitsDuClient`) ; leurs conditions sont FAITES TOURNER par la
+         section « 2c-2 : les quatre avis ». */
+      avis_taux_reduit_photovoltaique: 'Une ligne est au taux de 5,5 % et ce devis comporte la pose de panneaux photovoltaïques. '
+        + 'Aujourd’hui, la certification que le devis fait signer pour le 5,5 % porte sur des travaux de rénovation énergétique : le '
+        + 'devis en exclut les panneaux. Vérifiez le taux de chaque ligne.',
+      avis_devis_mixte: 'Ce devis mêle une réparation urgente et d’autres travaux : la rétractation de votre client peut alors '
+        + 'porter sur tout le devis. Faites plutôt deux devis : un pour la réparation urgente, un pour le reste.',
+      avis_urgence_hors_domicile: 'Une ligne est marquée « réparation urgente » : la loi ne retire le droit de rétractation que '
+        + 'pour des travaux au domicile d’un particulier qu’il vous a lui-même demandés. Vérifiez que c’est bien le cas ici.',
+      avis_chantier_neuf: 'Bâtiment neuf ou transformation importante : pour la construction d’un logement, le code de la '
+        + 'construction peut laisser à votre client dix jours pour se rétracter, à compter du lendemain de la première '
+        + 'présentation du contrat par lettre recommandée, interdire tout paiement et tout engagement de payer pendant ce '
+        + 'délai, et demander que le contrat lui indique comment exercer ce droit. Opus ne l’écrit pas encore sur ce '
+        + 'devis : ne recevez rien, pas même un chèque à encaisser plus tard, avant la fin de ce délai.',
     }) && egal(D.NATURES_DE_MOTIF, ['loi', 'prudence', 'regle_opus']));
   /* « PAS ENCORE VÉRIFIÉ » NE PROMET RIEN (critique E-11) : aucune date,
      aucun « prochain lot », aucun « bientôt » — on dit ce qui manque, pas
@@ -11839,8 +11892,10 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
       && saE.includes("const ouvrirAQuelTitre = () => { Keyboard.dismiss(); setFeuille({ type: 'pour_qui' }); };")
       && saE.includes('aQuelTitre={aQuelTitre} onRepondreAQuelTitre={ouvrirAQuelTitre} onOuiATitrePrive={ouiATitrePrive}')
       && (saE.match(/enregistrerEntete\(\{ pourQui:/g) || []).length === 1
-      && /const client = clientFiche \? \{ nom: clientFiche\.nom, ville: clientFiche\.ville, type: clientFiche\.type \?\? null, siret: clientFiche\.siret \?\? null, \} : clientAffiche;/.test(saE)
-      && /setClientAffiche\(\{ nom: fiche\.nom, ville: fiche\.ville \|\| null, type: fiche\.type \?\? null, siret: fiche\.siret \?\? null, \}\);/.test(saE),
+      /* 2c-2 (cahier §3.2, D32) : la fiche porte aussi son CODE POSTAL, que
+         l'avis de la réparation urgente compare au lieu des travaux. */
+      && /const client = clientFiche \? \{ nom: clientFiche\.nom, ville: clientFiche\.ville, codePostal: clientFiche\.codePostal \?\? null, type: clientFiche\.type \?\? null, siret: clientFiche\.siret \?\? null, \} : clientAffiche;/.test(saE)
+      && /setClientAffiche\(\{ nom: fiche\.nom, ville: fiche\.ville \|\| null, codePostal: fiche\.codePostal \|\| null, type: fiche\.type \?\? null, siret: fiche\.siret \?\? null, \}\);/.test(saE),
     saE.slice(saE.indexOf('const ecrireAQuelTitre'), saE.indexOf('const ecrireAQuelTitre') + 200));
     verifier('2b-2 : les deux feuilles de 2b-2 sont des valeurs de l’UNIQUE état `feuille` (`pour_qui` : la réponse actuelle marquée, '
       + '`chantier_neuf` : la confirmation), et la feuille « À quel titre ? » dit les rangées dans l’ordre de `REPONSES_A_QUEL_TITRE`',
@@ -12801,6 +12856,15 @@ console.log('\n  42. le lot 2b-3 — la réparation urgente, « à la signature 
        son état SON propre paramètre `jour`, dont le défaut est
        `jourLocal(new Date())` (tenu plus bas). */
     if (a.f === 'src/lib/emetteur.js' && ['etatDuLabel(label, jour)', 'etatDuSousTraitant(st, jour)'].includes(a.texte)) return false;
+    /* 2c-2 (30/11/2026), DÉCIDÉ : la COMPOSITION du devis juge l'attestation
+       au jour de l'INSTANTANÉ, `i.jour`, que `instantane-devis.js` calcule
+       UNE fois par `jourAParis(e.maintenant)` (le jour de PARIS, D28 de
+       2c-1, tenu par A.6 de `verifier-apercu` : un cas à date de bord). Le
+       cahier de 2c-2 l'exige (§3.10, §10.2) : la page doit dire ce que la
+       base dirait, et la base juge au jour de Paris. Cet appel EXACT est le
+       seul admis, et seulement si `i.jour` naît bien de `jourAParis` (vérifié
+       plus bas) ; tout autre jour passé reste refusé. */
+    if (a.f === 'src/lib/document-devis.js' && a.texte === 'etatDeLAttestation(i.assurances, i.jour)') return false;
     const sansPermis = a.texte.replace(/\bjourDuTelephone\s*\(\s*\)/g, '').replace(/\bjourLocal\s*\(/g, '');
     return /toISOString|getUTC|Date\.UTC|\.(slice|substring|substr)\(\s*0\s*,\s*10\s*\)/.test(a.texte) || /\bjour\b/.test(sansPermis);
   });
@@ -12822,7 +12886,10 @@ console.log('\n  42. le lot 2b-3 — la réparation urgente, « à la signature 
     && /export function libelleEtatDuLabel\(label, jour = jourLocal\(new Date\(\)\)\) \{/.test(defautsEm)
     && /export function etatDuSousTraitant\(st, jour = jourLocal\(new Date\(\)\)\) \{/.test(defautsEm)
     && /export function libelleEtatDuSousTraitant\(st, jour = jourLocal\(new Date\(\)\)\) \{/.test(defautsEm)
-    && appelsJuges.filter((a) => /^(libelleEtatDu|etatDu)/.test(a.nom)).length >= 7,
+    && appelsJuges.filter((a) => /^(libelleEtatDu|etatDu)/.test(a.nom)).length >= 7
+    /* 2c-2 : l'exception de la composition ne vaut que si son `i.jour` est le
+       jour de PARIS de l'instantané, calculé une fois. */
+    && sansEspaces(sansCommentairesJs(lire('src/lib/instantane-devis.js'))).split('const jour = jourAParis(e.maintenant);').length === 2,
   `${appelsJuges.length} appel(s) ; fautifs : ${fautifsJour.map((a) => `${a.f} : ${a.texte.slice(0, 140)}`).join(' | ') || '—'}`);
 
   /* S22 — LA MARQUE D'UNE LIGNE NEUVE, CHEZ SON APPELANT : `ligneNeuve` est
@@ -14403,6 +14470,10 @@ console.log('  44. le lot 2b-5 — les déchets du chantier : la même valeur, l
       aide: 'Une estimation, qui ne s’ajoute pas au total. Si ce coût est déjà compris dans vos prix, n’ajoutez pas de ligne : écrivez '
         + 'quand même son estimation ici. S’il ne l’est pas et que vous le faites payer, ajoutez une ligne au devis.',
       zero: 'Le coût estimé des déchets doit être un montant positif.',
+      /* 2c-2 (cahier §6.2, réponse Q5 du propriétaire : « Compris dans les
+         prix ») : le rappel sous le champ, 135 caractères. */
+      compris: 'Le devis dira que ce coût est compris dans les prix de vos lignes : s’il ne l’est pas, ajoutez une ligne pour '
+        + 'l’évacuation des déchets.',
     },
   };
   const aPlat = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? aPlat(v, `${p}${k}.`)
@@ -15703,8 +15774,10 @@ console.log('  46. le lot 2b-6 — les travaux d’énergie et le label RGE : le
       + 'entreprise » si vous le détenez encore.'],
     ['label.absent', 'A.3', 'Aucun de vos signes de qualité ne porte ces travaux.'],
     ['label.declaration', 'A.3', 'Je ne détiens pas de label RGE pour ces travaux'],
-    ['label.aideDeclaration', 'relecture', 'Cochez seulement si c’est vrai : le devis le dira à votre client. Ce que cela change pour '
-      + 'ses aides, Opus ne l’écrit pas encore.'],
+    /* 2c-2 (cahier §6.2, DR19) : la page imprime désormais la phrase des
+       aides — l'aide le dit ; sa source devient « 2c-2 §6.2 ». */
+    ['label.aideDeclaration', '2c-2 §6.2', 'Cochez seulement si c’est vrai : le devis le dira à votre client, avec une phrase sur ce '
+      + 'que l’absence de label peut changer pour ses aides.'],
     ['label.echec', 'A.3', 'Vos signes de qualité n’ont pas pu être lus.'],
     ['label.reessayer', 'A.3', 'Réessayer'],
     ['label.vide', 'A.3', 'Vous n’avez déclaré aucun signe de qualité.'],
@@ -15733,13 +15806,15 @@ console.log('  46. le lot 2b-6 — les travaux d’énergie et le label RGE : le
   const clesNiv = [Object.keys(D.LE_LABEL).length, Object.keys(D.LE_LABEL.travaux || {}).length, Object.keys(D.LE_LABEL.label || {}).length,
     Object.keys(D.LE_LABEL.sousTraitance || {}).length];
   verifier(`j bis. la carte ENTIÈRE, MOT POUR MOT et dans l’ordre : les ${A3_LE_LABEL.length} textes de \`LE_LABEL\` (A.3, A.4, A.1, P14, `
-    + 'les trois que la relecture a corrigés, et celui que le propriétaire a récrit le 24/11 — DROIT6-3), et le nombre de clés de '
+    + 'deux des trois que la relecture a corrigés, celui que le propriétaire a récrit le 24/11 — DROIT6-3 —, et l’aide de la case que '
+    + '2c-2 met au présent, §6.2), et le nombre de clés de '
     + 'chaque niveau (13 · travaux 6 · label 11 · sous-traitance 12) ; chaque objet GELÉ (relecture CTL6-1)',
   ecartsLL.length === 0 && egal(clesNiv, [13, 6, 11, 12]) && Object.isFrozen(D.LE_LABEL) && Object.isFrozen(D.LE_LABEL.travaux)
     && Object.isFrozen(D.LE_LABEL.label) && Object.isFrozen(D.LE_LABEL.sousTraitance)
-    && A3_LE_LABEL.filter(([, src]) => src === 'relecture').length === 3
+    && A3_LE_LABEL.filter(([, src]) => src === 'relecture').length === 2
     && A3_LE_LABEL.filter(([, src]) => src === 'propriétaire 24/11').length === 1
-    && A3_LE_LABEL.every(([, src]) => ['A.1', 'A.3', 'A.4', 'P14', 'relecture', 'propriétaire 24/11'].includes(src)),
+    && A3_LE_LABEL.filter(([, src]) => src === '2c-2 §6.2').length === 1
+    && A3_LE_LABEL.every(([, src]) => ['A.1', 'A.3', 'A.4', 'P14', 'relecture', 'propriétaire 24/11', '2c-2 §6.2'].includes(src)),
   ecartsLL.map((k) => `${k} : « ${(vusLL.find(([c]) => c === k) || [])[1]} »`).join(' | ') || `${json(clesNiv)}`);
   /* …et ce que la carte DIT, FAIT TOURNER : `phraseDuTravail` sur ses quatre
         états (et rien pour un état inconnu), un intitulé qui contient « $' »
@@ -15904,22 +15979,37 @@ console.log('  46. le lot 2b-6 — les travaux d’énergie et le label RGE : le
         compris — un appel ou un argument nouveau se DÉCIDE ici ; `tauxPour`
         est figé ENTIER, ainsi que la liste des taux proposés et l'appel de
         `ligneNeuve`. */
+  /* 2c-2 (30/11/2026), DÉCIDÉ : un TROISIÈME appel, celui de la
+     composition du devis (`document-devis.js`), qui pose sur une ligne le
+     marqueur du rang 3 par LA clé de la liste (cahier §4.1) — sur la vue de
+     la ligne, simple renommage (figée ENTIÈRE ci-dessous : aucun champ de
+     l'énergie), au régime de l'émetteur de l'instantané, avec la réponse
+     TVA du chantier. Un quatrième appel, ou un autre argument, rougit. */
   const APPELS_TAUX_PERMIS = ['src/lib/devis.js:cleDuTauxDeLaLigne(l, regime, d.chantierNeufTva)',
+    'src/lib/document-devis.js:cleDuTauxDeLaLigne(vueLigne, regime, d.chantier_neuf_tva)',
     'src/screens/SaisieDevisScreen.js:tauxProposes(regime)'];
+  const DOCtaux = sansEspaces(sansCommentairesJs(lire('src/lib/document-devis.js')));
+  const VUE_LIGNE_FIGEE = 'const vueDeLaLigne = (l) => ({ id: l.id, ordre: l.ordre, type: typeDe(l), designation: l.designation, '
+    + 'totalCentimes: l.total_centimes, urgence: l.urgence, tauxTvaCentiemes: l.taux_tva_centiemes, });';
+  const REGIME_DOC_FIGE = "const regime = e.regime_tva === 'reel' || e.regime_tva === 'franchise' ? e.regime_tva : null;";
   const SAtaux = sansEspaces(sansCommentairesJs(lire('src/screens/SaisieDevisScreen.js')));
   const TAUX_POUR = "const tauxPour = (avantOrdre, type = 'poste') => { if (franchise) return 0; if (!reel) return null; "
     + 'const precedentes = trierLignes(lignesRef.current) .filter((l) => l.type === type && (avantOrdre == null || '
     + 'Number(l.ordre) <= avantOrdre)); const t = precedentes.length ? precedentes[precedentes.length - 1].tauxTvaCentiemes : null; '
     + 'return propositions && propositions.includes(t) ? t : null; };';
-  verifier('…et une LISTE FERMÉE des appels (relecture CTL6-3) : `src/` appelle `tauxProposes` et `cleDuTauxDeLaLigne` EXACTEMENT deux '
-    + 'fois, avec ces arguments (`cleDuTauxDeLaLigne(l, regime, d.chantierNeufTva)`, `tauxProposes(regime)`) ; `tauxPour`, le taux d’une '
+  verifier('…et une LISTE FERMÉE des appels (relecture CTL6-3) : `src/` appelle `tauxProposes` et `cleDuTauxDeLaLigne` EXACTEMENT trois '
+    + 'fois, avec ces arguments (`cleDuTauxDeLaLigne(l, regime, d.chantierNeufTva)`, celui de la composition sur la vue FIGÉE de la '
+    + 'ligne (2c-2), `tauxProposes(regime)`) ; `tauxPour`, le taux d’une '
     + 'ligne NEUVE, est figé entier (le dernier taux du même type, jamais un travail d’énergie), ainsi que `const propositions = '
     + 'tauxProposes(regime);` et l’appel de `ligneNeuve`',
   egal([...appelsTaux].sort(), [...APPELS_TAUX_PERMIS].sort())
     && SAtaux.split(TAUX_POUR).length === 2 && SAtaux.split('const propositions = tauxProposes(regime);').length === 2
     && SAtaux.split('ligneNeuve(type, id, ordre, tauxPour(ordre, type))').length === 2
-    && (SAtaux.match(/\btauxPour\s*\(/g) || []).length === 1 && !/energie/i.test(TAUX_POUR),
-  `${json(appelsTaux)} ; tauxPour figé : ${SAtaux.split(TAUX_POUR).length === 2}`);
+    && (SAtaux.match(/\btauxPour\s*\(/g) || []).length === 1 && !/energie/i.test(TAUX_POUR)
+    && DOCtaux.split(VUE_LIGNE_FIGEE).length === 2 && DOCtaux.split('const vueLigne = vueDeLaLigne(l);').length === 2
+    && DOCtaux.split(REGIME_DOC_FIGE).length === 2 && !/energie/i.test(VUE_LIGNE_FIGEE),
+  `${json(appelsTaux)} ; tauxPour figé : ${SAtaux.split(TAUX_POUR).length === 2} ; vue de la ligne figée : `
+    + `${DOCtaux.split(VUE_LIGNE_FIGEE).length === 2} ; régime figé : ${DOCtaux.split(REGIME_DOC_FIGE).length === 2}`);
 
   /* m. CE QUE L'APPLICATION ENVOIE ET RELIT (§3.5) : `devisVersBase` pose
         les quatre colonnes TELLES QUE LA CARTE LES TIENT (aucune
@@ -16713,6 +16803,110 @@ console.log('\n  2c-1. l’aperçu dans la saisie : une carte sans champ, une at
       generation: null, modifieLe: null }) && D.ligneDepuisBase(null) === null, `${JSON.stringify(pleine)} / ${JSON.stringify(vide)}`);
   verifier('`rangeesImprimees` et `totauxDuDevisLu` sont exportées (l’aperçu les lit ; `verifier-apercu` les fait tourner)',
     typeof D.rangeesImprimees === 'function' && typeof D.totauxDuDevisLu === 'function', '');
+}
+
+console.log('\n  2c-2. les quatre avis de l’écran (cahier §6.4, et l’avis du bâtiment neuf, Q2 = C) et les aides au présent, FAITS TOURNER');
+{
+  /* POURQUOI (cahier 2c-2 §6.4 ; décision Q2 = C du 29/11) : quatre avis,
+     jamais bloquants, qui suivent l'ÉCRAN et lisent la GRILLE de la page
+     (`droitsDuClient`). Un avis qui parlerait d'un bloc que la page
+     n'imprime pas, ou qui se tairait là où elle l'imprime, dirait faux :
+     chaque condition est FAITE TOURNER ici, avec et sans son fait. */
+  const egal = (a, b) => json(a) === json(b);
+  const NOUVEAUX = ['avis_taux_reduit_photovoltaique', 'avis_devis_mixte', 'avis_urgence_hors_domicile', 'avis_chantier_neuf'];
+  const ligne = (id, o = {}) => ({ id, type: 'poste', ordre: 1000, prixUnitaireCentimes: 10000, tauxTvaCentiemes: 2000, ...o });
+  const BASE = { objet: 'Essai', clientId: 'c1', pourQuiClient: 'c1', pourQui: 'consommateur', lieuCodePostal: '13 350', lieuVille: 'Charleval' };
+  const ICI = { nom: 'Mme Essai', codePostal: '13350', ville: 'CHARLEVAL (13)' };
+  const avis = ({ devis = {}, lignes = [ligne('l1')], regime, client = ICI } = {}) => D.avisDuDevis({
+    devis: { ...BASE, ...devis }, lignes, regime, client,
+  }).map((a) => a.cle).filter((k) => NOUVEAUX.includes(k));
+  const PV = { energieTravaux: ['photovoltaique'] };
+  const urgente = ligne('u', { urgence: true });
+  const CAS = [
+    /* le photovoltaïque à 5,5 % : la page imprime la certification du 5,5 % (réel, pas « Oui » à la TVA) ET le devis le coche */
+    ['5,5 % + photovoltaïque, au réel', avis({ devis: PV, lignes: [ligne('a', { tauxTvaCentiemes: 550 })], regime: 'reel' }),
+      ['avis_taux_reduit_photovoltaique']],
+    ['5,5 % sur une OPTION + photovoltaïque', avis({ devis: PV, lignes: [ligne('a'), ligne('o', { type: 'option', tauxTvaCentiemes: 550 })],
+      regime: 'reel' }), ['avis_taux_reduit_photovoltaique']],
+    ['5,5 % + photovoltaïque, client pour son entreprise (la certification vaut pour tout client)',
+      avis({ devis: { ...PV, pourQui: 'professionnel' }, lignes: [ligne('a', { tauxTvaCentiemes: 550 })], regime: 'reel' }),
+      ['avis_taux_reduit_photovoltaique']],
+    ['5,5 % sans photovoltaïque', avis({ devis: { energieTravaux: ['chaudiere'] }, lignes: [ligne('a', { tauxTvaCentiemes: 550 })],
+      regime: 'reel' }), []],
+    ['10 % seul + photovoltaïque', avis({ devis: PV, lignes: [ligne('a', { tauxTvaCentiemes: 1000 })], regime: 'reel' }), []],
+    ['5,5 % + photovoltaïque, « Oui » à la question TVA (aucune certification)',
+      avis({ devis: { ...PV, chantierNeufTva: true }, lignes: [ligne('a', { tauxTvaCentiemes: 550 })], regime: 'reel' }), []],
+    ['5,5 % + photovoltaïque, régime pas transmis', avis({ devis: PV, lignes: [ligne('a', { tauxTvaCentiemes: 550 })] }), []],
+    ['5,5 % + photovoltaïque, en franchise', avis({ devis: PV, lignes: [ligne('a', { tauxTvaCentiemes: 550 })], regime: 'franchise' }), []],
+    /* le devis mixte : la phrase de l'urgence ET des lignes qui ne le sont pas */
+    ['une ligne urgente et une autre, à titre privé', avis({ lignes: [urgente, ligne('n')] }), ['avis_devis_mixte']],
+    ['une urgente et une autre, réponse vide', avis({ devis: { pourQui: null }, lignes: [urgente, ligne('n')] }),
+      ['avis_devis_mixte', 'avis_urgence_hors_domicile']],
+    ['tout urgent, à titre privé', avis({ lignes: [urgente, ligne('v', { urgence: true })] }), []],
+    ['une urgente et une autre, pour son entreprise', avis({ devis: { pourQui: 'professionnel' }, lignes: [urgente, ligne('n')] }), []],
+    ['une urgente et une autre, « Oui » au neuf', avis({ devis: { chantierNeufConso: true }, lignes: [urgente, ligne('n')] }),
+      ['avis_chantier_neuf']],
+    /* la réparation urgente hors du domicile d'un consommateur */
+    ['urgent, à titre privé, à son adresse (espaces, majuscules, « (13) »)', avis({ lignes: [urgente] }), []],
+    ['urgent, à titre privé, autre code postal', avis({ lignes: [urgente], client: { ...ICI, codePostal: '13410' } }),
+      ['avis_urgence_hors_domicile']],
+    ['urgent, à titre privé, autre commune', avis({ lignes: [urgente], client: { ...ICI, ville: 'Lambesc' } }),
+      ['avis_urgence_hors_domicile']],
+    ['urgent, à titre privé, fiche sans adresse (rien ne prouve un autre lieu)', avis({ lignes: [urgente], client: { nom: 'x' } }), []],
+    ['urgent, association', avis({ devis: { pourQui: 'non_professionnel' }, lignes: [urgente] }), ['avis_urgence_hors_domicile']],
+    ['urgent, petite entreprise hors de son activité', avis({ devis: { pourQui: 'professionnel_hors_activite' }, lignes: [urgente] }),
+      ['avis_urgence_hors_domicile']],
+    ['urgent, réponse donnée pour un AUTRE client (pas valable)', avis({ devis: { pourQuiClient: 'c2' }, lignes: [urgente] }),
+      ['avis_urgence_hors_domicile']],
+    ['urgent, pour son entreprise (pas de rétractation du tout)', avis({ devis: { pourQui: 'professionnel' }, lignes: [urgente] }), []],
+    ['urgent, « Oui » au neuf (L. 221-2 12°)', avis({ devis: { chantierNeufConso: true }, lignes: [urgente] }), ['avis_chantier_neuf']],
+    ['aucune ligne urgente, association', avis({ devis: { pourQui: 'non_professionnel' } }), []],
+    /* le bâtiment neuf : « Oui », quelle que soit la réponse « à quel titre » */
+    ['« Oui » au neuf, à titre privé', avis({ devis: { chantierNeufConso: true } }), ['avis_chantier_neuf']],
+    ['« Oui » au neuf, pour son entreprise', avis({ devis: { chantierNeufConso: true, pourQui: 'professionnel' } }), ['avis_chantier_neuf']],
+    ['« Non » au neuf', avis({ devis: { chantierNeufConso: false } }), []],
+    ['neuf pas dit', avis({ devis: { chantierNeufConso: null } }), []],
+    /* tout ensemble, dans l'ordre du fichier */
+    ['les trois qui peuvent aller ensemble, dans l’ordre', avis({ devis: { ...PV, pourQui: 'non_professionnel' },
+      lignes: [urgente, ligne('n', { tauxTvaCentiemes: 550 })], regime: 'reel' }),
+    ['avis_taux_reduit_photovoltaique', 'avis_devis_mixte', 'avis_urgence_hors_domicile']],
+  ];
+  const fauxAvis = CAS.filter(([, a, b]) => !egal(a, b)).map(([n, a]) => `${n} : ${json(a)}`);
+  verifier(`2c-2 : les quatre avis parlent EXACTEMENT là où la grille de la page le dit (${CAS.length} cas, avec et sans chaque fait)`,
+    fauxAvis.length === 0 && CAS.length >= 25, fauxAvis.join(' | '));
+  verifier('2c-2 : ils viennent APRÈS les avis d’avant, et un devis sans rien de tout cela n’en a aucun (les cas de 2b restent justes)',
+    egal(D.avisDuDevis({ devis: { objet: '  ' }, lignes: [ligne('p')], totaux: { ttc: 0 }, etat: 'liste' }).map((a) => a.cle),
+      ['avis_objet', 'avis_gratuit'])
+    && egal(D.avisDuDevis({ devis: { objet: '', chantierNeufConso: true } }).map((a) => a.cle), ['avis_objet', 'avis_chantier_neuf'])
+    && egal(D.avisDuDevis({ devis: null }), []), '');
+  const L = D.lieuAutreQueLAdresse;
+  verifier('2c-2 : `lieuAutreQueLAdresse` ne compare que ce qui est écrit des DEUX côtés — code postal sans espaces (insécables '
+    + 'comprises), commune sans « (13) », casse, accents ni ponctuation',
+  L({ lieuCodePostal: '13\u00a0350', lieuVille: 'Saint-Étienne-du-Grès' }, { codePostal: '13350', ville: 'SAINT ETIENNE DU GRES (13)' }) === false
+    && L({ lieuCodePostal: '13350' }, { codePostal: '13351' }) === true
+    && L({ lieuVille: 'Lambesc' }, { ville: 'Charleval' }) === true
+    && L({ lieuCodePostal: '13350', lieuVille: 'Charleval' }, {}) === false && L({}, ICI) === false
+    && L(null, ICI) === false && L({ lieuVille: 'x' }, null) === false, '');
+  const TEXTES = [D.AVIS_DU_DEVIS.avis_taux_reduit_photovoltaique, D.AVIS_DU_DEVIS.avis_devis_mixte,
+    D.AVIS_DU_DEVIS.avis_urgence_hors_domicile, D.AVIS_DU_DEVIS.avis_chantier_neuf, D.ECHEANCE_ACOMPTE, D.ECHEANCE_ACOMPTE_PRUDENCE,
+    D.AIDE_TAUX_REDUIT, D.LE_LABEL.label.aideDeclaration, D.LES_DECHETS.cout.compris];
+  const MOTS = /artisan|v[ée]rifi[ée]e?s?(?![\p{L}_])|certifi[ée]e?s?(?![\p{L}_])|agr[ée][ée]e?s?(?![\p{L}_])|garanti(?:e|s|es)?(?![\p{L}_])|la loi le demande|'/iu;
+  const fautifs = TEXTES.filter((t) => typeof t !== 'string' || MOTS.test(t)).map((t) => String(t).slice(0, 60));
+  verifier('2c-2 : les quatre avis, les aides réécrites et le rappel du coût des déchets n’écrivent ni « artisan », ni « vérifié », '
+    + '« certifié », « agréé », « garanti », ni « la loi le demande », ni d’apostrophe droite — et l’avis du neuf dit « dix » en lettres',
+  fautifs.length === 0 && /dix jours/.test(D.AVIS_DU_DEVIS.avis_chantier_neuf) && !/\d/.test(D.AVIS_DU_DEVIS.avis_chantier_neuf)
+    && [...D.AVIS_DU_DEVIS.avis_urgence_hors_domicile].length === 206 && [...D.LES_DECHETS.cout.compris].length === 135,
+  fautifs.join(' | '));
+  /* Le rappel du coût est MONTRÉ, sous l'aide du coût, dans la carte
+     « Déchets » — une constante que personne n'affiche ne rappelle rien. */
+  const carteDechets = sansCommentairesJs(lire('src/components/DechetsDevis.js')).replace(/\s+/g, ' ');
+  verifier('2c-2 : la carte « Déchets » MONTRE le rappel du coût (Q5 = A), juste sous l’aide du coût, une fois',
+    carteDechets.includes('<Text style={s.aide}>{LES_DECHETS.cout.aide}</Text> <Text style={s.aide}>{LES_DECHETS.cout.compris}</Text>')
+    && carteDechets.split('LES_DECHETS.cout.compris').length === 2, '');
+  verifier('2c-2 : plus aucune aide ne PROMET l’impression de ce que la page imprime déjà (« Opus imprimera la certification », '
+    + '« Opus ne l’écrit pas encore », « le 8e jour après la signature »)',
+  !/Opus imprimera la certification|Opus ne l’écrit pas encore|le 8e jour après la signature/.test(
+    [D.ECHEANCE_ACOMPTE, D.ECHEANCE_ACOMPTE_PRUDENCE, D.AIDE_TAUX_REDUIT, D.LE_LABEL.label.aideDeclaration].join(' ')), '');
 }
 
 console.log('');

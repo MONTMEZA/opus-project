@@ -274,7 +274,11 @@ console.log('\nLes essais SQL : une liste fermée, hors de cette commande (étap
      `node scripts/<son nom>.mjs` — un seul nom fait exception, écrit ici —,
      sans `pre`/`post`, et leur nombre ne descend pas sans qu'on le décide. */
   const EXCEPTIONS_DE_NOM = { 'verifier-signature': 'verifier-signature-cloudinary' };
-  const NOMBRE_DE_CONTROLES = 59;
+  /* 2c-2 (30/11/2026, CT14, DÉCIDÉ) : 59 → 60, `verifier-mentions` (les
+     textes de droit imprimés, comparés à leurs sources). Et il est NOMMÉ
+     ci-dessous, comme `verifier-apercu` : retirer `verifier-mentions` en
+     ajoutant un autre contrôle laissait le nombre à 60 et tout vert (S69). */
+  const NOMBRE_DE_CONTROLES = 60;
   const controles = Object.keys(scripts).filter((n) => n.startsWith('verifier-'));
   const commandesFausses = controles.filter((n) => scripts[n] !== `node scripts/${EXCEPTIONS_DE_NOM[n] || n}.mjs`)
     .map((n) => `${n} : ${scripts[n]}`);
@@ -283,8 +287,10 @@ console.log('\nLes essais SQL : une liste fermée, hors de cette commande (étap
     `${commandesFausses.join(' | ')}${scripts.verifier === 'node scripts/verifier.mjs' ? '' : ` | verifier : ${scripts.verifier}`}`);
   const prePost = Object.keys(scripts).filter((n) => /^(pre|post)verifier/.test(n));
   verifier('…sans aucun script `pre`/`post` autour d’eux', prePost.length === 0, prePost.join(', '));
-  verifier(`…au moins ${NOMBRE_DE_CONTROLES}, dont \`verifier-apercu\` et \`verifier-atelier\` — retirer un contrôle se décide ici`,
-    controles.length >= NOMBRE_DE_CONTROLES && controles.includes('verifier-apercu') && controles.includes('verifier-atelier'),
+  verifier(`…au moins ${NOMBRE_DE_CONTROLES}, dont \`verifier-apercu\`, \`verifier-mentions\` et \`verifier-atelier\` — retirer un `
+    + 'contrôle se décide ici',
+    controles.length >= NOMBRE_DE_CONTROLES && controles.includes('verifier-apercu') && controles.includes('verifier-mentions')
+      && controles.includes('verifier-atelier'),
     `${controles.length} contrôles`);
 
   const WORKFLOW = '.github/workflows/verifier.yml';

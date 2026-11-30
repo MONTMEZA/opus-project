@@ -307,6 +307,16 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
   const horsEnveloppe = [];
   const illisibles = [];
   const noms = [];
+  /* 2c-2 (30/11/2026, cahier §8.1, DÉCIDÉ) : ce qui ne s'imprime pas vit
+     hors de `src/`, dans `scripts/donnees/` (les sources avec leur texte, la
+     liste des mentions avec leurs citations, la grille, les mots interdits)
+     — EC17 : ni dans le paquet de l'application, ni chargé par lui. Un
+     chargement de `src/`, `App.js` ou `index.js` qui mène hors de ces
+     dossiers (dans `scripts/`, `supabase/`…) est refusé, sous toutes ses
+     formes ; et `src/data/mentions-devis.js`, les textes IMPRIMÉS, ne charge
+     RIEN. */
+  const versScripts = [];
+  const chargesDesMentions = [];
   for (const f of lus) {
     const texte = readFileSync(f, 'utf8');
     const sf = ts.createSourceFile(f, texte, ts.ScriptTarget.Latest, true,
@@ -329,6 +339,13 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
       }
       const m = moduleDe(spec);
       if (m && !ENVELOPPES[m].includes(f)) horsEnveloppe.push(`${f}:${ligne(n)} → ${forme} '${spec}'`);
+      if (spec.startsWith('.') || spec.startsWith('/')) {
+        const cible = path.posix.normalize(spec.startsWith('/') ? spec : path.posix.join(path.posix.dirname(f), spec));
+        if (!/^(src\/|App(\.js)?$|index(\.js)?$|assets\/|package\.json$|app\.json$)/.test(cible)) {
+          versScripts.push(`${f}:${ligne(n)} → ${forme} '${spec}' (${cible})`);
+        }
+      }
+      if (f === 'src/data/mentions-devis.js') chargesDesMentions.push(`${ligne(n)} → ${forme} '${spec}'`);
     };
     const visiter = (n) => {
       if (ts.isImportDeclaration(n) && litteral(n.moduleSpecifier)) {
@@ -359,6 +376,11 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
     `${noms.join('\n      ')}\n      → écrire le nom du module en toutes lettres`);
   verifier('chaque paquet chargé, sous toutes ses formes, est déclaré', inconnus.length === 0,
     `${inconnus.join('\n      ')}\n      → absent de package.json : écran blanc au démarrage`);
+  verifier('2c-2 : rien de `src/`, `App.js` ni `index.js` ne charge un fichier hors de `src/` (ni `scripts/donnees/`, les sources, '
+    + 'la liste des mentions, la grille et les mots interdits, qui ne s’impriment pas)', versScripts.length === 0,
+  `${versScripts.join('\n      ')}\n      → hors du paquet, par décision (EC17)`);
+  verifier('2c-2 : `src/data/mentions-devis.js`, les textes imprimés, ne charge RIEN (et il est bien lu)',
+    lus.includes('src/data/mentions-devis.js') && chargesDesMentions.length === 0, chargesDesMentions.join(' | '));
   verifier(`${Object.keys(ENVELOPPES).join(', ')} : chargés nulle part hors de leur enveloppe`,
     horsEnveloppe.length === 0,
     `${horsEnveloppe.join('\n      ')}\n      `

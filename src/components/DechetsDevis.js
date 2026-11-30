@@ -448,6 +448,10 @@ const DechetsDevis = forwardRef(function DechetsDevis({
             />
             <View style={s.zone}>{faute('dechetsCoutCentimes')}</View>
             <Text style={s.aide}>{LES_DECHETS.cout.aide}</Text>
+            {/* 2c-2 (réponse Q5 du propriétaire, « Compris dans les prix ») :
+                la page imprime « (compris dans les prix du devis) » après
+                l'estimation ; ce rappel dit ce que cela suppose. */}
+            <Text style={s.aide}>{LES_DECHETS.cout.compris}</Text>
 
             {/* L'AMENDE (réponse P3) — dans l'aide de la carte, jamais dans
                 une phrase du point. */}

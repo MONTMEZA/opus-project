@@ -71,7 +71,27 @@ export const PHRASES_DE_LA_SEANCE = Object.freeze({
   enteteEnAttente: 'l’en-tête du devis n’est pas encore en base.',
   affichage: '[affichage] Le document n’a pas pu s’afficher.',
   inattendue: ' Une erreur inattendue a arrêté l’aperçu.',
+  /* 2c-2 (cahier §3.16, D17) : une liste de « Mon entreprise » dont le devis
+     a besoin, et qu'Opus n'a pas pu lire (une base pas encore à jour). Ce
+     qui n'est pas lu ne s'imprime pas : l'aperçu s'arrête, et « Revenir au
+     devis » — relire tout de suite rendrait la même réponse. */
+  lieuxNonLus: '[lecture de « Mon entreprise »] Opus ne connaît pas encore vos lieux de dépôt : la base n’est pas à jour. '
+    + 'L’aperçu ne peut pas dire où iront les déchets.',
+  signesNonLus: '[lecture de « Mon entreprise »] Opus ne connaît pas encore vos signes de qualité : la base n’est pas à jour. '
+    + 'L’aperçu ne peut pas dire si vous détenez un label RGE pour ces travaux.',
+  sousTraitantsNonLus: '[lecture de « Mon entreprise »] Opus ne connaît pas encore vos sous-traitants : la base n’est pas à jour. '
+    + 'L’aperçu ne peut pas dire quelles entreprises feront ces travaux.',
 });
+
+/* La phrase de chaque liste que l'instantané peut refuser de deviner
+   (`LISTES_DE_L_INSTANTANE`, `instantane-devis.js` : ce fichier n'importe
+   rien, `verifier-apercu` compare les deux listes). */
+const PHRASE_DE_LA_LISTE = Object.freeze({
+  lieux: PHRASES_DE_LA_SEANCE.lieuxNonLus,
+  labels: PHRASES_DE_LA_SEANCE.signesNonLus,
+  sous_traitants: PHRASES_DE_LA_SEANCE.sousTraitantsNonLus,
+});
+export const LISTES_NON_LUES = Object.freeze(Object.keys(PHRASE_DE_LA_LISTE));
 
 /** Ce que VoiceOver entend à la fin. */
 export const ANNONCE_WEB = 'Aperçu prêt.';
@@ -113,7 +133,19 @@ export const TEXTES_DE_L_ECRAN = Object.freeze({
   retourVoix: 'Revenir au devis',
   depliant: 'Ce que montre cet aperçu',
   replier: 'Revenir au document',
-  pasComplet: 'Ce n’est pas encore le document complet : ce qui viendra est marqué dans la page « [prochaine version d’Opus : …] ».',
+  /* « CE QUE MONTRE CET APERÇU », UN FAIT PAR PHRASE (2c-2, cahier §6.1, EC4,
+     D35) : `pasComplet` (« ce qui viendra est marqué dans la page
+     « [prochaine version d’Opus : …] » ») a disparu avec les places de
+     2c-1 — la page n'en porte plus aucune (réponse Q2 du propriétaire, le
+     29/11 : le bâtiment neuf n'a pas de place non plus). Chaque phrase n'est
+     dite que dans SON état (`phrasesDeLApercu`). */
+  numeroEtDate: 'Le numéro et la date du devis se poseront quand vous le remettrez.',
+  presentation: 'La présentation changera avec les trois modèles et votre logo ; le contenu, non.',
+  neuf: 'Ce devis porte sur un bâtiment neuf ou une transformation importante (« Le chantier ») : ces chantiers '
+    + 'sortent du code de la consommation, donc la page ne porte ni le droit de rétractation et son formulaire, ni '
+    + 'la demande de commencer avant la fin du délai, ni les sept jours avant tout paiement. Ce que le code de la '
+    + 'construction peut demander est dit sous « À vérifier », dans « Pour le remettre ».',
+  exemple: 'Cet exemple est inventé : il ne se remet jamais.',
   fichier: 'Opus ne l’envoie nulle part ; il est effacé quand vous fermez cet aperçu '
     + '(après une fermeture forcée d’Opus, le prochain aperçu l’efface).',
   rienNeManque: 'Rien ne manque de ce qu’Opus vérifie aujourd’hui.',
@@ -125,8 +157,90 @@ export const TEXTES_DE_L_ECRAN = Object.freeze({
   exempleUneLigne: 'Exemple : 1 ligne',
   exempleCinqPostes: 'Exemple : 5 postes (9 lignes)',
   exempleSoixanteLignes: 'Exemple : 60 lignes',
+  /* 2c-2 (cahier §7) : deux exemples de plus, fabriqués dans
+     `apercu-exemples.js` (jamais en changeant la démonstration). */
+  exempleToutUrgent: 'Exemple : tout urgent',
+  exempleBatimentNeuf: 'Exemple : bâtiment neuf',
   titreExemple: 'Exemple d’aperçu',
 });
+
+/**
+ * LES PIÈCES QUE LA PAGE DIT « À JOINDRE » OU « À ANNEXER » (2c-2, cahier
+ * §6.1, DR8) — la phrase qui le dit à l'écran, selon ce que la page porte
+ * (`faits.decennale`, `faits.justificatifs`), ou `null` quand elle ne porte
+ * rien de tel. Trois états, pour qu'elle ne nomme jamais une attestation que
+ * la page ne demande pas.
+ */
+export function phraseDesPiecesAJoindre(decennale, justificatifs) {
+  const n = Number.isInteger(justificatifs) && justificatifs > 0 ? justificatifs : 0;
+  const pieces = n >= 2 ? 'les justificatifs de label' : 'le justificatif de label';
+  if (decennale === true && n) {
+    return `L’attestation décennale et ${pieces} ne sont pas encore joints : ils partiront avec le devis quand vous l’enverrez.`;
+  }
+  if (decennale === true) return 'L’attestation décennale n’est pas encore jointe : elle partira avec le devis quand vous l’enverrez.';
+  if (n >= 2) return 'Les justificatifs de label ne sont pas encore joints : ils partiront avec le devis quand vous l’enverrez.';
+  if (n === 1) return 'Le justificatif de label n’est pas encore joint : il partira avec le devis quand vous l’enverrez.';
+  return null;
+}
+
+/**
+ * LES FAITS DE LA PAGE, tels que l'écran les reçoit (2c-2, cahier §6.1) :
+ * calculés UNE fois sur le document par la composition
+ * (`faitsDeLApercu`, `composition-apercu.js`), et relus ici dans une forme
+ * fermée — `null` s'ils manquent (une composition qui ne les donne pas :
+ * l'écran ne dit alors que ce qui vaut toujours).
+ */
+export function faitsDeLaPage(f) {
+  if (!f || typeof f !== 'object') return null;
+  const n = Number(f.justificatifs);
+  return Object.freeze({
+    exemple: f.exemple === true,
+    decennale: f.decennale === true,
+    justificatifs: Number.isInteger(n) && n > 0 ? n : 0,
+    neuf: f.neuf === true,
+  });
+}
+
+/**
+ * « CE QUE MONTRE CET APERÇU » (2c-2, cahier §6.1) — les phrases, dans leur
+ * ordre, chacune dite seulement dans SON état :
+ *   1. ce qu'il manque (`phraseDeCeQuiManque`, sur la liste LUE) ;
+ *   2. le numéro et la date — un VRAI devis, jamais un exemple ;
+ *   3. les pièces « à joindre » — un vrai devis dont la page en porte ;
+ *   4. la présentation — toujours ;
+ *   5. le bâtiment neuf — la page ne porte pas les blocs de rétractation
+ *      PARCE QUE le devis est « Oui » au neuf (`faits.neuf`), et l'avis est
+ *      sous « À vérifier » ;
+ *   6. l'exemple — un exemple ;
+ *   7. les avis de l'écran (`avisEcran`, inchangés, D20) ;
+ *   8. les polices du téléphone, quand elles ont servi ;
+ *   9. le fichier effacé — l'iPhone seulement (`pret`).
+ * Des faits absents (`null`) taisent 2, 3, 5 et 6 : on ne dit pas d'un devis
+ * ce qu'on n'a pas lu de sa page.
+ */
+export function phrasesDeLApercu({
+  places = null, faits = null, avisEcran = [], pret = false, policesDuTelephone = false,
+} = {}) {
+  const p = [];
+  const manque = phraseDeCeQuiManque(places);
+  if (manque) p.push(manque);
+  const f = faitsDeLaPage(faits);
+  if (f && !f.exemple) {
+    p.push(TEXTES_DE_L_ECRAN.numeroEtDate);
+    const pieces = phraseDesPiecesAJoindre(f.decennale, f.justificatifs);
+    if (pieces) p.push(pieces);
+  }
+  p.push(TEXTES_DE_L_ECRAN.presentation);
+  if (f && f.neuf) p.push(TEXTES_DE_L_ECRAN.neuf);
+  if (f && f.exemple) p.push(TEXTES_DE_L_ECRAN.exemple);
+  (Array.isArray(avisEcran) ? avisEcran : []).forEach((a) => {
+    const t = a && typeof a === 'object' ? a.texte : a;
+    if (typeof t === 'string' && t) p.push(t);
+  });
+  if (pret && policesDuTelephone) p.push(PHRASE_POLICES_DU_TELEPHONE);
+  if (pret) p.push(TEXTES_DE_L_ECRAN.fichier);
+  return p;
+}
 
 /** « 3 pages · « APERÇU » sur chaque page » — le résumé du document prêt
  *  (iPhone seulement : au navigateur, il n'y a ni pages ni marque). */
@@ -137,27 +251,36 @@ export const resumeDuDocument = (pages) => `${nombreLocal(pages, 'page', 'pages'
 export const ligneAvantLeDocument = (pages) => `Aperçu du devis, ${nombreLocal(pages, 'page', 'pages')}`;
 
 /**
- * CE QU'IL MANQUE, DIT PAR L'ÉCRAN (A.2, C-G1) — depuis `places` (`{ page,
- * pasEncore }`, `compterLesPlaces` sur la liste « Pour le remettre » LUE) :
+ * CE QU'IL MANQUE, DIT PAR L'ÉCRAN (A.2, C-G1 ; 2c-2, cahier §6.1) — depuis
+ * `places` (`{ page, horsPage, pasEncore }`, `compterLesPlaces` sur la liste
+ * « Pour le remettre » LUE) :
  *   - `null` (la liste n'a pas pu être lue) : RIEN — on ne compte pas ce
  *     qu'on n'a pas lu ;
- *   - zéro et zéro : « Rien ne manque de ce qu’Opus vérifie aujourd’hui. » ;
- *   - sinon, ce qui se voit dans la page entre crochets, et ce qui n'y a pas
- *     encore de place : la liste le dit.
+ *   - rien à compter : « Rien ne manque de ce qu’Opus vérifie aujourd’hui. » ;
+ *   - sinon, un morceau par place qui compte quelque chose, dans cet ordre :
+ *     ce qui se voit dans la page entre crochets ; ce qui se règle dans Opus
+ *     et ne s'imprime pas ; ce qui n'a pas encore de place dans la page — et
+ *     le renvoi à la liste, GARDÉ dès que l'un des deux derniers compte
+ *     (EC15). `horsPage` absent vaut zéro.
  */
 export function phraseDeCeQuiManque(places) {
   if (!places || typeof places !== 'object') return null;
   const page = Number(places.page) || 0;
+  const horsPage = Number(places.horsPage) || 0;
   const pasEncore = Number(places.pasEncore) || 0;
-  if (!page && !pasEncore) return TEXTES_DE_L_ECRAN.rienNeManque;
-  const voient = page >= 2 ? 'se voient' : 'se voit';
-  const autres = pasEncore >= 2 ? `${pasEncore} autres n’y ont pas encore de place : la liste « Pour le remettre » les dit.`
-    : `${pasEncore} autre n’y a pas encore de place : la liste « Pour le remettre » le dit.`;
-  if (page && pasEncore) return `${nombreLocal(page, 'point', 'points')} ${voient} dans la page, entre crochets ; ${autres}`;
-  if (page) return `${nombreLocal(page, 'point', 'points')} ${voient} dans la page, entre crochets.`;
-  return pasEncore >= 2
-    ? `${pasEncore} points n’ont pas encore de place dans la page : la liste « Pour le remettre » les dit.`
-    : '1 point n’a pas encore de place dans la page : la liste « Pour le remettre » le dit.';
+  if (!page && !horsPage && !pasEncore) return TEXTES_DE_L_ECRAN.rienNeManque;
+  /* Le premier morceau dit « point(s) » ; les suivants, le nombre seul. */
+  const morceaux = [];
+  const nombre = (n) => (morceaux.length ? String(n) : nombreLocal(n, 'point', 'points'));
+  if (page) morceaux.push(`${nombre(page)} ${page >= 2 ? 'se voient' : 'se voit'} dans la page, entre crochets`);
+  if (horsPage) {
+    morceaux.push(`${nombre(horsPage)} ${horsPage >= 2 ? 'se règlent dans Opus et ne s’impriment pas'
+      : 'se règle dans Opus et ne s’imprime pas'}`);
+  }
+  if (pasEncore) morceaux.push(`${nombre(pasEncore)} ${pasEncore >= 2 ? 'n’ont' : 'n’a'} pas encore de place dans la page`);
+  const renvoi = horsPage + pasEncore;
+  if (!renvoi) return `${morceaux.join(' ; ')}.`;
+  return `${morceaux.join(' ; ')} : la liste « Pour le remettre » ${renvoi >= 2 ? 'les' : 'le'} dit.`;
 }
 
 /* Un nom de ligne dans une phrase : rogné, et coupé à soixante caractères
@@ -234,9 +357,9 @@ const message = (e) => (e && e.message ? String(e.message) : String(e));
  *     ses écritures soient parties, SANS fermer de carte (E-G1) ;
  *   - `lire()` → `{ ok: true, donnees }` ou `{ ok: false, phrase, bouton?,
  *     detail? }` (la saisie nomme sa lecture : « [lecture du devis] … ») ;
- *   - `composer(donnees, instant)` → `{ ok: true, html, document, places? }`
- *     ou `{ ok: false, raison: 'devis_absent' | 'regime_contradictoire',
- *     phrase? }` ;
+ *   - `composer(donnees, instant)` → `{ ok: true, html, document, places?, faits? }`
+ *     ou `{ ok: false, raison: 'devis_absent' | 'regime_contradictoire' |
+ *     'liste_non_lue', phrase?, liste? }` ;
  *   - `fabrique` : `creerFabrique()` (ou celle du web, `surLeWeb: true`) ;
  *   - `maintenant()`, `attendre(ms)` ; `annoncer(texte)`, `vibrer(nom)`.
  *   → { demarrer, arreter, abonner, lire, echecAffichage }
@@ -346,11 +469,17 @@ export function creerSeance({
         refuser(n, { phrase: PHRASES_DE_LA_SEANCE.devisAbsent, bouton: 'revenir', origine: 'lecture' });
       } else if (c && c.raison === 'regime_contradictoire' && typeof c.phrase === 'string') {
         refuser(n, { phrase: `${PHRASES_DE_LA_SEANCE.prefixeRegime}${c.phrase}`, bouton: 'revenir', origine: 'composition' });
+      } else if (c && c.raison === 'liste_non_lue' && Object.prototype.hasOwnProperty.call(PHRASE_DE_LA_LISTE, c.liste)) {
+        refuser(n, { phrase: PHRASE_DE_LA_LISTE[c.liste], bouton: 'revenir', origine: 'lecture', detail: `liste_non_lue ${c.liste}` });
       } else refuser(n, { phrase: inattendue('composition'), origine: 'composition', detail: c ? c.raison : null });
       return;
     }
     const doc = c.document || {};
-    const apercu = { avisEcran: Array.isArray(doc.avisEcran) ? doc.avisEcran : [], places: c.places || null };
+    /* 2c-2 (cahier §6.1) : les FAITS de la page, calculés une fois par la
+       composition, passent à l'écran sous leur forme fermée. */
+    const apercu = {
+      avisEcran: Array.isArray(doc.avisEcran) ? doc.avisEcran : [], places: c.places || null, faits: faitsDeLaPage(c.faits),
+    };
 
     /* AU NAVIGATEUR : la page dans le cadre web, sans mise en page ni marque
        (au web, `printToFileAsync` EST `window.print()`). */

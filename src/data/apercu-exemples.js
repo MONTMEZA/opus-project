@@ -1,6 +1,7 @@
 /**
- * LES EXEMPLES DE L'APERÇU — trois devis INVENTÉS, pour essayer l'aperçu sur
- * l'iPhone sans toucher un vrai devis (étape 2c-1, cahier §6.4, §7).
+ * LES EXEMPLES DE L'APERÇU — cinq devis INVENTÉS, pour essayer l'aperçu sur
+ * l'iPhone sans toucher un vrai devis (étape 2c-1, cahier §6.4, §7 ; deux de
+ * plus à l'étape 2c-2, cahier §7).
  *
  * DANS OPUS DEV SEULEMENT (`__DEV__ && STATUT === 'essai'`, décidé par
  * l'écran « Mes devis ») : une version publiée ne les montre jamais.
@@ -10,28 +11,56 @@
  * est `require`d au geste, par l'écran des exemples. Et il n'exporte que des
  * FONCTIONS : rien n'est fabriqué à son chargement.
  *
- * LES TROIS, nommés comme à l'écran et dans le protocole de l'essai :
+ * LES CINQ, nommés comme à l'écran et dans le protocole de l'essai :
  *   - « Exemple : 1 ligne » — le devis « Terrasse en bois » de la
  *     démonstration : un poste, un devis payant de 30,00 €, sans validité ni
- *     nature d'acompte (deux marqueurs « [à compléter : …] ») ;
+ *     nature d'acompte (deux marqueurs « [à compléter : …] ») ; Mme Martin
+ *     commande à titre privé : la fin d'un devis à un particulier, le
+ *     formulaire de rétractation seul sur sa page ;
  *   - « Exemple : 5 postes (9 lignes) » — le devis « Rénovation salle de
  *     bains » : une zone, une pièce, cinq postes à 10 % et 20 %, une réserve,
- *     une option, la retenue de garantie ;
+ *     une option, la retenue de garantie ; la réponse « à quel titre » vide
+ *     (les blocs de droit « par prudence ») ;
  *   - « Exemple : 60 lignes » — ENGENDRÉ ici sans hasard : 4 zones, 8 pièces,
  *     44 postes, 2 réserves, 2 options ; les sept unités (dont 8 au mètre
  *     linéaire, 3 m³, 3 jours), les trois taux, une désignation d'environ
  *     300 caractères, un « Offert », trois « fourniture non comprise », une
- *     « réparation urgente » ; une réduction de 5 %, des arrhes de 30 %, une
- *     retenue de 5 %, 30 jours, un devis gratuit ; un client « Łukasz
- *     Ağaoğlu » et une pièce « Łazienka » (le latin étendu d'Inter, jamais
- *     Oswald).
+ *     « réparation urgente » (donc un devis MIXTE) ; une réduction de 5 %,
+ *     des arrhes de 30 % demandées « à la signature » (ce que la règle du
+ *     rang 10 ne permet pas ici : son marqueur), une retenue de 5 %,
+ *     30 jours, un devis gratuit ; un client « Łukasz Ağaoğlu » et une pièce
+ *     « Łazienka » (le latin étendu d'Inter, jamais Oswald). Depuis 2c-2 :
+ *     les déchets restent sur le chantier (« Aucun dépôt »), et quatre
+ *     travaux d'énergie — deux signes de qualité (l'un pour deux travaux, sa
+ *     phrase regroupée), un travail pour lequel l'entreprise ne détient pas
+ *     de label, et un sous-traitant labellisé pour un seul des quatre ;
+ *   - « Exemple : tout urgent » (2c-2) — deux réparations urgentes, à titre
+ *     privé : la phrase de l'urgence, le formulaire, AUCUN avis de
+ *     rétractation ni demande de commencer, ni les sept jours ; et un
+ *     acompte « à la signature », que la règle du rang 10 permet ici ;
+ *   - « Exemple : bâtiment neuf » (2c-2) — « Oui » au bâtiment neuf et
+ *     « Oui » à la question TVA, une ligne à 10 % : son marqueur
+ *     (`devis_taux_reduit_neuf`), aucune certification du taux réduit, aucun
+ *     bloc de rétractation (réponse Q2 du propriétaire, le 29/11 : aucune
+ *     place non plus) ; les pièces remplacées restent.
  *
  * L'ÉMETTEUR, L'IDENTITÉ ET LE CLIENT SONT CEUX DE LA DÉMONSTRATION
- * (« Maçonnerie Ferlane », un SIREN fictif), avec leurs cinq manques voulus,
- * qui se voient en « [à compléter : …] ». L'identité porte `source:
- * 'exemple'` et l'instantané le mode `exemple` : la ligne de source devient
- * « Identité inventée pour l’exemple », et « Exemple — données inventées »
- * est dans le tampon de CHAQUE page (D19, C-M10).
+ * (« Maçonnerie Ferlane », un SIREN fictif ; Mme Martin), avec leurs cinq
+ * manques voulus, qui se voient en « [à compléter : …] ». L'identité porte
+ * `source: 'exemple'` et l'instantané le mode `exemple` : la ligne de source
+ * devient « Identité inventée pour l’exemple », et « Exemple — données
+ * inventées » est dans le tampon de CHAQUE page (D19, C-M10).
+ *
+ * LA DÉMONSTRATION N'EST PAS CHANGÉE (2c-2, cahier §7, EC3) : ce qui n'y est
+ * pas — un second signe de qualité, le label du sous-traitant — est FABRIQUÉ
+ * ici, pour le seul « 60 lignes », sur des COPIES. Aucun nom nouveau
+ * d'entreprise ni d'organisme : l'organisme « Qualifications de
+ * démonstration » et le sous-traitant « Isolations de démonstration » sont
+ * ceux de `emetteur-demo.js`, cherchés absents du répertoire Sirene le
+ * 24/11/2026 ; « Label de démonstration — isolation des combles et des
+ * planchers » est l'intitulé d'un label, pas une entreprise. Les fins de
+ * validité de ces copies sont des jours de PARIS (`jourAParis`) : la page,
+ * donc son empreinte, ne dépend pas du fuseau de la machine qui la compose.
  *
  * LES TOTAUX viennent du calcul du téléphone (`totauxDevis`, le miroir dont la
  * parité avec la base est prouvée par `cas-devis.json`) : un exemple prouve la
@@ -43,35 +72,52 @@
 import {
   creerBaseDevisDemo, DEVIS_DEMO_IDS, PRO_DEMO_DEVIS,
 } from './devis-demo.js';
-import { fabriquerEmetteurDemo } from './emetteur-demo.js';
+import {
+  fabriquerEmetteurDemo, LIEU_DEPOT_DEMO_ID, LABEL_DEMO_ID, SOUS_TRAITANT_DEMO_ID, PRO_DEMO_EMETTEUR,
+} from './emetteur-demo.js';
 import { IDENTITE_DEMO_DU_PRO } from './siret-demo.js';
 import { initialClients } from './demo.js';
 import { totauxDevis, totalLigne, avecLesTotauxDeLigne } from '../lib/devis.js';
+import { jourAParis } from '../lib/formats.js';
 
 const JOUR = 24 * 3600 * 1000;
 
 /* Un instant de l'appelant : une `Date` ou des millisecondes. */
 const enDate = (m) => (m instanceof Date ? m : new Date(Number(m)));
 
-/* « Mon entreprise » et l'identité de la démonstration, au moment voulu. */
-function entrepriseEtFiche(maintenant) {
+/* Le refus d'un exemple qui ne se fabrique pas (des lignes qu'un contrôle
+   de la base refuserait) : la phrase de la séance, jamais une page fausse. */
+const PAS_FABRIQUE = Object.freeze({ ok: false, phrase: '[lecture du devis] L’exemple n’a pas pu être fabriqué.', bouton: 'reessayer' });
+
+/* « Mon entreprise » et l'identité de la démonstration, au moment voulu.
+   `listes` : les trois listes à donner À LA PLACE de celles de la
+   démonstration (le « 60 lignes » seul s'en sert) — jamais la démonstration
+   elle-même n'est changée. */
+function entrepriseEtFiche(maintenant, listes = null) {
   const m = enDate(maintenant);
   const fiche = fabriquerEmetteurDemo(m);
+  const a = listes ? listes(fiche, m) : fiche;
   return {
     entreprise: { ...IDENTITE_DEMO_DU_PRO, verifie_le: new Date(m.getTime() - 20 * JOUR).toISOString(), source: 'exemple' },
     emetteur: fiche.emetteur,
     assurances: fiche.assurances,
     tarifs: fiche.tarifs,
     preuveTva: null,
+    /* 2c-2 (cahier §3.16) : les trois listes de « Mon entreprise » (un lieu,
+       un signe, un sous-traitant dans la démonstration), ENTIÈRES —
+       l'instantané ne garde que celles que l'exemple choisit. */
+    lieux: a.lieux,
+    labels: a.labels,
+    sousTraitants: a.sousTraitants,
   };
 }
 
 /* Les données que la séance compose : un exemple n'a pas de liste « Pour le
    remettre » (`motifs: null`), et l'écran tait alors le compte des points. */
-const donnees = (devisLu, client, maintenant) => ({
+const donnees = (devisLu, client, maintenant, listes = null) => ({
   ok: true,
   donnees: {
-    devisLu, ...entrepriseEtFiche(maintenant), client, statut: 'essai', mode: 'exemple', motifs: null,
+    devisLu, ...entrepriseEtFiche(maintenant, listes), client, statut: 'essai', mode: 'exemple', motifs: null,
   },
 });
 
@@ -80,10 +126,55 @@ async function devisDeLaDemonstration(id, maintenant) {
   const m = enDate(maintenant);
   const base = creerBaseDevisDemo({ maintenant: () => m });
   const lu = await base.un(PRO_DEMO_DEVIS, id);
-  if (!lu) return { ok: false, phrase: '[lecture du devis] L’exemple n’a pas pu être fabriqué.', bouton: 'reessayer' };
+  if (!lu) return PAS_FABRIQUE;
   const fiche = initialClients.find((c) => String(c.id) === String(lu.devis.clientId)) || null;
   return donnees({ ...lu, lignes: avecLesTotauxDeLigne(lu.lignes) }, fiche ? { ...fiche } : null, m);
 }
+
+/* LES COLONNES D'UN DEVIS FABRIQUÉ, toutes écrites — `null` quand rien n'est
+   dit, jamais une clé absente (la règle de `devis-demo.js`) : un exemple ne
+   doit pas montrer une page qu'un devis lu de la base ne montrerait pas. */
+const DEVIS_VIDE = Object.freeze({
+  quoteRequestId: null, sosRequestId: null, source: 'manuelle', statut: 'brouillon',
+  remiseCentiemes: null, remiseCentimes: null, acompteCentiemes: null, acompteCentimes: null, acompteNature: null,
+  acompteALaSignature: null, retenueGarantieCentiemes: null, validiteJours: null, coutDevisCentimes: null,
+  pourQui: null, pourQuiClient: null, engageDecennale: null,
+  chantierNeufConso: null, chantierNeufConsoLe: null, chantierNeufTva: null,
+  dechetsConcerne: null, dechetsQuantiteMilliemes: null, dechetsUnite: null, dechetsFlux: null, dechetsSurPlace: null,
+  dechetsLieux: null, dechetsSansDepot: null, dechetsCoutCentimes: null,
+  energieTravaux: null, energieSansLabel: null, energieSousTraitance: null, energieSousTraitants: null,
+});
+
+/* UN DEVIS FABRIQUÉ ICI, relu comme `api.unDevis` le relit : ses lignes
+   avec leur total, ses totaux par le miroir du téléphone, sa ventilation. */
+function devisFabrique(m, { id, client, lignes, champs, listes = null }) {
+  const avecTotaux = lignes.map((l) => (l.type === 'poste' || l.type === 'option' ? { ...l, totalCentimes: totalLigne(l) } : l));
+  const sansTotaux = { ...DEVIS_VIDE, ...champs };
+  const t = totauxDevis(avecTotaux, sansTotaux);
+  if (!t.ok) return PAS_FABRIQUE;
+  const devis = {
+    ...sansTotaux, id, proId: PRO_DEMO_DEVIS, clientId: client.id,
+    totalHtCentimes: t.ht, totalTvaCentimes: t.tva, totalTtcCentimes: t.ttc, remiseHtCentimes: t.reduction.effectif,
+    acompteTtcCentimes: t.acompte.effectif, totalTtcOptionsCentimes: t.ttcOptions,
+    createdAt: new Date(m.getTime() - 2 * JOUR).toISOString(), modifieLe: new Date(m.getTime() - JOUR).toISOString(),
+  };
+  return donnees({ devis, lignes: avecTotaux, ventilation: t.ventilation.filter((v) => v.nbLignes > 0) }, client, m, listes);
+}
+
+/* Une ligne fabriquée, toutes colonnes dites (ce que la base rangerait). */
+const ligneFabriquee = (id, devisId, rang, o) => ({
+  id, devisId, ordre: rang * 1000, type: 'poste', designation: 'Poste', quantiteMilliemes: 1000,
+  unite: 'forfait', prixUnitaireCentimes: 10000, tauxTvaCentiemes: 2000, totalCentimes: null, offert: false, mainOeuvre: false,
+  fournitureNonComprise: false, surfaceSolMilliemes: null, surfaceMursMilliemes: null, urgence: false, ...o,
+});
+
+/* La cliente de la démonstration (à titre privé), et le lieu des travaux :
+   SON adresse — une réparation urgente se fait chez elle. */
+const madameMartin = () => {
+  const c = initialClients.find((x) => x.id === 'cl-martin');
+  return c ? { ...c } : null;
+};
+const lieuChez = (client) => ({ lieuAdresse: client.adresse, lieuCodePostal: client.codePostal, lieuVille: client.ville });
 
 /** « Exemple : 1 ligne ». */
 export function exempleUneLigne(maintenant) {
@@ -127,6 +218,50 @@ const ID_DEVIS_60 = 'de000060-0000-4000-8000-000000000060';
 const ID_CLIENT_60 = 'cl-exemple-60';
 const idLigne60 = (k) => `de0060a0-0000-4000-8000-${String(k).padStart(12, '0')}`;
 
+/* LE SECOND SIGNE DE QUALITÉ DU « 60 LIGNES » (2c-2, cahier §7) — un
+   identifiant de la forme d'un UUID, distinct de `LABEL_DEMO_ID`. */
+const ID_LABEL_60 = '00000000-0000-4000-8000-0000000a1be2';
+/* Les quatre travaux d'énergie du « 60 lignes », dans l'ordre du catalogue :
+   les murs par l'extérieur (le signe de la démonstration), les combles et
+   les planchers (le second signe, une phrase pour les deux), les fenêtres
+   (l'entreprise ne détient pas de label : déclaré sur ce devis). */
+const TRAVAUX_ENERGIE_60 = Object.freeze(['fenetres', 'isolation_exterieur', 'isolation_combles', 'isolation_plancher']);
+
+/* LES LISTES DE « MON ENTREPRISE » DU « 60 LIGNES » : des COPIES de celles
+   de la démonstration (le lieu tel quel), un second signe, et le
+   sous-traitant de la démonstration labellisé pour les combles SEULEMENT.
+   Les fins de validité sont des jours de Paris. */
+function listesDuSoixante(fiche, m) {
+  const t = m.getTime();
+  const fin = (jours) => jourAParis(t + jours * JOUR);
+  const [signe] = fiche.labels.filter((l) => l.id === LABEL_DEMO_ID);
+  const [sous] = fiche.sousTraitants.filter((s) => s.id === SOUS_TRAITANT_DEMO_ID);
+  return {
+    lieux: fiche.lieux.map((l) => ({ ...l })),
+    labels: [
+      { ...signe, categories: [...signe.categories], valide_jusquau: fin(45) },
+      {
+        id: ID_LABEL_60,
+        pro_id: PRO_DEMO_EMETTEUR,
+        organisme: signe.organisme,
+        intitule: 'Label de démonstration — isolation des combles et des planchers',
+        reference: 'EXEMPLE-0001',
+        categories: ['isolation_combles', 'isolation_plancher'],
+        valide_jusquau: fin(300),
+        justificatif_chemin: `${PRO_DEMO_EMETTEUR}/certificat-signe-qualite-exemple.pdf`,
+        created_at: new Date(t - 10 * JOUR).toISOString(),
+      },
+    ],
+    sousTraitants: [{
+      ...sous,
+      label_detient: true,
+      label_categories: ['isolation_combles'],
+      label_valide_jusquau: fin(200),
+      label_justificatif_chemin: `${PRO_DEMO_EMETTEUR}/justificatif-sous-traitant-exemple.pdf`,
+    }],
+  };
+}
+
 /** « Exemple : 60 lignes ». */
 export async function exempleSoixanteLignes(maintenant) {
   const m = enDate(maintenant);
@@ -135,12 +270,7 @@ export async function exempleSoixanteLignes(maintenant) {
   let poste = 0;
   const ligne = (o) => {
     k += 1;
-    const l = {
-      id: idLigne60(k), devisId: ID_DEVIS_60, ordre: k * 1000, type: 'poste', designation: 'Poste', quantiteMilliemes: 1000,
-      unite: 'forfait', prixUnitaireCentimes: 10000, tauxTvaCentiemes: 2000, totalCentimes: null, offert: false, mainOeuvre: false,
-      fournitureNonComprise: false, surfaceSolMilliemes: null, surfaceMursMilliemes: null, urgence: false, ...o,
-    };
-    lignes.push(l);
+    lignes.push(ligneFabriquee(idLigne60(k), ID_DEVIS_60, k, o));
   };
   const titre = (type, designation) => ligne({
     type, designation, quantiteMilliemes: null, unite: null, prixUnitaireCentimes: null, tauxTvaCentiemes: null,
@@ -176,27 +306,113 @@ export async function exempleSoixanteLignes(maintenant) {
     type: 'option', designation: 'Option : volets roulants motorisés', unite: 'u', quantiteMilliemes: 2000,
     prixUnitaireCentimes: 42000, tauxTvaCentiemes: 550,
   });
-  const avecTotaux = lignes.map((l) => (l.type === 'poste' || l.type === 'option' ? { ...l, totalCentimes: totalLigne(l) } : l));
 
   const client = {
     id: ID_CLIENT_60, type: 'particulier', nom: 'Łukasz Ağaoğlu', siret: null, adresse: '7 chemin Imaginaire',
     codePostal: '13410', ville: 'Lambesc',
   };
-  const conditions = {
-    remiseCentiemes: 500, remiseCentimes: null, acompteCentiemes: 3000, acompteCentimes: null, acompteNature: 'arrhes',
-    retenueGarantieCentiemes: 500,
-  };
-  const t = totauxDevis(avecTotaux, conditions);
-  if (!t.ok) return { ok: false, phrase: '[lecture du devis] L’exemple n’a pas pu être fabriqué.', bouton: 'reessayer' };
-  const devis = {
-    id: ID_DEVIS_60, proId: PRO_DEMO_DEVIS, clientId: ID_CLIENT_60, quoteRequestId: null, sosRequestId: null, source: 'manuelle',
-    statut: 'brouillon', objet: 'Rénovation d’une maison', lieuAdresse: client.adresse, lieuCodePostal: client.codePostal,
-    lieuVille: client.ville, delaiExecution: 'Six semaines à compter de la signature', validiteJours: 30, coutDevisCentimes: 0,
-    ...conditions,
-    pourQui: 'consommateur', pourQuiClient: ID_CLIENT_60, engageDecennale: true,
-    totalHtCentimes: t.ht, totalTvaCentimes: t.tva, totalTtcCentimes: t.ttc, remiseHtCentimes: t.reduction.effectif,
-    acompteTtcCentimes: t.acompte.effectif, totalTtcOptionsCentimes: t.ttcOptions,
-    createdAt: new Date(m.getTime() - 2 * JOUR).toISOString(), modifieLe: new Date(m.getTime() - JOUR).toISOString(),
-  };
-  return donnees({ devis, lignes: avecTotaux, ventilation: t.ventilation.filter((v) => v.nbLignes > 0) }, client, m);
+  return devisFabrique(m, {
+    id: ID_DEVIS_60,
+    client,
+    lignes,
+    listes: listesDuSoixante,
+    champs: {
+      objet: 'Rénovation d’une maison', ...lieuChez(client), delaiExecution: 'Six semaines à compter de la signature',
+      validiteJours: 30, coutDevisCentimes: 0,
+      remiseCentiemes: 500, acompteCentiemes: 3000, acompteNature: 'arrhes', retenueGarantieCentiemes: 500,
+      /* 2c-2 : « à la signature », alors qu'une seule ligne est urgente — la
+         règle du rang 10 ne le permet pas, et la page en porte le marqueur. */
+      acompteALaSignature: true,
+      pourQui: 'consommateur', pourQuiClient: ID_CLIENT_60, engageDecennale: true,
+      /* 2c-2 : des gravats concassés et remis en place — aucune collecte
+         séparée, et « Aucun dépôt : rien ne quittera le chantier ». */
+      dechetsConcerne: true, dechetsQuantiteMilliemes: 3000, dechetsUnite: 'm3', dechetsFlux: ['aucune'],
+      dechetsSurPlace: ['broyage'], dechetsLieux: null, dechetsSansDepot: true, dechetsCoutCentimes: 25000,
+      energieTravaux: [...TRAVAUX_ENERGIE_60], energieSansLabel: ['fenetres'], energieSousTraitance: true,
+      energieSousTraitants: [SOUS_TRAITANT_DEMO_ID],
+    },
+  });
+}
+
+/* « TOUT URGENT » (2c-2, cahier §7) — deux réparations urgentes chez
+   Mme Martin, à titre privé. */
+const ID_DEVIS_URGENT = 'de000091-0000-4000-8000-000000000091';
+const idLigneUrgente = (k) => `de0091a0-0000-4000-8000-${String(k).padStart(12, '0')}`;
+
+/** « Exemple : tout urgent ». */
+export async function exempleToutUrgent(maintenant) {
+  const m = enDate(maintenant);
+  const client = madameMartin();
+  if (!client) return PAS_FABRIQUE;
+  const lignes = [
+    ligneFabriquee(idLigneUrgente(1), ID_DEVIS_URGENT, 1, {
+      designation: 'Étaiement d’urgence du mur de façade fissuré', unite: 'forfait', quantiteMilliemes: 1000,
+      prixUnitaireCentimes: 65000, tauxTvaCentiemes: 2000, urgence: true,
+    }),
+    ligneFabriquee(idLigneUrgente(2), ID_DEVIS_URGENT, 2, {
+      designation: 'Bâchage provisoire de la toiture endommagée', unite: 'm2', quantiteMilliemes: 24000,
+      prixUnitaireCentimes: 1800, tauxTvaCentiemes: 2000, urgence: true,
+    }),
+  ];
+  return devisFabrique(m, {
+    id: ID_DEVIS_URGENT,
+    client,
+    lignes,
+    champs: {
+      objet: 'Réparation d’urgence après la tempête', ...lieuChez(client), delaiExecution: 'Intervention sous vingt-quatre heures',
+      validiteJours: 15, coutDevisCentimes: 0,
+      /* Tout est urgent, et la cliente commande à titre privé : « à la
+         signature » est permis (la règle du rang 10). */
+      acompteCentiemes: 5000, acompteNature: 'acompte', acompteALaSignature: true,
+      pourQui: 'consommateur', pourQuiClient: client.id, engageDecennale: false,
+      dechetsConcerne: true, dechetsQuantiteMilliemes: 500, dechetsUnite: 'm3', dechetsFlux: ['mineral'],
+      dechetsLieux: [LIEU_DEPOT_DEMO_ID], dechetsCoutCentimes: 3500,
+      energieTravaux: ['aucun'],
+    },
+  });
+}
+
+/* « BÂTIMENT NEUF » (2c-2, cahier §7) — une extension chez Mme Martin, à
+   titre privé : « Oui » au bâtiment neuf, « Oui » à la question TVA. */
+const ID_DEVIS_NEUF = 'de000092-0000-4000-8000-000000000092';
+const idLigneNeuve = (k) => `de0092a0-0000-4000-8000-${String(k).padStart(12, '0')}`;
+
+/** « Exemple : bâtiment neuf ». */
+export async function exempleBatimentNeuf(maintenant) {
+  const m = enDate(maintenant);
+  const client = madameMartin();
+  if (!client) return PAS_FABRIQUE;
+  const lignes = [
+    ligneFabriquee(idLigneNeuve(1), ID_DEVIS_NEUF, 1, {
+      designation: 'Fondations et dalle de l’extension', unite: 'forfait', quantiteMilliemes: 1000,
+      prixUnitaireCentimes: 820000, tauxTvaCentiemes: 2000,
+    }),
+    ligneFabriquee(idLigneNeuve(2), ID_DEVIS_NEUF, 2, {
+      designation: 'Élévation des murs en blocs de béton', unite: 'm2', quantiteMilliemes: 38000,
+      prixUnitaireCentimes: 6200, tauxTvaCentiemes: 2000,
+    }),
+    /* La ligne à 10 % : sur un chantier qui crée un bâtiment neuf, elle porte
+       le marqueur `devis_taux_reduit_neuf`, et aucune certification ne
+       s'imprime. */
+    ligneFabriquee(idLigneNeuve(3), ID_DEVIS_NEUF, 3, {
+      designation: 'Enduit de façade de l’extension', unite: 'm2', quantiteMilliemes: 45000,
+      prixUnitaireCentimes: 2800, tauxTvaCentiemes: 1000,
+    }),
+  ];
+  return devisFabrique(m, {
+    id: ID_DEVIS_NEUF,
+    client,
+    lignes,
+    champs: {
+      objet: 'Extension de la maison : une pièce de vie', ...lieuChez(client),
+      delaiExecution: 'Trois mois à compter de la signature', validiteJours: 60, coutDevisCentimes: 0,
+      acompteCentiemes: 3000, acompteNature: 'acompte',
+      pourQui: 'consommateur', pourQuiClient: client.id, engageDecennale: true,
+      /* La date du « Oui », que la base pose seule : elle ne s'imprime pas. */
+      chantierNeufConso: true, chantierNeufConsoLe: new Date(m.getTime() - JOUR).toISOString(), chantierNeufTva: true,
+      dechetsConcerne: true, dechetsQuantiteMilliemes: 6000, dechetsUnite: 'm3', dechetsFlux: ['mineral', 'bois'],
+      dechetsLieux: [LIEU_DEPOT_DEMO_ID], dechetsCoutCentimes: 48000,
+      energieTravaux: ['aucun'],
+    },
+  });
 }

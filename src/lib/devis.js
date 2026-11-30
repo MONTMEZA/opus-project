@@ -69,6 +69,7 @@ import { cleDeRapprochement, aPlat } from './rapprochement.js';
 import { joursEntre } from './formats.js';
 import { memeValeur } from './meme-valeur.js';
 import { TRAVAUX_ENERGIE } from '../data/travaux-energie.js';
+import { MENTION_FRANCHISE } from '../data/mentions-devis.js';
 
 /* ================================================================== */
 /*  LES CONSTANTES — chacune a son miroir dans la base                  */
@@ -272,8 +273,12 @@ const BORDS = new RegExp(`^[${BLANCS}]+|[${BLANCS}]+$`, 'g');
 
 /** La mention d'un franchisé, à la place de la TVA (CGI, art. 293 B et
  *  293 E). UNE constante : la recodification de la TVA (CIBS, 01/01/2027)
- *  changera peut-être ce libellé, et il ne doit changer qu'ici. */
-export const MENTION_FRANCHISE = 'TVA non applicable, article 293 B du CGI';
+ *  changera peut-être ce libellé, et il ne doit changer qu'à UN endroit.
+ *  Depuis 2c-2 (D16), cet endroit est `../data/mentions-devis.js`, le fichier
+ *  des textes IMPRIMÉS : ce fichier-ci la reprend et la réexporte, pour que
+ *  l'écran de saisie et la page disent exactement la même mention
+ *  (`verifier-devis` refuse une seconde copie écrite ici). */
+export { MENTION_FRANCHISE };
 
 /**
  * La retenue de garantie, dite telle que la loi la dit — et jamais la
@@ -2501,10 +2506,21 @@ export const AIDE_NATURE_ACOMPTE = 'Des arrhes : chacun peut renoncer — le cli
  *  continu, les ventes en réunion à domicile) restent tues : un devis de
  *  travaux ne les rencontre pas, et les taire fait attendre là où l'artisan
  *  pourrait être payé — le sens prudent. Cachée pour une réponse
- *  « professionnel » (`aidesDeLAcompte`). */
+ *  « professionnel » (`aidesDeLAcompte`).
+ *  RÉÉCRITE LE 30/11/2026 (2c-2, cahier §6.2, réponse Q1 du propriétaire :
+ *  « La phrase de la loi ») : la page dit désormais, sur chaque devis où
+ *  elle vaut, « Aucun paiement ni aucune contrepartie […] ne sera reçu avant
+ *  l’expiration d’un délai de sept jours à compter de la conclusion du
+ *  contrat » (`OPUS.septJours`). L'aide dit la même règle, avec les mots de
+ *  la loi, et ce que la page en dit ; « le 8e jour » n'y est plus qu'un
+ *  conseil d'Opus, le jour PRATIQUE (DR16), avec son report quand le 7e
+ *  jour tombe un samedi, un dimanche ou un jour férié. */
 export const ECHEANCE_ACOMPTE = 'Devis signé hors de vos locaux (chez le client, sur le chantier) par un particulier, '
   + 'ou par une entreprise de 5\u00a0salariés au plus pour des travaux hors de son activité principale : vous ne '
-  + 'pouvez recevoir aucun paiement avant le 8e jour après la signature — pas même un chèque à encaisser plus tard. '
+  + 'pouvez recevoir aucun paiement avant l’expiration d’un délai de sept jours à compter de la conclusion du contrat '
+  + '— le jour où vous recevez le devis signé —, pas même un chèque à encaisser plus tard ; le devis le dit à votre '
+  + 'client. Par prudence, Opus vous conseille d’attendre le 8e jour après ce jour-là, et le lendemain du premier jour '
+  + 'ouvrable qui suit si ce 7e jour tombe un samedi, un dimanche ou un jour férié. '
   + 'Exceptions : des travaux d’entretien ou de réparation urgents qu’il vous a expressément demandés chez lui, et '
   + 'seulement pour les pièces et travaux strictement nécessaires à l’urgence ; et la construction d’un bâtiment neuf '
   + 'ou la transformation importante d’un bâtiment existant, à indiquer dans « Le chantier » (Code de la '
@@ -2547,10 +2563,11 @@ export function echeanceAcompteChantierNeuf(confirmeLe = null) {
 
 /** Pour une association, une copropriété, une société civile : la règle du
  *  8e jour n'est peut-être pas due (L. 221-10 vise le consommateur), Opus la
- *  compte par prudence (critique droit I5). */
+ *  compte par prudence (critique droit I5). 2c-2 (§6.2) : les mots de la
+ *  phrase que la page imprime, plus « le 8e jour après la signature ». */
 export const ECHEANCE_ACOMPTE_PRUDENCE = 'Pour une association, une copropriété ou une société civile sans activité '
   + 'professionnelle, la loi ne pose peut-être pas cette règle ; Opus la compte, par prudence : ne recevez aucun '
-  + 'paiement avant le 8e jour après la signature.';
+  + 'paiement avant l’expiration d’un délai de sept jours à compter de la conclusion du contrat.';
 
 /** L'aide de la nature pour un client qui commande pour son entreprise, dans
  *  son activité principale : sans la partie « rétractation » ni la
@@ -4496,46 +4513,52 @@ export const RANG_DE_L_ENTREPRISE = 100;
 
 /**
  * OÙ CHAQUE POINT DE LA LISTE SE VOIT SUR LA PAGE DE L'APERÇU (2c-1, §4.2
- * bis, C-G1) — écrit UNE fois, pour chaque clé de `MOTIFS_DEVIS` et de
- * `MOTIFS` (`emetteur.js`, recopiées ici : ce fichier n'importe pas
- * `emetteur.js`, et `verifier-apercu` compare la table aux deux listes, dans
- * les deux sens). Trois places :
- *   - `page` : un marqueur « [à compléter : …] » à sa place dans la page ;
- *   - `pas_encore` : la page de 2c-1 n'a pas de place pour lui — la liste
- *     « Pour le remettre » le dit (les mentions de 2c-2, la décennale, les
- *     déchets, l'énergie ; « à quel titre », jamais imprimé, J9 ; les deux
- *     montants « ramenés », dont la page imprime l'effectif) ;
+ * bis, C-G1 ; 2c-2, cahier §4.1) — écrit UNE fois, pour chaque clé de
+ * `MOTIFS_DEVIS` et de `MOTIFS` (`emetteur.js`, recopiées ici : ce fichier
+ * n'importe pas `emetteur.js`, et `verifier-apercu` compare la table aux deux
+ * listes, dans les deux sens). Quatre places :
+ *   - `page` : un marqueur « [à compléter : …] » à sa place dans la page —
+ *     depuis 2c-2, aussi le paiement « à la signature » qui n'est pas
+ *     permis, l'attestation décennale, les déchets, le label RGE et un taux
+ *     réduit sur un bâtiment neuf (sur la ligne fautive) ;
+ *   - `hors_page` : un point qui se règle dans Opus et ne s'imprime JAMAIS —
+ *     la réponse « à quel titre » (J9), les deux montants « ramenés » (la
+ *     page imprime l'effectif), le SIRET à relire (une règle d'Opus) ;
+ *   - `pas_encore` : une mention que la page DEVRA porter et ne sait pas
+ *     encore écrire — la profession réglementée (R. 111-2 6°) ;
  *   - `pas_d_apercu` : il n'y a pas d'aperçu du tout (D13).
- * Une clé nouvelle de 2c-2 sans place fait rougir le contrôle.
+ * Le bâtiment neuf n'a pas de point (décision du propriétaire du 29/11,
+ * Q2 = C) : un avis de l'écran le dit. Une clé nouvelle sans place fait
+ * rougir le contrôle.
  */
 export const PLACES_DES_MOTIFS = Object.freeze({
   devis_client: 'page',
-  devis_pour_qui: 'pas_encore',
+  devis_pour_qui: 'hors_page',
   devis_lignes: 'page',
   devis_taux_franchise: 'pas_d_apercu',
   devis_taux_sans_tva: 'page',
-  devis_taux_reduit_neuf: 'pas_encore',
+  devis_taux_reduit_neuf: 'page',
   devis_lieu: 'page',
   devis_delai: 'page',
   devis_validite: 'page',
   devis_acompte_nature: 'page',
-  devis_acompte_ramene: 'pas_encore',
-  devis_reduction_ramenee: 'pas_encore',
-  devis_acompte_signature: 'pas_encore',
-  devis_decennale: 'pas_encore',
-  devis_attestation_date: 'pas_encore',
-  devis_attestation: 'pas_encore',
+  devis_acompte_ramene: 'hors_page',
+  devis_reduction_ramenee: 'hors_page',
+  devis_acompte_signature: 'page',
+  devis_decennale: 'page',
+  devis_attestation_date: 'page',
+  devis_attestation: 'page',
   devis_cout: 'page',
-  devis_dechets: 'pas_encore',
-  devis_dechets_rubriques: 'pas_encore',
-  devis_energie: 'pas_encore',
-  devis_energie_mentions: 'pas_encore',
-  devis_energie_mentions_prudence: 'pas_encore',
+  devis_dechets: 'page',
+  devis_dechets_rubriques: 'page',
+  devis_energie: 'page',
+  devis_energie_mentions: 'page',
+  devis_energie_mentions_prudence: 'page',
   entreprise: 'page',
   identite: 'page',
   adresse_etablissement: 'page',
   conso_adresse_etablissement: 'page',
-  entreprise_ancienne: 'pas_encore',
+  entreprise_ancienne: 'hors_page',
   nom_ei: 'page',
   adresse_siege: 'page',
   conso_adresse_siege: 'page',
@@ -4555,20 +4578,25 @@ export const PLACES_DES_MOTIFS = Object.freeze({
 });
 
 /**
- * CE QUE L'ÉCRAN DE L'APERÇU COMPTE (A.2) : sur la liste LUE (`[{ cle }]`),
- * combien de points se voient dans la page, et combien n'y ont pas encore
- * de place. Une clé inconnue (une version en avance sur l'application) est
- * comptée « pas encore » : la liste la dit, la page ne la montre pas.
+ * CE QUE L'ÉCRAN DE L'APERÇU COMPTE (A.2 ; 2c-2, §4.1) : sur la liste LUE
+ * (`[{ cle }]`), combien de points se voient dans la page, combien se
+ * règlent dans Opus sans s'imprimer, et combien n'ont pas encore de place.
+ * Une clé inconnue (une version de la base en avance sur l'application) est
+ * comptée « pas encore » : la liste la dit, la page ne la montre pas — et
+ * `pas_d_apercu` aussi (sans aperçu, la page ne montre rien).
  */
 export function compterLesPlaces(motifs) {
   let page = 0;
+  let horsPage = 0;
   let pasEncore = 0;
   for (const m of Array.isArray(motifs) ? motifs : []) {
     const cle = m && typeof m === 'object' ? m.cle : null;
-    if (aLaCle(PLACES_DES_MOTIFS, cle) && PLACES_DES_MOTIFS[cle] === 'page') page += 1;
+    const place = aLaCle(PLACES_DES_MOTIFS, cle) ? PLACES_DES_MOTIFS[cle] : null;
+    if (place === 'page') page += 1;
+    else if (place === 'hors_page') horsPage += 1;
     else pasEncore += 1;
   }
-  return { page, pasEncore };
+  return { page, horsPage, pasEncore };
 }
 
 const aLaCle = (o, cle) => cle != null && Object.prototype.hasOwnProperty.call(o, cle);
@@ -4817,6 +4845,116 @@ export function pourquoiPasALaSignature({ reponse = null, chantierNeufConso = nu
   const premiere = chiffrees.find((l) => l.urgence !== true);
   const nom = premiere ? texteNet(premiere.designation) : null;
   return nom ? `La ligne « ${nom} » n’est pas marquée « réparation urgente ».` : P.ligne_sans_nom;
+}
+
+/**
+ * QUELS BLOCS DE DROIT CE DEVIS PORTE (2c-2, cahier §3.0, D4) — LA règle,
+ * écrite UNE fois, pure, à côté de `signaturePermise` : la composition de la
+ * page la lit, l'écran pourra la lire (les avis « faites deux devis » et
+ * « réparation urgente hors du domicile »). Une seconde écriture, VOULUE, la
+ * JUGE hors de `src/` : la grille « qui » (`scripts/donnees/grille-2c-2.json`)
+ * — chaque ligne de la grille qui porte un `droit` nomme une clé rendue ici,
+ * et cette clé doit être vraie EXACTEMENT pour les réponses où la grille ne
+ * dit pas « aucun » (sur des faits du devis qui ne retirent rien).
+ *
+ * Entrée, aux noms de l'APPLICATION (comme `toutUrgent`, `signaturePermise`
+ * et le miroir `motifsDeRemise`) — la composition, qui lit un instantané aux
+ * noms de la base, renomme avant d'appeler, comme elle le fait déjà pour
+ * `totauxDuDevisLu` :
+ *   - `valable` : la réponse « à quel titre » VALABLE (`pourQuiValable`),
+ *     jamais `devis.pourQui` nu ; vide (`null`) compte comme un client
+ *     protégé, par prudence (décision du 09/11) ;
+ *   - `chantierNeuf` : la réponse à « Pour les droits de votre client »
+ *     (`chantierNeufConso`) — `=== true` seulement, comme `is true` côté
+ *     base : le vide compte « Non » ;
+ *   - `chantierNeufTva` : la réponse à « Pour la TVA » (`chantierNeufTva`) ;
+ *   - `regime` : `'reel'`, `'franchise'` ou `null` (`emetteur.regime_tva`) ;
+ *   - `lignes` : les lignes du devis (`type`, `urgence`, `tauxTvaCentiemes`) ;
+ *   - `energieTravaux` : la liste des travaux d'énergie du devis
+ *     (`energieTravaux`, `['aucun']`, ou vide). Le cahier la nomme
+ *     `energie` ; elle prend ici le nom de la colonne, pour ne pas se
+ *     confondre avec le bloc `energie` qu'elle aide à décider.
+ *
+ * Sortie (gelée) — un booléen par bloc, et les quatre faits qui les font :
+ *   - `protege` : tout client sauf `professionnel` (le vide compris) ;
+ *   - `neuf` : « Oui » au bâtiment neuf (pour les droits du client) ;
+ *   - `toutUrgent` : `toutUrgent(lignes)`, la règle du rang 10 ;
+ *   - `urgentes` : au moins une ligne chiffrée marquée « réparation
+ *     urgente » — sur les MÊMES lignes que `toutUrgent` (postes et options) :
+ *     une option ne peut pas l'être (`devis_ligne_urgence_check`), donc
+ *     c'est « au moins un poste » ; écrite ainsi, « tout urgent » entraîne
+ *     toujours « une ligne urgente », même sur une ligne que la base aurait
+ *     refusée ;
+ *   - `avis` : l'information sur la rétractation (l'avis type) ET la
+ *     demande de commencer avant la fin du délai — un client protégé, pas de
+ *     bâtiment neuf, pas un devis tout urgent (L. 221-28 8°) ;
+ *   - `formulaire` : un client protégé, pas de bâtiment neuf — UN DEVIS TOUT
+ *     URGENT COMPRIS (L. 221-9 al. 4 le veut sans condition, L. 242-6 punit
+ *     son absence ; DR4) ;
+ *   - `phraseUrgence` : « Le droit de rétractation ne peut être exercé… » —
+ *     un client protégé, pas de bâtiment neuf, une ligne urgente ;
+ *   - `mixte` : la phrase du devis mixte (et, à l'écran, « faites deux
+ *     devis ») — la phrase de l'urgence sur un devis qui n'est PAS tout
+ *     urgent ;
+ *   - `septJours` : « Aucun paiement … avant l'expiration d'un délai de sept
+ *     jours » — comme `avis` (L. 221-10 4° lève le délai pour l'urgence) ;
+ *   - `pieces` : « Souhaitez-vous conserver les pièces … remplacées ? » —
+ *     un client protégé, sur TOUS ses devis (Q4 = A du 29/11), un devis tout
+ *     urgent et un devis « Oui » au neuf compris ;
+ *   - `energie` : le bloc du label RGE et des sous-traitants — la règle du
+ *     rang 14 (`energieConcerne`, déjà écrite), et des travaux cochés OU pas
+ *     dits (alors la page ne porte que le marqueur) ; jamais sous « Aucun
+ *     de ces travaux » ;
+ *   - `certification10`, `certification55`, `certification` : au régime
+ *     réel, une ligne `poste` ou `option` à 10 % (à 5,5 %), offerte comprise
+ *     — et JAMAIS sur un devis « Oui » à la question TVA du chantier (le
+ *     modèle ferait certifier « ni … production d'un immeuble neuf » ; à sa
+ *     place, le marqueur `devis_taux_reduit_neuf` sur chaque ligne, D11,
+ *     BA2). Les deux premiers disent QUEL modèle de l'administration
+ *     s'imprime (les prédicats `reelTaux10` et `reelTaux55` de
+ *     `MENTIONS_OBLIGATOIRES`) : écrits ici, la composition n'a pas à
+ *     recompter les lignes ;
+ *   - `signatures` : toujours (une règle d'Opus, pour tout client).
+ *
+ * LE BÂTIMENT NEUF (décision du propriétaire du 29/11, Q2 = C : « Le
+ * remettre quand même ») : un « Oui » retire l'avis, le formulaire, la
+ * demande de commencer, les sept jours et la phrase de l'urgence — le
+ * chapitre des contrats hors établissement ne s'applique pas à ces chantiers
+ * (L. 221-2 12°) — et GARDE les pièces remplacées ; AUCUN bloc ne prend la
+ * place (pas de `placeNeuf`) : c'est un avis de l'écran, non bloquant, qui
+ * rappelle le code de la construction. Le rang 10 de la base n'en change
+ * pas (R1 du 13/11) : aucun `rang10Sort`.
+ */
+export function droitsDuClient({
+  valable = null, chantierNeuf = null, chantierNeufTva = null, regime = null, lignes = [], energieTravaux = null,
+} = {}) {
+  const chiffrees = (Array.isArray(lignes) ? lignes : []).filter((l) => l && TYPES_CHIFFRES.includes(typeDe(l)));
+  const protege = valable !== 'professionnel';
+  const neuf = chantierNeuf === true;
+  const tout = toutUrgent(chiffrees);
+  const urgentes = chiffrees.some((l) => l.urgence === true);
+  const phraseUrgence = protege && !neuf && urgentes;
+  const auTaux = (t) => regime === 'reel' && chantierNeufTva !== true
+    && chiffrees.some((l) => present(l.tauxTvaCentiemes) && Number(l.tauxTvaCentiemes) === t);
+  const certification10 = auTaux(1000);
+  const certification55 = auTaux(550);
+  return Object.freeze({
+    protege,
+    neuf,
+    toutUrgent: tout,
+    urgentes,
+    avis: protege && !neuf && !tout,
+    formulaire: protege && !neuf,
+    phraseUrgence,
+    mixte: phraseUrgence && !tout,
+    septJours: protege && !neuf && !tout,
+    pieces: protege,
+    energie: energieConcerne(valable) && !estAucun(energieTravaux),
+    certification10,
+    certification55,
+    certification: certification10 || certification55,
+    signatures: true,
+  });
 }
 
 /* Un chemin d'attestation ÉCRIT : la règle de `tient_l_assurance()`, qui
@@ -5330,6 +5468,45 @@ export const AVIS_DU_DEVIS = Object.freeze({
     + 'après cette date sans que vous l’ayez renouvelé, votre client peut perdre des aides : renouvelez-le à temps.',
   avis_franchise_plafond: `Ce devis atteint à lui seul {montant}. ${SUITE_AVIS_FRANCHISE}`,
   avis_franchise_plafond_options: `Avec ses options, ce devis atteint {montant}. ${SUITE_AVIS_FRANCHISE}`,
+  /* 2c-2 (cahier §6.4, D26, DR17) — le photovoltaïque à 5,5 % : la
+     certification du 5,5 % porte sur la rénovation énergétique, et la page
+     en exclut les panneaux (« autres que l’installation de panneaux
+     photovoltaïques ») ; « aujourd’hui » : le CIBS changera la règle. */
+  avis_taux_reduit_photovoltaique: 'Une ligne est au taux de 5,5\u00a0% et ce devis comporte la pose de panneaux '
+    + 'photovoltaïques. Aujourd’hui, la certification que le devis fait signer pour le 5,5\u00a0% porte sur des travaux '
+    + 'de rénovation énergétique : le devis en exclut les panneaux. Vérifiez le taux de chaque ligne.',
+  /* 2c-2 (cahier §6.4, D6, DR5) — le devis MIXTE : la page dit que les
+     lignes urgentes sont sans rétractation, mais la rétractation peut
+     porter sur tout le contrat. Rien ne bloque : l'avis dit de faire deux
+     devis. */
+  avis_devis_mixte: 'Ce devis mêle une réparation urgente et d’autres travaux : la rétractation de votre client peut '
+    + 'alors porter sur tout le devis. Faites plutôt deux devis : un pour la réparation urgente, un pour le reste.',
+  /* 2c-2 (cahier §3.2, §6.4, D32, DR3) — la réparation urgente hors du
+     domicile d'un consommateur : la phrase imprimée dit la RÈGLE (L. 221-28
+     8°), sans faire constater les faits au client ; c'est l'artisan qui
+     vérifie. 206 caractères. */
+  avis_urgence_hors_domicile: 'Une ligne est marquée « réparation urgente » : la loi ne retire le droit de rétractation '
+    + 'que pour des travaux au domicile d’un particulier qu’il vous a lui-même demandés. Vérifiez que c’est bien le cas '
+    + 'ici.',
+  /* 2c-2 — le BÂTIMENT NEUF (réponse Q2 du propriétaire, le 29/11 : « Le
+     remettre quand même ») : la page ne porte ni la rétractation du code
+     de la consommation, ni son formulaire, ni la demande de commencer, ni
+     les sept jours (L. 221-2 12°), et RIEN de ce que le code de la
+     construction peut demander — l'avis le dit, sans rien bloquer. Relu
+     contre CCH L. 271-1 (dix jours, « à compter du lendemain de la
+     première présentation de la lettre lui notifiant l’acte » ; l'acte
+     « indique … les informations relatives aux conditions et aux
+     modalités d’exercice du droit de rétractation ») et L. 271-2 (« aucun
+     versement » avant la fin du délai ; puni : « exiger ou recevoir un
+     versement ou un engagement de versement ») ; les mots de
+     `SUITE_CHANTIER_NEUF` (2b-3, R1). « Peut » : Opus ne sait ni s'il
+     s'agit d'un logement, ni si le client est un « acquéreur non
+     professionnel ». */
+  avis_chantier_neuf: 'Bâtiment neuf ou transformation importante : pour la construction d’un logement, le code de la '
+    + 'construction peut laisser à votre client dix jours pour se rétracter, à compter du lendemain de la première '
+    + 'présentation du contrat par lettre recommandée, interdire tout paiement et tout engagement de payer pendant ce '
+    + 'délai, et demander que le contrat lui indique comment exercer ce droit. Opus ne l’écrit pas encore sur ce '
+    + 'devis : ne recevez rien, pas même un chèque à encaisser plus tard, avant la fin de ce délai.',
 });
 
 /**
@@ -5418,7 +5595,58 @@ export const AVIS_DU_DEVIS = Object.freeze({
  *     la fin la plus TARDIVE qui couvre chacun — tombe avant l'horizon de
  *     l'attestation (`finDuLabel`). Il lit la réponse « à quel titre » DE
  *     L'ÉCRAN (`pourQuiValable`), et se tait pour une réponse « entreprise ».
+ *
+ * QUATRE AVIS DE PLUS À 2c-2 (cahier §6.4 ; l'avis du bâtiment neuf promis
+ * au propriétaire avec sa réponse Q2 = C, le 29/11), qui SUIVENT L'ÉCRAN
+ * (le devis et les lignes de l'écran, la réponse « à quel titre » de
+ * l'écran, `pourQuiValable`) — jamais la liste sûre : ils ne bloquent rien.
+ * Ils lisent la GRILLE de la page (`droitsDuClient`), pour ne jamais parler
+ * d'un bloc que la page n'imprime pas :
+ *   - `avis_taux_reduit_photovoltaique` : la page imprime la certification
+ *     du 5,5 % (`certification55` : le régime réel, une ligne à 5,5 %,
+ *     pas « Oui » à la question TVA du chantier) et le devis coche le
+ *     photovoltaïque (D26) ;
+ *   - `avis_devis_mixte` : la page imprime la phrase de l'urgence et des
+ *     lignes qui ne le sont pas (`mixte`, D6) ;
+ *   - `avis_urgence_hors_domicile` : la page imprime la phrase de
+ *     l'urgence (`phraseUrgence`), et le client n'est pas, selon l'écran, un
+ *     particulier à titre privé (une réponse vide compte : Opus ne le sait
+ *     pas), ou le lieu des travaux n'est pas son adresse
+ *     (`lieuAutreQueLAdresse`, D32) ;
+ *   - `avis_chantier_neuf` : « Oui » au bâtiment neuf, quelle que soit la
+ *     réponse « à quel titre » (Q2 = C).
  */
+/*
+ * LE LIEU DES TRAVAUX N'EST PAS L'ADRESSE DU CLIENT (2c-2, cahier §3.2,
+ * D32) — vrai quand le code postal OU la commune diffèrent, une fois
+ * normalisés : le code postal sans ses espaces (`ESPACES_CODE_POSTAL`, la
+ * règle de la base) ; la commune sans son « (13) », ses majuscules, ses
+ * accents ni sa ponctuation (`aPlat`, la règle des phrases du lot P, écrite
+ * sans `toLowerCase` ni `normalize`). Un côté qui ne dit rien ne prouve
+ * rien : on ne compare que ce qui est écrit des DEUX côtés. `client` : la
+ * fiche telle que l'écran la tient (`ville`, `codePostal`).
+ */
+const DEPARTEMENT_FINAL = /\s*\((\d{2,3}|2[AB])\)\s*$/i;
+const communeComparable = (v) => {
+  const brut = texteNet(v);
+  if (brut === null) return null;
+  const a = aPlat(brut.replace(DEPARTEMENT_FINAL, ''));
+  return a ? a : null;
+};
+const codePostalComparable = (v) => {
+  const s = String(v == null ? '' : v).replace(ESPACES_CP, '');
+  return s === '' ? null : s;
+};
+export function lieuAutreQueLAdresse(devis = null, client = null) {
+  if (!devis || !client || typeof client !== 'object') return false;
+  const cpLieu = codePostalComparable(devis.lieuCodePostal);
+  const cpClient = codePostalComparable(client.codePostal);
+  if (cpLieu !== null && cpClient !== null && cpLieu !== cpClient) return true;
+  const villeLieu = communeComparable(devis.lieuVille);
+  const villeClient = communeComparable(client.ville);
+  return villeLieu !== null && villeClient !== null && villeLieu !== villeClient;
+}
+
 export function avisDuDevis({
   devis = null, lignes = [], totaux = null, etat = null, pasCompte = null, client = undefined, reponseVue = null,
   regime = undefined, assurances = undefined, tarifs = undefined, jour = jourDuTelephone(), labels = undefined,
@@ -5485,6 +5713,25 @@ export function avisDuDevis({
   /* 2b-4 — le franchisé au-delà du plafond. */
   const franchise = avisDeLaFranchise({ lignes, totaux, regime, sure });
   if (franchise) avis.push(franchise);
+
+  /* 2c-2 — les quatre avis qui suivent l'écran (l'en-tête le dit). */
+  const valable = pourQuiValable(devis);
+  const droits = droitsDuClient({
+    valable,
+    chantierNeuf: devis.chantierNeufConso,
+    chantierNeufTva: devis.chantierNeufTva,
+    regime: typeof regime === 'string' ? regime : null,
+    lignes,
+    energieTravaux: devis.energieTravaux,
+  });
+  if (droits.certification55 && travauxCoches(devis).includes('photovoltaique')) {
+    avis.push({ cle: 'avis_taux_reduit_photovoltaique', phrase: AVIS_DU_DEVIS.avis_taux_reduit_photovoltaique });
+  }
+  if (droits.mixte) avis.push({ cle: 'avis_devis_mixte', phrase: AVIS_DU_DEVIS.avis_devis_mixte });
+  if (droits.phraseUrgence && (valable !== 'consommateur' || lieuAutreQueLAdresse(devis, fiche))) {
+    avis.push({ cle: 'avis_urgence_hors_domicile', phrase: AVIS_DU_DEVIS.avis_urgence_hors_domicile });
+  }
+  if (devis.chantierNeufConso === true) avis.push({ cle: 'avis_chantier_neuf', phrase: AVIS_DU_DEVIS.avis_chantier_neuf });
   return avis;
 }
 
@@ -6468,6 +6715,13 @@ export function secondeActionDuPoint(point) {
  * 10 % pour une extension. Et « Opus imprimera cette phrase » engageait le
  * texte de 2c : c'est « la certification prévue par la loi ». Le texte est à
  * soumettre au juriste (cahier §8) ; le CIBS (2027) n'a pas été lu.
+ * RÉÉCRITE LE 30/11/2026 (2c-2, cahier §6.2, DR12) : la page imprime
+ * désormais la certification (les modèles du BOFiP, BOI-LETTRE-000280 § 10
+ * et 20, au-dessus des signatures) ; l'aide le dit AU PRÉSENT, l'appelle
+ * « proposée par l’administration » (des illustrations, pas « le texte
+ * officiel »), et dit de garder le devis renvoyé signé : sans lui, le taux
+ * normal s'applique (BOI-TVA-LIQ-30-20-90-40 § 110 et 130). Opus
+ * archivera le devis REMIS (2c-3b), pas le devis signé.
  * Les espaces entre un nombre et « % » sont INSÉCABLES, comme toutes les
  * aides de ce fichier qui écrivent un pourcentage : « 10 » ne doit pas
  * finir une ligne et « % » commencer la suivante.
@@ -6475,7 +6729,8 @@ export function secondeActionDuPoint(point) {
 export const AIDE_TAUX_REDUIT = 'À 10\u00a0% ou 5,5\u00a0%, le client devra certifier sur le devis que les conditions du '
   + 'taux réduit sont remplies : un logement achevé depuis plus de deux ans, des travaux qui ne créent pas un immeuble '
   + 'neuf et n’agrandissent pas la surface de plus de 10\u00a0% ; à 5,5\u00a0%, des travaux de rénovation énergétique. '
-  + 'Opus imprimera la certification prévue par la loi, avec la place de signer.';
+  + 'Le devis imprime, au-dessus des signatures, la certification proposée par l’administration, avec la place où '
+  + 'votre client signe. Gardez le devis qu’il vous renvoie signé : sans lui, le taux normal s’applique.';
 
 /* ================================================================== */
 /*  « À QUEL TITRE ? » ET « LE CHANTIER » (lot 2b-2, cahier §3.4-§3.5)  */
@@ -7477,6 +7732,12 @@ export const LES_DECHETS = Object.freeze({
       + 'ligne : écrivez quand même son estimation ici. S’il ne l’est pas et que vous le faites payer, ajoutez une ligne au '
       + 'devis.',
     zero: 'Le coût estimé des déchets doit être un montant positif.',
+    /* 2c-2 (cahier §6.2, réponse Q5 du propriétaire : « Compris dans les
+       prix ») : la page imprime « (compris dans les prix du devis) » après
+       l'estimation (`OPUS.dechetsCout`). Ce rappel, sous le champ, dit ce
+       que cela suppose. */
+    compris: 'Le devis dira que ce coût est compris dans les prix de vos lignes : s’il ne l’est pas, ajoutez une '
+      + 'ligne pour l’évacuation des déchets.',
   }),
   amende: AMENDE_DES_DECHETS,
   /* La rangée « Déchets » de la saisie (annexe A.3) : son titre, que le
@@ -8296,10 +8557,13 @@ export const LE_LABEL = Object.freeze({
        promesse sur les aides (DROIT-13). La seconde phrase (relecture
        DROIT6-8) dit ce qu'Opus ne fait PAS : L. 224-114 I demande aussi de
        dire au client ce que l'absence de label change pour ses aides, et
-       rien, après la case, ne le disait à l'artisan. */
+       rien, après la case, ne le disait à l'artisan. 2c-2 (cahier §6.2,
+       DR19) : la page l'imprime désormais (`OPUS.energieAides`, une fois
+       dès qu'un « ne détient pas » est imprimé) — l'aide le dit, sans dire
+       « ce que la loi prévoit » : la loi ne fixe pas les aides. */
     declaration: 'Je ne détiens pas de label RGE pour ces travaux',
-    aideDeclaration: 'Cochez seulement si c’est vrai : le devis le dira à votre client. Ce que cela change pour ses aides, '
-      + 'Opus ne l’écrit pas encore.',
+    aideDeclaration: 'Cochez seulement si c’est vrai : le devis le dira à votre client, avec une phrase sur ce que '
+      + 'l’absence de label peut changer pour ses aides.',
     echec: 'Vos signes de qualité n’ont pas pu être lus.',
     reessayer: 'Réessayer',
     vide: 'Vous n’avez déclaré aucun signe de qualité.',
@@ -8465,3 +8729,142 @@ export const GABARITS_DE_L_ENERGIE = Object.freeze([
   `${RESUMES_DE_L_ENERGIE.aCompleter}${NOMS_DES_RUBRIQUES_DE_L_ENERGIE.label}, ${NOMS_DES_RUBRIQUES_DE_L_ENERGIE.sousTraitance}`,
   RESUMES_DE_L_ENERGIE.nonLus,
 ].flatMap((t) => ['', SUFFIXE_EN_ROUTE, SUFFIXE_EN_ECHEC].map((suffixe) => `${t}${suffixe}`)));
+
+/* ================================================================== */
+/* 2c-2 — CE QU'UN DEVIS CHOISIT DANS « MON ENTREPRISE »               */
+/* ================================================================== */
+
+/* Les identifiants qu'un devis choisit, DISTINCTS, dans l'ordre où il les
+   porte ; un élément vide est écarté. Comparés à l'égalité stricte, comme
+   `rubriquesDesDechets` et `rubriquesDeLEnergie` les comparent : la page et
+   la liste « Pour le remettre » ne peuvent pas désigner des lignes
+   différentes. */
+const idsChoisis = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => x != null))] : []);
+
+/* Les lignes de la liste que ces identifiants désignent, dans l'ordre du
+   DEVIS : une ligne qui existe (un identifiant), de l'entreprise du devis
+   (`deLEntreprise`, la règle de `etatsDesTravaux` — une ligne qui ne dit pas
+   son entreprise n'est pas écartée), une fois chacune. Un identifiant qui ne
+   désigne rien (« orphelin », la ligne d'un autre) ne rend rien. Les lignes
+   rendues sont celles de la liste, telles quelles. */
+function choisirDansLaListe(ids, liste, pro) {
+  return ids
+    .map((id) => liste.find((x) => x && typeof x === 'object' && x.id != null && x.id === id && deLEntreprise(x, pro)))
+    .filter(Boolean);
+}
+
+/* Comparaison PAR POINTS DE CODE (jamais `localeCompare`) : celle de
+   l'instantané pour ranger les assurances (`instantane-devis.js`). */
+const parPointsDeCode = (a, b) => {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+};
+
+/**
+ * LES LIEUX DE DÉPÔT QUE CE DEVIS CHOISIT (2c-2, cahier §3.16, BA7) — ceux
+ * de `dechetsLieux` qui existent dans `lieux` (les lignes
+ * d'`emetteur_lieux_depot`, aux noms de la base), chez l'entreprise du devis,
+ * dans l'ORDRE DU DEVIS, sans doublon. La capture de l'instantané ne garde
+ * qu'eux (2c-3a ne figera sur un devis que ce qu'il nomme), et c'est la même
+ * règle que celle du rang 13 (`rubriquesDesDechets`) : la page ne peut pas
+ * imprimer un lieu que la liste ne compte pas, ni l'inverse.
+ *   - `[]` sous « Non » à « bâtiment ou jardinage » (rien ne s'imprime) et
+ *     quand le devis n'en choisit aucun — que la liste soit lue ou non : il
+ *     n'y a rien à y chercher ;
+ *   - `null` — INCONNU — quand le devis en choisit mais que la liste n'est
+ *     pas lue (`lieux` n'est pas un tableau : une table que la base ne
+ *     connaît pas encore). Jamais un lieu deviné : `listesNecessaires` dit
+ *     si l'aperçu doit alors s'arrêter.
+ * `devis` : aux noms de l'application (`dechetsConcerne`, `dechetsLieux`,
+ * `proId`).
+ */
+export function lieuxDuDevis(devis, lieux) {
+  const d = devis || {};
+  if (d.dechetsConcerne === false) return [];
+  const ids = idsChoisis(d.dechetsLieux);
+  if (!ids.length) return [];
+  if (!Array.isArray(lieux)) return null;
+  return choisirDansLaListe(ids, lieux, d.proId ?? null);
+}
+
+/**
+ * LES SOUS-TRAITANTS QUE CE DEVIS CHOISIT (2c-2, cahier §3.16, BA7) — ceux
+ * d'`energieSousTraitants` qui existent dans `sousTraitants` (les lignes
+ * d'`emetteur_sous_traitants`, aux noms de la base), chez l'entreprise du
+ * devis, dans l'ORDRE DU DEVIS, sans doublon — la règle du rang 14
+ * (`rubriquesDeLEnergie`).
+ *   - `[]` hors « Oui » à la sous-traitance : des identifiants restés sous
+ *     « Non » (le cas 222 de `cas-remise.json`) ne désignent personne qui
+ *     fera ces travaux ; et `[]` quand « Oui » n'en choisit aucun ;
+ *   - `null` — INCONNU — quand « Oui » en choisit mais que la liste n'est
+ *     pas lue.
+ * `devis` : aux noms de l'application (`energieSousTraitance`,
+ * `energieSousTraitants`, `proId`).
+ */
+export function sousTraitantsDuDevis(devis, sousTraitants) {
+  const d = devis || {};
+  if (d.energieSousTraitance !== true) return [];
+  const ids = idsChoisis(d.energieSousTraitants);
+  if (!ids.length) return [];
+  if (!Array.isArray(sousTraitants)) return null;
+  return choisirDansLaListe(ids, sousTraitants, d.proId ?? null);
+}
+
+/**
+ * LES SIGNES DE QUALITÉ QUI SERVENT À CE DEVIS (2c-2, cahier §3.16, BA7,
+ * CT18) — ceux de `labels` (les lignes d'`emetteur_labels`, aux noms de la
+ * base) dont une catégorie est un travail COCHÉ (`travauxCoches`), chez
+ * l'entreprise du devis, qu'ils soient valables, sans certificat ou expirés
+ * (`etatsDesTravaux` a besoin des trois pour dire « couvert », « sans
+ * certificat » ou « expiré »).
+ * Rangés par `created_at` puis `id`, comparés par points de code — l'ordre
+ * de l'écran et de l'export (la lecture de « Mon entreprise »), le même que
+ * celui des assurances dans l'instantané — parce que `etatsDesTravaux`
+ * choisit le PREMIER signe à date de fin égale : un autre ordre nommerait sur
+ * la page un autre signe que l'écran. À égalité complète, l'ordre reçu : le
+ * tri ne dépend pas de la stabilité de `sort` du moteur (Hermes, `node`).
+ * `created_at` sert au tri ; c'est à l'instantané de ne pas le garder.
+ *   - `[]` quand aucun travail n'est coché (« Aucun de ces travaux », ou rien
+ *     de dit), que la liste soit lue ou non ;
+ *   - `null` — INCONNU — quand des travaux sont cochés mais que la liste
+ *     n'est pas lue.
+ * `devis` : aux noms de l'application (`energieTravaux`, `proId`).
+ */
+export function signesDuDevis(devis, labels) {
+  const d = devis || {};
+  const coches = travauxCoches(d);
+  if (!coches.length) return [];
+  if (!Array.isArray(labels)) return null;
+  const pro = d.proId ?? null;
+  return labels
+    .filter((l) => l && typeof l === 'object' && deLEntreprise(l, pro)
+      && Array.isArray(l.categories) && l.categories.some((c) => coches.includes(c)))
+    .map((l, i) => ({ l, i }))
+    .sort((a, b) => parPointsDeCode(String(a.l.created_at ?? ''), String(b.l.created_at ?? ''))
+      || parPointsDeCode(String(a.l.id ?? ''), String(b.l.id ?? ''))
+      || (a.i - b.i))
+    .map((x) => x.l);
+}
+
+/**
+ * LES LISTES DE « MON ENTREPRISE » QUE CE DEVIS DOIT AVOIR LUES (2c-2,
+ * cahier §3.16, D17) — `{ lieux, labels, sousTraitants }`, un booléen
+ * chacune :
+ *   - `lieux` : la réponse « bâtiment ou jardinage » n'est pas « Non » (vide
+ *     vaut « Oui », la règle du rang 13) ;
+ *   - `labels` et `sousTraitants` : des travaux d'énergie COCHÉS, pour un
+ *     client pour qui la loi les demande (`energieConcerne`, la règle du
+ *     rang 14) — `valable`, la réponse « à quel titre » VALABLE, par défaut
+ *     celle du devis (`pourQuiValable`).
+ * Une liste nécessaire que la lecture n'a pas pu rendre (`lieuxDuDevis`,
+ * `signesDuDevis` ou `sousTraitantsDuDevis` rendent `null`) arrête l'aperçu
+ * par une raison NOMMÉE : jamais un bloc deviné. Les trois règles ne rendent
+ * `null` que quand le devis a quelque chose à y chercher : une liste
+ * nécessaire mais sans rien à y chercher n'arrête rien.
+ * `devis` : aux noms de l'application.
+ */
+export function listesNecessaires(devis, valable = pourQuiValable(devis)) {
+  const d = devis || {};
+  const energie = energieConcerne(valable) && travauxCoches(d).length > 0;
+  return Object.freeze({ lieux: d.dechetsConcerne !== false, labels: energie, sousTraitants: energie });
+}

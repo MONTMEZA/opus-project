@@ -68,6 +68,9 @@ import { DECENNALE, RC_PRO } from '../data/pieces-justificatives.js';
    le devis (`devis.js`, que ce fichier n'importe pas) — un fichier de
    données qui n'importe RIEN. */
 import { TRAVAUX_ENERGIE } from '../data/travaux-energie.js';
+/* 2c-2 (D16) : la mention de franchise, écrite UNE fois dans le fichier des
+   textes imprimés, qui n'importe RIEN. */
+import { MENTION_FRANCHISE } from '../data/mentions-devis.js';
 
 /* ================================================================== */
 /*  CE QUE LE CLIENT A LE DROIT D'ENVOYER                              */
@@ -380,13 +383,15 @@ export function libelleDuTypeDeLieu(lieu) {
 }
 
 /**
- * Les deux libellés que l'aperçu imprime dès le 0a. Ils DÉMÉNAGERONT dans
- * `mentions-devis.js` au lot 2, avec les libellés recopiés depuis
- * Légifrance. « Déplacement offert » est le choix du propriétaire
- * (18/10/2026), à la place de « Frais de déplacement : non facturés ».
+ * Les deux libellés que l'aperçu imprime dès le 0a. Depuis 2c-2 (D16), la
+ * mention de franchise vient de `mentions-devis.js` (le fichier des textes
+ * IMPRIMÉS, qui n'importe rien) au lieu d'être réécrite ici : une seule
+ * écriture, que `verifier-emetteur` exige. « Déplacement offert » est le
+ * choix du propriétaire (18/10/2026), à la place de « Frais de
+ * déplacement : non facturés ».
  */
 export const LIBELLES_IMPRIMES = Object.freeze({
-  franchise: 'TVA non applicable, article 293 B du CGI',
+  franchise: MENTION_FRANCHISE,
   fraisNonFactures: 'Déplacement offert',
 });
 
@@ -2210,8 +2215,11 @@ export const TEXTES_SOUS_TRAITANTS = Object.freeze({
   detient: 'Détient-il un label RGE ?',
   non: 'Non',
   oui: 'Oui',
-  /* Sous « Non » (relecture DROIT6-8) : ce qu'Opus ne fait pas encore. */
-  nonAide: 'Le devis le dira à votre client. Ce que cela change pour ses aides, Opus ne l’écrit pas encore.',
+  /* Sous « Non » (relecture DROIT6-8). 2c-2 (cahier §6.2, DR19) : la page
+     imprime désormais, dès qu'un « ne détient pas » est imprimé, la phrase
+     sur les aides (`OPUS.energieAides`) — l'aide le dit, au lieu de dire
+     qu'Opus ne l'écrit pas encore. */
+  nonAide: 'Le devis le dira à votre client, avec une phrase sur ce que l’absence de label peut changer pour ses aides.',
   retraitDuLabel: 'En enregistrant, son label et son justificatif seront retirés de cette fiche.',
   travaux: 'Travaux couverts',
   fin: 'Valable jusqu’au',

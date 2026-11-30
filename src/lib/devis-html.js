@@ -1,6 +1,7 @@
 /**
  * LE GABARIT DE L'APERÇU — le document composé devenu une page HTML A4
- * (étape 2c-1, cahier §4.1, §4.3, §4.4, §4.6).
+ * (étape 2c-1, cahier §4.1, §4.3, §4.4, §4.6 ; étape 2c-2, cahier §3.0 : les
+ * blocs de droit, les signatures, le formulaire au début d'une page).
  *
  * CE QUE CE FICHIER FAIT, ET RIEN D'AUTRE
  * ---------------------------------------
@@ -36,12 +37,22 @@
  * LE NUMÉRO EN ATTENTE (§4.6) : « N° DEV-2026-···· », les quatre points à la
  * largeur de quatre chiffres tabulaires — le rang 2c-3 tiendra la même place.
  *
+ * LES BLOCS DE DROIT (2c-2, §3.0). Le gabarit les range dans l'ORDRE FIXE des
+ * blocs 11 à 19 (`INVARIANTS_DE_PAGE.ordreDesBlocs`), chaque ENVELOPPE dans
+ * un `garde-ensemble` (le découpage en pages ne la coupe pas), chaque élément
+ * par son GENRE (une liste fermée), jamais par son texte. Les SIGNATURES vont
+ * dans l'enveloppe du dernier élément qui les précède (D10 : jamais seules,
+ * jamais par `break-before: avoid`, partiel sous WebKit) ; le FORMULAIRE de
+ * rétractation, et lui seul, porte `.page-a-part` (`break-before: page`) :
+ * il commence une page, pour se détacher. Ce qu'aucun modèle de page ne
+ * pourra changer est écrit dans `INVARIANTS_DE_PAGE`.
+ *
  * CE FICHIER N'IMPORTE RIEN, et `node` le fait tourner.
  */
 
 /** Le numéro du gabarit : `verifier-apercu` fige l'empreinte de chaque page
  *  SOUS ce numéro (§4.1). Une page qui change sans lui est refusée. */
-export const VERSION_GABARIT = 1;
+export const VERSION_GABARIT = 2;
 
 /** Les couleurs du papier, celles de l'application (`theme.js`, comparées
  *  par le contrôle) : l'encre, le gris du texte secondaire, le filet,
@@ -69,6 +80,32 @@ export const LIMITE_POLICE = 1000000;
 
 /** Les classes posées en Oswald : des libellés FIXES seulement (T16). */
 export const CLASSES_EN_OSWALD = Object.freeze(['titre-devis', 'titre-section']);
+
+/**
+ * LES INVARIANTS DE PAGE (2c-2, §3.0 ; D1, D31, EC10) — ce que les TROIS
+ * modèles de page à venir devront tous tenir, écrit ici en NOMBRES et en
+ * noms : `verifier-apercu` (C.9) les compare à la feuille de style (dont les
+ * valeurs sont écrites À PART, ci-dessous : deux écritures voulues) et au PDF.
+ *   - le corps des blocs de droit et du formulaire, au moins 8,5 pt ;
+ *   - une zone pour écrire une date ou un nom, au moins 8 mm de haut ; une
+ *     zone de signature, au moins 20 mm ;
+ *   - la case, 12 pt ; les points d'un modèle, au moins 60 mm de large ;
+ *   - l'ordre des blocs 11 à 19 (la source de l'identité est le bloc 18) ;
+ *   - le formulaire, et lui seul, commence une page (`page-a-part`) ;
+ *   - les signatures, jamais seules dans une enveloppe.
+ */
+export const INVARIANTS_DE_PAGE = Object.freeze({
+  corpsDesBlocsPt: 8.5,
+  zoneMm: 8,
+  zoneSignatureMm: 20,
+  casePt: 12,
+  pointillesMm: 60,
+  ordreDesBlocs: Object.freeze(['dechets', 'energie', 'retractation', 'piecesRemplacees', 'certification', 'executionAnticipee',
+    'signatures', 'source', 'formulaire']),
+  classePageAPart: 'page-a-part',
+  blocPageAPart: 'formulaire',
+  signaturesSeules: false,
+});
 
 /** Échapper un texte pour le HTML : tout ce qui pourrait ouvrir une balise,
  *  un attribut ou une entité. */
@@ -157,7 +194,29 @@ const STYLE = [
   `.bloc { margin: 5mm 0 0 0; padding: 2mm 0 0 0; border-top: 0.5pt solid ${P.filet}; font-size: 8.5pt; overflow-wrap: anywhere; }`,
   '.bloc p { margin: 0 0 1.5pt 0; }',
   `.source { margin: 4mm 0 0 0; font-size: 7pt; color: ${P.gris}; }`,
-  `.a-venir { margin: 5mm 0 0 0; font-size: 8.5pt; color: ${P.orangeLire}; }`,
+  /* LES BLOCS DE DROIT (2c-2) : le corps à 8,5 pt (INVARIANTS_DE_PAGE), un
+     filet au-dessus de chaque bloc ; les intertitres officiels en Inter gras
+     (jamais en Oswald) ; une rangée pour ce qui se lit d'un trait (une case
+     et son texte, « OUI □ NON □ », « Je soussigné(e)… » et ses points). */
+  `.droit { margin: 5mm 0 0 0; padding: 2mm 0 0 0; border-top: 0.5pt solid ${P.filet}; font-size: 8.5pt; overflow-wrap: anywhere; }`,
+  '.droit p { margin: 0 0 1.5pt 0; }',
+  '.intertitre { font-weight: 700; margin: 1.5mm 0 0.5mm 0; }',
+  '.case { font-size: 12pt; line-height: 1; margin: 0 1.5mm; vertical-align: middle; }',
+  '.pointilles { letter-spacing: 1.8mm; white-space: nowrap; }',
+  /* Une ZONE : son libellé, puis la place pour écrire — de la hauteur en
+     mm, et un filet en bas. Jamais coupée de son libellé. */
+  '.zone-bloc { break-inside: avoid; page-break-inside: avoid; }',
+  `.zone { padding: 8mm 0 0 0; border-bottom: 0.5pt solid ${P.encre}; }`,
+  `.zone-signature { padding: 20mm 0 0 0; border-bottom: 0.5pt solid ${P.encre}; }`,
+  /* LES SIGNATURES (bloc 17) : deux colonnes au même régime (Inter gras pour
+     leurs titres), et le nombre des originaux dessous. */
+  `.signatures { margin: 5mm 0 0 0; padding: 2mm 0 0 0; border-top: 0.5pt solid ${P.filet}; font-size: 8.5pt; }`,
+  '.signatures-colonnes { display: table; width: 100%; table-layout: fixed; }',
+  '.signature-colonne { display: table-cell; vertical-align: top; width: 50%; padding: 0 6mm 0 0; overflow-wrap: anywhere; }',
+  '.signature-titre { font-weight: 700; margin: 0 0 1.5pt 0; }',
+  '.signatures-pied { margin: 3mm 0 0 0; }',
+  /* LE FORMULAIRE (bloc 19), au début d'une page — et lui seul. */
+  '.page-a-part { break-before: page; page-break-before: always; }',
 ].join('\n');
 
 /* Une police : une chaîne base64, rien d'autre (aucun guillemet, aucune
@@ -261,6 +320,61 @@ function grouper(morceaux) {
   return sortie;
 }
 
+/* LES ÉLÉMENTS D'UN BLOC DE DROIT (2c-2, §3.0), rangés par leur GENRE — la
+   liste fermée de `GENRES_DES_ELEMENTS` (`document-devis.js`, que ce fichier
+   n'importe pas : un genre inconnu LÈVE). */
+const EN_LIGNE = ['texte', 'case', 'pointilles'];
+const morceauEnLigne = (x) => {
+  const t = echapper(chaine(x.texte, 'un élément'));
+  if (x.genre === 'case') return `<span class="case">${t}</span>`;
+  if (x.genre === 'pointilles') return `<span class="pointilles">${t}</span>`;
+  return `<span>${t}</span>`;
+};
+function elementSeul(x) {
+  const t = chaine(x.texte, 'un élément');
+  if (x.genre === 'texte') return p('', t);
+  if (x.genre === 'intertitre') return p('intertitre', t);
+  if (x.genre === 'zone' || x.genre === 'zone_signature') {
+    return div('zone-bloc', `${p('zone-libelle', t)}${div(x.genre === 'zone' ? 'zone' : 'zone-signature', '')}`);
+  }
+  if (x.genre === 'case' || x.genre === 'pointilles') return `<p class="rangee">${morceauEnLigne(x)}</p>`;
+  throw new Error(`devisHtml : un élément inconnu (${String(x.genre)})`);
+}
+/* UNE RANGÉE : deux éléments voisins se lisent d'un trait quand l'un est une
+   case ou des points (« □ Je demande… », « OUI □ NON □ », « Je soussigné(e)
+   …… certifie… ») — deux textes voisins restent deux paragraphes. */
+function elementsHtml(elements) {
+  const rangees = [];
+  elements.forEach((x, k) => {
+    const avant = elements[k - 1];
+    const joint = avant && EN_LIGNE.includes(avant.genre) && EN_LIGNE.includes(x.genre)
+      && !(avant.genre === 'texte' && x.genre === 'texte');
+    if (joint) rangees[rangees.length - 1].push(x);
+    else rangees.push([x]);
+  });
+  return rangees.map((r) => (r.length > 1 ? `<p class="rangee">${r.map(morceauEnLigne).join('')}</p>` : elementSeul(r[0]))).join('');
+}
+/* UN BLOC DE DROIT : son titre (Oswald) dans la PREMIÈRE enveloppe, chaque
+   enveloppe dans un `garde-ensemble` ; `apres` (les signatures) dans la
+   DERNIÈRE. */
+function blocDeDroit(b, classe, apres = '') {
+  if (!b) return '';
+  if (!Array.isArray(b.enveloppes) || !b.enveloppes.length) throw new Error('devisHtml : un bloc de droit sans enveloppe');
+  const enveloppes = b.enveloppes.map((e, k) => {
+    const titre = k === 0 ? `<p class="titre-section">${echapper(chaine(b.titre, 'un titre'))}</p>` : '';
+    const fin = k === b.enveloppes.length - 1 ? apres : '';
+    return div('garde-ensemble', `${titre}${elementsHtml(e)}${fin}`);
+  });
+  return div(classe, enveloppes.join(''));
+}
+/* LES SIGNATURES (bloc 17) : deux colonnes, puis le nombre des originaux. */
+function signaturesHtml(sg) {
+  const colonnes = sg.colonnes.map((c) => div('signature-colonne',
+    `<p class="signature-titre">${echapper(chaine(c.titre, 'un titre'))}</p>${c.elements.map(elementSeul).join('')}`)).join('');
+  return div('signatures', `<p class="titre-section">${echapper(chaine(sg.titre, 'un titre'))}</p>`
+    + `${div('signatures-colonnes', colonnes)}${p('signatures-pied', sg.pied)}`);
+}
+
 /**
  * LA PAGE — `document` : la sortie de `documentDuDevis` ; `polices` :
  * `{ inter400, inter700, oswald600 }`, trois chaînes base64 de WOFF2. Une
@@ -312,7 +426,6 @@ export function devisHtml(document, polices) {
     else throw new Error(`devisHtml : un bloc inconnu (${String(b.genre)})`);
   }
   if (d.decompteVide) morceaux.push({ html: p('a-venir-decompte', d.decompteVide) });
-  for (const t of d.decompteAVenir || []) morceaux.push({ html: p('a-venir-decompte', t) });
   if (d.options) {
     morceaux.push({ titre: true, html: `<p class="titre-section">${echapper(chaine(d.options.titre, 'un titre'))}</p>` });
     for (const o of d.options.lignes) morceaux.push({ ligne: true, html: ligne(o) });
@@ -323,11 +436,37 @@ export function devisHtml(document, polices) {
   groupes.forEach((g, k) => { if (g.ligne) derniere = k; });
   const avant = derniere < 0 ? groupes : groupes.slice(0, derniere);
   const avecLesTotaux = derniere < 0 ? [] : groupes.slice(derniere);
-  const blocTotaux = div('garde-ensemble', `${avecLesTotaux.map((g) => g.html).join('')}${totaux(d.totaux)}`);
+  if (!d.signatures || !Array.isArray(d.signatures.colonnes)) throw new Error('devisHtml : un document sans signatures');
+  const signatures = signaturesHtml(d.signatures);
 
-  /* LES CONDITIONS (bloc 9), LES INFORMATIONS (bloc 10), LA SOURCE (bloc 11),
-     LA PLACE DE 2c-2 (bloc 12). */
-  const bloc = (liste) => (liste && liste.length ? div('bloc', liste.map((t) => p('', t)).join('')) : '');
+  /* OÙ VONT LES SIGNATURES (2c-2, D10) : dans la dernière enveloppe de ce
+     qui les précède — le dernier bloc de droit présent (la demande de
+     commencer, la certification…), sinon le dernier paragraphe des
+     informations ou des conditions, sinon les totaux. */
+  const ordre = INVARIANTS_DE_PAGE.ordreDesBlocs;
+  const BLOCS_AVANT_LES_SIGNATURES = ordre.slice(0, ordre.indexOf('signatures'));
+  const dernierBloc = [...BLOCS_AVANT_LES_SIGNATURES].reverse().find((k) => d[k]) || null;
+  let hote = 'totaux';
+  if (dernierBloc) hote = dernierBloc;
+  else if (d.informations && d.informations.length) hote = 'informations';
+  else if (d.conditions && d.conditions.length) hote = 'conditions';
+  const avecSignatures = (k) => (k === hote ? signatures : '');
+
+  const blocTotaux = div('garde-ensemble', `${avecLesTotaux.map((g) => g.html).join('')}${totaux(d.totaux)}`
+    + `${avecSignatures('totaux')}`);
+
+  /* LES CONDITIONS (bloc 9) et LES INFORMATIONS (bloc 10) : un paragraphe par
+     ligne ; les signatures, s'il le faut, avec le DERNIER. */
+  const bloc = (liste, apres = '') => {
+    if (!liste || !liste.length) return '';
+    if (!apres) return div('bloc', liste.map((t) => p('', t)).join(''));
+    return div('bloc', `${liste.slice(0, -1).map((t) => p('', t)).join('')}`
+      + `${div('garde-ensemble', `${p('', liste[liste.length - 1])}${apres}`)}`);
+  };
+  /* LES BLOCS 11 À 19, dans l'ordre fixe d'`INVARIANTS_DE_PAGE` (§3.0) : la
+     source de l'identité (bloc 18) après les signatures ; le formulaire de
+     rétractation en dernier, au début d'une page. */
+  const droit = (k) => blocDeDroit(d[k], 'droit', avecSignatures(k));
   const corps = [
     BANDE,
     entete,
@@ -336,10 +475,11 @@ export function devisHtml(document, polices) {
     chantier,
     ...avant.map((g) => g.html),
     blocTotaux,
-    bloc(d.conditions),
-    bloc(d.informations),
+    bloc(d.conditions, avecSignatures('conditions')),
+    bloc(d.informations, avecSignatures('informations')),
+    ...BLOCS_AVANT_LES_SIGNATURES.map(droit),
     d.emetteur.source ? p('source', d.emetteur.source) : '',
-    p('a-venir', chaine(d.aVenir, 'la place de la prochaine version')),
+    blocDeDroit(d.formulaire, `droit ${INVARIANTS_DE_PAGE.classePageAPart}`),
   ].join('');
 
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${echapper(TITRE_DE_LA_FENETRE)}</title>`

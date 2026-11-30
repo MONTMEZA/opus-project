@@ -231,6 +231,9 @@ const TITRES = new Set(['zone', 'piece', 'reserve']);
 const E1 = (await EXEMPLES.exempleUneLigne(MAINTENANT)).donnees;
 const E5 = (await EXEMPLES.exempleCinqPostes(MAINTENANT)).donnees;
 const E60 = (await EXEMPLES.exempleSoixanteLignes(MAINTENANT)).donnees;
+/* 2c-2 (cahier §7, §8.1) : les deux exemples nouveaux. */
+const ET = (await EXEMPLES.exempleToutUrgent(MAINTENANT)).donnees;
+const EN = (await EXEMPLES.exempleBatimentNeuf(MAINTENANT)).donnees;
 
 const LONGUE = (k) => `Poste ${k} : reprise soignée du support existant, ponçage, dépoussiérage, application d’une sous-couche `
   + 'adaptée puis de deux couches de finition, protection des sols et des menuiseries, nettoyage du chantier en fin de journée';
@@ -240,6 +243,8 @@ const CAS = [
   { nom: 'E1 — Exemple : 1 ligne', donnees: E1 },
   { nom: 'E5 — Exemple : 5 postes (9 lignes)', donnees: E5 },
   { nom: 'E60 — Exemple : 60 lignes', donnees: E60, latin: ['Łukasz', 'Łazienka'] },
+  { nom: 'ET — Exemple : tout urgent', donnees: ET },
+  { nom: 'EN — Exemple : bâtiment neuf', donnees: EN },
   { nom: 'E5 en mode aperçu (« Document d’essai — sans valeur »)', donnees: varier(E5, (d) => { d.mode = 'apercu'; }) },
   { nom: 'E60 en mode aperçu', donnees: varier(E60, (d) => { d.mode = 'apercu'; }), latin: ['Łukasz', 'Łazienka'] },
   {
@@ -362,7 +367,8 @@ const navigateur = await playwright.chromium.launch({ executablePath: CHROME, ar
 const releve = [];
 
 titre(`I. La chaîne, au navigateur — Chromium ${navigateur.version()}, ${CAS.length} cas, échelle d’iOS (1,0667)`);
-verifier('trois exemples et une douzaine de variantes (§8.3, point 1)', CAS.length >= 15, String(CAS.length));
+verifier('cinq exemples (2c-2 : « tout urgent » et « bâtiment neuf » en plus) et une douzaine de variantes (§8.3, point 1)',
+  CAS.length >= 17 && CAS.some((c) => c.donnees === ET) && CAS.some((c) => c.donnees === EN), String(CAS.length));
 
 for (const [rang, c] of CAS.entries()) {
   titre(`I.${rang + 1} ${c.nom}`);
@@ -671,16 +677,18 @@ if (SANS_APPLICATION) {
     await page.getByText('Rénovation salle de bains').first().waitFor({ timeout: 8000 });
     await attendre(500);
     verifier(`la ligne « ${TEXTES_DE_L_ECRAN.exemplesTitre} »`, (await texte()).includes(TEXTES_DE_L_ECRAN.exemplesTitre));
-    const NOMS = [TEXTES_DE_L_ECRAN.exempleUneLigne, TEXTES_DE_L_ECRAN.exempleCinqPostes, TEXTES_DE_L_ECRAN.exempleSoixanteLignes];
+    const NOMS = [TEXTES_DE_L_ECRAN.exempleUneLigne, TEXTES_DE_L_ECRAN.exempleCinqPostes, TEXTES_DE_L_ECRAN.exempleSoixanteLignes,
+      TEXTES_DE_L_ECRAN.exempleToutUrgent, TEXTES_DE_L_ECRAN.exempleBatimentNeuf];
     const boites = [];
     for (const b of NOMS) boites.push(await bouton(b).boundingBox().catch(() => null));
-    verifier('…trois boutons EN COLONNE, de 44 points au moins, à la même abscisse',
-      boites.every((x) => x && x.height >= 43.5 && x.width >= 43.5) && boites[0].y < boites[1].y && boites[1].y < boites[2].y
-      && Math.abs(boites[0].x - boites[2].x) < 1, JSON.stringify(boites.map((x) => x && [Math.round(x.x), Math.round(x.y), Math.round(x.height)])));
+    verifier('…cinq boutons EN COLONNE (2c-2 : deux de plus), de 44 points au moins, à la même abscisse',
+      boites.length === 5 && boites.every((x) => x && x.height >= 43.5 && x.width >= 43.5)
+      && boites.every((x, k) => k === 0 || x.y > boites[k - 1].y) && boites.every((x) => Math.abs(x.x - boites[0].x) < 1), JSON.stringify(boites.map((x) => x && [Math.round(x.x), Math.round(x.y), Math.round(x.height)])));
     verifier('…et les cartes de brouillon sont toujours cinq (les exemples n’en sont pas)',
       (await page.locator('button[aria-label^="Ouvrir le brouillon "]').count()) === 5);
     await capture('mes-devis');
-    const ATTENDUS = { [NOMS[0]]: 'Terrasse', [NOMS[1]]: 'Rénovation', [NOMS[2]]: 'Łukasz' };
+    const ATTENDUS = { [NOMS[0]]: 'Terrasse', [NOMS[1]]: 'Rénovation', [NOMS[2]]: 'Łukasz',
+      [NOMS[3]]: 'Étaiement d’urgence du mur de façade fissuré', [NOMS[4]]: 'Fondations et dalle de l’extension' };
     for (const b of NOMS) {
       await appuyer(bouton(b));
       const vu = await jusqua(() => page.locator('iframe').count().then((k) => k > 0), 30000);
@@ -695,6 +703,27 @@ if (SANS_APPLICATION) {
       verifier(`${b} : le texte de l’écran ne dit pas « sur chaque page » (hors de sa phrase fixe), aucun bouton qui partage ou imprime`,
         !ditFaux(t) && !(await page.getByRole('button').evaluateAll((bs) => bs.map((x) => x.getAttribute('aria-label') || x.innerText || '')))
           .some((x) => PARTAGER.test(x)));
+      /* 2c-2 (§6.1) : le cadre de « tout urgent » porte la phrase de
+         l'urgence seule et son formulaire, pas l'avis ; celui de « bâtiment
+         neuf » ne porte ni l'avis ni le formulaire. */
+      if (b === NOMS[3]) {
+        verifier(`${b} : la page porte « Droit de rétractation » seul et le formulaire, pas l’avis type`, !!f
+          && f.doc.includes('Droit de rétractation') && f.doc.includes('MODÈLE DE FORMULAIRE DE RÉTRACTATION')
+          && !f.doc.includes('INFORMATIONS CONCERNANT L’EXERCICE DU DROIT DE RÉTRACTATION'));
+      }
+      if (b === NOMS[4]) {
+        verifier(`${b} : la page ne porte ni l’avis, ni le formulaire, ni la demande de commencer`, !!f
+          && !f.doc.includes('INFORMATIONS CONCERNANT L’EXERCICE DU DROIT DE RÉTRACTATION')
+          && !f.doc.includes('MODÈLE DE FORMULAIRE DE RÉTRACTATION') && !f.doc.includes('Demande de commencer les travaux'));
+        if (await parLibelle(TEXTES_DE_L_ECRAN.depliant).count()) {
+          await appuyer(parLibelle(TEXTES_DE_L_ECRAN.depliant));
+          const dn = await texte();
+          verifier(`${b} : « Ce que montre cet aperçu » dit le bâtiment neuf, et que c’est un exemple — ni le numéro ni la date`,
+            dn.includes(TEXTES_DE_L_ECRAN.neuf) && dn.includes(TEXTES_DE_L_ECRAN.exemple)
+            && !dn.includes(TEXTES_DE_L_ECRAN.numeroEtDate), dn.slice(0, 300));
+          await appuyer(parLibelle(TEXTES_DE_L_ECRAN.depliant));
+        } else verifier(`${b} : la rangée « ${TEXTES_DE_L_ECRAN.depliant} » existe sur l’écran d’un exemple`, false);
+      }
       await capture(`exemple-${NOMS.indexOf(b) + 1}`);
       await appuyer(parLibelle('Revenir en arrière'));
       await page.getByText('Rénovation salle de bains').first().waitFor({ timeout: 8000 });
@@ -742,8 +771,15 @@ if (SANS_APPLICATION) {
     verifier(`VoiceOver : une annonce au début (« ${ETAPE_ENREGISTREMENT} »), une à la fin (« ${ANNONCE_FIN_WEB} »), pas une par étape`,
       ann.length === 2 && ann[0] === ETAPE_ENREGISTREMENT && ann[1] === ANNONCE_FIN_WEB, JSON.stringify(ann));
     await appuyer(parLibelle(TEXTES_DE_L_ECRAN.depliant));
-    verifier('« Ce que montre cet aperçu » déplie ses phrases, À LA PLACE du document',
-      (await texte()).includes('Ce n’est pas encore le document complet') && (await page.locator('iframe').count()) === 0);
+    /* 2c-2 (cahier §6.1) : « Ce n’est pas encore le document complet » sort ;
+       un VRAI devis dit le numéro et la date à venir, et la présentation —
+       jamais la phrase d'un exemple. Écrites ici en toutes lettres. */
+    const deplie = await texte();
+    verifier('« Ce que montre cet aperçu » déplie ses phrases, À LA PLACE du document : un fait par phrase (2c-2), celles d’un vrai devis',
+      deplie.includes('Le numéro et la date du devis se poseront quand vous le remettrez.')
+      && deplie.includes('La présentation changera avec les trois modèles et votre logo ; le contenu, non.')
+      && !deplie.includes('Ce n’est pas encore le document complet') && !deplie.includes('Cet exemple est inventé')
+      && (await page.locator('iframe').count()) === 0);
     await capture('ce-que-montre');
     await appuyer(parLibelle(TEXTES_DE_L_ECRAN.depliant));
     for (const [l, h] of [[393, 852], [320, 568]]) {

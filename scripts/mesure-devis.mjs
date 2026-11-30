@@ -199,7 +199,7 @@
  * « Aperçu du devis (page A4) » dans le bas du devis — après « Conditions »
  * et la rangée « Pour le remettre », avant « Supprimer ce brouillon », 44
  * points par sa boîte, à 393 et 320 —, et sa phrase sur la même hauteur pour
- * un brouillon neuf ; « Mes devis » : les trois exemples d'Opus Dev n'y
+ * un brouillon neuf ; « Mes devis » : les cinq exemples d'Opus Dev (trois en 2c-1, deux de plus en 2c-2) n'y
  * comptent pas parmi les cinq brouillons. Ce que la CARTE fait — le cadre
  * web, l'enregistrement, les refus — est mesuré par `mesure-apercu`.
  *
@@ -1258,12 +1258,14 @@ await section('« Mon profil » → « Mes devis »', async () => {
   verifier(`cinq cartes de brouillon (${cartes})`, cartes === 5);
   /* LES EXEMPLES DE L'APERÇU (2c-1, cahier §6.4, §8.2) : en Opus Dev — le
      serveur de développement, `__DEV__` vrai — « Mes devis » porte trois
-     boutons « Exemple : … » sous « Ma base de postes ». Ce ne sont pas des
-     brouillons : les cinq cartes restent cinq, et aucun exemple n'est
-     « Ouvrir le brouillon … ». */
+     boutons « Exemple : … » sous « Ma base de postes » ; CINQ depuis 2c-2
+     (« tout urgent » et « bâtiment neuf », cahier §7 — DÉCIDÉ). Ce ne sont
+     pas des brouillons : les cinq cartes restent cinq, et aucun exemple
+     n'est « Ouvrir le brouillon … ». */
   const exemples = await page.getByRole('button', { name: /^Exemple : / }).evaluateAll((es) => es.map((e) => e.getAttribute('aria-label') || e.innerText));
-  verifier(`…et les trois exemples d’Opus Dev n’y comptent pas (${exemples.length} : ${exemples.join(' ; ')})`,
-    exemples.length === 3 && cartes === 5 && exemples.every((x) => !/^Ouvrir le brouillon /.test(x)));
+  verifier(`…et les cinq exemples d’Opus Dev n’y comptent pas (${exemples.length} : ${exemples.join(' ; ')})`,
+    exemples.length === 5 && cartes === 5 && exemples.every((x) => !/^Ouvrir le brouillon /.test(x))
+    && exemples.includes('Exemple : tout urgent') && exemples.includes('Exemple : bâtiment neuf'));
   const ordre = await page.locator('button[aria-label^="Ouvrir le brouillon "]').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')));
   verifier('…dans l’ordre « Mes devis » (le plus récemment modifié d’abord) : les deux du lot 1, puis « Terrasse », « Muret », puis '
     + '« Isolation des combles et des murs » (2b-6)',
@@ -1922,7 +1924,10 @@ await section('Les aides de droit de la carte « Conditions » : chacune lisible
        l'urgence, et le bâtiment neuf, à indiquer dans « Le chantier ». */
     { titre: 'Acompte', aide: 'Devis signé hors de vos locaux (chez le client, sur le chantier) par un particulier, ou par '
       + 'une entreprise de 5 salariés au plus pour des travaux hors de son activité principale : vous ne pouvez recevoir '
-      + 'aucun paiement avant le 8e jour après la signature — pas même un chèque à encaisser plus tard. Exceptions : des '
+      + 'aucun paiement avant l’expiration d’un délai de sept jours à compter de la conclusion du contrat — le jour où vous '
+      + 'recevez le devis signé —, pas même un chèque à encaisser plus tard ; le devis le dit à votre client. Par prudence, '
+      + 'Opus vous conseille d’attendre le 8e jour après ce jour-là, et le lendemain du premier jour ouvrable qui suit si '
+      + 'ce 7e jour tombe un samedi, un dimanche ou un jour férié. Exceptions : des '
       + 'travaux d’entretien ou de réparation urgents qu’il vous a expressément demandés chez lui, et seulement pour les '
       + 'pièces et travaux strictement nécessaires à l’urgence ; et la construction d’un bâtiment neuf ou la '
       + 'transformation importante d’un bâtiment existant, à indiquer dans « Le chantier » (Code de la consommation, '
@@ -5673,7 +5678,9 @@ await section('« Terrasse en bois » : compléter un point depuis la liste, le 
      vérifierait rien. */
   const AIDE_TAUX = 'À 10 % ou 5,5 %, le client devra certifier sur le devis que les conditions du taux réduit sont remplies : un logement '
     + 'achevé depuis plus de deux ans, des travaux qui ne créent pas un immeuble neuf et n’agrandissent pas la surface de plus de 10 % ; à 5,5 %, '
-    + 'des travaux de rénovation énergétique. Opus imprimera la certification prévue par la loi, avec la place de signer.';
+    + 'des travaux de rénovation énergétique. Le devis imprime, au-dessus des signatures, la certification proposée par '
+    + 'l’administration, avec la place où votre client signe. Gardez le devis qu’il vous renvoie signé : sans lui, le taux '
+    + 'normal s’applique.';
   verifier('une ligne à 10 % : l’aide « le client devra certifier sur le devis que les conditions du taux réduit sont remplies… » sous le taux',
     (await texte()).includes(AIDE_TAUX));
   await capture('47-remettre-aide-taux-reduit');
@@ -9954,7 +9961,7 @@ await section('2b-6 : « Isolation des combles et des murs » — le point « La
   const nomsCases = await caseEnergie(DECLARATION_LABEL).evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')));
   verifier(`…la case « Je ne détiens pas… » NOMME son travail pour VoiceOver, et garde son aide (${JSON.stringify(nomsCases)})`,
     nomsCases.length === 1 && nomsCases[0].startsWith(`${DECLARATION_LABEL} — Isolation des combles perdus. Cochez seulement si c’est vrai`)
-    && nomsCases[0].endsWith('Opus ne l’écrit pas encore.'));
+    && nomsCases[0].endsWith('avec une phrase sur ce que l’absence de label peut changer pour ses aides.'));
   await capture('2b6-isolation-carte');
   /* La case touchée, puis décochée : rien ne reste écrit. */
   const e0 = await ecrituresDemo();
@@ -11115,6 +11122,30 @@ await section('2c-1 : la rangée « Aperçu du devis (page A4) » — dans le ba
     await page.setViewportSize(tailleAvant).catch(() => {});
     await attendre(400);
   }
+});
+
+await section('2c-2 : la carte « Déchets » dit, sous le coût, que le devis le dira « compris dans les prix » (réponse Q5, cahier §6.2) — sur « Muret de clôture » et « Rénovation salle de bains »', async () => {
+  /* Écrit ICI en toutes lettres (jamais lu dans `devis.js`) : une mesure qui
+     relirait la constante suivrait un texte fautif. */
+  const COMPRIS = 'Le devis dira que ce coût est compris dans les prix de vos lignes : s’il ne l’est pas, ajoutez une '
+    + 'ligne pour l’évacuation des déchets.';
+  const tailleAvant = page.viewportSize();
+  await page.setViewportSize({ width: 393, height: 852 });
+  await attendre(400);
+  await allerAMesDevis();
+  for (const nom of ['Muret de clôture', 'Rénovation salle de bains']) {
+    await ouvrirLeDevis(nom);
+    await ouvrirLesDechets();
+    const t = await texteLu();
+    const iAide = t.indexOf('Une estimation, qui ne s’ajoute pas au total.');
+    const iCompris = t.indexOf(COMPRIS);
+    verifier(`« ${nom} » : la phrase « Le devis dira que ce coût est compris dans les prix… », ENTIÈRE, juste après l’aide du coût`,
+      iAide >= 0 && iCompris > iAide && iCompris - iAide < 400, `${iAide} / ${iCompris}`);
+    await capture(`2c2-dechets-compris-${nom.startsWith('Muret') ? 'muret' : 'renovation'}`);
+    await fermerLesDechets();
+    await quitterLaSaisie();
+  }
+  if (tailleAvant) await page.setViewportSize(tailleAvant);
 });
 
 await section('Pour le remettre passe au VERT quand rien ne manque — « Muret de clôture », l’entreprise complétée par l’écran : le filet, le titre, la coche, l’étiquette, la hauteur à 393 et 320 ; jamais de vert pendant un envoi, sur une ligne non enregistrée ni sur une lecture coupée (demande du 25/11/2026)', async () => {

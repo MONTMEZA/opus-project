@@ -2205,7 +2205,7 @@ async function monEmetteurSupabase() {
       .order('created_at', { ascending: true }).order('id', { ascending: true }),
     supabase.from('emetteur_sous_traitants').select('*').eq('pro_id', currentUserId)
       .order('created_at', { ascending: true }).order('id', { ascending: true }),
-    supabase.from('preuves_tva').select('siren, numero, reconnu_le, source, declare_le').eq('pro_id', currentUserId)
+    supabase.from('preuves_tva').select('siren, numero, reconnu_le, source, declare_le, declaration_texte').eq('pro_id', currentUserId)
       .maybeSingle(),
   ]);
   for (const r of [e, a, t]) if (r.error) throw r.error;
@@ -2213,8 +2213,13 @@ async function monEmetteurSupabase() {
      colonne `declare_le` (42703), on relit SANS elle — « Mon entreprise » ne
      tombe pas entière pour une colonne de plus. Aucune déclaration ne peut
      alors exister : la contrainte de la source ne la connaît pas. */
+  /* 2c-2 (cahier §3.16) : la lecture gagne `declaration_texte`, le texte que
+     l'artisan a coché en déclarant son numéro sur l'honneur — l'aperçu le
+     garde dans l'instantané (jamais imprimé), 2c-3 le figera. Les deux
+     colonnes sont nées ensemble (2b-2) : une base qui n'a pas l'une n'a pas
+     l'autre, et la relecture se fait sans les deux. */
   let v = v0;
-  if (v.error && colonneAbsente(v.error, 'declare_le')) {
+  if (v.error && (colonneAbsente(v.error, 'declare_le') || colonneAbsente(v.error, 'declaration_texte'))) {
     v = await supabase.from('preuves_tva').select('siren, numero, reconnu_le, source').eq('pro_id', currentUserId)
       .maybeSingle();
   }

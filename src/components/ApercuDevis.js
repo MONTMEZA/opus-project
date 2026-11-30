@@ -38,7 +38,7 @@ import { BtnMain } from './ui';
 import { ChevronRight, ChevronDown } from './icons';
 import AfficheurPdf from './AfficheurPdf';
 import {
-  TEXTES_DE_L_ECRAN, BOUTONS, PHRASE_POLICES_DU_TELEPHONE, resumeDuDocument, ligneAvantLeDocument, phraseDeCeQuiManque,
+  TEXTES_DE_L_ECRAN, BOUTONS, PHRASE_POLICES_DU_TELEPHONE, resumeDuDocument, ligneAvantLeDocument, phrasesDeLApercu,
   detailsDeFabrication,
 } from '../lib/etapes-apercu';
 import { issueDesPolices } from '../lib/tampon-apercu';
@@ -46,21 +46,18 @@ import { empreintesDuTelephone } from '../lib/devis-pdf';
 
 const ATTENTE = new Set(['repos', 'attente_precedent', 'enregistrement', 'lecture', 'mise_en_page', 'marque']);
 
-/* Les phrases de « Ce que montre cet aperçu » (A.2), dans leur ordre. Le
-   fichier ne se dit que sur l'iPhone : au navigateur, il n'y en a pas. */
-function phrasesDeLApercu(etat) {
-  const p = [];
-  const manque = phraseDeCeQuiManque(etat.places);
-  if (manque) p.push(manque);
-  p.push(TEXTES_DE_L_ECRAN.pasComplet);
-  (Array.isArray(etat.avisEcran) ? etat.avisEcran : []).forEach((a) => {
-    const t = a && typeof a === 'object' ? a.texte : a;
-    if (typeof t === 'string' && t) p.push(t);
-  });
-  if (etat.etape === 'pret' && issueDesPolices(etat.polices) === 'telephone') p.push(PHRASE_POLICES_DU_TELEPHONE);
-  if (etat.etape === 'pret') p.push(TEXTES_DE_L_ECRAN.fichier);
-  return p;
-}
+/* Les phrases de « Ce que montre cet aperçu » (A.2 ; 2c-2, cahier §6.1) :
+   la règle, une phrase par fait et par état, vit dans `etapes-apercu.js`
+   (`phrasesDeLApercu`, que `node` fait tourner) ; l'écran ne lui donne que
+   l'état de la séance. Le fichier ne se dit que sur l'iPhone : au
+   navigateur, il n'y en a pas. */
+const phrasesDeLEtat = (etat) => phrasesDeLApercu({
+  places: etat.places,
+  faits: etat.faits,
+  avisEcran: etat.avisEcran,
+  pret: etat.etape === 'pret',
+  policesDuTelephone: etat.etape === 'pret' && issueDesPolices(etat.polices) === 'telephone',
+});
 
 /**
  * `seance` : la séance (`creerSeance`) ; `onRevenir()` : « Revenir au devis »
@@ -130,7 +127,7 @@ export default function ApercuDevis({ seance, onRevenir = null }) {
 
       {vue === 'ce_qu_il_montre' && (
         <ScrollView style={s.place} contentContainerStyle={s.phrases}>
-          {phrasesDeLApercu(etat).map((p) => <Text key={p} style={s.phraseListe}>{p}</Text>)}
+          {phrasesDeLEtat(etat).map((p) => <Text key={p} style={s.phraseListe}>{p}</Text>)}
         </ScrollView>
       )}
 

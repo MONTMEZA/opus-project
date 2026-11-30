@@ -683,6 +683,37 @@ export const STATUT = 'essai';
  */
 export const EFFACEMENT_CLOUDINARY = false;
 
+/**
+ * LA RELECTURE DES MENTIONS DES DEVIS PAR UN JURISTE — trois drapeaux
+ * HUMAINS, sur le modèle d'`EFFACEMENT_CLOUDINARY` (étape 2c-2, cahier §5.5,
+ * 30/11/2026).
+ *
+ * Pourquoi c'est ici, et pourquoi trois. Les textes de droit qu'un devis
+ * imprime (`src/data/mentions-devis.js`), la liste des mentions d'un devis
+ * et la grille « pour qui » (`scripts/donnees/`) sont comparés
+ * par `verifier-mentions` à leurs sources, mot pour mot. Mais AUCUN
+ * PROGRAMME NE PEUT SAVOIR SI UNE LISTE DE MENTIONS LÉGALES EST COMPLÈTE, ni
+ * si une phrase écrite par Opus dit bien ce que la loi veut : seul un juriste
+ * le peut. Ces trois valeurs sont l'endroit où sa relecture s'écrit :
+ *
+ *   - `MENTIONS_RELUES_PAR` : son RÔLE, et rien d'autre (aucun nom de
+ *     personne dans le dépôt) : `'avocat'` ou `'juriste'` ;
+ *   - `MENTIONS_RELUES_LE` : le jour de la relecture, `'AAAA-MM-JJ'` ;
+ *   - `MENTIONS_RELUES_EMPREINTE` : l'empreinte (SHA-256) de ce qu'il a relu,
+ *     telle que `npm run verifier-legal` l'affiche. Si UN SEUL caractère de
+ *     ces textes change ensuite — un mot, une espace insécable —, l'empreinte
+ *     ne correspond plus et le contrôle rougit : une relecture ancienne ne
+ *     couvre jamais un texte nouveau.
+ *
+ * Les trois sont vides aujourd'hui : personne n'a encore relu. Tant qu'Opus
+ * est en `'essai'`, c'est permis ; `verifier-legal` refuse qu'Opus quitte
+ * `'essai'` tant qu'elles ne sont pas remplies, et refuse, dès maintenant,
+ * qu'on en remplisse une sans les deux autres.
+ */
+export const MENTIONS_RELUES_PAR = null;
+export const MENTIONS_RELUES_LE = null;
+export const MENTIONS_RELUES_EMPREINTE = null;
+
 
 /**
  * LE DOMAINE D'OPUS — et pourquoi il est écrit ici.
