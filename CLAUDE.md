@@ -15014,8 +15014,43 @@ Posées au propriétaire après son essai, ses réponses mot pour mot :
 
 La règle de 2b-4, « une pastille déjà choisie ne se défait pas au second
 appui », vaut toujours pour le PRIX DU DEVIS (gratuit ou payant) : elle ne
-change pas. La construction des deux changements est décrite à sa date,
-avec son commit.
+change pas.
+
+**Construit le 30/11 au soir, commit `a164382`** (aucune migration, aucun
+module natif : `git pull`, puis `npx expo start -c`) :
+
+- `echeanceApresAppui(valeur, appui)` (`devis.js`) : une pastille non
+  choisie se choisit, la pastille déjà choisie rend `null`. La carte
+  l'appelle par `choisirEcheance`, par la voie unique (`choisir` →
+  `lireConditions` → la file), en lisant la RÉFÉRENCE, comme `choisirCout` ;
+- `phraseRienDeChoisi(valeur, reponse)` : la phrase pour la réponse
+  VALABLE `'professionnel'` et une échéance vide, sinon `null` ; posée SOUS
+  les pastilles (rien ne naît au-dessus d'elles), dite à VoiceOver à
+  l'appui qui la fait apparaître ;
+- **la chaîne d'écriture savait déjà envoyer un vide** : lu, puis mesuré
+  (la vraie file envoie UNE modification `{acompteALaSignature: null}`,
+  `devisVersBase` en fait `acompte_a_la_signature: null`, `rowToDevis` la
+  relit vide). Sur une grappe PostgreSQL 16 privée, avec `set local role`
+  hors d'un bloc `do` : un vide écrit après `false` (client « pour son
+  entreprise ») ou après `true` (à titre privé) rend la MÊME liste
+  « Pour le remettre » qu'un vide d'origine. Sur la vraie base, la forme
+  seulement : la colonne est booléenne, sans défaut, aucune contrainte ne
+  la nomme ; rien n'y est écrit ;
+- `verifier-devis` gagne « 2c-2 bis » (a à f : les deux fonctions faites
+  tourner, la phrase en toutes lettres, le vide de bout en bout, la carte,
+  la copie de `mesure-devis`) ; `mesure-devis` une section au navigateur.
+  Les 60 contrôles, le linter à 32, et `verifier-apercu` : **les empreintes
+  n'ont pas bougé**, aucun document ne change (DROIT-6 était déjà là).
+
+Une relecture adverse : aucun défaut grave ; elle a fait tourner le cas
+EXACT du propriétaire (« pour son entreprise », un acompte de 30 %, « Dès
+le 8e jour » retiré) au navigateur : vert. Ses mineurs sont dans
+`docs/A-FAIRE.md` — deux trous de contrôle (une saisie qui changerait le
+vide en `false` quand un acompte est posé, et un AUTRE geste de la carte
+qui écrirait `echeance: null`, passent les contrôles), la rangée
+« Conditions » qui ne distingue pas `false` de vide, et deux commentaires
+(celui de DROIT-6 dans `document-devis.js` dit encore « pas touché »).
+**Pas encore essayé sur l'iPhone.**
 
 #### Ce qui n'a PAS été vérifié
 

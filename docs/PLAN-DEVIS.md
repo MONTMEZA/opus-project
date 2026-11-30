@@ -4646,7 +4646,9 @@ carré ; le formulaire d'un devis tout urgent lui a paru contradictoire
 retirait plus. Ses réponses du 30/11 au soir : « Un 2e appui retire
 (Recommandé) » et « Oui, cette phrase (Recommandé) » (« Rien de choisi : le
 devis ne dira pas quand se paie cette somme. », pour un client « pour son
-entreprise »).
+entreprise »). **Construits le 30/11 au soir, commit `a164382`** : aucune
+migration, aucune empreinte changée, aucun grave à la relecture ; pas encore
+essayés sur l'iPhone (A-FAIRE, « Après l'étape 2c-2 »).
 
 Ce que la suite doit savoir :
 

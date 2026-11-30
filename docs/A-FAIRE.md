@@ -5800,7 +5800,32 @@ L'IPHONE le 30/11/2026 »).
   (Recommandé) » ; et, pour pouvoir y revenir, « Un 2e appui retire
   (Recommandé) » : toucher une seconde fois la pastille choisie retire le
   choix, pour tous les clients (le prix du devis, lui, ne se défait toujours
-  pas). Leur construction est décrite à sa date, avec son commit.
+  pas). **Construits le 30/11 au soir, commit `a164382`** (CLAUDE.md, « Le
+  soir du 30/11 ») : la page ne change pas, aucune empreinte n'a bougé.
+- [ ] **À essayer sur l'iPhone** (Opus Dev, après `git pull` puis
+  `npx expo start -c`) : sur votre brouillon « pour son entreprise », dans
+  « Conditions », touchez de nouveau « Dès le 8e jour » : la pastille se
+  vide, la phrase « Rien de choisi : … » apparaît dessous, et l'aperçu
+  n'écrit plus « payable au plus tôt le huitième jour ». Touchez-la encore :
+  elle revient, la phrase disparaît. Sur un devis d'un particulier, la
+  phrase n'apparaît jamais.
+- [ ] **Ce que la relecture de ce geste a laissé** (aucun grave) :
+  - deux trous de CONTRÔLE, mesurés : une saisie qui changerait le vide en
+    `false` quand un acompte est posé passe les contrôles et la section de
+    `mesure-devis` (qui crée un brouillon sans acompte) — la proposition :
+    taper un acompte dans cette section ; et un AUTRE geste de la carte qui
+    écrirait `echeance: null` (dans `changerUnite`, ou à l'enregistrement de
+    l'acompte) passe `verifier-devis` — la proposition : exiger que la seule
+    écriture de la clé `echeance` dans `ConditionsDevis.js` soit celle de
+    `choisirEcheance`. Le geste lui-même est juste aujourd'hui ;
+  - à vous montrer : la rangée « Conditions » dit « Acompte 30 % » pareil
+    pour « Dès le 8e jour » et pour « rien de choisi », alors que, pour un
+    client « pour son entreprise », la page diffère ; on ne le voit qu'en
+    ouvrant la carte. Ajouter « … dès le 8e jour » à la rangée serait un
+    texte nouveau, donc à vous ;
+  - le commentaire de DROIT-6 dans `document-devis.js` dit encore « quand
+    l'artisan n'a PAS touché « Quand le client paie » » : vide veut aussi
+    dire « choisi, puis retiré ». La règle du code est juste.
 - [ ] **L'avis du bâtiment neuf n'est pas mot pour mot le texte proposé le
   29/11** : relu contre CCH L. 271-1 et L. 271-2, il dit « présentation du
   contrat par lettre recommandée », « tout engagement de payer », « ne
