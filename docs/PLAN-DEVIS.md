@@ -4520,6 +4520,11 @@ depuis les sources de React Native 0.86.3). Corrigées par `55bdbcc`,
 `verifier-echelles` lit désormais les membres de `StyleSheet` dans le code de
 React Native : plafond 0.
 
+> **Mis à jour le 30/11/2026** : les seize corrections de `55bdbcc` ont été
+> essayées sur l'iPhone le 29/11, dans Opus Dev : « ok tout
+> fonctionne corectement », puis « jai tester et tout fonctionne aussi »
+> (`31f7554`, et CLAUDE.md).
+
 **Vérifié** : les 59 contrôles aux trois commits (dont `verifier-apercu`,
 283 vérifications), le linter à 32, les 38 essais SQL (`schema.sql` n'a pas
 bougé), les quatre exports relus par `lire-exports`, `mesure-apercu` 200
@@ -4538,7 +4543,14 @@ Ce que la suite doit savoir :
   `verifier-apercu` (B.12) vérifie chaque place dans les deux sens. La phrase
   de l'écran « ce qui viendra est marqué dans la page » doit rester vraie à
   chaque étape — c'est le premier défaut grave de la relecture, corrigé
-  ici. Et les textes des places nouvelles sont à faire relire (A-FAIRE, 1.6) ;
+  ici. Et les textes des places nouvelles sont à faire relire (A-FAIRE, 1.6).
+  **Fait le 30/11/2026** (10.29) : les neuf places sont remplies par les
+  blocs de droit ; `A_VENIR`, les places et la phrase « ce qui viendra est
+  marqué dans la page » (`pasComplet`) sont retirés, et aucune place ne reste
+  (la réponse C à la question du bâtiment neuf) ; « Ce que montre cet
+  aperçu » dit un fait par phrase, et B.12 juge les blocs par un oracle écrit
+  dans le contrôle. Ce qui est à faire relire, ce sont désormais les textes
+  des blocs (`MENTIONS_RELUES_*`, 10.29) ;
 - **l'étape « modèles et logo » passe AVANT le numéro** : 2c-3 fige le devis
   remis, donc son modèle. Un seul contenu, trois habillages (10.6) : le
   gabarit (`src/lib/devis-html.js`) n'écrit que des éléments et des
@@ -4548,7 +4560,8 @@ Ce que la suite doit savoir :
 - **2c-3a relira `supabase/champs-instantane.json`** (110 champs, chacun
   avec ce que 2c-3 en fera : figé en place, copié, posé par la base) ; un
   tableau de valeurs simples y est une FEUILLE (`energie_travaux`). Et les
-  trous C5 et C6 de 2c-E sont à fermer avant (10.26) ;
+  trous C5 et C6 de 2c-E sont à fermer avant (10.26). **Depuis le 30/11**
+  (10.29) : 146 chemins, l'instantané en version 2 ;
 - **2c-3b doit prouver qu'on remet ce qu'on a vu** (G2) : la même empreinte
   FNV-1a du CONTENU — sans marques ni numéro — entre le dernier aperçu et le
   document remis. L'année du numéro en attente est celle de l'aperçu
@@ -4557,7 +4570,8 @@ Ce que la suite doit savoir :
 - **« Détails de la fabrication » et les trois exemples** (Opus Dev
   seulement) se retirent dans le commit qui clôt l'essai, sauf décision
   écrite (D20) ; les empreintes des Détails n'ont pas encore été relevées sur
-  l'iPhone ;
+  l'iPhone. **Depuis le 30/11** (10.29) : cinq exemples et six empreintes ;
+  celles de 2c-1 ne valent plus ;
 - **la liste du juriste** (A-FAIRE, « Après l'étape 2c-1 ») est à relire
   AVANT 2c-3 : rien ne bloque un aperçu, qui n'est jamais remis ;
 - **une règle pour tout ce qui suit** : un membre d'API que
@@ -4569,3 +4583,102 @@ Ce que la suite doit savoir :
 
 **La suite** : 2c-2, les blocs de droit du document, puis les modèles et le
 logo, puis 2c-3a.
+
+### 10.29 L'étape 2c-2 — les blocs de droit du document, FAITE le 30/11/2026
+
+**La page de l'aperçu dit ce que le devis doit DIRE avant la première
+remise.** Les neuf places « [prochaine version d’Opus : …] » de 2c-1 sont
+remplies, et aucune ne reste. Chaque bloc ne s'imprime que là où il
+s'applique, dans un ordre fixe : les sept jours avant tout paiement, la
+retenue de garantie, l'attestation décennale « à joindre », les déchets, le
+label RGE et les sous-traitants, la rétractation (avec la phrase de la
+réparation urgente), les pièces remplacées, la certification du taux réduit,
+la demande de commencer avant la fin du délai, les signatures, puis le
+formulaire de rétractation, au début d'une page à lui. Les textes officiels
+sont reproduits mot pour mot depuis LEGI et le BOFiP ; un 60e contrôle,
+`verifier-mentions`, les compare à leur source et juge chaque mention à sa
+place sur 947 cas. **Rien n'est numéroté, remis ni envoyé ; aucune
+migration, aucun paquet, aucune reconstruction** : `git pull` puis
+`npx expo start -c`.
+
+Commits `252dbcb` (la construction, le 30/11 vers 12 h 30 à Paris) et
+`f6414fe` (la relecture, ses corrections et les décisions du 30/11, vers
+20 h 35) ; GitHub vert sur les deux, les deux jobs. Le détail : CLAUDE.md,
+« Les blocs de droit du devis dans l'aperçu — étape 2c-2 » ; le cahier
+archivé, ce qui a changé depuis en tête : `docs/CAHIER-LOT-2C-2.md` ; ce
+qui reste : `docs/A-FAIRE.md`, « Après l'étape 2c-2 ».
+
+| date | réponse du propriétaire | ce qu'elle change |
+|---|---|---|
+| 29/11 au soir | Q1, quand le client paie : **« La phrase de la loi (Recommandé) »** | sur chaque devis à un client protégé, acompte ou non (sauf un bâtiment neuf et un devis tout urgent qui relève de l'exception) : « Aucun paiement ni aucune contrepartie […] ne sera reçu avant l’expiration d’un délai de sept jours à compter de la conclusion du contrat. », sans citer l'article |
+| 29/11 au soir | Q2, un devis « Oui » au bâtiment neuf : **« Le remettre quand même »** (la recommandation était de refuser la remise) | ni rang 15, ni place du neuf, ni migration ; la page n'y porte ni rétractation, ni formulaire, ni demande de commencer, ni sept jours ; « à la signature » y reste interdit (R1, 10.21) ; un avis non bloquant sous « À vérifier » rappelle ce que le code de la construction peut demander pour un logement |
+| 29/11 au soir | Q3, le label RGE qui manque : **« Une phrase générale (Recommandé) »** | une phrase faite des mots de la loi, sans nommer aucune aide ; provisoire, au juriste |
+| 29/11 au soir | Q4, les pièces remplacées : **« Sur tous ces devis (Recommandé) »** | la question de l'arrêté du 24/01/2017 sur chaque devis à un client qui ne commande pas « pour son entreprise » |
+| 29/11 au soir | Q5, le coût des déchets : **« « Compris dans les prix » (Recommandé) »** | la page le dit ; la carte « Déchets » rappelle d'ajouter une ligne s'il n'y est pas |
+| 29/11 au soir | Q6, au-dessus de la signature du client : **« Le numéro et le total (Recommandé) »** | « Bon pour accord sur le devis n° … d’un montant de … », le total lu de la base ; « Fait en ……… exemplaires originaux. » dessous |
+| 30/11 | DROIT-6, l'échéance pour un client « pour son entreprise » : **« Ne rien imprimer (Recommandé) »** | « Quand le client paie » jamais touché : la page ne dit rien de l'échéance ; pour ce client, la pastille dit « Dès le 8e jour », sans « (par défaut) » |
+| 30/11 | DROIT-3, un acompte « À la signature » sur un bâtiment neuf : **« Oui, ce texte (Recommandé) »** | le marqueur devient « [à compléter : quand se paie la somme demandée d’avance — voyez « Conditions »] » |
+
+La relecture a aussi corrigé, sans question : l'exception des réparations
+urgentes ne vaut sur la page que pour « à titre privé » et « non
+professionnel », la liste du rang 10 (DROIT-1) ; la phrase du neuf à l'écran
+(DROIT-4) ; un texte tapé qui faisait annoncer une pièce à joindre (TECH-1) ;
+l'aide du taux réduit sur un devis « Oui » à « Pour la TVA » (ECRAN-2) ; des
+oracles en toutes lettres pour le contenu des blocs (CTL-1). La composition
+est passée en version 3.
+
+**Vérifié, sur `f6414fe`** : `npm run verifier` (60 contrôles, code 0), le
+linter à 32, `generer-cas-remise --verifier` (237 cas), `mesure-apercu`
+(227), `mesure-devis` en passage complet (1 238, 0 en échec), les quatre
+exports relus par `lire-exports` ; `npm run essais-sql` (38) à la
+construction seulement, `supabase/` n'ayant plus bougé. **Sur la vraie
+base** : aucune écriture ; une lecture de forme (`preuves_tva.declaration_texte`
+existe, `authenticated` la lit, `anon` non).
+
+**ESSAYÉ SUR L'IPHONE le 30/11**, dans Opus Dev, sur `f6414fe` (sept
+questions ; ses réponses mot pour mot dans CLAUDE.md). Ce qui en sort pour
+la suite : **WebKit respecte `break-before: page`** (le formulaire seul sur
+sa page) ; **les six empreintes de « Détails de la fabrication » sont
+égales** à celles de `node` (E1 `eca09b1c` · E5 `329616fc` · E60 `3c820a3c`
+· Eu `57b90ad1` · En `eb09f397` · tampon `04bea5c4`) ; la case « □ » est un
+carré ; le formulaire d'un devis tout urgent lui a paru contradictoire
+(voulu, au juriste : J-V14). Et un manque : une échéance choisie ne se
+retirait plus. Ses réponses du 30/11 au soir : « Un 2e appui retire
+(Recommandé) » et « Oui, cette phrase (Recommandé) » (« Rien de choisi : le
+devis ne dira pas quand se paie cette somme. », pour un client « pour son
+entreprise »).
+
+Ce que la suite doit savoir :
+
+- **2c-3a figera ce que la page imprime** : l'instantané (version 2, 146
+  chemins), la composition (3) et le gabarit (2) ; les trois listes de
+  « Mon entreprise » n'y entrent que FILTRÉES par le devis. Une composition
+  montée puis figée ne dit pas ce qui a changé : relire le diff des
+  documents ; les oracles de CTL-1 n'en tiennent qu'une part (A-FAIRE) ;
+- **Opus ne quitte pas `'essai'` sans un juriste** : `MENTIONS_RELUES_PAR`,
+  `_LE` et `_EMPREINTE` (`src/data/legal.js`) sont vides, et `verifier-legal`
+  refuse un `STATUT` hors d'essai sans eux ;
+- **le geste du propriétaire** (cahier §11.7), toujours ouvert : copier-coller
+  depuis Légifrance et le BOFiP les cinq textes officiels avant le premier
+  VRAI devis ; et « à joindre », jamais « jointe », jusqu'à 2c-4 ;
+- **le bâtiment neuf reste sans bloc à lui** : si le juriste dit qu'un devis
+  doit porter l'information du code de la construction, ce sera une
+  décision, et sans doute le rang 15 écarté par Q2, donc une migration ; si
+  l'exception de l'urgence vaut aussi pour une petite entreprise, la base
+  (rang 10) et `REPONSES_EXCEPTION_URGENCE` changent ensemble ;
+- **les trois modèles devront tenir `INVARIANTS_DE_PAGE`**
+  (`src/lib/devis-html.js`) : l'ordre des blocs, le formulaire au début
+  d'une page, les signatures jamais seules, les tailles minimales des zones
+  à écrire ; « Compact » ne réduira que le détail des travaux ;
+- **le paquet iOS est à 99,2 % du seuil** : un `.hbc` de 8 115 103 octets,
+  +101 700 depuis les 8 013 403 relevés à la fin de 2c-1 (sur `cda62aa` :
+  `9fcc74e` et `55bdbcc` en comptent environ 230, DÉDUIT de deux relevés par
+  la relecture, TECH-3), +1 487 371 depuis la base d'avant 2c-1 (6 627 732, lue
+  dans CLAUDE.md, pas remesurée : le pourcentage est DÉDUIT). Il reste
+  environ 12 600 octets avant les +1,5 Mo du cahier de 2c-1 ; le logo et
+  trois mises en page le dépasseront probablement. **Une décision à prendre
+  AVANT l'étape suivante**, pas une alarme (A-FAIRE, « Après l'étape
+  2c-2 », (b)).
+
+**La suite** : les trois modèles (Classique, Épuré, Compact) et le logo,
+après cette décision ; puis 2c-3a, 2c-3b, 2c-4, 2c-5 (10.28).

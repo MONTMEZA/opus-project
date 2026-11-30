@@ -1203,7 +1203,8 @@ Le `.env` et le dossier `.git` voyagent avec le dossier : rien n'est perdu.
 ## Comment vérifier
 
 ```bash
-# 0. les contrôles du projet, sans base (59 depuis le 27/11/2026 : verifier-apercu)
+# 0. les contrôles du projet, sans base (60 depuis le 30/11/2026, 2c-2 : verifier-mentions ;
+#    59 le 27/11 : verifier-apercu)
 npm run verifier                     # lire le CODE de sortie
 
 # 1. le SQL : schema.sql rejoué DEUX fois sur une grappe PostgreSQL 16
@@ -11681,6 +11682,11 @@ servi : `docs/CAHIER-LOT-2B-3.md`. Une seule relecture (« Accélérer ») ;
   défaut) » · « À la signature ». `devis.acompte_a_la_signature` naît vide ;
   vide ou faux, c'est le 8e jour. Quand « À la signature » n'est pas permis,
   une ligne dessous dit la PREMIÈRE cause (`pourquoiPasALaSignature`).
+  > **(30/11/2026, 2c-2) Sauf pour un client « pour son entreprise »**
+  > (DROIT-6, décision du 30/11 : « Ne rien imprimer ») : pour lui, une
+  > échéance jamais touchée n'imprime RIEN, et la pastille dit « Dès le 8e
+  > jour », sans « (par défaut) ». « Dès le 8e jour » ou « À la signature »
+  > choisis s'impriment comme avant.
 - **Quatre clés sur deux rangs** dans `motifs_refus_remise()`, signature
   inchangée :
 
@@ -12933,6 +12939,10 @@ servi : `docs/CAHIER-LOT-2B-6.md`. Une seule relecture (« Accélérer ») ;
   encore. », et, si un label était rangé, « En enregistrant, son label et son
   justificatif seront retirés de cette fiche. ». Un sous-traitant est une
   AUTRE ENTREPRISE, jamais un compte Opus, jamais `professional_partners`.
+  > **(30/11/2026, 2c-2) Opus l'écrit désormais** (réponse Q3 du 29/11) :
+  > sous « Non », « Le devis le dira à votre client, avec une phrase sur ce
+  > que l’absence de label peut changer pour ses aides. », et la page
+  > imprime cette phrase des aides dès qu'un « ne détient pas » y est écrit.
 - **Deux tables PRIVÉES** : `emetteur_labels` (46.2 ter : organisme,
   intitulé, numéro, `categories`, `valide_jusquau`, `justificatif_chemin`)
   et `emetteur_sous_traitants` (46.2 quater : `raison_sociale`, `siret`,
@@ -14131,6 +14141,13 @@ change dans Supabase ; **aucune reconstruction** : `expo-print` et
   remplacées et les signatures (les signatures seules pour un client
   professionnel). L'écran compte à part ce que la page montre et ce qu'elle
   ne montre pas encore (`PLACES_DES_MOTIFS`, `devis.js`, écrite une fois).
+  > **(30/11/2026, 2c-2) Les neuf places sont remplies, et aucune page n'en
+  > porte plus** : la réponse Q2 du propriétaire n'en a laissé aucune au
+  > bâtiment neuf. Restent « [à compléter : …] » et « [pour un
+  > particulier : …] ». L'écran compte désormais ce que la page montre, ce
+  > qui se règle dans Opus sans s'imprimer, et ce qui n'a pas encore de
+  > place (un seul point : la profession réglementée). Voir « Les blocs de
+  > droit du devis dans l'aperçu — étape 2c-2 ».
 - **Trois polices embarquées, en sous-ensembles** : Inter 400 et 700 (avec
   le latin étendu) et Oswald 600, réservée à des libellés FIXES (« DEVIS »,
   « Client »…) — jamais à un texte tapé, qu'elle ne sait pas toujours
@@ -14158,6 +14175,10 @@ change dans Supabase ; **aucune reconstruction** : `expo-print` et
   C'est lui que l'essai SQL de 2c-3a relira, le jour où la base calculera
   l'instantané. Le téléphone, l'e-mail et les notes du client n'y entrent
   jamais, ni le texte d'une demande.
+  > **(30/11/2026, 2c-2) 146 chemins**, l'instantané en version 2 : quatorze
+  > colonnes du devis de plus, `preuves_tva.declaration_texte`, et trois
+  > listes filtrées par le devis (lieux de dépôt, signes de qualité,
+  > sous-traitants).
 - **Les jours se résolvent à l'heure de Paris, sans horloge cachée**
   (`jourAParis`, `formats.js`, sans `Intl`) : la même entrée donne la même
   page dans tout fuseau, et `verifier-apercu` le prouve dans trois fuseaux et
@@ -14168,6 +14189,9 @@ change dans Supabase ; **aucune reconstruction** : `expo-print` et
   et « Exemple : 60 lignes ». Ils ne lisent ni n'écrivent rien en base, et
   chaque page porte « Exemple — données inventées ». Ils s'ouvrent dans un
   écran à eux (`apercuExemple`, d'`OpusApp`), PAS dans la carte de la saisie.
+  > **(30/11/2026, 2c-2) Cinq exemples** : « Exemple : tout urgent » et
+  > « Exemple : bâtiment neuf » s'ajoutent, et « Exemple : 60 lignes » est
+  > enrichi.
 - **« Détails de la fabrication »**, Opus Dev seulement : une rangée qui les
   montre À LA PLACE du document — la version d'iOS, le temps de chaque étape,
   les pages, les polices lues, et quatre EMPREINTES de huit caractères que
@@ -14176,6 +14200,9 @@ change dans Supabase ; **aucune reconstruction** : `expo-print` et
   sur l'iPhone, elles diraient que Hermes compose et tamponne comme `node`.
   Ni nom ni adresse. Le cahier les retire dans le commit qui clôt l'essai,
   sauf décision écrite (`docs/A-FAIRE.md`).
+  > **(30/11/2026, 2c-2) Six empreintes, et d'autres valeurs** : E1
+  > `eca09b1c` · E5 `329616fc` · E60 `3c820a3c` · Eu `57b90ad1` · En
+  > `eb09f397` · tampon `04bea5c4`. Les quatre ci-dessus ne valent plus.
 - **Ce qui change ailleurs** : `enteteImprimeDetaille` (`emetteur.js`) porte
   la logique de l'en-tête, ligne par ligne, avec la clé de ce qui manque ;
   `enteteImprime` la lit et rend EXACTEMENT ce qu'il rendait (prouvé, plus
@@ -14208,6 +14235,11 @@ change dans Supabase ; **aucune reconstruction** : `expo-print` et
   6 627 732, mesuré à la fin de la correction) : `pdf-lib`, les polices, et
   le témoin et les exemples de développement, que Metro range AUSSI dans le
   paquet publié. Le cahier s'arrêtait au-delà de 1,5 Mo : c'est 92 % du seuil.
+  > **(30/11/2026, 2c-2) 99,2 % du seuil** : 8 115 103 octets mesurés sur
+  > l'arbre qui est devenu `f6414fe` (même `src/`) (+101 700), environ
+  > 12 600 octets avant lui
+  > (DÉDUIT : la base de 6 627 732 octets n'est pas remesurée). Une décision
+  > à prendre avant les trois modèles et le logo.
 
 #### Les décisions du propriétaire
 
@@ -14554,6 +14586,484 @@ viennent du navigateur) ; VoiceOver,
 qui gagne un élément « Fermer » plein écran, sans rôle de bouton, sur
 chaque feuille (il ne faut PAS lui donner ce rôle : `mesure-devis` exige le
 contraire) ; Android, qui a le même Yoga.
+
+### Les blocs de droit du devis dans l'aperçu — étape 2c-2 (29-30/11/2026)
+
+Ce qui DÉCIDE vit dans des fichiers que `node` fait tourner :
+`src/data/mentions-devis.js` (nouveau, n'importe rien : les SEULS textes de
+droit que la page imprime), `src/lib/devis.js` (`droitsDuClient`,
+`REPONSES_EXCEPTION_URGENCE`, `lieuxDuDevis`, `sousTraitantsDuDevis`,
+`signesDuDevis`, `listesNecessaires`, quatre avis, `pastillesDeLEcheance`),
+`src/lib/document-devis.js` (les blocs), `src/lib/devis-html.js` (leurs
+classes, jamais un texte), `src/lib/instantane-devis.js`,
+`src/lib/composition-apercu.js` (`faitsDeLApercu`) et
+`src/lib/etapes-apercu.js` (`phrasesDeLApercu`). Ce qui ne s'imprime pas
+reste HORS de `src/`, dans `scripts/donnees/` : les 35 sources, avec leur
+texte et leur SHA-256 (`mentions-sources.json`, tirées de LEGI et du BOFiP
+par `scripts/extraire-mentions-sources.mjs`, joué à la main), les 39
+mentions obligatoires avec leur citation (`mentions-obligatoires.mjs`), la
+grille « pour qui » (`grille-2c-2.json`) et les mots interdits
+(`mots-interdits.mjs`). L'écran : `ApercuDevis.js`, `CarteLigne.js`,
+`ConditionsDevis.js`, `DechetsDevis.js`, `DevisScreen.js` (les exemples),
+`SaisieDevisScreen.js`. Les contrôles : `npm run verifier-mentions` (le
+60e), et neuf autres changés en le disant (`verifier-apercu`,
+`verifier-devis`, `verifier-legal`, `verifier-imports`, `verifier-atelier`,
+`verifier-emetteur`, `verifier-etats`, `verifier-postes`, `verifier-tva`).
+Commits `252dbcb` (la construction, poussé le 30/11 vers 12 h 26, heure de
+Paris) et `f6414fe` (la relecture et les deux décisions du 30/11, vers
+20 h 34). Le cahier : sa v2, écrite le 29/11 après quatre critiques
+adverses de la v1, archivée telle qu'elle a servi, avec en tête ce qui a
+changé depuis : `docs/CAHIER-LOT-2C-2.md`. Une seule relecture
+(« Accélérer »).
+
+**Rien n'est numéroté, remis, envoyé ni signé** (2c-3 à 2c-5) : tout reste
+en essai, « Document d’essai — sans valeur » sur chaque page. **Aucune
+migration** (réponse Q2, plus bas) : `schema.sql`, `motifs_refus_remise`,
+`cas-remise.json` et l'essai 49-remise ne bougent pas, `CONTRAT_B2` reste
+22 clés sur 14 rangs. **Aucun paquet nouveau, aucun module natif** : sur le
+PC, `git pull`, puis `npx expo start -c` ; Opus Dev n'est pas reconstruit.
+
+#### Ce qui est construit
+
+- **Les neuf places « [prochaine version d’Opus : …] » de 2c-1 sont
+  remplies, et aucune page n'en porte plus** (B.12 de `verifier-apercu` le
+  vérifie ; `verifier-mentions` ne le cherche pas dans les pages). Les
+  blocs de droit, chacun seulement là où il s'applique, et toujours dans
+  cet ORDRE, que les trois modèles garderont :
+  1. **le paiement** : « Aucun paiement ni aucune contrepartie, sous
+     quelque forme que ce soit, ne sera reçu avant l’expiration d’un délai
+     de sept jours à compter de la conclusion du contrat. », sur chaque
+     devis à un client qui ne commande pas « pour son entreprise », acompte
+     ou non (Q1), hors bâtiment neuf et hors devis tout urgent quand
+     l'exception de l'urgence vaut, SANS citer la loi : pour une
+     association ou une réponse vide, c'est une règle d'Opus. Quand un
+     acompte est demandé, une seconde phrase : le marqueur du rang 10 si
+     « À la signature » est choisi sans être permis (la phrase des sept
+     jours reste à côté) ; sinon, hors bâtiment neuf, « … payable à la
+     signature du devis » quand c'est permis, et, hors des sept jours,
+     « … au plus tôt le huitième jour suivant la conclusion du contrat »
+     (pour un client « pour son entreprise », seulement si « Dès le 8e
+     jour » a été choisi : DROIT-6) ;
+  2. **la retenue de garantie** : une rédaction d'Opus qui reprend la loi
+     n° 71-584 (dans `OPUS`, pas dans `REPRODUITS`), qui remplace la ligne
+     « Retenue de garantie : x % » de 2c-1 (« du montant de chaque
+     acompte » est provisoire, au juriste) ;
+  3. **l'attestation décennale** : « Attestation d’assurance décennale de
+     l’entreprise : à joindre à ce devis. » ;
+  4. **les déchets** : la quantité, la collecte séparée, ce qui se fait sur
+     le chantier, les points de collecte ou « Aucun dépôt : rien ne
+     quittera le chantier. », et le coût « (compris dans les prix du
+     devis) » (Q5) ;
+  5. **le label RGE et les sous-traitants** : pour l'entreprise, une phrase
+     par signe qui couvre des travaux cochés (« détient ») et une pour les
+     travaux déclarés sans label sur CE devis (« ne détient pas ») ; un
+     travail ni couvert ni déclaré n'a que le marqueur du bloc ; pour
+     CHAQUE sous-traitant choisi, « détient » ou « ne détient pas » selon
+     ce que son label porte parmi les travaux cochés — expiré, il dit
+     « ne détient pas » pour tous ; un justificatif est « à annexer à ce
+     devis » ; dès un « ne détient pas », la phrase des aides (Q3) ;
+  6. **la rétractation** : l'information du code de la consommation,
+     REPRODUITE. Quand l'exception de l'urgence vaut (un client à titre
+     privé, une association, une copropriété, une société civile) : sur un
+     devis TOUT urgent, la phrase de l'urgence seule, sous « Droit de
+     rétractation » ; sur un devis MIXTE, la phrase de l'urgence, puis
+     « Les informations ci-dessous valent pour les travaux qui ne sont pas
+     marqués « réparation urgente ». », puis l'information ;
+  7. **les pièces remplacées** : « … OUI □ NON □ », sur tout devis à un
+     client qui ne commande pas « pour son entreprise » (Q4) ;
+  8. **la certification du taux réduit** : les modèles de l'administration
+     (BOFiP), un par taux, sous un préfixe, avec des pointillés, puis une
+     zone « Date : » et une zone « Signature du client : » — jamais sur un
+     devis « Oui » à « Pour la TVA », dont chaque ligne à taux réduit porte
+     son marqueur ;
+  9. **la demande de commencer avant la fin du délai**, sa case « □ »
+     jamais pré-cochée ;
+  10. **les signatures** : « Pour l’entreprise » et « Le client » ;
+      au-dessus de la signature du client, « Bon pour accord sur le devis
+      n° DEV-2026-···· d’un montant de … » (Q6 ; le total LU, avec « TTC »
+      au régime réel) ; dessous, « Fait en ……… exemplaires originaux. » ;
+      JAMAIS seules dans leur enveloppe ;
+  11. **le formulaire de rétractation**, au mot, AU DÉBUT D'UNE PAGE À LUI
+      (`.page-a-part`, le seul sélecteur qui porte `break-before: page`) —
+      un devis tout urgent le porte aussi : la loi le veut sans condition.
+
+  Et la mention de franchise, `MENTION_FRANCHISE`, écrite une fois, que
+  `devis.js` et `emetteur.js` importent au lieu de la réécrire.
+- **« Pour qui », écrit une fois** : `droitsDuClient` dit, pour la réponse
+  « à quel titre » VALABLE, le chantier et les lignes, quels blocs la page
+  porte. Les contrôles la jugent contre une GRILLE (36 lignes × 5 réponses)
+  et contre des oracles à eux. Un client « pour son entreprise » n'a ni les
+  sept jours, ni la rétractation, ni les pièces remplacées.
+- **Un devis « Oui » au bâtiment neuf** (« Pour les droits de votre
+  client ») ne porte ni rétractation, ni formulaire, ni demande de
+  commencer, ni sept jours, ni phrase de l'urgence (L. 221-2 12°) ; les
+  pièces remplacées restent ; « À la signature » y reste interdit (le rang
+  10, R1 du 13/11). Aucune place, aucun point de plus dans « Pour le
+  remettre » (Q2) : un AVIS non bloquant sous « À vérifier » dit ce que le
+  code de la construction peut demander (dix jours pour se rétracter, aucun
+  paiement ni engagement de payer pendant ce délai, une information dans le
+  contrat) et finit par « ne recevez rien, pas même un chèque à encaisser
+  plus tard, avant la fin de ce délai. ». Relu contre CCH L. 271-1 et
+  L. 271-2, il n'est pas mot pour mot le texte proposé le 29/11 dans les
+  notes des décisions de la session : quatre tournures changées, chacune
+  avec sa raison, à montrer au propriétaire.
+- **« À joindre », jamais « jointe »** : rien ne part avec le devis avant
+  2c-4, qui joindra les fichiers. Et aucun vrai devis ne se remettra entre
+  2c-3 et 2c-4.
+- **Trois textes officiels reproduits mot pour mot** (l'information sur la
+  rétractation, le formulaire, les pièces remplacées) et **les deux modèles
+  de certification** de l'administration, dans `REPRODUITS`. Chacun se
+  refait depuis sa source par une recette : `commeImprime`, puis des
+  « paires » de trois genres seulement (une coordonnée de l'entreprise, un
+  passage du même texte, un retrait). Ce qu'Opus écrit lui-même est dans
+  `OPUS`, jamais présenté comme officiel ; ce que la page écrit à la place
+  d'une mention qui manque, dans `MARQUEURS_DROIT`, chacun avec la clé du
+  point de « Pour le remettre » qu'il montre (aucune pour « voir
+  l’en-tête », compté une fois dans l'en-tête). Une coordonnée manquante
+  dans l'information ou le formulaire s'écrit « [à compléter : voir
+  l’en-tête] », dans la ligne.
+- **L'instantané apprend** (version 2) quatorze colonnes du devis, dont
+  `chantier_neuf_tva` et `acompte_a_la_signature`,
+  `preuves_tva.declaration_texte`, et trois listes FILTRÉES par le devis :
+  les lieux de dépôt et les sous-traitants qu'il CHOISIT, les signes de
+  qualité qui portent un travail COCHÉ — jamais tout « Mon entreprise ».
+  `champs-instantane.json` passe de 110 à 146 chemins. Une liste nécessaire
+  que le téléphone n'a pas pu lire ARRÊTE l'aperçu, avec « Revenir au
+  devis » : ce que le téléphone n'a pas lu ne s'imprime pas.
+- **« Ce que montre cet aperçu » dit un fait par phrase**
+  (`phrasesDeLApercu`) : ce qu'il manque ; le numéro et la date, qui se
+  poseront à la remise ; les pièces à joindre, en quatre formes selon ce
+  que la page porte VRAIMENT ; « La présentation changera avec les trois
+  modèles et votre logo ; le contenu, non. » ; le bâtiment neuf ;
+  l'exemple ; les avis. La phrase de 2c-1, « ce qui viendra est marqué dans
+  la page », est partie avec les places.
+- **Quatre avis de plus sous « À vérifier »**, qui ne bloquent rien et
+  lisent la même grille que la page : le photovoltaïque à 5,5 %, le devis
+  MIXTE (« Faites plutôt deux devis »), la réparation urgente hors du
+  domicile d'un particulier, le bâtiment neuf.
+- **Les aides de la saisie disent ce que la page fait maintenant** :
+  l'échéance de l'acompte (réécrite après la réponse Q1 : « … ; le devis le
+  dit à votre client. »), le taux réduit (« Le devis imprime, au-dessus des
+  signatures, la certification proposée par l’administration… »), « Je ne
+  détiens pas de label » et un sous-traitant sans label (« … avec une
+  phrase sur ce que l’absence de label peut changer pour ses aides »), et,
+  sous le coût des déchets, « Le devis dira que ce coût est compris dans les
+  prix de vos lignes : s’il ne l’est pas, ajoutez une ligne pour
+  l’évacuation des déchets. ».
+- **Cinq exemples dans Opus Dev** au lieu de trois : « Exemple : 60 lignes »
+  enrichi (un signe pour deux travaux, un sous-traitant labellisé pour une
+  partie seulement, « Aucun dépôt », un devis mixte, les deux
+  certifications), et deux nouveaux, « Exemple : tout urgent » et
+  « Exemple : bâtiment neuf ». Fabriqués dans `apercu-exemples.js` : la
+  démonstration ne change pas. « Détails de la fabrication » montre SIX
+  empreintes au lieu de quatre (Eu et En s'ajoutent).
+- **Trois drapeaux de relecture**, vides, dans `legal.js` :
+  `MENTIONS_RELUES_PAR` (un RÔLE, jamais un nom), `MENTIONS_RELUES_LE`,
+  `MENTIONS_RELUES_EMPREINTE` (le SHA-256 de ce que le juriste a relu : un
+  seul caractère changé ensuite la périme). `verifier-legal` refuse qu'Opus
+  quitte `'essai'` sans eux, et refuse dès maintenant qu'on en remplisse un
+  sans les deux autres. La `VERSION` des conditions ne change pas : la
+  phrase des CGU sur les déclarations de l'artisan, et leur ré-acceptation,
+  sont reportées à 2c-3, la première étape où un texte part chez quelqu'un.
+- **Les contrôles.** `verifier-mentions` : chaque mention obligatoire et sa
+  citation EXACTE de sa source ; le SHA-256 des 35 sources, et celui des
+  trois textes reproduits écrit EN DUR dans le contrôle ; chaque texte
+  reproduit refait depuis sa source ; chaque rédaction d'Opus égale à sa
+  copie en toutes lettres ; et chaque mention à sa place EXACTEMENT quand
+  elle est due, jugée par un oracle écrit à part sur 947 cas (0,6 s, sous
+  un plafond de 30 s écrit en dur). `verifier-apercu` : B.12 réécrit autour
+  d'un oracle ; B.16 (aucune aide de l'écran ne finit dans la page, phrase
+  par phrase) ; C.5 (le formulaire, et lui seul, porte `.page-a-part` et
+  commence par son titre ; les signatures jamais seules) ; B.9 (le « Bon
+  pour accord » et le « Total » égalent le total de la base, et le coût des
+  déchets n'y entre jamais). Une seule liste de mots interdits, quinze
+  règles, dont « (5) », la marque d'une instruction restée dans un texte
+  reproduit. Et `verifier-imports` refuse qu'un fichier de `src/` charge un
+  fichier hors de `src/`, `assets/`, `package.json` et `app.json` : c'est
+  ce qui garantit que `scripts/donnees/` ne part jamais sur le téléphone.
+- **Ce que le droit coûte en pages** (Chromium, à l'échelle d'iOS : pas
+  l'iPhone) : « Exemple : 1 ligne » passe d'une page à QUATRE, dont le
+  formulaire seul ; « 5 postes » en fait cinq, « 60 lignes » sept, « tout
+  urgent » trois, « bâtiment neuf » deux. Le modèle « Compact » ne pourra
+  réduire que le détail des travaux, jamais les blocs de droit.
+- **Le paquet iOS** : 8 115 103 octets, mesuré sur l'arbre non commité
+  qui est devenu `f6414fe` (le même `src/`, relevé par empreintes SHA-256),
+  soit +101 700 depuis la fin de 2c-1 et **99,2 % du seuil** de +1,5 Mo
+  que le cahier de 2c-1 s'était donné : il reste environ 12 600 octets
+  (DÉDUIT : la base de 6 627 732 octets est lue dans la section de 2c-1,
+  pas remesurée). Les trois modèles et le logo le dépasseront
+  probablement : **c'est une décision à prendre AVANT eux**, pas une
+  alarme. Les pistes : le témoin et les exemples, données de développement
+  que Metro range aussi dans le paquet publié (le témoin seul pèse 53 467
+  octets de source), et `PAIRES` et `commeImprime`, des notes de
+  développeur que `mentions-devis.js` fait entrer dans le paquet (TECH-2).
+
+#### Les décisions du propriétaire
+
+| date | sa réponse | ce qu'elle a construit |
+|---|---|---|
+| 29/11 au soir | Q1, quand le client paie : **« La phrase de la loi (Recommandé) »** | la phrase des sept jours sur chaque devis à un client qui ne commande pas « pour son entreprise », acompte ou non, sauf un devis tout urgent quand l'exception vaut ; l'écran conseille d'attendre le 8e jour ; la pastille « Dès le 8e jour » reste |
+| 29/11 au soir | Q2, un devis « Oui » au bâtiment neuf : **« Le remettre quand même »** (la réponse C ; la recommandation était A, le refuser) | aucune migration, aucun rang 15, aucune place dans la page ; ni rétractation, ni formulaire, ni demande, ni sept jours, ni phrase de l'urgence ; un avis non bloquant ; « À la signature » reste interdit |
+| 29/11 au soir | Q3, quand le label manque : **« Une phrase générale (Recommandé) »** | « Lorsque l’octroi d’une aide financière est subordonné à la détention d’un label ou d’un signe de qualité pour une catégorie de travaux, cette aide ne peut pas être obtenue pour les travaux de cette catégorie réalisés par une entreprise qui ne le détient pas. », provisoire (le juriste dira s'il faut nommer les aides) |
+| 29/11 au soir | Q4, les pièces remplacées : **« Sur tous ces devis (Recommandé) »** | la question et ses deux cases sur tout devis à un client qui ne commande pas « pour son entreprise » |
+| 29/11 au soir | Q5, le coût des déchets : **« « Compris dans les prix » (Recommandé) »** | « (compris dans les prix du devis) » sur la page, et le rappel sous le champ du coût |
+| 29/11 au soir | Q6, au-dessus de la signature du client : **« Le numéro et le total (Recommandé) »** | « Bon pour accord sur le devis n° … d’un montant de … », et « Fait en ……… exemplaires originaux. » dessous |
+| 30/11 | DROIT-6, un client « pour son entreprise » dont l'échéance n'a jamais été touchée : **« Ne rien imprimer (Recommandé) »** | la page ne dit rien de l'échéance ; « Dès le 8e jour » ou « À la signature » choisis s'impriment comme avant ; pour ce client, la pastille dit « Dès le 8e jour », sans « (par défaut) » |
+| 30/11 | DROIT-3, un bâtiment neuf avec un acompte « À la signature » : **« Oui, ce texte (Recommandé) »** | le marqueur devient « [à compléter : quand se paie la somme demandée d’avance — voyez « Conditions »] » ; les autres devis gardent « … — pas avant sept jours pour ce client] » |
+
+#### Ce qu'il ne faut pas redécouvrir
+
+> **Un texte officiel se refait depuis sa source, par une recette qu'un
+> contrôle rejoue — et la typographie d'Opus n'y touche que l'apostrophe et
+> les guillemets.** La v1 du cahier mettait des espaces insécables avant
+> « : » dans les textes reproduits ; les sources et la page de 2c-1 ont une
+> espace ordinaire (mesuré) : la page aurait mêlé deux typographies. Toute
+> autre substitution que les trois genres permis ferait du texte une
+> rédaction d'Opus, rangée dans `OPUS`. Et les mots interdits se jugent sur
+> ce que le fichier EXPORTE, jamais sur les sources : jugées, 13 sources sur
+> 35 rougiraient (mesuré à la construction).
+
+> **Une phrase de droit écrite deux fois finit par diverger.**
+> `MENTION_FRANCHISE` vit dans `mentions-devis.js`, que `devis.js` et
+> `emetteur.js` importent : une copie changée seule rougit (sabotage S68).
+
+> **Monter trois versions ensemble rend les empreintes aveugles : on
+> construit en deux temps.** B.15 compare chaque document à son empreinte
+> sous la MÊME version ; monter l'instantané, la composition et le gabarit
+> d'un coup aurait laissé passer n'importe quel document. B.15 est resserré
+> (un document changé exige `VERSION_COMPOSITION` montée, quelle que soit
+> celle de l'instantané), et l'instantané est monté seul d'abord, avec la
+> preuve qu'AUCUN document ne changeait : 271 documents égaux sur 271, et un
+> `--figer` repris des empreintes de HEAD qui réécrit le même fichier au
+> caractère près. La composition et le gabarit sont venus ensuite.
+
+> **Une empreinte dit QUE la page a changé, jamais si elle est juste.** Le
+> banc de la construction a trouvé des défauts que B.15 SEUL voyait (« Aucun
+> dépôt » imprimé avec un tri qui nomme une sorte, le coût des déchets dans
+> le total, « ne détient pas » pour un travail couvert…) ; la relecture a
+> remis vingt-cinq défauts dans la page, et dix-neuf n'étaient vus que par
+> B.15 (CTL-1). Or un
+> `--figer` sous une version montée les laisse tous passer — et la
+> correction de la relecture a justement monté la composition à 3 puis
+> figé. D'où des ORACLES écrits en toutes lettres : le contenu des blocs,
+> les déchets et l'énergie, et l'échéance de la somme demandée d'avance,
+> jugée deux fois, par un oracle de `verifier-apercu` et un autre de
+> `verifier-mentions`. Éprouvé : un ancien comportement remis, la composition
+> montée à 4 puis figée, B.15 reste vert et les oracles rougissent.
+
+> **Une empreinte partie ne se refige pas sous la même version.** La
+> composition 2 est partie avec `252dbcb` ; les corrections l'ont montée à
+> 3. DROIT-3 et DROIT-6, faits avant l'envoi de la 3, sont restés sous
+> elle : `--figer` refuse un document changé sous la même version, et
+> l'agent est reparti du fichier d'empreintes de HEAD (la 2, la dernière
+> envoyée) pour refiger. Trois documents ont changé, relus un par un, et
+> aucun autre.
+
+> **Un contrôle qui relit la fonction qu'il juge ne juge rien.** B.12
+> relisait `droitsDuClient` pour savoir quels blocs attendre : un formulaire
+> retiré d'un devis tout urgent passait (S13 bis). Il juge désormais par un
+> oracle écrit dans le contrôle, que `droitsDuClient` doit égaler.
+
+> **Quand une aide et la page se contredisent, chercher laquelle a tort
+> avant de toucher un mot** (DROIT-1, DROIT-2 et ECRAN-1, une seule
+> racine). Sur un devis tout urgent, pour une petite entreprise hors de son
+> activité ou sans réponse « à quel titre », l'aide de l'échéance disait
+> « le devis le dit à votre client » et la page ne le disait pas. La
+> construction l'avait vu et laissé ; la relecture de l'écran proposait de
+> changer l'aide. C'était la PAGE qui avait tort : L. 221-10 4° et
+> L. 221-28 8° ont la même condition, « au domicile du consommateur », et
+> la prudence d'Opus (le rang 10, 12-13/11) refuse cette exception à une
+> petite entreprise et à une réponse vide — la page l'appliquait, et, avec
+> « À la signature », posait en même temps le marqueur qui la refuse. Une
+> liste écrite une fois, `REPONSES_EXCEPTION_URGENCE`, lue par
+> `signaturePermise` ET par `droitsDuClient`. Mesuré sur une matrice de 30 cas : 2 aides fausses et 4
+> écarts entre la page et le rang 10 avant, 0 et 0 après ; 4 documents sur
+> 276 changent (cas-remise 94, 97, 98, 99). Une propriété le tient
+> désormais : l'aide dit « le devis le dit » ⇒ la page imprime les sept
+> jours.
+
+> **Un fait de la page se lit dans ce que la composition a POSÉ, jamais en
+> cherchant un mot dans tout le document** (TECH-1). « Ce que montre cet
+> aperçu » comptait l'attestation à joindre en cherchant « à joindre à ce
+> devis » dans tous les textes : une désignation tapée « Photos à joindre à
+> ce devis » faisait annoncer, sur un devis « Non » à la décennale, une
+> attestation que la page ne demandait pas. La ligne se reconnaît
+> maintenant par ÉGALITÉ (`LIGNE_DECENNALE`, écrite une fois). Puis
+> l'épreuve des corrections a trouvé le trou de la vérification nouvelle :
+> son texte tapé finissait TOUJOURS par « à annexer à ce devis », et trois
+> règles fausses passaient au vert (F2b, F2c, F5). **Un texte d'épreuve qui
+> finit toujours pareil n'éprouve qu'une forme** : sept formes désormais,
+> l'ancienne et la fin exacte de chaque modèle d'Opus qui porte une pièce,
+> avec et sans son point, prises dans `mentions-devis.js` (le modèle),
+> jamais dans le code jugé.
+
+> **Un cas que l'application ne fabrique jamais peut quand même venir de
+> la base** (C8). Les sortes de déchets s'impriment dans l'ordre du
+> catalogue ; l'application les range à chaque appui, la base ne trie rien.
+> Aucun cas n'avait donc un autre ordre, et un `map` à la place du `filter`
+> passait tous les contrôles. Une version plus ancienne ou un client
+> modifié peuvent écrire un autre ordre : un document composé À PART, aux
+> sortes rangées à l'envers, le tient. Même épreuve, autre trou (E7) : une
+> prop posée deux fois dans `<CarteLigne>` (la dernière gagne) n'était vue
+> que par le cliquet du linter, et **une garde de linter se consomme** — un
+> changement qui corrige une autre alerte la libère. La vérification lit
+> maintenant la valeur dans la balise.
+
+> **Une décision qui change ce que la page imprime se relit contre ce que
+> l'écran promet** (DROIT-6). Une fois « rien d'imprimé » pour un client
+> « pour son entreprise », la pastille « Dès le 8e jour (par défaut) »
+> devenait fausse pour lui : `pastillesDeLEcheance` lui dit « Dès le 8e
+> jour », un texte qui existait. C'est une conséquence de sa décision, pas
+> une décision de plus : à lui montrer.
+
+> **Une phrase d'écran qui résume la loi se relit contre l'article**
+> (DROIT-4). « Ces chantiers sortent du code de la consommation » était
+> faux : L. 221-2 n'écarte les chantiers neufs que du chapitre des contrats
+> signés hors établissement ou à distance, et la page du même devis porte
+> encore le médiateur et les pièces remplacées. La phrase venait de la
+> rédaction de la session, pas du propriétaire. Elle dit maintenant
+> « … sortent des règles du code de la consommation sur les contrats signés
+> hors de vos locaux ou à distance (art. L. 221-2) … ». **Et un texte de
+> droit changé AVEC sa copie figée passe tous les contrôles** (C2, laissé
+> ouvert) : c'est une décision visible dans le diff d'un contrôle, et seule
+> la relecture du juriste la tient — d'où les drapeaux `MENTIONS_RELUES_*`.
+
+> **Un correctif reçu d'un autre agent se relit aux octets.** Celui des
+> oracles de CTL-1 portait deux classes d'expression régulière écrites avec
+> des caractères INVISIBLES (une insécable et une fine insécable, en
+> clair) ; elles ont été récrites avant d'entrer. Aucune ligne ajoutée au
+> dépôt n'en porte (mesuré).
+
+#### Vérifié, et comment
+
+| | relevé |
+|---|---|
+| `npm run verifier` | 60 sur 60, code 0, avant chaque commit ; relancé à la fin sur `f6414fe` : 77,0 s |
+| `verifier-mentions` · `verifier-apercu`, relancés pour cette section sur `f6414fe` | code 0 · code 0 ; 947 cas en 0,6 s ; les six empreintes ci-dessous |
+| le linter | 32, le cliquet |
+| `generer-cas-remise --verifier` | 237 cas, code 0, sur une grappe PostgreSQL 16 privée : la VRAIE fonction rend toujours `cas-remise.json`, rien n'a bougé dans « Pour le remettre » |
+| `npm run essais-sql` | 38 sur 38 à la construction ; pas relancé après les corrections (`supabase/` intact) ; le job `essais-sql` de GitHub, vert sur les deux commits |
+| les quatre exports et `lire-exports`, sur l'arbre non commité devenu `f6414fe` (même `src/`) | code 0 ; un « Exported » et zéro « Import stack » chacun ; dans le `.hbc` iOS (UTF-16), le marqueur du neuf et « contrats signés hors de vos locaux ou à distance », l'ancienne phrase absente. Relevé à la construction : « Bon pour accord sur le devis » dans le paquet, ni la liste des mots ni les sources |
+| `mesure-apercu`, au navigateur | 227 justes, 0 en échec (60 s) |
+| `mesure-devis`, passage COMPLET | 1 238 justes, 0 en échec, 43 min 30 s |
+| un pointage au navigateur des trois corrections du 30/11, en vrais événements tactiles | 14 justes : la carte d'une ligne à 10 % de « Sol du séjour » (TVA « Oui ») montre la phrase du rang 3 ; « Muret de clôture » passé « pour son entreprise » : les pastilles sans « (par défaut) », rien d'imprimé, puis le huitième jour une fois choisi ; le neuf avec « À la signature » porte « … — voyez « Conditions »] ». Un script HORS du dépôt, non rejouable, non éprouvé par sabotage |
+| les bancs de sabotages | construction : 93 joués, 92 refusés par la vérification visée, 1 par une autre, 0 vert (12 sans objet : 9 sous Q2, 3 dès le cahier). Corrections : 11 sur 11. Leur épreuve : 31, quatre trous, trois fermés (F2b, F2c, F5), un laissé ouvert (C2). Suite du 30/11 : 9 sur 9, puis son épreuve, 47 : deux trous fermés (E7, C8), deux laissés ouverts (C14, C16 : des sabotages des oracles eux-mêmes, que B.15 seul voit) |
+| la relecture unique | quatre angles (droit, technique, écran, contrôles) : 35 constats, aucun « grave » au sens d'« Accélérer » ; chaque « moyen » contredit ; corrigés : DROIT-1, DROIT-2 et ECRAN-1, DROIT-4, TECH-1 (avec ECRAN-5), puis, après les réponses du 30/11, DROIT-3, DROIT-6, ECRAN-2 et CTL-1 ; le reste dans `docs/A-FAIRE.md` |
+| la vraie base | aucune migration, aucune écriture. Lue par sa FORME : les 50 colonnes que lit l'instantané existent, `authenticated` les lit, `anon` non. La seule que l'application lit pour la première fois, `preuves_tva.declaration_texte`, existe ; `authenticated` peut la lire, `anon` non |
+| GitHub | « Vérifier » vert sur `252dbcb` et `f6414fe`, les deux jobs (`verifier`, `essais-sql`), relevé par `gh api` |
+
+#### ESSAYÉ SUR L'IPHONE le 30/11/2026
+
+Par le propriétaire, dans Opus Dev, après `git pull` et `npx expo start -c`
+(sans reconstruction), sur la version `f6414fe`. Les sept questions qu'on
+lui a posées, puis ses réponses, mot pour mot :
+
+1. « Exemple : 1 ligne » : combien de pages ? Le formulaire de rétractation
+   commence-t-il en haut d'une page ?
+2. « Exemple : 5 postes (9 lignes) » : la page des signatures contient-elle
+   aussi autre chose que les signatures ?
+3. « Exemple : tout urgent » : la phrase sur la réparation urgente, puis le
+   formulaire à la fin ? Le texte ne parle-t-il nulle part de « quatorze
+   jours » ?
+4. « Exemple : bâtiment neuf » : la ligne à 10 % a-t-elle un repère orange ?
+   Le devis n'a-t-il ni texte sur la TVA réduite, ni rien sur la
+   rétractation ?
+5. Partout : un bloc est-il coupé entre deux pages ? La case « □ » est-elle
+   bien un carré, et pas un « ? » ?
+6. « Exemple : 60 lignes » → « Détails de la fabrication » : les six codes,
+   E1 `eca09b1c`, E5 `329616fc`, E60 `3c820a3c`, Eu `57b90ad1`, En
+   `eb09f397`, tampon `04bea5c4` ?
+7. Un de ses brouillons : les nouveaux blocs ? Et, pour un client « pour son
+   entreprise », la pastille « Dès le 8e jour » ?
+
+> « 1/ le devis fais 4 page le formulaire et le model de formulaire de
+> retractation et une seul page en 4 eme page . 2/ sur la page de signature
+> il y a la case pour commencer les travaux avant le delais de retractation .
+> 3 / je vois la phrase qui explique que il n'y a pas de dalis de
+> retractation mais a la fin des document il y a quand meme un formulaire de
+> retractation . 4 /oui je voit la ligne orange et non il n'y a aucun
+> document sur la tva reduite ni sur la retractation . 5/ non  . 6 /oui .
+> 7/ oui mais si je met pour sont entreprise  dans sont activite principal
+> je ne voit pas de delais de retractation et je voit pour le paiment
+> payable au plus tot le huitieme jour »
+
+Puis, à une question posée à part : la case est-elle un petit carré vide ?
+« Oui, un carré vide ».
+
+| question | ce que la réponse établit |
+|---|---|
+| 1 | **WebKit respecte `break-before: page`** : le formulaire est seul sur sa page, la quatrième. C'était NON VÉRIFIÉ ; s'il l'avait ignoré, 2c-3 aurait dû refuser la remise. Quatre pages, comme sous Chromium |
+| 2 | la page des signatures n'est pas seule : la demande de commencer est au-dessus, dans la même enveloppe (D30), comme voulu |
+| 3 | **voulu**, et c'est la question qui demande le plus d'explication : un devis TOUT urgent porte la phrase de l'urgence ET le formulaire (DR4). L. 221-9 al. 4 veut le contrat « accompagné du formulaire type », sans condition, et L. 242-6 punit son absence ; l'en-tête officiel du formulaire dit de le renvoyer « uniquement si vous souhaitez vous rétracter » : il ne promet aucun droit. Le propriétaire l'a remarqué comme une contradiction ; c'est au juriste (J-V14) |
+| 4 | le marqueur orange sur la ligne à 10 %, aucune certification, aucun bloc de rétractation (Q2) |
+| 5 | rien n'est coupé entre deux pages ; la case « □ » est un carré (Inter la dessine sous WebKit) |
+| 6 | **les six empreintes sont égales** : sous Hermes, l'iPhone compose les cinq exemples et tamponne le témoin octet pour octet comme `node`. C'était le premier risque de 2c-1, et la première preuve qu'il est écarté pour les blocs de droit |
+| 7 | les blocs sont sur son brouillon ; « pour son entreprise » ne porte aucun bloc de rétractation (juste). Mais « payable au plus tôt le huitième jour » s'imprime : relevé par la FORME sur la vraie base, son brouillon porte `acompte_a_la_signature = false`, écrit pendant l'essai de 2b-3 (16/11). DROIT-6 imprime un choix fait : la page est juste. **Le manque est ailleurs : un choix fait ne pouvait plus être retiré**, donc ce brouillon ne pouvait plus revenir à « ne rien écrire » (section suivante) |
+
+Ce que l'essai n'a pas dit : le temps de fabrication ; les niveaux de gris ;
+si un nom tient sur les pointillés de « Je soussigné(e) » ; VoiceOver.
+
+#### Le soir du 30/11 : un choix qui ne se retirait pas
+
+Posées au propriétaire après son essai, ses réponses mot pour mot :
+
+| question | réponse |
+|---|---|
+| comment revenir à « rien de choisi » dans « Quand le client paie » ? | **« Un 2e appui retire (Recommandé) »** : toucher une seconde fois la pastille déjà choisie retire le choix, pour tous les clients. Pour un particulier, vide vaut le 8e jour : la page ne change pas |
+| la phrase « Rien de choisi : le devis ne dira pas quand se paie cette somme. » sous les pastilles, pour un client « pour son entreprise » ? | **« Oui, cette phrase (Recommandé) »** |
+
+La règle de 2b-4, « une pastille déjà choisie ne se défait pas au second
+appui », vaut toujours pour le PRIX DU DEVIS (gratuit ou payant) : elle ne
+change pas. La construction des deux changements est décrite à sa date,
+avec son commit.
+
+#### Ce qui n'a PAS été vérifié
+
+- **sur l'iPhone**, après l'essai du 30/11 : VoiceOver, les niveaux de
+  gris, le temps de fabrication, un nom long sur les pointillés, et
+  `break-inside: avoid` sur un devis plus long que les exemples (le
+  formulaire en tête de page, le nombre de pages et les six empreintes,
+  eux, sont vus) ;
+- **au navigateur, la page n'est qu'indicative** : les PDF de Chromium
+  prouvent la chaîne, pas le document (échelle 1,0667). Sous Chromium, les
+  deux colonnes de signatures ne sont pas alignées (environ 14 points),
+  sans rien chevaucher ;
+- **deux des quatre avis n'ont été vus à l'écran par aucune mesure écrite**
+  (le photovoltaïque à 5,5 % et le bâtiment neuf) : `verifier-devis` les
+  fait tourner, sur 28 cas ;
+- **`mesure-apercu` compare la phrase du neuf à la constante qu'il
+  importe** : seul `verifier-apercu` la tient mot pour mot ;
+- **le corpus de `verifier-apercu`** n'a aucun devis mixte pour une petite
+  entreprise ou sans réponse (`verifier-mentions` et les avis les
+  tiennent), et la vérification « texte tapé » n'atteint les lieux de
+  dépôt, les signes et les sous-traitants que sur 2, 3 et 2 cas ;
+- **le droit** : aucun texte nouveau n'a été lu par le propriétaire ni par
+  un juriste ; les trois drapeaux sont vides ; les sources ont été lues dans
+  LEGI (jusqu'aux quotidiennes du 28/11) et dans le jeu ouvert du BOFiP
+  (29/11), jamais sur Légifrance (403 au conteneur). La question n° 2 du
+  juriste, à poser AVANT 2c-3 : un devis de fourniture et pose est-il une
+  vente (J-V1) ? Si oui, l'information sur la rétractation, qui imprime le
+  départ du délai d'un service (« jour de la conclusion du contrat »,
+  provisoire), et la demande de commencer sont à revoir ;
+- **les trous laissés ouverts** : C2 (un texte de droit de l'écran changé
+  avec sa copie), C14 et C16 (un oracle neutralisé en même temps que le
+  défaut qu'il garde) ;
+- le banc complet de la construction n'a pas été rejoué après les
+  corrections (seuls les bancs des corrections) ; Android n'est
+  qu'exporté.
+
+**Le geste qui reste au propriétaire** (cahier §11.7), à faire avant le
+premier VRAI devis — rien ne presse tant que tout est en essai : ouvrir sur
+Légifrance et sur le BOFiP les cinq textes officiels (le formulaire,
+l'information sur la rétractation, les pièces remplacées, la mention de
+franchise, les modèles de certification), les copier-coller dans la
+conversation, un par message, sans rien recopier à la main : Opus les
+comparera, à la machine, à ce qu'il imprime. Toujours ouvert.
+
+La suite : `docs/A-FAIRE.md`, « Après l'étape 2c-2 » ; `docs/PLAN-DEVIS.md`
+10.29. L'étape suivante est **les trois modèles (Classique, Épuré, Compact)
+et le logo** — avec, avant elle, la décision sur le poids du paquet —, puis
+2c-3a, 2c-3b, 2c-4 et 2c-5 (l'ordre décidé le 29/11).
 
 ## L'icône d'Opus — le logo du propriétaire (02/11/2026)
 
