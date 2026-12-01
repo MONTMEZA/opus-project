@@ -105,8 +105,21 @@ import { TRAVAUX_ENERGIE } from '../data/travaux-energie.js';
  *  - DROIT-3 (« Oui, ce texte ») : sur un devis « Oui » au bâtiment neuf, le
  *    marqueur du rang 10 renvoie à « Conditions »
  *    (`MARQUEURS_DROIT.acompteSignatureNeuf`) au lieu de dire « pas avant
- *    sept jours pour ce client ». */
-export const VERSION_COMPOSITION = 3;
+ *    sept jours pour ce client ».
+ *
+ * 4 depuis le 01/12/2026 (étape « modèles et logo », M1, étape 1b) : le
+ * document EXPOSE, sans qu'aucune page ne change (B.15 le prouve : aucune
+ * empreinte `html` ne bouge) —
+ *  - `cases` sur chaque ligne du détail et des options : la quantité, le prix
+ *    à l'unité, le taux de TVA et les précisions, chacun à part, pour la
+ *    présentation « Classique » (étape 2) ;
+ *  - `intitules` sur les SEULES lignes devant lesquelles « Classique » posera
+ *    la rangée des titres de colonnes (réponse (a) du propriétaire à Q1) ;
+ *  - `marqueursDeLaPage` : la liste des textes que la composition a posés
+ *    COMME marqueurs (« [à compléter : …] », « [pour un particulier : …] »),
+ *    pour que le gabarit les colore par ce qu'ils SONT, plus par leur
+ *    premier caractère (TECH-4, étape 2). */
+export const VERSION_COMPOSITION = 4;
 
 /* L'espace insécable et la case, par leur code : aucun caractère invisible
    ni aucune séquence d'échappement dans ce fichier. */
@@ -385,8 +398,9 @@ function casesDeLaLigne(l, reel) {
  * 45,00 € HT · TVA 10 % », puis « · fourniture non comprise »,
  * « · réparation urgente ». C'est exactement la chaîne d'avant M1, au
  * caractère près (la preuve : les empreintes de B.15, inchangées sans
- * `--figer`) : la page d'Épuré ne bouge pas. Seul endroit où la clé
- * `detail` d'une ligne est calculée.
+ * `--figer`) : la page d'Épuré ne bouge pas. La clé `detail` d'une ligne
+ * n'est faite que par elle, sur les `cases` de CETTE ligne (B.17 le lit
+ * dans le code).
  */
 function assemblerLeDetail(c) {
   const morceaux = [];
@@ -395,7 +409,38 @@ function assemblerLeDetail(c) {
   if (c.precisions) morceaux.push(c.precisions);
   return morceaux.join(' · ');
 }
-function detailDeLaLigne(l, reel) { return assemblerLeDetail(casesDeLaLigne(l, reel)); }
+
+/**
+ * LES TITRES DES COLONNES de la présentation « Classique » (M1, cahier §2.2,
+ * §2.3) : un objet NEUF à chaque ligne qui les porte (aucun objet partagé
+ * dans le document). La colonne « TVA » n'existe qu'au régime réel — même
+ * pour une ligne sans taux, dont la case restera vide ; en franchise et au
+ * régime non déclaré, `tva` vaut `null`.
+ */
+const intitulesDesColonnes = (reel) => ({
+  designation: 'Désignation', quantite: 'Quantité', prixUnitaire: 'Prix unitaire', tva: reel ? 'TVA' : null, total: 'Total',
+});
+
+/**
+ * OÙ « CLASSIQUE » POSERA LES TITRES DES COLONNES (cahier §2.3, réponse (a)
+ * du propriétaire à Q1) : sur la PREMIÈRE ligne du détail, puis sur la
+ * première ligne qui suit CHAQUE zone et CHAQUE pièce (une réserve entre les
+ * deux ne compte pas), et sur la première ligne des options. « Ligne » veut
+ * dire une entrée de genre `ligne`, chiffrée ou non : une ligne incomplète a
+ * ses cases vides, mais elle a quand même besoin de ses titres. La clé est
+ * ABSENTE des autres lignes. Un détail sans ligne n'en porte aucune.
+ */
+function poserLesIntitules(decompte, lignesDesOptions, reel) {
+  let attendre = true;
+  for (const e of decompte) {
+    if (e.genre === 'zone' || e.genre === 'piece') attendre = true;
+    else if (e.genre === 'ligne') {
+      if (attendre) e.intitules = intitulesDesColonnes(reel);
+      attendre = false;
+    }
+  }
+  if (lignesDesOptions.length) lignesDesOptions[0].intitules = intitulesDesColonnes(reel);
+}
 
 /**
  * LA PHRASE DES FRAIS DE DÉPLACEMENT (D25) : « Tarif de déplacement :
@@ -455,9 +500,21 @@ export function documentDuDevis(instantane) {
   const vues = lignes.map(vueDeLaLigne);
   const vue = vueDuDevis(d);
   const vus = [];
+  /* LES MARQUEURS DE LA PAGE (M1, cahier §5.2) : chaque texte que la
+     composition POSE comme marqueur passe par `marquer`, et SEULEMENT par
+     elle — ceux de `poser` (les `MARQUEURS` de ce fichier et les
+     `MARQUEURS_DROIT`), les lignes « à compléter » de l'en-tête (celles dont
+     `quoi` n'est pas vide, dans l'identité ET dans les mentions), les
+     attestations échues (D8), le client qui manque et la désignation qui
+     manque. Pourquoi : le gabarit les colorera par ce qu'ils SONT (TECH-4),
+     plus par leur premier caractère — un texte TAPÉ qui commence par « [ »
+     ne doit pas s'imprimer en orange, comme si Opus disait qu'il manque
+     quelque chose. */
+  const marqueursPoses = new Set();
+  const marquer = (t) => { marqueursPoses.add(t); return t; };
   const poser = (m, valeurs = null) => {
     if (m.cle) vus.push(m.cle);
-    return valeurs ? remplir(m.texte, valeurs) : m.texte;
+    return marquer(valeurs ? remplir(m.texte, valeurs) : m.texte);
   };
   const lieux = Array.isArray(i.lieux) ? i.lieux : [];
   const labels = Array.isArray(i.labels) ? i.labels : [];
@@ -498,7 +555,10 @@ export function documentDuDevis(instantane) {
     entreprise: i.entreprise, emetteur: i.emetteur, assurances: i.assurances, tarifs: i.tarifs, preuveTva: i.preuve_tva,
   });
   const garder = (l) => !(l.cle && !mentionComptee(l.cle, valable));
-  const texteDe = (l) => { if (l.cle) vus.push(l.cle); return l.texte; };
+  const texteDe = (l) => {
+    if (l.cle) vus.push(l.cle);
+    return l.quoi != null ? marquer(l.texte) : l.texte;
+  };
   const identite = entete.identite.filter(garder).map(texteDe);
   const exemple = i.mode === 'exemple' || (i.entreprise && i.entreprise.source === 'exemple');
   const source = exemple ? SOURCE_EXEMPLE : (entete.source || null);
@@ -521,10 +581,10 @@ export function documentDuDevis(instantane) {
   if (i.client) {
     const c = i.client;
     const ville = [texteNet(c.code_postal), texteNet(c.ville)].filter(Boolean).join(' ');
-    client = [texteNet(c.nom) || MARQUEURS.client.texte, texteNet(c.adresse), ville || null,
+    client = [texteNet(c.nom) || marquer(MARQUEURS.client.texte), texteNet(c.adresse), ville || null,
       c.type === 'entreprise' && texteNet(c.siret) ? `SIRET ${formaterSiret(c.siret)}` : null].filter(Boolean);
   } else {
-    client = [d.client_id == null ? poser(MARQUEURS.client) : MARQUEURS.client.texte];
+    client = [d.client_id == null ? poser(MARQUEURS.client) : marquer(MARQUEURS.client.texte)];
   }
 
   /* LE CHANTIER (§4.3, bloc 5). L'objet vide ne s'imprime pas : c'est un
@@ -539,7 +599,7 @@ export function documentDuDevis(instantane) {
   chantier.push(delai ? `Délai d’exécution : ${delai}` : poser(MARQUEURS.delai));
 
   /* LE DÉTAIL DES TRAVAUX (§4.3, bloc 6) et LES OPTIONS (bloc 7). */
-  const designation = (l) => texteNet(l.designation) || MARQUEURS.designation.texte;
+  const designation = (l) => texteNet(l.designation) || marquer(MARQUEURS.designation.texte);
   /* Le marqueur d'une ligne, par LA clé du rang 3 (`cleDuTauxDeLaLigne`, la
      règle de la liste) : au réel, un taux ÉCRIT à 0 (D13) ; et, quand
      l'artisan a répondu « Oui » à la question TVA du chantier, une ligne à
@@ -575,20 +635,27 @@ export function documentDuDevis(instantane) {
         const tva = tvaDe(l.total_centimes, l.taux_tva_centiemes);
         total = `${montant(l.total_centimes)}${NBSP}HT, soit ${montant(tva == null ? null : l.total_centimes + tva)}${NBSP}TTC`;
       } else total = montant(l.total_centimes);
+      /* Les cases d'abord, le détail fait D'ELLES (`assemblerLeDetail`) :
+         ce que « Classique » mettra en colonnes et ce qu'Épuré écrit sous
+         la désignation ne peuvent pas se contredire. */
+      const cases = casesDeLaLigne(l, reel);
       options.push({
-        genre: 'ligne', designation: designation(l), detail: detailDeLaLigne(l, reel), total, marqueurs: marqueursDeLaLigne(l),
+        genre: 'ligne', designation: designation(l), detail: assemblerLeDetail(cases), cases, total, marqueurs: marqueursDeLaLigne(l),
       });
     } else {
+      const cases = casesDeLaLigne(l, reel);
       decompte.push({
         genre: 'ligne',
         designation: designation(l),
-        detail: detailDeLaLigne(l, reel),
+        detail: assemblerLeDetail(cases),
+        cases,
         total: l.offert === true ? 'Offert' : `${montant(l.total_centimes)}${reel ? `${NBSP}HT` : ''}`,
         marqueurs: marqueursDeLaLigne(l),
       });
     }
   }
   const decompteVide = lignes.some((l) => typeDe(l) === 'poste') ? null : poser(MARQUEURS.lignes);
+  poserLesIntitules(decompte, options, reel);
 
   /* LES TOTAUX (§4.3, bloc 8 ; D12, D27) : ceux de la BASE. */
   const totaux = totauxDeLInstantane(i);
@@ -696,8 +763,8 @@ export function documentDuDevis(instantane) {
       if (l.genre === 'assurance' && l.assurance && l.assurance.valideJusquau
         && l.assurance.valideJusquau.slice(0, 10) < i.jour
         && !(marqueurDecennale && l.assurance.nature === 'decennale')) {
-        informations.push(aCompleter(`la nouvelle attestation de votre ${natureDansLaPhrase(l.assurance)}, la précédente était `
-          + `valable jusqu’au ${jourFrancais(l.assurance.valideJusquau)}`));
+        informations.push(marquer(aCompleter(`la nouvelle attestation de votre ${natureDansLaPhrase(l.assurance)}, la précédente était `
+          + `valable jusqu’au ${jourFrancais(l.assurance.valideJusquau)}`)));
       }
       if (l.genre === 'assurance') apresLesAssurances = informations.length;
     }
@@ -996,5 +1063,13 @@ export function documentDuDevis(instantane) {
     avisEcran,
     marqueursVus: vus,
     numeroAffiche,
+    /* Triés par l'ordre des unités de code (`a < b`, jamais `localeCompare`,
+       qui dépend du moteur), sans doublon : la même composition donne la
+       même liste sur l'iPhone et sous `node`. Rien ne l'imprime : c'est une
+       liste de textes que la page imprime AILLEURS. */
+    marqueursDeLaPage: [...marqueursPoses].sort((a, b) => {
+      if (a < b) return -1;
+      return a > b ? 1 : 0;
+    }),
   };
 }

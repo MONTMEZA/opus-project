@@ -82,6 +82,13 @@
  * `scripts/donnees/apercu-pages-sans-logo.json`, dont le SHA-256 est écrit
  * en dur. `--figer` ne touche à aucune des deux.
  *
+ * DEPUIS M1, étape 1b : `cheminsImprimes` (ce que chaque présentation
+ * imprime, écrit en toutes lettres) sert C.9, C.2 et le texte de la page des
+ * vérifications B ; B.17 juge les CASES d'une ligne par des oracles en
+ * toutes lettres (et lit dans le code que le détail n'est fait que d'elles) ;
+ * B.18 juge, par un oracle écrit ici, où « Classique » posera les titres des
+ * colonnes.
+ *
  *   npm run verifier-apercu
  *   npm run verifier-apercu -- --figer   (sur un poste : refige B.15 et engendre le témoin H.6)
  *   npm run verifier-apercu -- --figer-reference
@@ -1063,11 +1070,14 @@ section('A.6 Le déterminisme (K7) : trois fuseaux, deux horloges fausses');
   /* 2c-2, TEMPS 1 (cahier §3.17) : l'instantané monte seul à 2 — la
      composition et le gabarit RESTENT à 1, écrits en dur, et B.15 doit
      montrer qu'aucun document n'a changé. Le TEMPS 2 écrira « === 2 » pour
-     les trois (CT1, S59). */
-  verifier('A.6 les versions portées par l’instantané = VERSION_COMPOSITION et VERSION_GABARIT ; TEMPS 2 de 2c-2 : VERSION_INSTANTANE = 2, '
-    + 'VERSION_COMPOSITION = 3 (la relecture, DROIT-1) et VERSION_GABARIT = 2, en dur',
+     les trois (CT1, S59). M1, étape 1b (01/12/2026) : la composition monte
+     SEULE à 4 (les cases, les titres des colonnes, la liste des marqueurs) ;
+     l'instantané garde sa forme (2), le gabarit aussi (2) — B.15 doit
+     montrer qu'AUCUNE page n'a changé. */
+  verifier('A.6 les versions portées par l’instantané = VERSION_COMPOSITION et VERSION_GABARIT ; M1 étape 1b : VERSION_INSTANTANE = 2, '
+    + 'VERSION_COMPOSITION = 4 (les cases, les titres des colonnes, la liste des marqueurs) et VERSION_GABARIT = 2, en dur',
     VERSIONS_DU_RENDU.composition === VERSION_COMPOSITION && VERSIONS_DU_RENDU.gabarit === VERSION_GABARIT && VERSION_INSTANTANE === 2
-      && VERSION_COMPOSITION === 3 && VERSION_GABARIT === 2 && RESULTATS_A[0].r.instantane.version === 2
+      && VERSION_COMPOSITION === 4 && VERSION_GABARIT === 2 && RESULTATS_A[0].r.instantane.version === 2
       && RESULTATS_A[0].r.instantane.versions.composition === VERSION_COMPOSITION
       && RESULTATS_A[0].r.instantane.versions.gabarit === VERSION_GABARIT,
     JSON.stringify([VERSIONS_DU_RENDU, VERSION_GABARIT]));
@@ -1112,9 +1122,49 @@ const docDe = (debut) => {
   if (!x) throw new Error(`verifier-apercu : aucun cas « ${debut} »`);
   return x;
 };
-/* Ce que la PAGE montre : tout le document, sauf ce que l'écran seul lit. */
-const HORS_DE_LA_PAGE = ['avisEcran', 'marqueursVus'];
-const texteDeLaPage = (d) => chaines(d).filter((x) => !HORS_DE_LA_PAGE.some((k) => x.chemin === k || x.chemin.startsWith(`${k}[`)));
+/* CE QUE CHAQUE PRÉSENTATION IMPRIME (M1, cahier §2.5, T2) — une fonction
+   du CONTRÔLE, écrite ICI en toutes lettres, jamais importée du code (un
+   contrôle qui relirait la règle du code la tiendrait pour vraie par
+   construction). La table du cahier, ligne par ligne :
+   - jamais imprimés TELS QUELS, dans aucune présentation : ce que l'écran
+     seul lit (`avisEcran`, `marqueursVus`), la liste des marqueurs de la page
+     (`marqueursDeLaPage` : des textes que la page imprime AILLEURS, une
+     seconde fois ici), et le numéro (`numeroAffiche`, `numero.libelle`,
+     `numero.prefixe` : le gabarit l'écrit en UN morceau, le tampon en pied)
+     — exactement ce que C.9 exclut depuis 2c-1 ;
+   - le DÉTAIL d'une ligne (`detail`, sous la désignation) : Épuré et Compact,
+     jamais Classique ;
+   - ses CASES (`cases.quantite`, `cases.prixUnitaire`, `cases.tva`,
+     `cases.precisions`) et les TITRES DES COLONNES (`intitules.*`) :
+     Classique seulement (une valeur `null` n'est pas une chaîne : elle n'est
+     jamais attendue) ;
+   - tout le reste : les trois.
+   Le chemin d'une case se reconnaît par une expression ANCRÉE — jamais par
+   le mot « colonnes », pris deux fois dans le document ET imprimé (le
+   tableau de TVA, les signatures), jamais par `includes` (N14). */
+const PRESENTATIONS_DU_CONTROLE = Object.freeze(['epure', 'classique', 'compact']);
+const CHEMINS_JAMAIS_IMPRIMES = Object.freeze(['avisEcran', 'marqueursVus', 'marqueursDeLaPage', 'numeroAffiche', 'numero.libelle',
+  'numero.prefixe']);
+const CHEMIN_D_UNE_CASE = /^(decompte|options\.lignes)\[\d+\]\.(cases|intitules|detail)(\.|$)/;
+function cheminsImprimes(chemin, presentation) {
+  if (!PRESENTATIONS_DU_CONTROLE.includes(presentation)) throw new Error(`verifier-apercu : une présentation inconnue (${presentation})`);
+  if (CHEMINS_JAMAIS_IMPRIMES.some((k) => chemin === k || chemin.startsWith(`${k}[`))) return false;
+  const m = CHEMIN_D_UNE_CASE.exec(chemin);
+  if (!m) return true;
+  if (m[2] === 'detail') return presentation !== 'classique';
+  return presentation === 'classique';
+}
+/* Ce que la PAGE montre : tout le document, sauf ce que l'écran seul lit
+   (`HORS_DE_LA_PAGE`) — et, dans la famille des cases, ce qu'Épuré
+   n'imprime pas (`cheminsImprimes(…, 'epure')` : ni les cases, ni les titres
+   des colonnes). Les vérifications B jugent la vue d'ÉPURÉ (cahier §2.5).
+   Le numéro, lui, RESTE dans ce texte, comme depuis 2c-1 : la page le
+   montre (en un morceau), et les vérifications B le lisent ; seul C.9, qui
+   compare nœud par nœud, l'écarte. Sans `marqueursDeLaPage` dans
+   `HORS_DE_LA_PAGE`, B.6 compterait chaque marqueur DEUX fois. */
+const HORS_DE_LA_PAGE = ['avisEcran', 'marqueursVus', 'marqueursDeLaPage'];
+const texteDeLaPage = (d) => chaines(d).filter((x) => !HORS_DE_LA_PAGE.some((k) => x.chemin === k || x.chemin.startsWith(`${k}[`))
+  && (!CHEMIN_D_UNE_CASE.test(x.chemin) || cheminsImprimes(x.chemin, 'epure')));
 /* Un montant imprimé → des centimes (« 1 234,50 € » → 123450 ; « Offert » → 0). */
 const centimesDe = (t) => {
   if (t === 'Offert') return 0;
@@ -1140,11 +1190,21 @@ section('B.1 La sortie : des chaînes, `version` entier, `numero.enAttente` bool
   verifier('B.1 aucune autre valeur, aucun objet venu de la base (K-m2)', fautes.length === 0, fautes.slice(0, 10).join(' | '));
   const cles = Object.keys(DOCS_A[0].d).sort();
   /* 2c-2 (cahier §8.1, B.1) : moins `decompteAVenir` et `aVenir`, plus les
-     blocs de droit, les signatures et le formulaire. */
+     blocs de droit, les signatures et le formulaire. M1, étape 1b : plus
+     `marqueursDeLaPage`, et RIEN d'autre (les cases et les titres des
+     colonnes vivent SUR les lignes ; ce sont des chaînes et des `null`, que
+     la vérification d'au-dessus accepte). */
   verifier('B.1 les blocs du document, en liste fermée', egal(cles, ['avisEcran', 'certification', 'chantier', 'client', 'conditions',
     'dechets', 'decompte', 'decompteVide', 'emetteur', 'enTete', 'energie', 'executionAnticipee', 'formulaire', 'informations', 'marques',
-    'marqueursVus', 'numero', 'numeroAffiche', 'options', 'piecesRemplacees', 'retractation', 'signatures', 'titre', 'titres', 'totaux',
-    'version']), cles.join(', '));
+    'marqueursDeLaPage', 'marqueursVus', 'numero', 'numeroAffiche', 'options', 'piecesRemplacees', 'retractation', 'signatures', 'titre',
+    'titres', 'totaux', 'version']), cles.join(', '));
+  /* `marqueursDeLaPage` (M1, cahier §2.2) : des chaînes, triées par l'ordre
+     des unités de code (`a < b`, la règle qui ne dépend d'aucun moteur),
+     sans doublon, sur CHAQUE document. */
+  const malRangees = DOCS_A.filter(({ d: x }) => !Array.isArray(x.marqueursDeLaPage)
+    || x.marqueursDeLaPage.some((t, k, l) => typeof t !== 'string' || (k > 0 && !(l[k - 1] < t))));
+  verifier('B.1 marqueursDeLaPage : des chaînes, dans l’ordre des unités de code, sans doublon (chaque document)', malRangees.length === 0,
+    malRangees.map(({ c }) => c.nom).join(', '));
   const d = DOCS_A[0].d;
   verifier('B.1 en toutes lettres : le titre, le numéro en attente, la date, les titres de blocs, la validité, le coût',
     d.titre === 'DEVIS' && egal(d.numero, { libelle: 'N°', prefixe: 'DEV-2026-', enAttente: true }) && !('rang' in d.numero)
@@ -2624,6 +2684,202 @@ section('B.16 Les aides de l’écran ne s’impriment jamais ; ni case cochée,
     TOUT_DEVIS.FLUX_DECHETS.length === 14 && avecExemples.length >= 1 && exemplesImprimes.length === 0, exemplesImprimes.slice(0, 4).join(' | '));
 }
 
+section('B.17 Les cases d’une ligne (M1) : des oracles en toutes lettres, et le détail fait d’elles (lu dans le code)');
+{
+  /* POURQUOI (cahier §7.3, P3). Les cases d'une ligne (la quantité, le prix
+     à l'unité, le taux de TVA, les précisions) seront les colonnes de
+     « Classique ». Comparer les cases au détail ne prouverait rien : le
+     détail EST fait des cases (`assemblerLeDetail`), les deux seraient
+     d'accord même fausses. D'où des ORACLES écrits ICI, en toutes lettres,
+     cas par cas — et, à part, la lecture du code qui dit que le détail ne
+     vient que d'elles. */
+  const vide = { quantite: null, prixUnitaire: null, tva: null, precisions: null };
+  const unite = (q, u, prix = `10,00${NS}€${NS}HT`) => ({ quantite: `${q}${NS}${u}`, prixUnitaire: prix, tva: `10${NS}%`, precisions: null });
+  const fautes = [];
+  const juger = (nom, vu, attendu) => { if (!egal(vu, attendu)) fautes.push(`${nom} : ${JSON.stringify(vu)}`); };
+  /* Chaque unité (le cas de B.10), au réel, à 10 %. */
+  const parUnite = docDe('chaque unité').d.decompte.map((b) => b.cases);
+  juger('chaque unité', parUnite, [unite('1', 'm²', `45,00${NS}€${NS}HT`), unite('1', 'm linéaire'), unite('2,5', 'm linéaires'),
+    unite('2', 'm³'), unite('3', 'u'), unite('1,5', 'h'), unite('1', 'jour'), unite('2', 'jours'), unite('1', 'forfait'),
+    unite('2', 'forfaits')]);
+  /* Au réel, un taux à 0 : « sans TVA ». */
+  const z = docDe('réel, une ligne à 0').d.decompte.find((b) => b.designation === 'Évacuation');
+  juger('réel, taux à 0', z && z.cases, { quantite: `12,5${NS}m²`, prixUnitaire: `45,00${NS}€${NS}HT`, tva: 'sans TVA', precisions: null });
+  /* La fourniture non comprise ; la réparation urgente. */
+  juger('fourniture non comprise', docDe('fourniture non comprise').d.decompte[0].cases,
+    { quantite: `12,5${NS}m²`, prixUnitaire: `45,00${NS}€${NS}HT`, tva: `10${NS}%`, precisions: 'fourniture non comprise' });
+  juger('réparation urgente', docDe('une réparation urgente, client à titre privé').d.decompte[0].cases,
+    { quantite: `12,5${NS}m²`, prixUnitaire: `45,00${NS}€${NS}HT`, tva: `10${NS}%`, precisions: 'réparation urgente' });
+  /* Une ligne OFFERTE garde son prix à l'unité ; son total dit « Offert ». Et
+     une option a ses cases, comme une ligne du détail. */
+  const riche = docDe('payant, réduction, acompte, arrhes, retenue, options').d;
+  const offerte = riche.decompte.find((b) => b.designation === 'Dépose');
+  juger('ligne offerte', offerte && [offerte.cases, offerte.total],
+    [{ quantite: `1${NS}forfait`, prixUnitaire: `150,00${NS}€${NS}HT`, tva: `20${NS}%`, precisions: null }, 'Offert']);
+  juger('une option', riche.options && riche.options.lignes[0].cases,
+    { quantite: `3${NS}jours`, prixUnitaire: `150,00${NS}€${NS}HT`, tva: `10${NS}%`, precisions: null });
+  /* Au réel, une ligne SANS taux : aucune case de TVA (la colonne existera,
+     la case restera vide). */
+  const docSans = (lignes, o = {}) => documentDuDevis(instantaneDuDevis({ ...CAS_A[0].entrees, ...o,
+    devisLu: lu(devisBrut(), lignes.map((l) => ligneBrute(l)), []) }).instantane);
+  rangDeLigne = 0;
+  juger('réel, ligne sans taux', docSans([{ taux_tva_centiemes: null }]).decompte[0].cases,
+    { quantite: `12,5${NS}m²`, prixUnitaire: `45,00${NS}€${NS}HT`, tva: null, precisions: null });
+  /* En franchise : le prix sans « HT », aucune TVA. */
+  juger('franchise', docDe('franchise, sans taxe').d.decompte[0].cases,
+    { quantite: `12,5${NS}m²`, prixUnitaire: `45,00${NS}€`, tva: null, precisions: null });
+  /* Les DEUX précisions ensemble, dans cet ordre, jointes par « · » (aucun cas
+     A ne les porte toutes les deux : sans ce cas, le joint ne se verrait
+     nulle part). */
+  rangDeLigne = 0;
+  juger('fourniture ET urgence', docSans([{ fourniture_non_comprise: true, urgence: true }]).decompte[0].cases,
+    { quantite: `12,5${NS}m²`, prixUnitaire: `45,00${NS}€${NS}HT`, tva: `10${NS}%`, precisions: 'fourniture non comprise · réparation urgente' });
+  /* Une ligne INCOMPLÈTE (une quantité, pas de prix) : ni quantité ni prix —
+     comme son détail d'Épuré, qui ne dit rien de ce qui n'est pas chiffré. */
+  rangDeLigne = 0;
+  const incomplete = docSans([{ prix_unitaire_centimes: null, total_centimes: null }]).decompte[0];
+  juger('ligne incomplète', incomplete.cases, { ...vide, tva: `10${NS}%` });
+  verifier('B.17 les cases, en toutes lettres : chaque unité, « sans TVA », la fourniture, l’urgence, les deux ensemble, une ligne offerte, '
+    + 'une option, une ligne sans taux, la franchise, une ligne incomplète', fautes.length === 0, fautes.slice(0, 4).join(' | '));
+  /* Sur TOUS les documents : chaque ligne (détail et options) a ses quatre
+     cases, des chaînes ou des `null`, jamais une chaîne vide. */
+  const formes = [];
+  for (const { c, d } of DOCS_A) {
+    const lignes = [...d.decompte.filter((b) => b.genre === 'ligne'), ...(d.options ? d.options.lignes : [])];
+    for (const l of lignes) {
+      const k = l.cases;
+      if (!k || !egal(Object.keys(k).sort(), ['precisions', 'prixUnitaire', 'quantite', 'tva'])
+        || Object.values(k).some((v) => !(v === null || (typeof v === 'string' && v !== '')))) formes.push(`${c.nom} : ${JSON.stringify(k)}`);
+    }
+    if (d.decompte.some((b) => b.genre !== 'ligne' && 'cases' in b)) formes.push(`${c.nom} : des cases hors d’une ligne`);
+  }
+  verifier('B.17 sur chaque document : chaque ligne du détail et des options a ses quatre cases (chaînes non vides ou null), et elles seules',
+    formes.length === 0, formes.slice(0, 4).join(' | '));
+
+  /* LA LECTURE DU CODE (arbre de TypeScript) : dans `document-devis.js`, la
+     clé `detail` n'est posée QUE par `assemblerLeDetail(…)`, sur les `cases`
+     posées dans le MÊME objet ; `assemblerLeDetail` n'est appelé QUE là ; et
+     une variable `cases` ne vient QUE de `casesDeLaLigne(…)`. Sans cela, le
+     détail d'Épuré et les colonnes de Classique pourraient diverger sans
+     qu'aucun oracle ne le voie (le détail d'un cas qu'aucun oracle n'écrit). */
+  const sf = ts.createSourceFile('document-devis.js', lire('src/lib/document-devis.js'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const nomDe = (prop) => (prop.name && (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name)) ? prop.name.text : null);
+  const estAppelDe = (n, nom) => !!n && ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === nom;
+  const lecture = [];
+  let appels = 0;
+  let poses = 0;
+  const visiter = (n) => {
+    if (estAppelDe(n, 'assemblerLeDetail')) {
+      appels += 1;
+      const parent = n.parent;
+      if (!(ts.isPropertyAssignment(parent) && parent.initializer === n && nomDe(parent) === 'detail')) {
+        lecture.push(`assemblerLeDetail appelé hors d’une clé « detail » : ${n.getText(sf)}`);
+      } else {
+        const voisine = parent.parent.properties.find((q) => nomDe(q) === 'cases');
+        let source = null;
+        if (voisine && ts.isShorthandPropertyAssignment(voisine)) source = voisine.name.text;
+        else if (voisine && ts.isPropertyAssignment(voisine)) source = voisine.initializer.getText(sf);
+        const argument = n.arguments.length === 1 ? n.arguments[0].getText(sf) : null;
+        if (!source || argument !== source) lecture.push(`le détail n’est pas fait des cases de SA ligne : ${parent.parent.getText(sf).slice(0, 120)}`);
+      }
+    }
+    if (ts.isPropertyAssignment(n) && nomDe(n) === 'detail') {
+      poses += 1;
+      if (!estAppelDe(n.initializer, 'assemblerLeDetail')) lecture.push(`une clé « detail » posée autrement : ${n.getText(sf)}`);
+    }
+    if (ts.isShorthandPropertyAssignment(n) && n.name.text === 'detail') lecture.push('une clé « detail » posée par une variable');
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      && ((ts.isPropertyAccessExpression(n.left) && n.left.name.text === 'detail')
+        || (ts.isElementAccessExpression(n.left) && /detail/.test(n.left.argumentExpression.getText(sf))))) {
+      lecture.push(`« detail » écrit après coup : ${n.getText(sf)}`);
+    }
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'cases' && !estAppelDe(n.initializer, 'casesDeLaLigne')) {
+      lecture.push(`une variable « cases » qui ne vient pas de casesDeLaLigne : ${n.getText(sf)}`);
+    }
+    ts.forEachChild(n, visiter);
+  };
+  visiter(sf);
+  verifier('B.17 dans document-devis.js, « detail » n’est posé QUE par assemblerLeDetail(cases), sur les cases de SA ligne '
+    + '(casesDeLaLigne) — deux fois : une ligne du détail, une option', lecture.length === 0 && appels === 2 && poses === 2
+    && !(Array.isArray(sf.parseDiagnostics) && sf.parseDiagnostics.length), `${lecture.slice(0, 3).join(' | ')} (appels ${appels}, clés ${poses})`);
+}
+
+section('B.18 Où « Classique » posera les titres des colonnes (M1) : un oracle de placement écrit ICI');
+{
+  /* POURQUOI (cahier §2.3, §7.3, T3 ; réponse (a) du propriétaire à Q1).
+     L'oracle est écrit dans le contrôle, jamais relu dans la composition :
+     les titres vont sur la première entrée de genre `ligne` du détail, puis
+     sur la première qui suit chaque zone et chaque pièce (une réserve entre
+     les deux ne compte pas), et sur la première ligne des options. */
+  const attendusDe = (d) => {
+    const attendus = [];
+    let attendre = true;
+    d.decompte.forEach((e, i) => {
+      if (e.genre === 'zone' || e.genre === 'piece') attendre = true;
+      else if (e.genre === 'ligne') { if (attendre) attendus.push(i); attendre = false; }
+    });
+    return attendus;
+  };
+  const intitulesAttendus = (reel) => ({
+    designation: 'Désignation', quantite: 'Quantité', prixUnitaire: 'Prix unitaire', tva: reel ? 'TVA' : null, total: 'Total',
+  });
+  const juger18 = (nom, i, d, fautes) => {
+    const porteurs = d.decompte.map((e, k) => ('intitules' in e ? k : null)).filter((k) => k != null);
+    const attendus = attendusDe(d);
+    const reel = !!(i.emetteur && i.emetteur.regime_tva === 'reel');
+    if (!egal(porteurs, attendus)) fautes.push(`${nom} : ${JSON.stringify(porteurs)} au lieu de ${JSON.stringify(attendus)}`);
+    if (d.decompte.some((e) => e.genre === 'ligne') && porteurs.length === 0) fautes.push(`${nom} : un détail avec des lignes, sans titres`);
+    if (d.decompte.some((e) => e.genre !== 'ligne' && 'intitules' in e)) fautes.push(`${nom} : des titres hors d’une ligne`);
+    const options = d.options ? d.options.lignes : [];
+    const porteursOptions = options.map((e, k) => ('intitules' in e ? k : null)).filter((k) => k != null);
+    if (!egal(porteursOptions, options.length ? [0] : [])) fautes.push(`${nom} : options ${JSON.stringify(porteursOptions)}`);
+    [...porteurs.map((k) => d.decompte[k]), ...(options.length ? [options[0]] : [])].forEach((e) => {
+      if (!egal(e.intitules, intitulesAttendus(reel))) fautes.push(`${nom} : ${JSON.stringify(e.intitules)} (réel : ${reel})`);
+    });
+  };
+  const fautes = [];
+  DOCS_A.forEach(({ c, i, d }) => juger18(c.nom, i, d, fautes));
+  DOCS_REMISE.forEach(({ k, i, d }) => juger18(`cas-remise ${k.n}`, i, d, fautes));
+  verifier(`B.18 sur les ${DOCS_A.length + DOCS_REMISE.length} documents (cas A et cas-remise) : les titres des colonnes là où l’oracle `
+    + 'les attend, et seulement là, en toutes lettres (« TVA » au réel seulement)', fautes.length === 0, fautes.slice(0, 4).join(' | '));
+  /* Les cinq exemples (ceux que l'iPhone ouvre). */
+  const EX18 = await import(pathToFileURL(path.resolve('src/data/apercu-exemples.js')).href);
+  const fautesEx = [];
+  for (const nom of ['exempleUneLigne', 'exempleCinqPostes', 'exempleSoixanteLignes', 'exempleToutUrgent', 'exempleBatimentNeuf']) {
+    const lu18 = await EX18[nom](MAINTENANT);
+    const { motifs: ignores, ...entrees } = lu18 && lu18.ok ? lu18.donnees : {};
+    const r = lu18 && lu18.ok ? instantaneDuDevis({ ...entrees, maintenant: MAINTENANT }) : null;
+    if (!r || !r.ok) { fautesEx.push(`${nom} : ne se compose pas (${ignores ? 'motifs lus' : 'sans motifs'})`); continue; }
+    juger18(nom, r.instantane, documentDuDevis(r.instantane), fautesEx);
+  }
+  verifier('B.18 les cinq exemples : les titres là où l’oracle les attend', fautesEx.length === 0, fautesEx.slice(0, 4).join(' | '));
+  /* UN CAS EN TOUTES LETTRES (P18) : deux zones, une pièce, une première
+     ligne INCOMPLÈTE, une réserve ENTRE DEUX LIGNES (la ligne qui la suit ne
+     reçoit pas les titres : une réserve ne compte pas — le banc de l'étape
+     1b l'a montré, aucun autre cas ne le voyait), une réserve entre une zone
+     et sa première ligne — et la place attendue écrite à la main, pas
+     seulement par l'oracle. */
+  const deuxZones = cas('deux zones, une première ligne incomplète (B.18)', {
+    lignes: [ZONE, PIECE, { designation: 'Ragréage', prix_unitaire_centimes: null, total_centimes: null }, {}, RESERVE,
+      { designation: 'Faïence' }, { ...ZONE, designation: 'Étage' }, RESERVE, { designation: 'Peinture' },
+      { ...PIECE, designation: 'Chambre' }, { designation: 'Parquet' },
+      { type: 'option', designation: 'Plinthes', quantite_milliemes: 1000, unite: 'forfait', prix_unitaire_centimes: 5000,
+        taux_tva_centiemes: 1000, total_centimes: 5000 },
+      { type: 'option', designation: 'Seuil', quantite_milliemes: 1000, unite: 'forfait', prix_unitaire_centimes: 3000,
+        taux_tva_centiemes: 1000, total_centimes: 3000 }],
+  });
+  const r2 = resultat(deuxZones);
+  const d2 = r2.document;
+  const fautes2 = [];
+  if (d2) juger18(deuxZones.nom, r2.instantane, d2, fautes2);
+  verifier('B.18 un cas en toutes lettres (deux zones, des réserves, une première ligne incomplète, deux options) : les titres sur les '
+    + 'entrées 2, 8 et 10 du détail (pas sur la 5, qui suit une réserve), et sur la première option seulement', !!d2 && fautes2.length === 0
+    && egal(d2.decompte.map((e, k) => ('intitules' in e ? k : null)).filter((k) => k != null), [2, 8, 10])
+    && d2.decompte[4].genre === 'reserve' && d2.decompte[5].genre === 'ligne'
+    && d2.decompte[2].cases.prixUnitaire === null && 'intitules' in d2.options.lignes[0] && !('intitules' in d2.options.lignes[1]),
+  `${r2.leve || r2.documentLeve || (r2.refus ? JSON.stringify(r2.refus).slice(0, 160) : '')} ${fautes2.join(' | ')}`);
+}
+
 /* ================================================================== */
 /*  C. LE GABARIT HTML                                                  */
 /* ================================================================== */
@@ -2992,11 +3248,13 @@ function textesDuCorps(racine) {
   });
   return corps;
 }
-/* Les chaînes du document que la PAGE imprime : ni les clés de rangement
-   (`genre`, `cle`, `ton`), ni ce que l'écran seul lit, ni le numéro (le
-   gabarit l'écrit en un morceau, le tampon en pied). */
-const NON_IMPRIMES = ['avisEcran', 'marqueursVus', 'numeroAffiche', 'numero.libelle', 'numero.prefixe'];
-const textesImprimes = (d) => chaines(d).filter((x) => !NON_IMPRIMES.some((k) => x.chemin === k || x.chemin.startsWith(`${k}[`))
+/* Les chaînes du document que la PAGE d'une présentation imprime : ni les
+   clés de rangement (`genre`, `cle`, `ton`), ni ce que `cheminsImprimes`
+   écarte pour elle (ce que l'écran seul lit, la liste des marqueurs de la
+   page, le numéro — que le gabarit écrit en un morceau, le tampon en pied —,
+   et, selon la présentation, le détail ou les cases). M1, étape 1b : la
+   seule présentation est Épuré ; l'étape 2 la passera pour chacune. */
+const textesImprimes = (d, presentation) => chaines(d).filter((x) => cheminsImprimes(x.chemin, presentation)
   && !/\.(genre|cle|ton)$/.test(x.chemin)).map((x) => x.texte);
 
 /* Les pages de tous les documents : ceux des cas A, et ceux des 237 cas de
@@ -3130,7 +3388,10 @@ await sousGarde('C.2', async () => {
   const htmlP = rp.document ? devisHtml(rp.document, POLICES_ESSAI) : '';
   const jp = htmlP ? jugerHtml(htmlP) : { fautes: ['pas de page'], racine: { enfants: [] } };
   const textesP = textesDuCorps(jp.racine).map((n) => n.texte);
-  const portes = poisons.filter((x) => texteDeLaPage(rp.document || {}).some(({ texte }) => texte.includes(x)));
+  /* Les champs que la page IMPRIME, par `cheminsImprimes` (M1, étape 1b :
+     Épuré seule ; l'étape 2 la passera pour chaque présentation). */
+  const imprimesP = chaines(rp.document || {}).filter((y) => cheminsImprimes(y.chemin, 'epure'));
+  const portes = poisons.filter((x) => imprimesP.some(({ texte }) => texte.includes(x)));
   const perdus = portes.filter((x) => !textesP.some((y) => y.includes(x)));
   verifier(`C.2 ${portes.length} champs empoisonnés que la page imprime (sur ${poisons.length}) : aucun élément ni attribut né d’un champ, `
     + 'la page dans ses listes positives, chaque texte relu INTACT (2c-2 : le seuil monte de 35 à 48, les huit champs des trois listes)',
@@ -3178,7 +3439,10 @@ await sousGarde('C.2', async () => {
      et d'unités, aucun champ tapé n'y passe — son `echapper` retiré, la
      vérification d'au-dessus restait verte. Chaque chaîne du document
      composé reçoit donc le poison, sauf ce qui est STRUCTURE (`genre`,
-     `ton`, `cle`, le numéro) ; la page doit le rendre échappé, et le relire
+     `ton`, `cle`) et ce que la présentation n'imprime pas tel quel
+     (`cheminsImprimes` : le numéro, ce que l'écran seul lit, la liste des
+     marqueurs, et — M1, étape 1b — les cases et les titres des colonnes,
+     qu'Épuré n'imprime pas) ; la page doit le rendre échappé, et le relire
      intact. */
   const STRUCTURE = new Set(['genre', 'ton', 'cle']);
   const POISON = '<b>x</b>"onload=y\' &';
@@ -3186,7 +3450,7 @@ await sousGarde('C.2', async () => {
   const empoisonner = (v, chemin) => {
     if (typeof v === 'string') {
       const cle = chemin.split('.').pop().replace(/\[\d+\]$/, '');
-      if (STRUCTURE.has(cle) || chemin.startsWith('numero') || HORS_DE_LA_PAGE.some((k) => chemin.startsWith(k))) return v;
+      if (STRUCTURE.has(cle) || !cheminsImprimes(chemin, 'epure')) return v;
       empoisonne.push(`${v}${POISON}`);
       return `${v}${POISON}`;
     }
@@ -3745,7 +4009,7 @@ await sousGarde('C.9', async () => {
   const AJOUTS = (x) => [`N° DEV-${x.i.annee}-`, '0000', '····'];
   for (const x of PAGES.filter((p) => p.juge)) {
     const vus = compte(textesDuCorps(x.juge.racine).map((n) => n.texte));
-    const attendus = compte([...textesImprimes(x.d), ...AJOUTS(x)]);
+    const attendus = compte([...textesImprimes(x.d, 'epure'), ...AJOUTS(x)]);
     if (!egal(vus, attendus)) {
       const plus = Object.keys(vus).filter((t) => vus[t] !== attendus[t]);
       const moins = Object.keys(attendus).filter((t) => !(t in vus));
