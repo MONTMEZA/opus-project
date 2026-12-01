@@ -75,8 +75,19 @@
  *
  * Ni base, ni navigateur, ni réseau : il tourne dans GitHub.
  *
+ * DEPUIS M1, étape 0 (01/12/2026, « les trois présentations du devis ») :
+ * deux gardes d'Épuré que RIEN ne régénère (voir « LES GARDES D'ÉPURÉ »,
+ * plus bas) — H.6 exige les six codes VUS sur l'iPhone, écrits en dur ; et
+ * C.11 a garde la page de chaque cas de B.15 dans
+ * `scripts/donnees/apercu-pages-sans-logo.json`, dont le SHA-256 est écrit
+ * en dur. `--figer` ne touche à aucune des deux.
+ *
  *   npm run verifier-apercu
  *   npm run verifier-apercu -- --figer   (sur un poste : refige B.15 et engendre le témoin H.6)
+ *   npm run verifier-apercu -- --figer-reference
+ *       (sur un poste, et seulement si EMPREINTE_DES_PAGES_SANS_LOGO vaut
+ *       null : écrit la référence des pages sans logo — une décision du
+ *       propriétaire, jamais la réparation d'un contrôle rouge)
  */
 import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -112,6 +123,9 @@ import {
   INVARIANTS_DE_PAGE,
 } from '../src/lib/devis-html.js';
 import * as A4 from '../src/lib/format-a4.js';
+/* Le gabarit entier, pour lire `PRESENTATIONS` SI elle existe (M1, étape 2) :
+   un import nommé d'un export absent ferait refuser le fichier entier. */
+import * as GABARIT from '../src/lib/devis-html.js';
 import * as TOUT_DEVIS from '../src/lib/devis.js';
 import * as TOUT_EMETTEUR from '../src/lib/emetteur.js';
 import * as TOUT_ETAPES from '../src/lib/etapes-apercu.js';
@@ -154,6 +168,45 @@ const SOUS_PROCESSUS = process.argv.includes('--sous-processus');
    en CI, et jamais par-dessus une empreinte qui change SOUS LA MÊME VERSION. */
 const FIGER = process.argv.includes('--figer');
 const ICI = fileURLToPath(import.meta.url);
+
+/* ------------------------------------------------------------------ */
+/*  LES GARDES D'ÉPURÉ (M1, étape 0 — cahier M1 §7.1) : deux constantes  */
+/*  que RIEN ne régénère                                                */
+/* ------------------------------------------------------------------ */
+/* POURQUOI. M1 ajoute deux présentations de la page (« Classique » et
+   « Compact »), M2 le logo : à chaque fois les versions montent, et
+   `--figer` refige B.15. Or le propriétaire a décidé le 01/12/2026 que la
+   page d'aujourd'hui — « Épuré », la présentation par défaut — reste celle
+   qu'il a vue sur son iPhone, AU CARACTÈRE PRÈS. B.15 ne garde pas une telle
+   décision : il suit les versions, il ne dit pas « cette page-là, et pas une
+   autre » — un `--figer` après une version montée efface la preuve.
+
+   D'où deux gardes écrites EN DUR, ici, que ni `--figer` ni aucune autre
+   commande ne réécrit :
+   - EMPREINTES_VUES_SUR_L_IPHONE : les six codes que « Détails de la
+     fabrication » a montrés sur l'iPhone du propriétaire le 30/11/2026
+     (2c-2, question 6 : « oui ») — H.6 exige les mêmes ;
+   - EMPREINTE_DES_PAGES_SANS_LOGO : le SHA-256 du fichier
+     `scripts/donnees/apercu-pages-sans-logo.json`, qui garde l'empreinte de
+     la page de chaque cas que B.15 compose (C.11 a). Ce fichier ne s'écrit
+     que par `--figer-reference`, et seulement quand cette constante vaut
+     `null` DANS CE FICHIER.
+
+   Les changer est une DÉCISION du propriétaire, et elle se voit : une ligne
+   de CE contrôle change dans le diff (et, pour la seconde, le fichier de
+   référence avec elle). Ce n'est jamais la réparation d'un contrôle rouge.
+   M1, étape 2 : Ec et Ek (Classique et Compact) s'ajoutent à la première, le
+   jour de leur calcul ; étape 4 : la seconde change UNE fois, quand la
+   référence s'étend aux trois présentations sans qu'aucune page d'Épuré ne
+   bouge (`--figer-reference` le refuse sinon). */
+const EMPREINTES_VUES_SUR_L_IPHONE = Object.freeze({
+  E1: 'eca09b1c', E5: '329616fc', E60: '3c820a3c', Eu: '57b90ad1', En: 'eb09f397', tampon: '04bea5c4',
+});
+const EMPREINTE_DES_PAGES_SANS_LOGO = 'd29f5540684f1ee19127892924e803987c57bd4ae51c735b9f8efacd90a260fb';
+/* `--figer-reference` : écrire `scripts/donnees/apercu-pages-sans-logo.json`
+   — jamais en CI, seulement si la constante ci-dessus vaut `null`, et jamais
+   par-dessus une page qui y est déjà et qui aurait changé. */
+const FIGER_REFERENCE = process.argv.includes('--figer-reference');
 const NS = ' ';
 
 /* ------------------------------------------------------------------ */
@@ -4175,6 +4228,193 @@ await sousGarde('C.10', async () => {
 });
 
 /* ================================================================== */
+/*  C.11 a LA RÉFÉRENCE DES PAGES SANS LOGO (M1, étape 0, cahier §7.1)  */
+/* ================================================================== */
+
+/* POURQUOI : voir « LES GARDES D'ÉPURÉ », en tête de ce fichier. B.15 garde
+   chaque page SOUS UNE VERSION ; ce fichier la garde POUR DE BON. Il porte,
+   pour chaque cas que B.15 compose, l'empreinte SHA-256 de sa page
+   « Épuré » (et, à la fin de M1, de ses pages « Classique » et
+   « Compact ») : une page qui change ici rougit, quelles que soient les
+   versions, et `--figer` n'y touche jamais.
+
+   CE QUI EST VÉRIFIÉ :
+   - le SHA-256 du fichier (fins de ligne ramenées à LF : un poste Windows ne
+     doit pas le changer) = EMPREINTE_DES_PAGES_SANS_LOGO, écrite en dur : le
+     refaire, même par `--figer-reference`, oblige à changer cette constante,
+     dans le diff ;
+   - son en-tête dit la décision ; un cas par ligne, une empreinte par
+     présentation, « epure » toujours là ;
+   - chaque cas du fichier se compose encore, parmi ceux de B.15 ;
+   - sa page « Épuré » a la même empreinte, composée DEUX FOIS : sans nommer
+     de présentation (`devisHtml(document, polices)`, ce que fait l'aperçu
+     aujourd'hui) et en la nommant (`'epure'`) — une présentation par défaut
+     qui ne serait plus « Épuré » se voit ainsi (S3 du cahier) ; toute autre
+     présentation du fichier, sous son nom.
+   Un cas NOUVEAU de B.15 (absent du fichier) n'est pas une faute : il est
+   compté, et le fichier ne s'étend que par une décision. */
+const FICHIER_REFERENCE = 'scripts/donnees/apercu-pages-sans-logo.json';
+const EN_TETE_REFERENCE = 'Les pages d’un devis sans logo sont celles de M1 (décision du 01/12/2026) ; les changer est une décision du '
+  + 'propriétaire. ENGENDRÉ par « npm run verifier-apercu -- --figer-reference », qui ne l’écrit que si EMPREINTE_DES_PAGES_SANS_LOGO '
+  + 'vaut null dans scripts/verifier-apercu.mjs, où le SHA-256 de ce fichier est écrit en dur. Ni --figer ni rien d’autre ne le récrit.';
+const sansRetourChariot = (t) => t.replace(/\r\n/g, '\n');
+const EMPREINTE_SHA256 = /^[0-9a-f]{64}$/;
+/* LES CAS QUE B.15 COMPOSE, écrits UNE fois : B.15 (`empreintesActuelles`)
+   et C.11 a lisent la MÊME liste, dans le même ordre — les cas A, puis les
+   237 de `cas-remise.json`. */
+function lesCasDeB15() {
+  const liste = [];
+  for (const c of CAS_A) {
+    const { devisLu, client, ...autres } = c.entrees;
+    liste.push({ nom: c.nom, donnees: sansLesAjoutsVides({ brut: c.brut, ...autres }), r: instantaneDuDevis(c.entrees) });
+  }
+  for (const k of JSON.parse(lire('supabase/cas-remise.json')).cas) {
+    const { attendu, ...sansAttendu } = k;
+    liste.push({ nom: `cas-remise ${k.n}`, donnees: { k: sansAttendu, ENT, EM, TARIFS_35, MAINTENANT }, r: docDuCasRemise(k) });
+  }
+  return liste;
+}
+/* Les présentations que le gabarit sait rendre : `PRESENTATIONS`, que
+   `devis-html.js` exportera à l'étape 2 de M1 ; « Épuré » seule avant. C'est
+   ce que `--figer-reference` écrit (à l'étape 4 de M1 : les trois), sans
+   qu'une ligne d'ici ait à changer. Lue par `Reflect.get` : la règle
+   `import/namespace` du linter refuse `GABARIT.PRESENTATIONS` tant que
+   l'export n'existe pas. */
+const presentationsDuGabarit = () => {
+  const liste = Reflect.get(GABARIT, 'PRESENTATIONS');
+  return Array.isArray(liste) ? [...liste] : ['epure'];
+};
+/* Le fichier : un cas par ligne, pour que son diff se relise. */
+function ecrireReference(cas) {
+  const noms = Object.keys(cas);
+  return ['{', `  "_": ${JSON.stringify(EN_TETE_REFERENCE)},`, '  "cas": {',
+    ...noms.map((k, i) => `    ${JSON.stringify(k)}: ${JSON.stringify(cas[k])}${i < noms.length - 1 ? ',' : ''}`), '  }', '}', ''].join('\n');
+}
+
+section(`C.11 a La référence des pages sans logo (M1) : ${FIGER_REFERENCE ? '--figer-reference (écrite seulement si EMPREINTE_DES_PAGES_SANS_LOGO vaut null)' : `${FICHIER_REFERENCE}, `
+  + 'protégé par son SHA-256 écrit en dur'} — ce qu’aucun --figer ne régénère`);
+await sousGarde('C.11 a', async () => {
+  const P = await chargerPolices();
+  /* Les documents des cas que B.15 compose (ses refus n'ont pas de page). */
+  const documents = new Map();
+  let refus = 0;
+  for (const c of lesCasDeB15()) {
+    if (!c.r.ok) { refus += 1; continue; }
+    documents.set(c.nom, documentDuDevis(c.r.instantane));
+  }
+  /* La page d'un cas sous une présentation. « Épuré » est composée deux
+     fois, sans la nommer et en la nommant : les deux doivent être la même
+     page. */
+  const pageSous = (document, p) => {
+    const nommee = sha256(devisHtml(document, P.POLICES_DEVIS, p));
+    if (p !== 'epure') return { empreinte: nommee, ecart: null };
+    const parDefaut = sha256(devisHtml(document, P.POLICES_DEVIS));
+    return { empreinte: parDefaut, ecart: parDefaut === nommee ? null : 'la page composée sans présentation n’est pas la page « epure »' };
+  };
+
+  if (FIGER_REFERENCE) {
+    if (process.env.CI) {
+      verifier('C.11 a --figer-reference ne tourne jamais en CI : la référence se refait sur un poste, par une décision', false, 'CI');
+      return;
+    }
+    if (EMPREINTE_DES_PAGES_SANS_LOGO !== null) {
+      verifier('C.11 a --figer-reference REFUSE tant que EMPREINTE_DES_PAGES_SANS_LOGO n’est pas null : refaire la référence est une DÉCISION '
+        + 'du propriétaire — mettez la constante à null DANS LE DIFF de scripts/verifier-apercu.mjs, relancez, puis recopiez l’empreinte '
+        + 'imprimée', false, `EMPREINTE_DES_PAGES_SANS_LOGO = '${EMPREINTE_DES_PAGES_SANS_LOGO}'`);
+      return;
+    }
+    let ancien = null;
+    if (existsSync(FICHIER_REFERENCE)) {
+      try { ancien = JSON.parse(lire(FICHIER_REFERENCE)); } catch (er) {
+        verifier('C.11 a --figer-reference : le fichier existant se lit (sinon RIEN n’est écrit : supprimez-le, dans le diff, puis relancez)',
+          false, er.message);
+        return;
+      }
+    }
+    const presentations = presentationsDuGabarit();
+    const nouveau = {};
+    const fautes = [];
+    for (const [nom, document] of documents) {
+      nouveau[nom] = {};
+      for (const p of presentations) {
+        const { empreinte, ecart } = pageSous(document, p);
+        if (ecart) fautes.push(`${nom} : ${ecart}`);
+        nouveau[nom][p] = empreinte;
+      }
+    }
+    /* Ce qui est DÉJÀ dans le fichier ne change pas (cahier §7.1 : « refuse
+       d'écrire si une seule page d'Épuré diffère ») : une page qui aurait
+       changé, un cas qui ne se compose plus, une présentation que le
+       gabarit ne rend plus, et RIEN n'est écrit. Changer une page de
+       référence est une décision du propriétaire : on supprime le fichier,
+       dans le diff, puis on relance. */
+    for (const [nom, pages] of Object.entries((ancien && ancien.cas) || {})) {
+      if (!nouveau[nom]) { fautes.push(`${nom} : ce cas du fichier ne se compose plus`); continue; }
+      for (const [p, v] of Object.entries(pages || {})) {
+        if (!(p in nouveau[nom])) fautes.push(`${nom} : la présentation « ${p} » du fichier, que le gabarit ne rend plus`);
+        else if (nouveau[nom][p] !== v) fautes.push(`${nom} (${p}) : la page a changé`);
+      }
+    }
+    verifier('C.11 a --figer-reference : aucune page déjà dans le fichier n’a changé, aucun cas n’a disparu, et « Épuré » est la page par '
+      + 'défaut (sinon RIEN n’est écrit ; changer une page de référence est une décision du propriétaire : supprimez le fichier dans le '
+      + 'diff, puis relancez)', fautes.length === 0, fautes.slice(0, 6).join(' | '));
+    if (fautes.length) return;
+    const texte = ecrireReference(nouveau);
+    writeFileSync(FICHIER_REFERENCE, texte);
+    console.log(`  ✎ ${FICHIER_REFERENCE} écrit : ${Object.keys(nouveau).length} cas × ${presentations.length} présentation(s) `
+      + `(${presentations.join(', ')}). Recopiez son empreinte dans scripts/verifier-apercu.mjs : `
+      + `const EMPREINTE_DES_PAGES_SANS_LOGO = '${sha256(sansRetourChariot(texte))}';`);
+  }
+
+  const texte = existsSync(FICHIER_REFERENCE) ? lire(FICHIER_REFERENCE) : null;
+  verifier(`C.11 a ${FICHIER_REFERENCE} existe (le refaire est une décision du propriétaire : voir « LES GARDES D’ÉPURÉ », en tête de ce `
+    + 'contrôle)', texte !== null, 'absent');
+  if (texte === null) return;
+  const empreinte = sha256(sansRetourChariot(texte));
+  verifier('C.11 a son SHA-256 = EMPREINTE_DES_PAGES_SANS_LOGO, écrite en dur dans ce contrôle (refaire le fichier, même à l’identique '
+    + 'd’une page changée, se voit dans le diff)',
+  typeof EMPREINTE_DES_PAGES_SANS_LOGO === 'string' && EMPREINTE_SHA256.test(EMPREINTE_DES_PAGES_SANS_LOGO) && empreinte === EMPREINTE_DES_PAGES_SANS_LOGO,
+  EMPREINTE_DES_PAGES_SANS_LOGO === null ? `la constante vaut null : recopiez « ${empreinte} »`
+    : `le fichier a ${empreinte}, la constante ${EMPREINTE_DES_PAGES_SANS_LOGO} — les pages sans logo sont une décision du propriétaire`);
+  let ref = null;
+  try { ref = JSON.parse(texte); } catch (er) {
+    verifier('C.11 a le fichier se lit (JSON)', false, er.message);
+    return;
+  }
+  const cas = ref && ref.cas && typeof ref.cas === 'object' && !Array.isArray(ref.cas) ? ref.cas : {};
+  const noms = Object.keys(cas);
+  const presentationsDuFichier = noms.length ? Object.keys(cas[noms[0]] || {}) : [];
+  const malFormes = noms.filter((n) => {
+    const x = cas[n];
+    return !x || typeof x !== 'object' || !egal(Object.keys(x), presentationsDuFichier)
+      || !Object.values(x).every((v) => typeof v === 'string' && EMPREINTE_SHA256.test(v));
+  });
+  verifier(`C.11 a son en-tête dit la décision ; ${noms.length} cas, chacun avec une empreinte SHA-256 par présentation `
+    + `(${presentationsDuFichier.join(', ') || 'aucune'}), « epure » compris, les mêmes partout`,
+  ref._ === EN_TETE_REFERENCE && noms.length > 200 && presentationsDuFichier.includes('epure') && malFormes.length === 0,
+  `en-tête : ${String(ref && ref._).slice(0, 60)}… | ${malFormes.slice(0, 5).join(' | ')}`);
+  const fautes = [];
+  let pages = 0;
+  for (const nom of noms) {
+    const document = documents.get(nom);
+    if (!document) { fautes.push(`${nom} : ce cas ne se compose plus (ou B.15 ne le compose plus)`); continue; }
+    for (const [p, attendue] of Object.entries(cas[nom] || {})) {
+      const { empreinte: e, ecart } = pageSous(document, p);
+      pages += 1;
+      if (ecart) fautes.push(`${nom} : ${ecart}`);
+      if (e !== attendue) fautes.push(`${nom} (${p}) : la page a changé`);
+    }
+  }
+  verifier(`C.11 a les ${pages} pages du fichier = celles d’aujourd’hui, au caractère près (« Épuré » composée deux fois : sans nommer de `
+    + 'présentation, et nommée)', fautes.length === 0 && pages >= noms.length && noms.length > 200,
+  `${fautes.length} écart(s) : ${fautes.slice(0, 5).join(' | ')} — les pages sans logo sont celles de M1 (décision du 01/12/2026) : les `
+    + 'changer est une décision du propriétaire, pas la réparation de ce contrôle');
+  const nouveaux = [...documents.keys()].filter((n) => !(n in cas));
+  console.log(`  … ${documents.size} cas composés par B.15 (et ${refus} refus, sans page) ; ${nouveaux.length} absent(s) de la référence`
+    + `${nouveaux.length ? ` (des cas nouveaux : ${nouveaux.slice(0, 5).join(' ; ')}${nouveaux.length > 5 ? ' ; …' : ''})` : ''}.`);
+});
+
+/* ================================================================== */
 /*  D. LES POLICES ENGENDRÉES — l'empreinte, la couverture, la licence  */
 /* ================================================================== */
 
@@ -6406,14 +6646,9 @@ async function empreintesActuelles() {
   const cas = {};
   const doublons = [];
   const ranger = (nom, valeur) => { if (nom in cas) doublons.push(nom); cas[nom] = valeur; };
-  for (const c of CAS_A) {
-    const { devisLu, client, ...autres } = c.entrees;
-    ranger(c.nom, empreinteDe(sansLesAjoutsVides({ brut: c.brut, ...autres }), instantaneDuDevis(c.entrees)));
-  }
-  for (const k of JSON.parse(lire('supabase/cas-remise.json')).cas) {
-    const { attendu, ...sansAttendu } = k;
-    ranger(`cas-remise ${k.n}`, empreinteDe({ k: sansAttendu, ENT, EM, TARIFS_35, MAINTENANT }, docDuCasRemise(k)));
-  }
+  /* Les cas A, puis les 237 de `cas-remise.json` : la liste écrite UNE fois
+     (`lesCasDeB15`, section C.11 a), que la référence des pages lit aussi. */
+  for (const c of lesCasDeB15()) ranger(c.nom, empreinteDe(c.donnees, c.r));
   const tampons = {};
   for (const n of PDF_DE_DONNEES) {
     const octets = lirePdfDeDonnees(n);
@@ -6530,6 +6765,17 @@ await sousGarde('H.6', async () => {
     + 'témoin (base64) = celui de ses octets (E)', egal(Object.keys(e), ['E1', 'E5', 'E60', 'Eu', 'En', 'tampon'])
     && Object.values(e).every(huit) && egal(e, encore) && e.tampon === depuisLesOctets,
   JSON.stringify({ ...e, depuisLesOctets }));
+  /* LA GARDE EN DUR (M1, étape 0, cahier M1 §7.1) : les codes calculés ici
+     = ceux VUS sur l'iPhone. Jusque-là, H.6 les IMPRIMAIT seulement : un
+     `--figer` après une version montée les laissait changer sans un « ✘ ». */
+  const vues = Object.keys(EMPREINTES_VUES_SUR_L_IPHONE);
+  const ecartsIphone = vues.filter((k) => e[k] !== EMPREINTES_VUES_SUR_L_IPHONE[k])
+    .map((k) => `${k} calculée ${e[k]}, vue ${EMPREINTES_VUES_SUR_L_IPHONE[k]}`);
+  verifier(`H.6 les empreintes calculées = celles VUES sur l’iPhone le 30/11/2026, écrites en dur (EMPREINTES_VUES_SUR_L_IPHONE : `
+    + `${vues.map((k) => `${k} ${EMPREINTES_VUES_SUR_L_IPHONE[k]}`).join(' · ')}), dans le même ordre`,
+  egal(Object.keys(e), vues) && ecartsIphone.length === 0,
+  'la page d’Épuré des exemples a changé : les empreintes vues sur l’iPhone ne valent plus ; changer cette constante est une '
+    + `DÉCISION, et l’iPhone doit les revoir — ${ecartsIphone.join(' | ') || `clés : ${Object.keys(e).join(', ')}`}`);
   const e1 = composerLApercu((await EX.exempleUneLigne(MAINTENANT_DES_EMPREINTES)).donnees, MAINTENANT_DES_EMPREINTES, P.POLICES_DEVIS);
   verifier('H.6 l’empreinte E1 est bien celle de la page de l’exemple « 1 ligne » composée à l’instant fixé (26/11/2026, 09:30 UTC)',
     e1.ok && empreinteFnv1a(e1.html) === e.E1 && MAINTENANT_DES_EMPREINTES === Date.UTC(2026, 10, 26, 9, 30), '');
