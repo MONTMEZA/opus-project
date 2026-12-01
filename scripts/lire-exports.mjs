@@ -37,6 +37,25 @@
  *      bien `devis-pdf.web.js` et `AfficheurPdf.web.js` qui y sont (le refus
  *      STRUCTUREL des `.web.js` : un import écrit avec `.js` les ferait
  *      sauter, K12) ;
+ *   2 bis. (étape « modèles et logo », M0, 01/12/2026) le `.hbc` iOS publié
+ *      ne contient NI le PDF témoin, NI les exemples d'Opus Dev (leurs
+ *      marques, ci-dessous) : ce sont des données de développement, et une
+ *      sortie anticipée « if (!__DEV__) return » les y laissait (MESURÉ le
+ *      30/11 : 67 787 octets). Chaque marque est d'abord trouvée dans SON
+ *      fichier source, et dans aucun autre fichier de `src/` : sinon son
+ *      absence ne prouverait rien. Et elle doit être DANS UNE CHAÎNE DU CODE
+ *      de ce fichier (lue par l'arbre de TypeScript) : la construction
+ *      publiée retire les commentaires, les noms, et les chemins d'import
+ *      (Metro les remplace par des numéros) — MESURÉ le 01/12 sur le `.hbc`
+ *      de `006b77a`, qui portait les exemples ET le témoin : « LE PDF TÉMOIN
+ *      DES EMPREINTES », « entrepriseEtFiche », « ./devis-demo.js » y
+ *      valaient 0. Une marque de ce genre rendrait la recherche aveugle. Puis le `.hbc` ne dépasse pas le PLAFOND
+ *      (`PLAFOND_HBC_IOS`, écrit une fois, avec sa raison) — la taille, le
+ *      plafond et la marge s'affichent à chaque passage. Et aucun chemin de
+ *      la machine n'est dans le `.hbc` (ni celui du dépôt, ni l'adresse d'un
+ *      fichier joint servi depuis hors du dépôt) : la taille ne dépend donc
+ *      pas du dossier de travail (celui de GitHub n'est pas celui du
+ *      conteneur) ;
  *   4. le paquet de DÉVELOPPEMENT iOS : ZÉRO `asyncRequire` (CLAUDE.md :
  *      « `await import(...)` interdit dans `src/` », deux incidents). C'est
  *      le paquet de développement qu'il faut lire : celui de production
@@ -45,7 +64,14 @@
  *      seul `await import(...)` ajouté à `App.js`, **15** — le nombre que
  *      CLAUDE.md avait relevé sur le paquet servi par Metro. Le contrôle
  *      n'est donc pas aveugle ; et il exige que ce paquet soit bien un
- *      paquet de développement (ses modules y portent leur nom).
+ *      paquet de développement (ses modules y portent leur nom). Et les
+ *      marques du témoin et des exemples y SONT (M0) : Opus Dev, où `__DEV__`
+ *      vaut vrai, les garde. Ce n'est PAS la preuve qu'une marque survit à
+ *      la construction publiée : ce paquet n'est pas réduit, il garde les
+ *      commentaires et les noms. Ce qui le prouve, c'est la règle « une
+ *      chaîne du code » du 2 bis (MESURÉ le 01/12 : dans le `.hbc` de
+ *      `006b77a`, toutes les chaînes des exemples hors chemins d'import y
+ *      sont).
  *
  * Codes de sortie : 0 juste ; 1 un paquet absent, ou qui ne se lit pas comme
  * il faut ; 2 la machine (le dossier donné n'existe pas).
@@ -53,6 +79,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import ts from 'typescript';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { TEXTES_DU_TAMPON } = await import(pathToFileURL(path.join(RACINE, 'src/lib/tampon-apercu.js')).href);
@@ -100,6 +127,105 @@ const nonAscii = (t) => [...t].some((c) => c.codePointAt(0) > 127);
 const CHERCHES = [...new Set([...ORACLES_UTF16, ...Object.values(TEXTES_DU_TAMPON).filter(nonAscii)])];
 const FAUSSE = 'APERÇU — ce document est remis';
 const MAGIE_HERMES = Buffer.from([0xc6, 0x1f, 0xbc, 0x03, 0xc1, 0x03, 0x19, 0x1f]);
+
+/* LE PLAFOND DU `.hbc` iOS PUBLIÉ, en octets — écrit UNE fois, ici.
+   D'où il vient : l'étape 2c-1 s'était fixé de ne pas faire grossir le
+   paquet iOS de plus de 1 500 000 octets (1,5 Mo), mesurés depuis la
+   reconstruction du 26/11 (`2a1929a`) : 6 627 733 octets (remesuré le 30/11 ;
+   CLAUDE.md écrivait 6 627 732 — le bruit d'un export est de ±2 octets, le
+   nom du dossier temporaire de Metro, `/tmp/expo-bundler-<hasard>`, gravé
+   dans le paquet). 6 627 733 + 1 500 000 = 8 127 733. Pourquoi un plafond :
+   chaque octet de ce fichier se télécharge, se charge et se garde en mémoire
+   sur le téléphone de chaque utilisateur, et rien ne le tenait — à 2c-2 il
+   ne restait que 11 707 octets sans que personne ne l'ait vu venir. LE
+   RELEVER EST UNE DÉCISION DU PROPRIÉTAIRE, PAS UN RÉGLAGE : on cherche
+   d'abord ce qui a grossi. */
+const PLAFOND_HBC_IOS = 8127733;
+const enOctets = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+/* LES DONNÉES DE DÉVELOPPEMENT, et leurs MARQUES (M0, mesurées le 30/11) :
+   des chaînes ASCII qui n'existent que dans leur fichier, chacune DANS UNE
+   CHAÎNE DU CODE (entre apostrophes : une valeur, ni un commentaire, ni un
+   nom, ni un chemin d'import), et que Metro range telles quelles dans le
+   paquet quand le fichier y entre. Le témoin : le début, et une tranche du
+   MILIEU, du PDF témoin en base64 (deux marques : un seul remplacement
+   maladroit ne le rend plus invisible ; la tranche MESURÉE le 01/12 : 1 dans
+   le `.hbc` de `006b77a`, 0 dans celui de M0) ; les exemples : l'identifiant
+   du devis de l'exemple de 60 lignes, celui de son client, l'adresse
+   inventée. */
+const MARQUES_DE_DEVELOPPEMENT = [
+  { fichier: 'src/data/pdf-temoin.js', marque: 'JVBERi0xLjQKJdPr6eEKMSAwIG9iago8PC9UaXRsZSA8' },
+  { fichier: 'src/data/pdf-temoin.js', marque: '0633Jyu8ZuEDxW8LLfcpfhKcTiO37mXFOmd5ld/sYoTvAnjh' },
+  { fichier: 'src/data/apercu-exemples.js', marque: 'de000060-0000-4000-8000-000000000060' },
+  { fichier: 'src/data/apercu-exemples.js', marque: 'cl-exemple-60' },
+  { fichier: 'src/data/apercu-exemples.js', marque: '7 chemin Imaginaire' },
+];
+/* Une marque se cherche dans le `.hbc` dans les DEUX formes où Hermes range
+   une chaîne : ASCII (latin1) et UTF-16 (s'il lui arrivait d'y passer). */
+const dansLeBytecode = (b, t) => b.includes(Buffer.from(t, 'latin1')) || b.includes(Buffer.from(t, 'utf16le'));
+
+/* Les fichiers que Metro peut mettre dans le paquet : `src/`, `App.js`,
+   `index.js`. */
+const fichiersDuPaquet = (() => {
+  const dans = (d) => (existsSync(d) ? readdirSync(d, { withFileTypes: true }).flatMap((x) => {
+    const p = path.join(d, x.name);
+    return x.isDirectory() ? dans(p) : [p];
+  }) : []);
+  return [...dans(path.join(RACINE, 'src')), path.join(RACINE, 'App.js'), path.join(RACINE, 'index.js')]
+    .filter((f) => /\.(js|jsx|ts|tsx)$/.test(f) && existsSync(f));
+})();
+/* LES CHAÎNES DU CODE d'un fichier qui contiennent une marque, lues par
+   l'arbre de TypeScript : les littéraux entre apostrophes ou entre accents
+   graves sans expression — ni un commentaire, ni un nom (la construction
+   publiée les retire). Et on en EXCLUT : un chemin de module (l'argument
+   d'un `require` ou d'un `import()`, un `import … from`, un `export … from`) —
+   MESURÉ, Metro le retire du `.hbc` même quand le module y est ; une
+   directive (« 'use strict' ») ; et un littéral sous une condition qui nomme
+   `__DEV__` (un `if`, un ternaire, un `&&` ou un `||`) : la construction
+   publiée le plierait. */
+const estUnCheminDeModule = (n) => {
+  const p = n.parent;
+  return (ts.isCallExpression(p) && (p.expression.kind === ts.SyntaxKind.ImportKeyword
+      || (ts.isIdentifier(p.expression) && p.expression.text === 'require')))
+    || ts.isImportDeclaration(p) || ts.isExportDeclaration(p) || ts.isExternalModuleReference(p) || ts.isExpressionStatement(p);
+};
+const nommeDev = (n) => {
+  let oui = false;
+  const voir = (x) => { if (ts.isIdentifier(x) && x.text === '__DEV__') oui = true; ts.forEachChild(x, voir); };
+  voir(n);
+  return oui;
+};
+const sousUneConditionDeDev = (n) => {
+  for (let a = n.parent; a; a = a.parent) {
+    if ((ts.isIfStatement(a) || ts.isConditionalExpression(a)) && nommeDev(a.expression || a.condition)) return true;
+    if (ts.isBinaryExpression(a) && [ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken].includes(a.operatorToken.kind)
+      && nommeDev(a.left)) return true;
+  }
+  return false;
+};
+const chainesDuCodeAvec = (texte, nom, marque) => {
+  const sf = ts.createSourceFile(nom, texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  let n = 0;
+  const visite = (x) => {
+    if ((ts.isStringLiteral(x) || ts.isNoSubstitutionTemplateLiteral(x)) && x.text.includes(marque)
+      && !estUnCheminDeModule(x) && !sousUneConditionDeDev(x)) n += 1;
+    ts.forEachChild(x, visite);
+  };
+  visite(sf);
+  return n;
+};
+console.log('\nLes marques des données de développement, dans leurs sources (sans elles, leur absence du paquet ne prouverait rien)');
+for (const { fichier, marque } of MARQUES_DE_DEVELOPPEMENT) {
+  const source = path.join(RACINE, fichier);
+  const chez = fichiersDuPaquet.filter((f) => readFileSync(f, 'utf8').includes(marque)).map((f) => path.relative(RACINE, f));
+  const dansLeCode = existsSync(source) ? chainesDuCodeAvec(readFileSync(source, 'utf8'), fichier, marque) : 0;
+  verifier(`« ${marque} » est dans ${fichier}, dans une CHAÎNE DU CODE (${dansLeCode}), et dans aucun autre fichier du paquet`,
+    existsSync(source) && chez.length === 1 && chez[0] === fichier && dansLeCode >= 1,
+    `trouvée dans : ${chez.join(', ') || 'aucun fichier'} ; dans une chaîne du code : ${dansLeCode} — la marque a changé dans sa source ? `
+      + 'Choisir une autre chaîne ENTRE APOSTROPHES du code de ce fichier (une valeur de donnée), présente dans ce seul fichier — jamais '
+      + 'un commentaire, un nom de fonction ou de constante, ni un chemin d’import : la construction publiée les retire, et l’absence ne '
+      + 'prouverait plus rien. Puis la mettre à jour ici');
+}
 
 const EXPORTS = [
   { nom: 'iOS', journal: 'export-ios.log', dossier: 'paquet-ios', plateforme: 'ios', extension: '.hbc' },
@@ -152,6 +278,40 @@ if (paquets['paquet-ios']) {
     .filter((f) => /\.(js|jsx|ts|tsx)$/.test(f) && /PDFHexString|PDFRawStream/.test(readFileSync(f, 'utf8'))).join(', ');
   verifier('…et la contre-épreuve : aucun fichier de `src/` n’écrit ces deux noms (sinon la vérification ne prouverait rien)',
     dansSrc === '', dansSrc);
+
+  /* 2 bis. LES DONNÉES DE DÉVELOPPEMENT, ABSENTES ; LE PLAFOND ; LE CHEMIN. */
+  console.log('\niOS publié : ni le témoin ni les exemples, et un plafond de taille');
+  const presentes = MARQUES_DE_DEVELOPPEMENT.filter(({ marque }) => dansLeBytecode(b, marque));
+  verifier(`ni le PDF témoin ni les exemples d’Opus Dev : aucune des ${MARQUES_DE_DEVELOPPEMENT.length} marques n’est dans le .hbc`,
+    presentes.length === 0,
+    `${presentes.map(({ fichier, marque }) => `« ${marque} » (${fichier})`).join(' | ')} — un \`require\` de ce fichier n’est plus DANS `
+      + 'une branche « if (__DEV__) » (ou un ternaire « __DEV__ ? ») : une sortie anticipée « if (!__DEV__) return » ne le retire pas '
+      + 'du paquet publié (verifier-apercu, H.4)');
+  const taille = b.length;
+  console.log(`  · taille du .hbc iOS : ${enOctets(taille)} octets · plafond : ${enOctets(PLAFOND_HBC_IOS)} · `
+    + `marge : ${enOctets(PLAFOND_HBC_IOS - taille)}`);
+  verifier(`le .hbc iOS (${enOctets(taille)} octets) ne dépasse pas le plafond de ${enOctets(PLAFOND_HBC_IOS)} octets`,
+    taille <= PLAFOND_HBC_IOS,
+    `${enOctets(taille - PLAFOND_HBC_IOS)} octets de trop. Relever ce plafond est une DÉCISION du propriétaire, pas un réglage : `
+      + 'chercher d’abord ce qui a grossi (un paquet ajouté, une police, une donnée de développement sortie de sa garde `__DEV__`), '
+      + 'en comparant à l’export du commit précédent ; la raison du plafond est écrite à `PLAFOND_HBC_IOS`, dans scripts/lire-exports.mjs.');
+  /* LE CHEMIN DE LA MACHINE : MESURÉ absent le 01/12 (le seul chemin absolu
+     du `.hbc` est le dossier temporaire de l'export, `/tmp/expo-bundler-…`,
+     de longueur presque fixe). S'il y entrait, la taille changerait d'un
+     dossier de travail à l'autre, et le plafond ne vaudrait pas la même chose
+     ici et sur GitHub. DEUX FORMES, toutes deux mesurées : le chemin du dépôt
+     lui-même ; et un fichier joint (police, icône) servi depuis HORS du dépôt
+     — un `node_modules` en lien symbolique vers un autre dossier : Metro
+     écrit alors son adresse en remontant les dossiers, chaque « ../ » devenu
+     un « _ », suivis du chemin de la machine
+     (« /assets/_________home/user/… », 4 adresses et +421 octets sur une
+     copie du dépôt, le 01/12). Sur GitHub, `npm ci` installe `node_modules`
+     DANS le dépôt : les adresses restent « /assets/node_modules/… ». */
+  const formes = [RACINE, RACINE.replace(/^\/+/, ''), '/assets/_'].filter((t) => dansLeBytecode(b, t));
+  verifier(`ni le chemin du dépôt (« ${RACINE} »), ni un fichier joint servi depuis hors du dépôt (« /assets/_ ») dans le .hbc : `
+    + 'la taille ne dépend pas du dossier de travail', formes.length === 0,
+  `trouvé : ${formes.map((t) => `« ${t} »`).join(', ')} — un chemin de la machine dans le paquet : sa longueur change d’un dossier à l’autre `
+    + '(`node_modules` en lien symbolique ? Lancer `npm ci` dans le dépôt)');
 }
 
 /* 3. LE PAQUET DU NAVIGATEUR, par ses cartes de sources. */
@@ -188,6 +348,18 @@ if (paquets['paquet-ios-dev']) {
   const n = (js.match(/asyncRequire/g) || []).length;
   verifier(`zéro « asyncRequire » (${n})`, n === 0, 'un `await import(...)` dans src/ : Metro découpe le paquet et va chercher le morceau au serveur, '
     + 'au moment où la ligne s’exécute (CLAUDE.md)');
+  /* M0 : le témoin et les exemples SONT dans le paquet de développement
+     (Opus Dev les montre). Ce n'est PAS la contre-épreuve du 2 bis : ce
+     paquet n'est pas réduit, il garde commentaires et noms ; il prouve que
+     les modules sont dans Opus Dev, pas qu'une marque survit à la
+     construction publiée — c'est la règle « une chaîne du code » qui le
+     tient (ci-dessus). */
+  const manquantes = MARQUES_DE_DEVELOPPEMENT.filter(({ marque }) => !js.includes(marque));
+  const modules = ['"src/data/pdf-temoin.js"', '"src/data/apercu-exemples.js"'].filter((m) => !js.includes(m));
+  verifier(`le PDF témoin et les exemples y sont : les ${MARQUES_DE_DEVELOPPEMENT.length} marques et leurs deux modules (Opus Dev les garde)`,
+    manquantes.length === 0 && modules.length === 0,
+    [...manquantes.map(({ fichier, marque }) => `« ${marque} » (${fichier})`), ...modules].join(' | ')
+      + ' — Opus Dev perdrait ses exemples ; et la recherche du .hbc ne serait plus éprouvée');
 }
 
 console.log(echecs

@@ -2803,6 +2803,24 @@ function jugerCss(css) {
       if (p === 'font-family' && /Oswald/.test(vus[p]) && !sel.every((s) => CLASSES_EN_OSWALD.map((c) => `.${c}`).includes(s))) {
         fautes.push(`Oswald sur « ${sel.join(', ')} » (des libellés fixes seulement)`);
       }
+      /* M0 (étape « modèles et logo ») : RIEN NE SORT DU FLUX pour aller
+         écrire dans la marge, là où le tampon pose sa tête (de 7 à 13,3 mm du
+         haut) et son pied (`format-a4.js`). Aucune valeur NÉGATIVE de marge,
+         de remplissage ou de décalage ; `position: absolute` et les quatre
+         décalages pour les SEULS points du rang en attente (`.points`), et
+         `position: relative` pour le SEUL rang qui les porte (`.rang`) — ce
+         que le gabarit emploie aujourd'hui, figé ici. Un modèle de page qui
+         en voudrait ailleurs le décidera dans ce contrôle. */
+      if (/^(margin|padding)(-(top|right|bottom|left))?$|^(top|right|bottom|left)$/.test(p)
+        && d.valeur.some((x) => typeof x.n === 'number' && x.n < 0)) {
+        fautes.push(`une valeur négative (« ${sel.join(', ')} { ${p}: ${vus[p]} } ») : rien ne sort du flux`);
+      }
+      if (p === 'position' && !egal(sel, vus[p] === 'absolute' ? ['.points'] : ['.rang'])) {
+        fautes.push(`« position: ${vus[p]} » sur « ${sel.join(', ')} » (permis : absolute pour .points, relative pour .rang)`);
+      }
+      if (/^(top|right|bottom|left)$/.test(p) && !egal(sel, ['.points'])) {
+        fautes.push(`le décalage « ${p} » sur « ${sel.join(', ')} » (permis pour .points seulement)`);
+      }
     }
     /* Chaque `break-*` avec son jumeau `page-break-*`, de même valeur. */
     for (const cote of ['inside', 'before', 'after']) {
@@ -3206,6 +3224,15 @@ await sousGarde('C.3', async () => {
     ['une seconde source de police', remplacer('src: url(data:font/woff2;base64,', 'src: url(https://exemple.test/i.woff2), url(data:font/woff2;base64,')],
     ['la police data: en seconde place', remplacer('src: url(data:font/woff2;base64,SU5URVItNDAw)',
       'src: local(Inter), url(data:font/woff2;base64,SU5URVItNDAw)')],
+    /* M0 : rien ne sort du flux (jugerCss). */
+    ['une marge négative', dansLeStyle('.x { margin-top: -3mm; }')],
+    ['une marge négative dans un raccourci', dansLeStyle('.x { margin: 0 0 0 -2mm; }')],
+    ['un remplissage négatif', dansLeStyle('.x { padding-left: -1pt; }')],
+    ['position: absolute sur un bloc de droit', dansLeStyle('.droit { position: absolute; }')],
+    ['position: absolute pour .points ET une autre classe', dansLeStyle('.points, .marques { position: absolute; }')],
+    ['position: relative hors de .rang', dansLeStyle('.marques { position: relative; }')],
+    ['un décalage hors de .points', dansLeStyle('.marques { top: 0; }')],
+    ['un décalage négatif sur .points', remplacer('.points { position: absolute; left: 0;', '.points { position: absolute; left: -5mm;')],
   ];
   const vus = [...SABOTS_HTML, ...SABOTS_CSS].map(([nom, h]) => ({ nom, fautes: jugerHtml(h).fautes }));
   const passes = vus.filter((x) => x.fautes.length === 0).map((x) => x.nom);
@@ -3708,6 +3735,443 @@ await sousGarde('C.9', async () => {
   verifier(`C.9 les ${litteraux.length} chaînes littérales de devis-html.js passent les mêmes règles`, fautesCode.length === 0
     && litteraux.length > 30, fautesCode.join(' | '));
   verifier('C.9 le titre de la fenêtre, en toutes lettres', TITRE_DE_LA_FENETRE === 'Aperçu du devis', TITRE_DE_LA_FENETRE);
+});
+
+/* ================================================================== */
+/*  C.10 LES NOMBRES DU DROIT, TENUS PAR LA FEUILLE DE CHAQUE PAGE      */
+/* ================================================================== */
+/* POURQUOI (étape « modèles et logo », M0). `INVARIANTS_DE_PAGE`
+   (`devis-html.js`) écrit en NOMBRES ce que les trois modèles de page à venir
+   devront tous tenir : le corps des blocs de droit au moins 8,5 pt, une zone
+   à écrire au moins 8 mm de haut, une zone de signature au moins 20 mm, la
+   case à 12 pt, les points d'un modèle au moins 60 mm de large. Jusqu'à M0,
+   AUCUN script ne lisait ces nombres (seuls l'ordre des blocs et la page à
+   part l'étaient) : un modèle qui aurait mis les blocs de droit à 7 pt
+   passait au vert, alors que le commentaire du gabarit disait le contraire.
+
+   CE QUE CETTE SECTION FAIT. Pour chaque page rendue (les cas A et les 237
+   cas de `cas-remise.json`), elle calcule la valeur que la FEUILLE de la page
+   donne réellement à chaque élément concerné — la règle qui l'emporte (la
+   spécificité, puis l'ordre), l'héritage, les `em`, les raccourcis
+   `margin`/`padding` —, comme le ferait le moteur de la page, pour ce que
+   C.3 permet d'y écrire (des éléments, des classes, des descendants, des
+   virgules ; ni `!important`, ni attribut `style=`). Elle ne relit pas
+   `INVARIANTS_DE_PAGE` pour savoir ce que fait la page : elle COMPARE ce que
+   fait la page à ces nombres, qui sont AUSSI écrits en toutes lettres ici
+   (K11) — changer un nombre du droit se décide dans ce contrôle.
+   Et la page doit porter ces éléments : autant de `.zone`, de
+   `.zone-signature`, de `.case` et de `.pointilles` que le document a
+   d'éléments de ces genres (une classe renommée ferait sinon passer une
+   zone de 0 mm sans que rien ne la voie).
+
+   CE QU'ELLE NE FAIT PAS. Elle ne mesure pas la page imprimée : seul
+   l'iPhone fait foi, et WebKit y grossit tout de 1,0667 (D30) — les nombres
+   se comparent en unités du CSS. La largeur des points se calcule par les
+   avances des glyphes de la VRAIE police (sa table `hmtx`, lue ici dans le
+   WOFF2) plus l'espacement des lettres, SANS le crénage. */
+const PT_PAR_MM = 72 / 25.4;
+/* Les nombres du droit, en toutes lettres (K11). */
+const NOMBRES_DU_DROIT = Object.freeze({ corpsDesBlocsPt: 8.5, zoneMm: 8, zoneSignatureMm: 20, casePt: 12, pointillesMm: 60 });
+/* Les classes dont TOUT le texte est du droit : les conditions et les
+   informations (`.bloc` : la phrase des sept jours, la retenue, l'attestation
+   décennale…), les blocs 11 à 16 et le formulaire (`.droit`), les
+   signatures. */
+const CLASSES_DU_DROIT = Object.freeze(['bloc', 'droit', 'signatures']);
+
+/* LA FEUILLE, LUE POUR LA CASCADE. Contrairement à `jetonsCss`, on garde les
+   blancs : ils séparent deux éléments d'un sélecteur descendant (`.droit p`)
+   de deux morceaux d'un même élément (`p.marqueur`). Les @-règles (polices,
+   @page) ne portent rien pour les éléments. Un raccourci `margin`/`padding`
+   se développe en ses quatre côtés ; au-delà de quatre valeurs, le moteur
+   ignore la déclaration, et nous aussi. */
+function cascadeDe(css) {
+  const fautes = [];
+  const regles = [];
+  let rang = 0;
+  const developper = (p, v) => {
+    if (!/^(margin|padding)$/.test(p)) return [[p, v]];
+    const x = v.split(/\s+/).filter(Boolean);
+    if (!x.length || x.length > 4) return [];
+    const [h, d, b, g] = x.length === 1 ? [x[0], x[0], x[0], x[0]] : x.length === 2 ? [x[0], x[1], x[0], x[1]]
+      : x.length === 3 ? [x[0], x[1], x[2], x[1]] : x;
+    return [[`${p}-top`, h], [`${p}-right`, d], [`${p}-bottom`, b], [`${p}-left`, g]];
+  };
+  for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+    const prelude = m[1].trim();
+    if (!prelude || prelude.startsWith('@')) continue;
+    const declarations = [];
+    for (const morceau of m[2].split(';')) {
+      const i = morceau.indexOf(':');
+      if (i < 0) { if (morceau.trim()) fautes.push(`une déclaration illisible (« ${morceau.trim().slice(0, 40)} »)`); continue; }
+      for (const [p, v] of developper(morceau.slice(0, i).trim().toLowerCase(), morceau.slice(i + 1).trim())) {
+        declarations.push({ p, v, rang });
+        rang += 1;
+      }
+    }
+    for (const s of prelude.split(',')) {
+      const parties = s.trim().split(/\s+/).map((c) => /^([a-z][a-z0-9]*)?((?:\.[A-Za-z_][A-Za-z0-9_-]*)*)$/.exec(c));
+      if (parties.some((x) => !x || !x[0])) { fautes.push(`un sélecteur que la cascade ne sait pas lire (« ${s.trim()} »)`); continue; }
+      const composes = parties.map((x) => ({ balise: x[1] || null, classes: x[2] ? x[2].slice(1).split('.') : [] }));
+      regles.push({ composes, specificite: [composes.reduce((n, c) => n + c.classes.length, 0), composes.filter((c) => c.balise).length],
+        declarations });
+    }
+  }
+  return { regles, fautes };
+}
+const correspondA = (c, el) => !!el && !!el.nom && el.nom !== '#racine' && (!c.balise || c.balise === el.nom)
+  && c.classes.every((k) => classesDe(el).includes(k));
+/* Un sélecteur descendant : le dernier morceau vise l'élément, chacun des
+   autres un ancêtre, dans l'ordre (la lecture gourmande suffit pour des
+   descendants seuls). */
+function vise(composes, el) {
+  if (!correspondA(composes[composes.length - 1], el)) return false;
+  let i = composes.length - 2;
+  for (let a = el.parent; a && i >= 0; a = a.parent) if (correspondA(composes[i], a)) i -= 1;
+  return i < 0;
+}
+const plusFort = (a, b) => (a.specificite[0] - b.specificite[0]) || (a.specificite[1] - b.specificite[1]) || (a.rang - b.rang);
+/* LE `display` QUE LE NAVIGATEUR DONNE À CHAQUE BALISE, quand la feuille
+   n'en déclare aucun — écrit une fois, pour TOUTES les balises que C.3
+   permet (`ELEMENTS_PERMIS`, comparées ci-dessous). Sans lui, une
+   `<span class="zone">` émise par le gabarit n'aurait aucune déclaration et
+   passerait pour un bloc : MESURÉ dans Chromium le 01/12, elle ne réserve
+   alors aucune hauteur sous son libellé (0 × 0 mm). Une balise absente de
+   cette table est une faute (une balise nouvelle se décide ici). */
+const DISPLAY_PAR_DEFAUT = Object.freeze({
+  html: 'block', body: 'block', div: 'block', p: 'block',
+  head: 'none', meta: 'none', title: 'none', style: 'none',
+  table: 'table', thead: 'table-header-group', tbody: 'table-row-group', tr: 'table-row', td: 'table-cell', th: 'table-cell',
+  span: 'inline', svg: 'inline', rect: 'inline', polygon: 'inline',
+});
+/* LES STYLES CALCULÉS d'une page : `style(el)` → { taillePt, poids,
+   famille, espacementPt, blanc, cache, aucun, display, paddingMm: { haut,
+   bas } }, mis en mémoire élément par élément. `cache` : `visibility:
+   hidden` ; `aucun` : `display: none` sur l'élément ou un ancêtre ;
+   `display` : celui de l'élément SEUL (il ne s'hérite pas) — la valeur
+   déclarée qui l'emporte, sinon celui de sa balise (`DISPLAY_PAR_DEFAUT`). */
+function stylesDe(regles, fautes) {
+  const memo = new Map();
+  const declare = (el) => {
+    const gagnantes = {};
+    for (const r of regles) {
+      if (!vise(r.composes, el)) continue;
+      for (const d of r.declarations) {
+        const x = { specificite: r.specificite, rang: d.rang, v: d.v };
+        if (!gagnantes[d.p] || plusFort(x, gagnantes[d.p]) > 0) gagnantes[d.p] = x;
+      }
+    }
+    return Object.fromEntries(Object.entries(gagnantes).map(([p, x]) => [p, x.v]));
+  };
+  const longueurPt = (v, emPt, quoi) => {
+    const m = /^(-?(?:\d+\.?\d*|\.\d+))(pt|mm|em|px|%)?$/.exec(String(v).trim());
+    if (!m) { fautes.push(`${quoi} : une longueur illisible (« ${v} »)`); return null; }
+    const n = Number(m[1]);
+    const u = m[2] || (n === 0 ? 'pt' : null);
+    if (u === 'pt') return n;
+    if (u === 'mm') return n * PT_PAR_MM;
+    if (u === 'em') return n * emPt;
+    if (u === '%') return (n / 100) * emPt;
+    if (u === 'px') return n * 0.75;
+    fautes.push(`${quoi} : un nombre sans unité (« ${v} »)`);
+    return null;
+  };
+  const style = (el) => {
+    if (!el || !el.nom || el.nom === '#racine') {
+      return { taillePt: 12, poids: 400, famille: 'serif', espacementPt: 0, blanc: 'normal', cache: false, aucun: false };
+    }
+    if (memo.has(el)) return memo.get(el);
+    const parent = style(el.parent);
+    const d = declare(el);
+    const taillePt = d['font-size'] != null ? longueurPt(d['font-size'], parent.taillePt, `font-size de <${el.nom}>`) : parent.taillePt;
+    const t = taillePt == null ? 0 : taillePt;
+    const poidsLu = d['font-weight'];
+    const poids = poidsLu == null ? parent.poids : ({ normal: 400, bold: 700 }[poidsLu] || Number(poidsLu) || 0);
+    const famille = d['font-family'] != null ? d['font-family'].split(',')[0].trim().replace(/^["']|["']$/g, '') : parent.famille;
+    const espacementPt = d['letter-spacing'] == null ? parent.espacementPt
+      : (d['letter-spacing'] === 'normal' ? 0 : longueurPt(d['letter-spacing'], t, `letter-spacing de <${el.nom}>`) || 0);
+    const blanc = d['white-space'] != null ? d['white-space'] : parent.blanc;
+    const cache = d.visibility != null ? d.visibility === 'hidden' : parent.cache;
+    const aucun = parent.aucun || d.display === 'none';
+    if (d.display == null && !Object.hasOwn(DISPLAY_PAR_DEFAUT, el.nom)) fautes.push(`<${el.nom}> : une balise dont C.10 ne connaît pas le display par défaut`);
+    const display = d.display != null ? d.display : (DISPLAY_PAR_DEFAUT[el.nom] || 'inline');
+    const cote = (c) => (d[`padding-${c}`] == null ? 0 : longueurPt(d[`padding-${c}`], t, `padding-${c} de <${el.nom}>`) || 0) / PT_PAR_MM;
+    const s = { taillePt: t, poids, famille, espacementPt, blanc, cache, aucun, display,
+      paddingMm: { haut: cote('top'), bas: cote('bottom') } };
+    memo.set(el, s);
+    return s;
+  };
+  return style;
+}
+
+/* LA VRAIE POLICE, pour la largeur des points : la cmap (un caractère → son
+   glyphe, formats 4 et 12) et les avances de `hmtx` (WOFF2 ne la transforme
+   que sur demande : transformée, elle n'est pas lue ici, et c'est un refus). */
+function glyphesDeLaCmap(cmap) {
+  const c = Buffer.from(cmap);
+  const glyphes = new Map();
+  for (let i = 0; i < c.readUInt16BE(2); i += 1) {
+    const plateforme = c.readUInt16BE(4 + i * 8);
+    const codage = c.readUInt16BE(6 + i * 8);
+    const off = c.readUInt32BE(8 + i * 8);
+    if (!(plateforme === 0 || (plateforme === 3 && (codage === 1 || codage === 10)))) continue;
+    const format = c.readUInt16BE(off);
+    if (format === 4) {
+      const seg2 = c.readUInt16BE(off + 6);
+      const fins = off + 14;
+      const debuts = fins + seg2 + 2;
+      const deltas = debuts + seg2;
+      const decalages = deltas + seg2;
+      for (let k = 0; k < seg2 / 2; k += 1) {
+        const a = c.readUInt16BE(debuts + 2 * k);
+        const z = c.readUInt16BE(fins + 2 * k);
+        const delta = c.readUInt16BE(deltas + 2 * k);
+        const dec = c.readUInt16BE(decalages + 2 * k);
+        for (let x = a; x <= z && x !== 0xFFFF; x += 1) {
+          let g;
+          if (dec === 0) g = (x + delta) & 0xFFFF;
+          else {
+            const g0 = c.readUInt16BE(decalages + 2 * k + dec + 2 * (x - a));
+            g = g0 === 0 ? 0 : (g0 + delta) & 0xFFFF;
+          }
+          if (g !== 0 && !glyphes.has(x)) glyphes.set(x, g);
+        }
+      }
+    } else if (format === 12) {
+      for (let k = 0; k < c.readUInt32BE(off + 12); k += 1) {
+        const r = off + 16 + 12 * k;
+        const a = c.readUInt32BE(r);
+        const z = c.readUInt32BE(r + 4);
+        const g0 = c.readUInt32BE(r + 8);
+        for (let x = a; x <= z; x += 1) if (g0 + (x - a) !== 0 && !glyphes.has(x)) glyphes.set(x, g0 + (x - a));
+      }
+    }
+  }
+  return glyphes;
+}
+function avancesDe(b64) {
+  const w = lireWoff2(Buffer.from(b64, 'base64'));
+  const t = w.tables;
+  if (!t.hmtx || t.hmtx.transformee || !t.hhea || !t.head || !t.cmap) throw new Error('la police n’a pas de hmtx lisible (absente ou transformée)');
+  const nb = t.hhea.octets.readUInt16BE(34);
+  const parEm = t.head.octets.readUInt16BE(18);
+  const glyphes = glyphesDeLaCmap(t.cmap.octets);
+  return (caractere) => {
+    const g = glyphes.get(caractere.codePointAt(0));
+    if (g == null) return null;
+    return t.hmtx.octets.readUInt16BE(4 * Math.min(g, nb - 1)) / parEm;
+  };
+}
+
+/* LES ÉLÉMENTS DU DOCUMENT par genre : les blocs 11 à 16, le formulaire, et
+   les colonnes des signatures. */
+function genresDuDocument(d) {
+  const n = { zone: 0, zone_signature: 0, case: 0, pointilles: 0 };
+  const blocs = INVARIANTS_DE_PAGE.ordreDesBlocs.filter((k) => k !== 'signatures' && k !== 'source');
+  const elements = [...blocs.flatMap((k) => (d[k] && Array.isArray(d[k].enveloppes) ? d[k].enveloppes.flat() : [])),
+    ...((d.signatures && d.signatures.colonnes) || []).flatMap((c) => c.elements || [])];
+  elements.forEach((x) => { if (x && x.genre in n) n[x.genre] += 1; });
+  return n;
+}
+
+/* UNE PAGE, JUGÉE : → { fautes, vus } (`vus` : combien d'éléments de chaque
+   sorte ont été mesurés, pour que la vérification ne soit pas aveugle). */
+function nombresDuDroit(html, d, avances) {
+  const fautes = [];
+  const { racine, fautes: lecture } = lireHtml(html);
+  if (lecture.length) fautes.push(...lecture.slice(0, 2));
+  const elements = [];
+  parcourir(racine, (n) => { if (n.nom && n.nom !== '#racine') elements.push(n); });
+  const feuille = elements.find((e) => e.nom === 'style');
+  if (!feuille) return { fautes: ['aucun <style>'], vus: {} };
+  const { regles, fautes: illisibles } = cascadeDe(feuille.css);
+  fautes.push(...illisibles);
+  const style = stylesDe(regles, fautes);
+  const N = INVARIANTS_DE_PAGE;
+  const nom = (el) => `<${el.nom}${classesDe(el).length ? `.${classesDe(el).join('.')}` : ''}>`;
+  const vu = (el) => { const s = style(el); return !s.aucun && !s.cache; };
+  const vus = { texte: 0, chaines: 0, zone: 0, zone_signature: 0, case: 0, pointilles: 0 };
+  const dans = (el) => [el, ...ancetres(el)].some((a) => CLASSES_DU_DROIT.some((c) => aLaClasse(a, c)));
+  for (const el of elements) {
+    const texte = (el.enfants || []).some((e) => e.texte != null && e.texte.trim());
+    if (texte && dans(el)) {
+      vus.texte += 1;
+      const s = style(el);
+      if (!(s.taillePt >= N.corpsDesBlocsPt - 1e-9)) fautes.push(`${nom(el)} « ${texteDe(el).slice(0, 30)} » : ${+s.taillePt.toFixed(3)} pt (au moins ${N.corpsDesBlocsPt})`);
+      if (!vu(el)) fautes.push(`${nom(el)} « ${texteDe(el).slice(0, 30)} » : caché (display: none ou visibility: hidden)`);
+    }
+    for (const [classe, genre, minimum] of [['zone', 'zone', N.zoneMm], ['zone-signature', 'zone_signature', N.zoneSignatureMm]]) {
+      if (!aLaClasse(el, classe)) continue;
+      vus[genre] += 1;
+      const s = style(el);
+      const hauteur = s.paddingMm.haut + s.paddingMm.bas;
+      if (!(hauteur >= minimum - 1e-9)) fautes.push(`${nom(el)} : ${+hauteur.toFixed(3)} mm de haut (au moins ${minimum})`);
+      /* Le remplissage ne réserve sa hauteur que dans un BLOC : MESURÉ dans
+         Chromium le 01/12, `inline`, `table-row` ou une `<span>` la font
+         tomber à 0 mm sous le libellé ; `inline-block`, `table` et
+         `table-cell` gardent la hauteur mais, vides et sans largeur
+         déclarée, n'ont plus de LARGEUR (0 mm) : plus de trait où écrire.
+         Un modèle qui veut la zone sur la ligne de son libellé le décidera
+         ICI, avec une largeur minimale. */
+      if (s.display !== 'block') {
+        fautes.push(`${nom(el)} : la zone n’est pas un bloc (display: ${s.display}) : `
+          + (['inline-block', 'table-cell'].includes(s.display) ? 'vide et sans largeur déclarée, elle n’a plus de trait où écrire'
+            : 'elle ne réserve pas sa hauteur sous son libellé'));
+      }
+      if ((el.enfants || []).length) fautes.push(`${nom(el)} : une zone à écrire n’est pas vide`);
+      if (!vu(el)) fautes.push(`${nom(el)} : cachée`);
+    }
+    if (aLaClasse(el, 'case')) {
+      vus.case += 1;
+      const s = style(el);
+      if (Math.abs(s.taillePt - N.casePt) > 1e-9) fautes.push(`${nom(el)} : ${+s.taillePt.toFixed(3)} pt (la case : ${N.casePt})`);
+      if (!vu(el)) fautes.push(`${nom(el)} : cachée`);
+    }
+    if (aLaClasse(el, 'pointilles')) {
+      vus.pointilles += 1;
+      const s = style(el);
+      const avance = /^Inter$/i.test(s.famille) ? avances[s.poids >= 600 ? 'inter700' : 'inter400'] : null;
+      const lettres = [...texteDe(el)];
+      if (!avance) { fautes.push(`${nom(el)} : les points ne sont pas en Inter (« ${s.famille} »)`); continue; }
+      const parLettre = lettres.map(avance);
+      if (parLettre.some((a) => a == null)) { fautes.push(`${nom(el)} : un caractère sans glyphe dans Inter`); continue; }
+      const largeurMm = (parLettre.reduce((x, a) => x + a * s.taillePt, 0) + lettres.length * s.espacementPt) / PT_PAR_MM;
+      if (!(largeurMm >= N.pointillesMm - 1e-9)) fautes.push(`${nom(el)} : ${+largeurMm.toFixed(2)} mm (au moins ${N.pointillesMm})`);
+      if (s.blanc !== 'nowrap') fautes.push(`${nom(el)} : « white-space: ${s.blanc} » — les points se couperaient`);
+      if (!vu(el)) fautes.push(`${nom(el)} : cachés`);
+    }
+  }
+  /* LE TEXTE DU DROIT, RECONNU PAR LE DOCUMENT (relecture du 01/12) : la
+     mesure ci-dessus ne lit que les éléments sous `.bloc`, `.droit` ou
+     `.signatures` (`CLASSES_DU_DROIT`) ; un bloc émis sous une AUTRE classe,
+     à 7 pt, en sortait sans un mot (MESURÉ : les déchets, l'énergie, les
+     pièces remplacées, la demande de commencer, et même après un `--figer`
+     de M1). Ici, chaque CHAÎNE que le document range dans un bloc de droit,
+     les conditions, les informations ou les signatures doit se retrouver
+     dans autant de nœuds de texte de la page à 8,5 pt au moins, visibles —
+     où qu'ils soient, quelle que soit leur classe. C.9 garantit déjà que
+     chacune est un nœud de texte entier. */
+  const CHEMINS_DU_DROIT = [...N.ordreDesBlocs.filter((k) => k !== 'source'), 'conditions', 'informations'];
+  const duDroit = chaines(d).filter((x) => CHEMINS_DU_DROIT.some((k) => x.chemin === k || x.chemin.startsWith(`${k}[`)
+    || x.chemin.startsWith(`${k}.`)) && !/\.(genre|cle|ton)$/.test(x.chemin) && x.texte.trim()).map((x) => x.texte);
+  const bons = {};
+  for (const n of textesDuCorps(racine)) {
+    if (!n.texte.trim()) continue;
+    const s = style(n.parent);
+    if (s.taillePt >= N.corpsDesBlocsPt - 1e-9 && !s.aucun && !s.cache) bons[n.texte] = (bons[n.texte] || 0) + 1;
+  }
+  for (const [t, c] of Object.entries(compte(duDroit))) {
+    if ((bons[t] || 0) < c) {
+      fautes.push(`« ${t.slice(0, 30)} » (texte du droit) : ${bons[t] || 0} fois mesuré à ${String(N.corpsDesBlocsPt).replace('.', ',')} pt au moins `
+        + `et visible, ${c} attendu(s)`);
+    }
+  }
+  vus.chaines = duDroit.length;
+  const attendus = genresDuDocument(d);
+  for (const g of ['zone', 'zone_signature', 'case', 'pointilles']) {
+    if (vus[g] !== attendus[g]) fautes.push(`${attendus[g]} élément(s) « ${g} » dans le document, ${vus[g]} dans la page (une classe a changé ?)`);
+  }
+  return { fautes, vus };
+}
+
+section('C.10 Les nombres du droit (INVARIANTS_DE_PAGE) : la feuille de chaque page les donne VRAIMENT à chaque élément concerné');
+await sousGarde('C.10', async () => {
+  verifier('C.10 les nombres du droit, en toutes lettres : corps 8,5 pt, zone 8 mm, zone de signature 20 mm, case 12 pt, points 60 mm',
+    Object.keys(NOMBRES_DU_DROIT).every((k) => INVARIANTS_DE_PAGE[k] === NOMBRES_DU_DROIT[k]),
+    JSON.stringify(Object.fromEntries(Object.keys(NOMBRES_DU_DROIT).map((k) => [k, INVARIANTS_DE_PAGE[k]]))));
+  const P = await chargerPolices();
+  const avances = { inter400: avancesDe(P.POLICES_DEVIS.inter400), inter700: avancesDe(P.POLICES_DEVIS.inter700) };
+  const fautes = [];
+  const total = { texte: 0, chaines: 0, zone: 0, zone_signature: 0, case: 0, pointilles: 0 };
+  let pages = 0;
+  let largeurMin = Infinity;
+  for (const x of PAGES.filter((p) => p.html)) {
+    pages += 1;
+    const r = nombresDuDroit(x.html, x.d, avances);
+    Object.keys(total).forEach((k) => { total[k] += r.vus[k] || 0; });
+    r.fautes.forEach((f) => fautes.push(`${x.nom} : ${f}`));
+  }
+  /* La plus courte des suites de points, pour le compte rendu. */
+  for (const x of PAGES.filter((p) => p.html)) {
+    const { racine } = lireHtml(x.html);
+    const feuille = [];
+    parcourir(racine, (n) => { if (n.nom === 'style') feuille.push(n); });
+    const style = stylesDe(cascadeDe(feuille[0].css).regles, []);
+    parcourir(racine, (n) => {
+      if (!aLaClasse(n, 'pointilles')) return;
+      const s = style(n);
+      const l = [...texteDe(n)];
+      largeurMin = Math.min(largeurMin, (l.reduce((v, c) => v + avances.inter400(c) * s.taillePt, 0) + l.length * s.espacementPt) / PT_PAR_MM);
+    });
+  }
+  verifier(`C.10 sur ${pages} pages : le texte du droit (${total.texte} éléments sous .bloc, .droit, .signatures ; et ${total.chaines} chaînes `
+    + `du droit du DOCUMENT, retrouvées dans la page quelle que soit leur classe) au moins à 8,5 pt et visible ; ${total.zone} zones `
+    + `en bloc d’au moins 8 mm et ${total.zone_signature} zones de signature en bloc d’au moins 20 mm, vides ; ${total.case} cases à 12 pt ; `
+    + `${total.pointilles} suites de points d’au moins 60 mm (la plus courte : ${largeurMin.toFixed(1).replace('.', ',')} mm), sans retour à la ligne ; `
+    + 'autant de chacun que le document en a',
+  fautes.length === 0 && pages > 200 && total.texte > 1000 && total.chaines > 1000 && total.zone > 0 && total.zone_signature > 0 && total.case > 0
+    && total.pointilles > 0, fautes.slice(0, 5).join(' | '));
+
+  /* LA CONTRE-ÉPREUVE : une page qui porte tout (des zones, des zones de
+     signature, des cases, des points), puis chaque façon de casser un
+     nombre du droit, glissée dans sa feuille ou dans son HTML, doit être
+     VUE ; la page juste passe (ci-dessus). */
+  const temoin = PAGES.find((x) => x.html && (() => { const g = genresDuDocument(x.d); return g.zone && g.zone_signature && g.case && g.pointilles; })());
+  verifier('C.10 une page témoin porte des zones, des zones de signature, des cases et des points', !!temoin, '');
+  if (!temoin) return;
+  const base = temoin.html;
+  /* Un motif introuvable ferait passer un sabotage pour vu, ou pour manqué,
+     sans rien casser : chacun est relevé, et la contre-épreuve le dit. */
+  const introuvables = [];
+  const styler = (h, bout) => h.replace('</style>', `\n${bout}</style>`);
+  const style = (bout) => styler(base, bout);
+  const remplacer = (a, b) => {
+    if (base.includes(a)) return base.split(a).join(b);
+    introuvables.push(a);
+    return base;
+  };
+  /* Les blocs qui CHANGENT DE CLASSE, à 7 pt : la mesure par les classes
+     ne les voit plus, seule celle par le document les voit (relecture du
+     01/12, C6b et ses voisins). */
+  const remplacerPuisStyler = (a, b, bout) => styler(remplacer(a, b), bout);
+  const SABOTS = [
+    ['le corps des blocs de droit à 8 pt', style('.droit { font-size: 8pt; }')],
+    ['le corps des blocs de droit à 0,9 em', style('.droit { font-size: 0.9em; }')],
+    ['un paragraphe du droit à 8 pt, par un sélecteur plus précis', style('.droit p { font-size: 8pt; }')],
+    ['les intertitres à 7 pt', style('.intertitre { font-size: 7pt; }')],
+    ['les conditions à 8 pt', style('.bloc { font-size: 8pt; }')],
+    ['les signatures à 8 pt', style('.signatures { font-size: 8pt; }')],
+    ['un paragraphe du droit caché', style('.bloc p { visibility: hidden; }')],
+    ['la case à 10 pt', style('.case { font-size: 10pt; }')],
+    ['la case à 14 pt', style('.case { font-size: 14pt; }')],
+    ['une zone de 6 mm', style('.zone { padding: 6mm 0 0 0; }')],
+    ['une zone de signature de 15 mm', style('.zone-signature { padding-top: 15mm; }')],
+    ['une zone qui disparaît', style('.zone { display: none; }')],
+    ['une zone en ligne (aucune hauteur sous son libellé)', style('.zone { display: inline; }')],
+    ['une zone de signature en rangée de tableau', style('.zone-signature { display: table-row; }')],
+    ['une zone en tableau fusionné', style('.zone { display: table; border-collapse: collapse; }')],
+    ['une zone de signature en bloc en ligne (sans largeur)', style('.zone-signature { display: inline-block; }')],
+    ['une zone dont la balise devient <span>, sans aucun CSS', remplacer('<div class="zone"></div>', '<span class="zone"></span>')],
+    ['les points resserrés (0,5 mm)', style('.pointilles { letter-spacing: 0.5mm; }')],
+    ['les points qui se coupent', style('.pointilles { white-space: normal; }')],
+    ['les points en Oswald', style('.pointilles { font-family: Oswald, sans-serif; }')],
+    ['une zone renommée dans la page', remplacer('<div class="zone"></div>', '<div class="zone-x"></div>')],
+    ['une case sans sa classe', remplacer('<span class="case">', '<span>')],
+    ['le formulaire sorti de .droit, à 7 pt', remplacerPuisStyler('<div class="droit page-a-part">', '<div class="formulaire page-a-part">',
+      '.formulaire { font-size: 7pt; }')],
+    ['les blocs 11 à 16 sous une autre classe, à 7 pt', remplacerPuisStyler('<div class="droit"><div class="garde-ensemble">',
+      '<div class="mentions"><div class="garde-ensemble">', '.mentions { font-size: 7pt; }')],
+  ];
+  const passes = SABOTS.filter(([, h]) => nombresDuDroit(h, temoin.d, avances).fautes.length === 0).map(([n]) => n);
+  verifier(`C.10 contre-épreuve : les ${SABOTS.length} façons de casser un nombre du droit, glissées dans « ${temoin.nom} », sont TOUTES vues`,
+    passes.length === 0 && introuvables.length === 0,
+    [...passes, ...introuvables.map((a) => `motif introuvable dans la page témoin : « ${a} »`)].join(' | '));
+  /* La table des `display` par défaut couvre EXACTEMENT les balises que C.3
+     permet : une balise permise demain sans son `display` se décide ici. */
+  const permises = [...ELEMENTS_PERMIS].sort();
+  const connues = Object.keys(DISPLAY_PAR_DEFAUT).sort();
+  verifier(`C.10 la table des display par défaut couvre exactement les ${permises.length} balises que C.3 permet`,
+    egal(permises, connues), `permises sans display : ${permises.filter((b) => !connues.includes(b)).join(', ') || '—'} ; `
+      + `display sans balise permise : ${connues.filter((b) => !permises.includes(b)).join(', ') || '—'}`);
 });
 
 /* ================================================================== */
@@ -5673,11 +6137,17 @@ await sousGarde('H.4', async () => {
     + 'fait sur iPhone)', /\{__DEV__ && STATUT === 'essai' && Platform\.OS !== 'android' && !!onExemple && \(/.test(ecranDevis)
     && /import \{ STATUT \} from '\.\.\/data\/legal';/.test(ecranDevis), '');
   const ouvrirExemple = constanteDe(opus, 'ouvrirExemple');
-  verifier('H.4 l’ouverture d’un exemple exige les DEUX conditions, charge `apercu-exemples` AU GESTE, et n’attend aucune file',
-    !!ouvrirExemple && /^\s*const ouvrirExemple = \(fonction\) => \{\n\s*if \(!\(__DEV__ && STATUT === 'essai'\)\) return;/.test(ouvrirExemple)
-    && /lire: async \(\) => require\('\.\/data\/apercu-exemples'\)\[fonction\]\(new Date\(\)\),/.test(ouvrirExemple)
+  /* M0 (étape « modèles et logo ») : la lecture charge les exemples DANS le
+     `?` d'un ternaire sur `__DEV__` — la forme qui les retire du paquet
+     publié (mesuré : la sortie anticipée seule les y laissait). La sortie
+     anticipée reste : elle protège l'exécution, le ternaire protège le
+     paquet. La forme, en toutes lettres. */
+  verifier('H.4 l’ouverture d’un exemple exige les DEUX conditions, charge `apercu-exemples` AU GESTE et DANS la branche `__DEV__` '
+    + '(un ternaire), et n’attend aucune file',
+  !!ouvrirExemple && /^\s*const ouvrirExemple = \(fonction\) => \{\n\s*if \(!\(__DEV__ && STATUT === 'essai'\)\) return;/.test(ouvrirExemple)
+    && ouvrirExemple.includes('      lire: async () => (__DEV__ ? require(\'./data/apercu-exemples\')[fonction](new Date()) : null),\n')
     && /attendreLaFile: async \(\) => \(\{ ok: true \}\),/.test(ouvrirExemple) && /seance\.demarrer\(\);/.test(ouvrirExemple),
-  ouvrirExemple ? ouvrirExemple.slice(0, 300) : 'absente');
+  ouvrirExemple ? ouvrirExemple.slice(0, 400) : 'absente');
 
   /* Ce qui ne se charge qu'au geste n'est importé en haut d'AUCUN fichier
      (ni `import`, ni `export from`, ni `require` hors d'une fonction) — la
@@ -5696,6 +6166,59 @@ await sousGarde('H.4', async () => {
   }
   verifier(`H.4 sur ${fichiers.length} fichiers : apercu-exemples.js, polices-devis.js et pdf-temoin.js ne sont importés en haut d’aucun`,
     fautes.length === 0 && fichiers.length > 50, fautes.join(' | '));
+
+  /* M0 (étape « modèles et logo », MESURÉ le 30/11/2026) : LA GARDE DU
+     PAQUET. Une sortie anticipée « if (!__DEV__) return » ne retire RIEN du
+     paquet publié : Metro remplace `__DEV__` par `false` et plie la
+     condition, mais il garde le code qui suit un `return` — le témoin et les
+     exemples partaient sur le téléphone (67 787 octets du `.hbc` iOS). Seul
+     un `require` écrit DANS la branche « if (__DEV__) { … } » (son `then`,
+     jamais son `else`) ou dans le `?` d'un ternaire « __DEV__ ? … : … » en
+     sort : la branche disparaît avant que Metro ne relève les dépendances.
+     LA PROPRIÉTÉ, sur tous les fichiers de `src/` et `App.js`, par l'arbre :
+     chaque `require` d'apercu-exemples ou de pdf-temoin est dans une telle
+     branche, dont la condition est `__DEV__` SEUL (parenthèses permises) ;
+     et aucun de ces fichiers ne DÉCLARE `__DEV__` — une déclaration locale
+     en ferait une variable, que Metro ne plie plus. Une liste attendue (les
+     deux de `devis-pdf.js`, celui d'`OpusApp.js`) rend la vérification non
+     aveugle. `lire-exports` vérifie la même chose dans le paquet construit
+     (les marques du témoin et des exemples, absentes du `.hbc` iOS). */
+  const estDev = (e) => {
+    let x = e;
+    while (x && ts.isParenthesizedExpression(x)) x = x.expression;
+    return !!x && ts.isIdentifier(x) && x.text === '__DEV__';
+  };
+  const sousLaGardeDev = (n) => {
+    for (let enfant = n, p = n.parent; p; enfant = p, p = p.parent) {
+      if (ts.isIfStatement(p) && p.thenStatement === enfant && estDev(p.expression)) return true;
+      if (ts.isConditionalExpression(p) && p.whenTrue === enfant && estDev(p.condition)) return true;
+    }
+    return false;
+  };
+  const declareDev = (n) => ((ts.isVariableDeclaration(n) || ts.isParameter(n) || ts.isBindingElement(n) || ts.isFunctionDeclaration(n)
+    || ts.isClassDeclaration(n) || ts.isImportSpecifier(n) || ts.isImportClause(n) || ts.isNamespaceImport(n))
+    && !!n.name && ts.isIdentifier(n.name) && n.name.text === '__DEV__');
+  const gardes = [];
+  const horsGarde = [];
+  for (const x of fichiers) {
+    const texte = lire(x);
+    if (!/apercu-exemples|pdf-temoin/.test(texte)) continue;
+    const a = ts.createSourceFile(x, texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const cibles = requiresDe(a).filter((n) => /(^|\/)(apercu-exemples|pdf-temoin)(\.js)?$/.test(premierArgument(n)));
+    for (const n of cibles) {
+      const ligneDe = a.getLineAndCharacterOfPosition(n.getStart(a)).line + 1;
+      (sousLaGardeDev(n) ? gardes : horsGarde).push(`${x}:${ligneDe} → ${premierArgument(n)}`);
+    }
+    if (cibles.length) noeudsDe(a, declareDev).forEach((n) => horsGarde.push(`${x} : déclare \`__DEV__\` (${n.getText(a).slice(0, 40)})`));
+  }
+  const ATTENDUS_SOUS_GARDE = [['src/lib/devis-pdf.js', '../data/apercu-exemples'], ['src/lib/devis-pdf.js', '../data/pdf-temoin'],
+    ['src/OpusApp.js', './data/apercu-exemples']];
+  const manquants = ATTENDUS_SOUS_GARDE.filter(([f, m]) => !gardes.some((g) => g.startsWith(`${f}:`) && g.endsWith(`→ ${m}`)));
+  verifier(`H.4 sur ${fichiers.length} fichiers : chaque \`require\` d’apercu-exemples et de pdf-temoin est DANS une branche `
+    + '« if (__DEV__) » ou un ternaire « __DEV__ ? » (une sortie anticipée « if (!__DEV__) return » ne les retire pas du paquet publié)',
+  horsGarde.length === 0 && manquants.length === 0 && gardes.length >= ATTENDUS_SOUS_GARDE.length,
+  [...horsGarde.map((t) => `hors de la branche __DEV__ : ${t}`), ...manquants.map(([f, m]) => `introuvable sous la garde : ${f} → ${m}`)]
+    .join(' | ') || `${gardes.length} sous la garde`);
   const ex = arbreDe('src/data/apercu-exemples.js');
   const modulesEx = [...importsStatiquesDe(ex), ...requiresDe(ex).map(premierArgument)];
   verifier('H.4 les exemples ne lisent ni n’écrivent la base : ni `api`, ni `supabase`, ni le réseau',

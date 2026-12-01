@@ -4334,12 +4334,22 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
    * lit ni n'écrit la base, n'attend aucune file (il n'y a pas de saisie), et
    * l'exemple est FABRIQUÉ à ce moment-là — `apercu-exemples.js` n'est chargé
    * qu'ici, jamais au démarrage d'Opus. La flèche revient à « Mes devis ».
+   *
+   * DEUX GARDES, ET CE N'EST PAS UN DOUBLON (M0, mesuré le 30/11/2026) : la
+   * sortie anticipée protège l'EXÉCUTION (rien ne s'ouvre hors d'Opus Dev en
+   * essai) ; le ternaire `__DEV__ ? require(…) : null` protège le PAQUET. Une
+   * sortie anticipée seule ne retire rien du paquet publié — Metro garde le
+   * code qui suit un `return` — ; un `require` DANS la branche `__DEV__`
+   * en sort, et c'est la seule forme qu'Opus accepte (la règle est écrite
+   * dans `devis-pdf.js`, `empreintesDuTelephone`). `null` n'est jamais rendu dans une version
+   * publiée (la sortie anticipée passe avant) ; s'il l'était, la séance le
+   * refuserait comme une lecture inattendue.
    */
   const ouvrirExemple = (fonction) => {
     if (!(__DEV__ && STATUT === 'essai')) return;
     const seance = creerSeance({
       attendreLaFile: async () => ({ ok: true }),
-      lire: async () => require('./data/apercu-exemples')[fonction](new Date()),
+      lire: async () => (__DEV__ ? require('./data/apercu-exemples')[fonction](new Date()) : null),
       composer: composerPourLApercu,
       fabrique: fabriqueDuTelephone(),
       maintenant: () => new Date(),

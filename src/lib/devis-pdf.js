@@ -155,21 +155,38 @@ export function purgerApercus() {
  * LES EMPREINTES DE CONTRÔLE (K9, `__DEV__` seulement) — huit caractères
  * chacune, que le propriétaire compare à celles qu'imprime
  * `verifier-apercu` (H.4) : si elles sont égales, Hermes compose et tamponne
- * comme `node`. Les exemples et le PDF témoin se chargent ICI, au geste — et
- * jamais dans une version publiée, où `__DEV__` est faux. Rien d'un vrai
- * devis n'y entre (C-M13). Ne lève jamais : une erreur se dit dans les
- * Détails.
+ * comme `node`. Les exemples et le PDF témoin se chargent ICI, au geste.
+ * Rien d'un vrai devis n'y entre (C-M13). Ne lève jamais : une erreur se dit
+ * dans les Détails.
+ *
+ * LA RÈGLE DU PAQUET (étape « modèles et logo », M0, mesuré le 30/11/2026) :
+ * une SORTIE ANTICIPÉE sous `__DEV__` (« if (!__DEV__) return null; » puis
+ * les `require`) ne retire RIEN du paquet publié. Metro remplace bien
+ * `__DEV__` par `false` et plie la condition, mais il garde le code qui suit
+ * un `return` : les deux `require` restaient, et le témoin et les exemples
+ * partaient sur le téléphone (67 787 octets du `.hbc` iOS, mesurés). Un
+ * `require` écrit DANS la branche « if (__DEV__) { … } » (ou dans un
+ * ternaire « __DEV__ ? require(…) : … ») en sort : la branche entière
+ * disparaît avant que Metro ne relève les dépendances. Metro plierait aussi
+ * d'autres formes (un `&&`, une constante qui vaut `__DEV__` — mesuré par la
+ * relecture de M0) ; Opus n'en accepte qu'une, celle-ci, pour qu'elle se
+ * lise d'un coup d'œil. Aujourd'hui, donc : jamais dans une version publiée
+ * — ni exécutés, ni dans le paquet. `verifier-apercu` (H.4) refuse toute
+ * autre forme, et `lire-exports` vérifie dans le paquet construit que leurs
+ * marques n'y sont pas.
  */
 export async function empreintesDuTelephone() {
-  if (!__DEV__) return null;
-  try {
-    return await empreintesDeControle({
-      exemples: require('../data/apercu-exemples'),
-      temoin: require('../data/pdf-temoin').PDF_TEMOIN,
-      pdfLib: modulePdf(),
-      polices: policesDuDevis(),
-    });
-  } catch (e) {
-    return { erreur: e && e.message ? String(e.message) : String(e) };
+  if (__DEV__) {
+    try {
+      return await empreintesDeControle({
+        exemples: require('../data/apercu-exemples'),
+        temoin: require('../data/pdf-temoin').PDF_TEMOIN,
+        pdfLib: modulePdf(),
+        polices: policesDuDevis(),
+      });
+    } catch (e) {
+      return { erreur: e && e.message ? String(e.message) : String(e) };
+    }
   }
+  return null;
 }

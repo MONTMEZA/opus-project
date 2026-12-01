@@ -84,8 +84,19 @@ export const CLASSES_EN_OSWALD = Object.freeze(['titre-devis', 'titre-section'])
 /**
  * LES INVARIANTS DE PAGE (2c-2, §3.0 ; D1, D31, EC10) — ce que les TROIS
  * modèles de page à venir devront tous tenir, écrit ici en NOMBRES et en
- * noms : `verifier-apercu` (C.9) les compare à la feuille de style (dont les
- * valeurs sont écrites À PART, ci-dessous : deux écritures voulues) et au PDF.
+ * noms. La feuille de style écrit ses valeurs À PART, ci-dessous : deux
+ * écritures voulues, et c'est le contrôle qui les tient ensemble.
+ * `verifier-apercu` (C.10, depuis l'étape « modèles et logo », M0) calcule,
+ * sur chaque page rendue, la valeur que la feuille donne VRAIMENT à chaque
+ * élément concerné (la règle qui l'emporte, l'héritage, les `em`) et la
+ * compare à ces nombres, qu'il écrit aussi en toutes lettres ; il exige que
+ * la page porte autant de zones, de cases et de points que le document.
+ * (Jusqu'à M0, ce commentaire disait que C.9 les comparait à la feuille et
+ * au PDF : c'était faux, seuls l'ordre et la page à part étaient lus. La page
+ * imprimée, elle, ne se mesure que sur l'iPhone.) Et C.3 refuse toute marge,
+ * tout remplissage, tout décalage NÉGATIF, et `position: absolute` hors des
+ * points du rang en attente (`.points`) : rien ne sort du flux pour écrire
+ * dans la marge, où le tampon pose sa tête et son pied.
  *   - le corps des blocs de droit et du formulaire, au moins 8,5 pt ;
  *   - une zone pour écrire une date ou un nom, au moins 8 mm de haut ; une
  *     zone de signature, au moins 20 mm ;
