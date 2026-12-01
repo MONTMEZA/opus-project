@@ -147,8 +147,34 @@ const EXPO_MINIMUM = 57;
    d'`@expo/spawn-async`), `shebang-command`, `path-key`, `cmd.exe`,
    `spawnSync` et `child_process` (celui de `cross-spawn`) : 0 occurrence
    chacun. Témoin `accentTexte` : 1. */
+/* ET `ws`, ajouté le 01/12/2026 au soir — même famille, même preuve, et
+   c'est le premier paquet de la liste qui n'est pas une porte d'entrée mais
+   le paquet signalé lui-même. Ce jour-là, à 19 h 51 UTC, un avis neuf, de
+   gravité « haute » (GHSA-37g9-w4hg-h9qr : une mémoire épuisée par des
+   réponses « pong » sans limite), sur `ws` 7.5.13, par `react-native > ws`
+   et `react-native > react-devtools-core > ws`. `ws` est le serveur et le
+   client WebSocket de NODE : celui du serveur de développement, de Metro et
+   des outils de débogage. Dans le téléphone, React Native se sert de son
+   propre WebSocket, écrit en code natif. Mesuré sur le paquet iOS exporté
+   (8 048 239 octets, `--clear`) : `Sec-WebSocket-Accept`,
+   `permessage-deflate`, `WS_ERR_INVALID_CLOSE_CODE`,
+   `WS_ERR_UNEXPECTED_RSV_1`, « Invalid WebSocket frame » et le GUID du
+   protocole (`258EAFA5-…`), chacun présent dans le code de `ws`
+   (`node_modules/ws/lib`) : 0 occurrence chacun dans le paquet. Témoin
+   `accentTexte` : 1. Et aucun fichier de `src/`, `App.js` ni `index.js`
+   ne l'importe.
+
+   POURQUOI PAS `npm audit fix` (sans `--force`) : MESURÉ par `--dry-run`, il
+   aurait changé TREIZE paquets et en aurait ajouté 35 — dont `zod` de 3 à 4
+   (une version MAJEURE) et tous les paquets `@typescript-eslint` du
+   correcteur de code. Ce n'est plus « une ligne du verrou » : c'est une
+   mise à jour, qui se décide et s'éprouve à part.
+
+   LA GARDE QUI VA AVEC : un paquet de cette liste que l'application
+   IMPORTE cesse d'être un outil (`importeParLApplication`, plus bas) — le
+   jour où `src/` ferait `require('ws')`, ce contrôle rougirait de nouveau. */
 const OUTILS = ['@expo/cli', '@expo/config-plugins', '@expo/metro', '@expo/config',
-  '@expo/fingerprint', '@expo/metro-config', '@expo/image-utils'];
+  '@expo/fingerprint', '@expo/metro-config', '@expo/image-utils', 'ws'];
 const PAQUET = JSON.parse(readFileSync('package.json', 'utf8'));
 const DEV = Object.keys(PAQUET.devDependencies || {});
 
@@ -163,7 +189,7 @@ const importeParLApplication = (nom) => {
   const n = nom.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
   return new RegExp(`(from\\s*|require\\(\\s*|import\\(\\s*)['"]${n}(['"/])`).test(SOURCES);
 };
-const estUnOutil = (chemin) => chemin.some((hop) => OUTILS.includes(hop))
+const estUnOutil = (chemin) => chemin.some((hop) => OUTILS.includes(hop) && !importeParLApplication(hop))
   || (DEV.includes(chemin[0]) && !importeParLApplication(chemin[0]));
 
 /* 2c-1 (cahier §8.2, relu) : L'APERÇU D'UN DEVIS PART SUR LE TÉLÉPHONE.
