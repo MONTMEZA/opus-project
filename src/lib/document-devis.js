@@ -341,26 +341,61 @@ function natureDansLaPhrase(a) {
 }
 
 /**
- * LE DÉTAIL D'UNE LIGNE CHIFFRÉE (D4) : « 12,5 m² × 45,00 € HT · TVA 10 % »,
- * puis « · fourniture non comprise », « · réparation urgente ». Au réel, un
- * taux 0 dit « sans TVA » (et la ligne porte un marqueur, D13) ; hors du
- * réel, rien de la TVA.
+ * LES CASES D'UNE LIGNE (M1, étape 1a) : les MORCEAUX du détail, chacun à
+ * part — `{ quantite, prixUnitaire, tva, precisions }`, des chaînes ou
+ * `null`. Le détail d'Épuré en est fait (`assemblerLeDetail`) ; demain, la
+ * présentation « Classique » les imprimera dans ses colonnes. Pourquoi une
+ * seule fonction pour les deux : une quantité ou un prix calculés deux fois
+ * finiraient par dire deux choses différentes sur la même page.
+ *
+ *  - `quantite` et `prixUnitaire` : seulement pour une ligne CHIFFRÉE (une
+ *    quantité ET un prix) — une ligne incomplète n'a ni l'une ni l'autre,
+ *    comme aujourd'hui son détail ; au réel, le prix dit « HT » (B.9 : hors
+ *    des totaux, tout montant dit HT ou TTC) ;
+ *  - `tva` : au réel seulement, pour une ligne qui a un taux écrit —
+ *    « 10 % », ou « sans TVA » pour un taux 0 (`tauxLisible(0)` rend `null`,
+ *    D13) ; hors du réel, rien de la TVA ;
+ *  - `precisions` : « fourniture non comprise », « réparation urgente »,
+ *    jointes par « · ».
  */
-function detailDeLaLigne(l, reel) {
+function casesDeLaLigne(l, reel) {
   const q = milliemesLisibles(l.quantite_milliemes);
   const u = UNITES_IMPRIMEES[l.unite];
   const quantite = q && u ? nombreSurLePapier(Number(l.quantite_milliemes) / 1000, u.singulier, u.pluriel, q) : q;
   const prix = centimesLisibles(l.prix_unitaire_centimes);
-  const morceaux = [];
-  if (quantite && prix) morceaux.push(`${quantite} × ${prix}${reel ? `${NBSP}HT` : ''}`);
+  const chiffree = !!(quantite && prix);
+  let tva = null;
   if (reel && l.taux_tva_centiemes != null) {
     const taux = tauxLisible(l.taux_tva_centiemes);
-    morceaux.push(taux ? `TVA ${taux}` : 'sans TVA');
+    tva = taux || 'sans TVA';
   }
-  if (l.fourniture_non_comprise === true) morceaux.push('fourniture non comprise');
-  if (l.urgence === true) morceaux.push(DETAIL_URGENCE);
+  const precisions = [];
+  if (l.fourniture_non_comprise === true) precisions.push('fourniture non comprise');
+  if (l.urgence === true) precisions.push(DETAIL_URGENCE);
+  return {
+    quantite: chiffree ? quantite : null,
+    prixUnitaire: chiffree ? `${prix}${reel ? `${NBSP}HT` : ''}` : null,
+    tva,
+    precisions: precisions.length ? precisions.join(' · ') : null,
+  };
+}
+
+/**
+ * LE DÉTAIL D'UNE LIGNE CHIFFRÉE (D4), RASSEMBLÉ DE SES CASES : « 12,5 m² ×
+ * 45,00 € HT · TVA 10 % », puis « · fourniture non comprise »,
+ * « · réparation urgente ». C'est exactement la chaîne d'avant M1, au
+ * caractère près (la preuve : les empreintes de B.15, inchangées sans
+ * `--figer`) : la page d'Épuré ne bouge pas. Seul endroit où la clé
+ * `detail` d'une ligne est calculée.
+ */
+function assemblerLeDetail(c) {
+  const morceaux = [];
+  if (c.quantite && c.prixUnitaire) morceaux.push(`${c.quantite} × ${c.prixUnitaire}`);
+  if (c.tva) morceaux.push(c.tva === 'sans TVA' ? 'sans TVA' : `TVA ${c.tva}`);
+  if (c.precisions) morceaux.push(c.precisions);
   return morceaux.join(' · ');
 }
+function detailDeLaLigne(l, reel) { return assemblerLeDetail(casesDeLaLigne(l, reel)); }
 
 /**
  * LA PHRASE DES FRAIS DE DÉPLACEMENT (D25) : « Tarif de déplacement :
