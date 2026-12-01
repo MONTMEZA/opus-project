@@ -23,7 +23,7 @@
 import { instantaneDuDevis } from './instantane-devis.js';
 import { documentDuDevis, MARQUES, RANG_EN_ATTENTE, LIGNE_DECENNALE } from './document-devis.js';
 import { OPUS } from '../data/mentions-devis.js';
-import { devisHtml } from './devis-html.js';
+import { devisHtml, PRESENTATIONS, PRESENTATION_PAR_DEFAUT } from './devis-html.js';
 import { compterLesPlaces, droitsDuClient } from './devis.js';
 import { tamponner } from './tampon-apercu.js';
 import * as A4 from './format-a4.js';
@@ -82,22 +82,31 @@ export function faitsDeLApercu(instantane, document) {
 }
 
 /**
- * `{ ok: true, html, document, places, faits }`, ou le refus de
- * l'instantané tel quel (`{ ok: false, raison, phrase? }`) : la séance en
+ * `{ ok: true, html, document, places, faits, presentation }`, ou le refus
+ * de l'instantané tel quel (`{ ok: false, raison, phrase? }`) : la séance en
  * fait sa phrase. `places` : `{ page, horsPage, pasEncore }` sur la liste
  * lue (2c-2, `compterLesPlaces`), ou `null`. `faits` : `faitsDeLApercu`.
+ *
+ * `options.presentation` (M1, étape 2) : la présentation de la page, une clé
+ * de `PRESENTATIONS` — « Épuré » quand elle n'est pas donnée. Le DOCUMENT est
+ * le même dans les trois : seule la page change. Une présentation inconnue
+ * rend `{ ok: false, raison: 'presentation_inconnue' }` AVANT toute
+ * composition, sans appeler le gabarit (qui lèverait).
  */
-export function composerLApercu(donnees, maintenant, polices) {
+export function composerLApercu(donnees, maintenant, polices, options = {}) {
+  const { presentation = PRESENTATION_PAR_DEFAUT } = options && typeof options === 'object' ? options : {};
+  if (!PRESENTATIONS.includes(presentation)) return { ok: false, raison: 'presentation_inconnue' };
   const { motifs = null, ...entrees } = donnees && typeof donnees === 'object' ? donnees : {};
   const r = instantaneDuDevis({ ...entrees, maintenant });
   if (!r.ok) return r;
   const document = documentDuDevis(r.instantane);
   return {
     ok: true,
-    html: devisHtml(document, polices),
+    html: devisHtml(document, polices, presentation),
     document,
     places: Array.isArray(motifs) ? compterLesPlaces(motifs) : null,
     faits: faitsDeLApercu(r.instantane, document),
+    presentation,
   };
 }
 
@@ -124,10 +133,24 @@ export async function empreintesDeControle({ exemples, temoin, pdfLib, polices }
      (« bâtiment neuf ») — six empreintes en tout, dans l'ordre de l'écran. */
   const LISTE = [['E1', 'exempleUneLigne'], ['E5', 'exempleCinqPostes'], ['E60', 'exempleSoixanteLignes'],
     ['Eu', 'exempleToutUrgent'], ['En', 'exempleBatimentNeuf']];
+  const lus = [];
   for (const [nom, fonction] of LISTE) {
     const lu = await exemples[fonction](MAINTENANT_DES_EMPREINTES);
+    lus.push(lu);
     const c = lu && lu.ok ? composerLApercu(lu.donnees, MAINTENANT_DES_EMPREINTES, polices) : null;
     e[nom] = c && c.ok ? empreinteFnv1a(c.html) : 'refus';
+  }
+  /* M1, étape 2 (cahier §7.8) : Ec et Ek, les cinq exemples rendus en
+     « Classique » (resp. « Compact ») — l'empreinte de la suite de leurs
+     empreintes, mises bout à bout dans l'ordre E1, E5, E60, Eu, En. Un seul
+     refus, et la valeur est « refus » : huit caractères qui ne disent rien
+     ne prouveraient rien. */
+  for (const [nom, presentation] of [['Ec', 'classique'], ['Ek', 'compact']]) {
+    const suite = lus.map((lu) => {
+      const c = lu && lu.ok ? composerLApercu(lu.donnees, MAINTENANT_DES_EMPREINTES, polices, { presentation }) : null;
+      return c && c.ok ? empreinteFnv1a(c.html) : null;
+    });
+    e[nom] = suite.every(Boolean) ? empreinteFnv1a(suite.join('')) : 'refus';
   }
   if (!pdfLib || pdfLib.absent || !temoin) e.tampon = 'pdf-lib absent';
   else {

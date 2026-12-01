@@ -25,8 +25,8 @@ function policesDuDevis() {
 }
 
 /** Le `composer` de la séance : la même composition que sur l'iPhone. */
-export function composerPourLApercu(donnees, maintenant) {
-  return composerLApercu(donnees, maintenant, policesDuDevis());
+export function composerPourLApercu(donnees, maintenant, options) {
+  return composerLApercu(donnees, maintenant, policesDuDevis(), options);
 }
 
 /* Une fabrique qui ne fabrique rien : la séance s'arrête à la page. */

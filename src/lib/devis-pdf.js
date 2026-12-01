@@ -72,8 +72,8 @@ function policesDuDevis() {
 
 /** LE `composer` DE LA SÉANCE : les données lues → la page, avec les vraies
  *  polices. */
-export function composerPourLApercu(donnees, maintenant) {
-  return composerLApercu(donnees, maintenant, policesDuDevis());
+export function composerPourLApercu(donnees, maintenant, options) {
+  return composerLApercu(donnees, maintenant, policesDuDevis(), options);
 }
 
 /* Un nettoyage ne lève jamais : un fichier qui ne s'efface pas n'est pas une

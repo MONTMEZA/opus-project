@@ -47,12 +47,47 @@
  * il commence une page, pour se détacher. Ce qu'aucun modèle de page ne
  * pourra changer est écrit dans `INVARIANTS_DE_PAGE`.
  *
+ * TROIS PRÉSENTATIONS DU MÊME DOCUMENT (étape « modèles et logo », M1,
+ * décision du propriétaire du 01/12/2026). La composition ne change pas
+ * selon la présentation : c'est la FEUILLE et la forme d'une ligne qui
+ * changent, ici seulement.
+ *   - « Épuré » (par défaut) : la page d'avant M1, AU CARACTÈRE PRÈS — sa
+ *     feuille est `REGLES_EPURE`, le tableau d'avant, sans un caractère
+ *     changé ; `verifier-apercu` (C.11 a, H.6) le tient par des empreintes
+ *     écrites en dur.
+ *   - « Classique » : le détail et les options en tableau — Désignation,
+ *     Quantité, Prix unitaire, TVA (au régime réel seulement), Total —, des
+ *     traits, jamais de fond ; les titres des colonnes là où la composition
+ *     les a posés (`intitules`), les titres de zone et de pièce centrés.
+ *   - « Compact » : le détail et les options plus serrés ; le droit au point
+ *     près.
+ * Une présentation ne fait que REMPLACER des règles d'Épuré à leur place, ou
+ * en AJOUTER à la fin (`REMPLACEMENTS`, `AJOUTS`) : jamais une couleur,
+ * jamais une règle du droit, de l'en-tête ou des totaux. Ce qu'elle a le
+ * droit d'écrire est une liste fermée tenue par `verifier-apercu` (C.11),
+ * pas par ce fichier — elle n'a rien à faire dans le paquet du téléphone.
+ *
+ * L'ORANGE D'UN MARQUEUR VIENT DE LA COMPOSITION (TECH-4, M1). Un texte rendu
+ * par `p()` se lit en orange parce que la composition l'a POSÉ comme
+ * marqueur (`marqueursDeLaPage`), plus parce qu'il commence par « [ » : un
+ * texte TAPÉ qui commencerait par « [ » s'imprimait en orange, comme si Opus
+ * disait qu'il manque quelque chose. La liste passe par PARAMÈTRE, jamais
+ * par une variable du module.
+ *
  * CE FICHIER N'IMPORTE RIEN, et `node` le fait tourner.
  */
 
 /** Le numéro du gabarit : `verifier-apercu` fige l'empreinte de chaque page
- *  SOUS ce numéro (§4.1). Une page qui change sans lui est refusée. */
-export const VERSION_GABARIT = 2;
+ *  SOUS ce numéro (§4.1). Une page qui change sans lui est refusée.
+ *  3 depuis M1, étape 2 (01/12/2026) : les trois présentations, et l'orange
+ *  des marqueurs tiré de la composition. */
+export const VERSION_GABARIT = 3;
+
+/** Les présentations que le gabarit sait rendre, dans l'ordre de l'écran ;
+ *  « Épuré » par défaut — la page d'avant M1. Une présentation inconnue
+ *  LÈVE : mieux vaut pas d'aperçu qu'un aperçu faux. */
+export const PRESENTATIONS = Object.freeze(['epure', 'classique', 'compact']);
+export const PRESENTATION_PAR_DEFAUT = 'epure';
 
 /** Les couleurs du papier, celles de l'application (`theme.js`, comparées
  *  par le contrôle) : l'encre, le gris du texte secondaire, le filet,
@@ -150,9 +185,13 @@ const BANDE = (() => {
    pour que les montants s'alignent) seulement dans les colonnes de montants
    et le rang du numéro : chez Inter, ce réglage élargit aussi le trait
    d'union, et « Rez-de-chaussée » s'écrivait « Rez - de - chaussée » (vu sur
-   un PDF de Chromium, le 27/11). */
+   un PDF de Chromium, le 27/11).
+   C'est la feuille d'« Épuré », SANS UN CARACTÈRE CHANGÉ depuis M1 (elle
+   s'appelait `STYLE`, et c'était une chaîne : c'est désormais la LISTE de ses
+   règles, une par élément, que les deux autres présentations remplacent à
+   leur place). */
 const P = PALETTE_PAPIER;
-const STYLE = [
+export const REGLES_EPURE = Object.freeze([
   '@page { size: 210mm 297mm; }',
   'html, body { margin: 0; padding: 0; }',
   `body { font-family: Inter, sans-serif; font-size: 9pt; line-height: 1.35; color: ${P.encre}; `
@@ -228,7 +267,90 @@ const STYLE = [
   '.signatures-pied { margin: 3mm 0 0 0; }',
   /* LE FORMULAIRE (bloc 19), au début d'une page — et lui seul. */
   '.page-a-part { break-before: page; page-break-before: always; }',
-].join('\n');
+]);
+
+/* LES DEUX AUTRES PRÉSENTATIONS (M1, cahier §3.2 à §4.3). Une règle
+   REMPLACÉE l'est ENTIÈRE, à sa place, par son sélecteur ; une règle
+   AJOUTÉE va en fin de feuille. Une règle par sélecteur, jamais un groupe
+   (« a, b { … } ») : le contrôle (C.11) les compare une à une à celles
+   d'Épuré. Aucune couleur n'y change, aucune n'y est ajoutée.
+
+   « COMPACT » : le détail et les options serrés, rien d'autre. Les marges
+   des titres (3 → 2 mm, 2 → 1 mm), leur taille (10 → 9 pt), les retraits
+   verticaux (2,5 ou 1,5 pt → 1 pt) ; le détail gris sur la même ligne que
+   la désignation quand la place le permet (les deux en ligne), à 2 mm
+   d'elle — la désignation garde 9 pt et l'encre, le détail 8,5 pt et le
+   gris : la taille ET la couleur les séparent. Les largeurs ne changent pas
+   (mesuré : à 34 mm, chaque sous-total passait sur deux lignes).
+
+   « CLASSIQUE » : le tableau. La quantité (26 mm : « 23,25 m linéaires »
+   tient sur une ligne, mesuré), le prix à l'unité (33 mm), le taux de TVA au
+   réel (14 mm : « sans TVA » tient), le total (33 mm) ; un trait à gauche de
+   chaque colonne, jamais de fond. La désignation prend le reste. Les titres
+   des colonnes ont EXACTEMENT la largeur de leur colonne (largeur, retraits
+   et trait), pour que les traits se suivent d'une rangée à l'autre. Les
+   titres de zone et de pièce sont centrés ; le sous-total garde ses 46 mm
+   (à 33 mm, il passait sur deux lignes). */
+const colonne = (largeur) => `display: table-cell; vertical-align: top; text-align: right; width: ${largeur}; `
+  + `padding: 2.5pt 0 2.5pt 2mm; font-size: 8.5pt; font-variant-numeric: tabular-nums; border-left: 0.5pt solid ${P.filet};`;
+const titreDeColonne = (largeur) => `display: table-cell; vertical-align: bottom; text-align: right; width: ${largeur}; `
+  + `padding: 1pt 0 1pt 2mm; border-left: 0.5pt solid ${P.filet};`;
+const REMPLACEMENTS = Object.freeze({
+  epure: Object.freeze({}),
+  classique: Object.freeze({
+    '.titre-nom': '.titre-nom { display: table-cell; vertical-align: bottom; overflow-wrap: anywhere; padding: 1.5pt 0; text-align: center; }',
+    '.ligne-texte': '.ligne-texte { display: table-cell; vertical-align: top; overflow-wrap: anywhere; word-break: normal; hyphens: manual; '
+      + 'padding: 2.5pt 2mm 2.5pt 0; }',
+    '.ligne-montant': '.ligne-montant { display: table-cell; vertical-align: top; width: 33mm; text-align: right; padding: 2.5pt 0 2.5pt 2mm; '
+      + `font-variant-numeric: tabular-nums; font-size: 8.5pt; border-left: 0.5pt solid ${P.filet}; }`,
+  }),
+  compact: Object.freeze({
+    '.titre-zone': `.titre-zone { display: table; width: 100%; table-layout: fixed; margin: 2mm 0 0 0; border-bottom: 0.75pt solid ${P.encre}; `
+      + 'font-weight: 700; font-size: 9pt; break-after: avoid; page-break-after: avoid; }',
+    '.titre-piece': `.titre-piece { display: table; width: 100%; table-layout: fixed; margin: 1mm 0 0 0; border-bottom: 0.5pt solid ${P.filet}; `
+      + 'font-weight: 700; font-size: 9pt; break-after: avoid; page-break-after: avoid; }',
+    '.titre-nom': '.titre-nom { display: table-cell; vertical-align: bottom; overflow-wrap: anywhere; padding: 1pt 0; }',
+    '.titre-somme': '.titre-somme { display: table-cell; vertical-align: bottom; width: 46mm; text-align: right; font-weight: 400; '
+      + 'font-size: 8.5pt; padding: 1pt 0 1pt 3mm; }',
+    '.ligne-texte': '.ligne-texte { display: table-cell; vertical-align: top; overflow-wrap: anywhere; word-break: normal; hyphens: manual; '
+      + 'padding: 1pt 0; }',
+    '.ligne-montant': '.ligne-montant { display: table-cell; vertical-align: top; width: 40mm; text-align: right; padding: 1pt 0 1pt 3mm; '
+      + 'font-variant-numeric: tabular-nums; }',
+    '.detail': `.detail { display: inline; padding: 0 0 0 2mm; font-size: 8.5pt; color: ${P.gris}; }`,
+    '.reserve': `.reserve { padding: 1pt 0; border-bottom: 0.5pt solid ${P.filet}; overflow-wrap: anywhere; `
+      + 'break-inside: avoid; page-break-inside: avoid; }',
+  }),
+});
+const AJOUTS = Object.freeze({
+  epure: Object.freeze([]),
+  classique: Object.freeze([
+    `.col-quantite { ${colonne('26mm')} }`,
+    `.col-prix { ${colonne('33mm')} }`,
+    `.col-tva { ${colonne('14mm')} }`,
+    `.colonnes-entete { display: table; width: 100%; table-layout: fixed; margin: 1mm 0 0 0; border-bottom: 0.75pt solid ${P.encre}; `
+      + 'font-size: 8.5pt; font-weight: 700; break-after: avoid; page-break-after: avoid; }',
+    '.entete-designation { display: table-cell; vertical-align: bottom; padding: 1pt 2mm 1pt 0; }',
+    `.entete-quantite { ${titreDeColonne('26mm')} }`,
+    `.entete-prix { ${titreDeColonne('33mm')} }`,
+    `.entete-tva { ${titreDeColonne('14mm')} }`,
+    `.entete-montant { ${titreDeColonne('33mm')} }`,
+  ]),
+  compact: Object.freeze(['.designation { display: inline; }']),
+});
+
+/* Le sélecteur d'une règle : ce qui précède « { ». */
+const selecteurDe = (regle) => regle.slice(0, regle.indexOf(' {'));
+
+/** LA FEUILLE D'UNE PRÉSENTATION : celle d'Épuré, chaque règle remplacée À SA
+ *  PLACE, puis les règles ajoutées. Pour « Épuré », exactement
+ *  `REGLES_EPURE.join('\n')` — la feuille d'avant M1 (C.11 le vérifie). */
+export function feuilleDe(presentation) {
+  if (!PRESENTATIONS.includes(presentation)) throw new Error(`devisHtml : une présentation inconnue (${String(presentation)})`);
+  const remplacees = REMPLACEMENTS[presentation];
+  return REGLES_EPURE.map((r) => remplacees[selecteurDe(r)] ?? r).concat(AJOUTS[presentation]).join('\n');
+}
+/* Les trois feuilles, calculées UNE fois, au chargement du module. */
+const FEUILLES = Object.freeze(Object.fromEntries(PRESENTATIONS.map((p) => [p, feuilleDe(p)])));
 
 /* Une police : une chaîne base64, rien d'autre (aucun guillemet, aucune
    parenthèse ne peut fermer l'adresse), sous la limite. */
@@ -246,30 +368,68 @@ function policesEnCss(polices) {
 }
 
 /* Un paragraphe, une division : la classe est une constante de ce fichier,
-   le texte est TOUJOURS échappé. Un texte entre crochets (« [à compléter :
-   …] », « [pour un particulier : …] », « [prochaine version d’Opus : …] »)
-   se lit en orange — les MOTS disent déjà ce qu'il est. */
+   le texte est TOUJOURS échappé. Un texte que la COMPOSITION a posé comme
+   marqueur (« [à compléter : …] », « [pour un particulier : …] ») se lit en
+   orange : il est dans `marqueurs`, l'ensemble que `devisHtml` construit une
+   fois par page depuis `marqueursDeLaPage` et passe ici par PARAMÈTRE (M1,
+   TECH-4). Jamais parce qu'il commence par « [ » : un texte tapé qui
+   commencerait par « [ » resterait à l'encre. Un texte tapé IDENTIQUE à un
+   marqueur serait orange : absurde, sans danger. */
 const chaine = (v, quoi) => {
   if (typeof v !== 'string') throw new Error(`devisHtml : ${quoi} n’est pas une chaîne`);
   return v;
 };
-const crochet = (t) => t.startsWith('[');
-const p = (classe, texte) => {
+const p = (classe, texte, marqueurs) => {
   const t = chaine(texte, 'un texte');
-  const c = [classe, crochet(t) ? 'marqueur' : null].filter(Boolean).join(' ');
+  const c = [classe, marqueurs.has(t) ? 'marqueur' : null].filter(Boolean).join(' ');
   return `<p${c ? ` class="${c}"` : ''}>${echapper(t)}</p>`;
 };
 const div = (classe, contenu) => `<div class="${classe}">${contenu}</div>`;
 
+/* UNE CASE DE « CLASSIQUE » : vide quand la composition n'y met rien (une
+   ligne incomplète, une ligne sans taux) — émise quand même, VIDE, pour que
+   les traits restent continus. */
+const caseDe = (classe, v) => div(classe, v == null ? '' : echapper(chaine(v, 'une case')));
+
+/* LES TITRES DES COLONNES de « Classique », seulement devant une ligne qui
+   les porte (`intitules`, posés par la composition) : leurs textes viennent
+   du document, jamais d'ici. La colonne « TVA » n'existe qu'au réel. */
+function rangeeDesIntitules(t, contexte) {
+  const titreDe = (cle) => echapper(chaine(t[cle], 'un titre de colonne'));
+  return div('colonnes-entete', [div('entete-designation', titreDe('designation')), div('entete-quantite', titreDe('quantite')),
+    div('entete-prix', titreDe('prixUnitaire')), contexte.colonneTva ? div('entete-tva', titreDe('tva')) : '',
+    div('entete-montant', titreDe('total'))].join(''));
+}
+
 /* UNE LIGNE CHIFFRÉE (D4) : la désignation, son détail, ses marqueurs, et
-   son total à droite — un bloc qui se lit seul, et ne se coupe pas. */
-function ligne(l) {
+   son total à droite — un bloc qui se lit seul, et ne se coupe pas.
+   `contexte` : `{ presentation, colonneTva }`, passé par paramètre (la liste
+   des marqueurs n'y est pas : une ligne ne colore rien par son texte).
+   « Épuré » et « Compact » : la ligne d'avant M1 — le détail sous la
+   désignation. « Classique » : sous la désignation, seulement ses
+   précisions (fourniture non comprise, réparation urgente) ; la quantité, le
+   prix à l'unité et le taux dans leurs colonnes ; et, devant la ligne qui
+   les porte, les titres des colonnes — dans le MÊME morceau qu'elle : le
+   découpage en pages ne les sépare jamais (`grouper`). */
+function ligne(l, contexte) {
+  const classique = contexte.presentation === 'classique';
+  let sous = l.detail;
+  if (classique) {
+    if (!l.cases || typeof l.cases !== 'object') throw new Error('devisHtml : une ligne sans ses cases');
+    sous = l.cases.precisions;
+  }
   const texte = [
     `<div class="designation">${echapper(chaine(l.designation, 'une désignation'))}</div>`,
-    l.detail ? `<div class="detail">${echapper(l.detail)}</div>` : '',
+    sous ? `<div class="detail">${echapper(sous)}</div>` : '',
     ...(l.marqueurs || []).map((m) => `<div class="marqueur">${echapper(chaine(m, 'un marqueur'))}</div>`),
   ].join('');
-  return div('ligne', `${div('ligne-texte', texte)}${div('ligne-montant', echapper(chaine(l.total, 'un total')))}`);
+  const montant = div('ligne-montant', echapper(chaine(l.total, 'un total')));
+  if (!classique) return div('ligne', `${div('ligne-texte', texte)}${montant}`);
+  const c = l.cases;
+  const cases = `${caseDe('col-quantite', c.quantite)}${caseDe('col-prix', c.prixUnitaire)}`
+    + `${contexte.colonneTva ? caseDe('col-tva', c.tva) : ''}`;
+  const tete = l.intitules ? rangeeDesIntitules(l.intitules, contexte) : '';
+  return `${tete}${div('ligne', `${div('ligne-texte', texte)}${cases}${montant}`)}`;
 }
 
 /* UN TITRE DE ZONE OU DE PIÈCE, et son sous-total. */
@@ -296,13 +456,13 @@ function tableauDeTva(t) {
 
 /* LES TOTAUX (§4.3, bloc 8) : les rangées jusqu'au « Total HT », le tableau
    de TVA, puis la TVA, le total et ce qui suit ; les notes. */
-function totaux(t) {
+function totaux(t, marqueurs) {
   const liste = t.rangees || [];
   let coupe = liste.findIndex((r) => r.cle === 'tva');
   if (coupe < 0 && t.tableau) coupe = liste.findIndex((r) => r.cle === 'total');
   if (coupe < 0) coupe = liste.length;
   return `${rangees(liste.slice(0, coupe))}${tableauDeTva(t.tableau)}${rangees(liste.slice(coupe))}`
-    + `${(t.notes || []).map((n) => p('note', n)).join('')}`;
+    + `${(t.notes || []).map((n) => p('note', n, marqueurs)).join('')}`;
 }
 
 /**
@@ -310,7 +470,9 @@ function totaux(t) {
  * reste avec la première ligne qui le suit (une zone, sa pièce et sa
  * première ligne ensemble) ; les totaux restent avec la dernière ligne (ou
  * option) qui les précède — d'où `garde-ensemble`, que le découpage en pages
- * ne coupe pas.
+ * ne coupe pas. En « Classique », les titres des colonnes et la ligne qui
+ * les porte sont UN morceau (`ligne` les rend ensemble) : ils ne se
+ * séparent jamais, et un titre qui les précède reste avec eux.
  */
 function grouper(morceaux) {
   const sortie = [];
@@ -341,12 +503,12 @@ const morceauEnLigne = (x) => {
   if (x.genre === 'pointilles') return `<span class="pointilles">${t}</span>`;
   return `<span>${t}</span>`;
 };
-function elementSeul(x) {
+function elementSeul(x, marqueurs) {
   const t = chaine(x.texte, 'un élément');
-  if (x.genre === 'texte') return p('', t);
-  if (x.genre === 'intertitre') return p('intertitre', t);
+  if (x.genre === 'texte') return p('', t, marqueurs);
+  if (x.genre === 'intertitre') return p('intertitre', t, marqueurs);
   if (x.genre === 'zone' || x.genre === 'zone_signature') {
-    return div('zone-bloc', `${p('zone-libelle', t)}${div(x.genre === 'zone' ? 'zone' : 'zone-signature', '')}`);
+    return div('zone-bloc', `${p('zone-libelle', t, marqueurs)}${div(x.genre === 'zone' ? 'zone' : 'zone-signature', '')}`);
   }
   if (x.genre === 'case' || x.genre === 'pointilles') return `<p class="rangee">${morceauEnLigne(x)}</p>`;
   throw new Error(`devisHtml : un élément inconnu (${String(x.genre)})`);
@@ -354,7 +516,7 @@ function elementSeul(x) {
 /* UNE RANGÉE : deux éléments voisins se lisent d'un trait quand l'un est une
    case ou des points (« □ Je demande… », « OUI □ NON □ », « Je soussigné(e)
    …… certifie… ») — deux textes voisins restent deux paragraphes. */
-function elementsHtml(elements) {
+function elementsHtml(elements, marqueurs) {
   const rangees = [];
   elements.forEach((x, k) => {
     const avant = elements[k - 1];
@@ -363,38 +525,43 @@ function elementsHtml(elements) {
     if (joint) rangees[rangees.length - 1].push(x);
     else rangees.push([x]);
   });
-  return rangees.map((r) => (r.length > 1 ? `<p class="rangee">${r.map(morceauEnLigne).join('')}</p>` : elementSeul(r[0]))).join('');
+  return rangees.map((r) => (r.length > 1 ? `<p class="rangee">${r.map(morceauEnLigne).join('')}</p>` : elementSeul(r[0], marqueurs)))
+    .join('');
 }
 /* UN BLOC DE DROIT : son titre (Oswald) dans la PREMIÈRE enveloppe, chaque
    enveloppe dans un `garde-ensemble` ; `apres` (les signatures) dans la
    DERNIÈRE. */
-function blocDeDroit(b, classe, apres = '') {
+function blocDeDroit(b, classe, marqueurs, apres = '') {
   if (!b) return '';
   if (!Array.isArray(b.enveloppes) || !b.enveloppes.length) throw new Error('devisHtml : un bloc de droit sans enveloppe');
   const enveloppes = b.enveloppes.map((e, k) => {
     const titre = k === 0 ? `<p class="titre-section">${echapper(chaine(b.titre, 'un titre'))}</p>` : '';
     const fin = k === b.enveloppes.length - 1 ? apres : '';
-    return div('garde-ensemble', `${titre}${elementsHtml(e)}${fin}`);
+    return div('garde-ensemble', `${titre}${elementsHtml(e, marqueurs)}${fin}`);
   });
   return div(classe, enveloppes.join(''));
 }
 /* LES SIGNATURES (bloc 17) : deux colonnes, puis le nombre des originaux. */
-function signaturesHtml(sg) {
+function signaturesHtml(sg, marqueurs) {
   const colonnes = sg.colonnes.map((c) => div('signature-colonne',
-    `<p class="signature-titre">${echapper(chaine(c.titre, 'un titre'))}</p>${c.elements.map(elementSeul).join('')}`)).join('');
+    `<p class="signature-titre">${echapper(chaine(c.titre, 'un titre'))}</p>${c.elements.map((x) => elementSeul(x, marqueurs)).join('')}`))
+    .join('');
   return div('signatures', `<p class="titre-section">${echapper(chaine(sg.titre, 'un titre'))}</p>`
-    + `${div('signatures-colonnes', colonnes)}${p('signatures-pied', sg.pied)}`);
+    + `${div('signatures-colonnes', colonnes)}${p('signatures-pied', sg.pied, marqueurs)}`);
 }
 
 /**
  * LA PAGE — `document` : la sortie de `documentDuDevis` ; `polices` :
- * `{ inter400, inter700, oswald600 }`, trois chaînes base64 de WOFF2. Une
- * chaîne HTML complète. Il LÈVE sur un document qui ne vient pas de la
- * composition (un champ qui n'est pas une chaîne, un numéro qui ne serait
- * plus en attente) et sur une police absente : mieux vaut pas d'aperçu
- * qu'un aperçu faux.
+ * `{ inter400, inter700, oswald600 }`, trois chaînes base64 de WOFF2 ;
+ * `presentation` : une clé de `PRESENTATIONS` (« Épuré » par défaut). Une
+ * chaîne HTML complète, avec UNE `<style>`. Il LÈVE sur une présentation
+ * inconnue, sur un document qui ne vient pas de la composition (un champ qui
+ * n'est pas une chaîne, un numéro qui ne serait plus en attente, une liste
+ * des marqueurs absente, une ligne sans ses cases en « Classique ») et sur
+ * une police absente : mieux vaut pas d'aperçu qu'un aperçu faux.
  */
-export function devisHtml(document, polices) {
+export function devisHtml(document, polices, presentation = PRESENTATION_PAR_DEFAUT) {
+  if (!PRESENTATIONS.includes(presentation)) throw new Error(`devisHtml : une présentation inconnue (${String(presentation)})`);
   const d = document;
   if (!d || typeof d !== 'object' || !d.numero || !d.marques || !d.totaux) throw new Error('devisHtml : document absent');
   /* En 2c-1, aucun numéro n'est remis : la page ne sait écrire QUE la place
@@ -404,42 +571,55 @@ export function devisHtml(document, polices) {
   const affiche = chaine(d.numeroAffiche, 'le numéro affiché');
   if (!affiche.startsWith(prefixe)) throw new Error('devisHtml : le numéro affiché ne suit pas son préfixe');
   const points = affiche.slice(prefixe.length);
-  const css = `${policesEnCss(polices)}\n${STYLE}`;
+  const css = `${policesEnCss(polices)}\n${FEUILLES[presentation]}`;
+  /* LES MARQUEURS DE LA PAGE (TECH-4) : l'ensemble des textes que la
+     composition a posés comme marqueurs, construit UNE fois ici et passé par
+     paramètre à ce qui rend un paragraphe. */
+  if (!Array.isArray(d.marqueursDeLaPage)) throw new Error('devisHtml : la liste des marqueurs de la page manque');
+  const marqueurs = new Set(d.marqueursDeLaPage.map((t) => chaine(t, 'un marqueur de la page')));
+  /* LA COLONNE « TVA » DE « CLASSIQUE » : au régime réel, et lui seul — ce
+     que disent les titres des colonnes posés par la composition (`tva` :
+     « TVA » au réel, `null` sinon). Des titres qui se contrediraient ne
+     viennent pas de la composition. */
+  const lignesDuDocument = [...d.decompte.filter((b) => b.genre === 'ligne'), ...(d.options ? d.options.lignes : [])];
+  const titresTva = [...new Set(lignesDuDocument.filter((l) => l.intitules).map((l) => l.intitules.tva != null))];
+  if (titresTva.length > 1) throw new Error('devisHtml : des titres de colonnes qui se contredisent sur la TVA');
+  const contexte = { presentation, colonneTva: titresTva[0] === true };
 
   /* L'EN-TÊTE (bloc 2) : l'émetteur à gauche, le devis à droite. */
-  const identite = d.emetteur.identite.map((t, k) => p(k === 0 ? 'nom' : 'mention', chaine(t, 'une ligne d’identité'))).join('');
+  const identite = d.emetteur.identite.map((t, k) => p(k === 0 ? 'nom' : 'mention', chaine(t, 'une ligne d’identité'), marqueurs)).join('');
   const numero = `<p class="numero">${echapper(`${chaine(d.numero.libelle, 'le libellé du numéro')} ${prefixe}`)}`
     + `<span class="rang"><span class="gabarit">${RANG_GABARIT}</span><span class="points">${echapper(points)}</span></span></p>`;
   const droite = [
     `<p class="titre-devis">${echapper(chaine(d.titre, 'le titre'))}</p>`,
     numero,
-    p('', d.enTete.date),
-    p('', d.enTete.validite),
-    p('', d.enTete.cout),
+    p('', d.enTete.date, marqueurs),
+    p('', d.enTete.validite, marqueurs),
+    p('', d.enTete.cout, marqueurs),
   ].join('');
   const entete = div('entete', `${div('emetteur', identite)}${div('devis', droite)}`);
 
   /* LES MARQUES DANS LE FLUX (bloc 3) : en page 1, encadrées. */
   const marques = div('marques', ['apercu', 'essai', 'exemple'].filter((k) => d.marques[k] != null)
-    .map((k) => p('marque', chaine(d.marques[k], 'une marque'))).join(''));
+    .map((k) => p('marque', chaine(d.marques[k], 'une marque'), marqueurs)).join(''));
 
   /* LE CLIENT (bloc 4) et LE CHANTIER (bloc 5). */
   const client = div('garde-ensemble', `<p class="titre-section">${echapper(chaine(d.titres.client, 'un titre'))}</p>`
-    + div('client', d.client.map((t, k) => p(k === 0 ? 'nom' : '', t)).join('')));
-  const chantier = div('chantier', d.chantier.map((t) => p('', t)).join(''));
+    + div('client', d.client.map((t, k) => p(k === 0 ? 'nom' : '', t, marqueurs)).join('')));
+  const chantier = div('chantier', d.chantier.map((t) => p('', t, marqueurs)).join(''));
 
   /* LE DÉTAIL DES TRAVAUX (bloc 6) et LES OPTIONS (bloc 7). */
   const morceaux = [{ titre: true, html: `<p class="titre-section">${echapper(chaine(d.titres.decompte, 'un titre'))}</p>` }];
   for (const b of d.decompte) {
     if (b.genre === 'zone' || b.genre === 'piece') morceaux.push({ titre: true, html: titre(b) });
-    else if (b.genre === 'ligne') morceaux.push({ ligne: true, html: ligne(b) });
+    else if (b.genre === 'ligne') morceaux.push({ ligne: true, html: ligne(b, contexte) });
     else if (b.genre === 'reserve') morceaux.push({ html: div('reserve', echapper(chaine(b.texte, 'une réserve'))) });
     else throw new Error(`devisHtml : un bloc inconnu (${String(b.genre)})`);
   }
-  if (d.decompteVide) morceaux.push({ html: p('a-venir-decompte', d.decompteVide) });
+  if (d.decompteVide) morceaux.push({ html: p('a-venir-decompte', d.decompteVide, marqueurs) });
   if (d.options) {
     morceaux.push({ titre: true, html: `<p class="titre-section">${echapper(chaine(d.options.titre, 'un titre'))}</p>` });
-    for (const o of d.options.lignes) morceaux.push({ ligne: true, html: ligne(o) });
+    for (const o of d.options.lignes) morceaux.push({ ligne: true, html: ligne(o, contexte) });
   }
   const groupes = grouper(morceaux);
   /* Les totaux, avec la dernière ligne qui les précède. */
@@ -448,7 +628,7 @@ export function devisHtml(document, polices) {
   const avant = derniere < 0 ? groupes : groupes.slice(0, derniere);
   const avecLesTotaux = derniere < 0 ? [] : groupes.slice(derniere);
   if (!d.signatures || !Array.isArray(d.signatures.colonnes)) throw new Error('devisHtml : un document sans signatures');
-  const signatures = signaturesHtml(d.signatures);
+  const signatures = signaturesHtml(d.signatures, marqueurs);
 
   /* OÙ VONT LES SIGNATURES (2c-2, D10) : dans la dernière enveloppe de ce
      qui les précède — le dernier bloc de droit présent (la demande de
@@ -463,21 +643,21 @@ export function devisHtml(document, polices) {
   else if (d.conditions && d.conditions.length) hote = 'conditions';
   const avecSignatures = (k) => (k === hote ? signatures : '');
 
-  const blocTotaux = div('garde-ensemble', `${avecLesTotaux.map((g) => g.html).join('')}${totaux(d.totaux)}`
+  const blocTotaux = div('garde-ensemble', `${avecLesTotaux.map((g) => g.html).join('')}${totaux(d.totaux, marqueurs)}`
     + `${avecSignatures('totaux')}`);
 
   /* LES CONDITIONS (bloc 9) et LES INFORMATIONS (bloc 10) : un paragraphe par
      ligne ; les signatures, s'il le faut, avec le DERNIER. */
   const bloc = (liste, apres = '') => {
     if (!liste || !liste.length) return '';
-    if (!apres) return div('bloc', liste.map((t) => p('', t)).join(''));
-    return div('bloc', `${liste.slice(0, -1).map((t) => p('', t)).join('')}`
-      + `${div('garde-ensemble', `${p('', liste[liste.length - 1])}${apres}`)}`);
+    if (!apres) return div('bloc', liste.map((t) => p('', t, marqueurs)).join(''));
+    return div('bloc', `${liste.slice(0, -1).map((t) => p('', t, marqueurs)).join('')}`
+      + `${div('garde-ensemble', `${p('', liste[liste.length - 1], marqueurs)}${apres}`)}`);
   };
   /* LES BLOCS 11 À 19, dans l'ordre fixe d'`INVARIANTS_DE_PAGE` (§3.0) : la
      source de l'identité (bloc 18) après les signatures ; le formulaire de
      rétractation en dernier, au début d'une page. */
-  const droit = (k) => blocDeDroit(d[k], 'droit', avecSignatures(k));
+  const droit = (k) => blocDeDroit(d[k], 'droit', marqueurs, avecSignatures(k));
   const corps = [
     BANDE,
     entete,
@@ -489,8 +669,8 @@ export function devisHtml(document, polices) {
     bloc(d.conditions, avecSignatures('conditions')),
     bloc(d.informations, avecSignatures('informations')),
     ...BLOCS_AVANT_LES_SIGNATURES.map(droit),
-    d.emetteur.source ? p('source', d.emetteur.source) : '',
-    blocDeDroit(d.formulaire, `droit ${INVARIANTS_DE_PAGE.classePageAPart}`),
+    d.emetteur.source ? p('source', d.emetteur.source, marqueurs) : '',
+    blocDeDroit(d.formulaire, `droit ${INVARIANTS_DE_PAGE.classePageAPart}`, marqueurs),
   ].join('');
 
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${echapper(TITRE_DE_LA_FENETRE)}</title>`

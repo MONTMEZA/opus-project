@@ -89,6 +89,18 @@
  * B.18 juge, par un oracle écrit ici, où « Classique » posera les titres des
  * colonnes.
  *
+ * DEPUIS M1, étape 2 (le gabarit rend trois pages : « Épuré », « Classique »,
+ * « Compact ») : les sections C jugent les pages des TROIS présentations, et
+ * leurs comptes s'écrivent `3 *` le nombre de documents (une boucle réduite
+ * à Épuré rougit) ; C.5 lit la ligne de Classique et ses titres de colonnes
+ * case par case ; C.5 bis lit, par la cascade, ce qui ne se coupe pas ; C.10
+ * mesure chaque nœud du détail ; C.11 applique la CARTE FERMÉE de ce qu'une
+ * présentation a le droit d'écrire (écrite ici seulement : elle n'a rien à
+ * faire dans l'application) et les largeurs des colonnes ; C.12 tient les
+ * marqueurs en orange — ceux de la composition, jamais un texte tapé ;
+ * B.15 garde chaque page (`html`, `htmlClassique`, `htmlCompact`) ; H.6
+ * exige huit codes, dont Ec et Ek (pas encore vus sur l'iPhone).
+ *
  *   npm run verifier-apercu
  *   npm run verifier-apercu -- --figer   (sur un poste : refige B.15 et engendre le témoin H.6)
  *   npm run verifier-apercu -- --figer-reference
@@ -127,7 +139,7 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 import {
   devisHtml, echapper, VERSION_GABARIT, PALETTE_PAPIER, RANG_GABARIT, TITRE_DE_LA_FENETRE, LIMITE_POLICE, CLASSES_EN_OSWALD,
-  INVARIANTS_DE_PAGE,
+  INVARIANTS_DE_PAGE, PRESENTATIONS, PRESENTATION_PAR_DEFAUT, feuilleDe, REGLES_EPURE,
 } from '../src/lib/devis-html.js';
 import * as A4 from '../src/lib/format-a4.js';
 /* Le gabarit entier, pour lire `PRESENTATIONS` SI elle existe (M1, étape 2) :
@@ -202,13 +214,22 @@ const ICI = fileURLToPath(import.meta.url);
    Les changer est une DÉCISION du propriétaire, et elle se voit : une ligne
    de CE contrôle change dans le diff (et, pour la seconde, le fichier de
    référence avec elle). Ce n'est jamais la réparation d'un contrôle rouge.
-   M1, étape 2 : Ec et Ek (Classique et Compact) s'ajoutent à la première, le
-   jour de leur calcul ; étape 4 : la seconde change UNE fois, quand la
+   DEPUIS M1, étape 2 (le 01/12/2026) : Ec et Ek — les cinq exemples rendus
+   en « Classique » et en « Compact » — s'ajoutent à la première, le jour de
+   leur calcul. ATTENTION : ces deux-là ne sont PAS ENCORE VUES sur
+   l'iPhone (l'écran qui choisit la présentation vient à l'étape suivante) ;
+   les six autres, si. Quand l'iPhone les montrera, elles devront être
+   égales à celles-ci. Étape 4 : la seconde garde change UNE fois, quand la
    référence s'étend aux trois présentations sans qu'aucune page d'Épuré ne
    bouge (`--figer-reference` le refuse sinon). */
 const EMPREINTES_VUES_SUR_L_IPHONE = Object.freeze({
-  E1: 'eca09b1c', E5: '329616fc', E60: '3c820a3c', Eu: '57b90ad1', En: 'eb09f397', tampon: '04bea5c4',
+  E1: 'eca09b1c', E5: '329616fc', E60: '3c820a3c', Eu: '57b90ad1', En: 'eb09f397',
+  Ec: '80c2204b', Ek: 'b93f90c3', /* calculées le 01/12/2026 (M1, étape 2), PAS ENCORE vues sur l'iPhone */
+  tampon: '04bea5c4',
 });
+/* Les six codes vus sur l'iPhone le 30/11/2026 (2c-2) ; Ec et Ek ne le sont
+   pas encore. */
+const EMPREINTES_VUES_LE_30_11 = Object.freeze(['E1', 'E5', 'E60', 'Eu', 'En', 'tampon']);
 const EMPREINTE_DES_PAGES_SANS_LOGO = 'd29f5540684f1ee19127892924e803987c57bd4ae51c735b9f8efacd90a260fb';
 /* `--figer-reference` : écrire `scripts/donnees/apercu-pages-sans-logo.json`
    — jamais en CI, seulement si la constante ci-dessus vaut `null`, et jamais
@@ -1073,11 +1094,14 @@ section('A.6 Le déterminisme (K7) : trois fuseaux, deux horloges fausses');
      les trois (CT1, S59). M1, étape 1b (01/12/2026) : la composition monte
      SEULE à 4 (les cases, les titres des colonnes, la liste des marqueurs) ;
      l'instantané garde sa forme (2), le gabarit aussi (2) — B.15 doit
-     montrer qu'AUCUNE page n'a changé. */
-  verifier('A.6 les versions portées par l’instantané = VERSION_COMPOSITION et VERSION_GABARIT ; M1 étape 1b : VERSION_INSTANTANE = 2, '
-    + 'VERSION_COMPOSITION = 4 (les cases, les titres des colonnes, la liste des marqueurs) et VERSION_GABARIT = 2, en dur',
+     montrer qu'AUCUNE page n'a changé. M1, étape 2 : le gabarit monte SEUL
+     à 3 (les trois présentations, l'orange des marqueurs tiré de la
+     composition) — et aucune page d'Épuré ne change (C.11 a, H.6). */
+  verifier('A.6 les versions portées par l’instantané = VERSION_COMPOSITION et VERSION_GABARIT ; M1 étape 2 : VERSION_INSTANTANE = 2, '
+    + 'VERSION_COMPOSITION = 4 (les cases, les titres des colonnes, la liste des marqueurs) et VERSION_GABARIT = 3 (les trois '
+    + 'présentations, TECH-4), en dur',
     VERSIONS_DU_RENDU.composition === VERSION_COMPOSITION && VERSIONS_DU_RENDU.gabarit === VERSION_GABARIT && VERSION_INSTANTANE === 2
-      && VERSION_COMPOSITION === 4 && VERSION_GABARIT === 2 && RESULTATS_A[0].r.instantane.version === 2
+      && VERSION_COMPOSITION === 4 && VERSION_GABARIT === 3 && RESULTATS_A[0].r.instantane.version === 2
       && RESULTATS_A[0].r.instantane.versions.composition === VERSION_COMPOSITION
       && RESULTATS_A[0].r.instantane.versions.gabarit === VERSION_GABARIT,
     JSON.stringify([VERSIONS_DU_RENDU, VERSION_GABARIT]));
@@ -1165,6 +1189,13 @@ function cheminsImprimes(chemin, presentation) {
 const HORS_DE_LA_PAGE = ['avisEcran', 'marqueursVus', 'marqueursDeLaPage'];
 const texteDeLaPage = (d) => chaines(d).filter((x) => !HORS_DE_LA_PAGE.some((k) => x.chemin === k || x.chemin.startsWith(`${k}[`))
   && (!CHEMIN_D_UNE_CASE.test(x.chemin) || cheminsImprimes(x.chemin, 'epure')));
+/* CE QUE LES TROIS PRÉSENTATIONS IMPRIMENT ENSEMBLE (M1, étape 2, cahier
+   §2.5 et I5) : l'UNION, par `cheminsImprimes` — le détail d'Épuré et de
+   Compact, les cases et les titres des colonnes de Classique. B.9 la juge :
+   une case de Classique sans « HT » au réel, ou une colonne « TVA » en
+   franchise, ne s'imprime que là, et la vue d'Épuré ne la verrait pas. */
+const texteDesTroisPages = (d) => chaines(d).filter((x) => !HORS_DE_LA_PAGE.some((k) => x.chemin === k || x.chemin.startsWith(`${k}[`))
+  && (!CHEMIN_D_UNE_CASE.test(x.chemin) || PRESENTATIONS_DU_CONTROLE.some((p) => cheminsImprimes(x.chemin, p))));
 /* Un montant imprimé → des centimes (« 1 234,50 € » → 123450 ; « Offert » → 0). */
 const centimesDe = (t) => {
   if (t === 'Offert') return 0;
@@ -1569,14 +1600,15 @@ section('B.8 Les frais de déplacement (D25), et le coût du devis');
       && docDe('devis vide').d.enTete.cout === '[à compléter : gratuit ou payant]', '');
 }
 
-section('B.9 Le régime sur la page (§4.5) : HT et TTC au réel, rien de la TVA ailleurs, un taux une seule fois');
+section('B.9 Le régime sur la page (§4.5) : HT et TTC au réel, rien de la TVA ailleurs, un taux une seule fois — sur ce que les TROIS '
+  + 'présentations impriment');
 {
   const fautes = [];
   const reel = (doc) => doc.i.emetteur && doc.i.emetteur.regime_tva === 'reel';
   const tous = [...DOCS_A, ...DOCS_REMISE];
   for (const doc of tous) {
     const nom = doc.c ? doc.c.nom : `cas-remise ${doc.k.n}`;
-    const textes = texteDeLaPage(doc.d).filter((x) => !x.chemin.startsWith('totaux.'));
+    const textes = texteDesTroisPages(doc.d).filter((x) => !x.chemin.startsWith('totaux.'));
     if (reel(doc)) {
       /* Chaque « € » hors des totaux est suivi de « HT » ou de « TTC » —
          sauf le capital d'une société, qui n'est pas un prix. */
@@ -1588,7 +1620,7 @@ section('B.9 Le régime sur la page (§4.5) : HT et TTC au réel, rien de la TVA
     } else {
       const EXCEPTIONS = ['TVA non applicable, article 293 B du CGI', 'N° de TVA intracommunautaire : ', 'n° de TVA : ',
         '[à compléter : votre régime de TVA]'];
-      texteDeLaPage(doc.d).forEach(({ chemin, texte }) => {
+      texteDesTroisPages(doc.d).forEach(({ chemin, texte }) => {
         let t = texte;
         EXCEPTIONS.forEach((e) => { t = t.split(e).join(''); });
         if (/(?<![\p{L}])(HT|TTC|TVA)(?![\p{L}])/u.test(t)) fautes.push(`${nom} : ${chemin} « ${texte} »`);
@@ -1601,7 +1633,8 @@ section('B.9 Le régime sur la page (§4.5) : HT et TTC au réel, rien de la TVA
       doc.d.totaux.rangees.forEach((r) => { if (taux.some((x) => r.libelle.includes(x))) fautes.push(`${nom} : un taux dans « ${r.libelle} »`); });
     } else if (reel(doc) && doc.i.devis.ventilation.length) fautes.push(`${nom} : pas de tableau de TVA au réel`);
   }
-  verifier(`B.9 sur ${tous.length} documents : au réel tout montant dit HT ou TTC (hors totaux) ; en franchise et non déclaré, ni HT, `
+  verifier(`B.9 sur ${tous.length} documents, dans ce que les trois présentations impriment (le détail, les cases et les titres des colonnes `
+    + 'compris) : au réel tout montant dit HT ou TTC (hors totaux) ; en franchise et non déclaré, ni HT, '
     + 'ni TTC, ni TVA (hors la mention 293 B, le n° de TVA et le marqueur du régime) ; chaque taux une fois, dans le tableau seulement',
   fautes.length === 0, fautes.slice(0, 6).join(' | '));
   /* S28 : au réel, une option dit son HT ET son TTC — « X HT, soit Y TTC »,
@@ -3252,20 +3285,33 @@ function textesDuCorps(racine) {
    clés de rangement (`genre`, `cle`, `ton`), ni ce que `cheminsImprimes`
    écarte pour elle (ce que l'écran seul lit, la liste des marqueurs de la
    page, le numéro — que le gabarit écrit en un morceau, le tampon en pied —,
-   et, selon la présentation, le détail ou les cases). M1, étape 1b : la
-   seule présentation est Épuré ; l'étape 2 la passera pour chacune. */
+   et, selon la présentation, le détail ou les cases). M1, étape 2 : C.9 la
+   passe pour chacune des trois. */
 const textesImprimes = (d, presentation) => chaines(d).filter((x) => cheminsImprimes(x.chemin, presentation)
   && !/\.(genre|cle|ton)$/.test(x.chemin)).map((x) => x.texte);
 
 /* Les pages de tous les documents : ceux des cas A, et ceux des 237 cas de
-   `cas-remise.json`. */
-const PAGES = [...DOCS_A.map((x) => ({ nom: x.c.nom, i: x.i, d: x.d })), ...DOCS_REMISE.map((x) => ({ nom: `cas-remise ${x.k.n}`, i: x.i, d: x.d }))]
-  .map((x) => {
-    let html = null;
-    let leve = null;
-    try { html = devisHtml(x.d, POLICES_ESSAI); } catch (e) { leve = e.message; }
-    return { ...x, html, leve, juge: html ? jugerHtml(html) : null };
-  });
+   `cas-remise.json` — DANS LES TROIS PRÉSENTATIONS (M1, étape 2), Épuré
+   d'abord pour chaque document : `PAGES[0]` est la page Épuré du premier
+   cas, et une recherche par nom trouve Épuré. Le nom d'une page Classique
+   ou Compact porte sa présentation entre crochets. */
+const DOCUMENTS_DES_PAGES = [...DOCS_A.map((x) => ({ nom: x.c.nom, i: x.i, d: x.d })),
+  ...DOCS_REMISE.map((x) => ({ nom: `cas-remise ${x.k.n}`, i: x.i, d: x.d }))];
+const PAGES = DOCUMENTS_DES_PAGES.flatMap((x) => PRESENTATIONS_DU_CONTROLE.map((presentation) => {
+  let html = null;
+  let leve = null;
+  try { html = devisHtml(x.d, POLICES_ESSAI, presentation); } catch (e) { leve = e.message; }
+  return { ...x, nom: presentation === 'epure' ? x.nom : `${x.nom} [${presentation}]`, presentation, html, leve,
+    juge: html ? jugerHtml(html) : null };
+}));
+/* LES COMPTES (M1, cahier §7.5, m7) : une section qui juge les pages en
+   juge 3 × le nombre des documents, chaque présentation autant de fois —
+   écrit `3 *`, jamais un nombre : une boucle réduite à Épuré (un filtre
+   glissé dans une section) rougit. */
+const TROIS_FOIS = (jugees) => jugees.length === 3 * DOCUMENTS_DES_PAGES.length
+  && PRESENTATIONS_DU_CONTROLE.every((p) => jugees.filter((x) => x.presentation === p).length === DOCUMENTS_DES_PAGES.length);
+const compteDesPages = (jugees) => `${jugees.length} pages jugées (${PRESENTATIONS_DU_CONTROLE.map((p) => `${p} `
+  + `${jugees.filter((x) => x.presentation === p).length}`).join(', ')}) pour ${DOCUMENTS_DES_PAGES.length} documents`;
 
 /* Une section qui LÈVE, ou qui ne se termine pas, rougit sous SON numéro :
    un contrôle qui plante ne vérifie rien, et le banc de sabotages relève le
@@ -3385,19 +3431,22 @@ await sousGarde('C.2', async () => {
   });
   const poisons = Array.from({ length: rang }, (_, k) => `P${String(k + 1).padStart(2, '0')}<b>x</b>"onload=y' &`);
   const rp = resultat(cp);
-  const htmlP = rp.document ? devisHtml(rp.document, POLICES_ESSAI) : '';
-  const jp = htmlP ? jugerHtml(htmlP) : { fautes: ['pas de page'], racine: { enfants: [] } };
-  const textesP = textesDuCorps(jp.racine).map((n) => n.texte);
-  /* Les champs que la page IMPRIME, par `cheminsImprimes` (M1, étape 1b :
-     Épuré seule ; l'étape 2 la passera pour chaque présentation). */
-  const imprimesP = chaines(rp.document || {}).filter((y) => cheminsImprimes(y.chemin, 'epure'));
-  const portes = poisons.filter((x) => imprimesP.some(({ texte }) => texte.includes(x)));
-  const perdus = portes.filter((x) => !textesP.some((y) => y.includes(x)));
-  verifier(`C.2 ${portes.length} champs empoisonnés que la page imprime (sur ${poisons.length}) : aucun élément ni attribut né d’un champ, `
-    + 'la page dans ses listes positives, chaque texte relu INTACT (2c-2 : le seuil monte de 35 à 48, les huit champs des trois listes)',
-  portes.length >= 48 && poisons.length === 52 && !/<b>/.test(htmlP) && !/<b /.test(htmlP)
-    && jp.fautes.length === 0 && perdus.length === 0,
-  `${jp.fautes.slice(0, 3).join(' | ')} ${perdus.join(', ')} — non imprimés : ${poisons.filter((x) => !portes.includes(x)).map((x) => x.slice(0, 3)).join(', ')}`);
+  /* DANS CHACUNE DES TROIS PRÉSENTATIONS (M1, étape 2) : les champs que SA
+     page imprime, par `cheminsImprimes`. */
+  for (const presentation of PRESENTATIONS_DU_CONTROLE) {
+    const htmlP = rp.document ? devisHtml(rp.document, POLICES_ESSAI, presentation) : '';
+    const jp = htmlP ? jugerHtml(htmlP) : { fautes: ['pas de page'], racine: { enfants: [] } };
+    const textesP = textesDuCorps(jp.racine).map((n) => n.texte);
+    const imprimesP = chaines(rp.document || {}).filter((y) => cheminsImprimes(y.chemin, presentation));
+    const portes = poisons.filter((x) => imprimesP.some(({ texte }) => texte.includes(x)));
+    const perdus = portes.filter((x) => !textesP.some((y) => y.includes(x)));
+    verifier(`C.2 (${presentation}) ${portes.length} champs empoisonnés que la page imprime (sur ${poisons.length}) : aucun élément ni `
+      + 'attribut né d’un champ, la page dans ses listes positives, chaque texte relu INTACT (2c-2 : le seuil monte de 35 à 48, les huit '
+      + 'champs des trois listes)',
+    portes.length >= 48 && poisons.length === 52 && !/<b>/.test(htmlP) && !/<b /.test(htmlP)
+      && jp.fautes.length === 0 && perdus.length === 0,
+    `${jp.fautes.slice(0, 3).join(' | ')} ${perdus.join(', ')} — non imprimés : ${poisons.filter((x) => !portes.includes(x)).map((x) => x.slice(0, 3)).join(', ')}`);
+  }
 
   /* 2c-2 (cahier §8.1, C.2 ; CT11) : LE POISON INVERSE. A.1 ne juge que la
      FORME de `imprime` ; ici, pour les chemins dont `imprime` commence par
@@ -3446,35 +3495,54 @@ await sousGarde('C.2', async () => {
      intact. */
   const STRUCTURE = new Set(['genre', 'ton', 'cle']);
   const POISON = '<b>x</b>"onload=y\' &';
-  const empoisonne = [];
-  const empoisonner = (v, chemin) => {
-    if (typeof v === 'string') {
-      const cle = chemin.split('.').pop().replace(/\[\d+\]$/, '');
-      if (STRUCTURE.has(cle) || !cheminsImprimes(chemin, 'epure')) return v;
-      empoisonne.push(`${v}${POISON}`);
-      return `${v}${POISON}`;
-    }
-    if (Array.isArray(v)) return v.map((x, k) => empoisonner(x, `${chemin}[${k}]`));
-    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, empoisonner(x, chemin ? `${chemin}.${k}` : k)]));
-    return v;
-  };
+  /* M1, étape 2 : dans CHAQUE présentation — en « Classique », les cases (la
+     quantité, le prix à l'unité, le taux, les précisions) et les titres des
+     colonnes reçoivent le poison, et doivent ressortir échappés et intacts :
+     un titre de colonne écrit EN LITTÉRAL par le gabarit (S14) ne ressort
+     pas empoisonné, une case sans `echapper` (S43) ressort en élément. */
   const docRiche = docDe('payant, réduction, acompte, arrhes, retenue, options').d;
-  const htmlG = devisHtml(empoisonner(docRiche, ''), POLICES_ESSAI);
-  const jg = jugerHtml(htmlG);
-  const textesG = textesDuCorps(jg.racine).map((n) => n.texte);
-  const perdusG = empoisonne.filter((x) => !textesG.some((y) => y.includes(x)));
-  verifier(`C.2 le GABARIT échappe chacune des ${empoisonne.length} chaînes du document (le détail d’une ligne compris) : aucun élément `
-    + 'né d’une chaîne, chacune relue intacte', empoisonne.length >= 40 && !/<b[ >]/.test(htmlG) && jg.fautes.length === 0 && perdusG.length === 0,
-  `${jg.fautes.slice(0, 3).join(' | ')} ${perdusG.slice(0, 4).join(' | ')}`);
+  const docCases = docDe('fourniture non comprise').d;
+  for (const presentation of PRESENTATIONS_DU_CONTROLE) {
+    const empoisonne = [];
+    const empoisonner = (v, chemin) => {
+      if (typeof v === 'string') {
+        const cle = chemin.split('.').pop().replace(/\[\d+\]$/, '');
+        if (STRUCTURE.has(cle) || !cheminsImprimes(chemin, presentation)) return v;
+        empoisonne.push(`${v}${POISON}`);
+        return `${v}${POISON}`;
+      }
+      if (Array.isArray(v)) return v.map((x, k) => empoisonner(x, `${chemin}[${k}]`));
+      if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, empoisonner(x, chemin ? `${chemin}.${k}` : k)]));
+      return v;
+    };
+    const perdusG = [];
+    const fautesG = [];
+    for (const doc of [docRiche, docCases]) {
+      const avant = empoisonne.length;
+      const htmlG = devisHtml(empoisonner(doc, ''), POLICES_ESSAI, presentation);
+      const jg = jugerHtml(htmlG);
+      const textesG = textesDuCorps(jg.racine).map((n) => n.texte);
+      if (/<b[ >]/.test(htmlG)) fautesG.push('un élément <b> né d’une chaîne');
+      fautesG.push(...jg.fautes.slice(0, 3));
+      perdusG.push(...empoisonne.slice(avant).filter((x) => !textesG.some((y) => y.includes(x))));
+    }
+    const casesEmpoisonnees = empoisonne.filter((x) => /^(?:\d|sans TVA|fourniture non comprise)/.test(x)).length;
+    verifier(`C.2 (${presentation}) le GABARIT échappe chacune des ${empoisonne.length} chaînes de deux documents (le détail d’une ligne, ou ses `
+      + 'cases et les titres des colonnes, compris) : aucun élément né d’une chaîne, chacune relue intacte',
+    empoisonne.length >= 80 && fautesG.length === 0 && perdusG.length === 0
+      && (presentation !== 'classique' || (casesEmpoisonnees > 0 && empoisonne.some((x) => x.startsWith('Quantité')))),
+    `${fautesG.slice(0, 3).join(' | ')} ${perdusG.slice(0, 4).join(' | ')} (cases empoisonnées : ${casesEmpoisonnees})`);
+  }
 });
 
-section('C.3 et C.4 Les éléments, les attributs, et le CSS lu par jetons (listes positives)');
+section('C.3 et C.4 Les éléments, les attributs, et le CSS lu par jetons (listes positives) — dans les trois présentations');
 await sousGarde('C.3', async () => {
   const leves = PAGES.filter((x) => x.leve).map((x) => `${x.nom} : ${x.leve}`);
-  verifier(`C.3 les ${PAGES.length} pages se composent (cas A et cas-remise)`, leves.length === 0, leves.slice(0, 4).join(' | '));
-  const fautes = PAGES.filter((x) => x.juge && x.juge.fautes.length).map((x) => `${x.nom} : ${x.juge.fautes.slice(0, 3).join(' ; ')}`);
-  verifier(`C.3 C.4 sur les ${PAGES.length} pages : éléments, attributs, CSS — tout dans les listes positives`, fautes.length === 0,
-    fautes.slice(0, 4).join(' | '));
+  verifier(`C.3 les ${PAGES.length} pages se composent (cas A et cas-remise, trois présentations)`, leves.length === 0, leves.slice(0, 4).join(' | '));
+  const jugees = PAGES.filter((x) => x.juge);
+  const fautes = jugees.filter((x) => x.juge.fautes.length).map((x) => `${x.nom} : ${x.juge.fautes.slice(0, 3).join(' ; ')}`);
+  verifier(`C.3 C.4 sur les ${jugees.length} pages : éléments, attributs, CSS — tout dans les listes positives ; UNE <style> — `
+    + compteDesPages(jugees), fautes.length === 0 && TROIS_FOIS(jugees), fautes.slice(0, 4).join(' | '));
   /* LA CONTRE-ÉPREUVE : chaque forme refusée, glissée dans une vraie page,
      est vue ; la page juste passe (ci-dessus). */
   const base = PAGES[0].html;
@@ -3557,23 +3625,92 @@ await sousGarde('C.3', async () => {
     passes.join(' | '));
 });
 
-section('C.5 La structure : chaque ligne dans un div.ligne ; ce qui ne doit pas se séparer');
+section('C.5 La structure : chaque ligne dans un div.ligne ; ce qui ne doit pas se séparer — dans les trois présentations');
 await sousGarde('C.5', async () => {
   const fautes = [];
-  for (const x of PAGES.filter((p) => p.juge)) {
+  const fautesColonnes = [];
+  const jugees = PAGES.filter((p) => p.juge);
+  const elementsDe = (n) => (n.enfants || []).filter((e) => e.nom);
+  /* LES TITRES DES COLONNES, en toutes lettres (P1 du cahier M1) : la case
+     de la rangée = la clé de même nom des titres de la ligne qui suit, ET ce
+     texte-ci. */
+  const TITRES_ECRITS = { designation: 'Désignation', quantite: 'Quantité', prixUnitaire: 'Prix unitaire', tva: 'TVA', total: 'Total' };
+  const CASE_DU_TITRE = { 'entete-quantite': 'col-quantite', 'entete-prix': 'col-prix', 'entete-tva': 'col-tva', 'entete-montant': 'ligne-montant' };
+  let entetesVues = 0;
+  let casesVues = 0;
+  for (const x of jugees) {
     const { racine } = x.juge;
     const ordre = [];
     parcourir(racine, (n) => { if (n.nom) ordre.push(n); });
     const lignes = ordre.filter((n) => n.nom === 'div' && aLaClasse(n, 'ligne'));
     const duDocument = [...x.d.decompte.filter((b) => b.genre === 'ligne'), ...(x.d.options ? x.d.options.lignes : [])];
+    const classique = x.presentation === 'classique';
+    const reel = !!(x.i.emetteur && x.i.emetteur.regime_tva === 'reel');
     const designations = lignes.map((l) => {
-      const t = l.enfants[0] && aLaClasse(l.enfants[0], 'ligne-texte') ? l.enfants[0] : null;
-      return t && t.enfants[0] ? texteDe(t.enfants[0]) : null;
+      const e = elementsDe(l);
+      const t = e[0] && aLaClasse(e[0], 'ligne-texte') ? e[0] : null;
+      return t && elementsDe(t)[0] ? texteDe(elementsDe(t)[0]) : null;
     });
     if (!egal(designations, duDocument.map((l) => l.designation))) fautes.push(`${x.nom} : les div.ligne ≠ les lignes du document`);
-    const montants = lignes.map((l) => (l.enfants[1] && aLaClasse(l.enfants[1], 'ligne-montant') ? texteDe(l.enfants[1]) : null));
+    /* Le premier enfant d'une ligne est `ligne-texte`, le DERNIER
+       `ligne-montant` ; entre les deux, rien en Épuré et en Compact — en
+       Classique, exactement la quantité, le prix à l'unité, puis le taux SI
+       ET SEULEMENT SI le régime est réel. */
+    const formeAttendue = ['ligne-texte', ...(classique ? ['col-quantite', 'col-prix', ...(reel ? ['col-tva'] : [])] : []), 'ligne-montant'];
+    lignes.forEach((l, k) => {
+      const e = elementsDe(l);
+      const forme = e.map((c) => classesDe(c).join('.'));
+      if (!egal(forme, formeAttendue)) fautesColonnes.push(`${x.nom} : la ligne ${k + 1} a ${JSON.stringify(forme)}, attendu ${JSON.stringify(formeAttendue)}`);
+      const l2 = duDocument[k];
+      if (!classique || !l2) return;
+      /* Chaque case porte le morceau de SA ligne, vides comprises. */
+      const attendues = [l2.cases.quantite, l2.cases.prixUnitaire, ...(reel ? [l2.cases.tva] : [])].map((v) => (v == null ? '' : v));
+      const vues = e.slice(1, -1).map(texteDe);
+      casesVues += vues.length;
+      if (!egal(vues, attendues)) fautesColonnes.push(`${x.nom} : les cases de la ligne ${k + 1} : ${JSON.stringify(vues)} ≠ ${JSON.stringify(attendues)}`);
+    });
+    const montants = lignes.map((l) => {
+      const e = elementsDe(l);
+      const m = e[e.length - 1];
+      return m && aLaClasse(m, 'ligne-montant') ? texteDe(m) : null;
+    });
     if (!egal(montants, duDocument.map((l) => l.total))) fautes.push(`${x.nom} : un total hors de sa ligne`);
     const garde = (n) => ancetres(n).find((a) => a.nom === 'div' && aLaClasse(a, 'garde-ensemble')) || null;
+    /* LES RANGÉES DE TITRES DES COLONNES (P1, T3) : autant que d'entrées
+       qui portent `intitules` en Classique, aucune ailleurs ; chacune
+       IMMÉDIATEMENT suivie de la ligne qui porte ces titres (la suivante des
+       sœurs), dans le même garde-ensemble ; ses cases dans l'ordre, chacune
+       avec le texte de sa clé, et la k-ième en face de la k-ième case de la
+       ligne. */
+    const entetes = ordre.filter((n) => n.nom === 'div' && aLaClasse(n, 'colonnes-entete'));
+    const porteurs = duDocument.map((l, k) => ({ l, k })).filter(({ l }) => l.intitules);
+    if (entetes.length !== (classique ? porteurs.length : 0)) {
+      fautesColonnes.push(`${x.nom} : ${entetes.length} rangée(s) de titres des colonnes, ${classique ? porteurs.length : 0} attendue(s)`);
+    } else {
+      entetes.forEach((en, j) => {
+        entetesVues += 1;
+        const { l, k } = porteurs[j];
+        const t = l.intitules;
+        const avecTva = t.tva != null;
+        if (avecTva !== reel) fautesColonnes.push(`${x.nom} : le titre « TVA » ${avecTva ? 'posé' : 'absent'} au régime ${reel ? 'réel' : 'non réel'}`);
+        const cles = ['designation', 'quantite', 'prixUnitaire', ...(avecTva ? ['tva'] : []), 'total'];
+        const classes = elementsDe(en).map((c) => classesDe(c).join('.'));
+        const attendues = ['entete-designation', 'entete-quantite', 'entete-prix', ...(avecTva ? ['entete-tva'] : []), 'entete-montant'];
+        if (!egal(classes, attendues)) fautesColonnes.push(`${x.nom} : la rangée ${j + 1} a ${JSON.stringify(classes)}`);
+        const textes = elementsDe(en).map(texteDe);
+        if (!egal(textes, cles.map((c) => t[c])) || !egal(textes, cles.map((c) => TITRES_ECRITS[c]))) {
+          fautesColonnes.push(`${x.nom} : la rangée ${j + 1} dit ${JSON.stringify(textes)}`);
+        }
+        const freres = elementsDe(en.parent);
+        const suivante = freres[freres.indexOf(en) + 1];
+        if (suivante !== lignes[k]) fautesColonnes.push(`${x.nom} : la rangée ${j + 1} n’est pas suivie de la ligne « ${l.designation} »`);
+        const g = garde(en);
+        if (!g || !lignes[k] || !ancetres(lignes[k]).includes(g)) fautesColonnes.push(`${x.nom} : la rangée ${j + 1} hors du garde-ensemble de sa ligne`);
+        const enFace = classes.slice(1).map((c) => CASE_DU_TITRE[c]);
+        const casesDeLaLigne = lignes[k] ? elementsDe(lignes[k]).slice(1).map((c) => classesDe(c).join('.')) : [];
+        if (!egal(enFace, casesDeLaLigne)) fautesColonnes.push(`${x.nom} : la rangée ${j + 1} n’est pas en face des cases de sa ligne`);
+      });
+    }
     /* Les totaux avec la DERNIÈRE ligne (ou option) qui les précède. */
     const totaux = ordre.filter((n) => n.nom === 'table' && aLaClasse(n, 'totaux'));
     if (!totaux.length) fautes.push(`${x.nom} : aucune table des totaux`);
@@ -3592,8 +3729,14 @@ await sousGarde('C.5', async () => {
       if (!g || !ancetres(suivante).includes(g)) fautes.push(`${x.nom} : le titre « ${texteDe(t)} » séparé de sa première ligne`);
     });
   }
-  verifier(`C.5 sur ${PAGES.length} pages : une ligne = un div.ligne (désignation, total) ; les totaux avec la dernière ligne ; `
-    + 'chaque titre avec la première ligne qui le suit', fautes.length === 0, fautes.slice(0, 5).join(' | '));
+  verifier(`C.5 sur ${jugees.length} pages : une ligne = un div.ligne (désignation, total) ; les totaux avec la dernière ligne ; `
+    + `chaque titre avec la première ligne qui le suit — ${compteDesPages(jugees)}`, fautes.length === 0 && TROIS_FOIS(jugees),
+  fautes.slice(0, 5).join(' | '));
+  verifier(`C.5 (M1) une ligne : « ligne-texte » d’abord, « ligne-montant » en dernier ; rien entre les deux en Épuré et en Compact ; en `
+    + `Classique, la quantité, le prix à l’unité et (au réel seulement) le taux, chacun le morceau de SA ligne (${casesVues} cases) ; `
+    + `${entetesVues} rangées de titres des colonnes, une par ligne qui les porte, en Classique seulement : leurs textes en toutes `
+    + 'lettres, chacune suivie de sa ligne dans le même garde-ensemble, en face de ses cases',
+  fautesColonnes.length === 0 && casesVues > 0 && entetesVues > 0, fautesColonnes.slice(0, 6).join(' | '));
   /* 2c-2 (cahier §8.1, C.5 ; D8, D10, CT13, EC1) : LE FORMULAIRE, ET LUI
      SEUL, PORTE `.page-a-part` — il commence une page ; et LES SIGNATURES
      NE SONT JAMAIS SEULES dans leur enveloppe : le `garde-ensemble` qui les
@@ -3601,7 +3744,7 @@ await sousGarde('C.5', async () => {
      qui les précède). Mesuré par la critique : sans cette enveloppe, une
      page ne portait QUE les signatures. */
   const fautes2c2 = [];
-  for (const x of PAGES.filter((p) => p.juge)) {
+  for (const x of jugees) {
     const ordre = [];
     parcourir(x.juge.racine, (n) => { if (n.nom) ordre.push(n); });
     const aPart = ordre.filter((n) => aLaClasse(n, INVARIANTS_DE_PAGE.classePageAPart));
@@ -3632,17 +3775,18 @@ await sousGarde('C.5', async () => {
       if (attendu && !avant.some((t) => t === attendu || t.includes(attendu))) fautes2c2.push(`${x.nom} : les signatures hors de l’enveloppe de « ${bloc || 'la fin'} »`);
     });
   }
-  verifier(`C.5 sur ${PAGES.length} pages : le formulaire, et lui seul, porte .page-a-part ; les signatures, une fois, jamais seules dans `
-    + 'leur enveloppe, jamais dans le formulaire', fautes2c2.length === 0, fautes2c2.slice(0, 5).join(' | '));
+  verifier(`C.5 sur ${jugees.length} pages : le formulaire, et lui seul, porte .page-a-part ; les signatures, une fois, jamais seules dans `
+    + 'leur enveloppe, jamais dans le formulaire', fautes2c2.length === 0 && TROIS_FOIS(jugees), fautes2c2.slice(0, 5).join(' | '));
   const essai = docDe('payant, réduction').d;
   verifier('C.5 le cas « payant… » a bien une zone, une pièce, des options (sinon la structure n’est pas éprouvée)',
     essai.decompte.some((b) => b.genre === 'zone') && essai.decompte.some((b) => b.genre === 'piece') && !!essai.options, '');
 });
 
-section('C.6 Les marques dans le flux');
+section('C.6 Les marques dans le flux — dans les trois présentations');
 await sousGarde('C.6', async () => {
   const fautes = [];
-  for (const x of PAGES.filter((p) => p.juge)) {
+  const jugees = PAGES.filter((p) => p.juge);
+  for (const x of jugees) {
     const blocs = [];
     parcourir(x.juge.racine, (n) => { if (n.nom === 'div' && aLaClasse(n, 'marques')) blocs.push(n); });
     const vues = blocs.length === 1 ? blocs[0].enfants.map(texteDe) : null;
@@ -3651,16 +3795,18 @@ await sousGarde('C.6', async () => {
     if (!egal(vues, attendues)) fautes.push(`${x.nom} : ${JSON.stringify(vues)}`);
   }
   verifier('C.6 « APERÇU — ce document n’est pas remis » toujours ; « Document d’essai — sans valeur » dès que le statut vaut essai ; '
-    + '« Exemple — données inventées » en mode exemple', fautes.length === 0, fautes.slice(0, 4).join(' | '));
+    + `« Exemple — données inventées » en mode exemple — ${compteDesPages(jugees)}`, fautes.length === 0 && TROIS_FOIS(jugees),
+  fautes.slice(0, 4).join(' | '));
   const societe = PAGES.find((x) => x.nom.startsWith('éditeur en société'));
   const exemple = PAGES.find((x) => x.nom === 'mode exemple');
   verifier('C.6 les cas « éditeur en société » et « mode exemple » sont bien jugés', !!(societe && societe.juge && exemple && exemple.juge), '');
 });
 
-section('C.7 Le numéro en attente, par sa STRUCTURE (§4.6)');
+section('C.7 Le numéro en attente, par sa STRUCTURE (§4.6) — dans les trois présentations');
 await sousGarde('C.7', async () => {
   const fautes = [];
-  for (const x of PAGES.filter((p) => p.juge)) {
+  const jugees = PAGES.filter((p) => p.juge);
+  for (const x of jugees) {
     const numeros = [];
     parcourir(x.juge.racine, (n) => { if (n.nom === 'p' && aLaClasse(n, 'numero')) numeros.push(n); });
     if (numeros.length !== 1) { fautes.push(`${x.nom} : ${numeros.length} numéros`); continue; }
@@ -3675,8 +3821,8 @@ await sousGarde('C.7', async () => {
     const chiffres = textesDuCorps(x.juge.racine).filter((t) => /DEV-\d{4}-\d/.test(t.texte));
     if (chiffres.length) fautes.push(`${x.nom} : un rang écrit (« ${chiffres[0].texte} »)`);
   }
-  verifier('C.7 « N° DEV-2026- », puis span.rang = span.gabarit « 0000 » + span.points « ···· », rien d’autre ; jamais un rang écrit',
-    fautes.length === 0 && RANG_GABARIT === '0000', fautes.slice(0, 4).join(' | '));
+  verifier('C.7 « N° DEV-2026- », puis span.rang = span.gabarit « 0000 » + span.points « ···· », rien d’autre ; jamais un rang écrit — '
+    + compteDesPages(jugees), fautes.length === 0 && RANG_GABARIT === '0000' && TROIS_FOIS(jugees), fautes.slice(0, 4).join(' | '));
   const d = DOCS_A[0].d;
   const leve = (doc) => { try { devisHtml(doc, POLICES_ESSAI); return false; } catch { return true; } };
   verifier('C.7 un numéro remis (enAttente faux, ou un rang) ne passe pas par le gabarit : il LÈVE',
@@ -3899,10 +4045,11 @@ const TEXTES_EN_OSWALD = Object.freeze(['DEVIS', 'Client', 'Détail des travaux'
   'Travaux d’économies d’énergie ou d’énergie renouvelable', 'Pièces, éléments ou appareils remplacés',
   'Certification du client pour le taux réduit de TVA', 'Demande de commencer les travaux avant la fin du délai de rétractation',
   'Signatures', 'MODÈLE DE FORMULAIRE DE RÉTRACTATION']);
-section('C.8 Les polices, la palette, Oswald');
+section('C.8 Les polices, la palette, Oswald — dans les trois présentations');
 await sousGarde('C.8', async () => {
   const fautes = [];
-  for (const x of PAGES.filter((p) => p.juge)) {
+  const jugees = PAGES.filter((p) => p.juge);
+  for (const x of jugees) {
     const f = x.juge.faces.map((y) => `${y.famille} ${y.graisse} ${y.b64}`).sort();
     const attendu = [`Inter 400 ${POLICES_ESSAI.inter400}`, `Inter 700 ${POLICES_ESSAI.inter700}`, `Oswald 600 ${POLICES_ESSAI.oswald600}`].sort();
     if (!egal(f, attendu)) fautes.push(`${x.nom} : ${JSON.stringify(f)}`);
@@ -3925,7 +4072,8 @@ await sousGarde('C.8', async () => {
   }
   verifier('C.8 trois @font-face — Inter 400, Inter 700, Oswald 600 — chacun avec SA police, en seule source ; Oswald ne reçoit '
     + 'que « DEVIS », « Client », « Détail des travaux », « Options, non comprises dans le total » et les neuf titres des blocs de droit '
-    + '(« Droit de rétractation » seulement comme titre de bloc)', fautes.length === 0 && egal(CLASSES_EN_OSWALD,
+    + `(« Droit de rétractation » seulement comme titre de bloc) — ${compteDesPages(jugees)}`, fautes.length === 0 && TROIS_FOIS(jugees)
+    && egal(CLASSES_EN_OSWALD,
     ['titre-devis', 'titre-section']) && OPUS_IMPRIME.signaturesTitre === 'Signatures', fautes.slice(0, 4).join(' | '));
   verifier('C.8 la palette du papier = celle de theme.js (encre, gris, filet, orange à lire, orange de la bande)',
     egal(PALETTE_PAPIER, PALETTE_ATTENDUE) && PALETTE_PAPIER.encre === COULEURS.ink && PALETTE_PAPIER.gris === COULEURS.muted
@@ -3946,19 +4094,24 @@ await sousGarde('C.8', async () => {
   const fautesVraies = [];
   const attenduVrai = [`Inter 400 ${P.POLICES_DEVIS.inter400}`, `Inter 700 ${P.POLICES_DEVIS.inter700}`,
     `Oswald 600 ${P.POLICES_DEVIS.oswald600}`].sort();
+  let pagesVraies = 0;
   for (const x of DOCS_A) {
-    const html = devisHtml(x.d, P.POLICES_DEVIS);
-    const j = jugerHtml(html);
-    if (j.fautes.length) fautesVraies.push(`${x.c.nom} : ${j.fautes.slice(0, 2).join(' ; ')}`);
-    if (!egal(j.faces.map((y) => `${y.famille} ${y.graisse} ${y.b64}`).sort(), attenduVrai)) {
-      fautesVraies.push(`${x.c.nom} : les @font-face ne portent pas les polices engendrées`);
+    for (const presentation of PRESENTATIONS_DU_CONTROLE) {
+      pagesVraies += 1;
+      const html = devisHtml(x.d, P.POLICES_DEVIS, presentation);
+      const j = jugerHtml(html);
+      if (j.fautes.length) fautesVraies.push(`${x.c.nom} (${presentation}) : ${j.fautes.slice(0, 2).join(' ; ')}`);
+      if (!egal(j.faces.map((y) => `${y.famille} ${y.graisse} ${y.b64}`).sort(), attenduVrai)) {
+        fautesVraies.push(`${x.c.nom} (${presentation}) : les @font-face ne portent pas les polices engendrées`);
+      }
+      const adresses = (html.match(/url\(/g) || []).length;
+      if (adresses !== 3) fautesVraies.push(`${x.c.nom} (${presentation}) : ${adresses} adresses url(…)`);
     }
-    const adresses = (html.match(/url\(/g) || []).length;
-    if (adresses !== 3) fautesVraies.push(`${x.c.nom} : ${adresses} adresses url(…)`);
   }
-  verifier(`C.8 avec les VRAIES polices (polices-devis.js) : les ${DOCS_A.length} pages passent les listes positives, et leurs trois `
+  verifier(`C.8 avec les VRAIES polices (polices-devis.js) : les ${pagesVraies} pages (${DOCS_A.length} cas, trois présentations) passent les `
+    + 'listes positives, et leurs trois '
     + '@font-face portent exactement les trois chaînes engendrées, chacune sous 1 Mo', fautesVraies.length === 0
-    && CLES_POLICES.every((k) => P.POLICES_DEVIS[k].length < LIMITE_POLICE), fautesVraies.slice(0, 3).join(' | '));
+    && pagesVraies === 3 * DOCS_A.length && CLES_POLICES.every((k) => P.POLICES_DEVIS[k].length < LIMITE_POLICE), fautesVraies.slice(0, 3).join(' | '));
   /* OSWALD NE REÇOIT QUE CE QU'IL PORTE (K-m8) : chaque caractère de chaque
      texte posé dans une classe en Oswald est dans SA cmap — sinon WebKit
      prendrait, pour ce caractère, une police du téléphone, et la propriété
@@ -4003,37 +4156,48 @@ await sousGarde('C.8', async () => {
       .every((t) => nonPortes(t, lues.oswald600.points).length === 0), '');
 });
 
-section('C.9 Le gabarit n’écrit rien : le texte de la page = les chaînes du document, dans les deux sens');
+section('C.9 Le gabarit n’écrit rien : le texte de la page = les chaînes du document, dans les deux sens — dans les trois présentations');
 await sousGarde('C.9', async () => {
   const fautes = [];
   const AJOUTS = (x) => [`N° DEV-${x.i.annee}-`, '0000', '····'];
-  for (const x of PAGES.filter((p) => p.juge)) {
+  const jugees = PAGES.filter((p) => p.juge);
+  for (const x of jugees) {
     const vus = compte(textesDuCorps(x.juge.racine).map((n) => n.texte));
-    const attendus = compte([...textesImprimes(x.d, 'epure'), ...AJOUTS(x)]);
+    /* Ce que SA présentation imprime (`cheminsImprimes`) : le détail en
+       Épuré et en Compact, les cases et les titres des colonnes en
+       Classique. */
+    const attendus = compte([...textesImprimes(x.d, x.presentation), ...AJOUTS(x)]);
     if (!egal(vus, attendus)) {
       const plus = Object.keys(vus).filter((t) => vus[t] !== attendus[t]);
       const moins = Object.keys(attendus).filter((t) => !(t in vus));
       fautes.push(`${x.nom} : ${JSON.stringify(plus.slice(0, 2))} / manquent ${JSON.stringify(moins.slice(0, 2))}`);
     }
   }
-  verifier(`C.9 sur ${PAGES.length} pages : chaque chaîne imprimée du document est dans la page, et la page n’a aucun autre texte `
-    + '(sauf « N° DEV-2026- » et le rang en attente)', fautes.length === 0, fautes.slice(0, 4).join(' | '));
+  verifier(`C.9 sur ${jugees.length} pages : chaque chaîne imprimée du document est dans la page, et la page n’a aucun autre texte `
+    + `(sauf « N° DEV-2026- » et le rang en attente) — ${compteDesPages(jugees)}`, fautes.length === 0 && TROIS_FOIS(jugees),
+  fautes.slice(0, 4).join(' | '));
   /* L'ORDRE DES BLOCS (§4.3) : en-tête, marques, client, chantier, détail,
-     totaux, conditions, informations, source, place de 2c-2. */
+     totaux, conditions, informations, source, place de 2c-2. LES TOTAUX SE
+     REPÈRENT PAR LA STRUCTURE (M1, P2) : le premier nœud de texte sous
+     `table.totaux` — plus par le libellé fort (« Total ») : en Classique, le
+     titre de colonne « Total » du détail, au même texte, aurait servi de
+     repère, et des totaux posés après les conditions seraient passés. */
   const ordreFaux = [];
-  for (const x of PAGES.filter((p) => p.juge)) {
-    const t = textesDuCorps(x.juge.racine).map((n) => n.texte);
+  for (const x of jugees) {
+    const noeuds = textesDuCorps(x.juge.racine);
+    const t = noeuds.map((n) => n.texte);
     const pos = (v) => (v == null ? null : t.indexOf(v));
-    const reperes = [pos('DEVIS'), pos(x.d.marques.apercu), pos(x.d.titres.client), pos(x.d.titres.decompte),
-      pos(x.d.totaux.rangees.find((r) => r.ton === 'fort') ? x.d.totaux.rangees.find((r) => r.ton === 'fort').libelle : null),
+    const iTotaux = noeuds.findIndex((n) => ancetres(n).some((a) => a.nom === 'table' && aLaClasse(a, 'totaux')));
+    const reperes = [pos('DEVIS'), pos(x.d.marques.apercu), pos(x.d.titres.client), pos(x.d.titres.decompte), iTotaux,
       x.d.conditions.length ? pos(x.d.conditions[0]) : null, x.d.informations.length ? pos(x.d.informations[0]) : null,
       pos(x.d.emetteur.source), pos(x.d.aVenir)].filter((v) => v != null);
     if (reperes.some((v, k) => v < 0 || (k > 0 && v <= reperes[k - 1]))) ordreFaux.push(`${x.nom} : ${JSON.stringify(reperes)}`);
   }
-  verifier('C.9 l’ordre des blocs du §4.3', ordreFaux.length === 0, ordreFaux.slice(0, 3).join(' | '));
+  verifier(`C.9 l’ordre des blocs du §4.3 (les totaux repérés par table.totaux) — ${compteDesPages(jugees)}`, ordreFaux.length === 0
+    && TROIS_FOIS(jugees), ordreFaux.slice(0, 3).join(' | '));
   /* Les mots (§4.8) sur les NŒUDS TEXTE du HTML, `<style>` retiré. */
   const mots = [];
-  for (const x of PAGES.filter((p) => p.juge)) {
+  for (const x of jugees) {
     const saisies = saisiesDe(x.i);
     for (const n of avecLesModelesEntiers(textesDuCorps(x.juge.racine), (y) => y.texte, (a, b, c, t) => ({ texte: t }))) {
       const t = masquer(n.texte, saisies);
@@ -4212,8 +4376,23 @@ function stylesDe(regles, fautes) {
     if (d.display == null && !Object.hasOwn(DISPLAY_PAR_DEFAUT, el.nom)) fautes.push(`<${el.nom}> : une balise dont C.10 ne connaît pas le display par défaut`);
     const display = d.display != null ? d.display : (DISPLAY_PAR_DEFAUT[el.nom] || 'inline');
     const cote = (c) => (d[`padding-${c}`] == null ? 0 : longueurPt(d[`padding-${c}`], t, `padding-${c} de <${el.nom}>`) || 0) / PT_PAR_MM;
+    /* M1 (C.11.6) : la largeur HORIZONTALE totale d'une case, en mm — sa
+       largeur, ses retraits gauche et droit, ses traits gauche et droit.
+       `null` quand la largeur n'est pas une longueur (`100%`, rien). Le
+       trait : la première longueur de `border-left` / `border-right`. */
+    const largeurLue = d.width != null && /(pt|mm)$/.test(String(d.width).trim())
+      ? longueurPt(d.width, t, `width de <${el.nom}>`) : null;
+    const trait = (c) => {
+      const v = d[`border-${c}`];
+      if (v == null) return 0;
+      const x = String(v).trim().split(/\s+/)[0];
+      return longueurPt(x, t, `border-${c} de <${el.nom}>`) || 0;
+    };
+    const horizontalMm = largeurLue == null ? null
+      : largeurLue / PT_PAR_MM + cote('left') + cote('right') + (trait('left') + trait('right')) / PT_PAR_MM;
     const s = { taillePt: t, poids, famille, espacementPt, blanc, cache, aucun, display,
-      paddingMm: { haut: cote('top'), bas: cote('bottom') } };
+      paddingMm: { haut: cote('top'), bas: cote('bottom'), gauche: cote('left'), droite: cote('right') },
+      horizontalMm, declare: Object.freeze({ ...d }) };
     memo.set(el, s);
     return s;
   };
@@ -4300,13 +4479,17 @@ function nombresDuDroit(html, d, avances) {
   parcourir(racine, (n) => { if (n.nom && n.nom !== '#racine') elements.push(n); });
   const feuille = elements.find((e) => e.nom === 'style');
   if (!feuille) return { fautes: ['aucun <style>'], vus: {} };
+  /* M1 (cahier §7.5) : la page a EXACTEMENT une feuille — une seconde
+     `<style>` (pour une présentation) échapperait à la cascade lue ici. */
+  const nbFeuilles = elements.filter((e) => e.nom === 'style').length;
+  if (nbFeuilles !== 1) fautes.push(`${nbFeuilles} <style> dans la page (une seule permise)`);
   const { regles, fautes: illisibles } = cascadeDe(feuille.css);
   fautes.push(...illisibles);
   const style = stylesDe(regles, fautes);
   const N = INVARIANTS_DE_PAGE;
   const nom = (el) => `<${el.nom}${classesDe(el).length ? `.${classesDe(el).join('.')}` : ''}>`;
   const vu = (el) => { const s = style(el); return !s.aucun && !s.cache; };
-  const vus = { texte: 0, chaines: 0, zone: 0, zone_signature: 0, case: 0, pointilles: 0 };
+  const vus = { texte: 0, chaines: 0, zone: 0, zone_signature: 0, case: 0, pointilles: 0, detail: 0 };
   const dans = (el) => [el, ...ancetres(el)].some((a) => CLASSES_DU_DROIT.some((c) => aLaClasse(a, c)));
   for (const el of elements) {
     const texte = (el.enfants || []).some((e) => e.texte != null && e.texte.trim());
@@ -4383,6 +4566,20 @@ function nombresDuDroit(html, d, avances) {
     }
   }
   vus.chaines = duDroit.length;
+  /* LE DÉTAIL DES TRAVAUX, DANS CHAQUE PRÉSENTATION (M1, T6) : chaque nœud de
+     texte sous une ligne, une réserve, un titre de zone ou de pièce, ou une
+     rangée de titres des colonnes, à 8,5 pt au moins et visible — par la
+     cascade : une taille en `em` ou en `%`, une règle plus précise, un
+     `display: none` se voient ici, quelle que soit la présentation. */
+  const CLASSES_DU_DETAIL = ['ligne', 'reserve', 'titre-zone', 'titre-piece', 'colonnes-entete'];
+  for (const n of textesDuCorps(racine)) {
+    if (!n.texte.trim() || !n.parent) continue;
+    if (![n.parent, ...ancetres(n.parent)].some((a) => CLASSES_DU_DETAIL.some((c) => aLaClasse(a, c)))) continue;
+    vus.detail += 1;
+    const s = style(n.parent);
+    if (!(s.taillePt >= N.corpsDesBlocsPt - 1e-9)) fautes.push(`« ${n.texte.slice(0, 30)} » (le détail) : ${+s.taillePt.toFixed(3)} pt (au moins ${N.corpsDesBlocsPt})`);
+    if (s.aucun || s.cache) fautes.push(`« ${n.texte.slice(0, 30)} » (le détail) : caché (display: none ou visibility: hidden)`);
+  }
   const attendus = genresDuDocument(d);
   for (const g of ['zone', 'zone_signature', 'case', 'pointilles']) {
     if (vus[g] !== attendus[g]) fautes.push(`${attendus[g]} élément(s) « ${g} » dans le document, ${vus[g]} dans la page (une classe a changé ?)`);
@@ -4398,10 +4595,11 @@ await sousGarde('C.10', async () => {
   const P = await chargerPolices();
   const avances = { inter400: avancesDe(P.POLICES_DEVIS.inter400), inter700: avancesDe(P.POLICES_DEVIS.inter700) };
   const fautes = [];
-  const total = { texte: 0, chaines: 0, zone: 0, zone_signature: 0, case: 0, pointilles: 0 };
+  const total = { texte: 0, chaines: 0, zone: 0, zone_signature: 0, case: 0, pointilles: 0, detail: 0 };
   let pages = 0;
   let largeurMin = Infinity;
-  for (const x of PAGES.filter((p) => p.html)) {
+  const mesurees = PAGES.filter((p) => p.html);
+  for (const x of mesurees) {
     pages += 1;
     const r = nombresDuDroit(x.html, x.d, avances);
     Object.keys(total).forEach((k) => { total[k] += r.vus[k] || 0; });
@@ -4424,15 +4622,17 @@ await sousGarde('C.10', async () => {
     + `du droit du DOCUMENT, retrouvées dans la page quelle que soit leur classe) au moins à 8,5 pt et visible ; ${total.zone} zones `
     + `en bloc d’au moins 8 mm et ${total.zone_signature} zones de signature en bloc d’au moins 20 mm, vides ; ${total.case} cases à 12 pt ; `
     + `${total.pointilles} suites de points d’au moins 60 mm (la plus courte : ${largeurMin.toFixed(1).replace('.', ',')} mm), sans retour à la ligne ; `
-    + 'autant de chacun que le document en a',
-  fautes.length === 0 && pages > 200 && total.texte > 1000 && total.chaines > 1000 && total.zone > 0 && total.zone_signature > 0 && total.case > 0
-    && total.pointilles > 0, fautes.slice(0, 5).join(' | '));
+    + `autant de chacun que le document en a ; ${total.detail} nœuds de texte du détail à 8,5 pt au moins et visibles ; une seule <style> — `
+    + compteDesPages(mesurees),
+  fautes.length === 0 && pages > 200 && TROIS_FOIS(mesurees) && total.texte > 1000 && total.chaines > 1000 && total.zone > 0
+    && total.zone_signature > 0 && total.case > 0 && total.pointilles > 0 && total.detail > 1000, fautes.slice(0, 5).join(' | '));
 
   /* LA CONTRE-ÉPREUVE : une page qui porte tout (des zones, des zones de
      signature, des cases, des points), puis chaque façon de casser un
      nombre du droit, glissée dans sa feuille ou dans son HTML, doit être
      VUE ; la page juste passe (ci-dessus). */
-  const temoin = PAGES.find((x) => x.html && (() => { const g = genresDuDocument(x.d); return g.zone && g.zone_signature && g.case && g.pointilles; })());
+  const temoin = PAGES.find((x) => x.html && x.presentation === 'epure' && x.html.includes('class="titre-nom"')
+    && (() => { const g = genresDuDocument(x.d); return g.zone && g.zone_signature && g.case && g.pointilles; })());
   verifier('C.10 une page témoin porte des zones, des zones de signature, des cases et des points', !!temoin, '');
   if (!temoin) return;
   const base = temoin.html;
@@ -4477,9 +4677,30 @@ await sousGarde('C.10', async () => {
       '.formulaire { font-size: 7pt; }')],
     ['les blocs 11 à 16 sous une autre classe, à 7 pt', remplacerPuisStyler('<div class="droit"><div class="garde-ensemble">',
       '<div class="mentions"><div class="garde-ensemble">', '.mentions { font-size: 7pt; }')],
+    /* M1 (T6, S8, S10, S13, S40) : le détail des travaux, et la feuille. */
+    ['le détail à 0,8 em (7,2 pt)', style('.detail { font-size: 0.8em; }')],
+    ['le détail à 7 pt', style('.detail { font-size: 7pt; }')],
+    ['une ligne qui disparaît', style('.ligne { display: none; }')],
+    ['les titres de zone et de pièce cachés', style('.titre-nom { visibility: hidden; }')],
+    ['une seconde <style>', remplacer('</head>', '<style>.detail { font-size: 7pt; }</style></head>')],
   ];
-  const passes = SABOTS.filter(([, h]) => nombresDuDroit(h, temoin.d, avances).fautes.length === 0).map(([n]) => n);
-  verifier(`C.10 contre-épreuve : les ${SABOTS.length} façons de casser un nombre du droit, glissées dans « ${temoin.nom} », sont TOUTES vues`,
+  /* …et sur la page CLASSIQUE du même cas : ses colonnes et ses titres de
+     colonnes, que la page d'Épuré n'a pas. */
+  const temoinClassique = PAGES.find((x) => x.html && x.presentation === 'classique' && x.d === temoin.d);
+  const baseC = temoinClassique ? temoinClassique.html : '';
+  const styleC = (bout) => baseC.replace('</style>', `\n${bout}</style>`);
+  const SABOTS_CLASSIQUE = [
+    ['les titres des colonnes à 7 pt', styleC('.colonnes-entete { font-size: 7pt; }')],
+    ['le prix à l’unité à 0,8 em', styleC('.col-prix { font-size: 0.8em; }')],
+    ['la quantité cachée', styleC('.col-quantite { visibility: hidden; }')],
+  ];
+  verifier('C.10 la page Classique du témoin porte des colonnes et des titres de colonnes ; sa page d’Épuré, un titre de zone ou de pièce',
+    !!temoinClassique && baseC.includes('class="colonnes-entete"') && baseC.includes('class="col-quantite"')
+    && temoin.html.includes('class="titre-nom"'), '');
+  const passes = [...SABOTS.map(([n, h]) => [n, h, temoin.d]), ...SABOTS_CLASSIQUE.map(([n, h]) => [n, h, temoin.d])]
+    .filter(([, h, d]) => nombresDuDroit(h, d, avances).fautes.length === 0).map(([n]) => n);
+  verifier(`C.10 contre-épreuve : les ${SABOTS.length + SABOTS_CLASSIQUE.length} façons de casser un nombre du droit ou le détail, glissées `
+    + `dans « ${temoin.nom} » (et sa page Classique), sont TOUTES vues`,
     passes.length === 0 && introuvables.length === 0,
     [...passes, ...introuvables.map((a) => `motif introuvable dans la page témoin : « ${a} »`)].join(' | '));
   /* La table des `display` par défaut couvre EXACTEMENT les balises que C.3
@@ -4489,6 +4710,87 @@ await sousGarde('C.10', async () => {
   verifier(`C.10 la table des display par défaut couvre exactement les ${permises.length} balises que C.3 permet`,
     egal(permises, connues), `permises sans display : ${permises.filter((b) => !connues.includes(b)).join(', ') || '—'} ; `
       + `display sans balise permise : ${connues.filter((b) => !permises.includes(b)).join(', ') || '—'}`);
+});
+
+/* ================================================================== */
+/*  C.5 bis CE QUI NE SE COUPE PAS, PAR LA CASCADE (M1, cahier §7.4)    */
+/* ================================================================== */
+
+/* C.5 lit le HTML ; ceci lit la FEUILLE de chaque page, par la cascade de
+   C.10. POURQUOI : une présentation qui retirerait le `break-inside: avoid`
+   d'une ligne — ou le remettrait à `auto` par une règle plus tardive —
+   laisserait WebKit couper une ligne entre deux pages, et le HTML n'en
+   dirait rien. Une ligne, une réserve, un ensemble gardé ne se coupent pas ;
+   un titre de zone ou de pièce, et les titres des colonnes de « Classique »,
+   ne restent jamais seuls en bas d'une page. Chaque élément de ces classes,
+   dans chaque page des trois présentations : la valeur DÉCLARÉE qui
+   l'emporte (ces propriétés ne s'héritent pas), et son jumeau
+   `page-break-*`, que WebKit lit encore. */
+const COUPURES_ATTENDUES = Object.freeze([
+  ['ligne', 'inside'], ['reserve', 'inside'], ['garde-ensemble', 'inside'],
+  ['titre-zone', 'after'], ['titre-piece', 'after'], ['colonnes-entete', 'after'],
+]);
+function coupuresDeLaPage(html) {
+  const fautes = [];
+  const { racine } = lireHtml(html);
+  const feuilles = [];
+  parcourir(racine, (n) => { if (n.nom === 'style') feuilles.push(n); });
+  if (feuilles.length !== 1) return { fautes: [`${feuilles.length} <style> dans la page`], vus: {} };
+  const c = cascadeDe(feuilles[0].css);
+  fautes.push(...c.fautes);
+  const style = stylesDe(c.regles, fautes);
+  const vus = Object.fromEntries(COUPURES_ATTENDUES.map(([k]) => [k, 0]));
+  parcourir(racine, (n) => {
+    for (const [classe, ou] of COUPURES_ATTENDUES) {
+      if (!aLaClasse(n, classe)) continue;
+      vus[classe] += 1;
+      const d = style(n).declare;
+      if (d[`break-${ou}`] !== 'avoid' || d[`page-break-${ou}`] !== 'avoid') {
+        fautes.push(`.${classe} : break-${ou} « ${d[`break-${ou}`] ?? '—'} », page-break-${ou} « ${d[`page-break-${ou}`] ?? '—'} » `
+          + '(avoid attendu pour les deux)');
+      }
+    }
+  });
+  return { fautes, vus };
+}
+section('C.5 bis Ce qui ne se coupe pas (lignes, réserves, ensembles gardés) et ce qui ne reste pas seul en bas d’une page (titres, '
+  + 'titres des colonnes) — par la cascade, dans les trois présentations');
+await sousGarde('C.5 bis', async () => {
+  const fautes = [];
+  const jugees = PAGES.filter((x) => x.html);
+  const parPresentation = Object.fromEntries(PRESENTATIONS_DU_CONTROLE.map((p) => [p, Object.fromEntries(COUPURES_ATTENDUES.map(([k]) => [k, 0]))]));
+  for (const x of jugees) {
+    const r = coupuresDeLaPage(x.html);
+    r.fautes.forEach((f) => fautes.push(`${x.nom} : ${f}`));
+    for (const [k, v] of Object.entries(r.vus)) parPresentation[x.presentation][k] += v;
+  }
+  const vus = (p) => COUPURES_ATTENDUES.map(([k]) => `${k} ${parPresentation[p][k]}`).join(', ');
+  const chacune = PRESENTATIONS_DU_CONTROLE.every((p) => parPresentation[p].ligne > 0 && parPresentation[p].reserve > 0
+    && parPresentation[p]['garde-ensemble'] > 0 && parPresentation[p]['titre-zone'] > 0 && parPresentation[p]['titre-piece'] > 0);
+  verifier(`C.5 bis chaque ligne, réserve, ensemble gardé : break-inside et page-break-inside « avoid » ; chaque titre de zone, de `
+    + `pièce, chaque rangée de titres des colonnes : break-after et page-break-after « avoid » — ${compteDesPages(jugees)} `
+    + `(${PRESENTATIONS_DU_CONTROLE.map((p) => `${p} : ${vus(p)}`).join(' ; ')}) ; des titres des colonnes dans Classique, AUCUN ailleurs`,
+  fautes.length === 0 && TROIS_FOIS(jugees) && chacune && parPresentation.classique['colonnes-entete'] > 0
+    && parPresentation.epure['colonnes-entete'] === 0 && parPresentation.compact['colonnes-entete'] === 0, fautes.slice(0, 5).join(' | '));
+  /* LA CONTRE-ÉPREUVE : pour chaque classe, dans une page de chaque
+     présentation qui la porte, une règle glissée EN FIN de feuille (elle
+     l'emporte) remet la coupure à « auto » — une fois sur la propriété
+     moderne, une fois sur son jumeau — et doit être VUE. */
+  const passes = [];
+  let posees = 0;
+  for (const [classe, ou] of COUPURES_ATTENDUES) {
+    for (const p of PRESENTATIONS_DU_CONTROLE) {
+      const page = jugees.find((x) => x.presentation === p && x.html.includes(`class="${classe}"`));
+      if (!page) continue;
+      for (const prop of [`break-${ou}`, `page-break-${ou}`]) {
+        posees += 1;
+        const html = page.html.replace('</style>', `\n.${classe} { ${prop}: auto; }</style>`);
+        if (coupuresDeLaPage(html).fautes.length === 0) passes.push(`.${classe} { ${prop}: auto } dans ${page.nom}`);
+      }
+    }
+  }
+  verifier(`C.5 bis contre-épreuve : ${posees} coupures remises à « auto » en fin de feuille (chaque classe, chaque présentation qui la `
+    + 'porte, la propriété et son jumeau) sont TOUTES vues', passes.length === 0 && posees >= 2 * (5 * 3 + 1), passes.join(' | '));
 });
 
 /* ================================================================== */
@@ -4676,6 +4978,609 @@ await sousGarde('C.11 a', async () => {
   const nouveaux = [...documents.keys()].filter((n) => !(n in cas));
   console.log(`  … ${documents.size} cas composés par B.15 (et ${refus} refus, sans page) ; ${nouveaux.length} absent(s) de la référence`
     + `${nouveaux.length ? ` (des cas nouveaux : ${nouveaux.slice(0, 5).join(' ; ')}${nouveaux.length > 5 ? ' ; …' : ''})` : ''}.`);
+});
+
+/* ================================================================== */
+/*  C.11 CE QU'UNE PRÉSENTATION A LE DROIT D'ÉCRIRE (M1, cahier §3.4, §7.6) */
+/* ================================================================== */
+
+/* LA CARTE FERMÉE, écrite ICI SEULEMENT (elle n'a rien à faire dans le
+   paquet de l'application, cahier I1). Pour « Classique » et « Compact » :
+   les sélecteurs dont une règle d'Épuré peut être REMPLACÉE, ceux qui
+   peuvent être AJOUTÉS, et, pour chacun, les propriétés qui peuvent changer
+   ou s'ajouter, avec leurs valeurs permises — une liste de valeurs exactes,
+   ou un genre jugé par sa fonction (`retraits` : 1 à 4 longueurs ≥ 0 en pt
+   ou en mm ; `marges` : 1 à 4 longueurs ≥ 0 en mm ; `taille` : en pt, au
+   moins 8,5). POURQUOI une carte et pas « tout sauf… » : une présentation ne
+   peut toucher qu'au DÉTAIL des travaux ; le droit, l'en-tête, les totaux,
+   les marqueurs et ce qui ne se coupe pas restent ceux d'Épuré, au
+   caractère près. Ce qui n'est pas dans la carte est refusé ; l'élargir est
+   une décision écrite dans ce fichier.
+   Les traits, en toutes lettres : le filet (#CFC9BB) à gauche d'une
+   colonne, l'encre (#1A1B19) sous les titres des colonnes. */
+const TRAIT_DE_COLONNE = '0.5pt solid #CFC9BB';
+const TRAIT_SOUS_LES_TITRES = '0.75pt solid #1A1B19';
+const CARTE_DES_PRESENTATIONS = Object.freeze({
+  classique: Object.freeze({
+    remplacees: Object.freeze({
+      '.titre-nom': { 'text-align': ['center'] },
+      '.ligne-texte': { padding: 'retraits' },
+      '.ligne-montant': { width: ['33mm'], padding: 'retraits', 'font-size': ['8.5pt'], 'border-left': [TRAIT_DE_COLONNE] },
+    }),
+    ajoutees: Object.freeze({
+      '.col-quantite': { display: ['table-cell'], 'vertical-align': ['top'], 'text-align': ['right'], width: ['26mm'], padding: 'retraits',
+        'font-size': ['8.5pt'], 'font-variant-numeric': ['tabular-nums'], 'border-left': [TRAIT_DE_COLONNE] },
+      '.col-prix': { display: ['table-cell'], 'vertical-align': ['top'], 'text-align': ['right'], width: ['33mm'], padding: 'retraits',
+        'font-size': ['8.5pt'], 'font-variant-numeric': ['tabular-nums'], 'border-left': [TRAIT_DE_COLONNE] },
+      '.col-tva': { display: ['table-cell'], 'vertical-align': ['top'], 'text-align': ['right'], width: ['14mm'], padding: 'retraits',
+        'font-size': ['8.5pt'], 'font-variant-numeric': ['tabular-nums'], 'border-left': [TRAIT_DE_COLONNE] },
+      '.colonnes-entete': { display: ['table'], width: ['100%'], 'table-layout': ['fixed'], margin: 'marges',
+        'border-bottom': [TRAIT_SOUS_LES_TITRES], 'font-size': ['8.5pt'], 'font-weight': ['700'], 'break-after': ['avoid'],
+        'page-break-after': ['avoid'] },
+      /* La désignation n'a pas de largeur à elle (elle prend le reste) : ni
+         `width`, ni `text-align`, ni trait — son retrait droit est jugé en
+         C.11.6, égal à celui de `.ligne-texte`. */
+      '.entete-designation': { display: ['table-cell'], 'vertical-align': ['bottom'], padding: 'retraits' },
+      '.entete-quantite': { display: ['table-cell'], 'vertical-align': ['bottom'], 'text-align': ['right'], width: ['26mm'],
+        padding: 'retraits', 'border-left': [TRAIT_DE_COLONNE] },
+      '.entete-prix': { display: ['table-cell'], 'vertical-align': ['bottom'], 'text-align': ['right'], width: ['33mm'],
+        padding: 'retraits', 'border-left': [TRAIT_DE_COLONNE] },
+      '.entete-tva': { display: ['table-cell'], 'vertical-align': ['bottom'], 'text-align': ['right'], width: ['14mm'],
+        padding: 'retraits', 'border-left': [TRAIT_DE_COLONNE] },
+      '.entete-montant': { display: ['table-cell'], 'vertical-align': ['bottom'], 'text-align': ['right'], width: ['33mm'],
+        padding: 'retraits', 'border-left': [TRAIT_DE_COLONNE] },
+    }),
+  }),
+  compact: Object.freeze({
+    remplacees: Object.freeze({
+      '.titre-zone': { margin: 'marges', 'font-size': 'taille' },
+      '.titre-piece': { margin: 'marges', 'font-size': 'taille' },
+      '.titre-nom': { padding: 'retraits' },
+      '.titre-somme': { padding: 'retraits' },
+      '.ligne-texte': { padding: 'retraits' },
+      '.ligne-montant': { padding: 'retraits' },
+      '.reserve': { padding: 'retraits' },
+      '.detail': { display: ['inline'], padding: 'retraits' },
+    }),
+    ajoutees: Object.freeze({
+      '.designation': { display: ['inline'] },
+    }),
+  }),
+});
+/* LA LISTE INTERDITE, en toutes lettres (C.11.4) : les classes qu'aucune
+   présentation ne touche — le droit, l'en-tête, les totaux, les marqueurs,
+   ce qui ne se coupe pas. Aucune n'est dans la carte ; et toute classe de la
+   feuille d'Épuré qui n'est pas dans la carte doit y être (une classe
+   nouvelle d'Épuré se DÉCIDE ici : touchable ou non). */
+const CLASSES_INTERDITES = Object.freeze([
+  'bande', 'entete', 'emetteur', 'devis', 'nom', 'mention', 'titre-devis', 'numero', 'rang', 'gabarit', 'points', 'marques',
+  'titre-section', 'chantier', 'client', 'ligne', 'marqueur', 'a-venir-decompte', 'garde-ensemble', 'totaux', 'tva',
+  'rangee-libelle', 'rangee-montant', 'fort', 'note', 'bloc', 'source', 'droit', 'intertitre', 'case', 'pointilles', 'zone-bloc',
+  'zone', 'zone-signature', 'signatures', 'signatures-colonnes', 'signature-colonne', 'signature-titre', 'signatures-pied',
+  'page-a-part',
+]);
+const PROPRIETES_INTERDITES = /^(color|line-height|letter-spacing|white-space|position|visibility|box-sizing|background(-.*)?)$/;
+const GENRES_DE_VALEUR = Object.freeze({
+  retraits: (v) => { const x = v.split(/\s+/); return x.length >= 1 && x.length <= 4 && x.every((t) => /^(0|\d+(\.\d+)?(pt|mm))$/.test(t)); },
+  marges: (v) => { const x = v.split(/\s+/); return x.length >= 1 && x.length <= 4 && x.every((t) => /^(0|\d+(\.\d+)?mm)$/.test(t)); },
+  taille: (v) => { const m = /^(\d+(\.\d+)?)pt$/.exec(v); return !!m && Number(m[1]) >= 8.5; },
+});
+const valeurPermise = (permis, v) => (Array.isArray(permis) ? permis.includes(v) : GENRES_DE_VALEUR[permis](v));
+
+/* UNE FEUILLE, LUE PAR ACCOLADES (C.11.1, cahier m3) : les `@font-face` de
+   tête sautés (et comptés : un `@font-face` après la première règle est une
+   faute) ; chaque règle → son sélecteur, son texte, ses déclarations (une
+   propriété écrite deux fois dans une règle est une faute : on ne
+   comparerait plus que la dernière). */
+function reglesParAccolades(css) {
+  const regles = [];
+  const fautes = [];
+  let faces = 0;
+  let tete = true;
+  let i = 0;
+  while (i < css.length) {
+    const o = css.indexOf('{', i);
+    if (o < 0) { if (css.slice(i).trim()) fautes.push(`du texte hors d’une règle (« ${css.slice(i).trim().slice(0, 30)} »)`); break; }
+    const f = css.indexOf('}', o);
+    const o2 = css.indexOf('{', o + 1);
+    if (f < 0 || (o2 >= 0 && o2 < f)) { fautes.push('une accolade imbriquée ou jamais fermée'); break; }
+    const selecteur = css.slice(i, o).trim();
+    const corps = css.slice(o + 1, f);
+    i = f + 1;
+    if (selecteur === '@font-face') {
+      if (!tete) fautes.push('un @font-face après la première règle');
+      faces += 1;
+      continue;
+    }
+    tete = false;
+    const declarations = [];
+    for (const morceau of corps.split(';').map((x) => x.trim()).filter(Boolean)) {
+      const k = morceau.indexOf(':');
+      if (k < 0) { fautes.push(`${selecteur} : une déclaration illisible (« ${morceau.slice(0, 30)} »)`); continue; }
+      declarations.push([morceau.slice(0, k).trim().toLowerCase(), morceau.slice(k + 1).trim()]);
+    }
+    const proprietes = declarations.map(([p]) => p);
+    if (new Set(proprietes).size !== proprietes.length) fautes.push(`${selecteur} : une propriété écrite deux fois`);
+    regles.push({ selecteur, texte: `${selecteur} {${corps}}`, declarations: Object.fromEntries(declarations) });
+  }
+  return { regles, fautes, faces };
+}
+/* LA FEUILLE D'UNE PRÉSENTATION, JUGÉE CONTRE CELLE D'ÉPURÉ (C.11.2 à .5).
+   → les fautes, et ce qui a été vu (règles remplacées, ajoutées). */
+function jugerLaFeuille(cssEpure, cssAutre, presentation) {
+  const carte = CARTE_DES_PRESENTATIONS[presentation];
+  const e = reglesParAccolades(cssEpure);
+  const a = reglesParAccolades(cssAutre);
+  const fautes = [...e.fautes.map((f) => `Épuré : ${f}`), ...a.fautes];
+  const vus = { remplacees: [], ajoutees: [], faces: a.faces };
+  if (!carte) return { fautes: [...fautes, `aucune carte pour « ${presentation} »`], vus };
+  if (a.faces !== e.faces || a.faces !== 3) fautes.push(`${a.faces} @font-face (Épuré : ${e.faces}, trois attendus)`);
+  if (a.regles.length < e.regles.length) {
+    fautes.push(`${a.regles.length} règles, moins qu’Épuré (${e.regles.length})`);
+    return { fautes, vus };
+  }
+  /* Une déclaration NOUVELLE ou CHANGÉE (par rapport à Épuré) : les gardes
+     générales du §3.4, en plus de la carte — une carte trop large par
+     erreur ne laisserait pas passer une couleur, une taille en `em`, un
+     `display: none`, une valeur négative. */
+  const gardes = (selecteur, prop, v) => {
+    if (PROPRIETES_INTERDITES.test(prop)) fautes.push(`${selecteur} : « ${prop} » est interdite à une présentation`);
+    if (prop === 'font-size' && !GENRES_DE_VALEUR.taille(v)) fautes.push(`${selecteur} : font-size « ${v} » (en pt, au moins 8,5)`);
+    if (prop === 'display' && v === 'none') fautes.push(`${selecteur} : display: none`);
+    if (/(^|[\s(])-\d|(^|[\s(])-\./.test(v)) fautes.push(`${selecteur} : une valeur négative (« ${prop}: ${v} »)`);
+  };
+  for (let k = 0; k < e.regles.length; k += 1) {
+    const re = e.regles[k];
+    const ra = a.regles[k];
+    if (ra.selecteur !== re.selecteur) { fautes.push(`règle ${k + 1} : « ${ra.selecteur} » à la place de « ${re.selecteur} »`); continue; }
+    const permises = carte.remplacees[re.selecteur];
+    if (!permises) {
+      if (ra.texte !== re.texte) fautes.push(`${re.selecteur} : hors de la carte, la règle doit être celle d’Épuré au caractère près`);
+      continue;
+    }
+    if (ra.texte !== re.texte) vus.remplacees.push(re.selecteur);
+    /* Ce qui n'est pas dans la carte : GARDÉ, à la valeur d'Épuré. Ce qui
+       est dans la carte : à une valeur permise, MÊME quand c'est celle
+       d'Épuré (le total de « Classique » à 40 mm, la largeur d'Épuré, est
+       hors de la carte : sa colonne fait 33 mm). */
+    for (const [prop, v] of Object.entries(re.declarations)) {
+      if (prop in permises) continue;
+      if (ra.declarations[prop] !== v) fautes.push(`${re.selecteur} : « ${prop}: ${v} » d’Épuré, perdue ou changée (« ${ra.declarations[prop] ?? '—'} »)`);
+    }
+    for (const [prop, v] of Object.entries(ra.declarations)) {
+      if (re.declarations[prop] !== v) gardes(re.selecteur, prop, v);
+      if (prop in permises) {
+        if (!valeurPermise(permises[prop], v)) fautes.push(`${re.selecteur} : « ${prop}: ${v} » hors des valeurs permises`);
+      } else if (re.declarations[prop] !== v) fautes.push(`${re.selecteur} : « ${prop} » ne peut ni changer ni s’ajouter`);
+    }
+  }
+  const ajoutes = new Set();
+  for (const ra of a.regles.slice(e.regles.length)) {
+    const s = ra.selecteur;
+    if (!/^\.[a-z][a-z0-9-]*$/.test(s)) { fautes.push(`un ajout au sélecteur composé ou hors des classes (« ${s} »)`); continue; }
+    if (CLASSES_INTERDITES.includes(s.slice(1))) fautes.push(`${s} : une classe de la liste interdite`);
+    if (ajoutes.has(s)) fautes.push(`${s} : ajouté deux fois`);
+    ajoutes.add(s);
+    const permises = carte.ajoutees[s];
+    if (!permises) { fautes.push(`${s} : un ajout hors de la carte`); continue; }
+    vus.ajoutees.push(s);
+    for (const [prop, v] of Object.entries(ra.declarations)) {
+      gardes(s, prop, v);
+      if (!(prop in permises)) fautes.push(`${s} : « ${prop} » hors de la carte`);
+      else if (!valeurPermise(permises[prop], v)) fautes.push(`${s} : « ${prop}: ${v} » hors des valeurs permises`);
+    }
+  }
+  return { fautes, vus };
+}
+/* LES LARGEURS HORIZONTALES (C.11.6, cahier P1, N13) : sur une page
+   Classique, chaque titre de colonne a EXACTEMENT la largeur horizontale de
+   sa case dans la ligne qui le suit (largeur + retraits + traits), au
+   millième de mm, par la cascade de C.10 — sinon les traits de la rangée de
+   titres ne prolongent pas ceux des lignes. Et `.entete-designation` a le
+   retrait DROIT de `.ligne-texte`. */
+const COLONNES_EN_FACE = Object.freeze([['entete-quantite', 'col-quantite'], ['entete-prix', 'col-prix'], ['entete-tva', 'col-tva'],
+  ['entete-montant', 'ligne-montant']]);
+function largeursDesColonnes(html) {
+  const fautes = [];
+  const { racine } = lireHtml(html);
+  const feuilles = [];
+  parcourir(racine, (n) => { if (n.nom === 'style') feuilles.push(n); });
+  const c = cascadeDe(feuilles[0].css);
+  const style = stylesDe(c.regles, fautes);
+  let paires = 0;
+  const enfantDe = (el, classe) => (el.enfants || []).find((x) => aLaClasse(x, classe));
+  parcourir(racine, (rangee) => {
+    if (!aLaClasse(rangee, 'colonnes-entete')) return;
+    const freres = (rangee.parent.enfants || []).filter((x) => x.nom);
+    const suivante = freres[freres.indexOf(rangee) + 1];
+    if (!suivante || !aLaClasse(suivante, 'ligne')) { fautes.push('une rangée de titres qui n’est pas suivie d’une ligne'); return; }
+    for (const [titre, colonne] of COLONNES_EN_FACE) {
+      const t = enfantDe(rangee, titre);
+      const k = enfantDe(suivante, colonne);
+      if (!t && !k) continue;
+      if (!t || !k) { fautes.push(`.${titre} sans .${colonne} en face (ou l’inverse)`); continue; }
+      const a = style(t).horizontalMm;
+      const b = style(k).horizontalMm;
+      paires += 1;
+      if (a == null || b == null || Math.abs(a - b) > 0.0005) fautes.push(`.${titre} ${a == null ? '—' : a.toFixed(3)} mm, .${colonne} ${b == null ? '—' : b.toFixed(3)} mm`);
+    }
+    const td = enfantDe(rangee, 'entete-designation');
+    const lt = enfantDe(suivante, 'ligne-texte');
+    if (!td || !lt) fautes.push('.entete-designation ou .ligne-texte manque');
+    else {
+      paires += 1;
+      const a = style(td).paddingMm.droite;
+      const b = style(lt).paddingMm.droite;
+      if (Math.abs(a - b) > 0.0005) fautes.push(`retrait droit : .entete-designation ${a.toFixed(3)} mm, .ligne-texte ${b.toFixed(3)} mm`);
+    }
+  });
+  return { fautes, paires };
+}
+
+section('C.11 Ce qu’une présentation a le droit d’écrire (M1) : la carte fermée, la liste interdite, les largeurs des colonnes');
+await sousGarde('C.11', async () => {
+  /* .7 Les présentations, leur ordre, la présentation par défaut ; la
+     feuille d'Épuré EST celle d'avant M1 ; une présentation inconnue lève. */
+  verifier('C.11.7 PRESENTATIONS = epure, classique, compact (dans cet ordre) ; PRESENTATION_PAR_DEFAUT = « epure » ; '
+    + 'feuilleDe(« epure ») = REGLES_EPURE.join(« \\n »)',
+  egal([...PRESENTATIONS], ['epure', 'classique', 'compact']) && egal([...PRESENTATIONS], [...PRESENTATIONS_DU_CONTROLE])
+    && PRESENTATION_PAR_DEFAUT === 'epure' && feuilleDe('epure') === REGLES_EPURE.join('\n'),
+  `${PRESENTATIONS.join(', ')} | ${PRESENTATION_PAR_DEFAUT}`);
+  const leve = (f) => { try { f(); return false; } catch { return true; } };
+  const unDocument = DOCUMENTS_DES_PAGES[0].d;
+  const refus = composerLApercu({}, MAINTENANT, POLICES_ESSAI, { presentation: 'inconnue' });
+  verifier('C.11.7 une présentation inconnue : feuilleDe et devisHtml LÈVENT ; composerLApercu rend « presentation_inconnue » sans composer',
+    leve(() => feuilleDe('inconnue')) && leve(() => devisHtml(unDocument, POLICES_ESSAI, 'inconnue'))
+    && leve(() => devisHtml(unDocument, POLICES_ESSAI, null)) && !leve(() => devisHtml(unDocument, POLICES_ESSAI))
+    && refus && refus.ok === false && refus.raison === 'presentation_inconnue', JSON.stringify(refus));
+
+  /* .4 La liste interdite et la carte : disjointes ; et chaque classe de la
+     feuille d'Épuré est soit dans la carte, soit dans la liste interdite. */
+  const dansLaCarte = new Set(Object.values(CARTE_DES_PRESENTATIONS)
+    .flatMap((c) => [...Object.keys(c.remplacees), ...Object.keys(c.ajoutees)]).map((s) => s.slice(1)));
+  const communes = CLASSES_INTERDITES.filter((k) => dansLaCarte.has(k));
+  const classesDEpure = [...new Set(REGLES_EPURE.flatMap((r) => [...r.slice(0, r.indexOf('{')).matchAll(/\.([a-z][a-z0-9-]*)/g)]
+    .map((m) => m[1])))];
+  const nonDecidees = classesDEpure.filter((k) => !dansLaCarte.has(k) && !CLASSES_INTERDITES.includes(k));
+  verifier(`C.11.4 la liste interdite (${CLASSES_INTERDITES.length} classes, en toutes lettres) n’a aucune classe de la carte ; chacune des `
+    + `${classesDEpure.length} classes de la feuille d’Épuré est soit dans la carte, soit interdite`,
+  communes.length === 0 && nonDecidees.length === 0 && classesDEpure.length > 30,
+  `dans les deux : ${communes.join(', ') || '—'} | ni l’un ni l’autre : ${nonDecidees.join(', ') || '—'}`);
+
+  /* .1 à .5 Chaque page Classique et Compact, contre la page Épuré DU MÊME
+     document (la feuille lue dans la page, pas dans le module). */
+  const fautes = [];
+  const vus = { classique: new Set(), compact: new Set() };
+  let jugees = 0;
+  const feuilleDeLaPage = (html) => {
+    const { racine } = lireHtml(html);
+    const f = [];
+    parcourir(racine, (n) => { if (n.nom === 'style') f.push(n); });
+    return f.length === 1 ? f[0].css : null;
+  };
+  for (const x of DOCUMENTS_DES_PAGES) {
+    const pages = Object.fromEntries(PAGES.filter((y) => y.d === x.d && y.html).map((y) => [y.presentation, y.html]));
+    if (!pages.epure) continue;
+    const cssEpure = feuilleDeLaPage(pages.epure);
+    for (const p of ['classique', 'compact']) {
+      if (!pages[p]) { fautes.push(`${x.nom} [${p}] : aucune page`); continue; }
+      jugees += 1;
+      const css = feuilleDeLaPage(pages[p]);
+      if (css == null || cssEpure == null) { fautes.push(`${x.nom} [${p}] : pas exactement une <style>`); continue; }
+      const r = jugerLaFeuille(cssEpure, css, p);
+      r.fautes.forEach((f) => fautes.push(`${x.nom} [${p}] : ${f}`));
+      [...r.vus.remplacees, ...r.vus.ajoutees].forEach((s) => vus[p].add(s));
+    }
+  }
+  const attendusVus = (p) => [...Object.keys(CARTE_DES_PRESENTATIONS[p].remplacees), ...Object.keys(CARTE_DES_PRESENTATIONS[p].ajoutees)];
+  const absents = ['classique', 'compact'].flatMap((p) => attendusVus(p).filter((s) => !vus[p].has(s)).map((s) => `${p} ${s}`));
+  verifier(`C.11.1 à .5 sur ${jugees} feuilles (Classique et Compact, chacune contre la page Épuré du même document — `
+    + `${DOCUMENTS_DES_PAGES.length} documents) : trois @font-face en tête ; avant les ajouts, les règles d’Épuré dans leur ordre, `
+    + 'au caractère près hors de la carte ; une règle remplacée garde son sélecteur et chaque déclaration d’Épuré hors de la carte ; '
+    + 'ce qui change ou s’ajoute est dans la carte, à une valeur permise ; aucune couleur, aucune taille hors pt ou sous 8,5, aucun '
+    + 'display: none, aucune propriété interdite, aucune valeur négative ; chaque sélecteur de la carte est effectivement employé',
+  fautes.length === 0 && jugees === 2 * DOCUMENTS_DES_PAGES.length && absents.length === 0,
+  [...fautes.slice(0, 5), ...absents.map((s) => `jamais employé : ${s}`)].join(' | '));
+
+  /* .6 Les largeurs des colonnes, sur chaque page Classique. */
+  const fautesL = [];
+  let paires = 0;
+  let pagesL = 0;
+  for (const x of PAGES.filter((y) => y.presentation === 'classique' && y.html)) {
+    pagesL += 1;
+    const r = largeursDesColonnes(x.html);
+    paires += r.paires;
+    r.fautes.forEach((f) => fautesL.push(`${x.nom} : ${f}`));
+  }
+  verifier(`C.11.6 sur ${pagesL} pages Classique : ${paires} titres de colonnes ont la largeur horizontale de leur case (largeur, `
+    + 'retraits, traits — au millième de mm, par la cascade), et la désignation le retrait droit de la ligne',
+  fautesL.length === 0 && pagesL === DOCUMENTS_DES_PAGES.length && paires > 100, fautesL.slice(0, 5).join(' | '));
+
+  /* LA CONTRE-ÉPREUVE : chaque façon de sortir de la carte, glissée dans la
+     feuille d'une page (remplacer une règle à sa place, ou ajouter en fin),
+     doit être VUE. */
+  const temoin = DOCUMENTS_DES_PAGES.find((x) => {
+    const c = PAGES.find((y) => y.d === x.d && y.presentation === 'classique');
+    return c && c.html && c.html.includes('class="col-tva"');
+  });
+  const pageDe = (p) => PAGES.find((y) => y.d === temoin.d && y.presentation === p).html;
+  const cssE = feuilleDeLaPage(pageDe('epure'));
+  const remplacerRegle = (css, ancienne, nouvelle) => (css.includes(ancienne) ? css.replace(ancienne, nouvelle) : null);
+  const ajouter = (css, regle) => `${css}\n${regle}`;
+  const regleDe = (css, selecteur) => reglesParAccolades(css).regles.find((r) => r.selecteur === selecteur).texte;
+  const SABOTS = [];
+  for (const p of ['classique', 'compact']) {
+    const css = feuilleDeLaPage(pageDe(p));
+    const ligne = regleDe(css, '.ligne');
+    const montant = regleDe(css, '.ligne-montant');
+    const detail = regleDe(css, '.detail');
+    const bloc = regleDe(css, '.bloc');
+    SABOTS.push(
+      [p, 'une règle hors de la carte changée (.bloc à 7 pt)', remplacerRegle(css, bloc, bloc.replace('font-size: 8.5pt', 'font-size: 7pt'))],
+      [p, 'une ligne qui se coupe (.ligne, break-inside retiré)', remplacerRegle(css, ligne, ligne.replace('break-inside: avoid; ', ''))],
+      [p, 'une couleur changée dans une règle remplaçable (.detail)', remplacerRegle(css, detail, detail.replace(/color: #[0-9A-F]+/, 'color: #000000'))],
+      [p, 'une couleur ajoutée (.ligne-montant)', remplacerRegle(css, montant, montant.replace(' }', ' color: #B14212; }'))],
+      [p, 'une taille en em (.ligne-montant)', remplacerRegle(css, montant, montant.replace(' }', ' font-size: 0.8em; }'))],
+      [p, 'un retrait négatif (.ligne-montant)', remplacerRegle(css, montant, montant.replace(/padding: [^;]+;/, 'padding: 0 0 0 -1mm;'))],
+      [p, 'une propriété interdite (.ligne-montant, line-height)', remplacerRegle(css, montant, montant.replace(' }', ' line-height: 1; }'))],
+      [p, 'un ajout hors de la carte (.mention)', ajouter(css, '.mention { font-size: 9pt; }')],
+      [p, 'un ajout au sélecteur composé (.bloc p)', ajouter(css, '.bloc p { margin: 0; }')],
+      [p, 'un ajout qui cache (.detail, display: none)', ajouter(css, '.detail { display: none; }')],
+      [p, 'deux règles d’Épuré inversées', (() => { const a = regleDe(css, '.nom'); const b = regleDe(css, '.mention');
+        return css.replace(a, '§A§').replace(b, a).replace('§A§', b); })()],
+    );
+  }
+  const cssC = feuilleDeLaPage(pageDe('classique'));
+  const cssK = feuilleDeLaPage(pageDe('compact'));
+  SABOTS.push(
+    ['classique', 'la colonne de prix à 32 mm', remplacerRegle(cssC, regleDe(cssC, '.col-prix'), regleDe(cssC, '.col-prix').replace('33mm', '32mm'))],
+    ['classique', 'le total à 40 mm (la largeur d’Épuré, plus celle de la carte)',
+      remplacerRegle(cssC, regleDe(cssC, '.ligne-montant'), regleDe(cssC, '.ligne-montant').replace('33mm', '40mm'))],
+    ['classique', 'le titre de zone aligné à droite', remplacerRegle(cssC, regleDe(cssC, '.titre-nom'), regleDe(cssC, '.titre-nom').replace('center', 'right'))],
+    ['compact', 'le titre de zone à 8 pt', remplacerRegle(cssK, regleDe(cssK, '.titre-zone'), regleDe(cssK, '.titre-zone').replace('9pt', '8pt'))],
+    ['compact', 'une marge en pt (.titre-piece)', remplacerRegle(cssK, regleDe(cssK, '.titre-piece'), regleDe(cssK, '.titre-piece').replace('1mm 0 0 0', '3pt 0 0 0'))],
+    ['compact', 'la désignation en bloc flottant (.designation, float)', ajouter(cssK, '.designation { float: left; }')],
+  );
+  const passes = SABOTS.filter(([p, , css]) => css == null || jugerLaFeuille(cssE, css, p).fautes.length === 0).map(([p, n, css]) => `${p} : ${n}${css == null ? ' (motif introuvable)' : ''}`);
+  /* Et les largeurs : un titre de colonne d'un millimètre de trop, glissé
+     dans la page Classique, est vu par C.11.6. */
+  const pageC = pageDe('classique');
+  const largeurFausse = largeursDesColonnes(pageC.replace('</style>', '\n.entete-prix { width: 34mm; }</style>')).fautes.length > 0;
+  const retraitFaux = largeursDesColonnes(pageC.replace('</style>', '\n.entete-designation { padding: 1pt 1mm 1pt 0; }</style>')).fautes.length > 0;
+  verifier(`C.11 contre-épreuve : les ${SABOTS.length} façons de sortir de la carte (dans « ${temoin.nom} ») sont TOUTES vues ; un titre de `
+    + 'colonne d’un millimètre de trop et un retrait de la désignation faux le sont par C.11.6',
+  passes.length === 0 && largeurFausse && retraitFaux && SABOTS.length > 25, [...passes, largeurFausse ? '' : 'largeur', retraitFaux ? '' : 'retrait'].filter(Boolean).join(' | '));
+});
+
+/* ================================================================== */
+/*  C.12 LES MARQUEURS EN ORANGE : CEUX DE LA COMPOSITION, ET EUX SEULS (M1, TECH-4, cahier §5, §7.7) */
+/* ================================================================== */
+
+/* POURQUOI : jusqu'à M1, un paragraphe se lisait en orange dès que son
+   texte commençait par « [ ». Un texte TAPÉ qui commencerait par « [ » (le
+   nom d'un client, d'un sous-traitant) aurait été imprimé en orange, comme
+   un « [à compléter : …] » — on l'aurait pris pour un manque. Depuis
+   M1, seul un texte que la COMPOSITION a posé comme marqueur
+   (`marqueursDeLaPage`) se lit en orange. Ceci le tient de trois façons :
+   par le code (aucun test du premier caractère), par un oracle sur toutes
+   les pages, et par des textes tapés qui commencent par « [ ». */
+section('C.12 Les marqueurs en orange (M1, TECH-4) : ceux que la composition a posés, et eux seuls — jamais un texte tapé');
+await sousGarde('C.12', async () => {
+  /* .1 Le code, par l'arbre syntaxique de TypeScript. */
+  const fichier = 'src/lib/devis-html.js';
+  const sf = ts.createSourceFile(fichier, lire(fichier), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  const fautes1 = [];
+  const crochet = (n) => n && (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && n.text.startsWith('[');
+  const declarations = new Map();
+  const visiter = (n) => {
+    if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression)
+      && ['startsWith', 'charAt', 'indexOf', 'at', 'slice', 'substring', 'codePointAt', 'charCodeAt'].includes(n.expression.name.text)
+      && n.arguments.some(crochet)) fautes1.push(`${n.getText(sf).slice(0, 60)}`);
+    if (ts.isBinaryExpression(n) && [ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.EqualsEqualsToken,
+      ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken].includes(n.operatorToken.kind)
+      && (crochet(n.left) || crochet(n.right))) fautes1.push(`${n.getText(sf).slice(0, 60)}`);
+    if (ts.isRegularExpressionLiteral(n) && /^\/\^\\\[/.test(n.text)) fautes1.push(`une expression régulière qui teste « [ » en tête : ${n.text}`);
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer
+      && (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer))) declarations.set(n.name.text, n.initializer);
+    if (ts.isFunctionDeclaration(n) && n.name) declarations.set(n.name.text, n);
+    ts.forEachChild(n, visiter);
+  };
+  visiter(sf);
+  const fP = declarations.get('p');
+  const troisieme = fP && fP.parameters.length === 3 && ts.isIdentifier(fP.parameters[2].name) ? fP.parameters[2].name.text : null;
+  const litLeTroisieme = !!troisieme && new RegExp(`\\b${troisieme}\\.has\\(`).test(fP.body.getText(sf));
+  /* Ni `rangees`, ni `ligne`, ni `titre` (ni ce qu'elles appellent pour une
+     ligne : la case, la rangée des titres) ne reçoivent l'ensemble : leur
+     texte ne passe jamais par `p`, et une ligne ne colore rien par son
+     texte. */
+  /* L'ENSEMBLE s'appelle `marqueurs` dans ce fichier : un IDENTIFIANT de ce
+     nom (jamais la propriété `l.marqueurs`, les marqueurs d'une ligne). */
+  const nommeLEnsemble = (racineN) => {
+    let vu = false;
+    const v = (n) => {
+      if (ts.isIdentifier(n) && n.text === 'marqueurs' && !(n.parent && ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)) vu = true;
+      ts.forEachChild(n, v);
+    };
+    v(racineN);
+    return vu;
+  };
+  const sansEnsemble = ['rangees', 'ligne', 'titre', 'rangeeDesIntitules', 'caseDe'].map((nom) => {
+    const f = declarations.get(nom);
+    if (!f) return `${nom} introuvable`;
+    const params = f.parameters.map((x) => x.name.getText(sf));
+    return nommeLEnsemble(f) ? `${nom} (${params.join(', ')})` : null;
+  }).filter(Boolean);
+  const appelsAvecLEnsemble = [];
+  const visiterAppels = (n) => {
+    if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && ['rangees', 'ligne', 'titre'].includes(n.expression.text)
+      && n.arguments.some(nommeLEnsemble)) appelsAvecLEnsemble.push(n.getText(sf).slice(0, 60));
+    ts.forEachChild(n, visiterAppels);
+  };
+  visiterAppels(sf);
+  /* …ni par le `contexte` qu'on leur passe. */
+  const visiterContexte = (n) => {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'contexte' && n.initializer && nommeLEnsemble(n.initializer)) {
+      appelsAvecLEnsemble.push(`contexte = ${n.initializer.getText(sf).slice(0, 50)}`);
+    }
+    ts.forEachChild(n, visiterContexte);
+  };
+  visiterContexte(sf);
+  const letsDeModule = sf.statements.filter((s) => ts.isVariableStatement(s) && !(s.declarationList.flags & ts.NodeFlags.Const))
+    .map((s) => s.getText(sf).slice(0, 50));
+  verifier('C.12.1 devis-html.js : aucun test du premier caractère contre « [ » (startsWith, charAt, ===, expression régulière) ; `p` a '
+    + 'trois paramètres et lit le troisième (`.has(`) ; ni rangees, ni ligne, ni titre (ni la case, ni la rangée des titres) ne '
+    + 'reçoivent l’ensemble des marqueurs ; aucun let ni var au niveau du module',
+  fautes1.length === 0 && litLeTroisieme && sansEnsemble.length === 0 && appelsAvecLEnsemble.length === 0 && letsDeModule.length === 0,
+  [...fautes1, troisieme ? '' : 'p n’a pas trois paramètres', litLeTroisieme ? '' : 'p ne lit pas son troisième paramètre',
+    ...sansEnsemble, ...appelsAvecLEnsemble, ...letsDeModule].filter(Boolean).join(' | '));
+
+  /* .2 et .3 L'ORACLE, indépendant du gabarit : dans chaque page, les <p>
+     qui portent la classe `marqueur` sont EXACTEMENT les <p> dont le texte
+     commence par « [ » et qui ne sont pas une saisie (`saisiesDe`, B.14) ;
+     et chacun de ces textes est dans `marqueursDeLaPage` du document (un
+     marqueur nouveau demain ne s'échappera pas : aucun préfixe n'est listé
+     ici). Sur les pages des cas (les trois présentations) ET des cinq
+     exemples (les trois présentations). */
+  const EXC = await import(pathToFileURL(path.resolve('src/data/apercu-exemples.js')).href);
+  const exemples = [];
+  for (const nom of ['exempleUneLigne', 'exempleCinqPostes', 'exempleSoixanteLignes', 'exempleToutUrgent', 'exempleBatimentNeuf']) {
+    const lu = await EXC[nom](MAINTENANT);
+    const { motifs, ...entrees } = lu.donnees;
+    const r = instantaneDuDevis({ ...entrees, maintenant: MAINTENANT });
+    if (!r.ok) { exemples.push({ nom, refus: r.raison }); continue; }
+    const d = documentDuDevis(r.instantane);
+    for (const presentation of PRESENTATIONS_DU_CONTROLE) {
+      exemples.push({ nom: `${nom} [${presentation}]`, i: r.instantane, d, presentation, html: devisHtml(d, POLICES_ESSAI, presentation) });
+    }
+  }
+  const fautes2 = [];
+  let paragraphes = 0;
+  let orange = 0;
+  const oracle = (x, fautes) => {
+    const saisies = saisiesDe(x.i);
+    const posees = new Set(x.d.marqueursDeLaPage);
+    const { racine } = lireHtml(x.html);
+    parcourir(racine, (n) => {
+      if (n.nom !== 'p') return;
+      paragraphes += 1;
+      const t = texteDe(n);
+      const estMarqueur = t.startsWith('[') && !saisies.some((s) => t.startsWith(s));
+      const enOrange = aLaClasse(n, 'marqueur');
+      if (enOrange) orange += 1;
+      if (enOrange !== estMarqueur) fautes.push(`${x.nom} : « ${t.slice(0, 40)} » ${enOrange ? 'en orange' : 'à l’encre'}`);
+      if (estMarqueur && !posees.has(t)) fautes.push(`${x.nom} : « ${t.slice(0, 40)} » commence par « [ » sans être dans marqueursDeLaPage`);
+    });
+  };
+  const pagesOracle = [...PAGES.filter((x) => x.html), ...exemples.filter((x) => x.html)];
+  for (const x of pagesOracle) oracle(x, fautes2);
+  const refusExemples = exemples.filter((x) => x.refus).map((x) => `${x.nom} : ${x.refus}`);
+  verifier(`C.12.2 et .3 sur ${pagesOracle.length} pages (les ${DOCUMENTS_DES_PAGES.length} documents et les cinq exemples, dans les trois `
+    + `présentations) : ${paragraphes} paragraphes, dont ${orange} en orange — exactement ceux qui commencent par « [ » sans être une `
+    + 'saisie, et chacun est dans marqueursDeLaPage',
+  fautes2.length === 0 && refusExemples.length === 0 && pagesOracle.length === 3 * (DOCUMENTS_DES_PAGES.length + 5) && orange > 100,
+  [...refusExemples, ...fautes2.slice(0, 5)].join(' | '));
+
+  /* .4 DES TEXTES TAPÉS QUI COMMENCENT PAR « [ », dans des documents
+     composés POUR CET ESSAI (jamais dans la référence) : deux exemples (le
+     premier a un lieu de dépôt, le second un signe de qualité et un
+     sous-traitant), un champ à la fois. La liste est écrite en toutes
+     lettres, en deux parties, relevées par instrumentation le 01/12/2026 :
+       - ceux qu'une page imprime EN TÊTE d'un paragraphe : l'essai prouve
+         D'ABORD qu'un <p> commence par le texte injecté, dans chaque
+         présentation, puis qu'il n'est JAMAIS en orange ;
+       - ceux qui ne sont JAMAIS en tête d'un paragraphe (imprimés après un
+         libellé — « Objet : … », « Lieu d’exécution : … », « Assureur : … » —,
+         dans une phrase, ou hors d'un <p> : une désignation, un titre de
+         zone) : sortis de l'essai EN LE DISANT, et l'essai vérifie qu'ils
+         sont bien imprimés et jamais en tête — si l'un l'est demain, il doit
+         passer dans la première liste. */
+  const EN_TETE_D_UN_PARAGRAPHE = Object.freeze([
+    ['exempleCinqPostes', 'entreprise.denomination'], ['exempleCinqPostes', 'entreprise.adresse'],
+    ['exempleCinqPostes', 'lieux.0.raison_sociale'], ['exempleSoixanteLignes', 'sous_traitants.0.raison_sociale'],
+    ['exempleCinqPostes', 'client.nom'], ['exempleCinqPostes', 'client.adresse'],
+  ]);
+  const JAMAIS_EN_TETE = Object.freeze([
+    ['exempleCinqPostes', 'devis.objet'], ['exempleCinqPostes', 'devis.lieu_adresse'], ['exempleCinqPostes', 'devis.lieu_ville'],
+    ['exempleCinqPostes', 'devis.delai_execution'], ['exempleCinqPostes', 'lignes.0.designation'], ['exempleCinqPostes', 'lignes.1.designation'],
+    ['exempleCinqPostes', 'entreprise.nom_commercial'], ['exempleCinqPostes', 'entreprise.commune'], ['exempleCinqPostes', 'emetteur.greffe_ville'],
+    ['exempleCinqPostes', 'emetteur.mediateur_nom'], ['exempleCinqPostes', 'emetteur.garantie_legale_texte'],
+    ['exempleCinqPostes', 'emetteur.garantie_commerciale_texte'], ['exempleCinqPostes', 'emetteur.sav_texte'],
+    ['exempleCinqPostes', 'emetteur.modalites_paiement_texte'], ['exempleCinqPostes', 'emetteur.modalites_execution_texte'],
+    ['exempleCinqPostes', 'emetteur.reclamations_texte'], ['exempleCinqPostes', 'assurances.0.assureur_nom'],
+    ['exempleCinqPostes', 'assurances.0.assureur_coordonnees'], ['exempleCinqPostes', 'assurances.0.couverture'],
+    ['exempleCinqPostes', 'assurances.0.numero_contrat'], ['exempleCinqPostes', 'lieux.0.adresse'], ['exempleCinqPostes', 'lieux.0.ville'],
+    ['exempleSoixanteLignes', 'labels.0.organisme'], ['exempleSoixanteLignes', 'labels.0.intitule'],
+    ['exempleSoixanteLignes', 'labels.0.reference'], ['exempleCinqPostes', 'client.ville'],
+  ]);
+  const bases = {};
+  for (const nom of ['exempleCinqPostes', 'exempleSoixanteLignes']) {
+    const lu = await EXC[nom](MAINTENANT);
+    const { motifs, ...entrees } = lu.donnees;
+    bases[nom] = instantaneDuDevis({ ...entrees, maintenant: MAINTENANT }).instantane;
+  }
+  const poser = (o, chemin, v) => { const k = chemin.split('.'); let x = o; for (const c of k.slice(0, -1)) x = x[c]; x[k.at(-1)] = v; };
+  const lireChemin = (o, chemin) => chemin.split('.').reduce((x, c) => (x == null ? x : x[c]), o);
+  const fautes4 = [];
+  let essais = 0;
+  const AUJOURD_HUI = (d, presentation) => devisHtml(d, POLICES_ESSAI, presentation);
+  const essayer = (base, chemin, n, rendre = AUJOURD_HUI) => {
+    const i = structuredClone(bases[base]);
+    if (lireChemin(i, chemin.split('.').slice(0, -1).join('.')) == null) { fautes4.push(`${base} : ${chemin} — son parent manque`); return null; }
+    const avant = lireChemin(i, chemin);
+    const tape = `[tapé ${n}] ${typeof avant === 'string' && avant ? avant : 'texte d’essai'}`;
+    poser(i, chemin, tape);
+    const d = documentDuDevis(i);
+    return PRESENTATIONS_DU_CONTROLE.map((presentation) => {
+      const { racine } = lireHtml(rendre(d, presentation));
+      const enTete = [];
+      parcourir(racine, (x) => { if (x.nom === 'p' && texteDe(x).startsWith(`[tapé ${n}]`)) enTete.push(x); });
+      return { presentation, enTete, imprime: texteDe(racine).includes(`[tapé ${n}]`) };
+    });
+  };
+  EN_TETE_D_UN_PARAGRAPHE.forEach(([base, chemin], k) => {
+    const r = essayer(base, chemin, k);
+    if (!r) return;
+    for (const x of r) {
+      essais += 1;
+      if (!x.enTete.length) fautes4.push(`${chemin} [${x.presentation}] : aucun paragraphe ne commence par le texte tapé (l’essai ne prouverait rien)`);
+      x.enTete.filter((p) => aLaClasse(p, 'marqueur')).forEach(() => fautes4.push(`${chemin} [${x.presentation}] : le texte tapé est en ORANGE`));
+    }
+  });
+  JAMAIS_EN_TETE.forEach(([base, chemin], k) => {
+    const r = essayer(base, chemin, 100 + k);
+    if (!r) return;
+    for (const x of r) {
+      if (!x.imprime) fautes4.push(`${chemin} [${x.presentation}] : pas imprimé — ce champ ne prouve rien ici`);
+      if (x.enTete.length) fautes4.push(`${chemin} [${x.presentation}] : EN TÊTE d’un paragraphe — il passe dans EN_TETE_D_UN_PARAGRAPHE`);
+    }
+  });
+  verifier(`C.12.4 des textes tapés qui commencent par « [ » : ${EN_TETE_D_UN_PARAGRAPHE.length} champs imprimés en tête d’un paragraphe `
+    + `(${essais} pages, les trois présentations), JAMAIS en orange ; ${JAMAIS_EN_TETE.length} champs sortis de l’essai parce qu’ils ne `
+    + 'sont jamais en tête d’un paragraphe — et vérifiés imprimés, et jamais en tête',
+  fautes4.length === 0 && essais === 3 * EN_TETE_D_UN_PARAGRAPHE.length, fautes4.slice(0, 6).join(' | '));
+
+  /* LA CONTRE-ÉPREUVE : le gabarit d'avant M1 (un paragraphe en orange dès
+     qu'il commence par « [ »), rejoué sur ces textes tapés : .4 voit CHAQUE
+     champ en orange ; et l'oracle .2 voit une page où le nom du client,
+     tapé « [tapé 999] Martin », serait en orange. */
+  const AVANT_M1 = (d, presentation) => AUJOURD_HUI(d, presentation)
+    .replace(/<p(?: class="([^"]*)")?>\[/g, (m, c) => `<p class="${[c, 'marqueur'].filter(Boolean).join(' ')}">[`);
+  let vusEnOrange = 0;
+  EN_TETE_D_UN_PARAGRAPHE.forEach(([base, chemin], k) => {
+    const r = essayer(base, chemin, k, AVANT_M1);
+    if (r) r.forEach((x) => { if (x.enTete.some((q) => aLaClasse(q, 'marqueur'))) vusEnOrange += 1; });
+  });
+  const iC = structuredClone(bases.exempleCinqPostes);
+  poser(iC, 'client.nom', '[tapé 999] Martin');
+  const dC = documentDuDevis(iC);
+  const fautesC = [];
+  oracle({ nom: 'contre-épreuve', i: iC, d: dC, html: AVANT_M1(dC, 'classique') }, fautesC);
+  const fautesJuste = [];
+  oracle({ nom: 'témoin', i: iC, d: dC, html: AUJOURD_HUI(dC, 'classique') }, fautesJuste);
+  verifier('C.12 contre-épreuve : le gabarit d’avant M1 (orange dès « [ » en tête), rejoué sur les textes tapés, est vu par .4 pour CHAQUE '
+    + 'champ dans chaque présentation, et par l’oracle .2 sur un nom de client « [tapé 999] Martin » (que le gabarit d’aujourd’hui laisse '
+    + 'à l’encre)', vusEnOrange === 3 * EN_TETE_D_UN_PARAGRAPHE.length && fautesC.length > 0 && fautesJuste.length === 0,
+  `vus : ${vusEnOrange} | oracle : ${fautesC.length} | témoin : ${fautesJuste.join(' ; ')}`);
 });
 
 /* ================================================================== */
@@ -6182,8 +7087,15 @@ await sousGarde('H.2', async () => {
   }).map((c) => c.nom);
   verifier(`H.2 composerLApercu = la composition de H, sur les ${CAS_A.length} cas ; « motifs » ne change pas la page, il donne les places`,
     ecarts.length === 0 && CAS_A.length > 3, ecarts.join(' | '));
-  verifier('H.2 composerPourLApercu passe les VRAIES polices (`policesDuDevis()`), des deux côtés',
-    [lire('src/lib/devis-pdf.js'), lire('src/lib/devis-pdf.web.js')].every((t) => /return composerLApercu\(donnees, maintenant, policesDuDevis\(\)\);/.test(sansCommentaires(t))), '');
+  /* M1, étape 2 (cahier §6.5) : les deux enveloppes, figées ENTIÈRES — elles
+     passent les VRAIES polices, et le troisième argument que la séance leur
+     donne (la présentation), sans rien y ajouter ni en retirer. */
+  const ENVELOPPE_FIGEE = 'export function composerPourLApercu(donnees, maintenant, options) {\n'
+    + '  return composerLApercu(donnees, maintenant, policesDuDevis(), options);\n}';
+  verifier('H.2 composerPourLApercu passe les VRAIES polices (`policesDuDevis()`) et les options de la séance, des deux côtés — la '
+    + 'fonction figée ENTIÈRE (cahier M1 §6.5)',
+  [lire('src/lib/devis-pdf.js'), lire('src/lib/devis-pdf.web.js')].every((t) => sansCommentaires(t).includes(ENVELOPPE_FIGEE)
+    && (sansCommentaires(t).match(/composerLApercu\(/g) || []).length === 1), '');
   const ECRAN = ['src/components/ApercuDevis.js', 'src/components/CarteApercu.js', 'src/lib/etapes-apercu.js',
     'src/components/AfficheurPdf.js', 'src/components/AfficheurPdf.web.js'];
   const fautes = [];
@@ -6902,9 +7814,15 @@ async function empreintesActuelles() {
     const e = { donnees: sha256(canon(donnees)) };
     if (!r.ok) return { ...e, refus: sha256(canon(r)) };
     const document = documentDuDevis(r.instantane);
+    /* M1, étape 2 (cahier I4) : la page de chaque présentation. `html`
+       reste la page composée SANS nommer de présentation (« Épuré », ce que
+       l'aperçu fait par défaut) ; `htmlClassique` et `htmlCompact`
+       s'ajoutent. */
     return {
       ...e, instantane: sha256(canon(r.instantane)), document: sha256(canon(document)),
       html: sha256(devisHtml(document, P.POLICES_DEVIS)),
+      htmlClassique: sha256(devisHtml(document, P.POLICES_DEVIS, 'classique')),
+      htmlCompact: sha256(devisHtml(document, P.POLICES_DEVIS, 'compact')),
     };
   };
   const cas = {};
@@ -6957,9 +7875,19 @@ function ecartsDesEmpreintes(ancien, actuel) {
     if ((a.document !== b.document || a.refus !== b.refus) && memes('composition')) {
       interdits.push(`${nom} : le document a changé sous VERSION_COMPOSITION ${actuel.versions.composition}`);
     }
-    if (a.html !== b.html && memes('composition', 'gabarit', 'polices')) {
-      interdits.push(`${nom} : la page a changé sous VERSION_COMPOSITION ${actuel.versions.composition}, VERSION_GABARIT `
-        + `${actuel.versions.gabarit} et les mêmes polices`);
+    /* CHAQUE page, en boucle (M1, cahier I4) : toute clé qui commence par
+       `html` (`html`, `htmlClassique`, `htmlCompact`, et celles qui
+       viendront). Une page qui change exige la composition, le gabarit ou
+       les polices montés ; une page qui APPARAÎT ou DISPARAÎT (une
+       présentation de plus ou de moins), le gabarit monté. */
+    const pages = [...new Set([...Object.keys(a), ...Object.keys(b)].filter((k) => k.startsWith('html')))];
+    for (const k of pages) {
+      if (!(k in a) || !(k in b)) {
+        if (memes('gabarit')) interdits.push(`${nom} : la page « ${k} » ${k in b ? 'apparaît' : 'disparaît'} sous VERSION_GABARIT ${actuel.versions.gabarit}`);
+      } else if (a[k] !== b[k] && memes('composition', 'gabarit', 'polices')) {
+        interdits.push(`${nom} : la page « ${k} » a changé sous VERSION_COMPOSITION ${actuel.versions.composition}, VERSION_GABARIT `
+          + `${actuel.versions.gabarit} et les mêmes polices`);
+      }
     }
     if (interdits.length === avant) permis.push(`changé, sa version montée : ${nom}`);
   }
@@ -7023,10 +7951,10 @@ await sousGarde('H.6', async () => {
   const depuisLesOctets = empreinteFnv1a((await tamponEssai(octets)).octets);
   const huit = (v) => typeof v === 'string' && /^[0-9a-f]{8}$/.test(v);
   /* 2c-2 (cahier §7) : six empreintes — Eu (« tout urgent ») et En
-     (« bâtiment neuf ») s'ajoutent, dans l'ordre de l'écran, et rien
-     d'autre. */
-  verifier('H.6 les empreintes de contrôle : six fois huit caractères (E1, E5, E60, Eu, En, tampon), les mêmes deux fois ; le tampon du '
-    + 'témoin (base64) = celui de ses octets (E)', egal(Object.keys(e), ['E1', 'E5', 'E60', 'Eu', 'En', 'tampon'])
+     (« bâtiment neuf ») s'ajoutent, dans l'ordre de l'écran. M1, étape 2
+     (cahier M1 §7.8) : Ec et Ek, avant le tampon — huit en tout. */
+  verifier('H.6 les empreintes de contrôle : huit fois huit caractères (E1, E5, E60, Eu, En, Ec, Ek, tampon), les mêmes deux fois ; le '
+    + 'tampon du témoin (base64) = celui de ses octets (E)', egal(Object.keys(e), ['E1', 'E5', 'E60', 'Eu', 'En', 'Ec', 'Ek', 'tampon'])
     && Object.values(e).every(huit) && egal(e, encore) && e.tampon === depuisLesOctets,
   JSON.stringify({ ...e, depuisLesOctets }));
   /* LA GARDE EN DUR (M1, étape 0, cahier M1 §7.1) : les codes calculés ici
@@ -7035,16 +7963,42 @@ await sousGarde('H.6', async () => {
   const vues = Object.keys(EMPREINTES_VUES_SUR_L_IPHONE);
   const ecartsIphone = vues.filter((k) => e[k] !== EMPREINTES_VUES_SUR_L_IPHONE[k])
     .map((k) => `${k} calculée ${e[k]}, vue ${EMPREINTES_VUES_SUR_L_IPHONE[k]}`);
-  verifier(`H.6 les empreintes calculées = celles VUES sur l’iPhone le 30/11/2026, écrites en dur (EMPREINTES_VUES_SUR_L_IPHONE : `
-    + `${vues.map((k) => `${k} ${EMPREINTES_VUES_SUR_L_IPHONE[k]}`).join(' · ')}), dans le même ordre`,
-  egal(Object.keys(e), vues) && ecartsIphone.length === 0,
+  verifier(`H.6 les empreintes calculées = celles écrites en dur (EMPREINTES_VUES_SUR_L_IPHONE : `
+    + `${vues.map((k) => `${k} ${EMPREINTES_VUES_SUR_L_IPHONE[k]}`).join(' · ')}), dans le même ordre — les six de `
+    + `${EMPREINTES_VUES_LE_30_11.join(', ')} VUES sur l’iPhone le 30/11/2026 ; Ec et Ek, calculées le 01/12/2026, pas encore vues`,
+  egal(Object.keys(e), vues) && ecartsIphone.length === 0
+    && egal(vues.filter((k) => !['Ec', 'Ek'].includes(k)), [...EMPREINTES_VUES_LE_30_11]),
   'la page d’Épuré des exemples a changé : les empreintes vues sur l’iPhone ne valent plus ; changer cette constante est une '
     + `DÉCISION, et l’iPhone doit les revoir — ${ecartsIphone.join(' | ') || `clés : ${Object.keys(e).join(', ')}`}`);
   const e1 = composerLApercu((await EX.exempleUneLigne(MAINTENANT_DES_EMPREINTES)).donnees, MAINTENANT_DES_EMPREINTES, P.POLICES_DEVIS);
   verifier('H.6 l’empreinte E1 est bien celle de la page de l’exemple « 1 ligne » composée à l’instant fixé (26/11/2026, 09:30 UTC)',
     e1.ok && empreinteFnv1a(e1.html) === e.E1 && MAINTENANT_DES_EMPREINTES === Date.UTC(2026, 10, 26, 9, 30), '');
+  /* LA PROPRIÉTÉ (M1, cahier I9) : Ec et Ek ne prouvent quelque chose que
+     si « Classique » et « Compact » sont VRAIMENT d'autres pages. Pour
+     chaque exemple qui a une ligne : sa page Classique diffère de sa page
+     Épuré, et porte les titres des colonnes et la colonne des quantités ;
+     sa page Compact diffère de sa page Épuré. Sinon, deux empreintes
+     « nouvelles » pourraient être figées sur une présentation qui ne fait
+     rien. */
+  const fautesI9 = [];
+  let avecUneLigne = 0;
+  for (const fonction of ['exempleUneLigne', 'exempleCinqPostes', 'exempleSoixanteLignes', 'exempleToutUrgent', 'exempleBatimentNeuf']) {
+    const lu = await EX[fonction](MAINTENANT_DES_EMPREINTES);
+    const page = (presentation) => composerLApercu(lu.donnees, MAINTENANT_DES_EMPREINTES, P.POLICES_DEVIS, { presentation });
+    const [ep, cl, co] = ['epure', 'classique', 'compact'].map(page);
+    if (!ep.ok || !cl.ok || !co.ok) { fautesI9.push(`${fonction} : refus`); continue; }
+    if (!ep.document.decompte.some((b) => b.genre === 'ligne')) continue;
+    avecUneLigne += 1;
+    if (cl.html === ep.html) fautesI9.push(`${fonction} : Classique = Épuré`);
+    if (!cl.html.includes('class="colonnes-entete"') || !cl.html.includes('class="col-quantite"')) fautesI9.push(`${fonction} : Classique sans colonnes`);
+    if (co.html === ep.html) fautesI9.push(`${fonction} : Compact = Épuré`);
+    if (cl.presentation !== 'classique' || co.presentation !== 'compact' || ep.presentation !== 'epure') fautesI9.push(`${fonction} : présentation rendue`);
+  }
+  verifier(`H.6 Ec et Ek prouvent quelque chose : pour les ${avecUneLigne} exemples qui ont une ligne, la page Classique diffère d’Épuré et `
+    + 'porte les titres des colonnes et la colonne des quantités ; la page Compact diffère d’Épuré',
+  fautesI9.length === 0 && avecUneLigne === 5, fautesI9.join(' | '));
   console.log(`  … ce que « Détails de la fabrication » doit afficher sur l’iPhone (K9) : E1 ${e.E1} · E5 ${e.E5} · E60 ${e.E60} `
-    + `· Eu ${e.Eu} · En ${e.En} · tampon ${e.tampon}`);
+    + `· Eu ${e.Eu} · En ${e.En} · Ec ${e.Ec} · Ek ${e.Ek} · tampon ${e.tampon}`);
 });
 
 section('I.1 La liste des fichiers de l’aperçu, DÉRIVÉE (K-m4) : la fermeture des imports, comparée à git et aux listes des contrôles');

@@ -56,9 +56,11 @@ export const VERSION_INSTANTANE = 2;
  * nombres sont écrits ici une seconde fois, et `verifier-apercu` les compare.
  * Composition 3 depuis la relecture DROIT-1 du 30/11/2026 ; 4 depuis le
  * 01/12/2026 (M1, étape 1b : les cases, les titres des colonnes et la liste
- * des marqueurs de la page).
+ * des marqueurs de la page). Gabarit 3 depuis le même jour (M1, étape 2 :
+ * les trois présentations, et l'orange des marqueurs tiré de la
+ * composition).
  */
-export const VERSIONS_DU_RENDU = Object.freeze({ composition: 4, gabarit: 2 });
+export const VERSIONS_DU_RENDU = Object.freeze({ composition: 4, gabarit: 3 });
 
 /**
  * LES MODES, en liste FERMÉE qui ferme par défaut (K-m7) : un mode hors de

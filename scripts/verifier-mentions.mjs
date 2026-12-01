@@ -50,7 +50,15 @@
  *   7. chaque page : le texte du HTML contient les témoins trouvés dans le
  *      document, et `INVARIANTS_DE_PAGE` est tenu (l'ordre des blocs, le
  *      formulaire seul à commencer une page, les signatures jamais seules) —
- *      un seul modèle de page en 2c-2.
+ *      DANS LES TROIS PRÉSENTATIONS depuis M1, étape 2 (« Épuré »,
+ *      « Classique », « Compact » : le même document, trois pages). Les
+ *      témoins des TOTAUX (« Total », « TVA », « Acompte » ou « Arrhes ») se
+ *      cherchent dans les tables des totaux et de la TVA seulement : dans
+ *      « Classique », les titres des colonnes du détail disent aussi
+ *      « Total » et « TVA », et les y trouver ne prouverait rien. Et dans
+ *      « Classique », la première ligne chiffrée porte, dans ses colonnes, la
+ *      quantité et le prix à l'unité du document, avec des titres de
+ *      colonnes avant elle.
  *
  * Ce que ce contrôle NE PEUT PAS savoir : si la liste est COMPLÈTE. Il
  * vérifie que chaque entrée s'imprime quand elle le doit, pas qu'il n'en
@@ -71,7 +79,7 @@ import {
 import { MOTS_INTERDITS, fautesDesMots, contreEpreuves } from './donnees/mots-interdits.mjs';
 import { instantaneDuDevis } from '../src/lib/instantane-devis.js';
 import { documentDuDevis, MARQUEURS } from '../src/lib/document-devis.js';
-import { devisHtml, INVARIANTS_DE_PAGE } from '../src/lib/devis-html.js';
+import { devisHtml, INVARIANTS_DE_PAGE, PRESENTATIONS } from '../src/lib/devis-html.js';
 import { rowToDevis, ligneDepuisBase, totauxDepuisBase, MOTIFS_DEVIS } from '../src/lib/devis.js';
 import { MOTIFS, TYPES_INSTALLATION, enteteImprimeDetaille } from '../src/lib/emetteur.js';
 import { clientDepuisBase } from '../src/lib/clients.js';
@@ -842,6 +850,15 @@ const POLICES_ESSAI = Object.freeze({ inter400: 'SU5URVItNDAw', inter700: 'SU5UR
 const ENTITES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': '\'' };
 const texteDuHtml = (html) => html.replace(/<style>[\s\S]*?<\/style>/, ' ').replace(/<[^>]+>/g, ' ')
   .replace(/&(amp|lt|gt|quot|#39);/g, (m) => ENTITES[m]);
+/* Le texte des tables des TOTAUX et de la TVA, et d'elles seules (M1) : là
+   où vivent les témoins « Total », « TVA », « Acompte » ou « Arrhes ». */
+const texteDesTotaux = (html) => [...html.matchAll(/<table class="(?:totaux|tva)">[\s\S]*?<\/table>/g)].map((m) => texteDuHtml(m[0])).join(' ');
+const echapperIci = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+/* Les présentations, en toutes lettres : une présentation de plus ou de
+   moins dans le gabarit se voit ici. */
+const PRESENTATIONS_ICI = Object.freeze(['epure', 'classique', 'compact']);
+let classiquesJugees = 0;
 for (const { nom, c } of PLAN) {
   let i;
   let doc;
@@ -923,34 +940,62 @@ for (const { nom, c } of PLAN) {
   }
 
   /* 7. LA PAGE : le texte du HTML porte chaque témoin trouvé, et les
-     invariants de page tiennent. */
-  let html;
-  try { html = devisHtml(doc, POLICES_ESSAI); } catch (err) { fautesPage.push(`${nom} : le gabarit lève (${err.message})`); continue; }
-  pages += 1;
-  const texte = texteDuHtml(html);
-  for (const m of MENTIONS_OBLIGATOIRES) {
-    if (m.ou === 'aucun') continue;
-    for (const g of m.temoin) {
-      for (const alt of g) {
-        if (/^\{/.test(alt)) continue;
-        if (chainesDe(doc[m.ou]).some((t) => t.includes(alt)) && !texte.includes(alt)) fautesPage.push(`${nom} : « ${alt} » dans le document, pas dans la page`);
+     invariants de page tiennent — dans chacune des trois présentations. */
+  for (const presentation of PRESENTATIONS_ICI) {
+    const ici = `${nom} [${presentation}]`;
+    let html;
+    try { html = devisHtml(doc, POLICES_ESSAI, presentation); } catch (err) { fautesPage.push(`${ici} : le gabarit lève (${err.message})`); continue; }
+    pages += 1;
+    const texte = texteDuHtml(html);
+    const totaux = texteDesTotaux(html);
+    for (const m of MENTIONS_OBLIGATOIRES) {
+      if (m.ou === 'aucun') continue;
+      const ou = m.ou === 'totaux' ? totaux : texte;
+      for (const g of m.temoin) {
+        for (const alt of g) {
+          if (/^\{/.test(alt)) continue;
+          if (chainesDe(doc[m.ou]).some((t) => t.includes(alt)) && !ou.includes(alt)) {
+            fautesPage.push(`${ici} : « ${alt} » dans le document, pas dans la page${m.ou === 'totaux' ? ' (les tables des totaux)' : ''}`);
+          }
+        }
+      }
+    }
+    const titres = INVARIANTS_DE_PAGE.ordreDesBlocs.map((k) => {
+      if (k === 'signatures') return doc.signatures ? html.indexOf(`<div class="signatures">`) : -1;
+      if (k === 'source') return doc.emetteur.source ? html.indexOf('<p class="source">') : -1;
+      return doc[k] ? html.indexOf(`<p class="titre-section">${doc[k].titre.replace(/&/g, '&amp;')}</p>`) : -1;
+    }).filter((q) => q >= 0);
+    if (titres.some((q, k) => k > 0 && q < titres[k - 1])) fautesPage.push(`${ici} : l’ordre des blocs`);
+    const aPart = (html.match(/class="[^"]*\bpage-a-part\b[^"]*"/g) || []).length;
+    if (aPart !== (doc.formulaire ? 1 : 0)) fautesPage.push(`${ici} : ${aPart} élément(s) .page-a-part pour ${doc.formulaire ? 'un' : 'aucun'} formulaire`);
+    if (doc.formulaire && !html.includes(`<div class="droit ${INVARIANTS_DE_PAGE.classePageAPart}"><div class="garde-ensemble"><p class="titre-section">${MD.REPRODUITS.formulaire[0]}</p>`)) {
+      fautesPage.push(`${ici} : le formulaire ne commence pas son bloc .page-a-part`);
+    }
+    const s = html.indexOf('<div class="signatures">');
+    const ouvert = html.lastIndexOf('<div class="garde-ensemble">', s);
+    if (s < 0 || ouvert < 0 || !/<p\b/.test(html.slice(ouvert, s))) fautesPage.push(`${ici} : les signatures seules dans leur enveloppe`);
+    /* « CLASSIQUE » (cahier M1, P10) : la première ligne chiffrée du détail
+       — la première entrée de genre `ligne` qui a un prix à l'unité — porte,
+       dans ses colonnes, la quantité et le prix à l'unité du DOCUMENT, et des
+       titres de colonnes la précèdent. Les lignes du détail sont rendues dans
+       l'ordre du document : la k-ième `div.ligne` est la k-ième ligne. */
+    if (presentation === 'classique') {
+      const lignes = doc.decompte.filter((b) => b.genre === 'ligne');
+      const k = lignes.findIndex((l) => l.cases && l.cases.prixUnitaire != null);
+      if (k >= 0) {
+        classiquesJugees += 1;
+        const l = lignes[k];
+        const debuts = [...html.matchAll(/<div class="ligne">/g)].map((x) => x.index);
+        const debut = debuts[k];
+        const fin = debuts[k + 1] ?? html.length;
+        const morceau = debut == null ? '' : html.slice(debut, fin);
+        const attendus = [`<div class="col-quantite">${l.cases.quantite == null ? '' : echapperIci(l.cases.quantite)}</div>`,
+          `<div class="col-prix">${echapperIci(l.cases.prixUnitaire)}</div>`];
+        if (!attendus.every((a) => morceau.includes(a))) fautesPage.push(`${ici} : la première ligne chiffrée n’a pas sa quantité et son prix à l’unité dans ses colonnes`);
+        if (debut == null || html.lastIndexOf('<div class="colonnes-entete">', debut) < 0) fautesPage.push(`${ici} : aucun titre de colonnes avant la première ligne chiffrée`);
       }
     }
   }
-  const titres = INVARIANTS_DE_PAGE.ordreDesBlocs.map((k) => {
-    if (k === 'signatures') return doc.signatures ? html.indexOf(`<div class="signatures">`) : -1;
-    if (k === 'source') return doc.emetteur.source ? html.indexOf('<p class="source">') : -1;
-    return doc[k] ? html.indexOf(`<p class="titre-section">${doc[k].titre.replace(/&/g, '&amp;')}</p>`) : -1;
-  }).filter((p) => p >= 0);
-  if (titres.some((p, k) => k > 0 && p < titres[k - 1])) fautesPage.push(`${nom} : l’ordre des blocs`);
-  const aPart = (html.match(/class="[^"]*\bpage-a-part\b[^"]*"/g) || []).length;
-  if (aPart !== (doc.formulaire ? 1 : 0)) fautesPage.push(`${nom} : ${aPart} élément(s) .page-a-part pour ${doc.formulaire ? 'un' : 'aucun'} formulaire`);
-  if (doc.formulaire && !html.includes(`<div class="droit ${INVARIANTS_DE_PAGE.classePageAPart}"><div class="garde-ensemble"><p class="titre-section">${MD.REPRODUITS.formulaire[0]}</p>`)) {
-    fautesPage.push(`${nom} : le formulaire ne commence pas son bloc .page-a-part`);
-  }
-  const s = html.indexOf('<div class="signatures">');
-  const ouvert = html.lastIndexOf('<div class="garde-ensemble">', s);
-  if (s < 0 || ouvert < 0 || !/<p\b/.test(html.slice(ouvert, s))) fautesPage.push(`${nom} : les signatures seules dans leur enveloppe`);
 }
 const duree = Date.now() - debut;
 verifier(`le plan : ${PAIRES_DU_PLAN.length} cas par paires (${impossibles} couple(s) impossible(s) : la franchise et un taux), `
@@ -970,10 +1015,14 @@ const BRANCHES_ECHEANCE = ['marqueur du neuf', 'marqueur ordinaire', 'à la sign
 verifier(`…et QUAND se paie la somme demandée d’avance, sur tout le plan (DROIT-3 et DROIT-6 du 30/11) : la phrase ou le marqueur attendus, `
   + `et rien d’autre — ${JSON.stringify(branchesEcheance)}`, fautesEcheance.length === 0 && BRANCHES_ECHEANCE.every((b) => branchesEcheance[b] > 0),
 fautesEcheance.slice(0, 8).join(' | ') || `branche jamais vue : ${BRANCHES_ECHEANCE.filter((b) => !(branchesEcheance[b] > 0)).join(', ')}`);
-section('7. Chaque page : les témoins dans le texte du HTML, et les invariants de page (un seul modèle en 2c-2)');
-verifier(`sur les ${pages} pages : chaque témoin du document est dans la page ; les blocs dans l’ordre d’INVARIANTS_DE_PAGE ; le formulaire, et lui `
-  + 'seul, commence un bloc .page-a-part ; les signatures jamais seules dans leur enveloppe', pages === PLAN.length && fautesPage.length === 0,
-fautesPage.slice(0, 10).join(' | '));
+section('7. Chaque page : les témoins dans le texte du HTML, et les invariants de page (les trois présentations)');
+verifier('les présentations du gabarit sont, en toutes lettres, « epure », « classique », « compact »',
+  JSON.stringify([...PRESENTATIONS]) === JSON.stringify(PRESENTATIONS_ICI), JSON.stringify(PRESENTATIONS));
+verifier(`sur les ${pages} pages (${PLAN.length} cas × ${PRESENTATIONS_ICI.length} présentations) : chaque témoin du document est dans la page — ceux des totaux `
+  + 'dans les tables des totaux ; les blocs dans l’ordre d’INVARIANTS_DE_PAGE ; le formulaire, et lui seul, commence un bloc .page-a-part ; '
+  + `les signatures jamais seules dans leur enveloppe ; dans Classique (${classiquesJugees} pages), la première ligne chiffrée porte sa quantité et `
+  + 'son prix à l’unité dans ses colonnes, des titres de colonnes avant elle',
+pages === 3 * PLAN.length && fautesPage.length === 0 && classiquesJugees > 0, fautesPage.slice(0, 10).join(' | '));
 verifier(`le tout en moins de ${TEMPS_MAX_MS / 1000} s (écrit ici) : ${(duree / 1000).toFixed(1)} s pour ${PLAN.length} cas`, duree < TEMPS_MAX_MS);
 
 console.log('');
