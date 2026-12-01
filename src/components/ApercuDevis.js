@@ -25,6 +25,19 @@
  * LES REFUS ONT UN SEUL BOUTON (§6.3) : « Réessayer » quand réessayer peut
  * réussir, « Revenir au devis » quand il faut d'abord changer le devis.
  *
+ * LA PRÉSENTATION (M1, cahier §6.3, §6.4). Une fois prêt, la rangée porte
+ * DEUX cibles sœurs, sur la même hauteur : « Ce que montre cet aperçu », et
+ * « Présentation — Épuré ». La seconde déplie, À LA PLACE du document, les
+ * trois présentations (des `Option`, « bouton radio ») ; en toucher une
+ * autre appelle `onChoisirPresentation(cle, seance)` — c'est le PARENT qui
+ * crée, pose et démarre la séance neuve (la fabrication part du geste, et
+ * ce corps ne démarre une séance que sur « Réessayer »). Rien n'est écrit,
+ * rien n'est relu : la séance neuve reprend la lecture de celle-ci. Le nom
+ * se lit dans l'état de la séance (`etat.presentation`), et nulle part
+ * ailleurs ; sans `onChoisirPresentation`, ou sans nom connu, la cible
+ * n'existe pas. Pendant l'attente et un refus, elle n'existe pas non plus :
+ * on ne change pas de présentation au milieu d'une fabrication.
+ *
  * AUCUN BOUTON D'OPUS QUI ENVOIE, PARTAGE OU IMPRIME.
  */
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
@@ -34,17 +47,19 @@ import {
 import {
   C, F, T, S, TOUCHE, APPUI, interligne,
 } from '../theme';
-import { BtnMain } from './ui';
+import { BtnMain, Option } from './ui';
 import { ChevronRight, ChevronDown } from './icons';
 import AfficheurPdf from './AfficheurPdf';
 import {
   TEXTES_DE_L_ECRAN, BOUTONS, PHRASE_POLICES_DU_TELEPHONE, resumeDuDocument, ligneAvantLeDocument, phrasesDeLApercu,
-  detailsDeFabrication,
+  detailsDeFabrication, PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation,
 } from '../lib/etapes-apercu';
 import { issueDesPolices } from '../lib/tampon-apercu';
 import { empreintesDuTelephone } from '../lib/devis-pdf';
 
-const ATTENTE = new Set(['repos', 'attente_precedent', 'enregistrement', 'lecture', 'mise_en_page', 'marque']);
+/* M1 : l'étape « Présentation « … »… » d'une séance née d'un choix est une
+   attente comme les autres. */
+const ATTENTE = new Set(['repos', 'attente_precedent', 'enregistrement', 'lecture', 'presentation', 'mise_en_page', 'marque']);
 
 /* Les phrases de « Ce que montre cet aperçu » (A.2 ; 2c-2, cahier §6.1) :
    la règle, une phrase par fait et par état, vit dans `etapes-apercu.js`
@@ -57,18 +72,21 @@ const phrasesDeLEtat = (etat) => phrasesDeLApercu({
   avisEcran: etat.avisEcran,
   pret: etat.etape === 'pret',
   policesDuTelephone: etat.etape === 'pret' && issueDesPolices(etat.polices) === 'telephone',
+  presentation: etat.presentation,
 });
 
 /**
  * `seance` : la séance (`creerSeance`) ; `onRevenir()` : « Revenir au devis »
- * (la carte se ferme).
+ * (la carte se ferme) ; `onChoisirPresentation(cle, seance)` (M1) : une
+ * autre présentation est choisie.
  */
-export default function ApercuDevis({ seance, onRevenir = null }) {
+export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresentation = null }) {
   const etat = useSyncExternalStore(seance.abonner, seance.lire, seance.lire);
   /* L'ARRÊT AU DÉMONTAGE : un seul mécanisme pour tous les chemins de sortie. */
   useEffect(() => () => seance.arreter(), [seance]);
 
-  /* `null` : le document ; `ce_qu_il_montre` ; `details` (`__DEV__`). */
+  /* `null` : le document ; `ce_qu_il_montre` ; `presentation` (M1) ;
+     `details` (`__DEV__`). */
   const [vue, setVue] = useState(null);
   const [adresses, setAdresses] = useState(null);
   const [empreintes, setEmpreintes] = useState(null);
@@ -109,21 +127,69 @@ export default function ApercuDevis({ seance, onRevenir = null }) {
   const surLeTelephone = etat.etape === 'pret';
   const montre = vue === 'ce_qu_il_montre';
   const Chevron = montre ? ChevronDown : ChevronRight;
+  /* M1 : le nom vient de l'état de la séance, et de lui seul (E4). */
+  const nom = nomDeLaPresentation(etat.presentation);
+  const choix = vue === 'presentation';
+  const ChevronChoix = choix ? ChevronDown : ChevronRight;
   return (
     <View style={s.pret}>
       {surLeTelephone && (
         <Text style={s.resume} accessibilityRole="header">{resumeDuDocument(etat.pages)}</Text>
       )}
-      <Pressable
-        onPress={() => basculer('ce_qu_il_montre')}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: montre }}
-        accessibilityLabel={TEXTES_DE_L_ECRAN.depliant}
-        style={({ pressed }) => [s.rangee, pressed && APPUI.discret]}
-      >
-        <Text style={s.rangeeTexte}>{TEXTES_DE_L_ECRAN.depliant}</Text>
-        <Chevron size={16} color={C.accent2} />
-      </Pressable>
+      {/* DEUX CIBLES SŒURS, jamais l'une dans l'autre (un bouton dans un
+          bouton ne s'annonce pas), sur UNE rangée : sa hauteur ne change pas
+          (45 points, bordure comprise, MESURÉ par la critique de l'écran). */}
+      <View style={s.rangeeDouble}>
+        <Pressable
+          onPress={() => basculer('ce_qu_il_montre')}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: montre }}
+          aria-expanded={montre}
+          accessibilityLabel={TEXTES_DE_L_ECRAN.depliant}
+          style={({ pressed }) => [s.rangee, s.rangeeSansFilet, s.cibleGauche, pressed && APPUI.discret]}
+        >
+          <Text style={s.rangeeTexte}>{TEXTES_DE_L_ECRAN.depliant}</Text>
+          <Chevron size={16} color={C.accent2} />
+        </Pressable>
+        {!!nom && !!onChoisirPresentation && (
+          <Pressable
+            onPress={() => basculer('presentation')}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: choix }}
+            aria-expanded={choix}
+            accessibilityLabel={`${TEXTES_DE_L_ECRAN.presentationCible} : ${nom}`}
+            accessibilityHint={choix ? TEXTES_DE_L_ECRAN.presentationIndiceOuvert : TEXTES_DE_L_ECRAN.presentationIndice}
+            style={({ pressed }) => [s.cibleDroite, pressed && APPUI.discret]}
+          >
+            <View>
+              <Text style={s.cibleTitre}>{TEXTES_DE_L_ECRAN.presentationCible}</Text>
+              <Text style={s.rangeeTexte}>{nom}</Text>
+            </View>
+            <ChevronChoix size={16} color={C.accent2} />
+          </Pressable>
+        )}
+      </View>
+
+      {/* LE CHOIX DE LA PRÉSENTATION, à la place du document : trois rangées
+          « bouton radio ». Toucher celle qui est déjà choisie rend le
+          document, sans rien refaire ; une autre, c'est le parent qui la
+          fabrique. Rien n'est gardé : l'aperçu s'ouvre toujours en Épuré. */}
+      {choix && (
+        <ScrollView style={s.place} contentContainerStyle={s.phrases}>
+          <Text style={s.phraseListe}>{TEXTES_DE_L_ECRAN.presentationTete}</Text>
+          <View accessibilityRole="radiogroup" style={s.options}>
+            {PRESENTATIONS_DE_L_ECRAN.map((p) => (
+              <Option
+                key={p}
+                choisi={p === etat.presentation}
+                libelle={nomDeLaPresentation(p)}
+                aide={TEXTES_DE_L_ECRAN.presentations[p].phrase}
+                onPress={() => (p === etat.presentation ? setVue(null) : onChoisirPresentation(p, seance))}
+              />
+            ))}
+          </View>
+        </ScrollView>
+      )}
 
       {vue === 'ce_qu_il_montre' && (
         <ScrollView style={s.place} contentContainerStyle={s.phrases}>
@@ -211,6 +277,19 @@ const s = StyleSheet.create({
     paddingHorizontal: S.lg, borderBottomWidth: 1, borderBottomColor: C.line,
   },
   rangeeTexte: { fontFamily: F.oswald6, fontSize: T.corps, color: C.accent2 },
+  /* M1 : la rangée porte deux cibles ; c'est ELLE qui porte le filet. La
+     cible de gauche prend la place qui reste et se raccourcit la première ;
+     celle de droite garde sa largeur, 44 × 44 au moins, et un filet à
+     gauche — structure, angle vif. `paddingVertical: S.xs` au plus : avec
+     `S.sm`, la rangée passait à 49 points (MESURÉ par la critique). */
+  rangeeDouble: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: C.line },
+  cibleGauche: { flex: 1, flexShrink: 1, minWidth: 0 },
+  cibleDroite: {
+    flexDirection: 'row', alignItems: 'center', gap: S.sm, flexShrink: 0, minWidth: TOUCHE, minHeight: TOUCHE,
+    paddingVertical: S.xs, paddingHorizontal: S.md, borderLeftWidth: 1, borderLeftColor: C.line,
+  },
+  cibleTitre: { fontFamily: F.inter, fontSize: T.micro, color: C.muted },
+  options: { gap: S.xs },
   place: { flex: 1 },
   phrases: { padding: S.lg, gap: S.sm },
   phraseListe: { fontFamily: F.inter, fontSize: T.courant, color: C.ink, lineHeight: interligne(T.courant) },

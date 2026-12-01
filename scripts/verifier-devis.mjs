@@ -6218,7 +6218,12 @@ console.log('\n  28. la saisie : le bandeau, les claviers, le clavier qui monte,
   verifier('…et la saisie lit TOUT avant de partir : la carte ouverte — une ligne OU les conditions (lot 2a) —, l’en-tête, puis '
     + 'attend la file',
   iFerme > 0 && iEntete > iFerme && iAttend > iEntete
-    && /^=> \{\s*enregistrerCarte\(\);\s*poserCarte\(null\);/.test(fermerCorps)
+    /* M1, étape 3 (cahier M1 §6.5) : `fermerCarte` COMMENCE par arrêter la
+       séance d'une autre présentation de l'aperçu (la seule fenêtre que la
+       séance ne garde pas elle-même) — cette instruction-là et aucune autre
+       avant l'enregistrement de la carte, que `verifier-apercu` (H.3) fige
+       aussi. Elle n'enregistre rien : la carte de l'aperçu n'a aucun champ. */
+    && /^=> \{\s*if \(carteRef\.current === CARTE_APERCU && seanceApercuRef\.current\) seanceApercuRef\.current\.arreter\(\);\s*enregistrerCarte\(\);\s*poserCarte\(null\);/.test(fermerCorps)
     && /^=> \{\s*const id = carteRef\.current;\s*if \(id === CARTE_CONDITIONS\) \{\s*if \(refConditions\.current\) refConditions\.current\.enregistrer\(\);\s*return;\s*\}/.test(carteCorps)
     && /useImperativeHandle\(ref, \(\) => \(\{ lire, enregistrer \}\)\)/.test(lire('src/components/ConditionsDevis.js'))
     /* La balise se lit par `balises` (accolades comptées) : depuis la relecture

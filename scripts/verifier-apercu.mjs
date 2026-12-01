@@ -157,7 +157,7 @@ import {
   creerSeance, TEXTES_DES_ETAPES, PHRASES_DE_LA_SEANCE, BOUTONS, PHRASE_LONG_DEVIS, DELAI_PRECEDENT, DELAI_PHRASE_LONGUE,
   annoncePrete, nombreLocal, phraseDeLEnregistrement, empreinteFnv1a, detailsDeFabrication, ANNONCE_WEB,
   PHRASE_POLICES_DU_TELEPHONE, TEXTES_DE_L_ECRAN, resumeDuDocument, ligneAvantLeDocument, phraseDeCeQuiManque, LISTES_NON_LUES,
-  phrasesDeLApercu, phraseDesPiecesAJoindre, faitsDeLaPage,
+  phrasesDeLApercu, phraseDesPiecesAJoindre, faitsDeLaPage, PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation,
 } from '../src/lib/etapes-apercu.js';
 import { PROPS_AFFICHEUR, adresseAutorisee, DELAI_AFFICHAGE } from '../src/lib/reglages-afficheur.js';
 import {
@@ -6720,11 +6720,13 @@ await sousGarde('G.4', async () => {
 
 /* La VRAIE chaîne : l'instantané, la composition, la page, la fabrication
    (de faux outils, le vrai tampon). */
-const composerEssai = (donnees, maintenant) => {
+/* M1 (étape 3) : la présentation que la séance passe en troisième argument
+   va au gabarit — sans elle, la page d'Épuré (le défaut de `devisHtml`). */
+const composerEssai = (donnees, maintenant, options = {}) => {
   const r = instantaneDuDevis({ ...donnees, maintenant });
   if (!r.ok) return r;
   const document = documentDuDevis(r.instantane);
-  return { ok: true, html: devisHtml(document, POLICES_ESSAI), document, places: null };
+  return { ok: true, html: devisHtml(document, POLICES_ESSAI, options && options.presentation), document, places: null };
 };
 const donneesDe = (c) => { const { maintenant, ...reste } = c.entrees; return reste; };
 const BILAN_OK = Object.freeze({ ok: true, incompletes: [], enCours: 0, enEchec: 0, nonEnregistrees: 0, devisEnEchec: false, enteteRefuse: [], texte: '' });
@@ -6732,16 +6734,24 @@ function creerSeanceEssai(o = {}) {
   const horloge = o.horloge || creerHorloge();
   const f = o.outils === undefined ? creerOutils({ horloge, ...(o.outilsOptions || {}) }) : o.outils;
   const fabrique = o.fabrique || creerFabrique(f.outils);
-  const journal = { annonces: [], vibrations: [], etats: [], lectures: 0, compositions: 0, files: 0 };
+  /* `appels` (M1, étape 3) : chaque appel de `composer`, avec ses TROIS
+     arguments — G.5 juge qu'un successeur reçoit le MÊME objet de données,
+     le MÊME instant, et sa présentation. */
+  const journal = { annonces: [], vibrations: [], etats: [], lectures: 0, compositions: 0, files: 0, appels: [] };
   const seance = creerSeance({
     attendreLaFile: o.attendreLaFile || (async () => { journal.files += 1; return BILAN_OK; }),
     lire: async () => { journal.lectures += 1; return o.lire ? o.lire() : { ok: true, donnees: donneesDe(o.cas || CAS_A[0]) }; },
-    composer: async (donnees, maintenant) => { journal.compositions += 1; return (o.composer || composerEssai)(donnees, maintenant); },
+    composer: async (donnees, maintenant, options) => {
+      journal.compositions += 1;
+      journal.appels.push([donnees, maintenant, options]);
+      return (o.composer || composerEssai)(donnees, maintenant, options);
+    },
     fabrique,
     maintenant: horloge.maintenant,
     attendre: horloge.attendre,
     annoncer: (t) => journal.annonces.push(t),
     vibrer: (v) => journal.vibrations.push(v),
+    ...(o.presentation !== undefined ? { presentation: o.presentation } : {}),
   });
   seance.abonner(() => {
     const e = seance.lire().etape;
@@ -6769,6 +6779,7 @@ await sousGarde('H.1', async () => {
   verifier('H.1 les textes des étapes, en toutes lettres', egal(TEXTES_DES_ETAPES, {
     attente_precedent: 'Un aperçu précédent se termine encore…', enregistrement: 'Enregistrement de vos dernières modifications…',
     lecture: 'Lecture du devis…', mise_en_page: 'Mise en page…', marque: 'Marque « APERÇU » sur chaque page…',
+    presentation: 'Présentation « {nom} »…',
   }) && egal(BOUTONS, { reessayer: 'Réessayer', revenir: 'Revenir au devis' }) && ANNONCE_WEB === 'Aperçu prêt.'
     && PHRASE_LONG_DEVIS === 'Sur un long devis, cela peut prendre jusqu’à une minute.' && DELAI_PHRASE_LONGUE === 5000 && DELAI_PRECEDENT === 30000
     && annoncePrete(1) === 'Aperçu prêt, 1 page' && annoncePrete(12) === 'Aperçu prêt, 12 pages', '');
@@ -7073,6 +7084,239 @@ await sousGarde('H.1', async () => {
   try { creerSeance({ attendreLaFile: async () => BILAN_OK }); } catch (x) { e = x; }
   verifier('H.1 un outil de la séance manque : creerSeance LÈVE', !!e && /il manque/.test(e.message), e && e.message);
 });
+/* ================================================================== */
+/*  G.5 et G.6 — LE CHOIX DE LA PRÉSENTATION (M1, étape 3, cahier §6,   */
+/*  §7.8). Posées ICI, après H.1 : elles jouent la séance avec ses faux */
+/*  outils (`creerSeanceEssai`), déclarés juste au-dessus.              */
+/* ================================================================== */
+
+section('G.5 La séance d’une autre présentation (M1), jouée : ni enregistrement, ni lecture, la même lecture au même instant');
+await sousGarde('G.5', async () => {
+  const fautes = [];
+  const dit = (ok, quoi) => { if (!ok) fautes.push(quoi); };
+  /* UNE SÉANCE PRÊTE, en Épuré par défaut. L'horloge AVANCE avant le
+     choix : un successeur qui recomposerait avec `maintenant()` (S61) ne
+     recevrait plus l'instant d'origine. */
+  const s = creerSeanceEssai();
+  await s.seance.demarrer();
+  const e0 = s.seance.lire();
+  const [donnees0, instant0, options0] = s.journal.appels[0] || [];
+  dit(e0.etape === 'pret' && e0.presentation === 'epure' && egal(options0, { presentation: 'epure' }),
+    `la première séance : ${e0.etape}, ${e0.presentation}, ${JSON.stringify(options0)}`);
+  s.horloge.avancer(60000);
+  const avant = { files: s.journal.files, lectures: s.journal.lectures, annonces: s.journal.annonces.length };
+  const neuve = s.seance.dansLaPresentation('classique');
+  dit(!!neuve && typeof neuve.demarrer === 'function' && neuve !== s.seance, 'dansLaPresentation(« classique ») rend une séance NEUVE');
+  dit(!s.f.fichiers.has(e0.uri), 'l’ancienne séance est ARRÊTÉE : son fichier est effacé tout de suite (S57)');
+  dit(s.seance.dansLaPresentation('compact') === null, 'un second appel sur la séance remplacée rend `null` (N12, S49)');
+  dit(!!neuve && neuve.lire().etape === 'repos', 'la séance neuve n’est pas démarrée (le parent la démarre)');
+  if (neuve) {
+    const etats = [];
+    neuve.abonner(() => { const x = neuve.lire().etape; if (etats[etats.length - 1] !== x) etats.push(x); });
+    await neuve.demarrer();
+    const e1 = neuve.lire();
+    const annonces = s.journal.annonces.slice(avant.annonces);
+    const [donnees1, instant1, options1] = s.journal.appels[1] || [];
+    dit(s.journal.files === avant.files && s.journal.lectures === avant.lectures,
+      `ni l’enregistrement ni la lecture ne sont rappelés (S56) : files ${s.journal.files - avant.files}, lectures ${s.journal.lectures - avant.lectures}`);
+    dit(egal(etats, ['presentation', 'mise_en_page', 'marque', 'pret']), `les étapes : ${JSON.stringify(etats)}`);
+    dit(annonces[0] === 'Présentation « Classique »…' && annonces.length === 2 && !annonces.some((a) => /Enregistrement/.test(a)),
+      `les annonces : ${JSON.stringify(annonces)}`);
+    dit(donnees1 === donnees0 && instant1 === instant0 && instant1 !== s.horloge.maintenant() && egal(options1, { presentation: 'classique' }),
+      'composer reçoit le MÊME objet de données, le MÊME instant (pas celui de l’horloge, S61) et { presentation: « classique » }');
+    dit(e1.etape === 'pret' && e1.presentation === 'classique' && e1.uri !== e0.uri && s.f.fichiers.has(e1.uri),
+      `l’état prêt porte « classique » : ${e1.etape} ${e1.presentation}`);
+    /* UN SUCCESSEUR DE SUCCESSEUR : la lecture suit. */
+    s.horloge.avancer(1000);
+    const troisieme = neuve.dansLaPresentation('compact');
+    if (troisieme) await troisieme.demarrer();
+    const [donnees2, instant2, options2] = s.journal.appels[2] || [];
+    dit(!!troisieme && troisieme.lire().etape === 'pret' && troisieme.lire().presentation === 'compact' && donnees2 === donnees0
+      && instant2 === instant0 && egal(options2, { presentation: 'compact' }) && s.journal.lectures === avant.lectures,
+    'un successeur de successeur garde la même lecture et le même instant');
+    /* …et une séance ARRÊTÉE n'en rend plus. */
+    if (troisieme) {
+      troisieme.arreter();
+      dit(troisieme.dansLaPresentation('epure') === null, 'après arreter(), plus de successeur');
+    }
+  }
+  /* LES `null` : sa propre présentation, une clé inconnue, avant le
+     démarrage, pendant l'attente, après un refus. */
+  const p = creerSeanceEssai();
+  dit(p.seance.dansLaPresentation('classique') === null, 'une séance au repos (jamais démarrée) : `null`');
+  await p.seance.demarrer();
+  dit(p.seance.dansLaPresentation('epure') === null, 'sa propre présentation : `null`');
+  for (const cle of ['inconnue', 'Classique', '', null, undefined, 'toString', '__proto__']) {
+    dit(p.seance.dansLaPresentation(cle) === null, `une clé inconnue (${String(cle)}) : \`null\``);
+  }
+  dit(p.seance.lire().etape === 'pret' && p.f.fichiers.has(p.seance.lire().uri), 'les `null` n’arrêtent rien : la séance reste prête, son fichier aussi');
+  const fileTenue = differe();
+  const a = creerSeanceEssai({ attendreLaFile: () => fileTenue.promesse });
+  const pa = a.seance.demarrer();
+  await vider();
+  dit(a.seance.lire().etape === 'enregistrement' && a.seance.dansLaPresentation('classique') === null, 'pendant l’attente : `null` (I8.1)');
+  fileTenue.tenir(BILAN_OK);
+  await pa;
+  const r = creerSeanceEssai({ lire: () => ({ ok: false, phrase: '[lecture du devis] Pas de connexion.', bouton: 'reessayer' }) });
+  await r.seance.demarrer();
+  dit(r.seance.lire().etape === 'refus' && r.seance.dansLaPresentation('classique') === null, 'après un refus : `null`');
+  /* AU NAVIGATEUR : l'état « web » porte la présentation, et le choix y
+     marche aussi. */
+  const web = { surLeWeb: true, fabriquer: async () => { throw new Error('jamais'); }, effacer: () => {}, enCours: () => null };
+  const w = creerSeanceEssai({ fabrique: web });
+  await w.seance.demarrer();
+  const wn = w.seance.lire().etape === 'web' && w.seance.lire().presentation === 'epure' ? w.seance.dansLaPresentation('compact') : null;
+  if (wn) await wn.demarrer();
+  /* La règle que SEUL Compact ajoute (`.designation` en ligne) : la page
+     rendue est bien celle de Compact, et pas celle d'Épuré. */
+  const COMPACT_SEUL = '.designation { display: inline; }';
+  dit(!!wn && wn.lire().etape === 'web' && wn.lire().presentation === 'compact' && wn.lire().html.includes(COMPACT_SEUL)
+    && !w.seance.lire().html.includes(COMPACT_SEUL) && feuilleDe('compact').includes(COMPACT_SEUL) && !feuilleDe('epure').includes(COMPACT_SEUL),
+    'au navigateur : l’état « web » porte la présentation, et un successeur rend la page Compact');
+  verifier('G.5 `dansLaPresentation` : une séance NEUVE, l’ancienne arrêtée (fichier effacé), `null` au second appel ; le successeur ne '
+    + 'rappelle ni la file ni la lecture, annonce « Présentation « Classique »… », compose avec les MÊMES données au MÊME instant ; '
+    + '`null` au repos, pendant l’attente, après un refus, sur sa propre présentation et une clé inconnue', fautes.length === 0, fautes.join(' | '));
+});
+await sousGarde('G.5', async () => {
+  const fautes = [];
+  /* UN SUCCESSEUR REFUSÉ (composer lève une fois) : « Réessayer » repart de
+     l'étape « présentation », sans relire. */
+  let lever = false;
+  const s = creerSeanceEssai({ composer: (d, m, o) => { if (lever) { lever = false; throw new Error('boum'); } return composerEssai(d, m, o); } });
+  await s.seance.demarrer();
+  lever = true;
+  const neuve = s.seance.dansLaPresentation('compact');
+  const lectures = s.journal.lectures;
+  if (neuve) await neuve.demarrer();
+  const refus = neuve ? neuve.lire() : null;
+  if (!(refus && refus.etape === 'refus' && refus.bouton === 'reessayer' && refus.origine === 'composition')) fautes.push(`le refus : ${JSON.stringify(refus)}`);
+  const etats = [];
+  if (neuve) neuve.abonner(() => { const x = neuve.lire().etape; if (etats[etats.length - 1] !== x) etats.push(x); });
+  if (neuve) await neuve.demarrer();
+  if (!(neuve && neuve.lire().etape === 'pret' && etats[0] === 'presentation' && s.journal.lectures === lectures && !etats.includes('lecture'))) {
+    fautes.push(`« Réessayer » : ${JSON.stringify(etats)}, lectures ${s.journal.lectures - lectures}`);
+  }
+  /* `presentation_inconnue` (une composition qui la rend) : « Revenir au
+     devis » — réessayer rendrait le même refus (E11, S60). */
+  const x = creerSeanceEssai({ composer: async () => ({ ok: false, raison: 'presentation_inconnue' }) });
+  await x.seance.demarrer();
+  const ex = x.seance.lire();
+  if (!(ex.etape === 'refus' && ex.bouton === 'revenir' && ex.phrase === '[composition] Une erreur inattendue a arrêté l’aperçu.'
+    && ex.detail === 'presentation_inconnue')) fautes.push(`presentation_inconnue : ${JSON.stringify(ex)}`);
+  /* Une présentation inconnue à la CRÉATION lève (une faute de
+     programmation) ; les trois clés passent. */
+  const leve = (o) => { try { creerSeanceEssai(o); return false; } catch (e) { return /présentation inconnue/.test(e.message); } };
+  if (!leve({ presentation: 'inconnue' }) || !leve({ presentation: null }) || !leve({ presentation: 'Épuré' })) fautes.push('une présentation inconnue ne lève pas');
+  if (['epure', 'classique', 'compact'].some((p) => leve({ presentation: p }))) fautes.push('une présentation connue lève');
+  const cl = creerSeanceEssai({ presentation: 'classique' });
+  await cl.seance.demarrer();
+  if (!(cl.seance.lire().presentation === 'classique' && egal(cl.journal.appels[0][2], { presentation: 'classique' })
+    && cl.journal.annonces[0] === 'Enregistrement de vos dernières modifications…')) fautes.push('une séance créée en Classique, sans lecture');
+  verifier('G.5 un successeur refusé repart, sur « Réessayer », de l’étape « présentation » sans relire ; `presentation_inconnue` → '
+    + '« Revenir au devis » ; une présentation inconnue LÈVE à la création ; sans `lecture`, une séance en Classique enregistre et lit',
+  fautes.length === 0, fautes.join(' | '));
+  /* LES DEUX LISTES, ÉCRITES DEUX FOIS (C.1 : aucun des deux fichiers
+     n'importe l'autre) — et les noms, par la seule porte. */
+  verifier('G.5 `PRESENTATIONS_DE_L_ECRAN` = `PRESENTATIONS` du gabarit, dans le même ordre (« epure », « classique », « compact ») ; '
+    + '`PRESENTATION_PAR_DEFAUT` = « epure » ; `nomDeLaPresentation` rend les trois noms, `null` pour tout le reste (S36)',
+  egal(PRESENTATIONS_DE_L_ECRAN, PRESENTATIONS) && egal(PRESENTATIONS_DE_L_ECRAN, ['epure', 'classique', 'compact'])
+    && Object.isFrozen(PRESENTATIONS_DE_L_ECRAN) && PRESENTATION_PAR_DEFAUT === 'epure'
+    && nomDeLaPresentation('epure') === 'Épuré' && nomDeLaPresentation('classique') === 'Classique' && nomDeLaPresentation('compact') === 'Compact'
+    && [undefined, null, '', 'Épuré', 'EPURE', 'toString', '__proto__', 'constructor', 0].every((k) => nomDeLaPresentation(k) === null),
+  JSON.stringify(PRESENTATIONS_DE_L_ECRAN));
+});
+
+section('G.6 L’écran du choix (M1), lu dans le code : deux cibles sœurs, des `Option` dans un groupe, le nom lu dans l’état, rien n’écrit');
+await sousGarde('G.6', async () => {
+  const f = 'src/components/ApercuDevis.js';
+  const sf = arbreDe(f);
+  const code = sansCommentaires(lire(f));
+  const sourceDe = (n) => n.getText(sf);
+  /* LA RANGÉE : UNE vue `s.rangeeDouble`, et ses deux `Pressable` SŒURS —
+     aucune dans l'autre (S28), aucune rangée de plus (S31). */
+  const doubles = noeudsDe(sf, (n) => ts.isJsxElement(n) && sourceDe(n.openingElement.tagName) === 'View'
+    && /style=\{s\.rangeeDouble\}/.test(sourceDe(n.openingElement)));
+  const cibles = doubles.length === 1 ? noeudsDe(doubles[0], (n) => ts.isJsxElement(n) && sourceDe(n.openingElement.tagName) === 'Pressable') : [];
+  const imbriquee = cibles.some((c) => noeudsDe(c, (n) => n !== c && ts.isJsxElement(n) && sourceDe(n.openingElement.tagName) === 'Pressable').length > 0);
+  const parentDe = (n) => { for (let p = n.parent; p; p = p.parent) if (ts.isJsxElement(p)) return p; return null; };
+  verifier('G.6 la rangée : UNE vue `s.rangeeDouble`, et dedans DEUX `Pressable` sœurs, aucune imbriquée dans l’autre (S28, S31)',
+    doubles.length === 1 && cibles.length === 2 && !imbriquee && cibles.every((c) => parentDe(c) === doubles[0])
+    && (code.match(/s\.rangeeDouble/g) || []).length === 1, `${doubles.length} rangée(s), ${cibles.length} cible(s)`);
+  const [gauche, droite] = cibles;
+  const attr = (el, nom) => { const a = el && attributDe(el.openingElement, nom); return a && a.initializer ? sourceDe(a.initializer) : null; };
+  const styleDe = (nom) => { const m = new RegExp(`\\n {2}${nom}: \\{([^}]*)\\}`).exec(code); return m ? m[1] : ''; };
+  verifier('G.6 chaque cible fait 44 points au moins par sa boîte (`minHeight: TOUCHE`) ; la droite garde sa largeur (S29)',
+    !!gauche && !!droite && /s\.rangee,/.test(attr(gauche, 'style') || '') && /minHeight: TOUCHE/.test(styleDe('rangee'))
+    && /s\.cibleDroite/.test(attr(droite, 'style') || '') && /minHeight: TOUCHE/.test(styleDe('cibleDroite'))
+    && /minWidth: TOUCHE/.test(styleDe('cibleDroite')) && /flexShrink: 0/.test(styleDe('cibleDroite'))
+    && /paddingVertical: S\.xs/.test(styleDe('cibleDroite')), `${styleDe('cibleDroite')}`);
+  verifier('G.6 les deux cibles sont des boutons qui disent s’ils sont ouverts : `aria-expanded` (que le navigateur rend) ET '
+    + '`accessibilityState` ; la droite s’annonce « Présentation : {nom} », avec son indice fermé et ouvert (E2, E9)',
+  !!gauche && !!droite && attr(gauche, 'aria-expanded') === '{montre}' && attr(droite, 'aria-expanded') === '{choix}'
+    && attr(droite, 'accessibilityState') === '{{ expanded: choix }}' && attr(droite, 'accessibilityRole') === '"button"'
+    && attr(droite, 'accessibilityLabel') === '{`${TEXTES_DE_L_ECRAN.presentationCible} : ${nom}`}'
+    && attr(droite, 'accessibilityHint') === '{choix ? TEXTES_DE_L_ECRAN.presentationIndiceOuvert : TEXTES_DE_L_ECRAN.presentationIndice}'
+    && attr(droite, 'onPress') === "{() => basculer('presentation')}", '');
+  /* LE NOM VIENT DE L'ÉTAT DE LA SÉANCE, par la seule porte (E4, S58) :
+     `etat.presentation` n'est lu que par `nomDeLaPresentation(…)`, dans une
+     comparaison `=== etat.presentation`, ou passé à `phrasesDeLApercu` ; et
+     le corps n'a AUCUNE prop `presentation`. */
+  const lectures = noeudsDe(sf, (n) => ts.isPropertyAccessExpression(n) && sourceDe(n) === 'etat.presentation');
+  const permises = lectures.filter((n) => (ts.isCallExpression(n.parent) && sourceDe(n.parent.expression) === 'nomDeLaPresentation')
+    || (ts.isBinaryExpression(n.parent) && n.parent.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken)
+    || (ts.isPropertyAssignment(n.parent) && sourceDe(n.parent.name) === 'presentation'));
+  const fonctionDuCorps = noeudsDe(sf, (n) => ts.isFunctionDeclaration(n) && n.name && n.name.text === 'ApercuDevis')[0];
+  const props = fonctionDuCorps && fonctionDuCorps.parameters[0] && ts.isObjectBindingPattern(fonctionDuCorps.parameters[0].name)
+    ? fonctionDuCorps.parameters[0].name.elements.map((x) => sourceDe(x.propertyName || x.name)) : [];
+  verifier('G.6 le nom de la présentation se lit dans l’état de la séance, par `nomDeLaPresentation` seul — jamais la clé à l’écran, '
+    + 'aucune prop `presentation` (E4, S58)', lectures.length >= 3 && permises.length === lectures.length
+    && /const nom = nomDeLaPresentation\(etat\.presentation\);/.test(code) && egal(props, ['seance', 'onRevenir', 'onChoisirPresentation']),
+  `${lectures.length} lecture(s), ${permises.length} permise(s) ; props ${props.join(', ')}`);
+  /* LES CHOIX : des `Option` importées de `./ui`, dans un `radiogroup`,
+     dans l'ordre de `PRESENTATIONS_DE_L_ECRAN`. */
+  const options = balisesJsx(sf, 'Option');
+  const groupe = options.length === 1 ? parentDe(options[0]) : null;
+  verifier('G.6 les choix sont des `Option` (importées de `./ui`), posées par `PRESENTATIONS_DE_L_ECRAN.map`, dans une vue '
+    + '`accessibilityRole="radiogroup"` (E2)', options.length === 1 && /import \{ BtnMain, Option \} from '\.\/ui';/.test(code)
+    && !!groupe && attr(groupe, 'accessibilityRole') === '"radiogroup"' && /\{PRESENTATIONS_DE_L_ECRAN\.map\(\(p\) => \(\s*<Option/.test(code)
+    && /choisi=\{p === etat\.presentation\}/.test(code) && /libelle=\{nomDeLaPresentation\(p\)\}/.test(code), '');
+  /* `onChoisirPresentation` n'est APPELÉE que dans la branche
+     `vue === 'presentation'` — là où le document n'est pas monté. */
+  const appels = noeudsDe(sf, (n) => estAppelDe(n, 'onChoisirPresentation'));
+  const dansLaBranche = (n) => {
+    for (let p = n.parent; p; p = p.parent) {
+      if (ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && sourceDe(p.left) === 'choix') return true;
+    }
+    return false;
+  };
+  verifier('G.6 `onChoisirPresentation` n’est appelée qu’UNE fois, dans la branche `choix` (= `vue === \'presentation\'`), avec '
+    + '`(p, seance)` ; toucher la présentation déjà choisie rend le document (`setVue(null)`)',
+  appels.length === 1 && dansLaBranche(appels[0]) && sourceDe(appels[0]) === 'onChoisirPresentation(p, seance)'
+    && /const choix = vue === 'presentation';/.test(code)
+    && /onPress=\{\(\) => \(p === etat\.presentation \? setVue\(null\) : onChoisirPresentation\(p, seance\)\)\}/.test(code), '');
+  verifier('G.6 l’étape « présentation » est une attente (`ATTENTE` la contient) : aucune cible pendant une fabrication (I8.1)',
+    /const ATTENTE = new Set\(\[[^\]]*'presentation'[^\]]*\]\);/.test(code), '');
+  /* RIEN N'EST ÉCRIT : ni l'api, ni supabase, ni la file, ni le stockage
+     du téléphone, dans l'écran, la carte, la séance et les deux gestes
+     (S26). */
+  const gestes = [constanteDe(lire('src/screens/SaisieDevisScreen.js'), 'changerPresentationApercu'),
+    constanteDe(lire('src/OpusApp.js'), 'changerPresentationExemple')];
+  const textes = [...['src/components/ApercuDevis.js', 'src/components/CarteApercu.js', 'src/lib/etapes-apercu.js'].map((x) => sansCommentaires(lire(x))),
+    ...gestes.map((g) => g || '')];
+  const ECRIT = /\bapi\b|supabase|AsyncStorage|localStorage|fileRef|\bfile\.|enregistrer|majDevis|setItem/;
+  verifier('G.6 ni `api`, ni `supabase`, ni la file, ni `AsyncStorage`, ni `localStorage` dans l’écran, la carte, la séance et les deux '
+    + 'gestes (S26)', gestes.every(Boolean) && textes.every((x) => !ECRIT.test(x)),
+  textes.map((x, i) => (ECRIT.exec(x) || [null])[0] && `${i} : ${ECRIT.exec(x)[0]}`).filter(Boolean).join(' | '));
+  verifier('G.6 chaque geste remonte la carte : `setCleCarte((k) => k + 1)` et `setCleExemple((k) => k + 1)` (S27 — sans clé neuve, le '
+    + 'dépliant resterait ouvert sur l’ancienne séance)', !!gestes[0] && /setCleCarte\(\(k\) => k \+ 1\);/.test(gestes[0])
+    && !!gestes[1] && /setCleExemple\(\(k\) => k \+ 1\);/.test(gestes[1]), '');
+  /* LA CARTE transmet, et c'est tout. */
+  const carte = sansCommentaires(lire('src/components/CarteApercu.js'));
+  verifier('G.6 la carte reçoit `onChoisirPresentation` et le TRANSMET au corps, telle quelle',
+    /export default function CarteApercu\(\{ seance, onFermer, onChoisirPresentation = null \}\)/.test(carte)
+    && carte.includes('<ApercuDevis seance={seance} onRevenir={onFermer} onChoisirPresentation={onChoisirPresentation} />'), '');
+});
+
 section('H.2 L’écran de l’aperçu : rien n’envoie, rien ne partage, rien n’imprime ; la carte est modale ; la fabrication part du geste');
 await sousGarde('H.2', async () => {
   /* Le `composer` de l'application est celui que ce contrôle fait tourner
@@ -7182,7 +7426,10 @@ await sousGarde('H.2', async () => {
        version d’Opus : …] » —, et « Ce que montre cet aperçu » dit un fait
        par phrase, chacune dans son état (jouées plus bas). */
     numeroEtDate: 'Le numéro et la date du devis se poseront quand vous le remettrez.',
-    presentation: 'La présentation changera avec les trois modèles et votre logo ; le contenu, non.',
+    /* M1 (cahier §6.2) : l'ancienne phrase (« La présentation changera avec
+       les trois modèles et votre logo ; le contenu, non. ») est retirée ;
+       celle-ci dit la présentation REGARDÉE. Copie suivie, mot pour mot. */
+    presentation: 'Cet aperçu est en présentation « {nom} » ; le contenu du devis est le même dans les trois présentations.',
     /* Relecture DROIT-4 du 30/11 : « sortent du code de la consommation » était
        faux — L. 221-2 n'écarte ces chantiers que du chapitre des contrats hors
        établissement et à distance ; le médiateur, les informations de
@@ -7208,9 +7455,35 @@ await sousGarde('H.2', async () => {
     exempleToutUrgent: 'Exemple : tout urgent',
     exempleBatimentNeuf: 'Exemple : bâtiment neuf',
     titreExemple: 'Exemple d’aperçu',
+    /* M1 (cahier §6.2) : le choix de la présentation, en toutes lettres. */
+    presentationCible: 'Présentation',
+    presentationIndice: 'Essayer une autre présentation de ce devis.',
+    presentationIndiceOuvert: 'Touchez de nouveau pour revenir au document.',
+    presentationTete: 'Choisissez une présentation pour voir ce devis autrement. Votre devis ne change pas, et ce choix n’est pas gardé : '
+      + 'l’aperçu s’ouvre toujours en « Épuré ».',
+    presentations: {
+      epure: { nom: 'Épuré', phrase: 'Chaque ligne avec son détail en dessous.' },
+      classique: {
+        nom: 'Classique',
+        phrase: 'Un tableau à colonnes séparées par des traits : la quantité, le prix à l’unité et le total de chaque ligne, et son taux de '
+          + 'TVA au régime réel.',
+      },
+      compact: { nom: 'Compact', phrase: 'Le détail des travaux plus serré, pour gagner un peu de place ; les textes de loi restent entiers.' },
+    },
   };
   verifier('H.2 les textes de l’écran (`TEXTES_DE_L_ECRAN`) = l’Annexe A.2, mot pour mot, dans les deux sens',
-    egal(TEXTES_DE_L_ECRAN, ORACLE_ECRAN), JSON.stringify(Object.keys(TEXTES_DE_L_ECRAN).filter((k) => TEXTES_DE_L_ECRAN[k] !== ORACLE_ECRAN[k])));
+    egal(TEXTES_DE_L_ECRAN, ORACLE_ECRAN), JSON.stringify(Object.keys(TEXTES_DE_L_ECRAN).filter((k) => !egal(TEXTES_DE_L_ECRAN[k], ORACLE_ECRAN[k]))));
+  /* AUCUNE PROMESSE DE M2 (cahier M1 §6.2) : ni « Mon entreprise », ni
+     « logo » dans les textes du choix de la présentation — c'est M2 qui dira
+     où vit le choix, le jour où c'est vrai (S59). Les noms et phrases sont
+     gelés, jusque dans leurs objets. */
+  const textesDuChoix = [TEXTES_DE_L_ECRAN.presentationCible, TEXTES_DE_L_ECRAN.presentationIndice,
+    TEXTES_DE_L_ECRAN.presentationIndiceOuvert, TEXTES_DE_L_ECRAN.presentationTete, TEXTES_DE_L_ECRAN.presentation,
+    TEXTES_DES_ETAPES.presentation, ...Object.values(TEXTES_DE_L_ECRAN.presentations || {}).flatMap((x) => [x.nom, x.phrase])];
+  verifier('H.2 ni « Mon entreprise » ni « logo » dans les textes du choix de la présentation (M2 le dira) ; ses objets sont gelés',
+    textesDuChoix.length === 12 && textesDuChoix.every((x) => typeof x === 'string' && x && !/mon entreprise|logo/i.test(x))
+    && Object.isFrozen(TEXTES_DE_L_ECRAN.presentations) && Object.values(TEXTES_DE_L_ECRAN.presentations).every(Object.isFrozen)
+    && egal(Object.keys(TEXTES_DE_L_ECRAN.presentations), PRESENTATIONS_DE_L_ECRAN), textesDuChoix.join(' | '));
   const JEU = [
     [resumeDuDocument(3), '3 pages · « APERÇU » sur chaque page'], [resumeDuDocument(1), '1 page · « APERÇU » sur chaque page'],
     [ligneAvantLeDocument(3), 'Aperçu du devis, 3 pages'], [ligneAvantLeDocument(1), 'Aperçu du devis, 1 page'],
@@ -7245,7 +7518,9 @@ await sousGarde('H.2', async () => {
      phrase qui nommerait l'attestation décennale sur une page qui ne la
      demande pas dirait faux. */
   const N = 'Le numéro et la date du devis se poseront quand vous le remettrez.';
-  const P = 'La présentation changera avec les trois modèles et votre logo ; le contenu, non.';
+  /* M1 : la phrase de la présentation REGARDÉE — les cas ci-dessous la
+     jouent en Épuré, et le dernier jeu joue les autres. */
+  const P = 'Cet aperçu est en présentation « Épuré » ; le contenu du devis est le même dans les trois présentations.';
   const X = 'Cet exemple est inventé : il ne se remet jamais.';
   const DEC = 'L’attestation décennale n’est pas encore jointe : elle partira avec le devis quand vous l’enverrez.';
   const J1 = 'Le justificatif de label n’est pas encore joint : il partira avec le devis quand vous l’enverrez.';
@@ -7257,9 +7532,19 @@ await sousGarde('H.2', async () => {
   const NEUF = ORACLE_ECRAN.neuf;
   const FICHIER = ORACLE_ECRAN.fichier;
   const vrai = (o = {}) => ({ exemple: false, decennale: false, justificatifs: 0, neuf: false, ...o });
-  const PH = (o) => phrasesDeLApercu(o);
+  const PH = (o) => phrasesDeLApercu({ presentation: 'epure', ...o });
   const JEU_FAITS = [
     ['aucun fait lu : la présentation seule', PH({ faits: null }), [P]],
+    /* M1 (cahier §6.2, E4) : la présentation, par son NOM ; OMISE quand il
+       n'est pas connu — jamais « undefined », jamais la clé. */
+    ['sans présentation : la phrase est omise', phrasesDeLApercu({ faits: vrai() }), [N]],
+    ['présentation `null` : omise', PH({ faits: vrai(), presentation: null }), [N]],
+    ['présentation inconnue : omise', PH({ faits: vrai(), presentation: 'inconnue' }), [N]],
+    ['une clé qui ressemble à un motif de `replace` : omise', PH({ faits: vrai(), presentation: '$&' }), [N]],
+    ['en Classique', PH({ faits: vrai(), presentation: 'classique' }),
+      [N, 'Cet aperçu est en présentation « Classique » ; le contenu du devis est le même dans les trois présentations.']],
+    ['en Compact', PH({ faits: vrai(), presentation: 'compact' }),
+      [N, 'Cet aperçu est en présentation « Compact » ; le contenu du devis est le même dans les trois présentations.']],
     ['un vrai devis sans pièce', PH({ faits: vrai() }), [N, P]],
     ['…la décennale à joindre', PH({ faits: vrai({ decennale: true }) }), [N, DEC, P]],
     ['…un justificatif', PH({ faits: vrai({ justificatifs: 1 }) }), [N, J1, P]],
@@ -7410,10 +7695,15 @@ await sousGarde('H.2', async () => {
   /* L'ÉCRAN ne recompose pas la règle : il appelle `phrasesDeLApercu` avec
      l'état de la séance, et `pasComplet` n'est plus nommé nulle part. */
   const corpsAp = sansCommentaires(lire('src/components/ApercuDevis.js'));
-  verifier('H.2 l’écran appelle `phrasesDeLApercu` (etapes-apercu.js) avec les places, les FAITS, les avis, `pret` et les polices — '
-    + 'et rien dans `src/` ne nomme plus `pasComplet`',
+  verifier('H.2 l’écran appelle `phrasesDeLApercu` (etapes-apercu.js) avec les places, les FAITS, les avis, `pret`, les polices et '
+    + '(M1) la présentation de l’ÉTAT — et rien dans `src/` ne nomme plus `pasComplet`',
   /phrasesDeLApercu\(\{\s*places: etat\.places,\s*faits: etat\.faits,\s*avisEcran: etat\.avisEcran,\s*pret: etat\.etape === 'pret',/.test(corpsAp)
+    && /policesDuTelephone: etat\.etape === 'pret' && issueDesPolices\(etat\.polices\) === 'telephone',\s*presentation: etat\.presentation,\s*\}\);/.test(corpsAp)
     && !/pasComplet/.test(corpsAp) && !/pasComplet/.test(sansCommentaires(lire('src/lib/etapes-apercu.js'))), '');
+  /* L'ANCIENNE PHRASE a quitté tout `src/` (S32). */
+  const anciennes = spawnSync('git', ['grep', '-l', 'La présentation changera avec les trois modèles', '--', 'src'], { encoding: 'utf8' }).stdout.trim();
+  verifier('H.2 l’ancienne phrase « La présentation changera avec les trois modèles et votre logo ; le contenu, non. » n’est plus dans `src/`',
+    anciennes === '', anciennes);
 });
 
 section('H.3 La saisie : l’ouverture figée, une attente de la file qui ne ferme RIEN, la rangée');
@@ -7504,8 +7794,45 @@ await sousGarde('H.3', async () => {
   verifier('H.3 les endroits nommés sont ceux de l’écran : « Déchets », « Énergie (label RGE) », « Le chantier »',
     LES_DECHETS.rangee === 'Déchets' && LE_LABEL.rangee === 'Énergie (label RGE)' && LE_CHANTIER.titre === 'Le chantier',
     `${LES_DECHETS.rangee} | ${LE_LABEL.rangee} | ${LE_CHANTIER.titre}`);
-  verifier('H.3 la carte se monte avec SA séance et se ferme par `fermerCarte` (la flèche, la barre du bas, le retour : un seul chemin)',
-    /\{carte === CARTE_APERCU && !!seanceApercu && \(\s*<CarteApercu key=\{`apercu-\$\{cleCarte\}`\} seance=\{seanceApercu\} onFermer=\{fermerCarte\} \/>/.test(code), '');
+  /* M1 (cahier §6.5) : la balise gagne `onChoisirPresentation`, et la voici
+     ENTIÈRE. */
+  verifier('H.3 la carte se monte avec SA séance, se ferme par `fermerCarte` (la flèche, la barre du bas, le retour : un seul chemin) et '
+    + 'reçoit le geste du choix de la présentation — la balise figée ENTIÈRE',
+  reduit(code).includes(reduit(['{carte === CARTE_APERCU && !!seanceApercu && (',
+    '  <CarteApercu',
+    '    key={`apercu-${cleCarte}`}',
+    '    seance={seanceApercu}',
+    '    onFermer={fermerCarte}',
+    '    onChoisirPresentation={changerPresentationApercu}',
+    '  />',
+    ')}'].join('\n'))) && (code.match(/<CarteApercu\b/g) || []).length === 1, '');
+  /* LE GESTE DU CHOIX (M1, cahier §6.5), figé ENTIER : il demande à la
+     séance prête une séance NEUVE (`dansLaPresentation`), la range dans une
+     RÉFÉRENCE et dans l'état, change la clé de la carte, puis la démarre —
+     ni enregistrement, ni lecture. */
+  const CHANGER = reduit([
+    'const changerPresentationApercu = (presentation, seance) => {',
+    '  if (carteRef.current !== CARTE_APERCU || !seance) return;',
+    '  const neuve = seance.dansLaPresentation(presentation);',
+    '  if (!neuve) return;',
+    '  seanceApercuRef.current = neuve;',
+    '  setSeanceApercu(neuve);',
+    '  setCleCarte((k) => k + 1);',
+    '  neuve.demarrer();',
+    '};',
+  ].join('\n'));
+  const changer = constanteDe(code, 'changerPresentationApercu');
+  verifier('H.3 `changerPresentationApercu` figée ENTIÈRE (cahier M1 §6.5)', !!changer && reduit(changer) === CHANGER,
+    changer ? reduit(changer).slice(0, 300) : 'absente');
+  /* …et `fermerCarte` COMMENCE par arrêter la séance neuve : un choix PUIS
+     une fermeture avant le rendu suivant laisseraient une séance sans corps
+     pour l'arrêter (S62). La référence naît vide. */
+  const fermer = constanteDe(code, 'fermerCarte');
+  verifier('H.3 la PREMIÈRE instruction de `fermerCarte` arrête la séance d’une autre présentation ; `seanceApercuRef = useRef(null)` (S62)',
+    !!fermer && reduit(fermer).startsWith('const fermerCarte = () => { if (carteRef.current === CARTE_APERCU && seanceApercuRef.current) '
+      + 'seanceApercuRef.current.arreter(); enregistrerCarte();')
+    && /\n {2}const seanceApercuRef = useRef\(null\);\n/.test(code)
+    && (code.match(/seanceApercuRef\.current = /g) || []).length === 1, fermer ? reduit(fermer).slice(0, 200) : 'absente');
   const imports = importsStatiquesDe(sf);
   verifier('H.3 la saisie importe l’enveloppe SANS extension (`../lib/devis-pdf`, `../components/CarteApercu`) : Metro choisit '
     + 'la variante de la plateforme (K12)', imports.includes('../lib/devis-pdf') && imports.includes('../components/CarteApercu')
@@ -7564,6 +7891,34 @@ await sousGarde('H.4', async () => {
     && ouvrirExemple.includes('      lire: async () => (__DEV__ ? require(\'./data/apercu-exemples\')[fonction](new Date()) : null),\n')
     && /attendreLaFile: async \(\) => \(\{ ok: true \}\),/.test(ouvrirExemple) && /seance\.demarrer\(\);/.test(ouvrirExemple),
   ouvrirExemple ? ouvrirExemple.slice(0, 400) : 'absente');
+
+  /* M1 (cahier §6.5) : le JUMEAU du geste de la saisie, figé ENTIER — la
+     séance prête d'un exemple en rend une neuve, qui reprend la lecture de
+     l'exemple déjà fabriqué : AUCUN `require` ici. Et la balise de l'écran
+     des exemples, ENTIÈRE. */
+  const CHANGER_EXEMPLE = reduit([
+    'const changerPresentationExemple = (presentation, seance) => {',
+    '  if (!(__DEV__ && STATUT === \'essai\') || !seance) return;',
+    '  const neuve = seance.dansLaPresentation(presentation);',
+    '  if (!neuve) return;',
+    '  setSeanceExemple(neuve);',
+    '  setCleExemple((k) => k + 1);',
+    '  neuve.demarrer();',
+    '};',
+  ].join('\n'));
+  const changerExemple = constanteDe(opus, 'changerPresentationExemple');
+  verifier('H.4 `changerPresentationExemple` figée ENTIÈRE (cahier M1 §6.5) : les deux conditions d’Opus Dev, la séance neuve, une clé '
+    + 'neuve, démarrée — aucun `require`', !!changerExemple && reduit(changerExemple) === CHANGER_EXEMPLE && !/require/.test(changerExemple),
+  changerExemple ? reduit(changerExemple).slice(0, 300) : 'absente');
+  verifier('H.4 l’écran des exemples monte le corps avec SA séance, revient à « Mes devis », et reçoit le geste du choix — la balise '
+    + 'figée ENTIÈRE', reduit(opus).includes(reduit(['{screen === \'apercuExemple\' && !!seanceExemple && (',
+    '  <ApercuDevis',
+    '    key={`exemple-${cleExemple}`}',
+    '    seance={seanceExemple}',
+    '    onRevenir={() => setScreen(\'devis\')}',
+    '    onChoisirPresentation={changerPresentationExemple}',
+    '  />',
+    ')}'].join('\n'))) && (opus.match(/<ApercuDevis\b/g) || []).length === 1, '');
 
   /* Ce qui ne se charge qu'au geste n'est importé en haut d'AUCUN fichier
      (ni `import`, ni `export from`, ni `require` hors d'une fonction) — la
@@ -7742,7 +8097,7 @@ await sousGarde('H.5', async () => {
   const texte = lignes.join('\n');
   verifier('H.5 la page contient bien « NOM-TÉMOIN » et « 99 rue TÉMOIN » — et les Détails, NI l’un NI l’autre', html.includes('NOM-TÉMOIN')
     && html.includes('99 rue TÉMOIN') && !texte.includes('TÉMOIN') && !texte.includes('NOM-'), texte);
-  const attendues = ['Version d’iOS : 26.1', 'Étape : pret', 'Pages : expo-print 2 · pdf-lib 2', 'Polices d’Opus : oui',
+  const attendues = ['Version d’iOS : 26.1', 'Étape : pret', 'Présentation : Épuré', 'Pages : expo-print 2 · pdf-lib 2', 'Polices d’Opus : oui',
     'Polices lues : Inter-Regular, Oswald-SemiBold ; 0 image', 'Métadonnées : Creator Essai · Producer verifier-apercu · Title Aperçu du devis',
     'Fichier brut encore là : non', `Adresse vue par l’afficheur : ${DOSSIER_APERCU}/id-1.pdf`, 'Adresses refusées : about:blank',
     `Empreintes : html ${empreinteFnv1a(html)}`];
@@ -7754,6 +8109,14 @@ await sousGarde('H.5', async () => {
   verifier('H.5 « Aucune police lue ; 2 images » ; un refus dit son étape et son erreur', image.includes('Aucune police lue ; 2 images')
     && image.includes('Polices d’Opus : non') && refus.includes('Étape : refus (marque)') && refus.includes('Erreur : casse')
     && !refus.some((l) => l.startsWith('Pages :')), JSON.stringify([image, refus]));
+  /* M1 (cahier §6.2) : la présentation, par son NOM — jamais sa clé ; rien
+     quand elle n'est pas connue. */
+  const enClassique = detailsDeFabrication({ etat: { ...e, presentation: 'classique' } });
+  const sansNom = [null, 'inconnue', undefined].map((p) => detailsDeFabrication({ etat: { ...e, presentation: p } }));
+  verifier('H.5 « Présentation : Classique » en Classique ; aucune ligne « Présentation » sans nom connu ; la clé jamais écrite (S33)',
+    enClassique.includes('Présentation : Classique') && enClassique.filter((l) => l.startsWith('Présentation')).length === 1
+    && sansNom.every((ls) => !ls.some((l) => l.startsWith('Présentation'))) && !enClassique.join('\n').includes('classique'),
+  JSON.stringify(enClassique.filter((l) => l.startsWith('Présentation'))));
   verifier('H.5 la phrase des polices du téléphone existe (l’écran la montre quand l’issue est « telephone »)',
     typeof PHRASE_POLICES_DU_TELEPHONE === 'string' && PHRASE_POLICES_DU_TELEPHONE.length > 20, String(PHRASE_POLICES_DU_TELEPHONE));
 });

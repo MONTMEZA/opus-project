@@ -4363,6 +4363,21 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
     seance.demarrer();
   };
 
+  /* UNE AUTRE PRÉSENTATION D'UN EXEMPLE (M1, cahier §6.5) — le jumeau de
+     `changerPresentationApercu` (la saisie) : la séance prête en rend une
+     NEUVE, qui reprend la lecture de l'exemple déjà fabriqué ; aucun
+     `require` ici. Ce qui reste ouvert, et c'est dit : quitter l'écran des
+     exemples dans le même instant qu'un choix laisserait la séance neuve
+     sans corps (Opus Dev seulement). */
+  const changerPresentationExemple = (presentation, seance) => {
+    if (!(__DEV__ && STATUT === 'essai') || !seance) return;
+    const neuve = seance.dansLaPresentation(presentation);
+    if (!neuve) return;
+    setSeanceExemple(neuve);
+    setCleExemple((k) => k + 1);
+    neuve.demarrer();
+  };
+
   const ouvrirMaBase = () => {
     setOrigineMaBase(screen === 'devis' ? 'devis' : 'profil');
     setScreen('postes');
@@ -5438,7 +5453,12 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
         )}
 
         {screen === 'apercuExemple' && !!seanceExemple && (
-          <ApercuDevis key={`exemple-${cleExemple}`} seance={seanceExemple} onRevenir={() => setScreen('devis')} />
+          <ApercuDevis
+            key={`exemple-${cleExemple}`}
+            seance={seanceExemple}
+            onRevenir={() => setScreen('devis')}
+            onChoisirPresentation={changerPresentationExemple}
+          />
         )}
 
         {screen === 'postes' && (

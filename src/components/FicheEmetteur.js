@@ -44,9 +44,11 @@ import React, {
 } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import {
-  C, F, T, S, R, TOUCHE, APPUI, interligne, rond,
+  C, F, T, S, R, TOUCHE, APPUI, interligne,
 } from '../theme';
-import { BtnMini, TextArea, Interrupteur } from './ui';
+import {
+  BtnMini, TextArea, Interrupteur, Option,
+} from './ui';
 import ChampLocal from './ChampLocal';
 import ChampVille from './ChampVille';
 import { ChevronDown, ChevronRight, Plus } from './icons';
@@ -192,34 +194,12 @@ export function memeEtat(a, b) {
 /*  LES BRIQUES : une option, un interrupteur, une section               */
 /* ==================================================================== */
 
-/**
- * UN CHOIX, et pas une pastille. Une rangée entière de 44 points au moins,
- * annoncée « bouton radio » avec son état : `PillToggle` atteint les 44 par
- * `hitSlop`, que le navigateur ignore, et ne se mesure donc pas ici.
- */
-export function Option({ choisi, libelle, aide, onPress }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: !!choisi }}
-      /* `react-native-web` n'émet PAS `aria-checked` depuis
-         `accessibilityState` — mesuré au navigateur le 18/10 : les cinq
-         options sortaient sans état, et un lecteur d'écran n'y entendait
-         aucun choix. La propriété `aria-*`, React Native la comprend aussi
-         (comme `aria-selected` dans `ui.js`). */
-      aria-checked={!!choisi}
-      accessibilityLabel={aide ? `${libelle}. ${aide}` : libelle}
-      style={({ pressed }) => [s.option, choisi && s.optionChoisie, pressed && APPUI.discret]}
-    >
-      <View style={[s.rond, choisi && s.rondPlein]} />
-      <View style={s.optionTexte}>
-        <Text style={s.optionLibelle}>{libelle}</Text>
-        {!!aide && <Text style={s.optionAide}>{aide}</Text>}
-      </View>
-    </Pressable>
-  );
-}
+/* `Option` a déménagé dans `ui.js` (M1, 01/12/2026) : l'aperçu d'un devis
+   s'en sert pour choisir sa présentation, et deux copies se seraient
+   désalignées. C'est le MÊME composant, au pixel près ; ce fichier garde
+   ses trois styles de texte (`optionTexte`, `optionLibelle`, `optionAide`),
+   qui servent aussi à ses rangées de lieux, de signes et de
+   sous-traitants. */
 
 /* `Interrupteur` a déménagé dans `ui.js` (lot 1 du devis, 22/10/2026) : le
    devis en a besoin aussi, et deux copies se seraient désalignées. C'est
@@ -1601,22 +1581,12 @@ const s = StyleSheet.create({
      que 4,19 : 1 (relecture du 19/10/2026). Même règle que `accentTexte`. */
   declare: { fontFamily: F.inter6, fontSize: T.petit, color: C.okTexte, marginTop: S.xs },
   options: { gap: S.xs },
-  /* UNE OPTION est une rangée de formulaire : angle VIF, et la bordure des
-     champs, qui dit OÙ APPUYER (3,85 : 1 sur blanc). 44 points au moins. */
-  option: {
-    flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: TOUCHE,
-    paddingVertical: S.sm, paddingHorizontal: S.md,
-    borderWidth: 1, borderColor: C.bordChamp, backgroundColor: C.surface,
-  },
-  optionChoisie: { borderColor: C.accent2, borderWidth: 2 },
+  /* Les rangées de lieux, de signes et de sous-traitants écrivent avec les
+     mots d'`Option` (qui vit dans `ui.js` depuis M1) : ses trois styles de
+     texte restent ici, au caractère près ceux de `ui.js`. */
   optionTexte: { flex: 1, minWidth: 0, gap: S.xs },
   optionLibelle: { fontFamily: F.inter6, fontSize: T.courant, color: C.ink },
   optionAide: { fontFamily: F.inter, fontSize: T.petit, color: C.muted, lineHeight: interligne(T.petit) },
-  rond: {
-    width: S.lg + S.xs, height: S.lg + S.xs, borderRadius: rond(S.lg + S.xs),
-    borderWidth: 2, borderColor: C.bordChamp,
-  },
-  rondPlein: { borderColor: C.accent2, borderWidth: 6 },
   replie: { flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: TOUCHE },
   replieTexte: { fontFamily: F.oswald6, fontSize: T.courant, color: C.accent2 },
   ligneCp: { flexDirection: 'row', gap: S.md },

@@ -915,6 +915,12 @@ export default function SaisieDevisScreen({
      reçue par la carte, qui l'arrête en se démontant. Une carte rouverte en
      reçoit une neuve. */
   const [seanceApercu, setSeanceApercu] = useState(null);
+  /* M1 (cahier §6.5) : la séance d'une AUTRE présentation, posée par
+     `changerPresentationApercu`. Une RÉFÉRENCE, que `fermerCarte` arrête :
+     la seule fenêtre que la séance ne garde pas elle-même — un choix PUIS
+     une fermeture avant le rendu suivant, et la séance neuve n'aurait jamais
+     de corps pour l'arrêter. */
+  const seanceApercuRef = useRef(null);
   /* Le geste de l'aperçu est verrouillé par une RÉFÉRENCE, relâchée dans un
      `finally` : deux appuis rapprochés ne créent qu'une séance. */
   const gesteApercu = useRef(false);
@@ -1719,6 +1725,7 @@ export default function SaisieDevisScreen({
   };
 
   const fermerCarte = () => {
+    if (carteRef.current === CARTE_APERCU && seanceApercuRef.current) seanceApercuRef.current.arreter();
     enregistrerCarte();
     poserCarte(null);
     if (rappels.current.onCarte) rappels.current.onCarte(null);
@@ -2356,6 +2363,22 @@ export default function SaisieDevisScreen({
     } finally {
       gesteApercu.current = false;
     }
+  };
+
+  /* UNE AUTRE PRÉSENTATION (M1, cahier §6.1, §6.5) : la séance prête en
+     rend une NEUVE (`dansLaPresentation`), qui reprend sa lecture — rien
+     n'est enregistré, rien n'est relu, et le choix n'est gardé nulle part.
+     Une clé neuve remonte la carte : le document revient, et l'ancien corps
+     arrête l'ancienne séance (déjà arrêtée par `dansLaPresentation`). Deux
+     appuis rapprochés n'en font qu'un : la séance remplacée rend `null`. */
+  const changerPresentationApercu = (presentation, seance) => {
+    if (carteRef.current !== CARTE_APERCU || !seance) return;
+    const neuve = seance.dansLaPresentation(presentation);
+    if (!neuve) return;
+    seanceApercuRef.current = neuve;
+    setSeanceApercu(neuve);
+    setCleCarte((k) => k + 1);
+    neuve.demarrer();
   };
 
   const sortir = async ({ parLeRetour = false } = {}) => {
@@ -3222,7 +3245,12 @@ export default function SaisieDevisScreen({
           créée par le geste ; la carte l'arrête en se démontant (fermer la
           carte, c'est effacer l'aperçu). */}
       {carte === CARTE_APERCU && !!seanceApercu && (
-        <CarteApercu key={`apercu-${cleCarte}`} seance={seanceApercu} onFermer={fermerCarte} />
+        <CarteApercu
+          key={`apercu-${cleCarte}`}
+          seance={seanceApercu}
+          onFermer={fermerCarte}
+          onChoisirPresentation={changerPresentationApercu}
+        />
       )}
 
       {rendreLaFeuille()}

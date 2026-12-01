@@ -9,6 +9,10 @@
  * Elle enchaîne, chacune annoncée à l'écran par son état :
  *   (attendre un aperçu précédent) → enregistrement → lecture → composition
  *   → mise en page → marque → prêt
+ * — ou, pour une séance née d'un CHOIX de présentation (M1, cahier §6.1) :
+ *   (attendre) → présentation → composition → mise en page → marque → prêt,
+ * sans rien enregistrer ni relire : elle reprend la lecture de la séance
+ * qu'elle remplace (`dansLaPresentation`).
  * et s'arrête sur un REFUS qui dit quoi, avec UN bouton : « Réessayer » quand
  * réessayer peut réussir, « Revenir au devis » quand il faut d'abord changer
  * le devis (§6.3 : relancer un refus d'enregistrement relancerait le même
@@ -48,7 +52,20 @@ export const TEXTES_DES_ETAPES = Object.freeze({
   lecture: 'Lecture du devis…',
   mise_en_page: 'Mise en page…',
   marque: 'Marque « APERÇU » sur chaque page…',
+  /* M1 (cahier §6.2) : l'étape d'une séance née d'un choix. « {nom} » est
+     rempli par une FONCTION (`texteDeLEtape`), avec le NOM de la
+     présentation — jamais sa clé. */
+  presentation: 'Présentation « {nom} »…',
 });
+
+/**
+ * LES TROIS PRÉSENTATIONS QUE L'ÉCRAN SAIT CHOISIR (M1, cahier §6.2) — les
+ * clés du gabarit (`PRESENTATIONS`, `devis-html.js`), écrites une SECONDE
+ * fois ici, VOULU : ce fichier n'importe rien (C.1), et `verifier-apercu`
+ * compare les deux listes, dans le même ordre. Épuré d'abord : c'est la
+ * présentation par défaut, celle où l'aperçu s'ouvre toujours.
+ */
+export const PRESENTATIONS_DE_L_ECRAN = Object.freeze(['epure', 'classique', 'compact']);
 
 /** La phrase qui s'ajoute à « Mise en page… » passé 5 s (E-M8). */
 export const PHRASE_LONG_DEVIS = 'Sur un long devis, cela peut prendre jusqu’à une minute.';
@@ -140,7 +157,12 @@ export const TEXTES_DE_L_ECRAN = Object.freeze({
      29/11 : le bâtiment neuf n'a pas de place non plus). Chaque phrase n'est
      dite que dans SON état (`phrasesDeLApercu`). */
   numeroEtDate: 'Le numéro et la date du devis se poseront quand vous le remettrez.',
-  presentation: 'La présentation changera avec les trois modèles et votre logo ; le contenu, non.',
+  /* M1 (cahier §6.2) : la phrase de 2c-2 (« La présentation changera avec
+     les trois modèles et votre logo ; le contenu, non. ») est retirée — les
+     trois présentations existent. Celle-ci dit laquelle on regarde ;
+     « {nom} » est rempli par une fonction (`phrasesDeLApercu`), et la
+     phrase est OMISE quand le nom n'est pas connu. */
+  presentation: 'Cet aperçu est en présentation « {nom} » ; le contenu du devis est le même dans les trois présentations.',
   neuf: 'Ce devis porte sur un bâtiment neuf ou une transformation importante (« Le chantier ») : ces chantiers '
     + 'sortent des règles du code de la consommation sur les contrats signés hors de vos locaux ou à distance '
     + '(art. L.\u00a0221-2), donc la page ne porte ni le droit de rétractation et son formulaire, ni '
@@ -163,7 +185,42 @@ export const TEXTES_DE_L_ECRAN = Object.freeze({
   exempleToutUrgent: 'Exemple : tout urgent',
   exempleBatimentNeuf: 'Exemple : bâtiment neuf',
   titreExemple: 'Exemple d’aperçu',
+  /* LE CHOIX DE LA PRÉSENTATION (M1, cahier §6.2, §6.3, §6.4) : la cible de
+     la rangée, son indice pour VoiceOver (fermée, puis ouverte), la tête du
+     dépliant, et chaque présentation, son NOM et sa phrase. Ni « Mon
+     entreprise », ni « logo » : c'est M2 qui dira où vit le choix, le jour
+     où c'est vrai. */
+  presentationCible: 'Présentation',
+  presentationIndice: 'Essayer une autre présentation de ce devis.',
+  presentationIndiceOuvert: 'Touchez de nouveau pour revenir au document.',
+  presentationTete: 'Choisissez une présentation pour voir ce devis autrement. Votre devis ne change pas, et ce choix '
+    + 'n’est pas gardé : l’aperçu s’ouvre toujours en « Épuré ».',
+  presentations: Object.freeze({
+    epure: Object.freeze({ nom: 'Épuré', phrase: 'Chaque ligne avec son détail en dessous.' }),
+    classique: Object.freeze({
+      nom: 'Classique',
+      phrase: 'Un tableau à colonnes séparées par des traits : la quantité, le prix à l’unité et le total de chaque ligne, '
+        + 'et son taux de TVA au régime réel.',
+    }),
+    compact: Object.freeze({
+      nom: 'Compact',
+      phrase: 'Le détail des travaux plus serré, pour gagner un peu de place ; les textes de loi restent entiers.',
+    }),
+  }),
 });
+
+/**
+ * LE NOM D'UNE PRÉSENTATION, à l'écran (M1, cahier §6.2, E4) — le SEUL
+ * passage de la clé au nom. `null` pour une clé inconnue : l'écran omet
+ * alors ce qu'il ne sait pas nommer, et n'écrit jamais la clé.
+ */
+export function nomDeLaPresentation(cle) {
+  return PRESENTATIONS_DE_L_ECRAN.includes(cle) ? TEXTES_DE_L_ECRAN.presentations[cle].nom : null;
+}
+
+/* « {nom} » rempli par une FONCTION de remplacement (la règle de 2b-6,
+   ÉCRAN-3) : un nom n'est jamais lu comme un motif de `replace`. */
+const avecLeNom = (gabarit, nom) => gabarit.replace('{nom}', () => nom);
 
 /**
  * LES PIÈCES QUE LA PAGE DIT « À JOINDRE » OU « À ANNEXER » (2c-2, cahier
@@ -208,7 +265,8 @@ export function faitsDeLaPage(f) {
  *   1. ce qu'il manque (`phraseDeCeQuiManque`, sur la liste LUE) ;
  *   2. le numéro et la date — un VRAI devis, jamais un exemple ;
  *   3. les pièces « à joindre » — un vrai devis dont la page en porte ;
- *   4. la présentation — toujours ;
+ *   4. la présentation REGARDÉE (M1) — quand son nom est connu, sinon
+ *      omise (jamais « undefined », jamais la clé) ;
  *   5. le bâtiment neuf — la page ne porte pas les blocs de rétractation
  *      PARCE QUE le devis est « Oui » au neuf (`faits.neuf`), et l'avis est
  *      sous « À vérifier » ;
@@ -220,7 +278,7 @@ export function faitsDeLaPage(f) {
  * ce qu'on n'a pas lu de sa page.
  */
 export function phrasesDeLApercu({
-  places = null, faits = null, avisEcran = [], pret = false, policesDuTelephone = false,
+  places = null, faits = null, avisEcran = [], pret = false, policesDuTelephone = false, presentation = null,
 } = {}) {
   const p = [];
   const manque = phraseDeCeQuiManque(places);
@@ -231,7 +289,8 @@ export function phrasesDeLApercu({
     const pieces = phraseDesPiecesAJoindre(f.decennale, f.justificatifs);
     if (pieces) p.push(pieces);
   }
-  p.push(TEXTES_DE_L_ECRAN.presentation);
+  const nom = nomDeLaPresentation(presentation);
+  if (nom) p.push(avecLeNom(TEXTES_DE_L_ECRAN.presentation, nom));
   if (f && f.neuf) p.push(TEXTES_DE_L_ECRAN.neuf);
   if (f && f.exemple) p.push(TEXTES_DE_L_ECRAN.exemple);
   (Array.isArray(avisEcran) ? avisEcran : []).forEach((a) => {
@@ -362,17 +421,28 @@ const message = (e) => (e && e.message ? String(e.message) : String(e));
  *     ou `{ ok: false, raison: 'devis_absent' | 'regime_contradictoire' |
  *     'liste_non_lue', phrase?, liste? }` ;
  *   - `fabrique` : `creerFabrique()` (ou celle du web, `surLeWeb: true`) ;
- *   - `maintenant()`, `attendre(ms)` ; `annoncer(texte)`, `vibrer(nom)`.
- *   → { demarrer, arreter, abonner, lire, echecAffichage }
- * Un outil manquant LÈVE à la création : c'est une faute de programmation.
+ *   - `maintenant()`, `attendre(ms)` ; `annoncer(texte)`, `vibrer(nom)` ;
+ *   - (M1, cahier §6.1) `presentation` : une clé de
+ *     `PRESENTATIONS_DE_L_ECRAN`, Épuré par défaut — passée à `composer` en
+ *     troisième argument (`{ presentation }`) et rangée dans l'état prêt ;
+ *   - (M1) `lecture` : `{ donnees, instant }`, la lecture d'une séance
+ *     précédente. AVEC elle, la séance n'enregistre RIEN et ne relit RIEN :
+ *     une étape « Présentation « … »… », puis la composition avec ces
+ *     données et CET instant — le contenu est le même dans les trois
+ *     présentations par construction, et le choix marche sans réseau.
+ *   → { demarrer, arreter, abonner, lire, echecAffichage, dansLaPresentation }
+ * Un outil manquant, ou une présentation inconnue, LÈVE à la création :
+ * c'est une faute de programmation.
  */
 export function creerSeance({
   attendreLaFile, lire: lireLesDonnees, composer, fabrique, maintenant, attendre, annoncer = null, vibrer = null,
+  presentation = 'epure', lecture = null,
 } = {}) {
   const fonctions = { attendreLaFile, lire: lireLesDonnees, composer, maintenant, attendre };
   const absents = Object.keys(fonctions).filter((k) => typeof fonctions[k] !== 'function');
   if (!fabrique || typeof fabrique.fabriquer !== 'function' || typeof fabrique.effacer !== 'function') absents.push('fabrique');
   if (absents.length) throw new Error(`creerSeance : il manque ${absents.join(', ')}`);
+  if (!PRESENTATIONS_DE_L_ECRAN.includes(presentation)) throw new Error(`creerSeance : présentation inconnue (${String(presentation)})`);
 
   let etat = Object.freeze({ etape: 'repos' });
   const abonnes = new Set();
@@ -380,6 +450,12 @@ export function creerSeance({
   let tour = 0;
   let courante = null;
   let fichier = null;
+  /* LA LECTURE GARDÉE (M1) : `{ donnees, instant }` — celle reçue à la
+     création, ou celle que cette séance a faite. Relâchée à l'arrêt. Et
+     `remplacee` : cette séance a déjà rendu un successeur (deux appuis dans
+     le même rendu n'en font qu'un). */
+  let gardee = lecture ? { donnees: lecture.donnees, instant: lecture.instant } : null;
+  let remplacee = false;
 
   const vivant = (n) => !arrete && n === tour;
   const poser = (n, nouveau) => {
@@ -406,8 +482,12 @@ export function creerSeance({
     const durees = {};
     let annonceFaite = false;
     const etape = (nom, plus = {}) => {
-      const ok = poser(n, { etape: nom, texte: TEXTES_DES_ETAPES[nom], ...plus });
-      if (ok && !annonceFaite) { annonceFaite = true; dire(TEXTES_DES_ETAPES[nom]); }
+      /* L'annonce dit le texte POSÉ (M1) : celui de l'étape « présentation »
+         porte le nom de la présentation. */
+      const texte = nom === 'presentation'
+        ? avecLeNom(TEXTES_DES_ETAPES.presentation, nomDeLaPresentation(presentation)) : TEXTES_DES_ETAPES[nom];
+      const ok = poser(n, { etape: nom, texte, ...plus });
+      if (ok && !annonceFaite) { annonceFaite = true; dire(texte); }
       return ok;
     };
 
@@ -421,45 +501,59 @@ export function creerSeance({
       if (issue === TROP) { refuser(n, { phrase: PHRASES_DE_LA_SEANCE.precedent, origine: 'attente_precedent' }); return; }
     }
 
-    /* L'ENREGISTREMENT : ce qui n'est pas en base n'a pas d'aperçu. */
-    if (!etape('enregistrement')) return;
-    const t0 = instant();
-    let bilan;
-    try { bilan = await attendreLaFile(); } catch (e) {
-      refuser(n, { phrase: inattendue('enregistrement'), origine: 'enregistrement', detail: message(e) });
-      return;
-    }
-    if (!vivant(n)) return;
-    durees.enregistrement = instant() - t0;
-    if (!bilan || bilan.ok !== true) {
-      refuser(n, { phrase: phraseDeLEnregistrement(bilan), bouton: 'revenir', origine: 'enregistrement' });
-      return;
-    }
+    /* UNE SÉANCE NÉE D'UN CHOIX (M1) : ni enregistrement, ni lecture — la
+       lecture de la séance remplacée, et son instant. */
+    let donnees;
+    let quand;
+    if (lecture) {
+      if (!etape('presentation')) return;
+      ({ donnees, instant: quand } = gardee);
+    } else {
+      /* L'ENREGISTREMENT : ce qui n'est pas en base n'a pas d'aperçu. */
+      if (!etape('enregistrement')) return;
+      const t0 = instant();
+      let bilan;
+      try { bilan = await attendreLaFile(); } catch (e) {
+        refuser(n, { phrase: inattendue('enregistrement'), origine: 'enregistrement', detail: message(e) });
+        return;
+      }
+      if (!vivant(n)) return;
+      durees.enregistrement = instant() - t0;
+      if (!bilan || bilan.ok !== true) {
+        refuser(n, { phrase: phraseDeLEnregistrement(bilan), bouton: 'revenir', origine: 'enregistrement' });
+        return;
+      }
 
-    /* LA LECTURE, au moment du geste. */
-    if (!etape('lecture')) return;
-    const t1 = instant();
-    let lu;
-    try { lu = await lireLesDonnees(); } catch (e) {
-      refuser(n, { phrase: inattendue('lecture'), origine: 'lecture', detail: message(e) });
-      return;
-    }
-    if (!vivant(n)) return;
-    durees.lecture = instant() - t1;
-    if (!lu || lu.ok !== true) {
-      refuser(n, {
-        phrase: lu && typeof lu.phrase === 'string' && lu.phrase ? lu.phrase : inattendue('lecture'),
-        bouton: lu && lu.bouton === 'revenir' ? 'revenir' : 'reessayer',
-        origine: 'lecture',
-        detail: lu ? lu.detail : null,
-      });
-      return;
+      /* LA LECTURE, au moment du geste. */
+      if (!etape('lecture')) return;
+      const t1 = instant();
+      let lu;
+      try { lu = await lireLesDonnees(); } catch (e) {
+        refuser(n, { phrase: inattendue('lecture'), origine: 'lecture', detail: message(e) });
+        return;
+      }
+      if (!vivant(n)) return;
+      durees.lecture = instant() - t1;
+      if (!lu || lu.ok !== true) {
+        refuser(n, {
+          phrase: lu && typeof lu.phrase === 'string' && lu.phrase ? lu.phrase : inattendue('lecture'),
+          bouton: lu && lu.bouton === 'revenir' ? 'revenir' : 'reessayer',
+          origine: 'lecture',
+          detail: lu ? lu.detail : null,
+        });
+        return;
+      }
+      /* L'instant de la composition, calculé UNE fois, et gardé avec les
+         données : un successeur composera au même instant. */
+      donnees = lu.donnees;
+      quand = maintenant();
+      gardee = { donnees, instant: quand };
     }
 
     /* LA COMPOSITION : l'instantané, le document, la page. */
     const t2 = instant();
     let c;
-    try { c = await composer(lu.donnees, maintenant()); } catch (e) {
+    try { c = await composer(donnees, quand, { presentation }); } catch (e) {
       refuser(n, { phrase: inattendue('composition'), origine: 'composition', detail: message(e) });
       return;
     }
@@ -472,6 +566,9 @@ export function creerSeance({
         refuser(n, { phrase: `${PHRASES_DE_LA_SEANCE.prefixeRegime}${c.phrase}`, bouton: 'revenir', origine: 'composition' });
       } else if (c && c.raison === 'liste_non_lue' && Object.prototype.hasOwnProperty.call(PHRASE_DE_LA_LISTE, c.liste)) {
         refuser(n, { phrase: PHRASE_DE_LA_LISTE[c.liste], bouton: 'revenir', origine: 'lecture', detail: `liste_non_lue ${c.liste}` });
+      } else if (c && c.raison === 'presentation_inconnue') {
+        /* M1 (E11) : réessayer rendrait le même refus. */
+        refuser(n, { phrase: inattendue('composition'), bouton: 'revenir', origine: 'composition', detail: c.raison });
       } else refuser(n, { phrase: inattendue('composition'), origine: 'composition', detail: c ? c.raison : null });
       return;
     }
@@ -480,6 +577,7 @@ export function creerSeance({
        composition, passent à l'écran sous leur forme fermée. */
     const apercu = {
       avisEcran: Array.isArray(doc.avisEcran) ? doc.avisEcran : [], places: c.places || null, faits: faitsDeLaPage(c.faits),
+      presentation,
     };
 
     /* AU NAVIGATEUR : la page dans le cadre web, sans mise en page ni marque
@@ -550,7 +648,25 @@ export function creerSeance({
   function arreter() {
     if (arrete) return;
     arrete = true;
+    gardee = null;
     if (fichier) { effacer(fichier); fichier = null; }
+  }
+
+  /** UNE AUTRE PRÉSENTATION (M1, cahier §6.1) : une séance NEUVE, non
+   *  démarrée, faite des mêmes outils, avec la lecture gardée — ou `null` si
+   *  cette séance est arrêtée, a déjà rendu un successeur, n'est ni prête ni
+   *  au navigateur, ou si `p` est inconnue ou la sienne. En rendant un
+   *  successeur, elle S'ARRÊTE : son fichier est effacé tout de suite (le
+   *  choix se fait dans le dépliant, où l'afficheur n'est pas monté). */
+  function dansLaPresentation(p) {
+    if (arrete || remplacee || !gardee || (etat.etape !== 'pret' && etat.etape !== 'web')
+      || !PRESENTATIONS_DE_L_ECRAN.includes(p) || p === presentation) return null;
+    remplacee = true;
+    const neuve = creerSeance({
+      attendreLaFile, lire: lireLesDonnees, composer, fabrique, maintenant, attendre, annoncer, vibrer, presentation: p, lecture: gardee,
+    });
+    arreter();
+    return neuve;
   }
 
   /** L'afficheur n'a rien montré (10 s sans fin de chargement, §5.5) : le
@@ -567,6 +683,7 @@ export function creerSeance({
     abonner: (rappel) => { abonnes.add(rappel); return () => abonnes.delete(rappel); },
     lire: () => etat,
     echecAffichage,
+    dansLaPresentation,
   };
 }
 
@@ -600,6 +717,9 @@ export function detailsDeFabrication({ etat = null, plateforme = null, afficheur
   const ms = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${v} ms` : '—');
   lignes.push(`Version d’iOS : ${plateforme && plateforme.version != null ? String(plateforme.version) : 'inconnue'}`);
   lignes.push(`Étape : ${e.etape === 'refus' ? `refus (${String(e.origine)})` : String(e.etape || 'repos')}`);
+  /* M1 (cahier §6.2) : la présentation, par son NOM — jamais sa clé. */
+  const nom = nomDeLaPresentation(e.presentation);
+  if (nom) lignes.push(`Présentation : ${nom}`);
   const d = e.durees || {};
   const NOMS = [['enregistrement', 'enregistrement'], ['lecture', 'lecture'], ['composition', 'composition'], ['purge', 'purge'],
     ['miseEnPage', 'mise en page'], ['relecture', 'relecture du PDF'], ['marque', 'marque'], ['ecriture', 'écriture'],

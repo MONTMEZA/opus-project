@@ -777,7 +777,11 @@ if (SANS_APPLICATION) {
     const deplie = await texte();
     verifier('« Ce que montre cet aperçu » déplie ses phrases, À LA PLACE du document : un fait par phrase (2c-2), celles d’un vrai devis',
       deplie.includes('Le numéro et la date du devis se poseront quand vous le remettrez.')
-      && deplie.includes('La présentation changera avec les trois modèles et votre logo ; le contenu, non.')
+      /* M1 (cahier §6.2) : la phrase de la présentation REGARDÉE — l'aperçu
+         s'ouvre en Épuré. L'ancienne (« La présentation changera… ») est
+         retirée. */
+      && deplie.includes('Cet aperçu est en présentation « Épuré » ; le contenu du devis est le même dans les trois présentations.')
+      && !deplie.includes('La présentation changera')
       && !deplie.includes('Ce n’est pas encore le document complet') && !deplie.includes('Cet exemple est inventé')
       && (await page.locator('iframe').count()) === 0);
     await capture('ce-que-montre');

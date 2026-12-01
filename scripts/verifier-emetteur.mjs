@@ -3179,12 +3179,35 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
       || balises(code[n], 'Option').some((o) => /choisi=\{true\}|\bchoisi\b(?!\s*=)/.test(o.texte)))
     && /useState\(assurance \? assurance\.nature : null\)/.test(code.FicheAssurance),
     'un franchisé présumé à tort émettrait des devis sans TVA (plan 10.1)');
+  /* `OPTION` A DÉMÉNAGÉ DANS `ui.js` (M1, 01/12/2026, cahier M1 §6.6) :
+     l'aperçu d'un devis s'en sert pour choisir sa présentation. Sur le
+     modèle de l'interrupteur, juste en dessous : c'est `ui.js` qui doit la
+     porter, avec son rôle, son état ET `aria-checked` ; les QUATRE fichiers
+     de « Mon entreprise » qui s'en servent l'importent de là ; aucune copie
+     ne reste ailleurs ; et les trois styles de texte que `FicheEmetteur`
+     garde pour ses rangées sont, au caractère près, ceux de `ui.js`. */
+  const ui = sansCommentaires(lireSiExiste('src/components/ui.js') || '');
+  const option = (/export function Option\(\{ choisi, libelle, aide, onPress \}\) \{[\s\S]*?\n\}\n/.exec(ui) || [''])[0];
+  const IMPORTEURS_OPTION = ['FicheEmetteur', 'FicheAssurance', 'FicheLieuDepot', 'FicheSousTraitant'];
+  const deUi = (c) => /import \{[^}]*\bOption\b[^}]*\} from '\.\/ui';/.test(c);
+  const copies = spawnSync('git', ['grep', '-l', '-E', 'export (function|const) Option\\b', '--', 'src'], { encoding: 'utf8' }).stdout
+    .split('\n').filter(Boolean);
+  const styleDe = (texte, nom) => (new RegExp(`\\n\\s*${nom}: (\\{[^}]*\\})`).exec(texte) || [])[1] || null;
+  verifier('`Option` vit dans `ui.js` (M1) : rôle « radio », `accessibilityState={{ checked: !!choisi }}`, `aria-checked={!!choisi}`, '
+    + 'son style `option` à `minHeight: TOUCHE` ; les quatre fichiers qui s’en servent l’importent de `./ui`, aucune copie ailleurs ; '
+    + 'les trois styles de texte de `FicheEmetteur` = ceux de `ui.js`, au caractère près',
+  /accessibilityRole="radio"/.test(option) && /accessibilityState=\{\{ checked: !!choisi \}\}/.test(option)
+    && /aria-checked=\{!!choisi\}/.test(option) && /\n\s*option:\s*\{[^}]*minHeight: TOUCHE/.test(ui)
+    && IMPORTEURS_OPTION.every((n) => deUi(code[n]) && !/from '\.\/FicheEmetteur'/.test(code[n]))
+    && copies.length === 1 && copies[0] === 'src/components/ui.js'
+    && ['optionTexte', 'optionLibelle', 'optionAide'].every((k) => !!styleDe(fe, k) && styleDe(fe, k) === styleDe(ui, k))
+    && !/\n\s*option:\s*\{/.test(fe),
+  `${copies.join(', ')} | ${IMPORTEURS_OPTION.filter((n) => !deUi(code[n])).join(', ')}`);
   verifier('les choix sont des rangées `Option` (radio, 44 points), jamais `PillToggle`',
-    /accessibilityRole="radio"/.test(fe) && /accessibilityState=\{\{ checked: !!choisi \}\}/.test(fe)
     /* …et `aria-checked`, que `react-native-web` ne tire pas de
        `accessibilityState` : sans lui, aucun choix ne s'entend au
-       navigateur (mesuré le 18/10). */
-    && /aria-checked=\{!!choisi\}/.test(fe)
+       navigateur (mesuré le 18/10). M1 : lus dans `ui.js`, où vit `Option`. */
+    /accessibilityRole="radio"/.test(option) && /aria-checked=\{!!choisi\}/.test(option)
     /* L'INTERRUPTEUR a déménagé dans `ui.js` au lot 1 du devis (le devis
        s'en sert aussi) : c'est LUI qui doit porter `aria-checked`, et
        `FicheEmetteur` doit l'importer de là — pas en garder une copie. */
@@ -3192,7 +3215,7 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
       || (/import \{[^}]*\bInterrupteur\b[^}]*\} from '\.\/ui'/.test(fe)
         && /export function Interrupteur\([\s\S]{0,1200}?aria-checked=\{!!actif\}/
           .test(sansCommentaires(lireSiExiste('src/components/ui.js') || ''))))
-    && /\n\s*option:\s*\{[^}]*minHeight: TOUCHE/.test(fe)
+    && /\n\s*option:\s*\{[^}]*minHeight: TOUCHE/.test(ui)
     && !ECRANS.some((n) => /PillToggle/.test(code[n])),
     '`PillToggle` atteint les 44 points par `hitSlop`, que le navigateur ignore');
 

@@ -29,10 +29,9 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import {
   C, F, T, S, R, TOUCHE, APPUI, interligne, surFond,
 } from '../theme';
-import { BtnMain, BtnMini } from './ui';
+import { BtnMain, BtnMini, Option } from './ui';
 import ChampLocal from './ChampLocal';
 import { Calendrier } from './Calendrier';
-import { Option } from './FicheEmetteur';
 import { Paperclip, Trash } from './icons';
 import {
   NATURES_ASSURANCE, LONGUEUR_MAX, validerAssurance,

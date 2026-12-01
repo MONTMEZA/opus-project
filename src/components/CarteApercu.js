@@ -25,8 +25,10 @@ import {
 import ApercuDevis from './ApercuDevis';
 import { TEXTES_DE_L_ECRAN } from '../lib/etapes-apercu';
 
-/** `seance` : la séance créée par le geste ; `onFermer()` : la carte se ferme. */
-export default function CarteApercu({ seance, onFermer }) {
+/** `seance` : la séance créée par le geste ; `onFermer()` : la carte se
+ *  ferme ; `onChoisirPresentation(cle, seance)` (M1) : transmis au corps,
+ *  qui l'appelle quand une autre présentation est choisie. */
+export default function CarteApercu({ seance, onFermer, onChoisirPresentation = null }) {
   return (
     <View style={s.ecran} accessibilityViewIsModal>
       <View style={s.barre}>
@@ -44,7 +46,7 @@ export default function CarteApercu({ seance, onFermer }) {
         <View style={s.place} />
       </View>
       <View style={s.corps}>
-        <ApercuDevis seance={seance} onRevenir={onFermer} />
+        <ApercuDevis seance={seance} onRevenir={onFermer} onChoisirPresentation={onChoisirPresentation} />
       </View>
     </View>
   );

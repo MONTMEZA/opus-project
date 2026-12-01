@@ -17,7 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import {
   C, F, T, S, R, SH, M, APPUI, TOUCHE, viser, AVATAR_TONES,
-  gradColors, GRAD_160, GRAD_120, interligne, surFond,
+  gradColors, GRAD_160, GRAD_120, interligne, surFond, rond,
 } from '../theme';
 import { Check, AlertTriangle, WifiOff, Eye, EyeOff } from './icons';
 import { useMouvementReduit } from '../lib/retour';
@@ -850,6 +850,41 @@ export function Pastille({
   );
 }
 
+/* --- le choix (sorti de « Mon entreprise » à l'étape M1) --- */
+/**
+ * UN CHOIX, et pas une pastille. Une rangée entière de 44 points au moins,
+ * annoncée « bouton radio » avec son état : `PillToggle` atteint les 44 par
+ * `hitSlop`, que le navigateur ignore, et ne se mesure donc pas ici.
+ *
+ * Il vivait DANS `FicheEmetteur.js`. L'aperçu d'un devis en a besoin à son
+ * tour, pour choisir sa présentation (M1, cahier §6.4, §6.6) : deux copies
+ * se seraient désalignées. C'est le MÊME composant, au pixel près — comme
+ * l'interrupteur juste en dessous, qui a fait le même chemin au lot 1.
+ */
+export function Option({ choisi, libelle, aide, onPress }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: !!choisi }}
+      /* `react-native-web` n'émet PAS `aria-checked` depuis
+         `accessibilityState` — mesuré au navigateur le 18/10 : les cinq
+         options sortaient sans état, et un lecteur d'écran n'y entendait
+         aucun choix. La propriété `aria-*`, React Native la comprend aussi
+         (comme `aria-selected` dans `Pastille`). */
+      aria-checked={!!choisi}
+      accessibilityLabel={aide ? `${libelle}. ${aide}` : libelle}
+      style={({ pressed }) => [s.option, choisi && s.optionChoisie, pressed && APPUI.discret]}
+    >
+      <View style={[s.rond, choisi && s.rondPlein]} />
+      <View style={s.optionTexte}>
+        <Text style={s.optionLibelle}>{libelle}</Text>
+        {!!aide && <Text style={s.optionAide}>{aide}</Text>}
+      </View>
+    </Pressable>
+  );
+}
+
 /* --- l'interrupteur (sorti de « Mon entreprise » au lot 1 du devis) --- */
 /**
  * UNE CASE QU'ON COCHE, avec son libellé et son aide : « Déplacement
@@ -1133,6 +1168,27 @@ const s = StyleSheet.create({
   pastilleChoisie: { backgroundColor: C.ink, borderColor: C.ink },
   pastilleTexte: { fontFamily: F.oswald6, fontSize: T.courant, color: C.ink },
   pastilleTexteChoisie: { color: surFond(C.ink) },
+
+  /* Le choix, tel qu'il était dans `FicheEmetteur` (M1) : une rangée de
+     formulaire, angle VIF, et la bordure des champs, qui dit OÙ APPUYER
+     (3,85 : 1 sur blanc). 44 points au moins. Ses trois styles de texte sont
+     RECOPIÉS, pas déplacés : `FicheEmetteur` garde les siens pour ses
+     rangées de lieux, de signes et de sous-traitants (`verifier-emetteur`
+     les compare). */
+  option: {
+    flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: TOUCHE,
+    paddingVertical: S.sm, paddingHorizontal: S.md,
+    borderWidth: 1, borderColor: C.bordChamp, backgroundColor: C.surface,
+  },
+  optionChoisie: { borderColor: C.accent2, borderWidth: 2 },
+  optionTexte: { flex: 1, minWidth: 0, gap: S.xs },
+  optionLibelle: { fontFamily: F.inter6, fontSize: T.courant, color: C.ink },
+  optionAide: { fontFamily: F.inter, fontSize: T.petit, color: C.muted, lineHeight: interligne(T.petit) },
+  rond: {
+    width: S.lg + S.xs, height: S.lg + S.xs, borderRadius: rond(S.lg + S.xs),
+    borderWidth: 2, borderColor: C.bordChamp,
+  },
+  rondPlein: { borderColor: C.accent2, borderWidth: 6 },
 
   /* L'interrupteur, tel qu'il était dans `FicheEmetteur` (même rangée, même
      case, mêmes couleurs) : une rangée de STRUCTURE, angle vif, 44 points. */

@@ -56,10 +56,11 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import {
   C, F, T, S, R, TOUCHE, APPUI, interligne, surFond,
 } from '../theme';
-import { BtnMain, BtnMini, Interrupteur } from './ui';
+import {
+  BtnMain, BtnMini, Interrupteur, Option,
+} from './ui';
 import ChampLocal from './ChampLocal';
 import { Calendrier } from './Calendrier';
-import { Option } from './FicheEmetteur';
 import { Paperclip, Trash } from './icons';
 import {
   LONGUEUR_MAX, TEXTES_SOUS_TRAITANTS, validerSousTraitant, categoriesApresAppui,
