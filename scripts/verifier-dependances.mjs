@@ -131,8 +131,24 @@ const EXPO_MINIMUM = 57;
    0 occurrence chacun. Un seul « makeRe » : un morceau de
    « _makeReferrer-Policy » dans la table des chaînes, pas une fonction de
    `minimatch`. Témoin `accentTexte` : 1. */
+/* ET `@expo/image-utils`, ajouté le 01/12/2026 — même famille, même preuve.
+   Ce jour-là, le contrôle a rougi sans qu'une ligne du projet ait bougé :
+   un avis neuf, de gravité « critique », sur `cross-spawn` (une injection de
+   commande sous WINDOWS, en lançant un fichier de commandes), par
+   `expo-notifications > @expo/image-utils > @expo/spawn-async >
+   cross-spawn`. `@expo/image-utils` fabrique les icônes de notification
+   pendant la construction de l'application : seul le GREFFON de
+   `expo-notifications` l'importe (`plugin/build/withNotificationsAndroid.js`,
+   lu), jamais son code qui tourne dans le téléphone (`build/`). Mesuré sur
+   le paquet iOS exporté (8,0 Mo de bytecode Hermes) : `generateImageAsync`,
+   `compositeImagesAsync`, `findSharpInstanceAsync`, `jimp-compact`,
+   `sharp-cli/package.json`, « Failed to read the icon cache » (le code
+   d'`@expo/image-utils`), `ERR_CHILD_PROCESS_STDIO_MAXBUFFER` (celui
+   d'`@expo/spawn-async`), `shebang-command`, `path-key`, `cmd.exe`,
+   `spawnSync` et `child_process` (celui de `cross-spawn`) : 0 occurrence
+   chacun. Témoin `accentTexte` : 1. */
 const OUTILS = ['@expo/cli', '@expo/config-plugins', '@expo/metro', '@expo/config',
-  '@expo/fingerprint', '@expo/metro-config'];
+  '@expo/fingerprint', '@expo/metro-config', '@expo/image-utils'];
 const PAQUET = JSON.parse(readFileSync('package.json', 'utf8'));
 const DEV = Object.keys(PAQUET.devDependencies || {});
 
