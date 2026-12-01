@@ -5874,7 +5874,11 @@ L'IPHONE le 30/11/2026 »).
 
 **(b) Avant l'étape des modèles et du logo**
 
-- [ ] **Le paquet iOS est à 99,2 % du seuil.** MESURÉ le 30/11 : le `.hbc`
+- [x] **Fait le 01/12/2026 par M0 (`edf8d51`)** : le témoin et les exemples
+  ont quitté le paquet publié, le `.hbc` iOS est à 8 048 237 octets, il
+  reste 79 496 octets sous le plafond, que `lire-exports` tient désormais.
+  Voir « Après l'étape M0 », plus bas. Le texte d'origine :
+- [x] **Le paquet iOS est à 99,2 % du seuil.** MESURÉ le 30/11 : le `.hbc`
   d'iOS pèse **8 115 103 octets** (Android 8 110 151), sur le `src/` exact
   de `f6414fe` (les SHA-256 de ses neuf fichiers changés, relus). C'est
   **+101 700** depuis les 8 013 403 que CLAUDE.md relève à la fin de la
@@ -6074,6 +6078,74 @@ relecture fait rougir le contrôle.
   ouvert) ; 9 du constructeur et 47 de leur épreuve (E7, C8 fermés).
 - [ ] **Aucun texte nouveau lu par vous ni par un juriste** : égaux à leur
   source et sans mot interdit, pas justes en droit pour autant.
+
+### Les trois modèles et le logo — vos décisions, et M0 (01/12/2026)
+
+**Vos six réponses du 01/12** (toutes la réponse recommandée) :
+
+| question | votre réponse |
+|---|---|
+| les trois présentations | **« Classique »** (logo au centre, tableau à colonnes : quantité · prix à l'unité · TVA · total, séparé par des traits), **« Épuré »** (la page d'aujourd'hui), **« Compact »** (le détail des travaux plus serré ; le droit reste entier) |
+| si rien n'est choisi | **la page d'aujourd'hui, « Épuré »** |
+| où choisir | **une fois, dans « Mon entreprise »** ; dans l'aperçu d'un devis, on essaie les autres sans rien changer |
+| qui voit le fichier du logo | **l'artisan seul** (un espace privé ; le plan disait public) |
+| d'où l'envoyer | **la Photothèque ou Fichiers**, en PNG ou JPEG ; ni appareil photo, ni PDF, ni SVG |
+| la bande orange et noire d'Opus | **sur les trois présentations** |
+
+Le découpage : **M0** (fait), **M1** les trois présentations, sans
+migration, à essayer dans l'aperçu ; **M2** le choix enregistré et le logo,
+avec la migration. Aucune reconstruction de l'application.
+
+**Ce que M0 a fait (`edf8d51`)** : le témoin PDF et les exemples quittent le
+paquet publié (−67 789 octets) ; `lire-exports` vérifie leur absence et un
+plafond de taille (8 127 733 octets) ; `verifier-apercu` tient enfin les
+nombres du droit (C.10). Et, à part, `ef001a2` : `@expo/image-utils` rejoint
+les outils de `verifier-dependances` (un avis « critique » neuf sur
+`cross-spawn`, qui ne part pas sur le téléphone, mesuré).
+
+**Ce qui reste, mineur, trouvé par la relecture de M0** :
+
+- [ ] **Relever le plafond du paquet** (`PLAFOND_HBC_IOS`,
+  `scripts/lire-exports.mjs`) se fait en changeant une ligne, comme
+  `PLAFOND_LINT` : un diff qui le touche pendant M1 ou M2 est une décision à
+  vous poser AVANT le commit (B4).
+- [ ] **C.10 ne lit que le premier `<style>`** (P2) : sans effet tant que
+  C.3 en refuse deux ; à revoir si M1 émet une feuille par modèle.
+- [ ] **La lisibilité du droit hors des « nombres »** (P3, B9) : un
+  espacement de lettres négatif, un interligne écrasé, un gris trop clair,
+  `white-space: nowrap`, une zone de 5 mm de large passent C.3 et C.10. À
+  décider avec M1 : les ajouter à `INVARIANTS_DE_PAGE`.
+- [ ] **Les décalages de `.points` ne sont bornés que par leur signe**, et
+  C.3 juge des sélecteurs, pas qui porte la classe (B8).
+- [ ] **H.4 ne lit ni `index.js`, ni les `.cjs`/`.mjs` de `src/`** (B5), et
+  trie les fichiers sur leur texte brut (B6) ; `lire-exports` les verrait
+  dans le paquet.
+- [ ] **Les vérifications « 2 bis » de `lire-exports`** ne sont gardées par
+  rien (un `true ||` passe `verifier-atelier`), et Android n'a pas de
+  plafond (B7).
+- [ ] **H.4 refuse aussi des formes que Metro plierait** (`if (__DEV__ ===
+  true)`) : voulu, mais son message parle de fuite ; il devrait dire
+  « forme non reconnue : écrire `if (__DEV__) { … }` » (B10).
+- [ ] **Le commentaire du plafond** (`lire-exports.mjs`, vers la l. 127) dit
+  « sans que personne ne l'ait vu venir » : faux, CLAUDE.md l'annonçait ; et
+  la ligne affichée devrait dire « le paquet iOS publié (le fichier
+  .hbc) » et que ce contrôle tourne sur GitHub (P5).
+- [ ] **« /assets/_ » peut rougir à tort** dans une table de chaînes Hermes
+  tassée : chercher « /assets/__ » (P6). Un faux rouge, jamais un faux vert.
+- [ ] **Une donnée de développement nouvelle** (un logo d'exemple en M2)
+  doit vivre dans `apercu-exemples.js`, ou entrer dans le motif de H.4 ET
+  dans les marques de `lire-exports` (P7).
+- [ ] **Mesurer un paquet dans le dépôt, avec `--clear`**, après tout
+  travail dans une copie : le cache de Metro, partagé, a faussé une mesure
+  du paquet de développement de 94 Ko (P8) ; et un `node_modules` en lien
+  symbolique ajoute environ 400 octets au `.hbc`.
+- [ ] **B3 a une limite** (déduite) : une chaîne du droit identique à un
+  texte hors du droit imprimé à 8,5 pt ou plus peut masquer une occurrence
+  rétrécie.
+
+**Pas vérifié** : rien sur l'iPhone (aucun changement visible attendu :
+ouvrir un exemple dans Opus Dev suffit à le constater) ; C.10 est un modèle
+de la cascade CSS, pas la page imprimée par WebKit.
 
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 

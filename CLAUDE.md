@@ -189,6 +189,16 @@ cause : un avis neuf, de gravité « faible », sur `deepmerge`, par
 le code de `deepmerge` ni celui d'`@expo/config` n'y sont (0 occurrence,
 témoin `accentTexte` à 1). Il a rejoint la liste des outils, avec sa preuve.
 
+**Le 01/12/2026, même chose, par un avis « critique »** : `cross-spawn` (une
+injection de commande sous Windows), par `expo-notifications >
+@expo/image-utils > @expo/spawn-async > cross-spawn`. `@expo/image-utils`
+fabrique les icônes de notification pendant la CONSTRUCTION : seul le
+greffon d'`expo-notifications` l'importe. Mesuré sur le paquet iOS exporté :
+aucune chaîne des trois paquets (`generateImageAsync`,
+`ERR_CHILD_PROCESS_STDIO_MAXBUFFER`, `cmd.exe`, `child_process`…), témoin à
+1. Il a rejoint les outils (`ef001a2`). **Un avis « critique » ne change
+pas la question** : est-ce que ce paquet part sur le téléphone ?
+
 > **Et le contrôle passait au vert dans le conteneur de travail sans RIEN
 > voir.** `npm ls` y rendait un arbre vide : aucun chemin trouvé, donc
 > aucun chemin « dans l'application ». Il lit désormais l'arbre dans le
@@ -14797,6 +14807,10 @@ PC, `git pull`, puis `npx expo start -c` ; Opus Dev n'est pas reconstruit.
   que Metro range aussi dans le paquet publié (le témoin seul pèse 53 467
   octets de source), et `PAIRES` et `commeImprime`, des notes de
   développeur que `mentions-devis.js` fait entrer dans le paquet (TECH-2).
+  > **Réglé le 01/12/2026 par M0** (`edf8d51`) : le témoin et les exemples
+  > ont quitté le paquet publié, 8 048 237 octets, il reste 79 496 octets
+  > sous un plafond que `lire-exports` tient. Voir « Les trois modèles et
+  > le logo — décisions du 01/12, et M0 ».
 
 #### Les décisions du propriétaire
 
@@ -15099,6 +15113,95 @@ La suite : `docs/A-FAIRE.md`, « Après l'étape 2c-2 » ; `docs/PLAN-DEVIS.md`
 10.29. L'étape suivante est **les trois modèles (Classique, Épuré, Compact)
 et le logo** — avec, avant elle, la décision sur le poids du paquet —, puis
 2c-3a, 2c-3b, 2c-4 et 2c-5 (l'ordre décidé le 29/11).
+
+### Les trois modèles et le logo — décisions du 01/12, et M0 (01/12/2026)
+
+L'étape entre 2c-2 et 2c-3a (décidée le 29/11 : le numéro de 2c-3 fige le
+devis remis, donc son modèle). Ses rapports de lecture et sa synthèse sont
+dans le dossier de travail de la session, pas dans le dépôt.
+
+**Les six réponses du propriétaire, le 01/12** (toutes « Recommandé ») :
+trois présentations, **« Classique »** (logo au centre, tableau à colonnes —
+quantité, prix à l'unité, TVA, total —, des TRAITS et jamais de fonds gris :
+WebKit ne les imprime pas), **« Épuré »** (la page d'aujourd'hui) et
+**« Compact »** (le détail des travaux plus serré ; le droit reste entier,
+donc « 50 lignes en 2 pages », proposé le 17/10, ne se promet plus) ; sans
+choix, **« Épuré »**, identique au caractère près (les empreintes vues sur
+l'iPhone restent valables) ; le choix **une fois, dans « Mon entreprise »**,
+et l'aperçu d'un devis laisse ESSAYER les autres sans rien écrire ; le
+fichier du logo **privé** (un espace `logos` à part : le plan disait public) ;
+envoyé depuis **la Photothèque ou Fichiers**, PNG ou JPEG seulement ; **la
+bande de chantier d'Opus sur les trois**.
+
+Le découpage, sans aucune reconstruction (aucun module natif nouveau :
+`SaveFormat.PNG` d'`expo-image-manipulator` est déjà dans Opus Dev) :
+**M0** le poids et les gardes (fait) ; **M1** les trois présentations,
+sans migration ; **M2** le choix enregistré et le logo, avec la migration
+et la fonction `compte` redéployée AVANT le `git pull`.
+
+#### M0 — le poids et les gardes (`edf8d51`)
+
+> **Une sortie anticipée sous `__DEV__` ne retire RIEN du paquet publié.**
+> `if (!__DEV__) return null;` suivi d'un `require` : Metro remplace bien
+> `__DEV__` par `false` et plie la condition, mais il garde le code qui suit
+> un `return`, et relève donc la dépendance. Le PDF témoin et les exemples
+> d'Opus Dev partaient ainsi dans la version publiée depuis 2c-1. Un
+> `require` écrit DANS la branche `if (__DEV__) { … }` (ou dans un ternaire
+> `__DEV__ ? require(…) : …`) en sort : la branche disparaît avant que Metro
+> ne relève les dépendances. Metro plie d'autres formes (un `&&`, une
+> constante) ; Opus n'en accepte qu'une, et H.4 refuse les autres.
+
+Mesuré : le `.hbc` iOS passe de 8 116 026 à 8 048 237 octets (−67 789) ;
+dans Opus Dev, rien ne change. Les gardes posées :
+
+- **`lire-exports`** (le job `verifier` de GitHub, pas `npm run verifier`) :
+  cinq MARQUES, absentes des `.hbc` iOS et Android, présentes dans le
+  paquet de développement ; un **plafond** du `.hbc` iOS, 8 127 733 octets
+  (la base de 2c-1 plus 1 500 000), affiché avec sa marge à chaque passage
+  — le relever est une décision du propriétaire, pas un réglage ; aucun
+  chemin de la machine dans le `.hbc` (sinon la taille dépendrait du dossier
+  de travail).
+  > **Une marque se prend dans une CHAÎNE du code de son fichier**, lue par
+  > l'arbre syntaxique — jamais un commentaire, un nom de fonction, ni un
+  > chemin d'`import` : la construction publiée les retire même quand le
+  > module y est, et une absence ne prouverait plus rien. Et le paquet de
+  > développement n'est PAS une contre-épreuve : il garde commentaires et
+  > noms (relecture B1, mesuré).
+- **`verifier-apercu`, C.10** (nouveau) : `INVARIANTS_DE_PAGE` portait les
+  nombres du droit (8,5 pt, 8 et 20 mm, 12 pt, 60 mm) et **aucun script ne
+  les lisait** — le commentaire du gabarit disait le contraire. C.10 calcule
+  la cascade CSS de chaque élément sur 278 pages (la règle qui l'emporte,
+  l'héritage, les `em`) ; le texte du droit est reconnu par le DOCUMENT, pas
+  par le nom de sa classe (un bloc sorti de `.droit` se mesure encore) ; une
+  zone doit être en `display: block` (une `<span class="zone">`, sans aucun
+  CSS, a 0 mm de haut : mesuré dans Chromium). Et C.3 refuse toute marge,
+  tout remplissage, tout décalage NÉGATIF, et `position: absolute` hors des
+  points du rang : rien n'écrit dans la marge, où le tampon pose sa tête et
+  son pied.
+
+> **Un contrôle qu'une étape suivante va RE-FIGER s'éprouve sur ce chemin.**
+> Le premier C.10 tenait sur la page d'aujourd'hui, et une zone posée en
+> `inline` ne faisait rougir que les empreintes de B.15 — que M1 refigera en
+> montant `VERSION_GABARIT`. Les contradicteurs ont rejoué le chemin entier
+> de M1 (version montée, `--figer`) : après, plus rien ne voyait la zone
+> écrasée. Corrigé, puis rejoué : seule C.10 reste rouge.
+
+Deux pièges de mesure, à ne pas redécouvrir :
+
+- **le cache de Metro est partagé** (`/tmp/metro-cache`) : un export fait
+  dans le dépôt après un travail dans une copie a servi les chemins de la
+  copie, et le paquet de développement a paru 94 Ko plus lourd. Une taille
+  se mesure dans le dépôt, avec `--clear` ;
+- **un `node_modules` en lien symbolique ajoute environ 400 octets au
+  `.hbc`** (Metro y grave `/assets/_________home/…`) : une mesure de taille
+  faite dans une copie ainsi montée est fausse d'autant.
+
+Vérifié : `npm run verifier` (60, code 0), les quatre exports comme le job
+GitHub puis `lire-exports` (code 0) ; une relecture (deux angles), un
+contradicteur par constat, quatre constats moyens corrigés et leurs
+sabotages refusés. Pas vérifié : rien sur l'iPhone (aucun changement visible
+attendu) ; C.10 est un modèle de la cascade, pas la page imprimée par
+WebKit. Ce qui reste : `docs/A-FAIRE.md`, « Les trois modèles et le logo ».
 
 ## L'icône d'Opus — le logo du propriétaire (02/11/2026)
 
