@@ -237,7 +237,7 @@ const EMPREINTES_VUES_SUR_L_IPHONE = Object.freeze({
 /* Les six codes vus sur l'iPhone le 30/11/2026 (2c-2) ; Ec et Ek ne le sont
    pas encore. */
 const EMPREINTES_VUES_LE_30_11 = Object.freeze(['E1', 'E5', 'E60', 'Eu', 'En', 'tampon']);
-const EMPREINTE_DES_PAGES_SANS_LOGO = '109f48de13a5d3b9e84349b87627b9e1b52435d0531e5a62496cff74ec76817c';
+const EMPREINTE_DES_PAGES_SANS_LOGO = '4bfa2e82dc7371b87e9105692788d7fbdfd7bc2b465ac4109f384faacc59b060';
 /* `--figer-reference` : écrire `scripts/donnees/apercu-pages-sans-logo.json`
    — jamais en CI, seulement si la constante ci-dessus vaut `null`, et jamais
    par-dessus une page qui y est déjà et qui aurait changé. */
@@ -780,6 +780,21 @@ const CAS_A = [
   auPalier('Classique, en franchise : le prix et le total au palier de 26 mm (« 99 999 999,99 € »)', 'franchise',
     [{ designation: 'Ouvrage d’art', unite: 'u', quantite_milliemes: 1000, prix_unitaire_centimes: 9999999999, taux_tva_centiemes: 0,
       total_centimes: 9999999999 }], [tvaBrute(0, 9999999999, 0)], totauxEcrits(9999999999, 0, 9999999999)),
+  /* LES DEUX RÉGLAGES DE LA RÈGLE, CHACUN VU PAR LA RÉFÉRENCE (banc final de
+     M1 bis, trous T3 et T8 ; C.11.8, « la référence voit chaque décision »).
+     Retirer la MARGE (0,15 mm), ou la ramener à 0,05 mm : « 9 999,99 u »
+     passe de 20 à 16 mm. Retirer la LIMITE de « une ligne d'abord » pour la
+     quantité (25 mm) : « 125,75 m linéaires » passe de deux lignes dans
+     16 mm à une ligne dans 29 mm. Joués comme des décisions (le gabarit ET
+     le contrôle, VERSION_GABARIT montée, B.15 refigée), aucune page de la
+     référence ne changeait. Valeurs choisies par C.11.8 (les formes qui
+     changent) et écrites ici en toutes lettres. Au réel. */
+  auPalier('Classique, au réel : la quantité au palier de 20 mm par la marge de 0,15 mm (« 9 999,99 u », 16 mm sans elle)', 'reel',
+    [{ designation: 'Chevilles et fixations', unite: 'u', quantite_milliemes: 9999990, prix_unitaire_centimes: 100,
+      taux_tva_centiemes: 2000, total_centimes: 999999 }], [tvaBrute(2000, 999999, 200000)], totauxEcrits(999999, 200000, 1199999)),
+  auPalier('Classique, au réel : la quantité sur deux lignes dans 16 mm par la limite de 25 mm (« 125,75 m linéaires », 29 mm sans elle)',
+    'reel', [{ designation: 'Plinthes en chêne', unite: 'm', quantite_milliemes: 125750, prix_unitaire_centimes: 1200,
+      taux_tva_centiemes: 2000, total_centimes: 150900 }], [tvaBrute(2000, 150900, 30180)], totauxEcrits(150900, 30180, 181080)),
 ];
 
 /* LE RÉSULTAT D'UN CAS : l'instantané (ou ce qui a été levé), et le
@@ -5797,7 +5812,11 @@ await sousGarde('C.11', async () => {
            ligne dans le premier palier de sa colonne.
    Il juge aussi chaque page « Classique » du corpus (B.15), et exige que la
    référence emploie, régime par régime, chaque palier que ses formes
-   atteignent (second commit de M1 bis). */
+   atteignent (second commit de M1 bis). Depuis le banc final de M1 bis : les
+   formes portent chaque valeur par un poste, un poste offert, une option et
+   une option offerte (trou b1'), et la référence voit chaque décision sur
+   les deux réglages de la règle, la marge et la limite de « une ligne
+   d'abord » (trous T3 et T8). */
 
 /* LA SUBSTITUTION D'UNE FONCTION DE `GSUB` (ici `tnum`) : glyphe → glyphe,
    par ses recherches de type 1 (substitution simple), ou 7 qui en enveloppe
@@ -5887,6 +5906,16 @@ const avanceDeLaCase = (av) => (cp) => (ESPACES_SANS_TNUM.includes(cp) ? av.sans
    u × 4 318 ≤ (20 l − m) × 147 456. */
 const MARGE_DECIDEE = 3;
 const UNE_LIGNE_JUSQUA_DECIDEE = Object.freeze({ quantite: 25 });
+/* LES DÉCISIONS SANS EFFET (C.11.8, « la référence voit chaque décision ») :
+   les autres valeurs des réglages qui ne changent aucune page des formes,
+   donc aucune page possible. Écrites en toutes lettres, tenues dans les
+   deux sens. */
+const DECISIONS_SANS_EFFET = Object.freeze([
+  'marge 2',
+  'prix une ligne jusqu’à 19', 'prix une ligne jusqu’à 22', 'prix une ligne jusqu’à 24', 'prix une ligne jusqu’à 26',
+  'total une ligne jusqu’à 19', 'total une ligne jusqu’à 22', 'total une ligne jusqu’à 24', 'total une ligne jusqu’à 26',
+  'total une ligne jusqu’à 30',
+]);
 const tientO = (u, l, m) => u !== null && u * 4318 <= (20 * l - m) * 147456;
 function unitesO(texte, av) {
   let u = 0;
@@ -5912,10 +5941,15 @@ function lignesO(texte, l, m, av) {
   }
   return n;
 }
-function palierO(texte, colonne, av) {
+/* La règle se lit dans `regle` (`{ marge, uneLigneJusqua }`), par défaut
+   celle DÉCIDÉE : une AUTRE règle (une autre marge, une autre limite de
+   « une ligne d'abord ») sert à juger ce qu'une décision changerait
+   (C.11.8, « la référence voit chaque décision », plus bas). */
+const REGLE_DECIDEE = Object.freeze({ marge: MARGE_DECIDEE, uneLigneJusqua: UNE_LIGNE_JUSQUA_DECIDEE });
+function palierO(texte, colonne, av, regle = REGLE_DECIDEE) {
   const paliers = PALIERS_DECIDES[colonne];
-  const limite = UNE_LIGNE_JUSQUA_DECIDEE[colonne] ?? paliers[paliers.length - 1];
-  const n = (l) => lignesO(texte, l, MARGE_DECIDEE, av);
+  const limite = regle.uneLigneJusqua[colonne] ?? paliers[paliers.length - 1];
+  const n = (l) => lignesO(texte, l, regle.marge, av);
   return paliers.find((l) => l <= limite && n(l) !== null && n(l) <= 1)
     ?? paliers.find((l) => n(l) !== null && n(l) <= 2)
     ?? paliers.find((l) => n(l) !== null)
@@ -6018,19 +6052,49 @@ function lesFormesDeLOracle() {
     const option = (o = {}) => ({ ...poste(o), type: 'option' });
     /* `vide` : la forme qui laisse SA colonne vide (une ligne sans taux, au
        réel) — la largeur y est le premier palier, et la colonne DOIT être vide. */
-    const ajouter = (colonne, lignes, quoi, vide = false) => formes.push({ regime, colonne, lignes, quoi, vide });
+    /* `horsBase` : une forme que la base ne peut pas produire — un poste ou
+       une option sans unité ou sans taux (`devis_ligne_forme_check`).
+       L'oracle la juge quand même, par prudence ; « la référence voit
+       chaque décision » (plus bas) ne la compte pas : aucune page réelle
+       ne la porte. */
+    const ajouter = (colonne, lignes, quoi, vide = false, prixNul = false) => formes.push({
+      regime, colonne, lignes, quoi, vide, prixNul, horsBase: lignes.some((l) => l.unite == null || l.taux_tva_centiemes == null),
+    });
+    /* LES PORTEURS (banc final de M1 bis, trou b1') : une valeur de
+       quantité, de prix ou de TVA est portée, chacune sur SA page, par un
+       poste, un poste OFFERT, une option et une option OFFERTE. La
+       composition garde la quantité, le prix et le taux d'une ligne offerte
+       (seul son total dit « Offert ») : une largeur qui ignorerait un de ces
+       genres de ligne serait trop étroite pour lui — une dépose offerte à
+       1 250,00 € HT laissait la colonne Prix à 19 mm (MESURÉ), et aucune
+       forme ne portait un prix non nul offert. Une option se pose après un
+       poste aux valeurs de leur premier palier (le poste d'une forme `vide`
+       laisse vide, lui aussi, la colonne de la forme). Un prix nul n'existe
+       qu'offert (`devis_ligne_offert_check`) : par les deux porteurs offerts
+       seulement. C.11.8 exige, plus bas, que chaque valeur soit vue par
+       chacun de ses porteurs. */
+    const offerte = (o) => ({ ...o, offert: true, total_centimes: 0 });
+    const PORTEURS = [
+      ['poste', (o) => [poste(o)], false],
+      ['poste offert', (o) => [poste(offerte(o))], true],
+      ['option', (o, vide) => [poste(vide ? o : {}), option(o)], false],
+      ['option offerte', (o, vide) => [poste(vide ? o : {}), option(offerte(o))], true],
+    ];
+    const porter = (colonne, o, quoi, { vide = false, prixNul = false } = {}) => PORTEURS
+      .filter(([, , offerts]) => offerts || !prixNul)
+      .forEach(([nom, lignes]) => ajouter(colonne, lignes(o, vide), `${quoi}, ${nom}`, vide, prixNul));
     for (const unite of [...Object.keys(UNITES_IMPRIMEES), null]) {
       for (let e = 1; e <= 5; e += 1) {
         for (let dd = 0; dd <= 3; dd += 1) {
           for (const entier of (e === 1 ? [1, 9] : [NEUFS(e)])) {
             const q = entier * 1000 + (dd === 0 ? 0 : NEUFS(dd) * 10 ** (3 - dd));
-            ajouter('quantite', [poste({ quantite_milliemes: q, unite })], `quantité ${q} ${unite}`);
+            porter('quantite', { quantite_milliemes: q, unite }, `quantité ${q} ${unite}`);
           }
         }
       }
     }
-    for (let k = 1; k <= 8; k += 1) ajouter('prix', [poste({ prix_unitaire_centimes: NEUFS(k) * 100 + 99 })], `prix à ${k} chiffres`);
-    ajouter('prix', [poste({ prix_unitaire_centimes: 0, offert: true, total_centimes: 0 })], 'prix nul, offert');
+    for (let k = 1; k <= 8; k += 1) porter('prix', { prix_unitaire_centimes: NEUFS(k) * 100 + 99 }, `prix à ${k} chiffres`);
+    porter('prix', { prix_unitaire_centimes: 0 }, 'prix nul', { prixNul: true });
     for (let k = 1; k <= 8; k += 1) ajouter('total', [poste({ total_centimes: NEUFS(k) * 100 + 99 })], `total à ${k} chiffres`);
     ajouter('total', [poste({ offert: true, total_centimes: 0 })], 'total offert');
     const taux0 = regime === 'reel' ? [2000, 550, 1000, 0, null] : [0];
@@ -6045,7 +6109,7 @@ function lesFormesDeLOracle() {
     }
     ajouter('total', [poste(), option({ offert: true, total_centimes: 0 })], 'option offerte');
     if (regime === 'reel') {
-      for (const t of [...TOUT_DEVIS.TAUX_TVA, null]) ajouter('tva', [poste({ taux_tva_centiemes: t })], `taux ${t}`, t === null);
+      for (const t of [...TOUT_DEVIS.TAUX_TVA, null]) porter('tva', { taux_tva_centiemes: t }, `taux ${t}`, { vide: t === null });
     }
   }
   return formes;
@@ -6110,6 +6174,35 @@ await sousGarde('C.11.8', async () => {
   verifier(`C.11.8 les ${formes.length} lignes de l’oracle se composent toutes (aucun refus), et chacune porte une valeur dans sa colonne (sauf la ligne sans taux, qui la laisse vide)`,
     refus.length === 0 && aveugles.length === 0 && formes.length > 400, [...refus, ...aveugles].slice(0, 5).join(' | '));
   const parColonne = Object.fromEntries(Object.entries(formesVues).map(([k, s]) => [k, s.size]));
+  /* LES PORTEURS VUS (trou b1') : chaque valeur de quantité, de prix et de
+     TVA que les formes portent l'est, dans les DOCUMENTS (une option est
+     dans `options`, une ligne offerte dit « Offert » à son total), par un
+     poste, un poste offert, une option et une option offerte — un prix nul,
+     par les deux porteurs offerts, et par eux seuls. Sans eux, une largeur
+     qui ignorerait les lignes offertes ou les options passerait l'oracle. */
+  const TOUS_LES_PORTEURS = ['option', 'option offerte', 'poste', 'poste offert'];
+  const porteursVus = new Map();
+  const prixNuls = new Set();
+  for (const x of pages) {
+    const lignesDuDocument = [...x.document.decompte.filter((b) => b.genre === 'ligne').map((l) => ({ l, option: false })),
+      ...((x.document.options && x.document.options.lignes) || []).map((l) => ({ l, option: true }))];
+    for (const { l, option } of lignesDuDocument) {
+      const porteur = `${option ? 'option' : 'poste'}${l.total === 'Offert' ? (option ? ' offerte' : ' offert') : ''}`;
+      for (const [k, v] of [['quantite', l.cases && l.cases.quantite], ['prix', l.cases && l.cases.prixUnitaire], ['tva', l.cases && l.cases.tva]]) {
+        if (v == null) continue;
+        const cle = `${x.f.regime}|${k}|${v}`;
+        if (!porteursVus.has(cle)) porteursVus.set(cle, new Set());
+        porteursVus.get(cle).add(porteur);
+        if (x.f.prixNul && k === 'prix' && x.f.colonne === 'prix' && l.total === 'Offert') prixNuls.add(cle);
+      }
+    }
+  }
+  const malPortees = [...porteursVus].filter(([cle, s]) => !egal([...s].sort(),
+    prixNuls.has(cle) ? ['option offerte', 'poste offert'] : TOUS_LES_PORTEURS))
+    .map(([cle, s]) => `${cle.replace(/\s/g, '·')} : ${[...s].sort().join(', ')}`);
+  verifier(`C.11.8 chacune des ${porteursVus.size} valeurs de quantité, de prix et de TVA des formes est portée par un poste, un poste `
+    + `offert, une option et une option offerte (les ${prixNuls.size} prix nuls, par les deux porteurs offerts seulement)`,
+  malPortees.length === 0 && prixNuls.size === 2 && porteursVus.size > 200, malPortees.slice(0, 5).join(' | '));
   /* La table couvre EXACTEMENT les caractères des formes (et les dix
      chiffres, que les formes « 9…9 » ne montrent pas tous) : une unité
      nouvelle (« kg ») ajoute des caractères, qui doivent y entrer, lus dans
@@ -6201,6 +6294,74 @@ await sousGarde('C.11.8', async () => {
     + 'gabarit ET dans ce contrôle, change au moins une page de la référence',
   nomsReference !== null && nonEmployes.length === 0 && nbAtteints > 20 && pagesReference === DOCUMENTS_DES_PAGES.length,
   nomsReference === null ? 'la référence ne se lit pas' : `jamais employés par la référence : ${nonEmployes.join(' | ') || '—'}`);
+
+  /* LA RÉFÉRENCE VOIT CHAQUE DÉCISION SUR LA RÈGLE (banc final de M1 bis,
+     trous T3 et T8). La règle a, en plus de ses paliers, deux RÉGLAGES : la
+     marge, et la limite de « une ligne d'abord ». Joués comme des décisions
+     — retirer la marge, ou retirer la limite de la quantité, dans le
+     gabarit ET dans ce contrôle, VERSION_GABARIT montée, B.15 refigée —,
+     ils passaient tout : aucune page de la référence ne changeait, alors
+     que « 9 999,99 u » passait de 20 à 16 mm (une sécurité pour l'iPhone
+     que plus rien ne gardait) et « 125,75 m linéaires » de 16 à 29 mm. Ici,
+     pour chaque AUTRE valeur de chaque réglage — une marge de 0 à 20
+     vingtièmes de mm (1 mm), la limite de chaque colonne à chacun de ses
+     autres paliers —, la règle écrite ICI (`palierO`, avec cette autre
+     règle) calcule les largeurs de chaque page des formes et de chaque page
+     « Classique » de la référence. Une autre valeur qui changerait une page
+     des formes doit changer au moins une page de la référence : la décision
+     se voit alors dans C.11 a, et n'entre que par la constante remise à
+     null dans le diff. Celles qui ne changent AUCUNE page des formes (donc
+     aucune page possible) sont écrites en toutes lettres
+     (DECISIONS_SANS_EFFET) et tenues dans les deux sens : des formes qui
+     perdraient une valeur ne le feraient pas en silence. */
+  const largeursSelon = (d, regle, memo) => {
+    const v = valeursDesColonnes(d);
+    return COLONNES_DE_CLASSIQUE.map((k) => v[k].reduce((m, { valeur }) => {
+      const cle = `${k}|${valeur}`;
+      if (!memo.has(cle)) memo.set(cle, palierO(valeur, k, avCase, regle));
+      return Math.max(m, memo.get(cle));
+    }, PALIERS_DECIDES[k][0])).join('·');
+  };
+  const AUTRES_REGLES = [
+    ...Array.from({ length: 21 }, (_, m) => m).filter((m) => m !== MARGE_DECIDEE)
+      .map((m) => [`marge ${m}`, { marge: m, uneLigneJusqua: UNE_LIGNE_JUSQUA_DECIDEE }]),
+    ...COLONNES_DE_CLASSIQUE.flatMap((k) => {
+      const p = PALIERS_DECIDES[k];
+      const decidee = UNE_LIGNE_JUSQUA_DECIDEE[k] ?? p[p.length - 1];
+      return p.filter((l) => l !== decidee)
+        .map((l) => [`${k} une ligne jusqu’à ${l}`, { marge: MARGE_DECIDEE, uneLigneJusqua: { ...UNE_LIGNE_JUSQUA_DECIDEE, [k]: l } }]);
+    }),
+  ];
+  /* Toutes les autres valeurs sont jugées, une fois chacune : 21 marges
+     moins la décidée, et, par colonne, ses paliers moins sa limite. Sans ce
+     compte, une colonne oubliée dans la liste ne serait jamais jugée. */
+  const nomsDesRegles = AUTRES_REGLES.map(([nom]) => nom);
+  const toutesJugees = new Set(nomsDesRegles).size === AUTRES_REGLES.length
+    && nomsDesRegles.filter((n) => n.startsWith('marge ')).length === 21 - (Number.isInteger(MARGE_DECIDEE) && MARGE_DECIDEE >= 0 && MARGE_DECIDEE <= 20 ? 1 : 0)
+    && COLONNES_DE_CLASSIQUE.every((k) => nomsDesRegles.filter((n) => n.startsWith(`${k} une ligne jusqu’à `)).length === PALIERS_DECIDES[k].length - 1);
+  const memoDecidee = new Map();
+  const pagesReferenceC = PAGES.filter((y) => y.presentation === 'classique' && y.html && nomsReference
+    && nomsReference.has(y.nom.replace(/ \[classique\]$/, '')));
+  const pagesDeLaBase = pages.filter((x) => !x.f.horsBase);
+  const decideesFormes = pagesDeLaBase.map((x) => largeursSelon(x.document, REGLE_DECIDEE, memoDecidee));
+  const decideesReference = pagesReferenceC.map((x) => largeursSelon(x.d, REGLE_DECIDEE, memoDecidee));
+  const sansEffet = [];
+  const invisibles = [];
+  for (const [nom, regle] of AUTRES_REGLES) {
+    const memo = new Map();
+    const formesChangees = pagesDeLaBase.filter((x, i) => largeursSelon(x.document, regle, memo) !== decideesFormes[i]);
+    const referenceChangee = pagesReferenceC.filter((x, i) => largeursSelon(x.d, regle, memo) !== decideesReference[i]);
+    if (formesChangees.length === 0) sansEffet.push(nom);
+    else if (referenceChangee.length === 0) invisibles.push(`${nom} (${formesChangees.length} page(s) des formes, dont « ${formesChangees[0].f.quoi} »)`);
+  }
+  verifier(`C.11.8 la référence voit chaque décision sur la règle : chacune des ${AUTRES_REGLES.length} autres valeurs de ses réglages (la marge `
+    + 'de 0 à 20 vingtièmes de mm ; la limite de « une ligne d’abord » de chaque colonne à chacun de ses autres paliers) qui changerait une '
+    + `des ${pagesDeLaBase.length} pages des formes que la base peut produire change au moins une des ${pagesReferenceC.length} pages `
+    + `« Classique » de la référence ; les ${sansEffet.length} sans effet sur aucune d’elles = DECISIONS_SANS_EFFET`,
+  nomsReference !== null && toutesJugees && invisibles.length === 0 && pagesReferenceC.length === DOCUMENTS_DES_PAGES.length
+    && egal(sansEffet, DECISIONS_SANS_EFFET) && AUTRES_REGLES.length - sansEffet.length >= 10
+    && pagesDeLaBase.length > 1000 && pagesDeLaBase.length < pages.length,
+  `${toutesJugees ? '' : 'pas toutes jugées, ou deux fois ; '}invisibles : ${invisibles.join(' | ') || '—'} ; sans effet : ${sansEffet.join(', ')}`);
 
   /* (e) LES TITRES, en gras, sur une ligne dans le premier palier. */
   const avTitre = (cp) => av700.sans(cp);
