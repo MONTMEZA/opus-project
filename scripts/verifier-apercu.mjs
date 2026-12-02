@@ -142,9 +142,6 @@ import {
   INVARIANTS_DE_PAGE, PRESENTATIONS, PRESENTATION_PAR_DEFAUT, feuilleDe, REGLES_EPURE,
 } from '../src/lib/devis-html.js';
 import * as A4 from '../src/lib/format-a4.js';
-/* Le gabarit entier, pour lire `PRESENTATIONS` SI elle existe (M1, étape 2) :
-   un import nommé d'un export absent ferait refuser le fichier entier. */
-import * as GABARIT from '../src/lib/devis-html.js';
 import * as TOUT_DEVIS from '../src/lib/devis.js';
 import * as TOUT_EMETTEUR from '../src/lib/emetteur.js';
 import * as TOUT_ETAPES from '../src/lib/etapes-apercu.js';
@@ -219,9 +216,11 @@ const ICI = fileURLToPath(import.meta.url);
    leur calcul. ATTENTION : ces deux-là ne sont PAS ENCORE VUES sur
    l'iPhone (l'écran qui choisit la présentation vient à l'étape suivante) ;
    les six autres, si. Quand l'iPhone les montrera, elles devront être
-   égales à celles-ci. Étape 4 : la seconde garde change UNE fois, quand la
-   référence s'étend aux trois présentations sans qu'aucune page d'Épuré ne
-   bouge (`--figer-reference` le refuse sinon). */
+   égales à celles-ci. La seconde garde a changé UNE fois, le 02/12/2026
+   (M1, après la relecture) : la référence s'est étendue aux trois
+   présentations, et aux deux cas nouveaux de la relecture, sans qu'aucune
+   des 278 pages d'Épuré ne bouge (`--figer-reference` le refuse sinon ;
+   relu aussi par une comparaison des deux fichiers). */
 const EMPREINTES_VUES_SUR_L_IPHONE = Object.freeze({
   E1: 'eca09b1c', E5: '329616fc', E60: '3c820a3c', Eu: '57b90ad1', En: 'eb09f397',
   Ec: '80c2204b', Ek: 'b93f90c3', /* calculées le 01/12/2026 (M1, étape 2), PAS ENCORE vues sur l'iPhone */
@@ -230,7 +229,7 @@ const EMPREINTES_VUES_SUR_L_IPHONE = Object.freeze({
 /* Les six codes vus sur l'iPhone le 30/11/2026 (2c-2) ; Ec et Ek ne le sont
    pas encore. */
 const EMPREINTES_VUES_LE_30_11 = Object.freeze(['E1', 'E5', 'E60', 'Eu', 'En', 'tampon']);
-const EMPREINTE_DES_PAGES_SANS_LOGO = 'd29f5540684f1ee19127892924e803987c57bd4ae51c735b9f8efacd90a260fb';
+const EMPREINTE_DES_PAGES_SANS_LOGO = '12ee1ff872f143603d389d56bdc7afc7ed9b28f50cbbcb7c11bfa48acdf944ec';
 /* `--figer-reference` : écrire `scripts/donnees/apercu-pages-sans-logo.json`
    — jamais en CI, seulement si la constante ci-dessus vaut `null`, et jamais
    par-dessus une page qui y est déjà et qui aurait changé. */
@@ -4950,10 +4949,10 @@ await sousGarde('C.5 bis', async () => {
 
 /* POURQUOI : voir « LES GARDES D'ÉPURÉ », en tête de ce fichier. B.15 garde
    chaque page SOUS UNE VERSION ; ce fichier la garde POUR DE BON. Il porte,
-   pour chaque cas que B.15 compose, l'empreinte SHA-256 de sa page
-   « Épuré » (et, à la fin de M1, de ses pages « Classique » et
-   « Compact ») : une page qui change ici rougit, quelles que soient les
-   versions, et `--figer` n'y touche jamais.
+   pour chaque cas que B.15 compose, l'empreinte SHA-256 de ses pages
+   « Épuré », « Classique » et « Compact » (les trois depuis le 02/12/2026) :
+   une page qui change ici rougit, quelles que soient les versions, et
+   `--figer` n'y touche jamais.
 
    CE QUI EST VÉRIFIÉ :
    - le SHA-256 du fichier (fins de ligne ramenées à LF : un poste Windows ne
@@ -4961,7 +4960,10 @@ await sousGarde('C.5 bis', async () => {
      refaire, même par `--figer-reference`, oblige à changer cette constante,
      dans le diff ;
    - son en-tête dit la décision ; un cas par ligne, une empreinte par
-     présentation, « epure » toujours là ;
+     présentation, et les présentations du fichier sont EXACTEMENT les trois
+     du contrôle, dans leur ordre (`PRESENTATIONS_DU_CONTROLE`, écrite en
+     toutes lettres) : une référence ramenée à « Épuré » seule, ou qui
+     perdrait « Compact », rougit (CONTROLES-6 de la relecture de M1) ;
    - chaque cas du fichier se compose encore, parmi ceux de B.15 ;
    - sa page « Épuré » a la même empreinte, composée DEUX FOIS : sans nommer
      de présentation (`devisHtml(document, polices)`, ce que fait l'aperçu
@@ -4991,16 +4993,10 @@ function lesCasDeB15() {
   }
   return liste;
 }
-/* Les présentations que le gabarit sait rendre : `PRESENTATIONS`, que
-   `devis-html.js` exportera à l'étape 2 de M1 ; « Épuré » seule avant. C'est
-   ce que `--figer-reference` écrit (à l'étape 4 de M1 : les trois), sans
-   qu'une ligne d'ici ait à changer. Lue par `Reflect.get` : la règle
-   `import/namespace` du linter refuse `GABARIT.PRESENTATIONS` tant que
-   l'export n'existe pas. */
-const presentationsDuGabarit = () => {
-  const liste = Reflect.get(GABARIT, 'PRESENTATIONS');
-  return Array.isArray(liste) ? [...liste] : ['epure'];
-};
+/* Les présentations que le gabarit sait rendre : `PRESENTATIONS`, de
+   `devis-html.js` (égale à `PRESENTATIONS_DU_CONTROLE` : vérifié plus bas).
+   C'est ce que `--figer-reference` écrit. */
+const presentationsDuGabarit = () => [...PRESENTATIONS];
 /* Le fichier : un cas par ligne, pour que son diff se relise. */
 function ecrireReference(cas) {
   const noms = Object.keys(cas);
@@ -5110,6 +5106,14 @@ await sousGarde('C.11 a', async () => {
     + `(${presentationsDuFichier.join(', ') || 'aucune'}), « epure » compris, les mêmes partout`,
   ref._ === EN_TETE_REFERENCE && noms.length > 200 && presentationsDuFichier.includes('epure') && malFormes.length === 0,
   `en-tête : ${String(ref && ref._).slice(0, 60)}… | ${malFormes.slice(0, 5).join(' | ')}`);
+  /* CONTROLES-6 : la référence porte les TROIS présentations, dans l'ordre
+     du contrôle — jamais « Épuré » seule (ce qu'elle était avant le
+     02/12/2026), jamais une présentation de moins. Comparée à la liste
+     écrite ICI, pas à celle du code jugé. */
+  verifier('C.11 a les présentations de la référence = epure, classique, compact, dans cet ordre (PRESENTATIONS_DU_CONTROLE, écrite en '
+    + 'toutes lettres dans ce contrôle) : une référence ramenée à « Épuré » seule, ou qui perd une présentation, rougit',
+  egal(presentationsDuFichier, [...PRESENTATIONS_DU_CONTROLE]) && egal(presentationsDuFichier, ['epure', 'classique', 'compact']),
+  `le fichier porte : ${presentationsDuFichier.join(', ') || 'aucune'}`);
   const fautes = [];
   let pages = 0;
   for (const nom of noms) {
