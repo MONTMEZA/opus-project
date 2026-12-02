@@ -58,9 +58,11 @@ export const VERSION_INSTANTANE = 2;
  * 01/12/2026 (M1, étape 1b : les cases, les titres des colonnes et la liste
  * des marqueurs de la page). Gabarit 3 depuis le même jour (M1, étape 2 :
  * les trois présentations, et l'orange des marqueurs tiré de la
- * composition).
+ * composition) ; 4 depuis le 02/12/2026 (M1 bis : dans « Classique », les
+ * colonnes de chiffres ajustées au devis, et le « filet » des lignes — la
+ * composition, elle, ne change pas).
  */
-export const VERSIONS_DU_RENDU = Object.freeze({ composition: 4, gabarit: 3 });
+export const VERSIONS_DU_RENDU = Object.freeze({ composition: 4, gabarit: 4 });
 
 /**
  * LES MODES, en liste FERMÉE qui ferme par défaut (K-m7) : un mode hors de

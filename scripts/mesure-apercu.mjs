@@ -132,6 +132,9 @@ import { composerLApercu } from '../src/lib/composition-apercu.js';
 import { tamponner } from '../src/lib/tampon-apercu.js';
 import * as A4 from '../src/lib/format-a4.js';
 import { totauxDevis, totalLigne } from '../src/lib/devis.js';
+import {
+  AVANCES, PALIERS_CLASSIQUE, REGLE_DES_COLONNES, largeursDeClassique, palierDe,
+} from '../src/lib/devis-html.js';
 import { TEXTES_DE_L_ECRAN } from '../src/lib/etapes-apercu.js';
 import { DELAI_ECRITURE } from '../src/lib/file-ecriture.js';
 
@@ -582,13 +585,16 @@ const CAS_TROIS = [
     extremes: true,
     donnees: varier(E1, (d) => {
       const l = d.devisLu.lignes.find((x) => x.type === 'poste');
-      /* 99 999,999 m linéaires × 0,01 € HT à 20 % : 1 000,00 € HT, 1 200,00 €
+      /* 99 999,999 forfaits × 0,01 € HT à 20 % : 1 000,00 € HT, 1 200,00 €
          TTC ; le reste du plafond va au prix, « sans TVA », pour que le TTC
-         du devis tombe EXACTEMENT sur le plafond. */
+         du devis tombe EXACTEMENT sur le plafond. L'unité « forfait » (M1
+         bis, K7) : « 99 999,999 forfaits » est la quantité la plus large que
+         la base permette ; « m linéaires » se coupe à son espace, et la
+         mesure ne voyait pas le débordement des forfaits. */
       d.devisLu.lignes = [
         { ...l, id: `${l.id.slice(0, -3)}901`, ordre: 1000, designation: 'Prix et total au plafond', unite: 'u',
           quantiteMilliemes: 1000, prixUnitaireCentimes: PLAFOND_CENTIMES - 120000, tauxTvaCentiemes: 0 },
-        { ...l, id: `${l.id.slice(0, -3)}902`, ordre: 2000, designation: 'Quantité au plafond', unite: 'm',
+        { ...l, id: `${l.id.slice(0, -3)}902`, ordre: 2000, designation: 'Quantité au plafond', unite: 'forfait',
           quantiteMilliemes: QUANTITE_MAX_MILLIEMES, prixUnitaireCentimes: 1, tauxTvaCentiemes: 2000 },
       ];
     }),
@@ -626,11 +632,18 @@ const mesurerLaMiseEnPage = async (html) => {
       ['entete-tva', 'col-tva'], ['entete-montant', 'ligne-montant']];
     const desalignes = [];
     const rangees = [...document.querySelectorAll('.colonnes-entete')];
-    for (const t of rangees) {
-      const l = t.nextElementSibling;
+    /* CHAQUE ligne à colonnes, contre la rangée de titres qui la précède —
+       pas seulement la première après les titres (M1 bis, K7 : la quantité
+       au plafond est la SECONDE ligne du cas « aux extrêmes », et une case
+       élargie par le filet n'était pas vue). */
+    let t = null;
+    for (const e of document.querySelectorAll('.colonnes-entete, .ligne')) {
+      if (e.classList.contains('colonnes-entete')) { t = e; continue; }
+      const l = e;
+      if (!t && !l.querySelector(':scope > [class^="col-"]')) continue;
       for (const [a, b] of PAIRES) {
-        const x = t.querySelector(`:scope > .${a}`);
-        const y = l && l.classList.contains('ligne') ? l.querySelector(`:scope > .${b}`) : null;
+        const x = t && t.querySelector(`:scope > .${a}`);
+        const y = l.querySelector(`:scope > .${b}`);
         if (!x && !y) continue;
         if (!x || !y) { desalignes.push(`${a} / ${b} : l’un sans l’autre`); continue; }
         const rx = x.getBoundingClientRect();
@@ -741,7 +754,7 @@ for (const [rang, c] of CAS_TROIS.entries()) {
     }
     if (c.extremes && p === 'classique') {
       verifier('aux extrêmes : les cases portent bien les montants et la quantité au plafond',
-        sansInsecables(html).includes('99 999,999 m linéaires') && sansInsecables(html).includes('99 998 799,99 €')
+        sansInsecables(html).includes('99 999,999 forfaits') && sansInsecables(html).includes('99 998 799,99 €')
         && html.includes('sans TVA'),
         'la variante ne porte pas ce qu’elle doit porter');
       noter('aux extrêmes, ce qui passe sur deux lignes', m.deuxLignes.join(' | ') || 'rien');
@@ -762,6 +775,224 @@ for (const [rang, c] of CAS_TROIS.entries()) {
 }
 await pageMesure.close();
 releve.push({ troisPresentations: tableauDesPages });
+
+/* I ter. « CLASSIQUE » : CHAQUE PALIER, PAR SA PLUS LONGUE VALEUR (M1 bis,
+   décision du 02/12/2026 : les colonnes de chiffres ajustées au devis).
+   Des lignes aux bornes de la base (une quantité de chaque unité jusqu'à
+   99 999,999 ; un prix de 1 à 8 chiffres ; le total d'une option à chaque
+   taux ; chaque taux, et la ligne sans taux), au réel ET en franchise, une
+   page par ligne. La RÈGLE du gabarit (`palierDe`) range chaque valeur dans
+   son palier ; pour chaque (régime, colonne, palier), les pages des valeurs
+   les plus LONGUES (plus bas, en trois sens) sont mesurées ici, sous Chromium :
+   aucun texte ne sort de sa case (au vingtième de px), chaque case a la
+   largeur que la page déclare (le « filet » — `table-layout: auto` — ne
+   joue jamais), et chaque case d'une ligne est alignée sur le titre de sa
+   colonne (au vingtième de px). Sous WebKit, la tolérance serait 0,1 px
+   (C5) ; ce balayage ne tourne que sous Chromium, qui dessine l'espace à
+   550 unités, plus étroite que les 576 de l'iPhone : la règle, elle,
+   compte 576 (l'oracle de `verifier-apercu`, C.11.8, le tient). */
+titre('I ter. Classique : chaque palier, par sa plus longue valeur (M1 bis)');
+const NEUFS_B = (k) => 10 ** k - 1;
+const UNITES_DU_BALAYAGE = ['m2', 'm3', 'm', 'u', 'h', 'jour', 'forfait'];
+const unitesDuTexte = (t) => [...t].reduce((s, c) => {
+  const a = AVANCES[c.codePointAt(0).toString(16)];
+  return s === null || a === undefined ? null : s + a;
+}, 0);
+const candidatsDuBalayage = [];
+for (const regime of ['reel', 'franchise']) {
+  const tauxDeBase = regime === 'reel' ? 2000 : 0;
+  const ajouter = (nom, lignes) => {
+    let donnees = null;
+    try {
+      donnees = varier(E1, (d) => {
+        if (regime === 'franchise') d.emetteur = { ...d.emetteur, regime_tva: 'franchise' };
+        const l = d.devisLu.lignes.find((x) => x.type === 'poste');
+        d.devisLu.lignes = lignes.map((x, k) => ({
+          ...l, id: `${l.id.slice(0, -3)}${String(700 + k)}`, ordre: 1000 * (k + 1), designation: nom, type: 'poste',
+          unite: 'u', quantiteMilliemes: 1000, prixUnitaireCentimes: 100, tauxTvaCentiemes: tauxDeBase,
+          offert: false, urgence: false, fournitureNonComprise: false, ...x,
+        }));
+      });
+    } catch {
+      return; /* au-delà d'un plafond de la base : la base la refuserait */
+    }
+    candidatsDuBalayage.push({ regime, nom, donnees });
+  };
+  for (const unite of UNITES_DU_BALAYAGE) {
+    for (let e = 1; e <= 5; e += 1) {
+      for (let dd = 0; dd <= 3; dd += 1) {
+        for (const entier of (e === 1 ? [1, 9] : [NEUFS_B(e)])) {
+          const q = entier * 1000 + (dd === 0 ? 0 : NEUFS_B(dd) * 10 ** (3 - dd));
+          ajouter(`quantité ${q} ${unite}`, [{ unite, quantiteMilliemes: q }]);
+        }
+      }
+    }
+  }
+  const lesTaux = regime === 'reel' ? [2000, 1000, 550, 0] : [0];
+  for (let k = 1; k <= 8; k += 1) {
+    for (const t of lesTaux) {
+      ajouter(`prix à ${k} chiffres, taux ${t}`, [{ prixUnitaireCentimes: NEUFS_B(k) * 100 + 99, tauxTvaCentiemes: t }]);
+      ajouter(`option à ${k} chiffres, taux ${t}`, [{}, { type: 'option', prixUnitaireCentimes: NEUFS_B(k) * 100 + 99, tauxTvaCentiemes: t }]);
+    }
+  }
+  ajouter('poste offert', [{ offert: true }]);
+  ajouter('option offerte', [{}, { type: 'option', offert: true }]);
+  if (regime === 'reel') ajouter('ligne sans taux', [{ tauxTvaCentiemes: null }]);
+}
+/* La règle range chaque valeur ; on garde, par (régime, colonne, palier),
+   les pages des valeurs les plus LONGUES, en trois sens : le MORCEAU le plus
+   large (entre deux espaces ordinaires — l'insécable lie : c'est lui qui
+   déborderait), la LIGNE la plus large une fois la valeur coupée à la
+   largeur du palier, comme la règle la coupe, et le plus d'unités en tout.
+   Un seul sens ne suffit pas : « 99 999,999 m linéaires » a plus d'unités
+   que « 99 999,999 forfaits », mais se coupe à son espace ; le second ne se
+   coupe nulle part (MESURÉ au banc : avec la plus longue en unités seule, le
+   palier de 29 mm retiré, « 99 999,999 forfaits » élargissait sa case sans
+   que ce balayage la mesure). */
+const COLONNES_B = ['quantite', 'prix', 'tva', 'total'];
+const capaciteDuPalier = (l) => Math.floor(((20 * l - REGLE_DES_COLONNES.margeVingtiemesDeMm) * REGLE_DES_COLONNES.fraction.vingtiemesDeMm)
+  / REGLE_DES_COLONNES.fraction.unites);
+const longueurs = (v, l) => {
+  const morceaux = v.split(' ').map(unitesDuTexte);
+  if (morceaux.some((u) => u === null)) return null;
+  const espace = AVANCES['20'];
+  const cap = capaciteDuPalier(l);
+  let ligne = null;
+  let plusLarge = 0;
+  for (const u of morceaux) {
+    if (ligne !== null && ligne + espace + u <= cap) ligne += espace + u;
+    else {
+      if (ligne !== null) plusLarge = Math.max(plusLarge, ligne);
+      ligne = u;
+    }
+  }
+  plusLarge = Math.max(plusLarge, ligne);
+  return { morceau: Math.max(...morceaux), ligne: plusLarge, unites: unitesDuTexte(v) };
+};
+const SENS = ['morceau', 'ligne', 'unites'];
+const retenues = new Map();
+const refusesB = [];
+const inconnusB = [];
+for (const c of candidatsDuBalayage) {
+  const compose = composerLApercu(c.donnees, MAINTENANT, POLICES_DEVIS, { presentation: 'classique' });
+  if (!compose || compose.ok !== true) {
+    refusesB.push(`${c.regime} ${c.nom} : ${JSON.stringify(compose && compose.raison)}`);
+    continue;
+  }
+  const doc = compose.document;
+  const lignesDoc = [...(doc.decompte || []).filter((x) => x.genre === 'ligne'), ...((doc.options && doc.options.lignes) || [])];
+  for (const x of lignesDoc) {
+    const cases = x.cases || {};
+    const valeurs = { quantite: cases.quantite, prix: cases.prixUnitaire, tva: cases.tva, total: x.total };
+    for (const k of COLONNES_B) {
+      const v = valeurs[k];
+      if (v == null) continue;
+      const palier = palierDe(v, PALIERS_CLASSIQUE[k], REGLE_DES_COLONNES.uneLigneJusqua[k]);
+      const mesure = longueurs(v, palier);
+      if (!mesure) {
+        inconnusB.push(`${c.regime} ${k} « ${v} »`);
+        continue;
+      }
+      const cle = `${c.regime}|${k}|${palier}`;
+      if (!retenues.has(cle)) retenues.set(cle, {});
+      const r = retenues.get(cle);
+      for (const sens of SENS) {
+        if (!r[sens] || mesure[sens] > r[sens].mesure[sens]) {
+          r[sens] = { regime: c.regime, colonne: k, palier, valeur: v, mesure, html: compose.html, largeurs: largeursDeClassique(lignesDoc) };
+        }
+      }
+    }
+  }
+}
+verifier('chaque valeur du balayage n’a que des caractères de la table des avances', inconnusB.length === 0, inconnusB.slice(0, 4).join(' | '));
+/* Les pages à mesurer : par palier, une à trois (les sens qui désignent la
+   même valeur n'en font qu'une). */
+const aMesurer = [];
+for (const r of retenues.values()) {
+  const vues = new Set();
+  for (const sens of SENS) {
+    const x = r[sens];
+    if (!vues.has(x.valeur)) {
+      vues.add(x.valeur);
+      aMesurer.push(x);
+    }
+  }
+}
+verifier(`les ${candidatsDuBalayage.length} pages du balayage se composent toutes (aucun refus)`, refusesB.length === 0, refusesB.slice(0, 4).join(' | '));
+const paliersAtteints = (regime, k) => PALIERS_CLASSIQUE[k].filter((p) => retenues.has(`${regime}|${k}|${p}`));
+const sansValeur = [];
+for (const regime of ['reel', 'franchise']) {
+  for (const k of COLONNES_B) {
+    if (regime === 'franchise' && k === 'tva') continue;
+    const manquants = PALIERS_CLASSIQUE[k].filter((p) => !retenues.has(`${regime}|${k}|${p}`));
+    if (manquants.length) sansValeur.push(`${regime} ${k} : ${manquants.join(', ')} mm`);
+  }
+}
+noter('paliers atteints par une valeur (réel)', COLONNES_B.map((k) => `${k} ${paliersAtteints('reel', k).join('·')}`).join(' ; '));
+noter('paliers atteints par une valeur (franchise)', COLONNES_B.filter((k) => k !== 'tva').map((k) => `${k} ${paliersAtteints('franchise', k).join('·')}`).join(' ; '));
+noter('paliers sans aucune valeur du balayage', sansValeur.join(' | ') || 'aucun');
+const pageBalayage = await navigateur.newPage({ viewport: { width: LARGEUR_IOS_PX, height: 1000 } });
+await pageBalayage.emulateMedia({ media: 'print' });
+const fautesB = [];
+const relevesB = [];
+for (const x of aMesurer) {
+  await pageBalayage.setContent(x.html, { waitUntil: 'load' });
+  await pageBalayage.evaluate(() => document.fonts.ready);
+  const r = await pageBalayage.evaluate((largeurs) => {
+    const PX = 96 / 25.4;
+    const TOL = 0.05;
+    const PAIRES = [['quantite', 'col-quantite', 'entete-quantite'], ['prix', 'col-prix', 'entete-prix'],
+      ['tva', 'col-tva', 'entete-tva'], ['total', 'ligne-montant', 'entete-montant']];
+    const contenu = (e) => {
+      const r0 = e.getBoundingClientRect();
+      const s = getComputedStyle(e);
+      const n = (p) => parseFloat(s[p]) || 0;
+      return { gauche: r0.left + n('borderLeftWidth') + n('paddingLeft'), droite: r0.right - n('borderRightWidth') - n('paddingRight') };
+    };
+    const fautes = [];
+    let tete = null;
+    let lignesVues = 0;
+    for (const e of document.querySelectorAll('.colonnes-entete, .ligne')) {
+      if (e.classList.contains('colonnes-entete')) { tete = e; continue; }
+      if (!e.querySelector(':scope > .col-quantite')) continue;
+      lignesVues += 1;
+      for (const [k, c, t] of PAIRES) {
+        const y = e.querySelector(`:scope > .${c}`);
+        if (!y) continue;
+        const b = contenu(y);
+        const voulu = largeurs[k] * PX;
+        if (Math.abs((b.droite - b.gauche) - voulu) > TOL) fautes.push(`${k} : case de ${((b.droite - b.gauche) / PX).toFixed(3)} mm, la page en déclare ${largeurs[k]}`);
+        if (y.textContent.trim()) {
+          const g = document.createRange();
+          g.selectNodeContents(y);
+          for (const q of g.getClientRects()) {
+            if (q.left < b.gauche - TOL || q.right > b.droite + TOL) {
+              fautes.push(`${k} « ${y.textContent.trim()} » sort de sa case de ${(Math.max(b.gauche - q.left, q.right - b.droite) / PX).toFixed(3)} mm`);
+              break;
+            }
+          }
+        }
+        const x = tete && tete.querySelector(`:scope > .${t}`);
+        if (!x) { fautes.push(`${k} : aucun titre de colonne au-dessus`); continue; }
+        const rx = x.getBoundingClientRect();
+        const ry = y.getBoundingClientRect();
+        if (Math.abs(rx.left - ry.left) > TOL || Math.abs(rx.right - ry.right) > TOL) {
+          fautes.push(`${k} désalignée : titre [${rx.left.toFixed(2)}, ${rx.right.toFixed(2)}] / case [${ry.left.toFixed(2)}, ${ry.right.toFixed(2)}]`);
+        }
+      }
+    }
+    if (!lignesVues) fautes.push('aucune ligne à colonnes dans la page');
+    return { fautes, lignesVues };
+  }, x.largeurs);
+  relevesB.push(`${x.regime} ${x.colonne} ${x.palier} mm « ${x.valeur.replace(/\s/g, '·')} »`);
+  r.fautes.forEach((f) => fautesB.push(`${x.regime} ${x.colonne} ${x.palier} mm « ${x.valeur.replace(/\s/g, '·')} » : ${f}`));
+}
+await pageBalayage.close();
+verifier(`les ${retenues.size} paliers atteints, chacun par ses plus longues valeurs (${aMesurer.length} pages : le morceau, la ligne, les unités), au réel et en franchise : aucun texte ne sort de sa case, `
+  + 'chaque case a la largeur déclarée (le filet ne joue pas), chaque case est alignée sur son titre (au vingtième de px, Chromium)',
+fautesB.length === 0 && retenues.size > 20, fautesB.slice(0, 6).join(' | '));
+noter('le balayage', `${candidatsDuBalayage.length} pages composées, ${aMesurer.length} mesurées`);
+releve.push({ balayageDesPaliers: relevesB, paliersSansValeur: sansValeur });
 await navigateur.close();
 
 /* ================================================================== */

@@ -59,6 +59,11 @@
  *     Quantité, Prix unitaire, TVA (au régime réel seulement), Total —, des
  *     traits, jamais de fond ; les titres des colonnes là où la composition
  *     les a posés (`intitules`), les titres de zone et de pièce centrés.
+ *     Depuis M1 bis (décision du 02/12/2026, « Ajustées au devis »), la
+ *     largeur des quatre colonnes de chiffres n'est plus fixe : chaque page
+ *     prend, colonne par colonne, le plus petit PALIER qui tient toutes ses
+ *     valeurs (`largeursDeClassique`, `REGLE_DES_COLONNES`) ; sa feuille se
+ *     calcule donc page par page (`feuilleDe('classique', largeurs)`).
  *   - « Compact » : le détail et les options plus serrés ; le droit au point
  *     près.
  * Une présentation ne fait que REMPLACER des règles d'Épuré à leur place, ou
@@ -80,8 +85,11 @@
 /** Le numéro du gabarit : `verifier-apercu` fige l'empreinte de chaque page
  *  SOUS ce numéro (§4.1). Une page qui change sans lui est refusée.
  *  3 depuis M1, étape 2 (01/12/2026) : les trois présentations, et l'orange
- *  des marqueurs tiré de la composition. */
-export const VERSION_GABARIT = 3;
+ *  des marqueurs tiré de la composition. 4 depuis M1 bis (02/12/2026) : dans
+ *  « Classique », les colonnes de chiffres ajustées au devis (des paliers,
+ *  `REGLE_DES_COLONNES`), et le « filet » des lignes (`table-layout: auto`).
+ *  Épuré et Compact ne changent pas d'un caractère. */
+export const VERSION_GABARIT = 4;
 
 /** Les présentations que le gabarit sait rendre, dans l'ordre de l'écran ;
  *  « Épuré » par défaut — la page d'avant M1. Une présentation inconnue
@@ -283,14 +291,26 @@ export const REGLES_EPURE = Object.freeze([
    gris : la taille ET la couleur les séparent. Les largeurs ne changent pas
    (mesuré : à 34 mm, chaque sous-total passait sur deux lignes).
 
-   « CLASSIQUE » : le tableau. La quantité (26 mm : « 23,25 m linéaires »
-   tient sur une ligne, mesuré), le prix à l'unité (33 mm), le taux de TVA au
-   réel (14 mm : « sans TVA » tient), le total (33 mm) ; un trait à gauche de
-   chaque colonne, jamais de fond. La désignation prend le reste. Les titres
-   des colonnes ont EXACTEMENT la largeur de leur colonne (largeur, retraits
-   et trait), pour que les traits se suivent d'une rangée à l'autre. Les
-   titres de zone et de pièce sont centrés ; le sous-total garde ses 46 mm
-   (à 33 mm, il passait sur deux lignes). */
+   « CLASSIQUE » : le tableau — Désignation, Quantité, Prix unitaire, TVA
+   (au régime réel seulement), Total ; un trait à gauche de chaque colonne,
+   jamais de fond. DEPUIS M1 BIS (décision du propriétaire du 02/12/2026,
+   « Ajustées au devis ») : les colonnes de chiffres S'AJUSTENT AU DEVIS.
+   Chaque colonne prend, POUR TOUTE LA PAGE, le plus petit de ses PALIERS
+   où chacune de ses valeurs tient (`largeursDeClassique`, plus bas) : une
+   seule largeur par colonne, donc les traits se suivent d'une rangée à
+   l'autre, et la désignation prend le reste. Les titres des colonnes ont
+   EXACTEMENT la largeur de leur colonne (largeur, retraits, trait). Le plus
+   petit palier de chaque colonne tient son titre en gras (« Quantité »,
+   « Prix unitaire » sur une ligne, « TVA », « Total ») ; le plus grand tient
+   la plus longue valeur que la base permet. Pour la quantité, c'est
+   « 99 999,999 forfaits » (27,96 mm), pas « 23,25 m linéaires » comme
+   l'écrivait M1 : la base accepte la première, et elle DÉBORDAIT de la
+   colonne de 26 mm d'avant (1,85 mm sous Chromium, 2,12 sous WebKit).
+   Une ligne se met en page en `table-layout: auto` — LE FILET : si un texte
+   s'imprimait plus large que le calcul (une police dessinée autrement sur
+   l'iPhone), sa case s'élargirait sur SA ligne au lieu de déborder sur la
+   voisine ; le calcul fait qu'il ne joue jamais. Les titres de zone et de
+   pièce sont centrés ; le sous-total garde ses 46 mm. */
 const colonne = (largeur) => `display: table-cell; vertical-align: top; text-align: right; width: ${largeur}; `
   + `padding: 2.5pt 0 2.5pt 2mm; font-size: 8.5pt; font-variant-numeric: tabular-nums; border-left: 0.5pt solid ${P.filet};`;
 const titreDeColonne = (largeur) => `display: table-cell; vertical-align: bottom; text-align: right; width: ${largeur}; `
@@ -299,10 +319,10 @@ const REMPLACEMENTS = Object.freeze({
   epure: Object.freeze({}),
   classique: Object.freeze({
     '.titre-nom': '.titre-nom { display: table-cell; vertical-align: bottom; overflow-wrap: anywhere; padding: 1.5pt 0; text-align: center; }',
+    '.ligne': `.ligne { display: table; width: 100%; table-layout: auto; border-bottom: 0.5pt solid ${P.filet}; `
+      + 'break-inside: avoid; page-break-inside: avoid; }',
     '.ligne-texte': '.ligne-texte { display: table-cell; vertical-align: top; overflow-wrap: anywhere; word-break: normal; hyphens: manual; '
       + 'padding: 2.5pt 2mm 2.5pt 0; }',
-    '.ligne-montant': '.ligne-montant { display: table-cell; vertical-align: top; width: 33mm; text-align: right; padding: 2.5pt 0 2.5pt 2mm; '
-      + `font-variant-numeric: tabular-nums; font-size: 8.5pt; border-left: 0.5pt solid ${P.filet}; }`,
   }),
   compact: Object.freeze({
     '.titre-zone': `.titre-zone { display: table; width: 100%; table-layout: fixed; margin: 2mm 0 0 0; border-bottom: 0.75pt solid ${P.encre}; `
@@ -323,34 +343,200 @@ const REMPLACEMENTS = Object.freeze({
 });
 const AJOUTS = Object.freeze({
   epure: Object.freeze([]),
-  classique: Object.freeze([
-    `.col-quantite { ${colonne('26mm')} }`,
-    `.col-prix { ${colonne('33mm')} }`,
-    `.col-tva { ${colonne('14mm')} }`,
-    `.colonnes-entete { display: table; width: 100%; table-layout: fixed; margin: 1mm 0 0 0; border-bottom: 0.75pt solid ${P.encre}; `
-      + 'font-size: 8.5pt; font-weight: 700; break-after: avoid; page-break-after: avoid; }',
-    '.entete-designation { display: table-cell; vertical-align: bottom; padding: 1pt 2mm 1pt 0; }',
-    `.entete-quantite { ${titreDeColonne('26mm')} }`,
-    `.entete-prix { ${titreDeColonne('33mm')} }`,
-    `.entete-tva { ${titreDeColonne('14mm')} }`,
-    `.entete-montant { ${titreDeColonne('33mm')} }`,
-  ]),
   compact: Object.freeze(['.designation { display: inline; }']),
 });
+
+/* ================================================================== */
+/*  LES COLONNES DE « CLASSIQUE », AJUSTÉES AU DEVIS (M1 bis)          */
+/* ================================================================== */
+
+/* TOUT EN ENTIERS : ni flottant, ni arrondi (`verifier-apercu`, A.6), pour
+   que l'iPhone (Hermes) et `node` rendent la même page au caractère près.
+
+   LES AVANCES (`AVANCES`) : la largeur de chaque caractère qu'une case peut
+   porter, en unités de la police (Inter 400 embarquée, 2 048 unités par
+   cadratin), LUES DANS LA POLICE — `hmtx`, après la substitution `tnum` de
+   `GSUB` (les chiffres tabulaires, que les cases portent : chaque chiffre y
+   vaut 1 328, la virgule 550). Deux exceptions, l'espace et l'espace
+   insécable : 576, leur largeur SANS `tnum`. Chromium leur applique `tnum`
+   (550) ; WebKit, le moteur de l'iPhone, leur donne la largeur d'espace de
+   la police (576, mesuré sous WebKit 26.6) : la plus grande des deux, donc
+   une borne dans les deux moteurs. La police d'où elles viennent est nommée
+   par l'empreinte SHA-256 de son WOFF2 (`REGLE_DES_COLONNES.police`), et
+   `verifier-apercu` (C.11.9) relit chacune dans cette police à chaque
+   passage.
+   SANS CRÉNAGE : la largeur d'un texte est la SOMME de ses avances. Ce
+   n'est pas une borne par principe — la police a 45 paires de crénage
+   POSITIVES, dont r+f, r+t et é+a, qui tombent dans « forfaits »,
+   « Offert » et « linéaires » —, mais sur toutes les valeurs qu'une case
+   peut porter, le crénage NET resserre ou ne fait rien (mesuré sous
+   Chromium, critique C6 de M1 bis) : la borne tient par COMPENSATION, et une
+   unité nouvelle devra le revérifier.
+   UN CARACTÈRE INCONNU (absent de la table) rend la valeur intenable : sa
+   colonne prend son plus grand palier — et l'oracle de `verifier-apercu`
+   (C.11.8) le refuse. Ajouter une unité, c'est ajouter ses caractères ici,
+   lus dans la police. */
+export const AVANCES = Object.freeze({
+  '20': 576, '25': 2011, '2c': 550, '30': 1328, '31': 1328, '32': 1328, '33': 1328, '34': 1328, '35': 1328, '36': 1328, '37': 1328,
+  '38': 1328, '39': 1328, '41': 1413, '43': 1496, '48': 1522, '4f': 1566, '54': 1322, '56': 1413, '61': 1150, '65': 1194,
+  '66': 758, '68': 1211, '69': 496, '6a': 496, '6c': 496, '6d': 1794, '6e': 1210, '6f': 1228, '72': 771, '73': 1081, '74': 670,
+  '75': 1211, 'a0': 576, 'b2': 905, 'b3': 913, 'e9': 1194, '2014': 2048, '20ac': 1365,
+});
+/* LES PALIERS, en mm (la largeur du CONTENU de la case ; les retraits et
+   le trait s'ajoutent) : croissants ; le premier tient le titre de la
+   colonne, le dernier la plus longue valeur que la base permet. */
+export const PALIERS_CLASSIQUE = Object.freeze({
+  quantite: Object.freeze([16, 20, 25, 29]),
+  prix: Object.freeze([19, 22, 24, 26, 30]),
+  tva: Object.freeze([10, 14]),
+  total: Object.freeze([19, 22, 24, 26, 30, 34]),
+});
+/* LA RÈGLE ENTIÈRE, en un seul objet : `verifier-apercu` (B.15) en range
+   l'empreinte à côté de celle des polices, et refuse qu'elle change sans
+   que `VERSION_GABARIT` monte — un devis remis (2c-3) ne doit jamais
+   changer de page sous le même numéro de gabarit.
+   - `margeVingtiemesDeMm` : la marge de sécurité, 3 vingtièmes de mm
+     (0,15 mm) — avec l'espace à 576, la plus faible marge mesurée sous
+     WebKit est de 0,165 mm sur toutes les valeurs possibles ;
+   - `fraction` : u unités à 8,5 pt font u × 8,5 × 25,4 / (72 × 2 048) mm ;
+     « u tient dans l mm, marge comprise » s'écrit, en entiers,
+     u × 2 159 ≤ (20 l − 3) × 73 728 ;
+   - `uneLigneJusqua` : une valeur cherche d'abord UNE ligne, mais la
+     quantité seulement jusqu'à 25 mm — au-delà, « 125,75 m linéaires » passe
+     sur deux lignes (« 125,75 m / linéaires ») dans 16 mm plutôt que de
+     mettre la colonne entière à 29 mm, plus large qu'avant M1 bis. */
+export const REGLE_DES_COLONNES = Object.freeze({
+  police: Object.freeze({ cle: 'inter400', sha256: 'cc2d04300ee5997ea51dd7a6941ce37c7d8b13174a1f2f78879f82ab4e7d3342' }),
+  taillePt: '8.5',
+  avances: AVANCES,
+  margeVingtiemesDeMm: 3,
+  fraction: Object.freeze({ unites: 2159, vingtiemesDeMm: 73728 }),
+  paliers: PALIERS_CLASSIQUE,
+  uneLigneJusqua: Object.freeze({ quantite: 25, prix: 30, tva: 14, total: 34 }),
+});
+const R = REGLE_DES_COLONNES;
+const ESPACE = AVANCES['20'];
+/* La largeur d'un texte en unités ; `null` si un caractère est inconnu. */
+function unitesDe(texte) {
+  let u = 0;
+  for (const c of texte) {
+    const a = AVANCES[c.codePointAt(0).toString(16)];
+    if (a === undefined) return null;
+    u += a;
+  }
+  return u;
+}
+/* `u` unités tiennent-elles dans `l` mm, marge comprise ? En entiers. */
+const tient = (u, l) => u !== null && u * R.fraction.unites <= (20 * l - R.margeVingtiemesDeMm) * R.fraction.vingtiemesDeMm;
+/* Le nombre de lignes que prend un texte dans `l` mm, coupé à ses espaces
+   ORDINAIRES comme le navigateur le coupe (la première coupure qui tient ;
+   l'espace en fin de ligne ne compte pas) — l'insécable, elle, lie. `null`
+   si un morceau ne tient pas, ou porte un caractère inconnu. */
+export function lignesDe(texte, l) {
+  let n = 0;
+  let ligne = null;
+  for (const morceau of texte.split(' ')) {
+    const u = unitesDe(morceau);
+    if (!tient(u, l)) return null;
+    if (ligne !== null && tient(ligne + ESPACE + u, l)) ligne += ESPACE + u;
+    else {
+      n += 1;
+      ligne = u;
+    }
+  }
+  return n;
+}
+/* LE PALIER D'UNE VALEUR : le plus petit où elle tient sur UNE ligne (pas
+   au-delà de `uneLigneJusqua`) ; à défaut, sur DEUX — le total d'une
+   option, « 240,00 € HT, soit / 264,00 € TTC », ne tient jamais sur une
+   seule, et « 125,75 m / linéaires » ; à défaut, le plus petit où chacun de
+   ses morceaux tient (au-delà d'un million d'euros HT, le total d'une
+   option passe sur trois lignes) ; à défaut, le dernier. */
+export function palierDe(texte, paliers, uneLigneJusqua) {
+  for (const l of paliers) {
+    const n = lignesDe(texte, l);
+    if (l <= uneLigneJusqua && n !== null && n <= 1) return l;
+  }
+  for (const l of paliers) {
+    const n = lignesDe(texte, l);
+    if (n !== null && n <= 2) return l;
+  }
+  for (const l of paliers) if (lignesDe(texte, l) !== null) return l;
+  return paliers[paliers.length - 1];
+}
+/** LES LARGEURS D'UNE PAGE « CLASSIQUE » : pour chaque colonne, le plus
+ *  grand des paliers de ses valeurs — celles du détail ET des options
+ *  (`lignes`, les entrées de genre `ligne` du document) —, au moins le
+ *  premier. → `{ quantite, prix, tva, total }`, en mm, des entiers. */
+export function largeursDeClassique(lignes) {
+  const P2 = R.paliers;
+  const U = R.uneLigneJusqua;
+  const l = { quantite: P2.quantite[0], prix: P2.prix[0], tva: P2.tva[0], total: P2.total[0] };
+  const prendre = (cle, v) => { l[cle] = Math.max(l[cle], palierDe(chaine(v, 'une case'), P2[cle], U[cle])); };
+  for (const x of lignes) {
+    const c = (x && x.cases) || {};
+    if (c.quantite != null) prendre('quantite', c.quantite);
+    if (c.prixUnitaire != null) prendre('prix', c.prixUnitaire);
+    if (c.tva != null) prendre('tva', c.tva);
+    if (x && x.total != null) prendre('total', x.total);
+  }
+  return Object.freeze(l);
+}
+/* Des largeurs, JUGÉES : les quatre clés, chacune l'un de SES paliers —
+   sinon `feuilleDe` LÈVE (une largeur hors des paliers ne vient pas de
+   `largeursDeClassique`). */
+function largeursValables(l) {
+  const cles = ['quantite', 'prix', 'tva', 'total'];
+  if (!l || typeof l !== 'object' || Object.keys(l).length !== cles.length) {
+    throw new Error('devisHtml : les largeurs de « Classique » manquent, ou ne sont pas quatre');
+  }
+  for (const k of cles) {
+    if (!Number.isInteger(l[k]) || !R.paliers[k].includes(l[k])) {
+      throw new Error(`devisHtml : une largeur de « Classique » hors de ses paliers (${k} : ${String(l[k])})`);
+    }
+  }
+  return l;
+}
+/* Les règles de « Classique » qui dépendent des largeurs : le total (une
+   règle d'Épuré REMPLACÉE) et les colonnes et leurs titres (AJOUTÉES). */
+const montantDeClassique = (l) => `.ligne-montant { display: table-cell; vertical-align: top; width: ${l.total}mm; text-align: right; `
+  + `padding: 2.5pt 0 2.5pt 2mm; font-variant-numeric: tabular-nums; font-size: 8.5pt; border-left: 0.5pt solid ${P.filet}; }`;
+const ajoutsDeClassique = (l) => [
+  `.col-quantite { ${colonne(`${l.quantite}mm`)} }`,
+  `.col-prix { ${colonne(`${l.prix}mm`)} }`,
+  `.col-tva { ${colonne(`${l.tva}mm`)} }`,
+  `.colonnes-entete { display: table; width: 100%; table-layout: fixed; margin: 1mm 0 0 0; border-bottom: 0.75pt solid ${P.encre}; `
+    + 'font-size: 8.5pt; font-weight: 700; break-after: avoid; page-break-after: avoid; }',
+  '.entete-designation { display: table-cell; vertical-align: bottom; padding: 1pt 2mm 1pt 0; }',
+  `.entete-quantite { ${titreDeColonne(`${l.quantite}mm`)} }`,
+  `.entete-prix { ${titreDeColonne(`${l.prix}mm`)} }`,
+  `.entete-tva { ${titreDeColonne(`${l.tva}mm`)} }`,
+  `.entete-montant { ${titreDeColonne(`${l.total}mm`)} }`,
+];
 
 /* Le sélecteur d'une règle : ce qui précède « { ». */
 const selecteurDe = (regle) => regle.slice(0, regle.indexOf(' {'));
 
 /** LA FEUILLE D'UNE PRÉSENTATION : celle d'Épuré, chaque règle remplacée À SA
  *  PLACE, puis les règles ajoutées. Pour « Épuré », exactement
- *  `REGLES_EPURE.join('\n')` — la feuille d'avant M1 (C.11 le vérifie). */
-export function feuilleDe(presentation) {
+ *  `REGLES_EPURE.join('\n')` — la feuille d'avant M1 (C.11 le vérifie).
+ *  « Classique » se calcule PAR DOCUMENT (M1 bis) : `largeurs`, celles de
+ *  `largeursDeClassique` — elle LÈVE sans elles, ou si une largeur n'est
+ *  pas l'un de ses paliers ; Épuré et Compact LÈVENT si on leur en donne. */
+export function feuilleDe(presentation, largeurs) {
   if (!PRESENTATIONS.includes(presentation)) throw new Error(`devisHtml : une présentation inconnue (${String(presentation)})`);
-  const remplacees = REMPLACEMENTS[presentation];
-  return REGLES_EPURE.map((r) => remplacees[selecteurDe(r)] ?? r).concat(AJOUTS[presentation]).join('\n');
+  if (presentation !== 'classique') {
+    if (largeurs !== undefined) throw new Error(`devisHtml : la feuille « ${presentation} » ne prend pas de largeurs`);
+    const remplacees = REMPLACEMENTS[presentation];
+    return REGLES_EPURE.map((r) => remplacees[selecteurDe(r)] ?? r).concat(AJOUTS[presentation]).join('\n');
+  }
+  const l = largeursValables(largeurs);
+  const remplacees = { ...REMPLACEMENTS.classique, '.ligne-montant': montantDeClassique(l) };
+  return REGLES_EPURE.map((r) => remplacees[selecteurDe(r)] ?? r).concat(ajoutsDeClassique(l)).join('\n');
 }
-/* Les trois feuilles, calculées UNE fois, au chargement du module. */
-const FEUILLES = Object.freeze(Object.fromEntries(PRESENTATIONS.map((p) => [p, feuilleDe(p)])));
+/* Les feuilles d'Épuré et de Compact, calculées UNE fois, au chargement du
+   module ; celle de « Classique », à chaque page (`devisHtml`). */
+const FEUILLES = Object.freeze({ epure: feuilleDe('epure'), compact: feuilleDe('compact') });
 
 /* Une police : une chaîne base64, rien d'autre (aucun guillemet, aucune
    parenthèse ne peut fermer l'adresse), sous la limite. */
@@ -571,7 +757,6 @@ export function devisHtml(document, polices, presentation = PRESENTATION_PAR_DEF
   const affiche = chaine(d.numeroAffiche, 'le numéro affiché');
   if (!affiche.startsWith(prefixe)) throw new Error('devisHtml : le numéro affiché ne suit pas son préfixe');
   const points = affiche.slice(prefixe.length);
-  const css = `${policesEnCss(polices)}\n${FEUILLES[presentation]}`;
   /* LES MARQUEURS DE LA PAGE (TECH-4) : l'ensemble des textes que la
      composition a posés comme marqueurs, construit UNE fois ici et passé par
      paramètre à ce qui rend un paragraphe. */
@@ -585,6 +770,10 @@ export function devisHtml(document, polices, presentation = PRESENTATION_PAR_DEF
   const titresTva = [...new Set(lignesDuDocument.filter((l) => l.intitules).map((l) => l.intitules.tva != null))];
   if (titresTva.length > 1) throw new Error('devisHtml : des titres de colonnes qui se contredisent sur la TVA');
   const contexte = { presentation, colonneTva: titresTva[0] === true };
+  /* LA FEUILLE : celle d'Épuré ou de Compact, calculée une fois ; celle de
+     « Classique », calculée pour CETTE page, d'après ses valeurs (M1 bis). */
+  const feuille = presentation === 'classique' ? feuilleDe('classique', largeursDeClassique(lignesDuDocument)) : FEUILLES[presentation];
+  const css = `${policesEnCss(polices)}\n${feuille}`;
 
   /* L'EN-TÊTE (bloc 2) : l'émetteur à gauche, le devis à droite. */
   const identite = d.emetteur.identite.map((t, k) => p(k === 0 ? 'nom' : 'mention', chaine(t, 'une ligne d’identité'), marqueurs)).join('');

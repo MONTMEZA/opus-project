@@ -140,7 +140,7 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 import {
   devisHtml, echapper, VERSION_GABARIT, PALETTE_PAPIER, RANG_GABARIT, TITRE_DE_LA_FENETRE, LIMITE_POLICE, CLASSES_EN_OSWALD,
-  INVARIANTS_DE_PAGE, PRESENTATIONS, PRESENTATION_PAR_DEFAUT, feuilleDe, REGLES_EPURE,
+  INVARIANTS_DE_PAGE, PRESENTATIONS, PRESENTATION_PAR_DEFAUT, feuilleDe, REGLES_EPURE, PALIERS_CLASSIQUE, AVANCES, REGLE_DES_COLONNES,
 } from '../src/lib/devis-html.js';
 import * as A4 from '../src/lib/format-a4.js';
 import * as TOUT_DEVIS from '../src/lib/devis.js';
@@ -222,16 +222,22 @@ const ICI = fileURLToPath(import.meta.url);
    (M1, après la relecture) : la référence s'est étendue aux trois
    présentations, et aux deux cas nouveaux de la relecture, sans qu'aucune
    des 278 pages d'Épuré ne bouge (`--figer-reference` le refuse sinon ;
-   relu aussi par une comparaison des deux fichiers). */
+   relu aussi par une comparaison des deux fichiers).
+   M1 BIS (02/12/2026) : Ec change, et elle seule — « Classique » a ses
+   colonnes ajustées au devis (décision du propriétaire du 02/12/2026).
+   L'ancienne, `80c2204b`, n'avait jamais été vue sur l'iPhone ; la
+   nouvelle, `8d46d808`, ne l'est pas encore. E1, E5, E60, Eu, En, Ek et le
+   tampon ne bougent pas. */
 const EMPREINTES_VUES_SUR_L_IPHONE = Object.freeze({
   E1: 'eca09b1c', E5: '329616fc', E60: '3c820a3c', Eu: '57b90ad1', En: 'eb09f397',
-  Ec: '80c2204b', Ek: 'b93f90c3', /* calculées le 01/12/2026 (M1, étape 2), PAS ENCORE vues sur l'iPhone */
+  Ec: '8d46d808', /* recalculée le 02/12/2026 (M1 bis : les colonnes ajustées au devis), PAS ENCORE vue sur l'iPhone */
+  Ek: 'b93f90c3', /* calculée le 01/12/2026 (M1, étape 2), PAS ENCORE vue sur l'iPhone */
   tampon: '04bea5c4',
 });
 /* Les six codes vus sur l'iPhone le 30/11/2026 (2c-2) ; Ec et Ek ne le sont
    pas encore. */
 const EMPREINTES_VUES_LE_30_11 = Object.freeze(['E1', 'E5', 'E60', 'Eu', 'En', 'tampon']);
-const EMPREINTE_DES_PAGES_SANS_LOGO = '8da5c5372148f37e493622cdcc68f5e9a0f1d5697699c89a9dbe9c643554262b';
+const EMPREINTE_DES_PAGES_SANS_LOGO = '9e52bbbbc297d6d3be342bef19c83005d1eec716fd08959e173db70458c95e5e';
 /* `--figer-reference` : écrire `scripts/donnees/apercu-pages-sans-logo.json`
    — jamais en CI, seulement si la constante ci-dessus vaut `null`, et jamais
    par-dessus une page qui y est déjà et qui aurait changé. */
@@ -1132,17 +1138,24 @@ section('A.6 Le déterminisme (K7) : trois fuseaux, deux horloges fausses');
      l'instantané garde sa forme (2), le gabarit aussi (2) — B.15 doit
      montrer qu'AUCUNE page n'a changé. M1, étape 2 : le gabarit monte SEUL
      à 3 (les trois présentations, l'orange des marqueurs tiré de la
-     composition) — et aucune page d'Épuré ne change (C.11 a, H.6). */
-  verifier('A.6 les versions portées par l’instantané = VERSION_COMPOSITION et VERSION_GABARIT ; M1 étape 2 : VERSION_INSTANTANE = 2, '
-    + 'VERSION_COMPOSITION = 4 (les cases, les titres des colonnes, la liste des marqueurs) et VERSION_GABARIT = 3 (les trois '
-    + 'présentations, TECH-4), en dur',
+     composition) — et aucune page d'Épuré ne change (C.11 a, H.6). M1 bis
+     (02/12/2026) : le gabarit monte SEUL à 4 (« Classique » : les colonnes
+     ajustées au devis, le filet des lignes) — la composition reste à 4,
+     l'instantané à 2, et aucune page d'Épuré ni de Compact ne change
+     (C.11 a, H.6). */
+  verifier('A.6 les versions portées par l’instantané = VERSION_COMPOSITION et VERSION_GABARIT ; M1 bis : VERSION_INSTANTANE = 2, '
+    + 'VERSION_COMPOSITION = 4 (les cases, les titres des colonnes, la liste des marqueurs) et VERSION_GABARIT = 4 (« Classique » : '
+    + 'les colonnes ajustées au devis, le filet des lignes), en dur',
     VERSIONS_DU_RENDU.composition === VERSION_COMPOSITION && VERSIONS_DU_RENDU.gabarit === VERSION_GABARIT && VERSION_INSTANTANE === 2
-      && VERSION_COMPOSITION === 4 && VERSION_GABARIT === 3 && RESULTATS_A[0].r.instantane.version === 2
+      && VERSION_COMPOSITION === 4 && VERSION_GABARIT === 4 && RESULTATS_A[0].r.instantane.version === 2
       && RESULTATS_A[0].r.instantane.versions.composition === VERSION_COMPOSITION
       && RESULTATS_A[0].r.instantane.versions.gabarit === VERSION_GABARIT,
     JSON.stringify([VERSIONS_DU_RENDU, VERSION_GABARIT]));
-  /* Les fichiers de la chaîne ne lisent aucune horloge, aucune langue. */
-  const FICHIERS_PURS = ['src/lib/instantane-devis.js', 'src/lib/document-devis.js'];
+  /* Les fichiers de la chaîne ne lisent aucune horloge, aucune langue — et,
+     depuis M1 bis, le GABARIT non plus : il calcule les largeurs des
+     colonnes de « Classique », en entiers, et l'iPhone doit rendre la même
+     page que `node`. */
+  const FICHIERS_PURS = ['src/lib/instantane-devis.js', 'src/lib/document-devis.js', 'src/lib/devis-html.js'];
   const interdits = [/\bIntl\b/, /\bDate\.now\b/, /new Date\(\s*\)/, /\blocaleCompare\b/, /\btoLocale\w*\(/, /\bMath\.round\b/,
     /\.toFixed\(/, /\bparseFloat\b/, /\bprocess\./, /\bDate\.parse\b/];
   const trouves = [];
@@ -1156,7 +1169,7 @@ section('A.6 Le déterminisme (K7) : trois fuseaux, deux horloges fausses');
     if (!corps) trouves.push(`formats.js : ${nom} introuvable`);
     interdits.forEach((re) => { if (re.test(corps)) trouves.push(`formats.js ${nom} : ${re}`); });
   });
-  verifier('A.6 ni Intl, ni horloge, ni langue, ni arrondi flottant dans la chaîne (instantané, composition, jourAParis, nombreDe)',
+  verifier('A.6 ni Intl, ni horloge, ni langue, ni arrondi flottant dans la chaîne (instantané, composition, gabarit, jourAParis, nombreDe)',
     trouves.length === 0, trouves.join(' | '));
   /* Les imports : des listes FERMÉES (des fichiers purs, que `node` ouvre). */
   const importsDe = (f) => [...sansCommentaires(lire(f)).matchAll(/^import[\s\S]*?from\s+'([^']+)';/gm)].map((m) => m[1]).sort();
@@ -4990,9 +5003,10 @@ await sousGarde('C.5 bis', async () => {
    fichier supprimé, rien ne compare plus : c'est au relecteur du diff de
    voir quelles pages ont changé (H.6 garde en plus les cinq exemples). */
 const FICHIER_REFERENCE = 'scripts/donnees/apercu-pages-sans-logo.json';
-const EN_TETE_REFERENCE = 'La page « Épuré » d’un devis sans logo est celle d’avant M1 (décision du 01/12/2026) ; ses pages « Classique » et '
-  + '« Compact » sont celles de M1, figées le 02/12/2026 sans avoir été vues sur l’iPhone ce jour-là. Les changer est une décision du '
-  + 'propriétaire. ENGENDRÉ par « npm run verifier-apercu -- --figer-reference », qui ne l’écrit que si EMPREINTE_DES_PAGES_SANS_LOGO '
+const EN_TETE_REFERENCE = 'La page « Épuré » d’un devis sans logo est celle d’avant M1 (décision du 01/12/2026) ; ses pages « Compact » sont '
+  + 'celles de M1, et ses pages « Classique » celles de M1 bis (Classique : les colonnes ajustées au devis, décision du 02/12/2026), '
+  + 'figées le 02/12/2026 sans avoir été vues sur l’iPhone ce jour-là. Les changer est une décision du propriétaire. '
+  + 'ENGENDRÉ par « npm run verifier-apercu -- --figer-reference », qui ne l’écrit que si EMPREINTE_DES_PAGES_SANS_LOGO '
   + 'vaut null dans scripts/verifier-apercu.mjs, où le SHA-256 de ce fichier est écrit en dur. Ni --figer ni rien d’autre ne le récrit.';
 const sansRetourChariot = (t) => t.replace(/\r\n/g, '\n');
 const EMPREINTE_SHA256 = /^[0-9a-f]{64}$/;
@@ -5207,20 +5221,41 @@ await sousGarde('C.11 a', async () => {
    colonne, l'encre (#1A1B19) sous les titres des colonnes. */
 const TRAIT_DE_COLONNE = '0.5pt solid #CFC9BB';
 const TRAIT_SOUS_LES_TITRES = '0.75pt solid #1A1B19';
+/* LES PALIERS DE « CLASSIQUE », DÉCIDÉS (M1 bis, réponse du propriétaire du
+   02/12/2026, « Ajustées au devis ») : écrits ICI en toutes lettres, pas
+   lus dans le gabarit — la carte permet ces largeurs et elles seules, et
+   l'oracle des formes (C.11.8) décide avec elles, jamais avec la liste du
+   code jugé. Les changer est une décision, écrite ici ET dans
+   `PALIERS_CLASSIQUE` (`devis-html.js`), avec `VERSION_GABARIT` montée. */
+const PALIERS_DECIDES = Object.freeze({
+  quantite: Object.freeze([16, 20, 25, 29]),
+  prix: Object.freeze([19, 22, 24, 26, 30]),
+  tva: Object.freeze([10, 14]),
+  total: Object.freeze([19, 22, 24, 26, 30, 34]),
+});
+const enMm = (liste) => liste.map((x) => `${x}mm`);
 const CARTE_DES_PRESENTATIONS = Object.freeze({
   classique: Object.freeze({
     remplacees: Object.freeze({
       '.titre-nom': { 'text-align': ['center'] },
+      /* LE FILET (M1 bis, une DÉCISION écrite ici) : une ligne de
+         « Classique » se met en page en `table-layout: auto` — si un texte
+         s'imprimait plus large que le calcul, sa case s'élargirait sur sa
+         ligne au lieu de déborder sur la voisine. `fixed` (la valeur
+         d'Épuré) n'est PAS permise ici : une valeur de la carte se juge
+         même quand c'est celle d'Épuré, et une propriété de la carte est
+         EXIGÉE (C.11.1 à .5). D'où `ligne` sortie de la liste interdite. */
+      '.ligne': { 'table-layout': ['auto'] },
       '.ligne-texte': { padding: 'retraits' },
-      '.ligne-montant': { width: ['33mm'], padding: 'retraits', 'font-size': ['8.5pt'], 'border-left': [TRAIT_DE_COLONNE] },
+      '.ligne-montant': { width: enMm(PALIERS_DECIDES.total), padding: 'retraits', 'font-size': ['8.5pt'], 'border-left': [TRAIT_DE_COLONNE] },
     }),
     ajoutees: Object.freeze({
-      '.col-quantite': { display: ['table-cell'], 'vertical-align': ['top'], 'text-align': ['right'], width: ['26mm'], padding: 'retraits',
-        'font-size': ['8.5pt'], 'font-variant-numeric': ['tabular-nums'], 'border-left': [TRAIT_DE_COLONNE] },
-      '.col-prix': { display: ['table-cell'], 'vertical-align': ['top'], 'text-align': ['right'], width: ['33mm'], padding: 'retraits',
-        'font-size': ['8.5pt'], 'font-variant-numeric': ['tabular-nums'], 'border-left': [TRAIT_DE_COLONNE] },
-      '.col-tva': { display: ['table-cell'], 'vertical-align': ['top'], 'text-align': ['right'], width: ['14mm'], padding: 'retraits',
-        'font-size': ['8.5pt'], 'font-variant-numeric': ['tabular-nums'], 'border-left': [TRAIT_DE_COLONNE] },
+      '.col-quantite': { display: ['table-cell'], 'vertical-align': ['top'], 'text-align': ['right'], width: enMm(PALIERS_DECIDES.quantite),
+        padding: 'retraits', 'font-size': ['8.5pt'], 'font-variant-numeric': ['tabular-nums'], 'border-left': [TRAIT_DE_COLONNE] },
+      '.col-prix': { display: ['table-cell'], 'vertical-align': ['top'], 'text-align': ['right'], width: enMm(PALIERS_DECIDES.prix),
+        padding: 'retraits', 'font-size': ['8.5pt'], 'font-variant-numeric': ['tabular-nums'], 'border-left': [TRAIT_DE_COLONNE] },
+      '.col-tva': { display: ['table-cell'], 'vertical-align': ['top'], 'text-align': ['right'], width: enMm(PALIERS_DECIDES.tva),
+        padding: 'retraits', 'font-size': ['8.5pt'], 'font-variant-numeric': ['tabular-nums'], 'border-left': [TRAIT_DE_COLONNE] },
       '.colonnes-entete': { display: ['table'], width: ['100%'], 'table-layout': ['fixed'], margin: 'marges',
         'border-bottom': [TRAIT_SOUS_LES_TITRES], 'font-size': ['8.5pt'], 'font-weight': ['700'], 'break-after': ['avoid'],
         'page-break-after': ['avoid'] },
@@ -5228,14 +5263,17 @@ const CARTE_DES_PRESENTATIONS = Object.freeze({
          `width`, ni `text-align`, ni trait — son retrait droit est jugé en
          C.11.6, égal à celui de `.ligne-texte`. */
       '.entete-designation': { display: ['table-cell'], 'vertical-align': ['bottom'], padding: 'retraits' },
-      '.entete-quantite': { display: ['table-cell'], 'vertical-align': ['bottom'], 'text-align': ['right'], width: ['26mm'],
+      /* Les titres des colonnes : les MÊMES paliers que leurs cases (C.11.6
+         exige, page par page, la même largeur horizontale, et C.11.8 la
+         même largeur que la règle décide). */
+      '.entete-quantite': { display: ['table-cell'], 'vertical-align': ['bottom'], 'text-align': ['right'],
+        width: enMm(PALIERS_DECIDES.quantite), padding: 'retraits', 'border-left': [TRAIT_DE_COLONNE] },
+      '.entete-prix': { display: ['table-cell'], 'vertical-align': ['bottom'], 'text-align': ['right'], width: enMm(PALIERS_DECIDES.prix),
         padding: 'retraits', 'border-left': [TRAIT_DE_COLONNE] },
-      '.entete-prix': { display: ['table-cell'], 'vertical-align': ['bottom'], 'text-align': ['right'], width: ['33mm'],
+      '.entete-tva': { display: ['table-cell'], 'vertical-align': ['bottom'], 'text-align': ['right'], width: enMm(PALIERS_DECIDES.tva),
         padding: 'retraits', 'border-left': [TRAIT_DE_COLONNE] },
-      '.entete-tva': { display: ['table-cell'], 'vertical-align': ['bottom'], 'text-align': ['right'], width: ['14mm'],
-        padding: 'retraits', 'border-left': [TRAIT_DE_COLONNE] },
-      '.entete-montant': { display: ['table-cell'], 'vertical-align': ['bottom'], 'text-align': ['right'], width: ['33mm'],
-        padding: 'retraits', 'border-left': [TRAIT_DE_COLONNE] },
+      '.entete-montant': { display: ['table-cell'], 'vertical-align': ['bottom'], 'text-align': ['right'],
+        width: enMm(PALIERS_DECIDES.total), padding: 'retraits', 'border-left': [TRAIT_DE_COLONNE] },
     }),
   }),
   compact: Object.freeze({
@@ -5258,10 +5296,12 @@ const CARTE_DES_PRESENTATIONS = Object.freeze({
    présentation ne touche — le droit, l'en-tête, les totaux, les marqueurs,
    ce qui ne se coupe pas. Aucune n'est dans la carte ; et toute classe de la
    feuille d'Épuré qui n'est pas dans la carte doit y être (une classe
-   nouvelle d'Épuré se DÉCIDE ici : touchable ou non). */
+   nouvelle d'Épuré se DÉCIDE ici : touchable ou non). M1 bis (02/12/2026) :
+   `ligne` en sort, par une DÉCISION — « Classique » met ses lignes en
+   `table-layout: auto` (le filet), et rien d'autre (la carte). */
 const CLASSES_INTERDITES = Object.freeze([
   'bande', 'entete', 'emetteur', 'devis', 'nom', 'mention', 'titre-devis', 'numero', 'rang', 'gabarit', 'points', 'marques',
-  'titre-section', 'chantier', 'client', 'ligne', 'marqueur', 'a-venir-decompte', 'garde-ensemble', 'totaux', 'tva',
+  'titre-section', 'chantier', 'client', 'marqueur', 'a-venir-decompte', 'garde-ensemble', 'totaux', 'tva',
   'rangee-libelle', 'rangee-montant', 'fort', 'note', 'bloc', 'source', 'droit', 'intertitre', 'case', 'pointilles', 'zone-bloc',
   'zone', 'zone-signature', 'signatures', 'signatures-colonnes', 'signature-colonne', 'signature-titre', 'signatures-pied',
   'page-a-part',
@@ -5349,10 +5389,18 @@ function jugerLaFeuille(cssEpure, cssAutre, presentation) {
     /* Ce qui n'est pas dans la carte : GARDÉ, à la valeur d'Épuré. Ce qui
        est dans la carte : à une valeur permise, MÊME quand c'est celle
        d'Épuré (le total de « Classique » à 40 mm, la largeur d'Épuré, est
-       hors de la carte : sa colonne fait 33 mm). */
+       hors de la carte : sa colonne prend l'un de ses paliers, de 19 à
+       34 mm ; la ligne en `fixed`, la valeur d'Épuré, aussi : la carte veut
+       le filet). M1 bis (critique K11) : une propriété de la carte, ou une
+       déclaration d'Épuré, ne peut pas non plus DISPARAÎTRE — la carte
+       juge les déclarations présentes ET exige les siennes. */
     for (const [prop, v] of Object.entries(re.declarations)) {
+      if (!(prop in ra.declarations)) { fautes.push(`${re.selecteur} : « ${prop}: ${v} » d’Épuré, retirée`); continue; }
       if (prop in permises) continue;
       if (ra.declarations[prop] !== v) fautes.push(`${re.selecteur} : « ${prop}: ${v} » d’Épuré, perdue ou changée (« ${ra.declarations[prop] ?? '—'} »)`);
+    }
+    for (const prop of Object.keys(permises)) {
+      if (!(prop in ra.declarations)) fautes.push(`${re.selecteur} : « ${prop} », exigée par la carte, absente`);
     }
     for (const [prop, v] of Object.entries(ra.declarations)) {
       if (re.declarations[prop] !== v) gardes(re.selecteur, prop, v);
@@ -5371,6 +5419,12 @@ function jugerLaFeuille(cssEpure, cssAutre, presentation) {
     const permises = carte.ajoutees[s];
     if (!permises) { fautes.push(`${s} : un ajout hors de la carte`); continue; }
     vus.ajoutees.push(s);
+    /* Chaque propriété de la carte est EXIGÉE dans l'ajout (M1 bis, K11) :
+       `tabular-nums` retiré d'une colonne de chiffres passait la carte, et
+       les avances de la règle supposent les chiffres tabulaires. */
+    for (const prop of Object.keys(permises)) {
+      if (!(prop in ra.declarations)) fautes.push(`${s} : « ${prop} », exigée par la carte, absente`);
+    }
     for (const [prop, v] of Object.entries(ra.declarations)) {
       gardes(s, prop, v);
       if (!(prop in permises)) fautes.push(`${s} : « ${prop} » hors de la carte`);
@@ -5539,10 +5593,25 @@ await sousGarde('C.11', async () => {
   }
   const cssC = feuilleDeLaPage(pageDe('classique'));
   const cssK = feuilleDeLaPage(pageDe('compact'));
+  /* M1 bis (critique K8) : la largeur d'une colonne n'est plus FIXE — les
+     sabotages s'écrivent sur la largeur PRÉSENTE (`width: <n>mm`), sinon le
+     « sabotage » rend la feuille intacte et la contre-épreuve le compte
+     comme vu par erreur (« motif introuvable »). */
+  const largeurChangee = (css, selecteur, mm) => {
+    const r = regleDe(css, selecteur);
+    return /width: \d+mm/.test(r) ? remplacerRegle(css, r, r.replace(/width: \d+mm/, `width: ${mm}mm`)) : null;
+  };
   SABOTS.push(
-    ['classique', 'la colonne de prix à 32 mm', remplacerRegle(cssC, regleDe(cssC, '.col-prix'), regleDe(cssC, '.col-prix').replace('33mm', '32mm'))],
-    ['classique', 'le total à 40 mm (la largeur d’Épuré, plus celle de la carte)',
-      remplacerRegle(cssC, regleDe(cssC, '.ligne-montant'), regleDe(cssC, '.ligne-montant').replace('33mm', '40mm'))],
+    ['classique', 'la colonne de prix à 32 mm (hors des paliers)', largeurChangee(cssC, '.col-prix', 32)],
+    ['classique', 'le total à 40 mm (la largeur d’Épuré, hors des paliers)', largeurChangee(cssC, '.ligne-montant', 40)],
+    ['classique', 'la quantité à 26 mm (la largeur de M1, hors des paliers)', largeurChangee(cssC, '.col-quantite', 26)],
+    ['classique', 'le titre du prix à 33 mm (la largeur de M1, hors des paliers)', largeurChangee(cssC, '.entete-prix', 33)],
+    ['classique', 'le filet retiré (.ligne en table-layout: fixed)',
+      remplacerRegle(cssC, regleDe(cssC, '.ligne'), regleDe(cssC, '.ligne').replace('table-layout: auto', 'table-layout: fixed'))],
+    ['classique', 'le filet effacé (.ligne sans table-layout)',
+      remplacerRegle(cssC, regleDe(cssC, '.ligne'), regleDe(cssC, '.ligne').replace('table-layout: auto; ', ''))],
+    ['classique', 'les chiffres tabulaires retirés d’une colonne (.col-prix)',
+      remplacerRegle(cssC, regleDe(cssC, '.col-prix'), regleDe(cssC, '.col-prix').replace(' font-variant-numeric: tabular-nums;', ''))],
     ['classique', 'le titre de zone aligné à droite', remplacerRegle(cssC, regleDe(cssC, '.titre-nom'), regleDe(cssC, '.titre-nom').replace('center', 'right'))],
     ['compact', 'le titre de zone à 8 pt', remplacerRegle(cssK, regleDe(cssK, '.titre-zone'), regleDe(cssK, '.titre-zone').replace('9pt', '8pt'))],
     ['compact', 'une marge en pt (.titre-piece)', remplacerRegle(cssK, regleDe(cssK, '.titre-piece'), regleDe(cssK, '.titre-piece').replace('1mm 0 0 0', '3pt 0 0 0'))],
@@ -5557,6 +5626,463 @@ await sousGarde('C.11', async () => {
   verifier(`C.11 contre-épreuve : les ${SABOTS.length} façons de sortir de la carte (dans « ${temoin.nom} ») sont TOUTES vues ; un titre de `
     + 'colonne d’un millimètre de trop et un retrait de la désignation faux le sont par C.11.6',
   passes.length === 0 && largeurFausse && retraitFaux && SABOTS.length > 25, [...passes, largeurFausse ? '' : 'largeur', retraitFaux ? '' : 'retrait'].filter(Boolean).join(' | '));
+});
+
+/* ================================================================== */
+/*  C.11.8 ET C.11.9 LES COLONNES DE « CLASSIQUE », AJUSTÉES AU DEVIS (M1 bis) */
+/* ================================================================== */
+
+/* POURQUOI (critiques K1, K2, K5, K6 et K11 de M1 bis) : la carte (C.11) dit
+   qu'une largeur est PERMISE, jamais qu'elle est JUSTE pour le document ; la
+   référence (C.11 a) n'atteint qu'une partie des paliers ; et une colonne
+   redevenue trop étroite passait tout. D'où, sous `node`, sans navigateur :
+   - C.11.9, LA TABLE = LA POLICE : chaque avance de `AVANCES` (le gabarit)
+     relue dans le WOFF2 embarqué (`hmtx`, la substitution `tnum` de `GSUB`),
+     l'espace et l'insécable à leur largeur SANS `tnum` (576 : WebKit) ;
+   - C.11.8, L'ORACLE DES FORMES : le domaine des valeurs d'une case est
+     FINI — les chiffres tabulaires ont tous la même avance, donc la largeur
+     ne dépend que de la FORME (le nombre de chiffres, les décimales, l'unité,
+     HT ou TTC). Chaque forme est ENGENDRÉE par la composition elle-même (des
+     lignes de devis aux bornes de la base, passées par l'instantané et
+     `documentDuDevis` : `centimesLisibles`, `milliemesLisibles`,
+     `UNITES_IMPRIMEES`, les taux, la ligne d'option), au réel ET en
+     franchise, posée dans une page composée par le VRAI gabarit ; la largeur
+     se lit dans la `<style>` de la page ; les avances, dans la police ; la
+     règle, écrite ICI (ses paliers, sa marge, « une ligne jusqu'à 25 mm »
+     pour la quantité) — jamais lue dans le code jugé. Il exige, colonne par
+     colonne :
+       (a) aucun morceau (entre deux espaces ordinaires) plus large que sa
+           case, à marge NULLE : sinon il déborde, ou le filet élargit la
+           case et désaligne les traits ;
+       (b) pas plus de lignes que la règle n'en PROMET (écrit plus bas) ;
+       (c) la largeur de la page = celle que la règle DÉCIDE : aucun palier
+           plus petit ne tient chacune des valeurs, et aucun n'est plus petit
+           que ce qu'elle demande ;
+       (e) chaque titre, en gras (Inter 700, lue dans la police), sur une
+           ligne dans le premier palier de sa colonne.
+   Il juge aussi chaque page « Classique » du corpus (B.15). */
+
+/* LA SUBSTITUTION D'UNE FONCTION DE `GSUB` (ici `tnum`) : glyphe → glyphe,
+   par ses recherches de type 1 (substitution simple), ou 7 qui en enveloppe
+   une. Un autre type sous `tnum` LÈVE : ce lecteur ne saurait pas le lire, et
+   une table relue à moitié ne prouverait rien. */
+function substitutionsDeGsub(octets, etiquette) {
+  const d = Buffer.from(octets);
+  const listeF = d.readUInt16BE(6);
+  const listeL = d.readUInt16BE(8);
+  const recherches = new Set();
+  for (let i = 0; i < d.readUInt16BE(listeF); i += 1) {
+    const r = listeF + 2 + 6 * i;
+    if (d.toString('latin1', r, r + 4) !== etiquette) continue;
+    const f = listeF + d.readUInt16BE(r + 4);
+    for (let k = 0; k < d.readUInt16BE(f + 2); k += 1) recherches.add(d.readUInt16BE(f + 4 + 2 * k));
+  }
+  /* La couverture, dans l'ordre de ses INDEX (format 2 : `startCoverageIndex`). */
+  const couverture = (o) => {
+    const format = d.readUInt16BE(o);
+    const glyphes = [];
+    if (format === 1) {
+      for (let i = 0; i < d.readUInt16BE(o + 2); i += 1) glyphes[i] = d.readUInt16BE(o + 4 + 2 * i);
+    } else if (format === 2) {
+      for (let i = 0; i < d.readUInt16BE(o + 2); i += 1) {
+        const r = o + 4 + 6 * i;
+        const debut = d.readUInt16BE(r);
+        for (let g = debut; g <= d.readUInt16BE(r + 2); g += 1) glyphes[d.readUInt16BE(r + 4) + g - debut] = g;
+      }
+    } else throw new Error(`GSUB : une couverture de format ${format}`);
+    return glyphes;
+  };
+  const sub = new Map();
+  for (const li of [...recherches].sort((a, b) => a - b)) {
+    const lo = listeL + d.readUInt16BE(listeL + 2 + 2 * li);
+    const type = d.readUInt16BE(lo);
+    for (let k = 0; k < d.readUInt16BE(lo + 4); k += 1) {
+      let so = lo + d.readUInt16BE(lo + 6 + 2 * k);
+      let t = type;
+      if (t === 7) { t = d.readUInt16BE(so + 2); so += d.readUInt32BE(so + 4); }
+      if (t !== 1) throw new Error(`GSUB « ${etiquette} » : une recherche de type ${t}, que ce lecteur ne lit pas`);
+      const format = d.readUInt16BE(so);
+      const cov = couverture(so + d.readUInt16BE(so + 2));
+      cov.forEach((g, i) => {
+        if (g == null || sub.has(g)) return;
+        if (format === 1) sub.set(g, (g + d.readInt16BE(so + 4)) & 0xFFFF);
+        else if (format === 2) sub.set(g, d.readUInt16BE(so + 6 + 2 * i));
+        else throw new Error(`GSUB : une substitution simple de format ${format}`);
+      });
+    }
+  }
+  return sub;
+}
+/* LES AVANCES ENTIÈRES D'UNE POLICE (2 048 unités par cadratin, exigées),
+   par point de code : `sans` (le glyphe de la cmap) et `avec` (`tnum`
+   appliquée). `null` pour un caractère que la police n'a pas. */
+function avancesEntieres(b64) {
+  const w = lireWoff2(Buffer.from(b64, 'base64'));
+  const t = w.tables;
+  if (!t.hmtx || t.hmtx.transformee || !t.hhea || !t.head || !t.cmap || !t.GSUB) {
+    throw new Error('la police n’a pas de hmtx lisible, ou pas de cmap, de hhea, de head ou de GSUB');
+  }
+  const parEm = t.head.octets.readUInt16BE(18);
+  if (parEm !== 2048) throw new Error(`une police à ${parEm} unités par cadratin (2 048 attendues)`);
+  const nb = t.hhea.octets.readUInt16BE(34);
+  const glyphes = glyphesDeLaCmap(t.cmap.octets);
+  const tnum = substitutionsDeGsub(t.GSUB.octets, 'tnum');
+  const hmtx = (g) => t.hmtx.octets.readUInt16BE(4 * Math.min(g, nb - 1));
+  return {
+    tnum,
+    sans: (cp) => { const g = glyphes.get(cp); return g == null ? null : hmtx(g); },
+    avec: (cp) => { const g = glyphes.get(cp); return g == null ? null : hmtx(tnum.get(g) ?? g); },
+  };
+}
+/* LE MODÈLE DE WEBKIT (le moteur de l'iPhone), mesuré sous WebKit 26.6 par
+   la critique de M1 bis (C1) : `tnum` s'applique à chaque glyphe d'une case,
+   SAUF à l'espace et à l'insécable, que WebKit dessine à la largeur d'espace
+   de la police (576 ; Chromium : 550). */
+const ESPACES_SANS_TNUM = Object.freeze([0x20, 0xa0]);
+const avanceDeLaCase = (av) => (cp) => (ESPACES_SANS_TNUM.includes(cp) ? av.sans(cp) : av.avec(cp));
+
+/* LA RÈGLE DÉCIDÉE, ÉCRITE ICI (M1 bis, recommandation §2.1 et ses trois
+   corrections) : la marge, 3 vingtièmes de mm (0,15 mm) ; « une ligne
+   d'abord », mais la quantité seulement jusqu'à 25 mm ; à défaut deux
+   lignes ; à défaut chaque morceau ; à défaut le dernier palier. Tenir, à
+   8,5 pt : u × 8,5 × 25,4 / (72 × 2 048) ≤ l − m / 20, soit, en entiers
+   (sans réduire la fraction : une écriture À PART de celle du gabarit),
+   u × 4 318 ≤ (20 l − m) × 147 456. */
+const MARGE_DECIDEE = 3;
+const UNE_LIGNE_JUSQUA_DECIDEE = Object.freeze({ quantite: 25 });
+const tientO = (u, l, m) => u !== null && u * 4318 <= (20 * l - m) * 147456;
+function unitesO(texte, av) {
+  let u = 0;
+  for (const c of texte) {
+    const a = av(c.codePointAt(0));
+    if (a == null) return null;
+    u += a;
+  }
+  return u;
+}
+/* Les lignes d'un texte dans `l` mm, à la marge `m`, coupé à ses espaces
+   ORDINAIRES (l'insécable lie), la première coupure qui tient ; `null` si
+   un morceau ne tient pas. */
+function lignesO(texte, l, m, av) {
+  let n = 0;
+  let ligne = null;
+  const espace = av(0x20);
+  for (const morceau of texte.split(' ')) {
+    const u = unitesO(morceau, av);
+    if (!tientO(u, l, m)) return null;
+    if (ligne !== null && tientO(ligne + espace + u, l, m)) ligne += espace + u;
+    else { n += 1; ligne = u; }
+  }
+  return n;
+}
+function palierO(texte, colonne, av) {
+  const paliers = PALIERS_DECIDES[colonne];
+  const limite = UNE_LIGNE_JUSQUA_DECIDEE[colonne] ?? paliers[paliers.length - 1];
+  const n = (l) => lignesO(texte, l, MARGE_DECIDEE, av);
+  return paliers.find((l) => l <= limite && n(l) !== null && n(l) <= 1)
+    ?? paliers.find((l) => n(l) !== null && n(l) <= 2)
+    ?? paliers.find((l) => n(l) !== null)
+    ?? paliers[paliers.length - 1];
+}
+/* CE QUE LA RÈGLE PROMET, en lignes : une seule, sauf la quantité en mètres
+   linéaires (« 125,75 m / linéaires ») et le total d'une option (« X € HT,
+   soit / Y € TTC »), deux — trois dès un million d'euros HT (sept chiffres
+   avant la virgule). */
+const PROMESSE = (colonne, valeur, option) => {
+  if (colonne === 'quantite') return valeur.includes(' ') ? 2 : 1;
+  if (colonne === 'total' && option) return (valeur.split(',')[0].match(/\d/g) || []).length >= 7 ? 3 : 2;
+  return 1;
+};
+/* Les sélecteurs d'une colonne : sa case, et son titre. */
+const SELECTEURS_DES_COLONNES = Object.freeze({
+  quantite: ['.col-quantite', '.entete-quantite'], prix: ['.col-prix', '.entete-prix'], tva: ['.col-tva', '.entete-tva'],
+  total: ['.ligne-montant', '.entete-montant'],
+});
+const COLONNES_DE_CLASSIQUE = Object.freeze(['quantite', 'prix', 'tva', 'total']);
+/* LA FEUILLE D'UNE PAGE : l'unique `<style>` (C.10 exige qu'il n'y en ait
+   qu'une). */
+function feuilleDUnePage(html) {
+  const { racine } = lireHtml(html);
+  const f = [];
+  parcourir(racine, (n) => { if (n.nom === 'style') f.push(n); });
+  return f.length === 1 ? f[0].css : null;
+}
+/* LES LARGEURS D'UNE PAGE « Classique », lues dans sa feuille : chaque case
+   et son titre, en mm entiers, et ÉGAUX. */
+function largeursDeLaPage(html) {
+  const fautes = [];
+  const css = feuilleDUnePage(html);
+  if (css == null) return { fautes: ['pas exactement une <style>'], largeurs: null };
+  const { regles } = reglesParAccolades(css);
+  const largeurs = {};
+  for (const k of COLONNES_DE_CLASSIQUE) {
+    const vus = SELECTEURS_DES_COLONNES[k].map((s) => {
+      const r = regles.filter((x) => x.selecteur === s);
+      const m = r.length === 1 ? /^(\d+)mm$/.exec(r[0].declarations.width || '') : null;
+      if (!m) fautes.push(`${s} : ${r.length} règle(s), largeur « ${r.length ? r[0].declarations.width : '—'} » (en mm entiers attendue)`);
+      return m ? Number(m[1]) : null;
+    });
+    if (vus[0] !== vus[1]) fautes.push(`${k} : la case à ${vus[0]} mm, son titre à ${vus[1]} mm`);
+    largeurs[k] = vus[0];
+  }
+  return { fautes, largeurs };
+}
+/* LES VALEURS DES COLONNES D'UN DOCUMENT : le détail et les options. */
+function valeursDesColonnes(d) {
+  const v = { quantite: [], prix: [], tva: [], total: [] };
+  const lignes = [...d.decompte.filter((b) => b.genre === 'ligne').map((l) => ({ l, option: false })),
+    ...((d.options && d.options.lignes) || []).map((l) => ({ l, option: true }))];
+  for (const { l, option } of lignes) {
+    const c = l.cases || {};
+    if (c.quantite != null) v.quantite.push({ valeur: c.quantite, option });
+    if (c.prixUnitaire != null) v.prix.push({ valeur: c.prixUnitaire, option });
+    if (c.tva != null) v.tva.push({ valeur: c.tva, option });
+    if (l.total != null) v.total.push({ valeur: l.total, option });
+  }
+  return v;
+}
+/* UNE PAGE « Classique », JUGÉE par l'oracle : → les fautes (a), (b), (c). */
+function jugerLesColonnes(html, d, av) {
+  const { fautes, largeurs } = largeursDeLaPage(html);
+  if (!largeurs) return fautes;
+  const valeurs = valeursDesColonnes(d);
+  const montrer = (t) => `« ${t.replace(/\s/g, '·')} »`;
+  for (const k of COLONNES_DE_CLASSIQUE) {
+    const L = largeurs[k];
+    if (L == null) continue;
+    if (!PALIERS_DECIDES[k].includes(L)) fautes.push(`${k} : ${L} mm, hors des paliers décidés`);
+    let attendu = PALIERS_DECIDES[k][0];
+    for (const { valeur, option } of valeurs[k]) {
+      attendu = Math.max(attendu, palierO(valeur, k, av));
+      const n = lignesO(valeur, L, 0, av);
+      if (n === null) fautes.push(`(a) ${k} ${montrer(valeur)} : un morceau plus large que sa case de ${L} mm`);
+      else if (n > PROMESSE(k, valeur, option)) fautes.push(`(b) ${k} ${montrer(valeur)} : ${n} lignes dans ${L} mm (promis ${PROMESSE(k, valeur, option)})`);
+    }
+    if (L > attendu) fautes.push(`(c) ${k} : ${L} mm, alors que ${attendu} mm tient chacune de ses valeurs`);
+    if (L < attendu) fautes.push(`(c) ${k} : ${L} mm, alors que la règle décidée demande ${attendu} mm`);
+  }
+  return fautes;
+}
+/* LES FORMES, ENGENDRÉES PAR LA COMPOSITION : des lignes de devis aux
+   BORNES DE LA BASE (lues dans `supabase/schema.sql` : une quantité de 1 à
+   99 999 999 millièmes, un prix et un total de ligne jusqu'à
+   9 999 999 999 centimes, le TTC des options du devis aussi — d'où aucune
+   option dont le TTC dépasserait), passées par l'instantané et
+   `documentDuDevis`. Une page par forme : la colonne visée porte la forme,
+   les autres des valeurs de leur premier palier. */
+const PLAFOND_DE_LA_BASE = 9999999999;
+const NEUFS = (k) => 10 ** k - 1;
+function lesFormesDeLOracle() {
+  const formes = [];
+  for (const regime of ['reel', 'franchise']) {
+    const taux = regime === 'reel' ? 2000 : 0;
+    const poste = (o = {}) => ({ designation: 'Forme', quantite_milliemes: 1000, unite: 'u', prix_unitaire_centimes: 100,
+      taux_tva_centiemes: taux, total_centimes: 100, ...o });
+    const option = (o = {}) => ({ ...poste(o), type: 'option' });
+    /* `vide` : la forme qui laisse SA colonne vide (une ligne sans taux, au
+       réel) — la largeur y est le premier palier, et la colonne DOIT être vide. */
+    const ajouter = (colonne, lignes, quoi, vide = false) => formes.push({ regime, colonne, lignes, quoi, vide });
+    for (const unite of [...Object.keys(UNITES_IMPRIMEES), null]) {
+      for (let e = 1; e <= 5; e += 1) {
+        for (let dd = 0; dd <= 3; dd += 1) {
+          for (const entier of (e === 1 ? [1, 9] : [NEUFS(e)])) {
+            const q = entier * 1000 + (dd === 0 ? 0 : NEUFS(dd) * 10 ** (3 - dd));
+            ajouter('quantite', [poste({ quantite_milliemes: q, unite })], `quantité ${q} ${unite}`);
+          }
+        }
+      }
+    }
+    for (let k = 1; k <= 8; k += 1) ajouter('prix', [poste({ prix_unitaire_centimes: NEUFS(k) * 100 + 99 })], `prix à ${k} chiffres`);
+    ajouter('prix', [poste({ prix_unitaire_centimes: 0, offert: true, total_centimes: 0 })], 'prix nul, offert');
+    for (let k = 1; k <= 8; k += 1) ajouter('total', [poste({ total_centimes: NEUFS(k) * 100 + 99 })], `total à ${k} chiffres`);
+    ajouter('total', [poste({ offert: true, total_centimes: 0 })], 'total offert');
+    const taux0 = regime === 'reel' ? [2000, 550, 1000, 0, null] : [0];
+    for (let k = 1; k <= 8; k += 1) {
+      for (const ht of [10 ** (k - 1) * 100, NEUFS(k) * 100 + 99]) {
+        for (const t of taux0) {
+          const tva = t == null ? 0 : tvaDe(ht, t);
+          if (tva == null || ht + tva > PLAFOND_DE_LA_BASE) continue;
+          ajouter('total', [poste(), option({ total_centimes: ht, taux_tva_centiemes: t })], `option ${ht} c à ${t} c. de point`);
+        }
+      }
+    }
+    ajouter('total', [poste(), option({ offert: true, total_centimes: 0 })], 'option offerte');
+    if (regime === 'reel') {
+      for (const t of [...TOUT_DEVIS.TAUX_TVA, null]) ajouter('tva', [poste({ taux_tva_centiemes: t })], `taux ${t}`, t === null);
+    }
+  }
+  return formes;
+}
+/* Une forme → son document et sa page « Classique ». */
+function pageDeLaForme(f) {
+  const c = cas(`oracle ${f.quoi}`, {
+    emetteur: f.regime === 'franchise' ? { ...EM, regime_tva: 'franchise' } : EM,
+    lignes: f.lignes,
+    tva: [tvaBrute(f.regime === 'franchise' ? 0 : 2000, 100, f.regime === 'franchise' ? 0 : 20)],
+  });
+  const r = resultat(c);
+  if (!r.document) return { refus: r.leve || r.documentLeve || JSON.stringify(r.refus).slice(0, 200) };
+  return { document: r.document, html: devisHtml(r.document, POLICES_ESSAI, 'classique') };
+}
+
+section('C.11.8 et C.11.9 Les colonnes de « Classique », ajustées au devis (M1 bis) : la table = la police, et l’oracle des formes');
+await sousGarde('C.11.8', async () => {
+  const debut = Date.now();
+  const P = await chargerPolices();
+  const av400 = avancesEntieres(P.POLICES_DEVIS.inter400);
+  const av700 = avancesEntieres(P.POLICES_DEVIS.inter700);
+  const avCase = avanceDeLaCase(av400);
+
+  /* .9 LA TABLE = LA POLICE. */
+  const octets400 = Buffer.from(P.POLICES_DEVIS.inter400, 'base64');
+  verifier('C.11.9 la police d’où viennent les avances est nommée : Inter 400, l’empreinte SHA-256 de son WOFF2 = celle de la police '
+    + 'embarquée (EMPREINTES_POLICES.inter400) = celle de ses octets',
+  REGLE_DES_COLONNES.police.cle === 'inter400' && REGLE_DES_COLONNES.police.sha256 === P.EMPREINTES_POLICES.inter400
+    && sha256(octets400) === REGLE_DES_COLONNES.police.sha256 && REGLE_DES_COLONNES.avances === AVANCES,
+  `${REGLE_DES_COLONNES.police.cle} ${REGLE_DES_COLONNES.police.sha256} | police ${P.EMPREINTES_POLICES.inter400}`);
+  const ecartsTable = [];
+  for (const [cle, a] of Object.entries(AVANCES)) {
+    const cp = parseInt(cle, 16);
+    if (!/^[0-9a-f]+$/.test(cle) || cp.toString(16) !== cle) { ecartsTable.push(`clé « ${cle} » mal écrite`); continue; }
+    const lu = avCase(cp);
+    if (lu == null || a !== lu) ecartsTable.push(`U+${cle.padStart(4, '0')} : la table ${a}, la police ${lu}`);
+  }
+  verifier(`C.11.9 les ${Object.keys(AVANCES).length} avances de la table = la police, caractère par caractère (hmtx après tnum ; l’espace `
+    + `et l’insécable sans tnum : ${av400.sans(0x20)} et ${av400.sans(0xa0)}, Chromium ${av400.avec(0x20)})`,
+  ecartsTable.length === 0 && Object.keys(AVANCES).length > 30 && av400.sans(0x20) === 576 && av400.avec(0x20) === 550 && av400.tnum.size > 20,
+  ecartsTable.slice(0, 6).join(' | '));
+
+  /* .8 LES FORMES, et leurs pages. */
+  const formes = lesFormesDeLOracle();
+  const refus = [];
+  const pages = [];
+  for (const f of formes) {
+    const x = pageDeLaForme(f);
+    if (x.refus) refus.push(`${f.regime} ${f.quoi} : ${x.refus}`);
+    else pages.push({ f, ...x });
+  }
+  /* Ce que les formes portent, réellement, dans LEUR colonne : la forme est
+     là, et la colonne visée la porte (sinon la page n'éprouve rien). */
+  const formesVues = { quantite: new Set(), prix: new Set(), tva: new Set(), total: new Set() };
+  const aveugles = [];
+  for (const x of pages) {
+    const v = valeursDesColonnes(x.document);
+    Object.entries(v).forEach(([k, liste]) => liste.forEach((y) => formesVues[k].add(`${x.f.regime}|${y.option ? 'o' : ''}|${y.valeur}`)));
+    if (!v[x.f.colonne].length !== x.f.vide) aveugles.push(`${x.f.regime} ${x.f.quoi}${x.f.vide ? ' (devait laisser sa colonne vide)' : ''}`);
+  }
+  verifier(`C.11.8 les ${formes.length} lignes de l’oracle se composent toutes (aucun refus), et chacune porte une valeur dans sa colonne (sauf la ligne sans taux, qui la laisse vide)`,
+    refus.length === 0 && aveugles.length === 0 && formes.length > 400, [...refus, ...aveugles].slice(0, 5).join(' | '));
+  const parColonne = Object.fromEntries(Object.entries(formesVues).map(([k, s]) => [k, s.size]));
+  /* La table couvre EXACTEMENT les caractères des formes (et les dix
+     chiffres, que les formes « 9…9 » ne montrent pas tous) : une unité
+     nouvelle (« kg ») ajoute des caractères, qui doivent y entrer, lus dans
+     la police. */
+  const caracteres = new Set('0123456789');
+  Object.values(formesVues).forEach((s) => s.forEach((x) => [...x.split('|')[2]].forEach((c) => caracteres.add(c))));
+  const cles = new Set([...caracteres].map((c) => c.codePointAt(0).toString(16)));
+  const manquent = [...cles].filter((k) => !(k in AVANCES));
+  const enTrop = Object.keys(AVANCES).filter((k) => !cles.has(k));
+  verifier(`C.11.9 la table couvre EXACTEMENT les ${cles.size} caractères des formes (et les dix chiffres) : ni un de moins, ni un de trop`,
+    manquent.length === 0 && enTrop.length === 0, `manquent : ${manquent.join(', ') || '—'} | en trop : ${enTrop.join(', ') || '—'}`);
+
+  /* La règle du gabarit, ses données = celles décidées ICI. */
+  verifier('C.11.8 les paliers du gabarit (PALIERS_CLASSIQUE) = ceux décidés, écrits dans ce contrôle ; croissants ; la marge = 3 '
+    + 'vingtièmes de mm ; « une ligne d’abord » jusqu’à 25 mm pour la quantité, sans limite pour les autres ; la fraction = 8,5 pt',
+  egal(PALIERS_CLASSIQUE, PALIERS_DECIDES) && REGLE_DES_COLONNES.paliers === PALIERS_CLASSIQUE
+    && Object.values(PALIERS_DECIDES).every((p) => p.every((x, i) => Number.isInteger(x) && (i === 0 || x > p[i - 1])))
+    && REGLE_DES_COLONNES.margeVingtiemesDeMm === MARGE_DECIDEE
+    && egal(REGLE_DES_COLONNES.uneLigneJusqua, { quantite: 25, prix: 30, tva: 14, total: 34 })
+    && REGLE_DES_COLONNES.fraction.unites * 147456 === REGLE_DES_COLONNES.fraction.vingtiemesDeMm * 4318
+    && REGLE_DES_COLONNES.taillePt === '8.5',
+  JSON.stringify({ paliers: PALIERS_CLASSIQUE, marge: REGLE_DES_COLONNES.margeVingtiemesDeMm, une: REGLE_DES_COLONNES.uneLigneJusqua }));
+
+  /* (a) (b) (c) sur chaque page de l'oracle, puis sur chaque page
+     « Classique » du corpus. */
+  const fautes = [];
+  for (const x of pages) jugerLesColonnes(x.html, x.document, avCase).forEach((f) => fautes.push(`${x.f.regime} ${x.f.quoi} : ${f}`));
+  verifier(`C.11.8 l’oracle, sur les ${pages.length} pages de ses formes (quantité ${parColonne.quantite}, prix ${parColonne.prix}, `
+    + `TVA ${parColonne.tva}, total ${parColonne.total} valeurs distinctes, au réel et en franchise) : (a) aucun morceau plus large que sa `
+    + 'case, à marge nulle ; (b) pas plus de lignes que promis ; (c) la largeur = celle que la règle décide',
+  fautes.length === 0 && pages.length > 400, `${fautes.length} faute(s) : ${fautes.slice(0, 6).join(' | ')}`);
+  const fautesCorpus = [];
+  let jugees = 0;
+  for (const x of PAGES.filter((y) => y.presentation === 'classique' && y.html)) {
+    jugees += 1;
+    jugerLesColonnes(x.html, x.d, avCase).forEach((f) => fautesCorpus.push(`${x.nom} : ${f}`));
+  }
+  verifier(`C.11.8 l’oracle, sur les ${jugees} pages « Classique » du corpus : (a), (b), (c)`,
+    fautesCorpus.length === 0 && jugees === DOCUMENTS_DES_PAGES.length, fautesCorpus.slice(0, 6).join(' | '));
+
+  /* (e) LES TITRES, en gras, sur une ligne dans le premier palier. */
+  const avTitre = (cp) => av700.sans(cp);
+  const intitules = new Set();
+  pages.forEach((x) => [...x.document.decompte, ...((x.document.options && x.document.options.lignes) || [])]
+    .forEach((l) => { if (l.intitules) Object.entries(l.intitules).forEach(([k, t]) => { if (t != null) intitules.add(`${k}|${t}`); }); }));
+  const VERS_COLONNE = { quantite: 'quantite', prixUnitaire: 'prix', tva: 'tva', total: 'total' };
+  const fautesE = [];
+  let titres = 0;
+  for (const x of intitules) {
+    const [cle, t] = x.split('|');
+    if (!(cle in VERS_COLONNE)) continue;
+    titres += 1;
+    const plancher = PALIERS_DECIDES[VERS_COLONNE[cle]][0];
+    if (lignesO(t, plancher, 0, avTitre) !== 1) fautesE.push(`« ${t} » ne tient pas sur une ligne dans ${plancher} mm`);
+  }
+  verifier(`C.11.8 (e) les ${titres} titres des colonnes, en gras (Inter 700, lue dans la police), tiennent sur une ligne dans le premier `
+    + 'palier de leur colonne', fautesE.length === 0 && titres === 4, fautesE.join(' | '));
+
+  /* FEUILLEDE ne prend que des largeurs de ses paliers (K11). */
+  const leve = (f) => { try { f(); return false; } catch { return true; } };
+  const plancher = { quantite: 16, prix: 19, tva: 10, total: 19 };
+  const acceptees = COLONNES_DE_CLASSIQUE.every((k) => PALIERS_DECIDES[k].every((l) => !leve(() => feuilleDe('classique', { ...plancher, [k]: l }))));
+  const refusees = [
+    () => feuilleDe('classique'), () => feuilleDe('classique', null), () => feuilleDe('classique', { ...plancher, quantite: 17 }),
+    () => feuilleDe('classique', { ...plancher, prix: 33 }), () => feuilleDe('classique', { ...plancher, total: '19' }),
+    () => feuilleDe('classique', { ...plancher, tva: 10.5 }), () => feuilleDe('classique', { quantite: 16, prix: 19, tva: 10 }),
+    () => feuilleDe('classique', { ...plancher, autre: 16 }), () => feuilleDe('classique', { ...plancher, total: 40 }),
+    () => feuilleDe('epure', plancher), () => feuilleDe('compact', plancher),
+  ];
+  const passent = refusees.map((f, i) => (leve(f) ? null : i)).filter((i) => i !== null);
+  verifier('C.11.8 feuilleDe(« classique », largeurs) accepte chaque palier décidé, et LÈVE sans largeurs, ou sur une largeur hors de '
+    + 'ses paliers (17, 33, 40 mm, « 19 », 10,5), une clé de moins ou de trop ; Épuré et Compact lèvent si on leur en donne',
+  acceptees && passent.length === 0, `acceptées : ${acceptees} ; passent : ${passent.join(', ')}`);
+
+  /* LA CONTRE-ÉPREUVE DE L'ORACLE (K5) : une largeur PERMISE par la carte
+     mais FAUSSE pour ce document — un autre palier, ou la feuille d'un autre
+     document — passe la carte, et l'oracle la VOIT. */
+  const temoin = DOCUMENTS_DES_PAGES.find((x) => {
+    const c = PAGES.find((y) => y.d === x.d && y.presentation === 'classique');
+    return c && c.html && c.html.includes('class="col-tva"');
+  });
+  const pageC = PAGES.find((y) => y.d === temoin.d && y.presentation === 'classique').html;
+  const pageE = PAGES.find((y) => y.d === temoin.d && y.presentation === 'epure').html;
+  const lu = largeursDeLaPage(pageC).largeurs;
+  const autre = (k) => PALIERS_DECIDES[k].find((l) => l !== lu[k]);
+  const avec = (html, k, l) => {
+    let h = html;
+    for (const s of SELECTEURS_DES_COLONNES[k]) {
+      const i = h.indexOf(`${s} {`);
+      const j = h.indexOf('}', i);
+      h = `${h.slice(0, i)}${h.slice(i, j).replace(/width: \d+mm/, `width: ${l}mm`)}${h.slice(j)}`;
+    }
+    return h;
+  };
+  const autreDocument = PAGES.find((y) => y.presentation === 'classique' && y.html && egal(largeursDeLaPage(y.html).largeurs, lu) === false
+    && largeursDeLaPage(y.html).largeurs.tva === lu.tva);
+  const FAUSSES = [
+    ...COLONNES_DE_CLASSIQUE.map((k) => [`${k} à ${autre(k)} mm au lieu de ${lu[k]} (un autre palier)`, avec(pageC, k, autre(k))]),
+    ...COLONNES_DE_CLASSIQUE.filter((k) => lu[k] !== PALIERS_DECIDES[k][PALIERS_DECIDES[k].length - 1])
+      .map((k) => [`${k} au dernier palier`, avec(pageC, k, PALIERS_DECIDES[k][PALIERS_DECIDES[k].length - 1])]),
+    autreDocument ? ['la feuille d’un autre document', pageC.replace(/<style>[\s\S]*<\/style>/, () => `<style>${feuilleDUnePage(autreDocument.html)}</style>`)]
+      : ['la feuille d’un autre document', null],
+  ];
+  const cssE = feuilleDUnePage(pageE);
+  const malVues = FAUSSES.filter(([, html]) => !html || jugerLaFeuille(cssE, feuilleDUnePage(html), 'classique').fautes.length !== 0
+    || jugerLesColonnes(html, temoin.d, avCase).length === 0).map(([n, html]) => `${n}${html ? '' : ' (introuvable)'}`);
+  verifier(`C.11.8 contre-épreuve (K5) : ${FAUSSES.length} largeurs PERMISES mais FAUSSES pour « ${temoin.nom} » (un autre palier, le `
+    + 'dernier, la feuille d’un autre document) passent la carte, et l’oracle les VOIT toutes', malVues.length === 0 && FAUSSES.length >= 6,
+  malVues.join(' | '));
+  console.log(`  … l’oracle : ${formes.length} lignes, ${pages.length} pages, en ${Date.now() - debut} ms.`);
 });
 
 /* ================================================================== */
@@ -8389,6 +8915,13 @@ async function empreintesActuelles() {
     /* Le code du tampon, fins de ligne ramenées à LF : un poste Windows
        (core.autocrlf) ne doit pas changer la clé. */
     tampon: sha256(`${lire('src/lib/tampon-apercu.js')}\n${lire('src/lib/format-a4.js')}\npdf-lib ${pdfLibVersion}`.replace(/\r\n/g, '\n')),
+    /* LA RÈGLE DES COLONNES DE « CLASSIQUE » (M1 bis, critique K6) : ses
+       paliers, ses avances, sa marge, sa fraction, « une ligne jusqu'à ».
+       Changer une de ces données peut changer la page d'un devis que le
+       corpus n'atteint pas : B.15 refuse qu'elle change sans que
+       VERSION_GABARIT monte (un devis remis, en 2c-3, ne doit jamais changer
+       de page sous le même numéro de gabarit). */
+    colonnes: sha256(canon(REGLE_DES_COLONNES)),
   };
   const empreinteDe = (donnees, r) => {
     const e = { donnees: sha256(canon(donnees)) };
@@ -8431,6 +8964,11 @@ function ecartsDesEmpreintes(ancien, actuel) {
   const interdits = [];
   const memes = (...cles) => cles.every((k) => egal(ancien.versions[k], actuel.versions[k]));
   for (const k of Object.keys(actuel.versions)) if (!egal(ancien.versions[k], actuel.versions[k])) permis.push(`version « ${k} » changée`);
+  /* La règle des colonnes ne change jamais sous le même gabarit (M1 bis,
+     K6) — même quand aucune page du corpus ne bouge. */
+  if (!memes('colonnes') && memes('gabarit')) {
+    interdits.push(`la règle des colonnes de « Classique » (REGLE_DES_COLONNES) a changé sous VERSION_GABARIT ${actuel.versions.gabarit}`);
+  }
   const noms = [...new Set([...Object.keys(ancien.cas || {}), ...Object.keys(actuel.cas)])];
   for (const nom of noms) {
     const a = (ancien.cas || {})[nom];
@@ -8552,7 +9090,8 @@ await sousGarde('H.6', async () => {
     .map((k) => `${k} calculée ${e[k]}, vue ${EMPREINTES_VUES_SUR_L_IPHONE[k]}`);
   verifier(`H.6 les empreintes calculées = celles écrites en dur (EMPREINTES_VUES_SUR_L_IPHONE : `
     + `${vues.map((k) => `${k} ${EMPREINTES_VUES_SUR_L_IPHONE[k]}`).join(' · ')}), dans le même ordre — les six de `
-    + `${EMPREINTES_VUES_LE_30_11.join(', ')} VUES sur l’iPhone le 30/11/2026 ; Ec et Ek, calculées le 01/12/2026, pas encore vues`,
+    + `${EMPREINTES_VUES_LE_30_11.join(', ')} VUES sur l’iPhone le 30/11/2026 ; Ek calculée le 01/12/2026, Ec recalculée le 02/12/2026 (M1 bis), `
+    + 'pas encore vues',
   egal(Object.keys(e), vues) && ecartsIphone.length === 0
     && egal(vues.filter((k) => !['Ec', 'Ek'].includes(k)), [...EMPREINTES_VUES_LE_30_11]),
   `${ceQuiAChange(vues.filter((k) => e[k] !== EMPREINTES_VUES_SUR_L_IPHONE[k]))} ; changer cette constante est une `
