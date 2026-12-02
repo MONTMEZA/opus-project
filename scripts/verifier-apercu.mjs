@@ -466,6 +466,13 @@ const DEVIS_QUI_CHOISIT = Object.freeze({
   acompte_a_la_signature: false, chantier_neuf_conso: false, chantier_neuf_tva: false,
 });
 
+/* Un texte tapé au PLAFOND de la base (2 000 caractères, la borne des
+   désignations), fait de mots du métier : une troncature, où qu'elle coupe,
+   se voit (relecture M1, CONTROLES-2). */
+const TEXTE_AU_PLAFOND = (genre) => Array.from({ length: 20 }, (_, k) => `${genre} ${k + 1} : piquetage des enduits anciens, `
+  + 'dépoussiérage, primaire d’accrochage, ragréage fibré, ponçage et contrôle de planéité à la règle de deux mètres')
+  .join(' ; ').slice(0, 2000).trimEnd();
+
 /* LES CAS A (§8.1 : une trentaine) — chacun avec ce qu'on attend de lui,
    écrit ici. */
 const CAS_A = [
@@ -661,6 +668,34 @@ const CAS_A = [
   cas('bâtiment neuf « Oui », TVA du neuf « Oui », à la signature (2c-2)', {
     devis: { chantier_neuf_conso: true, chantier_neuf_conso_le: '2026-11-20T10:00:00.123456+00:00', chantier_neuf_tva: true,
       acompte_a_la_signature: true, dechets_concerne: false, energie_travaux: ['aucun'] },
+  }),
+  /* LA RELECTURE DE M1 (CONTROLES-1, 02/12/2026). Aucune page jugée n'avait
+     une OPTION avec des précisions : la base accepte « fourniture non
+     comprise » sur une option (`devis_ligne_forme_check`), la carte d'une
+     ligne la propose, et une composition ou une colonne de Classique qui la
+     perdait passait `npm run verifier` (mesuré). Deux options, à 10 % et à
+     5,5 %, fourniture non comprise : l'oracle de B.17 les écrit en toutes
+     lettres (il voit une perte dans la COMPOSITION), C.9 voit une perte dans
+     le GABARIT. Ajouté À LA FIN : `CAS_A[0]` et `PAGES[0]` ne bougent pas. */
+  cas('deux options, fourniture non comprise (relecture M1)', {
+    lignes: [{}, { type: 'option', designation: 'Faïence murale', quantite_milliemes: 3000, unite: 'jour', prix_unitaire_centimes: 15000,
+      taux_tva_centiemes: 1000, total_centimes: 45000, fourniture_non_comprise: true },
+    { type: 'option', designation: 'Volet roulant', quantite_milliemes: 2000, unite: 'u', prix_unitaire_centimes: 22500,
+      taux_tva_centiemes: 550, total_centimes: 45000, fourniture_non_comprise: true }],
+    devis: { total_ttc_options_centimes: 158850 },
+  }),
+  /* LA RELECTURE DE M1 (CONTROLES-2, 02/12/2026). La plus longue désignation
+     des pages que jugent C.5 et C.9 faisait 27 caractères : une troncature
+     au-delà (une désignation, un titre de zone ou de pièce, une option, une
+     réserve) passait `npm run verifier` (mesuré, à 400 et au-delà). Ici, des
+     textes tapés au plafond de la base (2 000 caractères) sur chaque genre
+     de ligne qui imprime un texte : C.5 et C.9 voient ce qui manquerait. */
+  cas('des textes tapés de 2 000 caractères, le plafond de la base (relecture M1)', {
+    lignes: [{ ...ZONE, designation: TEXTE_AU_PLAFOND('Zone') }, { ...PIECE, designation: TEXTE_AU_PLAFOND('Pièce') },
+      { designation: TEXTE_AU_PLAFOND('Poste') },
+      { type: 'option', designation: TEXTE_AU_PLAFOND('Option'), quantite_milliemes: 3000, unite: 'jour', prix_unitaire_centimes: 15000,
+        taux_tva_centiemes: 1000, total_centimes: 45000 }, { ...RESERVE, designation: TEXTE_AU_PLAFOND('Réserve') }],
+    devis: { total_ttc_options_centimes: 111375 },
   }),
 ];
 
@@ -2751,6 +2786,12 @@ section('B.17 Les cases d’une ligne (M1) : des oracles en toutes lettres, et l
     [{ quantite: `1${NS}forfait`, prixUnitaire: `150,00${NS}€${NS}HT`, tva: `20${NS}%`, precisions: null }, 'Offert']);
   juger('une option', riche.options && riche.options.lignes[0].cases,
     { quantite: `3${NS}jours`, prixUnitaire: `150,00${NS}€${NS}HT`, tva: `10${NS}%`, precisions: null });
+  /* Une OPTION garde ses précisions (relecture M1, CONTROLES-1) : deux
+     options, à 10 % et à 5,5 %, fourniture non comprise. */
+  const deuxOptions = docDe('deux options, fourniture non comprise').d;
+  juger('deux options, fourniture non comprise', deuxOptions.options && deuxOptions.options.lignes.map((l) => l.cases),
+    [{ quantite: `3${NS}jours`, prixUnitaire: `150,00${NS}€${NS}HT`, tva: `10${NS}%`, precisions: 'fourniture non comprise' },
+      { quantite: `2${NS}u`, prixUnitaire: `225,00${NS}€${NS}HT`, tva: `5,5${NS}%`, precisions: 'fourniture non comprise' }]);
   /* Au réel, une ligne SANS taux : aucune case de TVA (la colonne existera,
      la case restera vide). */
   const docSans = (lignes, o = {}) => documentDuDevis(instantaneDuDevis({ ...CAS_A[0].entrees, ...o,
@@ -2773,7 +2814,8 @@ section('B.17 Les cases d’une ligne (M1) : des oracles en toutes lettres, et l
   const incomplete = docSans([{ prix_unitaire_centimes: null, total_centimes: null }]).decompte[0];
   juger('ligne incomplète', incomplete.cases, { ...vide, tva: `10${NS}%` });
   verifier('B.17 les cases, en toutes lettres : chaque unité, « sans TVA », la fourniture, l’urgence, les deux ensemble, une ligne offerte, '
-    + 'une option, une ligne sans taux, la franchise, une ligne incomplète', fautes.length === 0, fautes.slice(0, 4).join(' | '));
+    + 'une option, deux options avec leurs précisions, une ligne sans taux, la franchise, une ligne incomplète', fautes.length === 0,
+  fautes.slice(0, 4).join(' | '));
   /* Sur TOUS les documents : chaque ligne (détail et options) a ses quatre
      cases, des chaînes ou des `null`, jamais une chaîne vide. */
   const formes = [];
@@ -4236,6 +4278,84 @@ await sousGarde('C.9', async () => {
     }
   }
   verifier('C.9 les règles des mots (§4.8) sur le texte de toutes les pages', mots.length === 0, mots.slice(0, 4).join(' | '));
+  /* LES MONTANTS DES TOTAUX À LEUR PLACE (relecture M1, CONTROLES-4,
+     02/12/2026). Le contrôle des chaînes, plus haut, compte des TEXTES : deux
+     montants échangés (le « Total » et le « si toutes les options », deux
+     cases du tableau de TVA) laissent les mêmes textes, et seules des
+     empreintes le voyaient — qu'un `--figer` après une version montée
+     efface (mesuré : en Classique, en franchise, plus rien ne rougissait).
+     D'où une vérification de SENS, qui survit à un `--figer` : sur chaque
+     page des trois présentations, les rangées de `table.totaux`, lues dans
+     l'ordre, = [libellé, montant, ton] des rangées du document ; la tête et
+     les lignes de `table.tva` = le tableau du document (aucune table quand
+     il n'en a pas). Elle échoue fermée : des totaux posés ailleurs que dans
+     ces deux tables ne donnent aucune rangée lue. */
+  const lireLesTotaux = (racine) => {
+    const tables = [];
+    parcourir(racine, (n) => { if (n.nom === 'table' && (aLaClasse(n, 'totaux') || aLaClasse(n, 'tva'))) tables.push(n); });
+    const lues = [];
+    const lignesTva = [];
+    let teteTva = null;
+    for (const tb of tables) {
+      const trs = [];
+      parcourir(tb, (n) => { if (n.nom === 'tr') trs.push(n); });
+      for (const tr of trs) {
+        const th = (tr.enfants || []).filter((e) => e.nom === 'th').map(texteDe);
+        const td = (tr.enfants || []).filter((e) => e.nom === 'td').map(texteDe);
+        if (aLaClasse(tb, 'totaux')) lues.push([...td, aLaClasse(tr, 'fort') ? 'fort' : 'normal']);
+        else if (th.length) teteTva = th;
+        else lignesTva.push(td);
+      }
+    }
+    return { lues, teteTva, lignesTva };
+  };
+  const ecartDesTotaux = (racine, t) => {
+    const { lues, teteTva, lignesTva } = lireLesTotaux(racine);
+    const attendues = (t.rangees || []).map((r) => [r.libelle, r.montant, r.ton === 'fort' ? 'fort' : 'normal']);
+    if (!egal(lues, attendues)) return `rangées ${JSON.stringify(lues).slice(0, 160)} au lieu de ${JSON.stringify(attendues).slice(0, 160)}`;
+    const tab = t.tableau;
+    if (tab ? !(egal(teteTva, tab.colonnes) && egal(lignesTva, tab.lignes)) : (teteTva != null || lignesTva.length > 0)) {
+      return `tableau de TVA ${JSON.stringify([teteTva, lignesTva]).slice(0, 160)}`;
+    }
+    return null;
+  };
+  const fautesTotaux = [];
+  let rangeesVues = 0;
+  let tableauxVus = 0;
+  for (const x of jugees) {
+    const ecart = ecartDesTotaux(x.juge.racine, x.d.totaux);
+    if (ecart) fautesTotaux.push(`${x.nom} : ${ecart}`);
+    rangeesVues += lireLesTotaux(x.juge.racine).lues.length;
+    if (x.d.totaux.tableau) tableauxVus += 1;
+  }
+  verifier(`C.9 les montants des totaux à leur place : les ${rangeesVues} rangées et les ${tableauxVus} tableaux de TVA, lus dans `
+    + `l’ordre sur la page, = ceux du document — ${compteDesPages(jugees)}`, fautesTotaux.length === 0 && TROIS_FOIS(jugees)
+    && rangeesVues > 0 && tableauxVus > 0, fautesTotaux.slice(0, 3).join(' | '));
+  /* LA CONTRE-ÉPREUVE : une page rendue d'une copie du document où deux
+     montants des rangées sont échangés, puis une où deux cases du tableau de
+     TVA le sont, doit être vue, dans chaque présentation. */
+  const temoinTotaux = DOCUMENTS_DES_PAGES.find((x) => x.d.totaux.tableau && x.d.totaux.tableau.lignes.length > 0
+    && new Set((x.d.totaux.rangees || []).map((r) => r.montant)).size >= 2);
+  const fausses = [];
+  if (temoinTotaux) {
+    const copie = () => JSON.parse(JSON.stringify(temoinTotaux.d));
+    const rangeesEchangees = copie();
+    const r = rangeesEchangees.totaux.rangees;
+    const autre = r.findIndex((a) => a.montant !== r[0].montant);
+    [r[0].montant, r[autre].montant] = [r[autre].montant, r[0].montant];
+    const tableauEchange = copie();
+    const ligne = tableauEchange.totaux.tableau.lignes[0];
+    [ligne[1], ligne[2]] = [ligne[2], ligne[1]];
+    for (const [nom, faux] of [['deux montants des rangées échangés', rangeesEchangees], ['deux cases du tableau de TVA échangées', tableauEchange]]) {
+      for (const presentation of PRESENTATIONS_DU_CONTROLE) {
+        const juge = jugerHtml(devisHtml(faux, POLICES_ESSAI, presentation));
+        if (!ecartDesTotaux(juge.racine, temoinTotaux.d.totaux)) fausses.push(`${nom} [${presentation}] : pas vu`);
+      }
+    }
+  }
+  verifier(`C.9 la contre-épreuve des totaux : deux montants des rangées échangés, puis deux cases du tableau de TVA, sur `
+    + `« ${temoinTotaux ? temoinTotaux.nom : '—'} », sont vus dans les ${PRESENTATIONS_DU_CONTROLE.length} présentations`,
+  !!temoinTotaux && fausses.length === 0 && PRESENTATIONS_DU_CONTROLE.length === 3, fausses.join(' | '));
   /* Les chaînes LITTÉRALES du gabarit, commentaires retirés. */
   const code = sansCommentaires(lire('src/lib/devis-html.js'));
   const litteraux = [...code.matchAll(/'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g)].map((m) => (m[1] != null ? m[1] : m[2] || ''));
@@ -8365,6 +8485,13 @@ await sousGarde('H.6', async () => {
      = ceux VUS sur l'iPhone. Jusque-là, H.6 les IMPRIMAIT seulement : un
      `--figer` après une version montée les laissait changer sans un « ✘ ». */
   const vues = Object.keys(EMPREINTES_VUES_SUR_L_IPHONE);
+  /* Le message nomme CE QUI a changé (relecture M1) : il disait « la page
+     d’Épuré » même quand seules Ec ou Ek (Classique, Compact) changeaient. */
+  const ceQuiAChange = (cles) => {
+    const noms = [...new Set(cles.map((k) => ({ Ec: 'la page de Classique (Ec)', Ek: 'la page de Compact (Ek)',
+      tampon: 'le tampon' }[k] || 'la page d’Épuré')))];
+    return noms.length ? `ce qui a changé dans les exemples : ${noms.join(', ')}` : 'ce qui a changé : l’ordre ou les clés des empreintes';
+  };
   const ecartsIphone = vues.filter((k) => e[k] !== EMPREINTES_VUES_SUR_L_IPHONE[k])
     .map((k) => `${k} calculée ${e[k]}, vue ${EMPREINTES_VUES_SUR_L_IPHONE[k]}`);
   verifier(`H.6 les empreintes calculées = celles écrites en dur (EMPREINTES_VUES_SUR_L_IPHONE : `
@@ -8372,7 +8499,7 @@ await sousGarde('H.6', async () => {
     + `${EMPREINTES_VUES_LE_30_11.join(', ')} VUES sur l’iPhone le 30/11/2026 ; Ec et Ek, calculées le 01/12/2026, pas encore vues`,
   egal(Object.keys(e), vues) && ecartsIphone.length === 0
     && egal(vues.filter((k) => !['Ec', 'Ek'].includes(k)), [...EMPREINTES_VUES_LE_30_11]),
-  'la page d’Épuré des exemples a changé : les empreintes vues sur l’iPhone ne valent plus ; changer cette constante est une '
+  `${ceQuiAChange(vues.filter((k) => e[k] !== EMPREINTES_VUES_SUR_L_IPHONE[k]))} ; changer cette constante est une `
     + `DÉCISION, et l’iPhone doit les revoir — ${ecartsIphone.join(' | ') || `clés : ${Object.keys(e).join(', ')}`}`);
   const e1 = composerLApercu((await EX.exempleUneLigne(MAINTENANT_DES_EMPREINTES)).donnees, MAINTENANT_DES_EMPREINTES, P.POLICES_DEVIS);
   verifier('H.6 l’empreinte E1 est bien celle de la page de l’exemple « 1 ligne » composée à l’instant fixé (26/11/2026, 09:30 UTC)',
