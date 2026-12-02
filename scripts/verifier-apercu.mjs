@@ -3502,6 +3502,37 @@ await sousGarde('C.2', async () => {
      pas empoisonné, une case sans `echapper` (S43) ressort en élément. */
   const docRiche = docDe('payant, réduction, acompte, arrhes, retenue, options').d;
   const docCases = docDe('fourniture non comprise').d;
+  /* `cheminsImprimes` LUI-MÊME, en LITTÉRAUX (le banc de l'étape 4, S51) :
+     c'est lui qui choisit ce que C.2 empoisonne et ce que C.9 relit. Qu'il
+     écarte un chemin IMPRIMÉ — tout chemin qui contient « colonnes », par
+     exemple : les titres des signatures et le tableau de TVA —, et ce chemin
+     n'est plus empoisonné ici : C.2 restait vert (227 → 203 chaînes, au-dessus
+     de son plancher de 80), seul C.9 rougissait. Des chemins de VRAIS
+     documents (ils doivent exister dans l'un des deux), et ce que chaque
+     présentation en imprime : Épuré, Classique, Compact. */
+  const ORACLE_IMPRIMES = [
+    ['signatures.colonnes[0].titre', true, true, true],
+    ['signatures.colonnes[1].elements[1].texte', true, true, true],
+    ['totaux.tableau.colonnes[0]', true, true, true],
+    ['totaux.tableau.lignes[0][1]', true, true, true],
+    ['decompte[2].designation', true, true, true],
+    ['decompte[2].detail', true, false, true],
+    ['options.lignes[0].detail', true, false, true],
+    ['decompte[2].cases.quantite', false, true, false],
+    ['decompte[3].cases.prixUnitaire', false, true, false],
+    ['decompte[2].intitules.prixUnitaire', false, true, false],
+    ['options.lignes[0].cases.tva', false, true, false],
+    ['numeroAffiche', false, false, false],
+    ['numero.libelle', false, false, false],
+    ['marqueursDeLaPage[0]', false, false, false],
+  ];
+  const cheminsReels = new Set([...chaines(docRiche), ...chaines(docCases)].map((x) => x.chemin));
+  const oracleFaux = ORACLE_IMPRIMES.flatMap(([c, ...attendus]) => PRESENTATIONS_DU_CONTROLE
+    .filter((p, k) => cheminsImprimes(c, p) !== attendus[k]).map((p) => `${c} (${p} : ${cheminsImprimes(c, p)})`));
+  const oracleAbsent = ORACLE_IMPRIMES.map(([c]) => c).filter((c) => !cheminsReels.has(c));
+  verifier(`C.2 \`cheminsImprimes\`, en littéraux : ${ORACLE_IMPRIMES.length} chemins de deux vrais documents (titres des signatures `
+    + 'et tableau de TVA compris), et ce que chaque présentation en imprime (S51)', oracleFaux.length === 0 && oracleAbsent.length === 0,
+  `faux : ${oracleFaux.slice(0, 4).join(' | ')} ; absents des documents : ${oracleAbsent.join(', ')}`);
   for (const presentation of PRESENTATIONS_DU_CONTROLE) {
     const empoisonne = [];
     const empoisonner = (v, chemin) => {
@@ -7276,10 +7307,20 @@ await sousGarde('G.6', async () => {
      dans l'ordre de `PRESENTATIONS_DE_L_ECRAN`. */
   const options = balisesJsx(sf, 'Option');
   const groupe = options.length === 1 ? parentDe(options[0]) : null;
+  /* …et `Option` elle-même, lue dans `ui.js`, DIT son état : un rond
+     plein ne s'entend pas. Sans `aria-checked`, le navigateur ne rend
+     aucun état et VoiceOver n'entend aucun choix (S30 — le banc de
+     l'étape 4 a montré que G.6 ne le voyait pas : seul
+     `verifier-emetteur` refusait). */
+  const corpsOption = (/export function Option\(\{ choisi, libelle, aide, onPress \}\) \{[\s\S]*?\n\}\n/.exec(sansCommentaires(lire('src/components/ui.js'))) || [''])[0];
   verifier('G.6 les choix sont des `Option` (importées de `./ui`), posées par `PRESENTATIONS_DE_L_ECRAN.map`, dans une vue '
-    + '`accessibilityRole="radiogroup"` (E2)', options.length === 1 && /import \{ BtnMain, Option \} from '\.\/ui';/.test(code)
+    + '`accessibilityRole="radiogroup"` (E2) ; et `Option`, lue dans `ui.js`, dit son état : rôle « radio », '
+    + '`accessibilityState={{ checked: !!choisi }}` ET `aria-checked={!!choisi}` (S30)',
+  options.length === 1 && /import \{ BtnMain, Option \} from '\.\/ui';/.test(code)
     && !!groupe && attr(groupe, 'accessibilityRole') === '"radiogroup"' && /\{PRESENTATIONS_DE_L_ECRAN\.map\(\(p\) => \(\s*<Option/.test(code)
-    && /choisi=\{p === etat\.presentation\}/.test(code) && /libelle=\{nomDeLaPresentation\(p\)\}/.test(code), '');
+    && /choisi=\{p === etat\.presentation\}/.test(code) && /libelle=\{nomDeLaPresentation\(p\)\}/.test(code)
+    && /accessibilityRole="radio"/.test(corpsOption) && /accessibilityState=\{\{ checked: !!choisi \}\}/.test(corpsOption)
+    && /aria-checked=\{!!choisi\}/.test(corpsOption), corpsOption ? '' : 'Option introuvable dans ui.js');
   /* `onChoisirPresentation` n'est APPELÉE que dans la branche
      `vue === 'presentation'` — là où le document n'est pas monté. */
   const appels = noeudsDe(sf, (n) => estAppelDe(n, 'onChoisirPresentation'));

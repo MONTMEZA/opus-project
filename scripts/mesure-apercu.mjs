@@ -88,6 +88,32 @@
  * `mesure-devis` : à 60 s, l'écriture ne revient pas avant le délai de la
  * file (8 s) ; à 3 s, elle est EN ROUTE le temps de fermer la carte.
  *
+ * I bis. LES TROIS PRÉSENTATIONS (M1, cahier v2 §4 et §7.9)
+ * -----------------------------------------------------------
+ * Les cinq exemples, « 60 lignes » à désignations de 116 caractères, un cas
+ * en franchise, un cas aux extrêmes et une désignation de 2 000 caractères,
+ * dans Épuré, Classique et Compact : la chaîne (le PDF tamponné, chaque page
+ * marquée, chaque désignation entière), et la mise en page relue à la
+ * largeur d'iOS (638 px CSS). Ce qui se REFUSE : une case qui déborde (la
+ * quantité, le prix, la TVA, le total, un sous-total, un titre de colonne) ;
+ * dans Classique, un titre de colonne qui n'a pas la largeur de SA case ; en
+ * franchise, une colonne de TVA (P16) ; aux extrêmes, une case qui ne porte
+ * pas ce qu'elle doit. Ce qui se RELÈVE (ⓘ) : les pages de chaque
+ * présentation (les tableaux du §4), ce qui passe sur deux lignes, et la
+ * hauteur sur le papier d'une ligne de 2 000 caractères (P8).
+ *
+ * II.9 LE CHOIX DE LA PRÉSENTATION (M1, cahier v2 §7.9), en vrais événements
+ * tactiles (`Input.dispatchTouchEvent`), sur un exemple puis sur la carte d'un
+ * brouillon : la rangée de 45 ± 0,5 points à 393 × 852 et à 320 × 568, deux
+ * cibles sœurs, la droite d'au moins 44 × 44, rien qui déborde ; le dépliant
+ * (trois « bouton radio », un seul coché, atteignables à 320 × 568) ; un
+ * choix rend le CADRE (pas la liste), annonce « Présentation « … »… » puis
+ * « Aperçu prêt. », et ne montre jamais l'enregistrement ni la lecture ;
+ * trois changements n'écrivent RIEN (le compte des écritures de la base de
+ * démonstration et le stockage du navigateur, identiques) ; aucune clé
+ * (« epure »…) à l'écran ; la phrase de « Ce que montre cet aperçu », en
+ * toutes lettres ; la part du document sur la carte, en Classique.
+ *
  * Ce que le navigateur ne dit PAS : rien de l'iPhone — ni `pdf-lib` sous
  * Hermes, ni la mise en page de WebKit, ni l'afficheur de PDF d'iOS, ni
  * `accessibilityViewIsModal` (une propriété d'iOS que `react-native-web` ne
@@ -507,6 +533,235 @@ for (const [rang, c] of CAS.entries()) {
     cas: c.nom, pages: N, pageDesTotaux, totauxSeuls, coupees: coupees.length, octets: t.octets.length, polices: t.polices,
   });
 }
+
+/* ================================================================== */
+/*  I bis. LES TROIS PRÉSENTATIONS (M1, cahier v2 §4, §7.9)             */
+/* ================================================================== */
+
+/* Les clés et les noms sont ÉCRITS ICI (K11) : la mesure ne lit pas la liste
+   du gabarit pour savoir quoi mesurer — une présentation retirée du code le
+   serait aussi de la mesure. */
+const LES_TROIS = Object.freeze(['epure', 'classique', 'compact']);
+const NOM_DE = Object.freeze({ epure: 'Épuré', classique: 'Classique', compact: 'Compact' });
+/* LA LARGEUR DE LA PAGE, en px CSS, telle que l'iPhone la met en page :
+   180 mm de papier entre les marges, à 0,8 pt le px CSS (D30), font
+   168,75 mm CSS, soit 638 px. Une case de largeur fixe (en mm) déborde ou
+   non quelle que soit l'échelle ; la colonne de la désignation, elle, prend
+   le reste — d'où cette largeur, et pas celle de la fenêtre. */
+const LARGEUR_IOS_PX = 638;
+/* Une hauteur relevée en px CSS, rendue en mm de PAPIER sous l'iPhone. */
+const mmSurLePapier = (px) => (px * 25.4 * 1.0667) / 96;
+/* La désignation des mesures du cahier (§4.2, §4.3) : aussi longue que celles
+   des anciens devis du propriétaire. */
+const DESIGNATION_LONGUE = 'Création d’une contre-cloison en placo y compris pose de l’ossature métallique, pose du placo et création des bandes';
+/* Une désignation de 2 000 caractères, le plafond de la base
+   (`devis_ligne_designation_check`) : P8, une ligne de Classique peut
+   dépasser une page. */
+const DESIGNATION_2000 = Array.from({ length: 12 }, (_, k) => LONGUE(k + 1)).join(' ').slice(0, 2000).trimEnd();
+/* Les plafonds de la base, écrits ici : 99 999 999,99 € (`PLAFOND`,
+   devis.js) et 99 999,999 de quantité (`devis_ligne_quantite_check`). */
+const PLAFOND_CENTIMES = 9999999999;
+const QUANTITE_MAX_MILLIEMES = 99999999;
+/* Les espaces insécables du papier (les milliers, avant « € ») ramenées à une
+   espace, pour chercher un montant écrit ici. */
+const sansInsecables = (s) => String(s).replace(/[\u00a0\u202f]/g, ' ');
+const designationsDe = (base, texte) => varier(base, (d) => {
+  d.devisLu.lignes = d.devisLu.lignes.map((l) => (l.type === 'poste' || l.type === 'option' ? { ...l, designation: texte } : l));
+});
+const FRANCHISE = CAS.find((c) => c.nom === 'E5 en franchise de TVA');
+const CAS_TROIS = [
+  { nom: 'E1 — Exemple : 1 ligne', donnees: E1 },
+  { nom: 'E5 — Exemple : 5 postes (9 lignes)', donnees: E5 },
+  { nom: 'E60 — Exemple : 60 lignes', donnees: E60 },
+  { nom: 'ET — Exemple : tout urgent', donnees: ET },
+  { nom: 'EN — Exemple : bâtiment neuf', donnees: EN },
+  { nom: 'E60, désignations de 116 caractères', donnees: designationsDe(E60, DESIGNATION_LONGUE) },
+  { nom: 'E5 en franchise de TVA', donnees: FRANCHISE && FRANCHISE.donnees, franchise: true },
+  {
+    nom: 'Classique aux extrêmes : un prix et un total au plafond, une quantité au plafond',
+    extremes: true,
+    donnees: varier(E1, (d) => {
+      const l = d.devisLu.lignes.find((x) => x.type === 'poste');
+      /* 99 999,999 m linéaires × 0,01 € HT à 20 % : 1 000,00 € HT, 1 200,00 €
+         TTC ; le reste du plafond va au prix, « sans TVA », pour que le TTC
+         du devis tombe EXACTEMENT sur le plafond. */
+      d.devisLu.lignes = [
+        { ...l, id: `${l.id.slice(0, -3)}901`, ordre: 1000, designation: 'Prix et total au plafond', unite: 'u',
+          quantiteMilliemes: 1000, prixUnitaireCentimes: PLAFOND_CENTIMES - 120000, tauxTvaCentiemes: 0 },
+        { ...l, id: `${l.id.slice(0, -3)}902`, ordre: 2000, designation: 'Quantité au plafond', unite: 'm',
+          quantiteMilliemes: QUANTITE_MAX_MILLIEMES, prixUnitaireCentimes: 1, tauxTvaCentiemes: 2000 },
+      ];
+    }),
+  },
+  { nom: 'E1, une désignation de 2 000 caractères', donnees: designationsDe(E1, DESIGNATION_2000), longue: true },
+];
+
+titre(`I bis. Les trois présentations (M1) — ${CAS_TROIS.length} cas × ${LES_TROIS.length}, à l’échelle d’iOS`);
+verifier('la désignation de 2 000 caractères en fait bien 2 000 (le plafond de la base)', [...DESIGNATION_2000].length === 2000,
+  String([...DESIGNATION_2000].length));
+const pageMesure = await navigateur.newPage({ viewport: { width: LARGEUR_IOS_PX, height: 1000 } });
+await pageMesure.emulateMedia({ media: 'print' });
+/* LA MISE EN PAGE, relue élément par élément à la largeur d'iOS : ce qui
+   déborde de sa case (un texte plus large que la case ne se coupe pas : il
+   sort), ce qui passe sur deux lignes, l'alignement de chaque titre de
+   colonne sur sa case, et la plus haute des lignes. */
+const mesurerLaMiseEnPage = async (html) => {
+  await pageMesure.setContent(html, { waitUntil: 'load' });
+  await pageMesure.evaluate(() => document.fonts.ready);
+  return pageMesure.evaluate(() => {
+    const lignesDe = (e) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+    };
+    const CASES = '.ligne-montant, .col-quantite, .col-prix, .col-tva, .titre-somme, .entete-designation, .entete-quantite, .entete-prix, .entete-tva, .entete-montant';
+    const deborde = [];
+    const deuxLignes = [];
+    document.querySelectorAll(CASES).forEach((e) => {
+      const quoi = `${e.className} « ${e.textContent.trim().slice(0, 40)} »`;
+      if (e.scrollWidth > e.clientWidth + 0.5) deborde.push(quoi);
+      if (e.textContent.trim() && lignesDe(e) > 1) deuxLignes.push(quoi);
+    });
+    const PAIRES = [['entete-designation', 'ligne-texte'], ['entete-quantite', 'col-quantite'], ['entete-prix', 'col-prix'],
+      ['entete-tva', 'col-tva'], ['entete-montant', 'ligne-montant']];
+    const desalignes = [];
+    const rangees = [...document.querySelectorAll('.colonnes-entete')];
+    for (const t of rangees) {
+      const l = t.nextElementSibling;
+      for (const [a, b] of PAIRES) {
+        const x = t.querySelector(`:scope > .${a}`);
+        const y = l && l.classList.contains('ligne') ? l.querySelector(`:scope > .${b}`) : null;
+        if (!x && !y) continue;
+        if (!x || !y) { desalignes.push(`${a} / ${b} : l’un sans l’autre`); continue; }
+        const rx = x.getBoundingClientRect();
+        const ry = y.getBoundingClientRect();
+        if (Math.abs(rx.left - ry.left) > 0.05 || Math.abs(rx.right - ry.right) > 0.05) {
+          desalignes.push(`${a} [${rx.left.toFixed(2)}, ${rx.right.toFixed(2)}] / ${b} [${ry.left.toFixed(2)}, ${ry.right.toFixed(2)}]`);
+        }
+      }
+    }
+    const hauteurs = [...document.querySelectorAll('.ligne')].map((l) => l.getBoundingClientRect().height);
+    return {
+      deborde,
+      deuxLignes,
+      desalignes,
+      rangees: rangees.map((t) => [...t.children].map((c) => c.className).join(' ')),
+      lignes: [...document.querySelectorAll('.ligne')].map((l) => [...l.children].map((c) => c.className).join(' ')),
+      tva: document.querySelectorAll('.col-tva, .entete-tva').length,
+      plusHaute: hauteurs.length ? Math.max(...hauteurs) : 0,
+    };
+  });
+};
+/* LE PDF D'UNE PAGE, tamponné, relu : le nombre de pages, chaque page avec
+   sa tête, sa diagonale et son pied, les textes entiers. */
+const pdfTamponne = async (html, document, fichier) => {
+  const pg = await navigateur.newPage();
+  await pg.setContent(html, { waitUntil: 'load' });
+  await pg.evaluate(() => document.fonts.ready);
+  const brut = Buffer.from(await pg.pdf({
+    width: A4.A4_MM.largeur, height: A4.A4_MM.hauteur, margin: A4.MARGES_MM, scale: 1.0667,
+  }));
+  await pg.close();
+  const t = await tamponner(PDFLib, brut, { textes: document.marques, numeroAffiche: document.numeroAffiche, a4: A4 });
+  writeFileSync(`${fichier}.pdf`, t.octets);
+  const brutTexte = lancer('pdftotext', ['-enc', 'UTF-8', '-raw', `${fichier}.pdf`, '-']);
+  const pages = brutTexte.split('\f').slice(0, t.pages);
+  const marquesManquantes = [];
+  pages.forEach((brute, i) => {
+    const k = i + 1;
+    const p = net(brute);
+    if (p.split(MARQUE_APERCU).length - 1 < (k === 1 ? 2 : 1)) marquesManquantes.push(`tête p. ${k}`);
+    if (!brute.split('\n').some((l) => l.trim() === DIAGONALE)) marquesManquantes.push(`diagonale p. ${k}`);
+    if (!p.includes(net(pied(document.numeroAffiche, k, t.pages)))) marquesManquantes.push(`pied p. ${k}`);
+  });
+  return { N: t.pages, pages, tout: net(brutTexte), marquesManquantes };
+};
+
+const tableauDesPages = [];
+for (const [rang, c] of CAS_TROIS.entries()) {
+  titre(`I bis.${rang + 1} ${c.nom}`);
+  if (!verifier('le cas existe', !!c.donnees)) continue;
+  const parDefaut = composerLApercu(c.donnees, MAINTENANT, POLICES_DEVIS);
+  const ligneDuTableau = { cas: c.nom };
+  for (const p of LES_TROIS) {
+    let compose;
+    try {
+      compose = composerLApercu(c.donnees, MAINTENANT, POLICES_DEVIS, { presentation: p });
+    } catch (e) {
+      verifier(`${NOM_DE[p]} : la chaîne compose la page`, false, String(e && e.stack));
+      continue;
+    }
+    if (!verifier(`${NOM_DE[p]} : la chaîne compose la page, et dit sa présentation`, compose && compose.ok === true && compose.presentation === p,
+      JSON.stringify(compose && { raison: compose.raison, presentation: compose.presentation }))) continue;
+    const { document, html } = compose;
+    const aUneLigne = (document.decompte || []).some((e) => e.genre === 'ligne');
+    if (p === 'epure') {
+      verifier('Épuré : la page nommée « epure » est la page composée sans présentation', !!parDefaut && parDefaut.ok && html === parDefaut.html);
+    } else {
+      verifier(`${NOM_DE[p]} : la page n’est pas celle d’Épuré`, !!parDefaut && parDefaut.ok && html !== parDefaut.html);
+    }
+    if (p === 'classique' && aUneLigne) {
+      verifier('Classique : les titres des colonnes et les cases sont dans la page',
+        html.includes('class="colonnes-entete"') && html.includes('class="col-quantite"') && html.includes('class="col-prix"'));
+    }
+    if (p === 'compact') verifier('Compact : la désignation se met en ligne', html.includes('.designation { display: inline; }'));
+    const fichier = path.join(DOSSIER, `trois-${String(rang + 1).padStart(2, '0')}-${p}`);
+    writeFileSync(`${fichier}.html`, html);
+    let lu;
+    try {
+      lu = await pdfTamponne(html, document, fichier);
+    } catch (e) {
+      verifier(`${NOM_DE[p]} : le PDF se fait et se tamponne`, false, String(e && e.message));
+      continue;
+    }
+    verifier(`${NOM_DE[p]} : chaque page porte sa tête, sa diagonale et son pied (${lu.N} pages)`, lu.marquesManquantes.length === 0,
+      lu.marquesManquantes.join(', '));
+    const absents = textesEntiers(document).filter((x) => !lu.tout.includes(net(x)));
+    /* La ligne de 2 000 caractères peut être COUPÉE entre deux pages dans
+       Classique (P8, dit et pas corrigé en M1) : sa coupure se RELÈVE plus
+       bas, elle ne se refuse pas ici. */
+    if (!c.longue) {
+      verifier(`${NOM_DE[p]} : chaque désignation, titre et réserve se lit ENTIER dans le PDF`, absents.length === 0,
+        absents.map((x) => `« ${x.slice(0, 80)} »`).join(' | '));
+    }
+    const m = await mesurerLaMiseEnPage(html);
+    verifier(`${NOM_DE[p]} : aucune case ne déborde (quantité, prix, TVA, total, sous-total, titres des colonnes)`, m.deborde.length === 0,
+      m.deborde.slice(0, 6).join(' | '));
+    if (p === 'classique') {
+      verifier('Classique : chaque titre de colonne a exactement la largeur de SA case (au vingtième de px)', m.desalignes.length === 0,
+        m.desalignes.slice(0, 6).join(' | '));
+    } else {
+      verifier(`${NOM_DE[p]} : aucune rangée de titres, aucune case`, m.rangees.length === 0 && !m.lignes.some((l) => /col-/.test(l)),
+        JSON.stringify(m.rangees.slice(0, 2)));
+    }
+    if (c.franchise && p === 'classique') {
+      verifier('franchise (P16) : quatre colonnes — ni « TVA » dans les titres, ni case de TVA dans les lignes',
+        m.tva === 0 && m.rangees.length > 0 && m.rangees.every((r) => r === 'entete-designation entete-quantite entete-prix entete-montant')
+        && m.lignes.every((l) => l === 'ligne-texte col-quantite col-prix ligne-montant'), JSON.stringify({ tva: m.tva, rangees: m.rangees.slice(0, 2), lignes: m.lignes.slice(0, 2) }));
+    }
+    if (c.extremes && p === 'classique') {
+      verifier('aux extrêmes : les cases portent bien les montants et la quantité au plafond',
+        sansInsecables(html).includes('99 999,999 m linéaires') && sansInsecables(html).includes('99 998 799,99 €')
+        && html.includes('sans TVA'),
+        'la variante ne porte pas ce qu’elle doit porter');
+      noter('aux extrêmes, ce qui passe sur deux lignes', m.deuxLignes.join(' | ') || 'rien');
+    }
+    if (c.longue) {
+      const coupee = !lu.pages.some((pg) => net(pg).includes(net(DESIGNATION_2000)));
+      noter(`la ligne de 2 000 caractères, ${NOM_DE[p]}`, `${mmSurLePapier(m.plusHaute).toFixed(0)} mm de haut sur le papier, ${lu.N} pages, `
+        + `${coupee ? 'COUPÉE entre deux pages' : 'entière sur une page'}`);
+      ligneDuTableau[`${p}Hauteur`] = Math.round(mmSurLePapier(m.plusHaute));
+      ligneDuTableau[`${p}Coupee`] = coupee;
+    }
+    ligneDuTableau[p] = lu.N;
+    ligneDuTableau[`${p}DeuxLignes`] = m.deuxLignes.length;
+    if (m.deuxLignes.length && !c.extremes) noter(`${NOM_DE[p]}, sur deux lignes`, m.deuxLignes.slice(0, 4).join(' | '));
+  }
+  noter('pages (Épuré / Classique / Compact)', LES_TROIS.map((p) => ligneDuTableau[p] ?? '?').join(' / '));
+  tableauDesPages.push(ligneDuTableau);
+}
+await pageMesure.close();
+releve.push({ troisPresentations: tableauDesPages });
 await navigateur.close();
 
 /* ================================================================== */
@@ -897,6 +1152,315 @@ if (SANS_APPLICATION) {
     verifier(`« ${PAS_EN_BASE} », aucune rangée`, (await phrase.count()) === 1 && (await parLibelle(RANGEE_VOIX).count()) === 0);
     verifier('…sur 44 points au moins, la place de la rangée', bPhrase >= 43.5, String(bPhrase));
     await capture('brouillon-neuf');
+
+    titre('II.9 Choisir la présentation (M1, cahier v2 §7.9) — en vrais événements tactiles, sur un exemple puis sur la carte d’un brouillon');
+    /* Un contexte À PART, tactile (`hasTouch`), une page neuve : les appuis
+       sont de vrais `touchStart` / `touchEnd` du protocole de Chrome, comme
+       `mesure-devis`. Les textes attendus sont ÉCRITS ICI (K11). */
+    const NOMS_P = ['Épuré', 'Classique', 'Compact'];
+    const ETAPE_DU_CHOIX = (nom) => `Présentation « ${nom} »…`;
+    const PHRASE_DU_CHOIX = (nom) => `Cet aperçu est en présentation « ${nom} » ; le contenu du devis est le même dans les trois présentations.`;
+    const TETE_DU_CHOIX = 'Choisissez une présentation pour voir ce devis autrement. Votre devis ne change pas, et ce choix n’est pas gardé : l’aperçu s’ouvre toujours en « Épuré ».';
+    const LECTURE_DU_DEVIS = 'Lecture du devis…';
+    const CLE_A_L_ECRAN = /«\s*(epure|classique|compact)\s*»|\b(epure|classique|compact)\b/;
+    const ctxT = await n.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+    await ctxT.addInitScript(({ pause }) => {
+      if (window.top !== window) return;
+      /* CE QUI EST ÉCRIT (E7) : chaque écriture de la base de démonstration
+         passe par la minuterie de `pause` millisecondes, appelée depuis
+         l'écrivain (`ecrire`) — le crochet qui sert déjà à la ralentir. On la
+         COMPTE, sans rien changer à son délai. */
+      const origine = window.setTimeout.bind(window);
+      window.__opusEcritures = 0;
+      window.setTimeout = (f, ms, ...reste) => {
+        if (ms === pause && /\becrire\b/.test(String(new Error().stack))) window.__opusEcritures += 1;
+        return origine(f, ms, ...reste);
+      };
+      window.__opusReleve = null;
+      const relever = () => {
+        if (!window.__opusReleve || !document.body) return;
+        const t = document.body.innerText;
+        if (window.__opusReleve[window.__opusReleve.length - 1] !== t) window.__opusReleve.push(t);
+      };
+      window.setInterval(relever, 20);
+      document.addEventListener('DOMContentLoaded', () => {
+        new MutationObserver(relever).observe(document.body, { childList: true, subtree: true, characterData: true });
+      });
+      window.__opusAnnonces = [];
+    }, { pause: PAUSE_DEMO });
+    const pt = await ctxT.newPage();
+    pt.on('console', (m) => { if (m.type() === 'error') erreurs.push(`[II.9] ${m.text().slice(0, 300)}`); });
+    pt.on('pageerror', (e) => erreurs.push(`[II.9] pageerror : ${String(e.message).slice(0, 300)}`));
+    const cdp = await ctxT.newCDPSession(pt);
+    const texteT = () => pt.evaluate(() => document.body.innerText);
+    const parLibelleT = (l) => pt.getByLabel(l, { exact: true }).first();
+    const captureT = async (nom) => { if (SORTIES) await pt.screenshot({ path: path.join(SORTIES, `capture-m1-${nom}.png`) }); };
+    /* UN APPUI DU DOIGT, au centre de la cible — et la cible doit être SOUS
+       le doigt (sinon : recouverte, et l'appui irait ailleurs). */
+    const toucherT = async (loc) => {
+      await loc.scrollIntoViewIfNeeded({ timeout: 8000 });
+      await attendre(300);
+      /* Une animation (l'ouverture d'Opus, au premier lancement), une bande
+         qui arrive : six secondes au plus pour que la cible soit SOUS le
+         doigt — au-delà, elle est recouverte, et l'appui irait ailleurs. */
+      let x;
+      let y;
+      let sous = 'rien';
+      const fin = Date.now() + 6000;
+      for (;;) {
+        const b = await loc.boundingBox();
+        if (!b) throw new Error('cible introuvable');
+        x = b.x + b.width / 2;
+        y = b.y + b.height / 2;
+        sous = await loc.evaluate((e, q) => {
+          const t = document.elementFromPoint(q.x, q.y);
+          return !t || e === t || e.contains(t) || t.contains(e) ? null : `${t.tagName} « ${(t.getAttribute('aria-label') || t.innerText || '').slice(0, 40)} »`;
+        }, { x, y });
+        if (!sous || Date.now() > fin) break;
+        await attendre(200);
+      }
+      if (sous) throw new Error(`la cible est recouverte par ${sous}`);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await attendre(60);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await attendre(400);
+    };
+    const jusquaT = async (f, ms = 20000) => {
+      const fin = Date.now() + ms;
+      for (;;) {
+        const v = await f().catch(() => null);
+        if (v || Date.now() > fin) return v;
+        await attendre(100);
+      }
+    };
+    const cadreT = () => pt.locator('iframe').first().evaluate((f) => f.getAttribute('srcdoc') || '').catch(() => null);
+    const stockageT = () => pt.evaluate(() => JSON.stringify(Object.fromEntries(Object.keys(localStorage).sort()
+      .map((k) => [k, localStorage.getItem(k)]))));
+    const ecrituresT = () => pt.evaluate(() => window.__opusEcritures);
+    const annoncesT = () => pt.evaluate(() => window.__opusAnnonces.slice());
+    /* LA RANGÉE : la vue qui porte les deux cibles, sa hauteur (bordure
+       comprise) ; chaque cible, sa boîte, et si son contenu déborde. */
+    const rangeeT = () => pt.evaluate((libelleGauche) => {
+      const g = document.querySelector(`[aria-label="${libelleGauche}"]`);
+      const d = document.querySelector('[aria-label^="Présentation : "]');
+      if (!g) return null;
+      const b = (e) => {
+        if (!e) return null;
+        const r = e.getBoundingClientRect();
+        return { w: r.width, h: r.height, min: parseFloat(getComputedStyle(e).minHeight) || 0, deborde: e.scrollWidth > e.clientWidth + 0.5 };
+      };
+      return {
+        rangee: b(g.parentElement),
+        gauche: b(g),
+        droite: b(d),
+        soeurs: !!d && d.parentElement === g.parentElement && !g.contains(d) && !d.contains(g),
+        libelle: d && d.getAttribute('aria-label'),
+        ouverte: d && d.getAttribute('aria-expanded'),
+        texte: d && d.innerText,
+      };
+    }, TEXTES_DE_L_ECRAN.depliant);
+    const radiosT = () => pt.getByRole('radio').evaluateAll((es) => es.map((e) => ({
+      nom: (e.getAttribute('aria-label') || '').split('.')[0], coche: e.getAttribute('aria-checked'),
+    })));
+    const partT = () => pt.evaluate((libelleRetour) => {
+      const vh = window.innerHeight;
+      let barre = document.querySelector(`[aria-label="${libelleRetour}"]`);
+      while (barre && barre.parentElement && barre.getBoundingClientRect().width < window.innerWidth - 1) barre = barre.parentElement;
+      const f = document.querySelector('iframe');
+      if (!barre || !f) return null;
+      const onglets = document.querySelector('[role="tablist"]');
+      const bo = onglets ? onglets.getBoundingClientRect() : null;
+      const basUtile = bo && bo.height > 0 && bo.top < vh ? bo.top : vh;
+      const hautUtile = barre.getBoundingClientRect().bottom;
+      const doc = (f.parentElement || f).getBoundingClientRect();
+      return { utile: basUtile - hautUtile, document: Math.min(doc.bottom, basUtile) - Math.max(doc.top, hautUtile) };
+    }, TEXTES_DE_L_ECRAN.retourVoix);
+    const juger45 = async (ou) => {
+      for (const [l, h] of [[393, 852], [320, 568]]) {
+        await pt.setViewportSize({ width: l, height: h });
+        await attendre(700);
+        const r = await rangeeT();
+        noter(`${ou}, la rangée à ${l} × ${h}`, r ? `${r.rangee.h.toFixed(1)} pt ; gauche ${r.gauche.w.toFixed(0)} × ${r.gauche.h.toFixed(0)}, droite ${r.droite ? `${r.droite.w.toFixed(0)} × ${r.droite.h.toFixed(0)}` : '—'}` : '—');
+        /* La boîte ne suffit pas : dans la rangée, la cible droite S'ÉTIRE à
+           la hauteur de la gauche, et son `minHeight` retiré ne se voyait
+           pas (S29, le banc de l'étape 4). Chaque cible garde donc ses
+           44 points dans sa FEUILLE calculée. */
+        verifier(`${ou}, à ${l} × ${h} : la rangée fait 45 ± 0,5 points (bordure comprise) ; deux cibles SŒURS ; la droite d’au moins 44 × 44 ; `
+          + 'chacune avec `min-height` de 44 dans sa feuille (S29) ; rien ne déborde',
+          !!r && Math.abs(r.rangee.h - 45) <= 0.5 && r.soeurs && !!r.droite && r.droite.h >= 43.5 && r.droite.w >= 43.5 && r.gauche.h >= 43.5
+          && r.droite.min >= 43.5 && r.gauche.min >= 43.5
+          && !r.gauche.deborde && !r.droite.deborde && !r.rangee.deborde, JSON.stringify(r));
+      }
+      await pt.setViewportSize({ width: 393, height: 852 });
+      await attendre(500);
+    };
+    /* LE DÉPLIANT, puis un choix : la cible s'ouvre ; trois « bouton radio »,
+       un seul coché ; les trois s'atteignent à 320 × 568 ; un appui sur le
+       nom → le CADRE revient (pas la liste : S27), dans la présentation, avec
+       ses annonces et sans aucune étape d'enregistrement ni de lecture. */
+    const choisir = async (ou, depuis, vers, attenduCoche) => {
+      await toucherT(parLibelleT(`Présentation : ${depuis}`));
+      const rs = await radiosT();
+      verifier(`${ou} : le dépliant — trois « bouton radio » dans l’ordre Épuré, Classique, Compact, « ${depuis} » seul coché, le document n’est plus monté`,
+        rs.map((x) => x.nom).join('|') === NOMS_P.join('|') && rs.map((x) => x.coche).join('|') === attenduCoche
+        && (await pt.locator('iframe').count()) === 0, JSON.stringify(rs));
+      const td = await texteT();
+      verifier(`${ou} : la phrase de tête, et la cible dit qu’elle est OUVERTE`,
+        td.includes(TETE_DU_CHOIX) && (await rangeeT()).ouverte === 'true', td.slice(0, 300));
+      verifier(`${ou} : aucune clé à l’écran dans le dépliant`, !CLE_A_L_ECRAN.test(td), (td.match(CLE_A_L_ECRAN) || [])[0]);
+      await pt.evaluate(() => { window.__opusAnnonces.length = 0; window.__opusReleve = []; });
+      await toucherT(pt.getByRole('radio', { name: new RegExp(`^${vers}\\.`) }).first());
+      const revenu = await jusquaT(() => pt.locator('iframe').count().then((k) => k === 1), 30000);
+      await attendre(900);
+      const releve = await pt.evaluate(() => { const r = window.__opusReleve || []; window.__opusReleve = null; return r; });
+      const ann = await annoncesT();
+      verifier(`${ou} : « ${vers} » → le CADRE revient, pas la liste (S27)`, !!revenu && (await pt.getByRole('radio').count()) === 0);
+      verifier(`${ou} : VoiceOver dit « ${ETAPE_DU_CHOIX(vers)} » d’abord, « ${ANNONCE_FIN_WEB} » à la fin`,
+        ann[0] === ETAPE_DU_CHOIX(vers) && ann[ann.length - 1] === ANNONCE_FIN_WEB, JSON.stringify(ann));
+      verifier(`${ou} : à aucun des ${releve.length} instants relevés, l’écran ne dit « ${ETAPE_ENREGISTREMENT} » ni « ${LECTURE_DU_DEVIS} » (E1)`,
+        releve.length > 0 && !releve.some((x) => x.includes(ETAPE_ENREGISTREMENT) || x.includes(LECTURE_DU_DEVIS)));
+      noter(`${ou}, l’étape « ${ETAPE_DU_CHOIX(vers)} » vue à l’écran`, releve.some((x) => x.includes(ETAPE_DU_CHOIX(vers))) ? 'oui' : 'non (trop rapide au navigateur)');
+      const r = await rangeeT();
+      verifier(`${ou} : la cible dit « Présentation : ${vers} », fermée`, !!r && r.libelle === `Présentation : ${vers}` && r.ouverte === 'false', JSON.stringify(r));
+    };
+
+    await pt.goto(`http://localhost:${PORT}`, { waitUntil: 'domcontentloaded' });
+    await pt.getByText('JE SUIS UN PROFESSIONNEL').first().waitFor({ timeout: 240000 });
+    verifier('II.9 : les annonces à VoiceOver sont écoutées', await pt.evaluate(() => {
+      const ms = window.__r && window.__r.getModules ? window.__r.getModules() : null;
+      if (!ms) return false;
+      for (const [, m] of (ms instanceof Map ? ms.entries() : Object.entries(ms))) {
+        if (m && m.isInitialized && typeof m.verboseName === 'string'
+          && m.verboseName.endsWith('node_modules/react-native-web/dist/exports/AccessibilityInfo/index.js')) {
+          const o = m.publicModule && m.publicModule.exports && (m.publicModule.exports.default || m.publicModule.exports);
+          if (!o || typeof o.announceForAccessibility !== 'function') return false;
+          if (!o.opusEcoute) {
+            const avant = o.announceForAccessibility;
+            o.announceForAccessibility = function ecouter(t) { window.__opusAnnonces.push(String(t)); return avant.call(this, t); };
+            o.opusEcoute = true;
+          }
+          return true;
+        }
+      }
+      return false;
+    }));
+    await toucherT(pt.getByText('JE SUIS UN PROFESSIONNEL').first());
+    await attendre(2500);
+    if (await pt.getByText('Plus tard').first().count()) await toucherT(pt.getByText('Plus tard').first());
+    await toucherT(pt.getByRole('tab', { name: 'Profil' }));
+    await toucherT(parLibelleT('Mes devis : les brouillons de chiffrage'));
+    await pt.getByText('Rénovation salle de bains').first().waitFor({ timeout: 8000 });
+
+    /* 1. SUR UN EXEMPLE. */
+    const EX = TEXTES_DE_L_ECRAN.exempleUneLigne;
+    await toucherT(pt.getByRole('button', { name: EX, exact: true }).first());
+    verifier(`« ${EX} » s’ouvre, en Épuré (aucune case de Classique dans la page)`,
+      !!(await jusquaT(() => pt.locator('iframe').count().then((k) => k === 1), 30000))
+      && !(await cadreT()).includes('class="colonnes-entete"') && (await rangeeT()).libelle === 'Présentation : Épuré');
+    await juger45(`L’exemple « ${EX} »`);
+    const exEpure = await cadreT();
+    await captureT('exemple-epure');
+    await choisir(`L’exemple « ${EX} »`, 'Épuré', 'Classique', 'true|false|false');
+    const exClassique = await cadreT();
+    verifier(`L’exemple : la page de Classique porte les titres des colonnes et les cases, et n’est pas celle d’Épuré`,
+      !!exClassique && exClassique.includes('class="colonnes-entete"') && exClassique.includes('class="col-quantite"') && exClassique !== exEpure);
+    await captureT('exemple-classique');
+    /* La présentation déjà choisie : le document revient, la MÊME page, rien n'est refait. */
+    await toucherT(parLibelleT('Présentation : Classique'));
+    verifier('L’exemple, dépliant rouvert : « Classique » est coché', (await radiosT()).map((x) => x.coche).join('|') === 'false|true|false');
+    await pt.evaluate(() => { window.__opusAnnonces.length = 0; });
+    await toucherT(pt.getByRole('radio', { name: /^Classique\./ }).first());
+    await jusquaT(() => pt.locator('iframe').count().then((k) => k === 1), 5000);
+    verifier('L’exemple : toucher la présentation déjà choisie rend le document, la même page, sans aucune annonce',
+      (await cadreT()) === exClassique && (await annoncesT()).length === 0);
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
+    const exMontre = await texteT();
+    verifier('L’exemple : « Ce que montre cet aperçu » dit la présentation regardée, et plus l’ancienne phrase',
+      exMontre.includes(PHRASE_DU_CHOIX('Classique')) && !exMontre.includes('La présentation changera') && !CLE_A_L_ECRAN.test(exMontre));
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
+    /* À 320 × 568 : les trois choix s'atteignent (E17). */
+    await pt.setViewportSize({ width: 320, height: 568 });
+    await attendre(700);
+    await toucherT(parLibelleT('Présentation : Classique'));
+    const atteints = [];
+    for (const nom of NOMS_P) {
+      const loc = pt.getByRole('radio', { name: new RegExp(`^${nom}\\.`) }).first();
+      await loc.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
+      const b = await loc.boundingBox();
+      atteints.push(!!b && b.y >= 0 && b.y + Math.min(b.height, 44) <= 568 && b.height >= 43.5);
+    }
+    verifier('L’exemple, à 320 × 568 : les trois choix s’atteignent par défilement, 44 points au moins (E17)', atteints.every(Boolean), JSON.stringify(atteints));
+    await captureT('exemple-depliant-320');
+    await toucherT(pt.getByRole('radio', { name: /^Compact\./ }).first());
+    await jusquaT(() => pt.locator('iframe').count().then((k) => k === 1), 30000);
+    await attendre(500);
+    verifier('L’exemple, à 320 × 568 : « Compact » rend la page de Compact', (await cadreT() || '').includes('.designation { display: inline; }'));
+    await pt.setViewportSize({ width: 393, height: 852 });
+    await attendre(500);
+    await toucherT(parLibelleT('Revenir en arrière'));
+    await pt.getByText('Rénovation salle de bains').first().waitFor({ timeout: 8000 });
+
+    /* 2. SUR LA CARTE D'UN BROUILLON. */
+    await toucherT(pt.locator('button[aria-label^="Ouvrir le brouillon "]').filter({ hasText: 'Terrasse en bois' }).first());
+    await parLibelleT(RANGEE_VOIX).waitFor({ timeout: 8000 });
+    /* LE COMPTE DES ÉCRITURES COMPTE-T-IL ? Une ligne changée à la main doit
+       le faire monter : sans cette preuve, « aucune écriture » plus bas
+       pourrait venir d'un compteur qui ne compte rien. */
+    const avantLigne = await ecrituresT();
+    await toucherT(parLibelleT(`${TERRASSE}, ouvrir`));
+    await pt.getByLabel('Désignation de la ligne', { exact: true }).first().fill(`${TERRASSE}, lames de 21 mm`);
+    await toucherT(parLibelleT('Enregistrer cette ligne et revenir au devis'));
+    const monte = await jusquaT(async () => (await ecrituresT()) > avantLigne, 10000);
+    verifier(`le compte des écritures compte : une ligne changée à la main le fait monter (${avantLigne} → ${await ecrituresT()})`, !!monte);
+    await toucherT(parLibelleT(RANGEE_VOIX));
+    verifier('La carte de « Terrasse en bois » s’ouvre, en Épuré', !!(await jusquaT(() => pt.locator('iframe').count().then((k) => k === 1), 30000))
+      && (await rangeeT()).libelle === 'Présentation : Épuré');
+    await attendre(800);
+    await juger45('La carte');
+    const carteEpure = await cadreT();
+    /* RIEN N'EST ÉCRIT (E7) : le compte des écritures et le stockage du
+       navigateur, pris APRÈS l'ouverture (qui, elle, enregistre ce qui est en
+       route), puis comparés après trois changements. */
+    const ecrituresAvant = await ecrituresT();
+    const stockageAvant = await stockageT();
+    await choisir('La carte', 'Épuré', 'Classique', 'true|false|false');
+    const carteClassique = await cadreT();
+    verifier('La carte : Classique, le même devis (« Platelage de terrasse en pin traité » des deux côtés), les titres des colonnes',
+      !!carteClassique && carteClassique.includes(TERRASSE) && carteEpure.includes(TERRASSE) && carteClassique.includes('class="colonnes-entete"'));
+    await pt.setViewportSize({ width: 320, height: 568 });
+    await attendre(900);
+    const part = await partT();
+    verifier('La carte, en Classique à 320 × 568 : la feuille du document garde au moins 60 % de la hauteur utile', !!part && part.utile > 0
+      && part.document / part.utile >= 0.6, JSON.stringify(part));
+    if (part) noter('la part de la feuille, Classique, à 320 × 568', `${Math.round((100 * part.document) / part.utile)} %`);
+    await pt.setViewportSize({ width: 393, height: 852 });
+    await attendre(600);
+    await choisir('La carte', 'Classique', 'Compact', 'false|true|false');
+    verifier('La carte : Compact', (await cadreT() || '').includes('.designation { display: inline; }') && (await cadreT() || '').includes(TERRASSE));
+    if (await parLibelleT('Détails de la fabrication').count()) {
+      await toucherT(parLibelleT('Détails de la fabrication'));
+      const det = await texteT();
+      verifier('La carte : « Détails de la fabrication » dit « Présentation : Compact », sans aucune clé', det.includes('Présentation : Compact')
+        && !CLE_A_L_ECRAN.test(det), (det.match(CLE_A_L_ECRAN) || [])[0]);
+      await toucherT(parLibelleT('Revenir au document'));
+    } else verifier('La carte : « Détails de la fabrication » existe (Opus Dev)', false);
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
+    const carteMontre = await texteT();
+    verifier('La carte : « Ce que montre cet aperçu » dit « Compact », en toutes lettres, sans aucune clé',
+      carteMontre.includes(PHRASE_DU_CHOIX('Compact')) && !carteMontre.includes('La présentation changera') && !CLE_A_L_ECRAN.test(carteMontre));
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
+    await choisir('La carte', 'Compact', 'Épuré', 'false|false|true');
+    verifier('La carte : revenue en Épuré, la page d’Épuré du début, au caractère près', (await cadreT()) === carteEpure);
+    const ecrituresApres = await ecrituresT();
+    const stockageApres = await stockageT();
+    verifier(`La carte : trois changements, AUCUNE écriture (${ecrituresAvant} → ${ecrituresApres}) et le stockage du navigateur identique (E7)`,
+      ecrituresAvant === ecrituresApres && stockageAvant === stockageApres, `${stockageAvant.length} → ${stockageApres.length}`);
+    noter('les écritures de la démonstration comptées pendant l’essai', `${ecrituresApres} en tout : la ligne changée à la main ; l’ouverture et les trois changements n’en ajoutent aucune`);
+    await captureT('carte-epure-revenue');
+    /* Fermer, rouvrir : l'aperçu repart d'Épuré. */
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.retourVoix));
+    await parLibelleT(RANGEE_VOIX).waitFor({ timeout: 8000 });
+    await ctxT.close();
 
     titre('II.8 La console');
     const graves = erreurs.filter((e) => !/play\(\)|Download the React DevTools|ResizeObserver|aria-hidden|Unknown event handler|accessibilityViewIsModal/.test(e));
