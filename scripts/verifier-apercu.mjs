@@ -78,7 +78,8 @@
  * DEPUIS M1, étape 0 (01/12/2026, « les trois présentations du devis ») :
  * deux gardes d'Épuré que RIEN ne régénère (voir « LES GARDES D'ÉPURÉ »,
  * plus bas) — H.6 exige les six codes VUS sur l'iPhone, écrits en dur ; et
- * C.11 a garde la page de chaque cas de B.15 dans
+ * C.11 a garde les pages de chaque cas de B.15 (Épuré, et depuis le
+ * 02/12/2026 Classique et Compact) dans
  * `scripts/donnees/apercu-pages-sans-logo.json`, dont le SHA-256 est écrit
  * en dur. `--figer` ne touche à aucune des deux.
  *
@@ -203,8 +204,8 @@ const ICI = fileURLToPath(import.meta.url);
      fabrication » a montrés sur l'iPhone du propriétaire le 30/11/2026
      (2c-2, question 6 : « oui ») — H.6 exige les mêmes ;
    - EMPREINTE_DES_PAGES_SANS_LOGO : le SHA-256 du fichier
-     `scripts/donnees/apercu-pages-sans-logo.json`, qui garde l'empreinte de
-     la page de chaque cas que B.15 compose (C.11 a). Ce fichier ne s'écrit
+     `scripts/donnees/apercu-pages-sans-logo.json`, qui garde l'empreinte
+     des pages de chaque cas que B.15 compose (C.11 a). Ce fichier ne s'écrit
      que par `--figer-reference`, et seulement quand cette constante vaut
      `null` DANS CE FICHIER.
 
@@ -214,7 +215,8 @@ const ICI = fileURLToPath(import.meta.url);
    DEPUIS M1, étape 2 (le 01/12/2026) : Ec et Ek — les cinq exemples rendus
    en « Classique » et en « Compact » — s'ajoutent à la première, le jour de
    leur calcul. ATTENTION : ces deux-là ne sont PAS ENCORE VUES sur
-   l'iPhone (l'écran qui choisit la présentation vient à l'étape suivante) ;
+   l'iPhone (l'écran qui choisit la présentation est là depuis l'étape 3,
+   mais le propriétaire ne l'a pas encore essayé) ;
    les six autres, si. Quand l'iPhone les montrera, elles devront être
    égales à celles-ci. La seconde garde a changé UNE fois, le 02/12/2026
    (M1, après la relecture) : la référence s'est étendue aux trois
@@ -229,7 +231,7 @@ const EMPREINTES_VUES_SUR_L_IPHONE = Object.freeze({
 /* Les six codes vus sur l'iPhone le 30/11/2026 (2c-2) ; Ec et Ek ne le sont
    pas encore. */
 const EMPREINTES_VUES_LE_30_11 = Object.freeze(['E1', 'E5', 'E60', 'Eu', 'En', 'tampon']);
-const EMPREINTE_DES_PAGES_SANS_LOGO = '12ee1ff872f143603d389d56bdc7afc7ed9b28f50cbbcb7c11bfa48acdf944ec';
+const EMPREINTE_DES_PAGES_SANS_LOGO = '8da5c5372148f37e493622cdcc68f5e9a0f1d5697699c89a9dbe9c643554262b';
 /* `--figer-reference` : écrire `scripts/donnees/apercu-pages-sans-logo.json`
    — jamais en CI, seulement si la constante ci-dessus vaut `null`, et jamais
    par-dessus une page qui y est déjà et qui aurait changé. */
@@ -4970,10 +4972,26 @@ await sousGarde('C.5 bis', async () => {
      aujourd'hui) et en la nommant (`'epure'`) — une présentation par défaut
      qui ne serait plus « Épuré » se voit ainsi (S3 du cahier) ; toute autre
      présentation du fichier, sous son nom.
-   Un cas NOUVEAU de B.15 (absent du fichier) n'est pas une faute : il est
-   compté, et le fichier ne s'étend que par une décision. */
+   - le fichier porte EXACTEMENT les cas de B.15, dans leur ordre, et rien
+     d'autre : il est la forme que `ecrireReference` écrit, au caractère
+     près. Depuis le 02/12/2026 (épreuve de la référence, R6 et X1) : avant,
+     un cas absent n'était qu'« un cas nouveau », compté — et la référence
+     pouvait RÉTRÉCIR (un cas, ou 79 sur 280, retirés, la constante
+     recopiée) sans un rouge. Un cas NOUVEAU de B.15 rougit donc aussi : il
+     entre dans la référence par une décision (la constante à `null`, puis
+     `--figer-reference`, qui ajoute le cas et refuse si une page déjà là a
+     changé). Une ligne en double (X9) ou un champ ajouté rougissent de même.
+
+   REFAIRE LA RÉFÉRENCE APRÈS UNE PAGE CHANGÉE (une décision du
+   propriétaire, par exemple PAGE-1, -2 ou -3 de la relecture de M1) : la
+   constante à `null` NE SUFFIT PAS — `--figer-reference` refuse d'écrire
+   par-dessus une page changée. Il faut AUSSI supprimer le fichier, dans le
+   diff, puis lancer `--figer-reference` et recopier l'empreinte. Une fois le
+   fichier supprimé, rien ne compare plus : c'est au relecteur du diff de
+   voir quelles pages ont changé (H.6 garde en plus les cinq exemples). */
 const FICHIER_REFERENCE = 'scripts/donnees/apercu-pages-sans-logo.json';
-const EN_TETE_REFERENCE = 'Les pages d’un devis sans logo sont celles de M1 (décision du 01/12/2026) ; les changer est une décision du '
+const EN_TETE_REFERENCE = 'La page « Épuré » d’un devis sans logo est celle d’avant M1 (décision du 01/12/2026) ; ses pages « Classique » et '
+  + '« Compact » sont celles de M1, figées le 02/12/2026 sans avoir été vues sur l’iPhone ce jour-là. Les changer est une décision du '
   + 'propriétaire. ENGENDRÉ par « npm run verifier-apercu -- --figer-reference », qui ne l’écrit que si EMPREINTE_DES_PAGES_SANS_LOGO '
   + 'vaut null dans scripts/verifier-apercu.mjs, où le SHA-256 de ce fichier est écrit en dur. Ni --figer ni rien d’autre ne le récrit.';
 const sansRetourChariot = (t) => t.replace(/\r\n/g, '\n');
@@ -5045,6 +5063,14 @@ await sousGarde('C.11 a', async () => {
       }
     }
     const presentations = presentationsDuGabarit();
+    /* Refuser AVANT d'écrire (relecture de la référence, S10b et S11) : un
+       gabarit qui rendrait d'autres présentations, ou dans un autre ordre,
+       écrirait un fichier que la garde refuse dans le même passage. */
+    if (!egal(presentations, [...PRESENTATIONS_DU_CONTROLE])) {
+      verifier('C.11 a --figer-reference REFUSE : le gabarit ne rend pas exactement epure, classique, compact, dans cet ordre '
+        + '(PRESENTATIONS_DU_CONTROLE) — RIEN n’est écrit', false, `PRESENTATIONS = ${presentations.join(', ')}`);
+      return;
+    }
     const nouveau = {};
     const fautes = [];
     for (const [nom, document] of documents) {
@@ -5111,7 +5137,8 @@ await sousGarde('C.11 a', async () => {
      02/12/2026), jamais une présentation de moins. Comparée à la liste
      écrite ICI, pas à celle du code jugé. */
   verifier('C.11 a les présentations de la référence = epure, classique, compact, dans cet ordre (PRESENTATIONS_DU_CONTROLE, écrite en '
-    + 'toutes lettres dans ce contrôle) : une référence ramenée à « Épuré » seule, ou qui perd une présentation, rougit',
+    + 'toutes lettres dans ce contrôle) : une référence ramenée à « Épuré » seule, qui perd ou gagne une présentation, ou qui les range '
+    + 'autrement, rougit',
   egal(presentationsDuFichier, [...PRESENTATIONS_DU_CONTROLE]) && egal(presentationsDuFichier, ['epure', 'classique', 'compact']),
   `le fichier porte : ${presentationsDuFichier.join(', ') || 'aucune'}`);
   const fautes = [];
@@ -5128,11 +5155,23 @@ await sousGarde('C.11 a', async () => {
   }
   verifier(`C.11 a les ${pages} pages du fichier = celles d’aujourd’hui, au caractère près (« Épuré » composée deux fois : sans nommer de `
     + 'présentation, et nommée)', fautes.length === 0 && pages >= noms.length && noms.length > 200,
-  `${fautes.length} écart(s) : ${fautes.slice(0, 5).join(' | ')} — les pages sans logo sont celles de M1 (décision du 01/12/2026) : les `
-    + 'changer est une décision du propriétaire, pas la réparation de ce contrôle');
-  const nouveaux = [...documents.keys()].filter((n) => !(n in cas));
-  console.log(`  … ${documents.size} cas composés par B.15 (et ${refus} refus, sans page) ; ${nouveaux.length} absent(s) de la référence`
-    + `${nouveaux.length ? ` (des cas nouveaux : ${nouveaux.slice(0, 5).join(' ; ')}${nouveaux.length > 5 ? ' ; …' : ''})` : ''}.`);
+  `${fautes.length} écart(s) : ${fautes.slice(0, 5).join(' | ')} — les pages sans logo sont celles que dit l’en-tête de la référence : `
+    + 'les changer est une décision du propriétaire, pas la réparation de ce contrôle');
+  /* La référence est COMPLÈTE et dans sa forme : exactement les cas de B.15,
+     dans leur ordre, écrits comme `ecrireReference` les écrit (voir le
+     commentaire de C.11 a). */
+  const casDeB15 = [...documents.keys()];
+  const absents = casDeB15.filter((n) => !(n in cas));
+  const enTrop = noms.filter((n) => !documents.has(n));
+  verifier(`C.11 a la référence porte EXACTEMENT les ${casDeB15.length} cas que B.15 compose, dans leur ordre : un cas retiré rougit `
+    + '(elle ne peut pas rétrécir), un cas nouveau aussi (il y entre par une décision : la constante à null, puis --figer-reference)',
+  egal(noms, casDeB15),
+  `${absents.length} absent(s)${absents.length ? ` (${absents.slice(0, 4).join(' ; ')}${absents.length > 4 ? ' ; …' : ''})` : ''}, `
+    + `${enTrop.length} en trop${enTrop.length ? ` (${enTrop.slice(0, 4).join(' ; ')})` : ''}${absents.length === 0 && enTrop.length === 0 ? ', ordre différent' : ''}`);
+  verifier('C.11 a le fichier est, au caractère près, ce que --figer-reference écrit (un cas par ligne, ni ligne en double, ni champ '
+    + 'ajouté, ni autre ordre)', sansRetourChariot(texte) === ecrireReference(cas),
+  'le fichier n’est pas sous la forme qu’écrit --figer-reference');
+  console.log(`  … ${documents.size} cas composés par B.15 (et ${refus} refus, sans page), tous dans la référence.`);
 });
 
 /* ================================================================== */
