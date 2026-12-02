@@ -15378,6 +15378,16 @@ poids (TECHNIQUE-1, à prendre avant M2) et une passe typographique
 (ECRAN-1). Elles sont expliquées dans `docs/A-FAIRE.md`,
 « Après l'étape M1 — ce qui reste ».
 
+> **Le budget de poids est décidé (02/12/2026, TECHNIQUE-1) : « Garder la
+> limite (Recommandé) ».** Plus de budget par étape, seulement une
+> indication. Le plafond absolu de `lire-exports` (8 127 733 octets pour le
+> `.hbc` iOS) reste la seule limite, et **dès qu'il reste moins de 15 000
+> octets sous lui, on prévient le propriétaire AVANT de continuer** — en
+> cherchant d'abord quoi alléger. Ce plafond n'est pas une limite d'Apple :
+> c'est une alarme qu'Opus s'est fixée (le dépasser ne casse rien), pour voir
+> arriver un ajout lourd par erreur, comme les données d'Opus Dev que M0 a
+> sorties du paquet publié.
+
 #### Ce qu'il ne faut pas redécouvrir
 
 > **Une page vue sur l'iPhone se garde par une valeur écrite EN DUR, que

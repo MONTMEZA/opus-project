@@ -4749,9 +4749,10 @@ Ce que la suite doit savoir :
   centaines d'octets, mais un seul littéral de tableau ou d'objet peut la
   déplacer jusqu'à environ ±11 Ko (mesuré : +9 883, −11 121). Le budget de
   M1 (20 000 octets) a été tenu à 245 octets près — une marge qui n'a pas
-  de sens avec de tels sauts ; **une décision sur le budget est à prendre
-  AVANT M2** (le proposer indicatif, et ne conclure « ça tient » qu'avec au
-  moins 15 Ko sous le plafond). Un levier est mesuré : sortir du paquet
+  de sens avec de tels sauts ; **décidé le 02/12 par le propriétaire
+  (« Garder la limite (Recommandé) »)** : plus de budget par étape, le
+  plafond absolu de 8 127 733 octets gardé, et il est prévenu AVANT de
+  continuer dès qu'il reste moins de 15 Ko sous le plafond. Un levier est mesuré : sortir du paquet
   publié les empreintes de contrôle d'Opus Dev (TECHNIQUE-2, environ 1,4 Ko
   de JavaScript, de −7 à −12 Ko de `.hbc` selon les conditions, empreintes
   inchangées) ;

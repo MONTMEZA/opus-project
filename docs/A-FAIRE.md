@@ -6212,7 +6212,12 @@ prend avant M2).
   couleur (jamais `.marqueur`, qui ramène le texte à 8,5 pt alors que son
   montant reste à 9 pt) ; changer le contrôle C.12.1 en le disant ; refaire
   E1, Ec et Ek, et les revoir sur l'iPhone.
-- [ ] **TECHNIQUE-1 — le budget de poids.** Le paquet de l'application ne
+- [x] **TECHNIQUE-1 — le budget de poids. DÉCIDÉ le 02/12/2026 : « Garder
+  la limite (Recommandé) ».** Plus de budget par étape, seulement une
+  indication ; le plafond absolu de `lire-exports` reste à 8 127 733 octets ;
+  et dès qu'il reste moins de 15 000 octets de marge, on prévient le
+  propriétaire AVANT de continuer (on cherche d'abord quoi alléger). Ce qui
+  suit est le constat qui a mené à la question. Le paquet de l'application ne
   grossit pas comme une addition : en général, un petit changement le fait
   bouger de quelques dizaines à quelques centaines d'octets, mais un seul
   littéral de tableau ou d'objet peut le déplacer jusqu'à environ 11 Ko, dans
@@ -6512,7 +6517,8 @@ publie », appliquée à l'envoi : l'agent écrit, l'artisan envoie).
 **(e) La suite**
 
 - [ ] **D'abord, l'essai sur votre iPhone** (les questions du (b)), puis vos
-  décisions du (a) — au moins le budget de poids (TECHNIQUE-1), avant M2.
+  décisions du (a). Le budget de poids (TECHNIQUE-1) est décidé le 02/12 :
+  M2 peut commencer.
 - [ ] **M2 : le choix enregistré et le logo.** Le choix de la présentation
   se fera une fois, dans « Mon entreprise » ; le logo s'envoie depuis la
   Photothèque ou Fichiers, en PNG ou JPEG, et se range dans un espace privé
