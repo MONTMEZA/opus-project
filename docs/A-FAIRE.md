@@ -6109,8 +6109,10 @@ les outils de `verifier-dependances` (un avis « critique » neuf sur
   `scripts/lire-exports.mjs`) se fait en changeant une ligne, comme
   `PLAFOND_LINT` : un diff qui le touche pendant M1 ou M2 est une décision à
   vous poser AVANT le commit (B4).
-- [ ] **C.10 ne lit que le premier `<style>`** (P2) : sans effet tant que
-  C.3 en refuse deux ; à revoir si M1 émet une feuille par modèle.
+- [x] **C.10 ne lit que le premier `<style>`** (P2) : sans effet tant que
+  C.3 en refuse deux ; à revoir si M1 émet une feuille par modèle. —
+  **Réglé par M1** (`7ddbc53`) : C.10 refuse une page qui porte plus d'une
+  `<style>`.
 - [ ] **La lisibilité du droit hors des « nombres »** (P3, B9) : un
   espacement de lettres négatif, un interligne écrasé, un gris trop clair,
   `white-space: nowrap`, une zone de 5 mm de large passent C.3 et C.10. À
@@ -6138,7 +6140,11 @@ les outils de `verifier-dependances` (un avis « critique » neuf sur
 - [ ] **Mesurer un paquet dans le dépôt, avec `--clear`**, après tout
   travail dans une copie : le cache de Metro, partagé, a faussé une mesure
   du paquet de développement de 94 Ko (P8) ; et un `node_modules` en lien
-  symbolique ajoute environ 400 octets au `.hbc`.
+  symbolique ajoute environ 400 octets au `.hbc`. — **Corrigé le 02/12 par la
+  relecture de M1 (TECHNIQUE-1)** : ce n'est pas une constante. Mesuré deux
+  fois, de −490 ou −491 octets (sur `1585320`) à +1 015 ou +1 017 (sur
+  `7d3ab3d`), selon l'arbre et le dossier ; une mesure faite dans une copie
+  ne se compare qu'à une mesure faite dans la même copie.
 - [ ] **B3 a une limite** (déduite) : une chaîne du droit identique à un
   texte hors du droit imprimé à 8,5 pt ou plus peut masquer une occurrence
   rétrécie.
@@ -6146,6 +6152,386 @@ les outils de `verifier-dependances` (un avis « critique » neuf sur
 **Pas vérifié** : rien sur l'iPhone (aucun changement visible attendu :
 ouvrir un exemple dans Opus Dev suffit à le constater) ; C.10 est un modèle
 de la cascade CSS, pas la page imprimée par WebKit.
+
+### Après l'étape M1 — ce qui reste (02/12/2026)
+
+> **Ce que M1 a fait** (la section « Les trois présentations du devis —
+> étape M1 » de CLAUDE.md dit tout) : l'aperçu d'un devis se montre
+> désormais en trois présentations. **« Épuré »**, la page d'aujourd'hui,
+> sans un caractère changé ; **« Classique »**, un tableau à colonnes
+> (Désignation, Quantité, Prix unitaire, TVA, Total) séparées par des
+> traits ; **« Compact »**, le détail des travaux plus serré, les textes de
+> loi entiers. Dans l'aperçu, une rangée « Présentation » les fait essayer
+> d'un appui ; **rien n'est enregistré**, et l'aperçu s'ouvre toujours en
+> « Épuré » (le choix gardé, et le logo, c'est M2). Aucune migration, aucune
+> reconstruction : `git pull`, puis `npx expo start -c`. **Rien de M1 n'a
+> encore été vu sur votre iPhone.**
+
+**Votre réponse** :
+
+- [x] Q1, les titres des colonnes de « Classique » : **la réponse (a)**, la
+  recommandée — au début du détail, puis de nouveau au début de chaque zone
+  et de chaque pièce, et avant les options. En haut de chaque page, comme
+  vos anciens devis, ce serait une étape à part, à essayer après M1.
+
+**(a) À vous : cinq décisions.** Aucune ne presse ; chacune dit ce qu'elle
+change et quand la prendre (deux attendent l'essai sur l'iPhone, une se
+prend avant M2).
+
+- [ ] **PAGE-1 — en « Compact », le dernier mot d'une longue désignation
+  descend avec le détail gris** (sous Chromium : environ une longue
+  désignation sur 13 ; aucune des 287 lignes des exemples et des devis
+  d'essai). Le corriger (une espace, et un retrait de 1,1 mm au lieu de
+  2 mm) change les pages de « Compact » et le code Ek ; il demande aussi
+  une exception au contrôle C.9 (qui veut que la page n'écrive rien que le
+  document ne porte), et décale de 4,2 px le détail quand celui-ci commence
+  une ligne. **Quand** : après la question 8 de l'iPhone, posée sur un de
+  vos brouillons à longue désignation (les exemples ne le montrent pas).
+- [ ] **PAGE-2 — en « Classique », une désignation très longue** (environ
+  1 500 à 1 680 caractères ou plus, selon le texte) ne tient plus sur une
+  page et se coupe entre deux pages, sans rien perdre sous Chromium, avec
+  une page de plus (« Exemple : 1 ligne » avec une désignation de 2 000
+  caractères : 6 pages au lieu de 5). Les titres des colonnes ne se
+  répètent pas en haut de la page suivante. Une parade (la désignation sur
+  une rangée à elle, toute la largeur) changerait les pages de
+  « Classique » ; un seuil en caractères serait fragile. **Quand** : après
+  la question 15, si vous avez de telles désignations.
+- [ ] **PAGE-3 — trois marqueurs « [à compléter : …] » restent imprimés en
+  noir, pas en orange** : celui de l'acompte dans les totaux quand vous
+  n'avez pas dit « acompte » ou « arrhes » (4 documents sur les 237 composés
+  par la relecture — exemples, cas d'essai et cas écrits pour elle —, dont
+  « Exemple : 1 ligne »), « [à compléter : la désignation] », et le nom
+  d'une zone sans nom. Ce défaut existe depuis 2c-1, il n'est pas né de M1.
+  Le corriger change aussi la page « Épuré » et les codes E1, Ec et Ek ; E1,
+  vous l'avez vu sur votre iPhone le 30/11 : il faudra les revoir.
+  **Quand** : quand vous voulez ; c'est une question de lisibilité, rien
+  n'est faux. Le jour où l'on corrige (mesuré par la relecture, la recette
+  naïve est fausse) : porter le drapeau `natureManque` jusqu'au gabarit (la
+  composition le perd dans `rangeesImprimeesTexte`) ; ne colorer QUE le
+  préfixe entre crochets, dans un `<span>` dont la classe ne porte que la
+  couleur (jamais `.marqueur`, qui ramène le texte à 8,5 pt alors que son
+  montant reste à 9 pt) ; changer le contrôle C.12.1 en le disant ; refaire
+  E1, Ec et Ek, et les revoir sur l'iPhone.
+- [ ] **TECHNIQUE-1 — le budget de poids.** Le paquet de l'application ne
+  grossit pas comme une addition : en général, un petit changement le fait
+  bouger de quelques dizaines à quelques centaines d'octets, mais un seul
+  littéral de tableau ou d'objet peut le déplacer jusqu'à environ 11 Ko, dans
+  un sens ou dans l'autre (mesuré : +9 883 et −11 121). M1 a pris 19 755
+  octets sur un budget de 20 000 : une marge de 245 octets, qui ne veut rien
+  dire avec de tels sauts. La proposition : rendre ce budget indicatif,
+  garder le plafond absolu (8 127 733 octets, il en reste environ 59 740),
+  et ne conclure « ça tient » qu'avec au moins 15 Ko de marge. **Quand** :
+  avant M2, qui ajoute le logo et le choix dans « Mon entreprise ».
+- [ ] **ECRAN-1 — une passe typographique** sur tous les textes affichés :
+  au navigateur seulement (Chromium), à certaines largeurs d'écran, un
+  guillemet ouvrant « « » peut rester seul en fin de ligne, un « ». » seul
+  sur une ligne, et une ligne peut commencer par « ; » ou « : ». Ce n'est pas
+  né de M1 : 17 textes plus anciens du même fichier ont la même forme. Une
+  bibliothèque de référence (ICU 74) ne coupe à aucun de ces endroits : ce
+  n'est peut-être pas visible sur l'iPhone, qui ne l'a jamais montré. Le vrai
+  correctif, des espaces insécables partout et un contrôle qui les tient,
+  touche tous les écrans. **Quand** : quand vous voulez, en une fois.
+
+Une précision qui vaut pour les trois premières : les pages des trois
+présentations sont FIGÉES dans une référence — celles d'« Épuré » depuis
+`226a3ab`, celles de « Classique » et de « Compact » depuis `2d1ce46` (puis
+`e282f1b`, `1f87da1`). PAGE-1 et PAGE-2 changent des pages de « Classique »
+ou de « Compact » ; PAGE-3 change aussi celles d'« Épuré », et le code E1.
+Si vous décidez de les changer, la référence se refait par une décision
+visible : le fichier de référence supprimé ET sa constante remise à vide,
+dans le même changement, puis refaite (depuis `1f87da1`, un fichier sans
+cas est refusé : supprimer le fichier est la seule façon de repartir de
+rien). Le message du commit `2d1ce46` se trompe deux fois : il dit que
+PAGE-3 ne toucherait que « Classique » ou « Compact », et que la constante
+remise à vide suffit — le fichier doit partir aussi.
+
+**(b) Les questions sur votre iPhone** — dans Opus Dev, après `git pull`
+et `npx expo start -c` :
+
+L'écran
+
+- [ ] 1. Sur un de vos brouillons, ouvrez l'aperçu. En haut, « Ce que
+  montre cet aperçu » et « Présentation » (avec « Épuré » dessous)
+  tiennent-ils sur une seule rangée, sans rien couper ? Le document a-t-il
+  gardé sa taille ?
+- [ ] 2. Touchez « Présentation » : voyez-vous les trois choix ? Touchez
+  « Classique » : que dit l'écran pendant l'attente ? Combien de temps à
+  peu près avant la page ?
+- [ ] 3. Facultatif, avec VoiceOver : après « Classique », qu'entendez-vous,
+  et sur quoi est le curseur ? Et en touchant la présentation déjà
+  choisie ?
+
+La page
+
+- [ ] 4. « Exemple : 60 lignes », en Classique : dans les colonnes « Prix
+  unitaire » et « Total », un montant est-il coupé, passe-t-il sur deux
+  lignes, ou touche-t-il le trait ?
+- [ ] 5. Même page : les titres des zones et des pièces sont centrés ; ça
+  vous convient ?
+- [ ] 6. Même page : les titres des colonnes disent « Prix unitaire » et
+  « TVA ». Préférez-vous d'autres mots (par exemple « Prix à l’unité »,
+  « Taux de TVA ») ?
+- [ ] 7. Combien de pages pour « 60 lignes » en Épuré, en Classique, en
+  Compact ? (L'ordinateur de travail en compte 7, 7 et 6.)
+- [ ] 8. En Compact : le détail gris est-il sur la même ligne que la
+  désignation quand il y a la place ? Se lit-il bien ? Sur un de vos
+  brouillons dont une désignation fait une douzaine de mots ou plus (les
+  exemples ne le montrent pas), le dernier mot descend-il avec le détail ?
+  (C'est PAGE-1.)
+- [ ] 9. Dans l'une des trois, une ligne est-elle coupée entre deux pages,
+  ou les titres des colonnes seuls en bas d'une page ?
+- [ ] 10. Revenez à « Épuré » : même nombre de pages qu'au début ?
+- [ ] 11. « Exemple : 60 lignes » → « Détails de la fabrication » : les huit
+  codes sont-ils E1 `eca09b1c`, E5 `329616fc`, E60 `3c820a3c`, Eu
+  `57b90ad1`, En `eb09f397`, **Ec `80c2204b`**, **Ek `b93f90c3`**, tampon
+  `04bea5c4` ? (Ec et Ek sont nouveaux : jamais vus sur un iPhone. Égaux,
+  ils diraient que votre téléphone compose le texte des pages « Classique »
+  et « Compact » exactement comme l'ordinateur — pas leur mise en page,
+  que seule votre réponse aux autres questions dit.)
+- [ ] 12. Sur un vrai brouillon, en Classique : ressemble-t-il à vos anciens
+  devis ? Qu'y manque-t-il ? (La réponse prépare M2 : le logo au centre.)
+
+Facultatif
+
+- [ ] 13. Si votre iPhone a le texte agrandi : la rangée du haut reste-t-elle
+  lisible ?
+- [ ] 14. Sur « Exemple : 60 lignes », choisissez Classique, fermez pendant
+  l'attente, rouvrez : un message ? Combien de temps ?
+- [ ] 15. Si un de vos brouillons a une très longue désignation : en
+  Classique, est-elle coupée entre deux pages ? (C'est PAGE-2.)
+
+À savoir avant l'essai : « Classique » en franchise (sans colonne TVA) ne se
+verra pas sur votre iPhone, puisque votre entreprise et les exemples sont au
+régime réel ; seul l'ordinateur la montre. Et les textes de l'écran (§6.2 du
+cahier archivé, `docs/CAHIER-LOT-MODELES-M1.md`) vous sont à montrer.
+
+**(c) Ce qui reste, mineur** — trouvé par la relecture, par les épreuves de
+la référence, ou noté par le cahier, chacun avec sa mesure ; rien n'est faux
+à l'écran ni sur la page. Les écarts en octets ci-dessous sont des mesures
+du paquet (le fichier `.hbc`), chacune faite dans une seule copie : ils ne
+s'additionnent pas, et un autre changement peut les déplacer de plusieurs
+kilo-octets (TECHNIQUE-1).
+
+- [ ] **ECRAN-2 — après un choix de présentation, le focus (là où se
+  trouve le curseur de VoiceOver) revient au corps de la page, au
+  navigateur** (aussi en touchant la présentation déjà choisie, et sur
+  « Réessayer », qui existait avant M1). Le poser sur la cible
+  « Présentation » a coûté +686 octets, mesuré, avec une fonction que React
+  Native 0.86 dit dépréciée (il faudrait écrire
+  `sendAccessibilityEvent(…, 'focus')`) ; cette correction ne couvrait ni
+  la présentation déjà choisie ni « Réessayer », et cassait six formes
+  figées des contrôles. Elle ne se
+  vérifie pas au navigateur : attendre la question 3, puis traiter les trois
+  cas ensemble.
+- [ ] **ECRAN-3 — un refus dans une autre présentation ne dit ni laquelle,
+  ni comment revenir** (voulu par le cahier, E11) ; fermer puis rouvrir
+  rend « Épuré », avec jusqu'à 30 s d'« Un aperçu précédent se termine
+  encore… » après un délai dépassé (mesuré : 25 s). La phrase coûterait
+  +327 octets et devra, en M2, nommer la présentation de départ, jamais
+  « Épuré » écrit en dur.
+- [ ] **ECRAN-4 — le groupe des trois choix n'a pas de nom pour un lecteur
+  d'écran, au navigateur** ; aucun effet sur l'iPhone. Un nom
+  « Présentation » coûte +18 octets, avec une garde à ajouter à G.6.
+- [ ] **E19 — fermer pendant une fabrication, puis rouvrir**, fait attendre
+  « Un aperçu précédent se termine encore… » jusqu'à 30 s, puis refuser,
+  alors que le délai doux est de 60 s (lu, pas mesuré ; un reste de 2c-1,
+  voir « 2.1 — Un rendu arrivé entre 60 et 90 s est encore effacé » plus
+  haut ; la question 14).
+- [ ] **TECHNIQUE-2 — les empreintes de contrôle d'Opus Dev
+  (`empreintesDeControle`) partent dans le paquet publié** (depuis 2c-1 ;
+  M1 les a agrandies avec Ec et Ek). Gain réel d'environ 1,4 Ko de
+  JavaScript : les déplacer dans un fichier chargé dans la branche
+  `if (__DEV__) { … }`, avec I.1 et H.4 à suivre. « Exemple : bâtiment
+  neuf », « Détails de la fabrication » et `changerPresentationExemple`
+  sont aussi encore dans le paquet publié. Avec M2 ou après.
+- [ ] **TECHNIQUE-3 — une séance née d'un choix de présentation (celle qui
+  en remplace une autre) garde, une fois arrêtée, la lecture du devis en
+  mémoire** (au pire deux lectures : la saisie la tient par sa référence et
+  par son état). Une ligne, `lecture = null;` dans `arreter()`, la libère
+  (mesuré : +18 octets, les 60 contrôles verts) ;
+  ne PAS toucher `fermerCarte` (H.3 rougirait). Le commentaire de la séance
+  et le cahier (§6.1) disent la lecture « relâchée » : c'est faux pour une
+  séance qui en remplace une autre.
+- [ ] **TECHNIQUE-4 — les trois styles d'`Option` sont écrits deux fois**
+  (`ui.js` et `FicheEmetteur.js`, gardés égaux par un contrôle) :
+  `FicheEmetteur` peut lire ceux d'`ui.js` (mesuré : −144 octets), et la
+  comparaison des copies dans `verifier-emetteur` se REMPLACE alors par
+  « `FicheEmetteur` lit les trois styles d'`ui.js` et n'en définit aucun »
+  (la retirer laisserait la règle sans garde) ; un objet étalé ferait au
+  contraire grossir le paquet (+413 à +565).
+- [ ] **CONTROLES-3 — les marqueurs d'une ligne ne sont jugés que par des
+  empreintes.** Une vérification de structure dans C.12 est mesurée verte,
+  et voit les cinq sabotages. La référence étendue ferme le passage par une
+  version montée suivie de `--figer` (mesuré sur 278 cas, avant les deux
+  cas de la relecture) ; elle ne couvre pas une page avec logo (M2), une
+  page hors des cas de B.15, ni une référence refaite par décision : c'est
+  là que la vérification de structure garde son intérêt.
+- [ ] **CONTROLES-5 — C.11 n'a pas de borne HAUTE sur les retraits, les
+  marges et les tailles** : un retrait de 300 mm sortirait les montants des
+  lignes hors de la page ; il n'est vu que par B.15 et H.6 (H.6 seul après
+  une version montée et `--figer`). Une borne (5 mm, 12 pt) est mesurée ;
+  mieux, une propriété géométrique (au moins 45 mm pour la désignation au
+  régime réel). Le §3.4 du cahier archivé écrit « ≥ 0 » sans maximum.
+- [ ] **CONTROLES-7 — l'état d'une `Option` est cherché présent, pas sur la
+  cible « radio »** (G.6 de `verifier-apercu`, ajouté par M1, et
+  `verifier-emetteur`, depuis avant M1 ; seul `mesure-apercu` le voit).
+  La forme éprouvée : un seul élément de rôle radio, le `Pressable`
+  racine, qui porte les deux attributs ; la même pour `Interrupteur`.
+- [ ] **La limite de CONTROLES-4** : un échange du montant HT et de la TVA
+  fait dans la COMPOSITION (`rangeesImprimees`) n'est vu ni par la
+  vérification nouvelle de C.9, ni par B.9 (lu, non mesuré).
+- [ ] **Une case vide de « Classique » n'est jamais composée** : `caseDe`
+  (`devis-html.js`) émet une case vide pour une valeur absente, mais aucune
+  ne lui est jamais passée (0 sur 4 351 appels, mesuré par l'épreuve des
+  pages de la référence, sabotage X2), et la base ne peut pas en produire
+  (lu). Son rendu peut donc changer, par exemple en `&#8203;`, sans
+  qu'aucun contrôle rougisse, alors que le commentaire de `caseDe` promet
+  ce cas. La tenir par un document fabriqué à la main dans une vérification
+  de C, ou retirer la branche et son commentaire.
+- [ ] **La contre-épreuve de C.11 cherche le texte exact `font-size: 9pt`**
+  du titre de zone de « Compact » (relevé par l'épreuve de la référence).
+  Si M2 change ce texte, elle rougit (« motif introuvable », ou un sabotage
+  devenu sans effet) : sans danger, mais il faudra la mettre à jour dans le
+  même changement, en le disant.
+- [ ] **A.6 écrit en dur les trois versions** (instantané 2, composition 4,
+  gabarit 3) : M2, qui les montera, doit le changer en le disant. Et la
+  phrase du dépliant dit « l’aperçu s’ouvre toujours en « Épuré » » : M2,
+  qui gardera votre choix, la changera, avec sa copie dans le contrôle H.2
+  et la règle de ce contrôle qui refuse aujourd'hui « Mon entreprise » et
+  « logo » dans ces textes.
+- [ ] **La note « +421 octets »** de `scripts/lire-exports.mjs` (vers la
+  l. 307) vient de M0 et ne vaut pas : l'effet d'une copie en lien
+  symbolique va de −490/−491 à +1 015/+1 017 octets selon l'arbre et le
+  dossier (TECHNIQUE-1).
+- [ ] **Les sabotages des vérifications ajoutées par M1 elles-mêmes** (par
+  exemple l'oracle de C.2 neutralisé en même temps que ce qu'il garde) n'ont
+  pas été joués : la même famille que C14 et C16 de 2c-2.
+- [ ] **`--figer-reference` rend le code 1 même quand il a écrit** (seule sa
+  ligne « ✎ … écrit » le dit), et le diff de la référence change chacune de
+  ses lignes quand une présentation s'ajoute ou qu'une page change sur tous
+  les cas : il ne dit pas à l'œil QUELLE présentation a changé (un script
+  le dit). Relevé par la première épreuve de la référence. La seconde
+  (sur `e282f1b`) le précise : après la suppression du fichier (le seul
+  chemin pour refaire une page changée), une décision sur « Compact » seul
+  et une décision qui toucherait AUSSI « Épuré » changent les mêmes 280
+  lignes ; seuls H.6 (les cinq exemples) et une comparaison valeur par
+  valeur les distinguent. Une piste, non essayée : que `--figer-reference`
+  relise la référence du dernier commit et compte, présentation par
+  présentation, les empreintes changées.
+- [ ] **Pour remettre une copie de travail à zéro**, `git clean -fd -e
+  node_modules` : un lien symbolique `node_modules` n'est pas ignoré par le
+  `.gitignore` (qui ignore le dossier), et `git clean -fd` tout court
+  l'efface. Une note de méthode, pour qui joue un banc (relevé par les deux
+  épreuves de la référence).
+
+Les quatre points que le cahier demandait d'écrire ici (§9, étape 4) le
+sont : le libellé de l'acompte resté noir (P5, c'est PAGE-3) ; la ligne de
+Classique trop longue (P8, c'est PAGE-2) ; les titres des colonnes répétés
+en haut de chaque page (Q1 c, une étape à part, après M1) ; fermer pendant
+une fabrication (E19, ci-dessus).
+
+Et dans la liste de M0, plus haut : C.10 ne lit plus seulement le premier
+`<style>` — il refuse une page qui en porte plus d'un (`7ddbc53`) ; et
+« la lisibilité du droit hors des nombres » reste ouverte, pour les trois
+présentations : le droit vit dans les règles communes, que C.11 ne juge pas
+par propriété. La carte de C.11 empêche seulement « Classique » et
+« Compact » de toucher les classes du droit, ou d'ajouter une couleur, un
+interligne, un espacement de lettres ou un `white-space` ; et, d'ici là, la
+référence (C.11 a) refuse toute page changée sans décision. Et, à part,
+`bfdd854` : `ws` (un avis « haute » neuf, le 01/12 au soir) rejoint les
+outils de `verifier-dependances`, mesuré absent du paquet iOS ; rien à
+faire.
+
+**(d) Une idée à vous, notée, PAS à construire maintenant : une adresse
+e-mail Opus pour chaque artisan, gérée par son agent (01/12/2026).**
+
+Vos mots, tels quels : « oui on créra une boite email ou chaque artisan aura
+sont nom suivi de opus et pourras gerer tous ces email directement de opus
+comme sa sont agent ia pourra meme gerer ces emaile et les envoyer
+directement ». Puis, le même jour : « oui comme sa si l'agent a acces a ces
+email directement il pourra avec l'accord de l'artisan lui lire ces email a
+chaque receaption les classer leur preparer des email de reponce est classer
+les pieces jointe facture etc il aura alor un rapport chaque fois qu'il le
+demande ou regle dans ces parametre qui pourras lui dire tout sa a etais recu
+voila ce qui a etais classer voila les reponce prevu est le client a juste a
+accpter ou parler avc l'artisan pour savoir quoi faire ».
+
+**Ce que ça change à une décision déjà prise** : le 25/11, « le devis part de
+l'adresse ou du numéro de l'ARTISAN, jamais d'Opus ». L'idée garde l'esprit
+(l'adresse est celle de l'artisan, à son nom), sur le domaine d'Opus. **2c-4
+se construit d'abord avec la feuille de partage** (elle marche sans aucune
+boîte) ; la boîte Opus viendra dans un lot à part, avec son cahier.
+
+**Ce que l'agent ferait, AVEC L'ACCORD de l'artisan** (un réglage qu'il
+allume) : lire chaque e-mail à son arrivée, le classer, préparer une
+réponse, ranger les pièces jointes (factures, plans, photos…) ; et un
+RAPPORT, à la demande ou à l'heure réglée : « voici ce qui est arrivé, ce
+qui est classé, les réponses prêtes ». L'artisan accepte une réponse, la
+corrige, ou en parle avec son agent. **Aucune réponse ne part sans son
+accord** (la règle du récit du chantier, « l'agent écrit, l'artisan
+publie », appliquée à l'envoi : l'agent écrit, l'artisan envoie).
+
+**Ce que le cahier de ce lot devra trancher** (rien n'est décidé) :
+
+- [ ] la forme de l'adresse : `dupont@opus-project.com`, ou sur un
+  sous-domaine (`dupont@pro.opus-project.com`). Votre domaine portait, au
+  relevé du 12/10/2026, les serveurs de courrier d'IONOS (`mx00.ionos.fr`,
+  `mx01.ionos.fr`) : recevoir le courrier de centaines d'artisans ET garder
+  vos propres boîtes chez IONOS ne se fait pas sur le même nom sans tout
+  déménager — d'où le sous-domaine, à mesurer ;
+- [ ] le service d'envoi et de réception (un prestataire de courrier, son
+  prix par mois et par message : à chiffrer, rien n'est estimé ici) ;
+- [ ] la réputation du domaine : un seul compte qui envoie du courrier
+  indésirable fait classer le courrier de TOUS les artisans en indésirable ;
+  il faut des limites, la gestion des retours en erreur, SPF, DKIM, DMARC ;
+- [ ] l'agent : un envoi sans validation serait une permission (§4 du cahier
+  des charges), réglable, née avec l'action qu'elle gouverne, avec le
+  journal d'audit (section 38) ;
+- [ ] la limite de l'agent : 60 appels par jour et par compte aujourd'hui.
+  Lire CHAQUE e-mail la dépasserait vite : le coût et la limite sont à
+  revoir, et à chiffrer ;
+- [ ] ranger, jamais effacer : un e-mail mal classé doit se retrouver ;
+  l'agent ne supprime rien, et le rapport dit ce qu'il n'a pas su classer ;
+- [ ] où vont les pièces jointes : un espace privé, et le lien avec le carnet
+  de clients (l'expéditeur reconnu par l'adresse de sa fiche) ; le futur
+  « Dossier Travaux » de l'addendum QR (pas construit) en dépend ;
+- [ ] le rapport réglé : une notification à l'heure choisie ;
+- [ ] la page « Mon agent » dira ces capacités, avec « Depuis : … » (une
+  action nouvelle a sa ligne, ou `verifier-agent` rougit) ;
+- [ ] le droit : Opus hébergerait la correspondance de l'artisan avec ses
+  clients (des données de TIERS) ; l'agent la lirait, et chaque e-mail
+  passerait chez Anthropic ; l'accord de l'artisan, l'information de ses
+  clients, le contrat de sous-traitance (déjà en attente), la politique de
+  confidentialité, la durée de conservation, le secret des correspondances
+  — au juriste ;
+- [ ] l'artisan qui a déjà son adresse (ou son propre domaine) : la garder,
+  au choix ;
+- [ ] le jour où un compte part : ses courriers, son adresse (réservée pour
+  toujours, ou rendue ?), et l'export de ses données.
+
+**(e) La suite**
+
+- [ ] **D'abord, l'essai sur votre iPhone** (les questions du (b)), puis vos
+  décisions du (a) — au moins le budget de poids (TECHNIQUE-1), avant M2.
+- [ ] **M2 : le choix enregistré et le logo.** Le choix de la présentation
+  se fera une fois, dans « Mon entreprise » ; le logo s'envoie depuis la
+  Photothèque ou Fichiers, en PNG ou JPEG, et se range dans un espace privé
+  à part, `logos`. **Il y aura une migration**, et la fonction `compte`
+  (celle qui efface les fichiers d'un compte supprimé) sera redéployée
+  **AVANT votre `git pull`** : on vous dira quand. Aucune reconstruction de
+  l'application. Le cahier de M2 dira aussi : la référence garde les trois
+  présentations, et tout cas nouveau (ceux du logo compris) y entre par une
+  décision visible ; A.6 et la contre-épreuve de C.11 se mettent à jour en
+  le disant.
+- [ ] Puis 2c-3a, 2c-3b, 2c-4, 2c-5 (le numéro, la remise, l'envoi, la
+  signature).
+
+**Pas vérifié, à savoir** : rien sur l'iPhone — ni la rangée au pouce, ni le
+dépliant, ni VoiceOver, ni une seule page de « Classique » ou de « Compact »
+imprimée par votre téléphone (les nombres de pages ci-dessus viennent de
+l'ordinateur de travail, à titre indicatif) ; Ec et Ek ne sont vus sur aucun
+iPhone ; l'état « appuyé » des rangées `Option`, après leur déménagement
+dans `ui.js`, n'a pas été comparé.
 
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 

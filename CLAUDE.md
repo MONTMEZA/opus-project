@@ -165,7 +165,9 @@ seule action possible est destructrice.
 
 > **`npm audit fix` tout court : sans danger, mais inutile aujourd'hui.**
 > Le 30/09 il corrigeait une ligne du verrou ; le 04/10 il ne corrige plus
-> rien.
+> rien. **Le 01/12/2026 (`ws`, plus bas), ce n'était plus sans danger** :
+> son `--dry-run` changeait 13 paquets et en ajoutait 35, dont `zod` en
+> version majeure. Toujours lire son `--dry-run` avant de le lancer.
 >
 > **`npm audit fix --force` : JAMAIS.** Ces alertes se corrigeront quand
 > Expo mettra ses propres outils à jour, pas avant.
@@ -198,6 +200,32 @@ aucune chaîne des trois paquets (`generateImageAsync`,
 `ERR_CHILD_PROCESS_STDIO_MAXBUFFER`, `cmd.exe`, `child_process`…), témoin à
 1. Il a rejoint les outils (`ef001a2`). **Un avis « critique » ne change
 pas la question** : est-ce que ce paquet part sur le téléphone ?
+
+**Et le même soir, par un avis « haute »** (vers 20 h 51, heure de Paris) :
+`ws` (GHSA-37g9-w4hg-h9qr, une mémoire épuisée par des réponses « pong »
+sans limite), par `react-native > ws` et par
+`react-native > react-devtools-core > ws`. `ws` est le WebSocket de Node :
+celui du serveur de développement, de Metro et des outils de débogage ; dans
+le téléphone, React Native a son propre WebSocket, en code natif. Mesuré
+sur le paquet iOS exporté (`--clear`) : six chaînes de `node_modules/ws/lib`
+(`Sec-WebSocket-Accept`, `permessage-deflate`, `WS_ERR_INVALID_CLOSE_CODE`,
+`WS_ERR_UNEXPECTED_RSV_1`, « Invalid WebSocket frame », le GUID du
+protocole), 0 occurrence chacune, témoin à 1 ; aucun fichier de `src/`, ni
+`App.js`, ni `index.js` ne l'importe. Il a rejoint les outils (`bfdd854`).
+C'est le premier paquet de la liste qui est le paquet signalé LUI-MÊME, pas
+une porte d'entrée (`@expo/cli`, `@expo/config`…) : tout avis futur sur
+`ws`, par n'importe quel chemin, `react-native > ws` compris, sera classé
+« outil » (lu dans `estUnOutil`). Que son code reste hors du paquet du
+téléphone n'a été mesuré qu'une fois, le 01/12 : à remesurer à chaque
+nouvel avis sur `ws`.
+`npm audit fix` tout court n'a PAS été appliqué : mesuré par `--dry-run`, il
+changeait 13 paquets et en ajoutait 35, dont `zod` de 3 à 4 (une version
+majeure) et le correcteur de code — une mise à jour, pas une ligne du
+verrou. **Et une garde de plus** : un paquet de la liste des outils que
+l'application IMPORTE cesse d'en être un. Éprouvé : `require('ws')` ajouté
+dans `src/lib/frappe.js` fait rougir le contrôle (code 1). Elle ne lit que
+les fichiers de `src/` (`importeParLApplication`, lu) : ni `App.js`, ni
+`index.js`, ni le code que React Native met lui-même dans le paquet.
 
 > **Et le contrôle passait au vert dans le conteneur de travail sans RIEN
 > voir.** `npm ls` y rendait un arbre vide : aucun chemin trouvé, donc
@@ -15195,6 +15223,17 @@ Deux pièges de mesure, à ne pas redécouvrir :
 - **un `node_modules` en lien symbolique ajoute environ 400 octets au
   `.hbc`** (Metro y grave `/assets/_________home/…`) : une mesure de taille
   faite dans une copie ainsi montée est fausse d'autant.
+  > **Corrigé par la relecture de M1 (TECHNIQUE-1, 02/12/2026) : cet
+  > « environ 400 » n'est pas une constante, et rien ne se corrige
+  > « d'autant ».** Mesuré deux fois : +1 015 et +1 017 octets sur
+  > `7d3ab3d` (le même `src/` qu'`edf8d51`), −490 et −491 sur `1585320`. La
+  > note « +421 octets » de `lire-exports.mjs` vient aussi de M0, et n'est
+  > pas encore corrigée (`docs/A-FAIRE.md`). La taille du `.hbc` n'est pas
+  > additive : la plupart des changements la déplacent de quelques dizaines
+  > à quelques centaines d'octets, mais un seul littéral peut la déplacer
+  > jusqu'à environ ±11 Ko (« Les trois présentations du devis — étape
+  > M1 »). Une mesure faite dans une copie ne se compare qu'à une mesure
+  > faite dans la même copie.
 
 Vérifié : `npm run verifier` (60, code 0), les quatre exports comme le job
 GitHub puis `lire-exports` (code 0) ; une relecture (deux angles), un
@@ -15202,6 +15241,404 @@ contradicteur par constat, quatre constats moyens corrigés et leurs
 sabotages refusés. Pas vérifié : rien sur l'iPhone (aucun changement visible
 attendu) ; C.10 est un modèle de la cascade, pas la page imprimée par
 WebKit. Ce qui reste : `docs/A-FAIRE.md`, « Les trois modèles et le logo ».
+
+### Les trois présentations du devis — étape M1 (01-02/12/2026)
+
+Le gabarit : `src/lib/devis-html.js` (les trois feuilles, la ligne de
+Classique, la couleur des marqueurs). Le document : `src/lib/document-devis.js`
+(les cases d'une ligne, les titres des colonnes, la liste des marqueurs de la
+page). La séance et l'écran : `src/lib/etapes-apercu.js`,
+`src/lib/composition-apercu.js`, `src/lib/instantane-devis.js`
+(`VERSIONS_DU_RENDU` seulement : l'instantané reste en version 2), les deux
+enveloppes `src/lib/devis-pdf.js` et `.web.js`,
+`src/components/ApercuDevis.js`, `CarteApercu.js`, `ui.js` (`Option` y
+déménage), `FicheEmetteur.js` et les trois autres fiches qui
+importent `Option` (`FicheAssurance.js`, `FicheLieuDepot.js`,
+`FicheSousTraitant.js`), `src/screens/SaisieDevisScreen.js`, `src/OpusApp.js`.
+Les contrôles : `verifier-apercu` surtout, `verifier-mentions`,
+`verifier-emetteur`, `verifier-devis`, et `mesure-apercu` (au navigateur, hors
+`npm run verifier`). Les données : `scripts/donnees/apercu-empreintes.json`
+(refigé) et `scripts/donnees/apercu-pages-sans-logo.json` (nouveau : la
+référence des pages). Commits `226a3ab` (étape 0), `fb7413b` (1a), `168d0ba`
+(1b), `7ddbc53` (2), `4e86dfa` (3), `1585320` (4), puis `df57d3c` (la
+relecture), `2d1ce46` (la référence étendue aux trois présentations),
+`e282f1b` et `1f87da1` (les corrections tirées de ses deux épreuves), du
+01/12 à 20 h 54 au 02/12 à
+6 h 26, heure de Paris ; à part, `bfdd854` (`ws`, dans « `npm audit fix
+--force` DÉTRUIRAIT le projet »). Le cahier, archivé tel qu'il a servi, avec
+en tête ce qui a changé depuis : `docs/CAHIER-LOT-MODELES-M1.md`. Une seule
+relecture (« Accélérer »).
+
+**Sans migration, sans module natif, sans paquet nouveau** : sur le PC,
+`git pull`, puis `npx expo start -c` ; Opus Dev n'est pas reconstruit.
+**Rien n'est enregistré** : le choix d'une présentation n'est gardé nulle part
+(M2 le gardera dans « Mon entreprise »), et il n'y a **aucun logo** (M2). Rien
+n'est numéroté, remis ni envoyé ; « Document d’essai — sans valeur » reste sur
+chaque page.
+
+#### Ce qui est construit
+
+- **Une composition, trois présentations.** `documentDuDevis` compose UN
+  document, le même quelle que soit la présentation ; c'est le GABARIT qui le
+  rend en trois pages, `devisHtml(document, polices, presentation = 'epure')`.
+  La présentation est un paramètre de la SÉANCE, jamais un fait du devis :
+  l'instantané ne change pas (version 2, 146 chemins). Une présentation
+  inconnue fait LEVER `devisHtml` ; `composerLApercu`, lui, la refuse de
+  lui-même, en tête, avant toute composition, sans appeler le gabarit :
+  `{ ok: false, raison: 'presentation_inconnue' }`.
+- **Trois feuilles, celle d'Épuré intacte.** La feuille d'avant M1 est devenue
+  `REGLES_EPURE` (une liste de règles, aucun caractère changé : 4 812
+  caractères). Une autre présentation la reprend, et ne fait que deux gestes :
+  `REMPLACEMENTS` (une règle d'Épuré remplacée ENTIÈRE, à sa place) et
+  `AJOUTS` (des règles en fin de feuille). Classique : 6 424 caractères, trois
+  règles remplacées ; Compact : 4 867, huit. Les trois feuilles sont calculées
+  une fois (`FEUILLES`).
+- **« Épuré »** : la page d'avant M1, au caractère près ; la page par défaut,
+  et celle que montre tout aperçu qu'on ouvre.
+- **« Classique »** : un tableau à colonnes — Désignation · Quantité (26 mm) ·
+  Prix unitaire (33 mm) · TVA (14 mm, au régime réel seulement) · Total
+  (33 mm, au lieu des 40 mm d'Épuré) —, un trait de 0,5 pt à gauche de chaque
+  colonne et un trait de 0,75 pt sous la rangée des titres des colonnes,
+  aucun fond, aucune couleur nouvelle ; les titres des zones et des pièces
+  centrés. Les titres des colonnes (`colonnes-entete`) se posent au début
+  du détail, de nouveau après chaque zone et chaque pièce (une réserve entre les deux ne
+  compte pas), et avant les options (la réponse Q1, plus bas). La rangée des
+  titres et la ligne qui la suit forment UN morceau pour la coupure de page.
+  Une case vide est émise quand même : une ligne incomplète garde ses
+  colonnes. En franchise, quatre colonnes, sans TVA.
+- **« Compact »** : le détail des travaux plus serré — la marge au-dessus
+  d'une zone passe de 3 à 2 mm, d'une pièce de 2 à 1 mm, leurs titres de 10 à
+  9 pt, les retraits des lignes, des titres et des réserves à 1 pt —, et le
+  détail d'une ligne posé à la suite de sa désignation quand la place le
+  permet (les deux en `display: inline`). Aucune largeur ne change, et **le
+  droit reste au point près** : seul le détail des travaux se resserre.
+- **Le document expose ce que le gabarit range**, sans aucun nombre ni
+  booléen : sur chaque ligne, `cases` (`quantite`, `prixUnitaire`, `tva`,
+  `precisions`), et le détail d'Épuré est fait de ces MÊMES cases
+  (`casesDeLaLigne`, puis `assemblerLeDetail` ; `detailDeLaLigne` est partie) ;
+  `intitules` sur la première ligne du détail, sur la première après chaque
+  zone ou pièce, et sur la première option (`tva` seulement au réel) ; et, à
+  la racine, `marqueursDeLaPage`, la liste triée, sans doublon, des textes
+  que la composition a posés comme marqueurs.
+- **La couleur d'un marqueur vient de son GENRE, plus de son premier
+  caractère (TECH-4).** `p(classe, texte, marqueurs)` colore en orange un
+  texte qui est dans l'ensemble `marqueursDeLaPage`, construit une fois par
+  page ; le test « commence par « [ » » est parti. Un texte TAPÉ qui commence
+  par un crochet ne se colore donc plus (seul un texte tapé IDENTIQUE à un
+  marqueur le serait : absurde, sans danger). Aucune page d'Épuré n'a changé
+  pour autant : les quarante textes que `p()` colorait étaient tous des
+  marqueurs d'Opus. `ligne()`, `titre()` et `rangees()` ne lisent pas
+  l'ensemble : trois marqueurs restent noirs, comme avant M1 (PAGE-3, dans
+  `docs/A-FAIRE.md`).
+- **L'écran.** Dans l'aperçu d'un devis (la carte de la saisie, et les
+  exemples de « Mes devis » dans Opus Dev), une rangée DOUBLE, 45 points :
+  à gauche « Ce que montre cet aperçu », à droite « Présentation » sur le nom
+  de la présentation (VoiceOver : « Présentation : Épuré ») — deux cibles
+  SŒURS, jamais l'une dans l'autre. La seconde déplie, À LA PLACE du
+  document, « Choisissez une présentation pour voir ce devis autrement.
+  Votre devis ne change pas, et ce choix n’est pas gardé : l’aperçu s’ouvre
+  toujours en « Épuré ». », puis trois `Option` (un groupe de boutons radio),
+  chacune avec sa phrase ; toucher celle qui est déjà choisie rend le
+  document sans rien refaire. `Option` a déménagé de `FicheEmetteur.js` dans
+  `ui.js`, au pixel près, avec le rôle « radio » et l'`aria-checked` qu'elle
+  portait déjà (posé le 18/10) ; ses quatre fiches l'importent de là.
+- **Un choix ne relit rien et n'écrit rien.** `creerSeance({ presentation,
+  lecture })` ; `dansLaPresentation(p)` rend une séance NEUVE qui reprend la
+  MÊME lecture au MÊME instant, arrête l'ancienne (son fichier est effacé), et
+  rend `null` partout ailleurs (au repos, pendant une fabrication, après un
+  refus, sur sa propre présentation, sur une clé inconnue, au second appel).
+  L'étape annoncée est « Présentation « Classique »… » ; « Ce que montre cet
+  aperçu » dit « Cet aperçu est en présentation « Classique » ; le contenu du
+  devis est le même dans les trois présentations. », et « Détails de la
+  fabrication » dit la présentation. Le parent remonte la carte avec la séance
+  neuve (`changerPresentationApercu` dans la saisie,
+  `changerPresentationExemple` dans `OpusApp`, Opus Dev seulement), et la
+  PREMIÈRE instruction de `fermerCarte` arrête la séance en cours.
+- **Les versions** : `VERSION_COMPOSITION` 4, `VERSION_GABARIT` 3,
+  `VERSIONS_DU_RENDU` `{ composition: 4, gabarit: 3 }` ; l'instantané reste en
+  version 2. Deux empreintes de plus dans « Détails de la fabrication » (Opus
+  Dev) : **Ec `80c2204b`** et **Ek `b93f90c3`**, les cinq exemples en
+  Classique et en Compact, calculées le 01/12 et **jamais vues sur
+  l'iPhone**. Les six du 30/11 n'ont pas bougé.
+
+#### Les décisions du propriétaire
+
+Les six du 01/12, dans la section précédente (trois présentations, Épuré par
+défaut, le choix dans « Mon entreprise », le logo privé, PNG ou JPEG depuis
+la Photothèque ou Fichiers, la bande de chantier sur les trois). Et une
+septième, posée par le cahier de M1 :
+
+| question | sa réponse | ce qu'elle a construit |
+|---|---|---|
+| Q1 (01/12) — dans « Classique », où se répètent les titres des colonnes ? | **la réponse (a), la recommandation** : « Au début du détail, puis de nouveau au début de chaque zone et de chaque pièce, et avant les options » | au début du détail, après chaque zone et chaque pièce, avant les options ; PAS en haut de chaque page, comme ses anciens devis (la réponse c) : l'iPhone ne sait probablement pas répéter un en-tête de lui-même (pas vérifié), et une page construite autrement ne se vérifie pas sans lui ; c'est à essayer dans une étape à part, après M1 |
+
+Cinq décisions sont posées par la relecture : PAGE-1 (après la question 8
+de l'iPhone), PAGE-2 (après la question 15, WebKit), PAGE-3, le budget de
+poids (TECHNIQUE-1, à prendre avant M2) et une passe typographique
+(ECRAN-1). Elles sont expliquées dans `docs/A-FAIRE.md`,
+« Après l'étape M1 — ce qui reste ».
+
+#### Ce qu'il ne faut pas redécouvrir
+
+> **Une page vue sur l'iPhone se garde par une valeur écrite EN DUR, que
+> rien ne régénère.** Avant M1, la page d'Épuré n'était tenue que par les
+> empreintes de B.15 ; or M1 montait `VERSION_GABARIT`, et un `--figer` sous
+> une version montée les réécrit toutes. L'étape 0 (`226a3ab`) a donc posé,
+> AVANT toute ligne de M1 : `EMPREINTES_VUES_SUR_L_IPHONE` en toutes lettres
+> dans `verifier-apercu` (les six codes vus le 30/11 : E1 `eca09b1c`, E5
+> `329616fc`, E60 `3c820a3c`, Eu `57b90ad1`, En `eb09f397`, tampon
+> `04bea5c4` ; Ec et Ek y sont entrés à l'étape 2 sans avoir été vus, et une
+> seconde liste, `EMPREINTES_VUES_LE_30_11`, nomme les six qui l'ont été),
+> et une RÉFÉRENCE des pages sans logo
+> (`scripts/donnees/apercu-pages-sans-logo.json`) dont le SHA-256 est écrit
+> en dur (`EMPREINTE_DES_PAGES_SANS_LOGO`). `--figer-reference` refuse en CI,
+> ne marche que constante à `null`, et refuse d'écrire si une page déjà dans
+> le fichier a changé. La référence : 278 cas en Épuré seule à l'étape 0
+> (`d29f5540…`), 280 cas × 3 présentations depuis `2d1ce46` (`12ee1ff8…`),
+> puis son en-tête seul corrigé par `e282f1b` (`8da5c537…`, les 840
+> empreintes identiques).
+
+> **Changer une page de la référence, c'est TROIS gestes dans le diff :
+> supprimer le fichier, mettre la constante à `null`, puis
+> `--figer-reference` et recopier l'empreinte qu'il imprime.** Le message de
+> `2d1ce46` dit que « la constante remise à null » suffit : c'est FAUX (mesuré
+> par l'épreuve, S9) — tant que le fichier contient une page changée,
+> `--figer-reference` refuse et n'écrit rien. Et ce même message dit que
+> PAGE-1, PAGE-2 et PAGE-3 ne changeraient que Classique ou Compact : FAUX
+> pour PAGE-3, qui touche les totaux, communs aux trois — elle changerait
+> aussi Épuré et E1, vue sur l'iPhone. Et « sans que rien ne la garde » y
+> était trop fort : H.6 (Ec, Ek) gardait déjà les cinq exemples. Un message
+> de commit ne se récrit pas : `e282f1b` le dit, et c'est ici qu'on le
+> retient. Deux remarques de la première épreuve, pour qui fera ces gestes :
+> `--figer-reference` rend le code 1 dans tous les cas, quand il refuse
+> comme quand il écrit (la constante reste à `null`) — seule sa ligne
+> « ✎ … écrit » dit qu'il a écrit ; et quand une présentation s'ajoute, ou
+> qu'une page change sur tous les cas, le diff du fichier change chacune de
+> ses lignes : qu'aucune page d'Épuré n'ait bougé se vérifie par un script
+> qui compare l'ancien et le nouveau fichier, jamais à l'œil.
+
+> **Une référence qui se recalcule avec sa constante peut RÉTRÉCIR sans
+> rougir.** La première épreuve de `2d1ce46` (des sabotages joués dans des
+> `git clone`) : un cas, ou 79 sur 280, retirés du fichier, la constante
+> recalculée — C.11 a restait verte, un cas absent n'étant qu'« un cas
+> nouveau » (R6 b, X1 b). Depuis `e282f1b`, la référence doit porter
+> EXACTEMENT les cas que compose B.15, dans leur ordre, et être au caractère
+> près ce qu'écrit `--figer-reference` (une ligne en double, un champ ajouté
+> rougissent). Revers voulu : un cas NOUVEAU de B.15 fait rougir C.11 a, et
+> n'entre dans la référence que par une décision visible — la constante à
+> `null` dans le diff, puis `--figer-reference`, qui l'ajoute sans qu'on
+> supprime le fichier, et refuse si une page déjà là a changé. Et
+> `--figer-reference` refuse AVANT d'écrire si le gabarit ne rend pas
+> exactement `epure`, `classique`, `compact`.
+
+> **Un corpus qui ne contient pas un cas ne juge pas ce cas.** La relecture
+> a trouvé trois trous de contrôle (CONTROLES-1, -2, -4), en partie présents
+> depuis 2c-1, fermés par `df57d3c` : aucune page jugée n'avait une OPTION
+> avec des précisions (une colonne de Classique qui perdait « fourniture non
+> comprise » passait) ; la plus longue désignation que jugeaient C.5 et C.9
+> faisait 27 caractères (la relecture disait 319 : c'est la plus longue
+> RENDUE, celle des exemples d'Opus Dev, que seule l'empreinte H.6 lit) —
+> une troncature à 400 caractères ne faisait rien rougir ; et deux
+> montants des totaux échangés (le « Total » et le « si toutes les
+> options », deux cases du tableau de TVA) n'étaient vus que par des
+> empreintes, qu'un `--figer` efface. Deux cas A de plus (deux options
+> « fourniture non comprise » ; des textes de 2 000 caractères, le plafond de
+> la base, sur une zone, une pièce, un poste, une option, une réserve), et
+> C.9 relit dans l'ordre les rangées des totaux et du tableau de TVA, sur
+> les trois présentations. **Sa limite**, lue et non mesurée : un échange HT
+> ↔ TVA fait dans la COMPOSITION (`rangeesImprimees`) n'est vu ni par elle
+> ni par B.9.
+
+> **La taille du `.hbc` n'est pas additive (TECHNIQUE-1).** Le phénomène
+> existait avant M1, c'est une propriété de `hermesc -O` : la plupart des
+> changements la déplacent de quelques dizaines à quelques centaines
+> d'octets, mais UN seul littéral de tableau ou d'objet peut la déplacer
+> jusqu'à environ ±11 Ko (mesuré : un tableau de quatre chaînes ajouté donne
+> +35 sur `7d3ab3d`, −61 sur `1585320`, et +9 883 sur une variante de
+> `1585320` sans la boucle Ec/Ek ; un objet de 31 octets, −11 121 sur
+> `7d3ab3d` ; et la boucle Ec/Ek retirée, −271 octets de JavaScript, −11 195
+> de `.hbc`). Hermes range les littéraux de tout le programme dans
+> des tampons partagés (DÉDUIT, pas établi). Les mesures des étapes sont
+> justes, mais elles ne se lisent pas comme le coût d'une étape, ne
+> s'additionnent pas, et ne prédisent pas la suivante : le budget de M1
+> (20 000 octets, cahier §7.12) a été tenu à 245 octets près (message de
+> `4e86dfa` ; celui de `7ddbc53` prédisait, d'après la critique, « environ
+> 7 000 octets » pour l'écran) — une marge qui n'a pas de sens avec de tels
+> sauts. Le plafond absolu de `lire-exports`, lui, tient. Le
+> paquet JavaScript sans bytecode est linéaire (M1 : +10 497), mais il est
+> minifié et ce n'est pas ce que compile `hermesc` : un indicateur, pas un
+> budget. **On ne conclut « ça tient » qu'avec au moins 15 Ko sous le
+> plafond**, et on ne compare qu'à conditions égales (le même dossier, le
+> même `TMPDIR`, le même `node_modules`).
+
+> **Le cahier nomme parfois le mauvais contrôle, et c'est le banc qui le
+> dit.** La même leçon qu'en 2b-4, refaite : six attributions du cahier ne
+> tenaient pas. Trois sont expliquées sans être des trous. S23 (la
+> présentation ajoutée à l'instantané) n'est PAS vu par A.6 — une clé
+> constante ne change ni le déterminisme ni une version —, mais par A.1 et
+> B.15, et sa seconde passe n'a pas été jouée. La moitié `composerLApercu`
+> de S48 n'est PAS vue par H.2 (ce n'est pas une enveloppe), mais par H.6 ;
+> l'autre moitié, l'enveloppe web (S48b), l'est par H.2. Par le chemin de
+> M2, S41 n'est PAS vu par B.15 (ce chemin monte la version et refige :
+> exactement ce que S41 omet), mais par H.6 (Ek). Les trois autres (S30,
+> S51, S29) étaient de vrais trous, fermés dans `1585320` (plus bas). Et S26
+> visait `api.majDevis`, qui n'existe pas (il a été rejoué en S26a et S26b).
+> **Un sabotage qui vise une fonction absente n'éprouve rien.**
+
+> **Une étape qui change ce que lit une garde change la garde.** La
+> première instruction de `fermerCarte` est devenue « arrêter la séance de
+> l'aperçu » : `verifier-devis` exigeait qu'elle COMMENCE par
+> `enregistrerCarte()` et a rougi. Il exige désormais exactement cette
+> instruction, puis `enregistrerCarte(); poserCarte(null);`.
+
+Et, plus brièvement :
+
+- **C.10 exige une seule `<style>`** (`7ddbc53`) : une seconde feuille
+  échapperait à la cascade qu'il calcule. C'était le point P2 de M0.
+- **La carte de ce qu'une présentation peut écrire vit dans
+  `verifier-apercu` SEULEMENT** (C.11 : sélecteurs, propriétés, valeurs ; 40
+  classes interdites ; chaque classe d'Épuré est soit dans la carte, soit
+  interdite) : elle n'a rien à faire dans le paquet. Sa contre-épreuve
+  dépend du texte exact `font-size: 9pt` du titre de zone de Compact (relevé
+  par la première épreuve de la référence, P2a) : si ce texte change, elle
+  ROUGIT, sans danger. M2, s'il change pour de bon une taille de Compact,
+  devra la mettre à jour, en le disant.
+- **A.6 écrit en dur les trois versions** (`VERSION_INSTANTANE === 2`,
+  `VERSION_COMPOSITION === 4`, `VERSION_GABARIT === 3`) : M2, qui les
+  montera (l'instantané y gagnera la présentation : DÉDUIT du cahier, S23, et
+  du chemin de M2 du banc), doit le toucher, en le disant.
+- **La phrase du dépliant dit « l’aperçu s’ouvre toujours en « Épuré » »**,
+  H.2 la recopie en toutes lettres, et refuse « Mon entreprise » et « logo »
+  dans les textes du choix : M2, qui gardera le choix, doit changer la
+  phrase, sa copie et cette règle d'H.2, en le disant ; et un refus dans une
+  autre présentation y nommera la présentation de départ, jamais « Épuré »
+  en dur (ECRAN-3).
+- **Le chemin de M2 se rejoue dans le banc** : `VERSION_INSTANTANE` 2→3,
+  `VERSIONS_DU_RENDU` {5, 4}, `VERSION_COMPOSITION` 4→5, `VERSION_GABARIT`
+  3→4, A.6 mis à jour, puis `--figer`. Un sabotage n'est refusé que s'il
+  l'est AUSSI par ce chemin.
+- **Une branche morte** : `caseDe` émet une case VIDE (rien dedans) pour une
+  valeur absente ; sur 4 351 appels, aucune valeur absente ne lui est
+  passée, et la base ne peut pas en produire (LU). X2, un sabotage de la
+  première épreuve de la référence (ce vide rendu `&#8203;`), est donc resté
+  vert. Le commentaire de `caseDe` promet pourtant ce cas : s'il devenait
+  possible, aucun contrôle ne verrait son rendu changer (le couvrir demande
+  un document fabriqué à la main dans une vérification de C).
+- **`texteDeLaPage` garde le numéro** : il n'applique `cheminsImprimes` qu'à
+  la famille des cases, pour ne rien retirer aux vérifications B.
+- **G.5 avait un trou** à l'étape 3 : sa vérification au navigateur cherchait
+  `display: inline`, que la feuille d'Épuré contient aussi (dans
+  `display: inline-block`) ; une page qui portait la feuille d'Épuré au
+  lieu de celle de Compact passait donc. Elle cherche maintenant
+  `.designation { display: inline; }`, que seul Compact ajoute, et vérifie
+  qu'Épuré ne l'a pas. Fermé avant le commit ; **S30, S51, S29** sont trois
+  trous du banc de l'étape 4, fermés dans `1585320` (G.6 lit `Option` dans
+  `ui.js` ;
+  C.2 juge `cheminsImprimes` sur 14 chemins écrits ; `mesure-apercu` lit le
+  `min-height` calculé des deux cibles).
+- **La relecture de PAGE-2 disait faux deux fois**, corrigée par son
+  contradicteur : la page 1 n'est pas « aux trois quarts vide » mais à
+  environ 60 %, et ce vide vient de la garde des blocs, qui existait en Épuré
+  avant M1 dès 1 400 caractères ; « yMax 162 pt » était faux.
+- **Une section de `mesure-devis` jouée seule (`SEULEMENT=`) peut rougir à
+  tort** : elle perd les préconditions posées par les sections d'avant (4 ✘
+  à l'étape 4, vertes au passage complet). Un ✘ sous `SEULEMENT=` se rejoue
+  en passage complet avant de conclure.
+- **Un successeur arrêté garde sa lecture** (TECHNIQUE-3) : le commentaire
+  de la séance et le cahier (§6.1) disent la lecture « relâchée » à l'arrêt ;
+  c'est vrai d'une première séance, pas d'un successeur (au pire deux
+  lectures en mémoire).
+
+#### Vérifié, et comment
+
+| | relevé |
+|---|---|
+| `npm run verifier` | 60 sur 60 à chaque étape, sauf l'étape 0 : 59, `verifier-dependances` rougissait sur un avis neuf de `ws` publié vers 20 h 51 (heure de Paris), reproduit sans les fichiers de l'étape, réglé par `bfdd854` cinq minutes après le commit ; à l'étape 1b, un premier passage a rougi sur `verifier-adresse` (le réseau) et `verifier-devis` (un délai mesuré), puis passé ; 103,9 s sur `1585320`, 88,7 s sur `df57d3c`, 90,2 s sur `2d1ce46` (dans une copie de l'épreuve) ; sur `e282f1b`, par le job `verifier` de GitHub |
+| le linter | 32, le cliquet |
+| `verifier-apercu` | code 0 à chaque commit ; 377 vérifications vertes sur `df57d3c` ; C.3 à C.10 sur 834 pages (278 documents × 3), puis 840 ; C.11 a : 280 cas × 3 présentations, 840 pages au caractère près |
+| `verifier-mentions` | §7 sur les trois présentations, 2 841 pages en 1,4 s (étape 2) |
+| la page d'Épuré | les 278 pages d'avant M1 identiques au caractère près, à chaque étape (C.11 a) ; E1, E5, E60, Eu, En et le tampon inchangés (H.6) |
+| `mesure-apercu`, au navigateur | 465 justes, 0 en échec (sur le dépôt et sur un clone, `1585320`) : les cinq exemples et quatre cas durs composés dans les trois présentations à la largeur d'iOS, et le choix en vrais événements tactiles — la rangée à 45 points (393 × 852 et 320 × 568), aucune écriture pendant trois changements (un compteur, prouvé par une ligne changée à la main qui le fait monter), et ni « Enregistrement… » ni « Lecture du devis… » à l'écran aux trois instants relevés (qu'aucune relecture ne parte est tenu par G.5, sous `node`) ; pas rejoué après `df57d3c` (ni l'écran ni la page ne changent) |
+| `mesure-devis`, passage COMPLET | 1 248 justes, 0 en échec (01/12, de 23 h 01 à 23 h 46, heure de Paris) |
+| `Option` déménagée | les 22 `Option` de « Mon entreprise » identiques au pixel près au repos, avant (`7ddbc53`) et après (`4e86dfa`) ; l'état pressé n'a pas été comparé |
+| les pages (Chromium, à l'échelle d'iOS : indicatif) | Épuré / Classique / Compact : « 1 ligne » 4/4/4, « 5 postes » 5/5/4, « 60 lignes » 7/7/6, « tout urgent » 3/3/3, « bâtiment neuf » 2/2/2 ; « 60 lignes » à désignations de 116 caractères 8/9/7 ; « 1 ligne » avec une désignation de 2 000 caractères 5/6/5 |
+| le paquet iOS (`.hbc`) | 8 048 237 avant M1, 8 067 992 après l'étape 3 (+19 755, sous le budget de 20 000 de 245 octets : voir TECHNIQUE-1), 8 067 993 après `df57d3c` (un octet de bruit, `src/` inchangé) ; plafond 8 127 733, marge d'environ 59 740 ; les quatre exports relus par `lire-exports`, code 0 |
+| le banc du §8 | 66 sabotages, joués tels quels puis par le chemin de M2 dans un `git clone` (la seconde passe de S23 n'a pas été jouée ; ceux de l'écran n'ont été joués au navigateur que tels quels) : chacun fait rougir au moins un contrôle de `npm run verifier`, donc lui fait rendre 1 par construction (lancé entier sur cinq d'entre eux : 1) ; S37, joué à part (le plafond relevé), le laisse à 0 : voulu, aucun script ne le refuse ; trois trous fermés (S30, S51, S29) |
+| la relecture unique | quatre angles (page, écran, technique, contrôles), un contradicteur par constat : 18 constats, aucun grave, 3 moyens fermés par `df57d3c` (leur banc : 8 sabotages, 8 refusés, tel quel et par le chemin de M2), 15 mineurs : CONTROLES-6 fait par `2d1ce46` (la référence étendue), les quatorze autres reportés dans `docs/A-FAIRE.md` |
+| la référence étendue | 840 empreintes ; la première épreuve de `2d1ce46`, dans des `git clone` (le fichier : 46 passages ; les pages : 20 sabotages, les 19 qui changent une page refusés par les trois chemins, X2 vert — la branche morte, plus haut ; `npm run verifier`) : un trou (R6 b, X1 b) fermé par `e282f1b`, deux textes faux corrigés (l'en-tête de la référence, et le message de `2d1ce46`, ci-dessus) ; l'en-tête dit désormais que les pages Classique et Compact sont celles de M1, figées le 02/12 sans avoir été vues sur l'iPhone |
+| GitHub | « Vérifier » vert, les deux jobs (`verifier`, `essais-sql`), sur `bfdd854` (qui emporte l'étape 0, `226a3ab`), `1585320` (l'étape 4, qui emporte les étapes 1a à 3), `df57d3c`, `2d1ce46`, `e282f1b` et `1f87da1` (le 02/12, run terminé à 6 h 33, heure de Paris) ; relevé par `gh api` |
+
+**La seconde épreuve de la référence** (sur `e282f1b`, deux bancs dans des
+`git clone`) n'a trouvé aucun trou. Le banc du fichier a rejoué chaque
+sabotage avec la constante recalculée — le « maquillage » le plus soigné,
+le fichier réécrit par une copie d'`ecrireReference` : un cas retiré (R6),
+79 sur 280 retirés (X1), une ligne en double (X9), deux cas échangés (X10),
+un champ ajouté (X14), « compact » retiré (R1), un autre ordre (R3), une
+empreinte changée (R4), un cas inventé (X2) rougissent tous ; des fins de
+ligne CRLF restent vertes (voulu). Avec le gabarit réordonné, le refus de
+`--figer-reference` arrive AVANT l'écriture (le fichier, relu par son
+SHA-256, n'a pas bougé). Le banc des décisions a joué les chemins voulus,
+qui marchent : un cas nouveau (D1) rougit, puis entre par la constante à
+`null` et `--figer-reference` — une ligne ajoutée, aucune autre ; une page
+de Compact changée (D2) fait refuser `--figer-reference` tant que le
+fichier existe, et après sa suppression seules les 280 empreintes
+« compact » changent (A.6 et H.6 restent rouges, comme il se doit) ; la
+constante à `null` sans rien changer réécrit le fichier à l'identique
+(D3) ; en CI, `--figer-reference` refuse, et `--figer` ne touche jamais la
+référence (D4). Deux remarques, corrigées par `1f87da1` (éprouvées en y
+remettant chaque défaut) : la ligne « … tous dans la référence »
+s'imprimait même sous un ✘, et `--figer-reference` lisait un fichier sans
+objet « cas » comme une référence vide, au lieu de refuser (D2-v5). Restent,
+dans `docs/A-FAIRE.md` : une ligne porte les trois empreintes d'un cas, donc
+une décision sur Compact seul change 280 lignes comme une décision qui
+toucherait aussi Épuré, et après la suppression du fichier seuls H.6 (les
+cinq exemples) et une comparaison valeur par valeur les distinguent ;
+`--figer-reference` rend toujours le code 1, même quand il a écrit (la
+preuve est la ligne « ✎ … écrit »).
+
+> **Remettre une copie à zéro sans perdre son lien `node_modules`** :
+> `git clean -fd -e node_modules`. Le `.gitignore` ignore le DOSSIER
+> `node_modules/`, pas un lien symbolique du même nom : `git clean -fd` tout
+> court l'efface (relevé par les deux bancs).
+
+#### Ce qui n'a PAS été vérifié
+
+- **Rien de M1 n'a été vu sur l'iPhone** : ni la rangée double au pouce, ni
+  le dépliant, ni VoiceOver (« bouton radio, coché » ou « checked » ; et
+  sur quoi est le curseur après un choix), ni le temps d'un changement, ni
+  le texte agrandi ; ni une seule page de Classique ou de Compact imprimée
+  par WebKit (les largeurs réelles des cases, les retours à la ligne, les
+  coupures) ; **Ec et Ek ne sont vues sur aucun iPhone**. Les pages et les
+  hauteurs ci-dessus sont celles de Chromium.
+- **Classique en franchise ne se verra pas sur son iPhone** : les cinq
+  exemples et son entreprise sont au régime réel ; seul le navigateur la
+  montre.
+- **Une très longue désignation en Classique** (environ 1 500 à 1 680
+  caractères ou plus, selon le texte) se coupe entre deux pages sous Chromium,
+  sans perte (PAGE-2) ; sous WebKit, pas mesuré.
+- **Le focus après un choix** (ECRAN-2) : au navigateur, il revient au corps
+  de la page ; sur l'iPhone, inconnu.
+- **L'état pressé d'`Option`**, après son déménagement : pas comparé.
+- **Le banc complet du §8 n'a pas été rejoué** après `df57d3c`, `2d1ce46` et
+  `e282f1b` (seulement leurs propres sabotages).
+- **Fermer la carte pendant qu'une séance remplaçante fabrique** (E19) :
+  tenu par H.3 et G.5, jamais vu à l'écran.
+- **Les sabotages des vérifications ajoutées par M1 elles-mêmes** (un oracle
+  neutralisé en même temps que le défaut qu'il garde) : non joués, comme C14
+  et C16 de 2c-2.
+- **`mesure-apercu` par le chemin de M2** : non rejoué (il ne lit ni les
+  versions ni les empreintes, vérifié par lecture).
+- Android : exporté seulement (l'aperçu y dit « L’aperçu en pages A4 se fait
+  sur iPhone. »).
+
+La suite : `docs/A-FAIRE.md`, « Après l'étape M1 — ce qui reste » ;
+`docs/PLAN-DEVIS.md` 10.30. L'étape suivante est **M2** — le choix enregistré
+dans « Mon entreprise » et le logo, dans l'espace privé `logos`, avec la
+migration et la fonction `compte` redéployée AVANT le `git pull` —, après la
+décision sur le poids. Une idée du propriétaire, notée et PAS construite :
+une adresse e-mail Opus pour chaque artisan, gérée par son agent
+(`docs/A-FAIRE.md`, « Après l'étape M1 », (d)) ; 2c-4 se construit d'abord
+avec la feuille de partage.
 
 ## L'icône d'Opus — le logo du propriétaire (02/11/2026)
 

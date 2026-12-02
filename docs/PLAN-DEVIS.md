@@ -4684,3 +4684,106 @@ Ce que la suite doit savoir :
 
 **La suite** : les trois modèles (Classique, Épuré, Compact) et le logo,
 après cette décision ; puis 2c-3a, 2c-3b, 2c-4, 2c-5 (10.28).
+
+### 10.30 Les trois modèles et le logo — M0 et M1 faits, M2 à venir (01-02/12/2026)
+
+**L'étape entre 2c-2 et 2c-3a (10.28) est coupée en trois, sans aucune
+reconstruction** : M0 le poids et les gardes, M1 les trois présentations
+sans migration, M2 le choix enregistré et le logo, avec une migration.
+
+Les six décisions du propriétaire du 01/12, toutes « Recommandé » : trois
+présentations, « Classique » (logo au centre, tableau à colonnes séparées
+par des traits, jamais de fond gris), « Épuré » (la page d'aujourd'hui) et
+« Compact » (le détail des travaux plus serré, le droit entier) ; sans choix,
+« Épuré », identique au caractère près ; le choix une fois, dans « Mon
+entreprise », l'aperçu laissant essayer les autres sans rien écrire ; le
+fichier du logo PRIVÉ, dans un espace `logos` à part (le plan disait
+public) ; envoyé depuis la Photothèque ou Fichiers, PNG ou JPEG seulement ;
+la bande de chantier d'Opus sur les trois. Et une septième, posée par le
+cahier de M1 : Q1, les titres des colonnes de « Classique » : **(a), la
+recommandation** — au début du détail, puis au début de chaque zone et de
+chaque pièce, et avant les options ; pas en haut de chaque page.
+
+**M0 (`edf8d51`, le 01/12)** : le témoin PDF et les exemples d'Opus Dev
+quittent le paquet publié (−67 789 octets, 8 048 237) ; `lire-exports` tient
+leur absence et un plafond du `.hbc` iOS, 8 127 733 octets ; `verifier-apercu`
+tient enfin les nombres du droit (C.10). Le détail : CLAUDE.md, « Les trois
+modèles et le logo — décisions du 01/12, et M0 ».
+
+**M1 (du 01/12 au soir au 02/12 au matin)** : une composition, trois
+présentations rendues par le gabarit (`VERSION_COMPOSITION` 4,
+`VERSION_GABARIT` 3, l'instantané inchangé en version 2) ; la page
+« Épuré » d'avant M1 gardée au caractère près par une référence dont
+l'empreinte est écrite en dur, étendue à « Classique » et « Compact » ; dans
+l'aperçu, une rangée « Présentation » qui fait essayer les trois sans relire
+ni écrire. Commits `226a3ab`, `fb7413b`, `168d0ba`, `7ddbc53`, `4e86dfa`,
+`1585320`, puis `df57d3c` (la relecture : trois trous de contrôle fermés),
+`2d1ce46` (la référence étendue aux trois présentations), `e282f1b` et
+`1f87da1` (les corrections tirées de ses deux épreuves). Le détail :
+CLAUDE.md, « Les trois présentations du devis — étape M1 » ; le cahier
+archivé, ce qui a changé depuis en tête : `docs/CAHIER-LOT-MODELES-M1.md` ;
+ce qui reste : `docs/A-FAIRE.md`, « Après l'étape M1 ».
+
+**Rien n'est numéroté, remis ni enregistré ; aucune migration, aucun
+paquet, aucune reconstruction** : sur le PC, `git pull` puis
+`npx expo start -c`, et Opus Dev.
+
+**Vérifié** : `npm run verifier` (60 contrôles, code 0) à chaque commit,
+l'étape 0 mise à part (59 : un avis neuf sur `ws`, réglé cinq minutes après
+par `bfdd854`), et sur `e282f1b` et `1f87da1` par GitHub ; le linter à 32 ;
+`mesure-apercu` (465, 0 en échec, sur `1585320`) ; `mesure-devis` en
+passage complet (1 248, 0 en échec, sur `4e86dfa` et la mesure) ; le banc
+du cahier (sur `1585320` : 66 sabotages, deux passes, trois trous fermés :
+S30, S51, S29). Ni le banc ni les deux mesures n'ont été rejoués après
+`df57d3c` et la référence étendue, qui ne touchent que `scripts/`. Le `.hbc`
+iOS : 8 067 992 octets (M1 : +19 755 ; 8 067 993 remesuré après `df57d3c`,
+sans changement de `src/`), soit environ 59 740 octets sous le plafond de
+8 127 733. GitHub vert, les deux jobs, sur chaque envoi jusqu'à `1f87da1`.
+**Rien de M1 n'a été vu sur l'iPhone**, ni les deux empreintes nouvelles de
+« Détails de la fabrication », Ec `80c2204b` et Ek `b93f90c3`.
+
+Ce que la suite doit savoir :
+
+- **la taille du `.hbc` n'est pas additive** (TECHNIQUE-1) : la plupart des
+  petits changements ne la déplacent que de quelques dizaines à quelques
+  centaines d'octets, mais un seul littéral de tableau ou d'objet peut la
+  déplacer jusqu'à environ ±11 Ko (mesuré : +9 883, −11 121). Le budget de
+  M1 (20 000 octets) a été tenu à 245 octets près — une marge qui n'a pas
+  de sens avec de tels sauts ; **une décision sur le budget est à prendre
+  AVANT M2** (le proposer indicatif, et ne conclure « ça tient » qu'avec au
+  moins 15 Ko sous le plafond). Un levier est mesuré : sortir du paquet
+  publié les empreintes de contrôle d'Opus Dev (TECHNIQUE-2, environ 1,4 Ko
+  de JavaScript, de −7 à −12 Ko de `.hbc` selon les conditions, empreintes
+  inchangées) ;
+- **cinq décisions au propriétaire**, posées par la relecture : PAGE-1 (le
+  mot qui descend en Compact) et PAGE-2 (une très longue désignation coupée
+  en Classique), après l'essai sur l'iPhone (questions 8 et 15) ; PAGE-3
+  (trois marqueurs restés noirs, depuis 2c-1), qui changerait aussi Épuré
+  et les codes E1, Ec et Ek ; TECHNIQUE-1, le budget, AVANT M2 ; ECRAN-1
+  (une passe typographique) ;
+- **une page de la référence ne change que par une décision visible** : le
+  fichier supprimé ET la constante à `null` dans le même diff, puis
+  `--figer-reference` (la constante seule ne suffit pas, contrairement à ce
+  que dit le message de `2d1ce46`) ; et un cas nouveau de B.15 fait rougir
+  C.11 a : il n'y entre que par une décision visible, la constante remise à
+  `null` dans le diff puis `--figer-reference`, qui l'ajoute sans qu'on
+  supprime le fichier (et refuse si une page déjà là a changé) ;
+- **M2 montera les versions** (l'instantané, qui gagnera la présentation
+  — S23 du cahier —, la composition et le gabarit : DÉDUIT du « chemin de
+  M2 » du banc) et devra toucher A.6, qui les écrit toutes trois en dur ; le
+  logo ne change rien aux pages d'un devis sans logo, dans aucune des trois
+  présentations : la référence les garde toutes (840 pages) ;
+- **en M2, un refus dans une autre présentation nommera la présentation de
+  départ**, jamais « Épuré » en dur (ECRAN-3), et la phrase du dépliant
+  (« l’aperçu s’ouvre toujours en « Épuré » ») changera avec sa copie dans
+  H.2 ;
+- **M2 a une migration** (le choix de la présentation dans « Mon
+  entreprise », l'espace `logos`), et **la fonction `compte` est redéployée
+  AVANT le `git pull`** : elle ne nettoie que les espaces de sa liste
+  (`ESPACES`, lue dans `supabase/functions/compte/index.ts`), et un compte
+  supprimé laisserait sinon son logo derrière lui (déduit) ;
+- **le numéro de 2c-3 fige la présentation d'un devis remis** : c'est
+  pourquoi cette étape passe avant lui.
+
+**La suite** : M2 (le choix enregistré et le logo), après la décision sur
+le poids et l'essai sur l'iPhone ; puis 2c-3a, 2c-3b, 2c-4, 2c-5 (10.28).
