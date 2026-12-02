@@ -5061,6 +5061,16 @@ await sousGarde('C.11 a', async () => {
           false, er.message);
         return;
       }
+      /* Un fichier présent qui n'a pas la forme d'une référence (pas d'objet
+         « cas ») ne se lit pas comme une référence VIDE (seconde épreuve,
+         D2-v5) : on refuse, et le seul chemin qui repart de rien reste de
+         SUPPRIMER le fichier, dans le diff. */
+      const casAncien = ancien && ancien.cas;
+      if (!casAncien || typeof casAncien !== 'object' || Array.isArray(casAncien)) {
+        verifier('C.11 a --figer-reference : le fichier existant a la forme d’une référence (un objet « cas ») — sinon RIEN n’est écrit : '
+          + 'supprimez-le, dans le diff, puis relancez', false, 'pas d’objet « cas »');
+        return;
+      }
     }
     const presentations = presentationsDuGabarit();
     /* Refuser AVANT d'écrire (relecture de la référence, S10b et S11) : un
@@ -5171,7 +5181,10 @@ await sousGarde('C.11 a', async () => {
   verifier('C.11 a le fichier est, au caractère près, ce que --figer-reference écrit (un cas par ligne, ni ligne en double, ni champ '
     + 'ajouté, ni autre ordre)', sansRetourChariot(texte) === ecrireReference(cas),
   'le fichier n’est pas sous la forme qu’écrit --figer-reference');
-  console.log(`  … ${documents.size} cas composés par B.15 (et ${refus} refus, sans page), tous dans la référence.`);
+  /* Ce compte ne dit « tous dans la référence » que si c'est VRAI (seconde
+     épreuve de la référence : il s'imprimait aussi sous un ✘). */
+  console.log(`  … ${documents.size} cas composés par B.15 (et ${refus} refus, sans page)${egal(noms, casDeB15)
+    ? ', tous dans la référence, dans leur ordre.' : ` ; la référence en porte ${noms.length}, ${absents.length} absent(s), ${enTrop.length} en trop.`}`);
 });
 
 /* ================================================================== */
