@@ -237,7 +237,7 @@ const EMPREINTES_VUES_SUR_L_IPHONE = Object.freeze({
 /* Les six codes vus sur l'iPhone le 30/11/2026 (2c-2) ; Ec et Ek ne le sont
    pas encore. */
 const EMPREINTES_VUES_LE_30_11 = Object.freeze(['E1', 'E5', 'E60', 'Eu', 'En', 'tampon']);
-const EMPREINTE_DES_PAGES_SANS_LOGO = '9e52bbbbc297d6d3be342bef19c83005d1eec716fd08959e173db70458c95e5e';
+const EMPREINTE_DES_PAGES_SANS_LOGO = '109f48de13a5d3b9e84349b87627b9e1b52435d0531e5a62496cff74ec76817c';
 /* `--figer-reference` : écrire `scripts/donnees/apercu-pages-sans-logo.json`
    — jamais en CI, seulement si la constante ci-dessus vaut `null`, et jamais
    par-dessus une page qui y est déjà et qui aurait changé. */
@@ -480,6 +480,40 @@ const TEXTE_AU_PLAFOND = (genre) => Array.from({ length: 20 }, (_, k) => `${genr
   + 'dépoussiérage, primaire d’accrochage, ragréage fibré, ponçage et contrôle de planéité à la règle de deux mètres')
   .join(' ; ').slice(0, 2000).trimEnd();
 
+/* LES PALIERS DE « CLASSIQUE », CHACUN EMPLOYÉ PAR LA RÉFÉRENCE (M1 bis,
+   second commit, critique K1 de la recommandation). Avec les 280 cas
+   d'avant, les pages de la référence (C.11 a) n'employaient que 9 des 17
+   largeurs permises : la quantité à 16 et 25 mm, le prix à 19 et 22, la TVA
+   à 10 et 14, le total à 19, 22 et 26 (MESURÉ). Retirer un palier jamais
+   employé, dans le gabarit ET dans ce contrôle, ne changeait donc AUCUNE
+   page de la référence. D'où un cas par palier qui manquait, au réel, et en
+   franchise pour la quantité, le prix et le total (sans « HT », les montants
+   y tombent ailleurs) : UNE ligne (et la ligne d'une option, pour le total
+   d'une option), dont la colonne visée tombe au palier voulu par la PLUS
+   LONGUE valeur qu'il tient — les chiffres tabulaires ayant tous la même
+   avance, « 99 999,99 € HT » est la plus longue valeur à cinq chiffres ; la
+   quantité, la plus longue de son unité (« forfaits » est le plus large des
+   mots). Les autres colonnes tombent où elles tombent. Un cas qui met deux
+   colonnes à leur palier les nomme toutes les deux.
+   Ces valeurs ont été CHOISIES par une sonde (dossier de travail de M1 bis),
+   parmi les lignes aux bornes de la base que l'oracle (C.11.8) engendre ;
+   elles sont écrites ICI, en toutes lettres : ni le gabarit ni l'oracle ne
+   les recalculent. Les totaux sont ceux que la base pose (le total d'une
+   ligne arrondi au centime, la TVA une fois par taux), sous ses plafonds
+   (9 999 999 999 centimes) : d'où le prix à huit chiffres SANS TVA au réel,
+   seul à tenir sous le plafond du TTC.
+   C.11 exige que chaque largeur de la carte soit employée par une page de
+   la référence ; C.11.8, que chaque palier que les formes de l'oracle
+   atteignent le soit, régime par régime. Ajoutés À LA FIN de cette liste :
+   `CAS_A[0]` et les cas d'avant ne bougent pas, et la référence ne fait que
+   GAGNER des lignes. */
+const totauxEcrits = (ht, tva, ttc, ttcOptions = ttc) => ({
+  total_ht_centimes: ht, total_tva_centimes: tva, total_ttc_centimes: ttc, total_ttc_options_centimes: ttcOptions,
+});
+const auPalier = (nom, regime, lignes, tva, totaux) => cas(nom, {
+  ...(regime === 'franchise' ? { emetteur: { ...EM, regime_tva: 'franchise' } } : {}), lignes, tva, devis: totaux,
+});
+
 /* LES CAS A (§8.1 : une trentaine) — chacun avec ce qu'on attend de lui,
    écrit ici. */
 const CAS_A = [
@@ -704,6 +738,48 @@ const CAS_A = [
         taux_tva_centiemes: 1000, total_centimes: 45000 }, { ...RESERVE, designation: TEXTE_AU_PLAFOND('Réserve') }],
     devis: { total_ttc_options_centimes: 111375 },
   }),
+  /* LES PALIERS DE « CLASSIQUE », CHACUN EMPLOYÉ PAR LA RÉFÉRENCE (M1 bis,
+     second commit, critique K1) : voir « auPalier », plus haut. Au réel. */
+  auPalier('Classique, au réel : la quantité au palier de 20 mm (« 99 999,999 u »)', 'reel',
+    [{ designation: 'Fournitures à l’unité', unite: 'u', quantite_milliemes: 99999999, prix_unitaire_centimes: 100,
+      taux_tva_centiemes: 2000, total_centimes: 10000000 }], [tvaBrute(2000, 10000000, 2000000)], totauxEcrits(10000000, 2000000, 12000000)),
+  auPalier('Classique, au réel : la quantité au palier de 29 mm (« 99 999,999 forfaits »)', 'reel',
+    [{ designation: 'Interventions au forfait', unite: 'forfait', quantite_milliemes: 99999999, prix_unitaire_centimes: 100,
+      taux_tva_centiemes: 2000, total_centimes: 10000000 }], [tvaBrute(2000, 10000000, 2000000)], totauxEcrits(10000000, 2000000, 12000000)),
+  auPalier('Classique, au réel : le prix et le total au palier de 24 mm (« 99 999,99 € HT »)', 'reel',
+    [{ designation: 'Charpente', unite: 'u', quantite_milliemes: 1000, prix_unitaire_centimes: 9999999, taux_tva_centiemes: 2000,
+      total_centimes: 9999999 }], [tvaBrute(2000, 9999999, 2000000)], totauxEcrits(9999999, 2000000, 11999999)),
+  auPalier('Classique, au réel : le prix au palier de 26 mm (« 999 999,99 € HT »)', 'reel',
+    [{ designation: 'Gros œuvre', unite: 'u', quantite_milliemes: 1000, prix_unitaire_centimes: 99999999, taux_tva_centiemes: 2000,
+      total_centimes: 99999999 }], [tvaBrute(2000, 99999999, 20000000)], totauxEcrits(99999999, 20000000, 119999999)),
+  auPalier('Classique, au réel : le prix et le total au palier de 30 mm (« 99 999 999,99 € HT », sans TVA)', 'reel',
+    [{ designation: 'Ouvrage d’art', unite: 'u', quantite_milliemes: 1000, prix_unitaire_centimes: 9999999999, taux_tva_centiemes: 0,
+      total_centimes: 9999999999 }], [tvaBrute(0, 9999999999, 0)], totauxEcrits(9999999999, 0, 9999999999)),
+  auPalier('Classique, au réel : le total d’une option au palier de 34 mm (« 9 999 999,99 € HT, soit … € TTC »)', 'reel',
+    [{ designation: 'Petite fourniture', unite: 'u', quantite_milliemes: 1000, prix_unitaire_centimes: 100, taux_tva_centiemes: 2000,
+      total_centimes: 100 },
+    { type: 'option', designation: 'Extension', unite: 'u', quantite_milliemes: 1000, prix_unitaire_centimes: 999999999,
+      taux_tva_centiemes: 2000, total_centimes: 999999999 }], [tvaBrute(2000, 100, 20)], totauxEcrits(100, 20, 120, 1200000119)),
+  /* …et en franchise (prix 30, total 30 et 34 n'y sont atteints par aucune
+     valeur : PALIERS_HORS_DE_LA_FRANCHISE, plus bas). */
+  auPalier('Classique, en franchise : la quantité au palier de 20 mm (« 99 999,999 u »)', 'franchise',
+    [{ designation: 'Fournitures à l’unité', unite: 'u', quantite_milliemes: 99999999, prix_unitaire_centimes: 100,
+      taux_tva_centiemes: 0, total_centimes: 10000000 }], [tvaBrute(0, 10000000, 0)], totauxEcrits(10000000, 0, 10000000)),
+  auPalier('Classique, en franchise : la quantité au palier de 25 mm (« 9 999,99 forfaits »)', 'franchise',
+    [{ designation: 'Interventions au forfait', unite: 'forfait', quantite_milliemes: 9999990, prix_unitaire_centimes: 100,
+      taux_tva_centiemes: 0, total_centimes: 999999 }], [tvaBrute(0, 999999, 0)], totauxEcrits(999999, 0, 999999)),
+  auPalier('Classique, en franchise : la quantité au palier de 29 mm (« 99 999,999 forfaits »)', 'franchise',
+    [{ designation: 'Interventions au forfait', unite: 'forfait', quantite_milliemes: 99999999, prix_unitaire_centimes: 100,
+      taux_tva_centiemes: 0, total_centimes: 10000000 }], [tvaBrute(0, 10000000, 0)], totauxEcrits(10000000, 0, 10000000)),
+  auPalier('Classique, en franchise : le prix et le total au palier de 22 mm (« 999 999,99 € »)', 'franchise',
+    [{ designation: 'Gros œuvre', unite: 'u', quantite_milliemes: 1000, prix_unitaire_centimes: 99999999, taux_tva_centiemes: 0,
+      total_centimes: 99999999 }], [tvaBrute(0, 99999999, 0)], totauxEcrits(99999999, 0, 99999999)),
+  auPalier('Classique, en franchise : le prix et le total au palier de 24 mm (« 9 999 999,99 € »)', 'franchise',
+    [{ designation: 'Ouvrage d’art', unite: 'u', quantite_milliemes: 1000, prix_unitaire_centimes: 999999999, taux_tva_centiemes: 0,
+      total_centimes: 999999999 }], [tvaBrute(0, 999999999, 0)], totauxEcrits(999999999, 0, 999999999)),
+  auPalier('Classique, en franchise : le prix et le total au palier de 26 mm (« 99 999 999,99 € »)', 'franchise',
+    [{ designation: 'Ouvrage d’art', unite: 'u', quantite_milliemes: 1000, prix_unitaire_centimes: 9999999999, taux_tva_centiemes: 0,
+      total_centimes: 9999999999 }], [tvaBrute(0, 9999999999, 0)], totauxEcrits(9999999999, 0, 9999999999)),
 ];
 
 /* LE RÉSULTAT D'UN CAS : l'instantané (ou ce qui a été levé), et le
@@ -5233,6 +5309,14 @@ const PALIERS_DECIDES = Object.freeze({
   tva: Object.freeze([10, 14]),
   total: Object.freeze([19, 22, 24, 26, 30, 34]),
 });
+/* LES PALIERS QU'AUCUNE VALEUR N'ATTEINT EN FRANCHISE (M1 bis, second
+   commit), écrits ICI en toutes lettres : sans « HT » (et, pour une option,
+   sans « HT, soit … TTC »), le plus long prix et le plus long total que la
+   base permet, « 99 999 999,99 € », tiennent dans 26 mm (MESURÉ par la
+   sonde du second commit, et par le balayage de `mesure-apercu`). C.11.8 le
+   tient dans les deux sens : les formes de l'oracle en franchise atteignent
+   chaque autre palier, et aucun de ceux-là — une liste qui mentirait rougit. */
+const PALIERS_HORS_DE_LA_FRANCHISE = Object.freeze({ prix: Object.freeze([30]), total: Object.freeze([30, 34]) });
 const enMm = (liste) => liste.map((x) => `${x}mm`);
 const CARTE_DES_PRESENTATIONS = Object.freeze({
   classique: Object.freeze({
@@ -5557,6 +5641,56 @@ await sousGarde('C.11', async () => {
     + 'retraits, traits — au millième de mm, par la cascade), et la désignation le retrait droit de la ligne',
   fautesL.length === 0 && pagesL === DOCUMENTS_DES_PAGES.length && paires > 100, fautesL.slice(0, 5).join(' | '));
 
+  /* .10 CHAQUE LARGEUR DE LA CARTE EST EMPLOYÉE PAR LA RÉFÉRENCE (M1 bis,
+     second commit, critique K1). La carte PERMET des largeurs ; seule une
+     page de la référence (C.11 a, que `--figer` ne récrit jamais) GARDE ce
+     que chacune produit. Une largeur que n'emploie aucune page de la
+     référence peut disparaître des paliers — dans le gabarit ET dans ce
+     contrôle — sans qu'aucune page ne change. D'où : pour chaque sélecteur
+     de la carte qui porte une liste de largeurs en mm (les quatre cases de
+     « Classique » et leurs quatre titres — pas la rangée des titres, à
+     100 %), chacune de ses valeurs employée par au moins une page
+     « Classique » de la référence, sur un élément de la page qui porte
+     cette classe — une règle sans élément (la colonne « TVA » d'une page en
+     franchise) n'emploie rien. Les pages sont celles
+     des cas que le FICHIER de la référence nomme : C.11 a vérifie qu'elles y
+     sont, au caractère près. Une largeur ajoutée à la carte sans un cas qui
+     l'emploie rougit ici. */
+  let nomsDeLaReference = null;
+  try {
+    const casDuFichier = JSON.parse(lire(FICHIER_REFERENCE)).cas;
+    if (casDuFichier && typeof casDuFichier === 'object') nomsDeLaReference = new Set(Object.keys(casDuFichier));
+  } catch { nomsDeLaReference = null; }
+  const carteC = CARTE_DES_PRESENTATIONS.classique;
+  const LARGEURS_DE_LA_CARTE = Object.entries({ ...carteC.remplacees, ...carteC.ajoutees })
+    .filter(([, permises]) => Array.isArray(permises.width) && permises.width.every((v) => /^\d+mm$/.test(v)))
+    .map(([s, permises]) => [s, permises.width]);
+  const employees = new Map(LARGEURS_DE_LA_CARTE.map(([s]) => [s, new Set()]));
+  let pagesDeLaReference = 0;
+  for (const x of PAGES.filter((y) => y.presentation === 'classique' && y.html)) {
+    if (!nomsDeLaReference || !nomsDeLaReference.has(x.nom.replace(/ \[classique\]$/, ''))) continue;
+    pagesDeLaReference += 1;
+    const css = feuilleDeLaPage(x.html);
+    if (css == null) continue;
+    const { regles } = reglesParAccolades(css);
+    for (const [s] of LARGEURS_DE_LA_CARTE) {
+      if (!x.html.includes(`class="${s.slice(1)}"`)) continue;
+      const r = regles.filter((y) => y.selecteur === s);
+      if (r.length === 1 && r[0].declarations.width) employees.get(s).add(r[0].declarations.width);
+    }
+  }
+  const nbLargeurs = LARGEURS_DE_LA_CARTE.reduce((n, [, liste]) => n + liste.length, 0);
+  const jamais = LARGEURS_DE_LA_CARTE.flatMap(([s, liste]) => liste.filter((v) => !employees.get(s).has(v)).map((v) => `${s} ${v}`));
+  verifier(`C.11.10 chacune des ${nbLargeurs} largeurs de la carte (${LARGEURS_DE_LA_CARTE.length} sélecteurs : les quatre cases de `
+    + '« Classique » et leurs quatre titres) est employée, sur un élément qui porte sa classe, par au moins une des '
+    + `${pagesDeLaReference} pages « Classique » de la référence (${FICHIER_REFERENCE}) — sinon un palier pourrait disparaître sans `
+    + 'qu’aucune page de la référence ne change',
+  nomsDeLaReference !== null && jamais.length === 0 && LARGEURS_DE_LA_CARTE.length === 8
+    && nbLargeurs === 2 * Object.values(PALIERS_DECIDES).reduce((n, liste) => n + liste.length, 0)
+    && pagesDeLaReference === DOCUMENTS_DES_PAGES.length,
+  nomsDeLaReference === null ? 'la référence ne se lit pas'
+    : `jamais employées : ${jamais.join(' | ') || '—'} ; ${pagesDeLaReference} pages de la référence sur ${DOCUMENTS_DES_PAGES.length}`);
+
   /* LA CONTRE-ÉPREUVE : chaque façon de sortir de la carte, glissée dans la
      feuille d'une page (remplacer une règle à sa place, ou ajouter en fin),
      doit être VUE. */
@@ -5634,7 +5768,8 @@ await sousGarde('C.11', async () => {
 
 /* POURQUOI (critiques K1, K2, K5, K6 et K11 de M1 bis) : la carte (C.11) dit
    qu'une largeur est PERMISE, jamais qu'elle est JUSTE pour le document ; la
-   référence (C.11 a) n'atteint qu'une partie des paliers ; et une colonne
+   référence (C.11 a) n'atteignait que 9 des 17 paliers (complétée par le
+   second commit de M1 bis : les cas « auPalier ») ; et une colonne
    redevenue trop étroite passait tout. D'où, sous `node`, sans navigateur :
    - C.11.9, LA TABLE = LA POLICE : chaque avance de `AVANCES` (le gabarit)
      relue dans le WOFF2 embarqué (`hmtx`, la substitution `tnum` de `GSUB`),
@@ -5660,7 +5795,9 @@ await sousGarde('C.11', async () => {
            que ce qu'elle demande ;
        (e) chaque titre, en gras (Inter 700, lue dans la police), sur une
            ligne dans le premier palier de sa colonne.
-   Il juge aussi chaque page « Classique » du corpus (B.15). */
+   Il juge aussi chaque page « Classique » du corpus (B.15), et exige que la
+   référence emploie, régime par régime, chaque palier que ses formes
+   atteignent (second commit de M1 bis). */
 
 /* LA SUBSTITUTION D'UNE FONCTION DE `GSUB` (ici `tnum`) : glyphe → glyphe,
    par ses recherches de type 1 (substitution simple), ou 7 qui en enveloppe
@@ -6012,6 +6149,58 @@ await sousGarde('C.11.8', async () => {
   }
   verifier(`C.11.8 l’oracle, sur les ${jugees} pages « Classique » du corpus : (a), (b), (c)`,
     fautesCorpus.length === 0 && jugees === DOCUMENTS_DES_PAGES.length, fautesCorpus.slice(0, 6).join(' | '));
+
+  /* LES PALIERS ATTEINTS, RÉGIME PAR RÉGIME (M1 bis, second commit,
+     critique K1). Les formes de l'oracle couvrent toutes les valeurs qu'une
+     case peut porter : le palier que la règle DÉCIDÉE (`palierO`, écrite
+     ici) donne à chacune dit quels paliers une page peut employer. Au réel :
+     tous. En franchise : tous, sauf PALIERS_HORS_DE_LA_FRANCHISE — et aucun
+     de ceux-là (une liste qui mentirait rougit, dans les deux sens). Puis la
+     RÉFÉRENCE (les pages « Classique » des cas que son fichier nomme) doit
+     employer, régime par régime, chaque palier que les formes atteignent,
+     par une colonne qui porte une valeur : retirer un palier — dans le
+     gabarit ET dans ce contrôle — change alors au moins une page de la
+     référence, et C.11 a le voit. */
+  const PAR_REGIME = ['reel', 'franchise'];
+  const vide = () => Object.fromEntries(COLONNES_DE_CLASSIQUE.map((k) => [k, new Set()]));
+  const atteints = { reel: vide(), franchise: vide() };
+  for (const x of pages) {
+    Object.entries(valeursDesColonnes(x.document)).forEach(([k, liste]) => liste
+      .forEach(({ valeur }) => atteints[x.f.regime][k].add(palierO(valeur, k, avCase))));
+  }
+  const attenduEn = (regime, k) => (regime === 'franchise' && k === 'tva' ? []
+    : PALIERS_DECIDES[k].filter((l) => !(regime === 'franchise' && (PALIERS_HORS_DE_LA_FRANCHISE[k] || []).includes(l))));
+  const ecartsAtteints = PAR_REGIME.flatMap((r) => COLONNES_DE_CLASSIQUE
+    .filter((k) => !egal([...atteints[r][k]].sort((a, b) => a - b), attenduEn(r, k)))
+    .map((k) => `${r} ${k} : les formes atteignent ${[...atteints[r][k]].sort((a, b) => a - b).join('·') || '—'}, attendu `
+      + `${attenduEn(r, k).join('·') || '—'}`));
+  verifier('C.11.8 les formes de l’oracle atteignent, au réel, chaque palier décidé de chaque colonne ; en franchise, chaque palier de '
+    + 'la quantité, du prix et du total sauf PALIERS_HORS_DE_LA_FRANCHISE (prix 30, total 30 et 34), et aucun de ceux-là',
+  ecartsAtteints.length === 0 && egal(PALIERS_HORS_DE_LA_FRANCHISE, { prix: [30], total: [30, 34] }), ecartsAtteints.join(' | '));
+  let nomsReference = null;
+  try {
+    const casDuFichier = JSON.parse(lire(FICHIER_REFERENCE)).cas;
+    if (casDuFichier && typeof casDuFichier === 'object') nomsReference = new Set(Object.keys(casDuFichier));
+  } catch { nomsReference = null; }
+  const employes = { reel: vide(), franchise: vide() };
+  let pagesReference = 0;
+  for (const x of PAGES.filter((y) => y.presentation === 'classique' && y.html)) {
+    if (!nomsReference || !nomsReference.has(x.nom.replace(/ \[classique\]$/, ''))) continue;
+    pagesReference += 1;
+    const regime = x.i && x.i.emetteur ? x.i.emetteur.regime_tva : null;
+    if (!PAR_REGIME.includes(regime)) continue;
+    const { largeurs } = largeursDeLaPage(x.html);
+    if (!largeurs) continue;
+    Object.entries(valeursDesColonnes(x.d)).forEach(([k, liste]) => { if (liste.length) employes[regime][k].add(largeurs[k]); });
+  }
+  const nonEmployes = PAR_REGIME.flatMap((r) => COLONNES_DE_CLASSIQUE
+    .flatMap((k) => [...atteints[r][k]].sort((a, b) => a - b).filter((l) => !employes[r][k].has(l)).map((l) => `${r} ${k} ${l} mm`)));
+  const nbAtteints = PAR_REGIME.reduce((n, r) => n + COLONNES_DE_CLASSIQUE.reduce((m, k) => m + atteints[r][k].size, 0), 0);
+  verifier(`C.11.8 la référence emploie, régime par régime, chacun des ${nbAtteints} paliers que les formes atteignent (au réel et en `
+    + `franchise), par une colonne qui porte une valeur, sur ses ${pagesReference} pages « Classique » : retirer un palier, dans le `
+    + 'gabarit ET dans ce contrôle, change au moins une page de la référence',
+  nomsReference !== null && nonEmployes.length === 0 && nbAtteints > 20 && pagesReference === DOCUMENTS_DES_PAGES.length,
+  nomsReference === null ? 'la référence ne se lit pas' : `jamais employés par la référence : ${nonEmployes.join(' | ') || '—'}`);
 
   /* (e) LES TITRES, en gras, sur une ligne dans le premier palier. */
   const avTitre = (cp) => av700.sans(cp);
