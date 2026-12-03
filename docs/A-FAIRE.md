@@ -6742,6 +6742,36 @@ publie », appliquée à l'envoi : l'agent écrit, l'artisan envoie).
   présentations, et tout cas nouveau (ceux du logo compris) y entre par une
   décision visible ; A.6 et la contre-épreuve de C.11 se mettent à jour en
   le disant.
+  **Le cahier de M2 est écrit (v1, critiques, v2, le 02/12) et vos quatre
+  réponses sont données le 02/12 au soir**, toutes celles qu'il recommandait :
+  - **le logo en « Compact » : à droite**, en haut, au-dessus de « DEVIS »,
+    un peu plus petit qu'ailleurs. Vous avez demandé d'essayer aussi « au
+    milieu » : mesuré sur l'ordinateur (largeur de l'iPhone, cinq exemples,
+    trois logos), centré au-dessus de tout, l'exemple « 5 postes » passe de
+    4 à 5 pages ; centré entre vos coordonnées et « DEVIS », le logo doit
+    rester tout petit (24 mm de large au plus) et votre n° de TVA se coupe
+    sur deux lignes. Vous avez gardé « à droite », la seule place qui
+    n'ajoute aucune page ;
+  - **une seule fois, en haut de la première page, à taille fixe** : au plus
+    25 mm de haut en « Classique », 22 mm en « Épuré », 15 mm en
+    « Compact » ; jamais agrandi s'il est petit ;
+  - **deux phrases dans les conditions d'utilisation**, à faire relire par un
+    juriste avant l'ouverture au public : votre logo reste le vôtre, vous
+    autorisez Opus à le garder dans un espace privé et à le reproduire sur
+    vos devis (leur aperçu et ceux que vous remettrez), aussi longtemps que
+    ces devis sont conservés, et vous garantissez avoir le droit de
+    l'utiliser ; et, dans « Ce qui est interdit » : enregistrer le logo d'une
+    autre entreprise ou une marque sans en avoir le droit (le compte peut
+    être fermé) ;
+  - **le poids** : s'il reste moins de 15 000 octets sous l'alarme après M2
+    (probable : M2 en prendrait de 45 000 à 60 000, estimé), on allège
+    d'abord ce qui ne se voit pas, puis on sort de la version publiée ce qui
+    ne sert qu'aux essais (le texte inventé du mode démonstration, d'autres
+    outils d'Opus Dev), chaque morceau vérifié avant. L'alarme n'est PAS
+    relevée.
+
+  **Avant de construire M2** : fermer CONTROLES-2 de M1 bis (voir (c bis)),
+  pour que M2 ne puisse pas rendre la seule garde aveugle en recopiant Ec.
 - [ ] Puis 2c-3a, 2c-3b, 2c-4, 2c-5 (le numéro, la remise, l'envoi, la
   signature).
 
