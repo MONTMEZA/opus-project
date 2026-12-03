@@ -4740,7 +4740,10 @@ iOS : 8 067 992 octets (M1 : +19 755 ; 8 067 993 remesuré après `df57d3c`,
 sans changement de `src/`), soit environ 59 740 octets sous le plafond de
 8 127 733. GitHub vert, les deux jobs, sur chaque envoi jusqu'à `1f87da1`.
 **Rien de M1 n'a été vu sur l'iPhone**, ni les deux empreintes nouvelles de
-« Détails de la fabrication », Ec `80c2204b` et Ek `b93f90c3`.
+« Détails de la fabrication », Ec `80c2204b` et Ek `b93f90c3`. (Vrai le 02/12
+au matin : le propriétaire l'a essayé en bloc le jour même — « j'aime bien
+les 3 propositions » —, et sa critique de « Classique » a fait M1 bis, 10.31,
+qui change Ec en `8d46d808`.)
 
 Ce que la suite doit savoir :
 
@@ -4771,7 +4774,8 @@ Ce que la suite doit savoir :
   supprime le fichier (et refuse si une page déjà là a changé) ;
 - **M2 montera les versions** (l'instantané, qui gagnera la présentation
   — S23 du cahier —, la composition et le gabarit : DÉDUIT du « chemin de
-  M2 » du banc) et devra toucher A.6, qui les écrit toutes trois en dur ; le
+  M2 » du banc) et devra toucher A.6, qui les écrit toutes trois en dur ;
+  depuis M1 bis (10.31), le gabarit part de 4 et monte à 5 ; le
   logo ne change rien aux pages d'un devis sans logo, dans aucune des trois
   présentations : la référence les garde toutes (840 pages) ;
 - **en M2, un refus dans une autre présentation nommera la présentation de
@@ -4788,3 +4792,62 @@ Ce que la suite doit savoir :
 
 **La suite** : M2 (le choix enregistré et le logo), après la décision sur
 le poids et l'essai sur l'iPhone ; puis 2c-3a, 2c-3b, 2c-4, 2c-5 (10.28).
+M1 bis (10.31) s'est glissé avant M2, le 02/12.
+
+### 10.31 « Classique » aux colonnes ajustées au devis — M1 bis, FAIT le 02/12/2026
+
+**La demande** : après avoir essayé M1 sur son iPhone, le propriétaire
+aime les trois présentations ; sa seule critique, les cases Quantité, Prix
+unitaire, TVA et Total de « Classique », trop grandes par rapport à la
+désignation. Mesuré : au réel, la désignation n'avait que 51,7 mm, et les
+quatre colonnes, FIXES (26 · 33 · 14 · 33 mm), étaient taillées pour le plus
+grand nombre que la base accepte. **Sa décision, le 02/12, devant trois
+images : « Ajustées au devis (Recommandé) ».**
+
+**Ce qui est fait** (commits `70a7344`, `f893ee8`, `812c4cf`) : chaque colonne
+prend, pour toute la page, le plus petit de ses paliers qui tient toutes
+ses valeurs, détail et options (Quantité 16 · 20 · 25 · 29 mm, Prix 19 · 22 ·
+24 · 26 · 30, TVA 10 · 14, Total 19 · 22 · 24 · 26 · 30 · 34). Le calcul se
+fait en entiers, avec les largeurs des caractères lues dans la police
+embarquée, l'espace compté comme WebKit le dessine (576 unités), une marge
+de 0,15 mm ; la quantité ne cherche une seule ligne que jusqu'à 25 mm ; le
+total d'une option reste sur deux lignes ; un « filet » (`table-layout:
+auto`) élargirait une case plutôt que de la laisser déborder. Sur les cinq
+exemples, la désignation passe de 51,7 à 77,6 à 93,8 mm (mesuré sous
+Chromium). Au passage, « 99 999,999 forfaits », qui débordait de sa colonne
+depuis M1, est corrigé. **Seule « Classique » change** : « Épuré » et
+« Compact » au caractère près (prouvé par un script contre la référence),
+aucun texte du document, `VERSION_COMPOSITION` 4. `VERSION_GABARIT` 3 → 4,
+`VERSIONS_DU_RENDU` `{ composition: 4, gabarit: 4 }`, **Ec `80c2204b` →
+`8d46d808`** (jamais vue sur l'iPhone) ; E1, E5, E60, Eu, En, Ek et le tampon
+inchangés. Sans migration, sans module natif, sans paquet : sur le PC,
+`git pull` puis `npx expo start -c`.
+
+**Vérifié** : `npm run verifier` (60 contrôles, code 0) sur chacun des trois
+commits ; `verifier-apercu` (395 vérifications vertes sur `812c4cf`, dont un
+oracle de 1 737 pages qui juge chaque valeur possible) ; le linter à 32 ;
+`mesure-apercu` (468 justes avec l'application, 0 en échec) ; le `.hbc` iOS
+à 8 073 033 octets, 54 700 sous le plafond ; un banc final de 60 sabotages
+(3 trous, fermés par `812c4cf` ; 2 mutations équivalentes) ; une relecture
+unique, 7 constats, tous mineurs, aucun corrigé. Le détail : CLAUDE.md,
+« « Classique » aux colonnes ajustées au devis — M1 bis » ; ce qui reste :
+`docs/A-FAIRE.md`, « Après l'étape M1 », (c bis). **Rien de M1 bis n'a été
+vu sur l'iPhone.**
+
+Ce que la suite doit savoir :
+
+- **le chemin de M2 devient `VERSION_GABARIT` 4 → 5** (`VERSIONS_DU_RENDU`
+  `{ composition: 5, gabarit: 5 }`), et A.6 change encore ; le cahier de M2
+  (dossier de travail) le prévoit déjà : « celui de départ + 1 » ;
+- **la feuille de « Classique » se calcule par document** (`FEUILLES` ne
+  garde qu'Épuré et Compact) : les règles du logo de « Classique »
+  s'ajouteront à cette feuille calculée ;
+- **la référence compte 294 cas × 3 présentations** (14 cas de plus, pour que
+  chaque palier, la marge et la limite de la quantité y soient vus), et
+  B.15 307 cas : tout cas nouveau de M2 y entre par une décision visible ;
+- **trois trous de contrôle, notés** (relecture de M1 bis) : les lignes
+  rangées après une zone ou une pièce ne sont vues que par Ec (CONTROLES-2,
+  **avant M2**, qui pourrait recopier Ec) ; les lignes à précisions ne sont
+  dans aucun contrôle des largeurs (CONTROLES-1) ; l'empreinte de la règle
+  des colonnes couvre ses données, pas son code (CONTROLES-3, **avant
+  2c-3**, où un devis remis sera figé).

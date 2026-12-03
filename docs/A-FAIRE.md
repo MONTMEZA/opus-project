@@ -6165,7 +6165,13 @@ de la cascade CSS, pas la page imprimée par WebKit.
 > d'un appui ; **rien n'est enregistré**, et l'aperçu s'ouvre toujours en
 > « Épuré » (le choix gardé, et le logo, c'est M2). Aucune migration, aucune
 > reconstruction : `git pull`, puis `npx expo start -c`. **Rien de M1 n'a
-> encore été vu sur votre iPhone.**
+> encore été vu sur votre iPhone.** (Vrai le 02/12 au matin.)
+>
+> **Essayé sur votre iPhone le 02/12**, dans Opus Dev : « j'aime bien les 3
+> propositions ». Votre seule critique — dans « Classique », les cases
+> Quantité, Prix unitaire, TVA et Total trop grandes par rapport à la
+> désignation — a fait **M1 bis** le jour même : voir (c bis). Les questions
+> du (b) restent ouvertes une par une.
 
 **Votre réponse** :
 
@@ -6173,6 +6179,11 @@ de la cascade CSS, pas la page imprimée par WebKit.
   recommandée — au début du détail, puis de nouveau au début de chaque zone
   et de chaque pièce, et avant les options. En haut de chaque page, comme
   vos anciens devis, ce serait une étape à part, à essayer après M1.
+- [x] **L'essai de M1 sur votre iPhone, le 02/12** : « j'aime bien les 3
+  propositions » (en bloc, sans réponse question par question).
+- [x] **Votre critique de « Classique »** (02/12, après l'essai) : devant
+  trois images, **« Ajustées au devis (Recommandé) »**. Construit le 02/12,
+  c'est M1 bis : voir (c bis).
 
 **(a) À vous : cinq décisions.** Aucune ne presse ; chacune dit ce qu'elle
 change et quand la prendre (deux attendent l'essai sur l'iPhone, une se
@@ -6188,9 +6199,12 @@ prend avant M2).
   une ligne. **Quand** : après la question 8 de l'iPhone, posée sur un de
   vos brouillons à longue désignation (les exemples ne le montrent pas).
 - [ ] **PAGE-2 — en « Classique », une désignation très longue** (environ
-  1 500 à 1 680 caractères ou plus, selon le texte) ne tient plus sur une
-  page et se coupe entre deux pages, sans rien perdre sous Chromium, avec
-  une page de plus (« Exemple : 1 ligne » avec une désignation de 2 000
+  1 500 à 1 680 caractères ou plus, selon le texte ; mesuré AVANT M1 bis :
+  la désignation, plus large depuis, repousse ce seuil — le cas des textes
+  de 2 000 caractères passe de 9 à 8 pages, mesuré sous Chromium par la
+  recommandation sur son prototype ; le seuil n'est pas remesuré) ne tient
+  plus sur une page et se coupe entre deux pages, sans rien perdre sous
+  Chromium, avec une page de plus (« Exemple : 1 ligne » avec une désignation de 2 000
   caractères : 6 pages au lieu de 5). Les titres des colonnes ne se
   répètent pas en haut de la page suivante. Une parade (la désignation sur
   une rangée à elle, toute la largeur) changerait les pages de
@@ -6240,7 +6254,8 @@ prend avant M2).
 Une précision qui vaut pour les trois premières : les pages des trois
 présentations sont FIGÉES dans une référence — celles d'« Épuré » depuis
 `226a3ab`, celles de « Classique » et de « Compact » depuis `2d1ce46` (puis
-`e282f1b`, `1f87da1`). PAGE-1 et PAGE-2 changent des pages de « Classique »
+`e282f1b`, `1f87da1` ; celles de « Classique » refaites par M1 bis,
+`70a7344`). PAGE-1 et PAGE-2 changent des pages de « Classique »
 ou de « Compact » ; PAGE-3 change aussi celles d'« Épuré », et le code E1.
 Si vous décidez de les changer, la référence se refait par une décision
 visible : le fichier de référence supprimé ET sa constante remise à vide,
@@ -6252,6 +6267,11 @@ remise à vide suffit — le fichier doit partir aussi.
 
 **(b) Les questions sur votre iPhone** — dans Opus Dev, après `git pull`
 et `npx expo start -c` :
+
+Vous avez essayé M1 en bloc le 02/12 ; ces questions restent ouvertes une
+par une. Depuis M1 bis, les colonnes de « Classique » ne sont plus celles que
+vous avez vues : relisez les questions 4 et 11 avec la nouvelle page, et
+voyez les trois nouvelles (16 à 18), en fin de liste.
 
 L'écran
 
@@ -6288,11 +6308,12 @@ La page
 - [ ] 10. Revenez à « Épuré » : même nombre de pages qu'au début ?
 - [ ] 11. « Exemple : 60 lignes » → « Détails de la fabrication » : les huit
   codes sont-ils E1 `eca09b1c`, E5 `329616fc`, E60 `3c820a3c`, Eu
-  `57b90ad1`, En `eb09f397`, **Ec `80c2204b`**, **Ek `b93f90c3`**, tampon
-  `04bea5c4` ? (Ec et Ek sont nouveaux : jamais vus sur un iPhone. Égaux,
-  ils diraient que votre téléphone compose le texte des pages « Classique »
-  et « Compact » exactement comme l'ordinateur — pas leur mise en page,
-  que seule votre réponse aux autres questions dit.)
+  `57b90ad1`, En `eb09f397`, **Ec `8d46d808`** (depuis M1 bis ; c'était
+  `80c2204b` avant), **Ek `b93f90c3`**, tampon `04bea5c4` ? (Ec et Ek sont
+  nouveaux : jamais vus sur un iPhone. Égaux, ils diraient que votre
+  téléphone compose le texte des pages « Classique » et « Compact »
+  exactement comme l'ordinateur — pas leur mise en page, que seule votre
+  réponse aux autres questions dit.)
 - [ ] 12. Sur un vrai brouillon, en Classique : ressemble-t-il à vos anciens
   devis ? Qu'y manque-t-il ? (La réponse prépare M2 : le logo au centre.)
 
@@ -6304,6 +6325,28 @@ Facultatif
   l'attente, rouvrez : un message ? Combien de temps ?
 - [ ] 15. Si un de vos brouillons a une très longue désignation : en
   Classique, est-elle coupée entre deux pages ? (C'est PAGE-2.)
+
+M1 bis — les colonnes ajustées au devis (depuis le 02/12)
+
+- [ ] 16. Les cinq exemples de « Mes devis », en « Classique » : les
+  colonnes de chiffres sont-elles plus étroites, la désignation plus large ?
+  Un montant est-il coupé, ou touche-t-il un trait ? Les traits restent-ils
+  droits d'une rangée à l'autre ? (L'ordinateur de travail donne, en mm,
+  Quantité · Prix · TVA · Total : « 1 ligne » 16 · 19 · 10 · 22, « 5 postes »
+  16 · 19 · 10 · 26, « 60 lignes » 25 · 19 · 10 · 26, « tout urgent »
+  16 · 19 · 10 · 19, « bâtiment neuf » 16 · 22 · 10 · 22 ; avant, 26 · 33 ·
+  14 · 33 partout.)
+- [ ] 17. « Exemple : 60 lignes » → « Détails de la fabrication » : **Ec
+  vaut-il `8d46d808` ?** Égal, il dit que votre téléphone calcule les
+  largeurs comme l'ordinateur — pas la mise en page, que seuls vos yeux
+  jugent.
+- [ ] 18. Un brouillon d'ESSAI, à supprimer ensuite : une ligne de
+  99 999,999 forfaits à 0,01 €, une ligne d'1 forfait à 1 200 000,00 € HT, et
+  une option d'1 forfait à 150 000,00 € HT. En « Classique », les colonnes
+  montent au plus large (29 · 30 · 10 · 34 mm, calculé par la règle). Une
+  case touche-t-elle sa voisine ? Un trait est-il cassé ? Un montant est-il
+  coupé ? C'est le seul essai qui montre comment votre iPhone dessine la
+  police — rien ici ne le mesure.
 
 À savoir avant l'essai : « Classique » en franchise (sans colonne TVA) ne se
 verra pas sur votre iPhone, puisque votre entreprise et les exemples sont au
@@ -6399,7 +6442,8 @@ kilo-octets (TECHNIQUE-1).
   devenu sans effet) : sans danger, mais il faudra la mettre à jour dans le
   même changement, en le disant.
 - [ ] **A.6 écrit en dur les trois versions** (instantané 2, composition 4,
-  gabarit 3) : M2, qui les montera, doit le changer en le disant. Et la
+  gabarit 3 — **4 depuis M1 bis**) : M2, qui les montera (le gabarit de 4
+  à 5), doit le changer en le disant. Et la
   phrase du dépliant dit « l’aperçu s’ouvre toujours en « Épuré » » : M2,
   qui gardera votre choix, la changera, avec sa copie dans le contrôle H.2
   et la règle de ce contrôle qui refuse aujourd'hui « Mon entreprise » et
@@ -6446,6 +6490,171 @@ référence (C.11 a) refuse toute page changée sans décision. Et, à part,
 `bfdd854` : `ws` (un avis « haute » neuf, le 01/12 au soir) rejoint les
 outils de `verifier-dependances`, mesuré absent du paquet iOS ; rien à
 faire.
+
+**(c bis) M1 bis — « Classique » aux colonnes ajustées au devis (02/12/2026)**
+
+> **Ce que M1 bis a fait** (la section « « Classique » aux colonnes ajustées
+> au devis — M1 bis » de CLAUDE.md dit tout) : dans « Classique », les
+> colonnes Quantité, Prix unitaire, TVA et Total ne sont plus fixes. Chaque
+> devis prend, colonne par colonne, la plus petite des largeurs prévues qui
+> tient tous ses chiffres ; la désignation prend le reste — sur les cinq
+> exemples, elle passe de 51,7 mm à 77,6 à 93,8 mm (mesuré sous Chromium, à
+> la largeur que votre iPhone met en page). « Épuré » et « Compact » ne
+> changent pas d'un caractère. Au passage, une quantité absurde mais
+> permise, « 99 999,999 forfaits », DÉBORDAIT de sa colonne depuis M1 :
+> corrigé. Aucune migration, aucune reconstruction : `git pull`, puis
+> `npx expo start -c`. **Rien de M1 bis n'a été vu sur votre iPhone** : les
+> questions 16 à 18 du (b).
+
+- [x] Votre décision du 02/12 : **« Ajustées au devis (Recommandé) »**.
+- [x] Construit le 02/12 : `70a7344` (les colonnes, leurs contrôles, la
+  référence refaite), `f893ee8` (la référence atteint chaque largeur
+  prévue), `812c4cf` (trois trous du banc final fermés). Pas encore envoyé
+  au moment où ces lignes sont écrites.
+
+**Trois choses faites sans vous, à vous dire** (pas à vous demander) :
+
+- le total d'une **option** reste sur **deux lignes** (« 240,00 € HT, soit /
+  264,00 € TTC »), comme en M1 : la colonne Total monte à 26 mm dès qu'il y a
+  une option, 30 mm dès 1 000 € HT, 34 mm dès 100 000 € HT. Sur trois lignes,
+  la désignation gagnerait 4 mm, mais un devis à 40 options prendrait une
+  page de plus (mesuré sur des colonnes fixes) ;
+- **le « filet »** : si, sur votre iPhone, un texte s'imprimait plus large
+  que le calcul, sa case s'élargirait sur sa ligne au lieu de déborder sur la
+  voisine. Avec le calcul, il ne joue pas (mesuré sur ordinateur : sous
+  Chromium, aucune ligne décalée ; sous WebKit, le moteur de l'iPhone, trois
+  lignes sur 488 décalées d'1/16 de pixel, invisible) ;
+- **deux devis n'ont plus forcément les mêmes largeurs de colonnes** (le prix
+  à 19 mm sur « 60 lignes », à 26 mm sur un devis de gros œuvre à
+  150 000 €) ; dans un même devis, tout reste aligné.
+
+**Ce qui reste, mineur** — la relecture unique de M1 bis, un contradicteur
+par constat : 7 constats, tous mineurs, aucun corrigé. Leurs noms
+(PAGE-1, TECHNIQUE-1…) sont ceux de CETTE relecture : ce ne sont pas
+PAGE-1 et TECHNIQUE-1 de M1, plus haut.
+
+- [ ] **PAGE-1 de M1 bis — au pire, la désignation est un peu plus étroite
+  qu'en M1.** Avec une quantité de 7 chiffres en forfaits (ou 8 en jours), un
+  prix d'au moins 1 million d'euros HT, une option d'au moins 100 000 € HT ET
+  une ligne sans TVA, les colonnes font 29 · 30 · 14 · 34 mm, et la
+  désignation 50,65 mm, 1,06 de moins qu'en M1 ; avec de longues
+  désignations, un tel devis prend une ou deux pages de plus (MESURÉ sous
+  Chromium par la contradiction ; sous WebKit, 0,01 mm d'écart au plus).
+  Mais une ligne sans TVA au régime réel empêche de remettre le devis
+  (`devis_taux_sans_tva`) : sur un devis remissible, les colonnes font au
+  plus 29 · 30 · 10 · 34 = 103 mm (106 en M1), la désignation 54,89 mm
+  (51,71 en M1), et le nombre de pages ne bouge pas. **Rien à changer** ;
+  borner la somme des colonnes à 106 mm serait une décision à vous, et
+  demanderait de monter `VERSION_GABARIT`. La recommandation avait écrit
+  « ≈ aujourd'hui » pour ce cas, et la relecture « 99 mm » pour le devis
+  remissible : les deux étaient faux.
+- [ ] **TECHNIQUE-1 de M1 bis — le message d'un refus diffère en
+  « Classique ».** Un total qui n'est pas une chaîne y lève « une case n’est
+  pas une chaîne », au lieu de « un total n’est pas une chaîne » (MESURÉ ;
+  avant M1 bis, les trois présentations disaient « un total »). Rien de faux
+  ne s'affiche : la composition rend toujours une chaîne (lu). La correction :
+  passer le libellé à `prendre` dans `largeursDeClassique`
+  (`src/lib/devis-html.js`).
+- [ ] **TECHNIQUE-2 de M1 bis — un nombre du commentaire** : le commentaire
+  « CLASSIQUE » de `devis-html.js` donne 27,96 mm pour « 99 999,999
+  forfaits » ; c'est la mesure de Chromium, crénage compris. La règle, elle,
+  calcule 28,17 mm (19 238 unités, MESURÉ). Écrire les deux. Le palier de
+  29 mm tient dans les deux cas.
+- [ ] **CONTROLES-1 de M1 bis — les lignes « fourniture non comprise » ou
+  « réparation urgente » ne sont dans aucun contrôle des largeurs.** Ni
+  l'oracle (C.11.8 : ses porteurs sont le poste, le poste offert, l'option,
+  l'option offerte) ni le balayage de `mesure-apercu` n'ont de ligne à
+  précisions. Une règle qui saute ces lignes passe TOUT (MESURÉ :
+  `verifier-apercu` code 0, `npm run verifier` 60 sur 60, `mesure-apercu`
+  366 justes, 0 en échec), et décale les traits de ces lignes jusqu'à 12 mm
+  sous leur titre (11,96 sous Chromium, 12,04 sous WebKit), sans rien faire
+  déborder : le filet élargit la case. La correction, mesurée : trois
+  porteurs de plus (un poste « fourniture non comprise » et « réparation
+  urgente », une option « fourniture non comprise ») ; sous ce sabotage,
+  C.11.8 rougit (584 fautes), sans lui il reste vert. Et des lignes à
+  précisions dans le balayage de `mesure-apercu`.
+- [ ] **CONTROLES-2 de M1 bis — les lignes rangées après une zone ou une
+  pièce ne sont vues que par Ec.** Une règle qui ne lit que les lignes
+  d'avant la première zone fait rougir H.6 seul ; une fois Ec recopiée (le
+  geste qu'une étape future fera), tout repasse au vert (MESURÉ). Effet :
+  des traits décalés de 7,98 et 3,99 mm, rien ne déborde. La correction,
+  mesurée : un porteur « poste après une zone et une pièce » (292 fautes
+  sous ce sabotage). **À faire avant M2** : M2 recopiera Ec si la page
+  « Classique » des exemples change (déduit).
+- [ ] **CONTROLES-3 de M1 bis — l'empreinte « colonnes » de B.15 couvre les
+  DONNÉES de la règle (police, avances, paliers, marge), pas son CODE.** Le
+  sabotage de CONTROLES-1 change les largeurs d'un vrai devis (le prix de
+  24 à 19 mm) sous le même `VERSION_GABARIT` 4, et B.15 reste vert (MESURÉ).
+  La correction : ranger aussi l'empreinte du code des fonctions de la
+  règle (`unitesDe`, `tient`, `lignesDe`, `palierDe`, `largeursDeClassique`,
+  `largeursValables`, `montantDeClassique`, `ajoutsDeClassique`), lu par
+  l'arbre syntaxique et sans les commentaires, comme pour le tampon ; un
+  simple remaniement demandera alors de monter `VERSION_GABARIT`. **Avant
+  2c-3**, où un devis remis sera figé.
+- [ ] **CONTROLES-4 de M1 bis — A.6 ne refuse pas les flottants**, alors que
+  le commentaire du gabarit (« TOUT EN ENTIERS : ni flottant, ni arrondi
+  (`verifier-apercu`, A.6) ») dit qu'il les refuse. Mesuré : `tient`
+  réécrit en flottants, `verifier-apercu` rend 0. Aucune page ne change
+  aujourd'hui : pour toute valeur de 0 à 1 000 000 unités et chacun des 12
+  paliers, la forme entière et la forme flottante donnent le même
+  résultat (MESURÉ ; l'écart le plus petit au seuil vaut 4,4 cent-millièmes
+  de mm). La correction : soit corriger le commentaire et le libellé
+  d'A.6, soit refuser, dans la partie des colonnes du gabarit, la division
+  et tout nombre non entier hors des chaînes CSS, lus par l'arbre
+  syntaxique.
+
+**Ce qui reste ouvert, non vérifié** :
+
+- [ ] **Rien sous CoreText, rien sur l'iPhone** : la marge de 0,15 mm est
+  calculée, et mesurée sous le WebKit de Playwright sous Linux, où le texte
+  est façonné autrement que sur l'iPhone ; le balayage de `mesure-apercu`
+  tourne sous Chromium (l'espace à 550 unités, contre 576 sous WebKit), et
+  la tolérance de 0,1 px qu'il faudrait sous WebKit n'y est pas exercée.
+- [ ] **En franchise, trois largeurs prévues ne sont atteintes par aucune
+  valeur** (le prix à 30 mm, le total à 30 et 34 mm : sans « HT », huit
+  chiffres tiennent dans 26 mm). Elles sont notées, pas refusées
+  (`PALIERS_HORS_DE_LA_FRANCHISE`) : si une forme nouvelle les atteignait,
+  C.11.8 rougirait, et c'est voulu.
+- [ ] **Une ligne « sans taux » au réel laisse la colonne TVA vide** : l'oracle
+  l'attend vide. C'est une décision prise par la construction, à relire —
+  la base ne produit pas une telle ligne (`devis_ligne_forme_check` exige un
+  taux sur tout poste et toute option, lu), et l'oracle la marque « hors de
+  la base ».
+- [ ] **Les valeurs des 12 cas « par palier »** ont été choisies par une
+  sonde qui se servait de `palierDe` du gabarit ; elles sont écrites en dur,
+  et l'oracle, écrit à part, les juge sans faute. Que « la plus longue
+  valeur » de chaque palier soit bien celle-là est déduit, pas prouvé sur
+  toutes les valeurs (les chiffres tabulaires ont tous la même largeur).
+- [ ] **Le banc final complet n'a pas été rejoué après `812c4cf`** (seulement
+  les trois trous, leurs variantes et 14 sabotages des vérifications
+  nouvelles) ; un oracle neutralisé EN MÊME TEMPS que le défaut qu'il garde
+  n'a pas été joué (la même famille que C14 et C16 de 2c-2, et que les
+  sabotages des vérifications de M1) ; les marges essayées par « la
+  référence voit chaque décision » s'arrêtent à 1 mm ; et les formes
+  « hors de la base » (sans unité, sans taux) n'y comptent pas — à remettre
+  si la base acceptait un jour de telles lignes.
+- [ ] **`mesure-apercu` et les exports n'ont pas été rejoués après
+  `70a7344`** : `src/` n'a pas bougé depuis (`git diff` vide), et
+  `mesure-apercu` ne lit ni le corpus de B.15 ni les formes de l'oracle. Le
+  `.hbc` iOS reste donc à 8 073 033 octets, 54 700 sous le plafond (déduit
+  pour les deux commits suivants).
+- [ ] **La borne des avances tient par compensation** : la police a 45 paires
+  de crénage positives (dont r+f, r+t et é+a, qui tombent dans
+  « forfaits », « Offert », « linéaires ») ; sur toutes les valeurs
+  possibles, le crénage net resserre ou ne fait rien (mesuré sous Chromium
+  par la critique de la page). **Ajouter une unité, c'est ajouter ses
+  caractères à `AVANCES`, lus dans la police, et revérifier cette
+  compensation.**
+- [ ] **Le goût, à juger sur votre iPhone** : des chiffres plus serrés contre
+  le trait suivant, « Prix unitaire » à 1,4 mm de sa case, des colonnes qui
+  changent d'un devis à l'autre, « 125,75 m / linéaires » sur deux lignes.
+- [ ] **M2 en dépend** : son chemin du banc monte le gabarit de 4 à 5 (plus
+  de 3 à 4), A.6 change encore, les 14 cas nouveaux entrent dans son
+  corpus, et Ec changera si la page « Classique » des exemples bouge.
+- [ ] **Une note de méthode** : le disque du conteneur s'est rempli pendant
+  la relecture (`/` à 100 %, 78 Mo libres le 02/12 au soir, mesuré par
+  `df`) ; la contradiction a travaillé dans `/dev/shm`. Un banc retire ses
+  clones quand il a fini.
 
 **(d) Une idée à vous, notée, PAS à construire maintenant : une adresse
 e-mail Opus pour chaque artisan, gérée par son agent (01/12/2026).**
@@ -6519,7 +6728,11 @@ publie », appliquée à l'envoi : l'agent écrit, l'artisan envoie).
 - [ ] **D'abord, l'essai sur votre iPhone** (les questions du (b)), puis vos
   décisions du (a). Le budget de poids (TECHNIQUE-1) est décidé le 02/12 :
   M2 peut commencer.
-- [ ] **M2 : le choix enregistré et le logo.** Le choix de la présentation
+- [x] **M1 bis : les colonnes de « Classique » ajustées au devis** (votre
+  critique du 02/12), construit le 02/12 : voir (c bis).
+- [ ] **M2 : le choix enregistré et le logo.** Depuis M1 bis, M2 part du
+  gabarit 4 et le monte à 5 (A.6 change encore) ; son cahier le prévoit déjà
+  (« celui de départ + 1 »). Le choix de la présentation
   se fera une fois, dans « Mon entreprise » ; le logo s'envoie depuis la
   Photothèque ou Fichiers, en PNG ou JPEG, et se range dans un espace privé
   à part, `logos`. **Il y aura une migration**, et la fonction `compte`
@@ -6532,11 +6745,12 @@ publie », appliquée à l'envoi : l'agent écrit, l'artisan envoie).
 - [ ] Puis 2c-3a, 2c-3b, 2c-4, 2c-5 (le numéro, la remise, l'envoi, la
   signature).
 
-**Pas vérifié, à savoir** : rien sur l'iPhone — ni la rangée au pouce, ni le
-dépliant, ni VoiceOver, ni une seule page de « Classique » ou de « Compact »
-imprimée par votre téléphone (les nombres de pages ci-dessus viennent de
-l'ordinateur de travail, à titre indicatif) ; Ec et Ek ne sont vus sur aucun
-iPhone ; l'état « appuyé » des rangées `Option`, après leur déménagement
+**Pas vérifié, à savoir** : M1 a été essayé en bloc sur votre iPhone le
+02/12, mais rien en détail — ni la rangée au pouce, ni le dépliant, ni
+VoiceOver, ni une seule page de « Classique » ou de « Compact » imprimée par
+votre téléphone (les nombres de pages ci-dessus viennent de l'ordinateur de
+travail, à titre indicatif) ; Ec (`8d46d808` depuis M1 bis) et Ek ne sont
+vus sur aucun iPhone ; l'état « appuyé » des rangées `Option`, après leur déménagement
 dans `ui.js`, n'a pas été comparé.
 
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
