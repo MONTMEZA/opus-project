@@ -917,10 +917,18 @@ const BORDS_DE_JOUR = [
 
 /* CE QUE LE SOUS-PROCESSUS REND (A.6) : tous les cas A, et les bords de
    jour. Le même calcul est fait ici, dans le processus du contrôle. */
+/* Un gabarit qui LÈVE sur un cas (un logo faux, depuis M2) ne fait pas
+   tomber le contrôle entier ici, avant toute section : la page vaut alors
+   « LÈVE : … », et ce sont les sections qui jugent les pages (B.15, C.3,
+   C.13…) qui le nomment (trouvé au banc de l'étape 2a, S30 et S32 : le
+   contrôle s'arrêtait sur une pile, sans nommer aucune vérification). */
+const pageOuLevee = (document) => {
+  try { return devisHtml(document, POLICES_ESSAI); } catch (e) { return `LÈVE : ${e && e.message}`; }
+};
 const deterministe = () => ({
   cas: CAS_A.map((c) => {
     const r = resultat(c);
-    return { nom: c.nom, ...r, html: r.document ? devisHtml(r.document, POLICES_ESSAI) : null };
+    return { nom: c.nom, ...r, html: r.document ? pageOuLevee(r.document) : null };
   }),
   jours: BORDS_DE_JOUR.map(([e]) => jourAParis(e)),
 });
@@ -1556,7 +1564,7 @@ section('A.7 Le logo pur (M2, cahier §3.3) : signature, en-tête, faits, plan �
 }
 
 section('A.8 Le contrat de documentDuDevis (M2, cahier §3.4, PT-7) : il LÈVE sur un appel faux ; un logo illisible = aucun logo');
-{
+try {
   const leve = (f) => { try { f(); return false; } catch { return true; } };
   const sans = RESULTATS_A[0].r.instantane;
   const avec = structuredClone(sans);
@@ -1596,6 +1604,11 @@ section('A.8 Le contrat de documentDuDevis (M2, cahier §3.4, PT-7) : il LÈVE s
   egal(dPng.logo, { type: 'image/png', base64: LOGOS.PNG_OPAQUE }) && egal(dJpgPng.logo, { type: 'image/png', base64: LOGOS.PNG_PALETTE })
     && egal(dJpeg.logo, { type: 'image/jpeg', base64: LOGOS.JPEG_VIGNETTE })
     && [dPng, dJpgPng, dJpeg].every((d) => egal(sansSonLogo(d), docSans)), JSON.stringify([dPng.logo && dPng.logo.type, dJpgPng.logo && dJpgPng.logo.type]));
+} catch (e) {
+  /* Une composition qui LÈVE ici (un cas de départ qui aurait gagné un
+     logo_chemin — banc de l'étape 2a, S31) se NOMME, au lieu d'arrêter le
+     contrôle sur une pile. */
+  verifier('A.8 la section se termine (sinon : la composition, ou le cas de départ « réel, complet », a changé)', false, e && e.message);
 }
 
 /* ================================================================== */
@@ -3374,7 +3387,10 @@ section('B.18 Où « Classique » posera les titres des colonnes (M1) : un oracl
     const { motifs: ignores, ...entrees } = lu18 && lu18.ok ? lu18.donnees : {};
     const r = lu18 && lu18.ok ? instantaneDuDevis({ ...entrees, maintenant: MAINTENANT }) : null;
     if (!r || !r.ok) { fautesEx.push(`${nom} : ne se compose pas (${ignores ? 'motifs lus' : 'sans motifs'})`); continue; }
-    juger18(nom, r.instantane, documentDuDevis(r.instantane), fautesEx);
+    /* Le logo, comme la composition le reçoit (M2) : un exemple qui en
+       porterait un se compose avec lui — et H.6 le voit. Une composition qui
+       lève se nomme ici (banc de l'étape 2a, S33). */
+    try { juger18(nom, r.instantane, documentDuDevis(r.instantane, { logo: lu18.donnees.logo }), fautesEx); } catch (e) { fautesEx.push(`${nom} : ${e.message}`); }
   }
   verifier('B.18 les cinq exemples : les titres là où l’oracle les attend', fautesEx.length === 0, fautesEx.slice(0, 4).join(' | '));
   /* UN CAS EN TOUTES LETTRES (P18) : deux zones, une pièce, une première
@@ -7327,8 +7343,16 @@ await sousGarde('C.13', async () => {
   const LEVEES = [
     ['un type hors liste (image/gif)', { type: 'image/gif', base64: LOGOS.GIF }],
     ['un type absent', { base64: LOGOS.PNG_OPAQUE }],
-    ['un base64 malformé', { type: 'image/png', base64: 'iVBORw0K$goA' }],
-    ['un « = » au milieu', { type: 'image/png', base64: 'iVBO=w0KGgoA' }],
+    ['un base64 malformé', { type: 'image/png', base64: 'iVBORw0KGgo$' }],
+    /* Les trois caractères qui FERMERAIENT l'adresse ou l'attribut (S7) :
+       une espace, un guillemet, une parenthèse — chacun APRÈS le début d'un
+       PNG (« iVBORw0KGgo ») et à une place où la longueur reste un multiple
+       de 4 : seul l'alphabet peut le refuser (un « $ » glissé dans le début
+       était refusé par le début, pas par l'alphabet — trouvé au banc, S7). */
+    ['un base64 avec une espace', { type: 'image/png', base64: 'iVBORw0KGgo ' }],
+    ['un base64 avec un guillemet', { type: 'image/png', base64: 'iVBORw0KGgo"' }],
+    ['un base64 avec une parenthèse', { type: 'image/png', base64: 'iVBORw0KGgo)' }],
+    ['un « = » au milieu', { type: 'image/png', base64: 'iVBORw0KGgo=AAAA' }],
     ['une longueur non multiple de 4', { type: 'image/png', base64: 'iVBORw0KGgo' }],
     ['trop long', { type: 'image/png', base64: trop }],
     ['un début qui contredit le type', { type: 'image/jpeg', base64: LOGOS.PNG_OPAQUE }],
