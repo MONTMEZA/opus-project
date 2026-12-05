@@ -631,6 +631,10 @@ console.log('\nCe que l’écran dit d’une entreprise : jamais « vérifiée �
     /* …et, depuis l'étape 0 bis de M2 (05/12/2026, TECHNIQUE-2), le calcul
        des empreintes d'Opus Dev, sorti de `composition-apercu.js`. */
     'src/lib/empreintes-apercu.js',
+    /* …et, depuis l'étape 2a de M2 (05/12/2026), le logo pur (`logo.js`) :
+       la signature d'un fichier, son en-tête, ses faits — et ses refus,
+       que l'étape 4 montrera à l'artisan. */
+    'src/lib/logo.js',
     /* …et, depuis l'étape 2c-2 (30/11/2026, cahier §8.1, DÉCIDÉ), les
        textes de droit que la page IMPRIME (`mentions-devis.js`). Les textes
        officiels qu'il reproduit disent « certifie » (les modèles de

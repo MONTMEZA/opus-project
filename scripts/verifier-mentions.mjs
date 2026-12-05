@@ -85,6 +85,7 @@ import { rowToDevis, ligneDepuisBase, totauxDepuisBase, MOTIFS_DEVIS } from '../
 import { MOTIFS, TYPES_INSTALLATION, enteteImprimeDetaille } from '../src/lib/emetteur.js';
 import { clientDepuisBase } from '../src/lib/clients.js';
 import { formeCourte } from '../src/data/formes-juridiques.js';
+import { PNG_PALETTE } from './donnees/logos-essai.mjs';
 
 let echecs = 0;
 const verifier = (nom, ok, detail = '') => {
@@ -868,6 +869,24 @@ const branchesEcheance = {};
 const fautesPage = [];
 const refus = [];
 let pages = 0;
+/* AVEC UN LOGO (M2, étape 2a ; cahier M2 §7.3) : le logo ne déplace aucune
+   mention. Sur QUELQUES cas seulement (le plafond de 30 s ci-dessous) — un
+   cas sur 120 du plan, et les cas nommés —, le même instantané reçoit un
+   chemin de logo, la composition le petit logo de démonstration (un PNG à
+   palette, `scripts/donnees/logos-essai.mjs`), et l'on exige : le MÊME
+   document à la clé `logo` près ; dans chaque présentation, le MÊME texte de
+   page (une image n'a pas de texte), le même ordre des blocs, le même
+   nombre de `.page-a-part`, UNE image et un seul bloc de logo, posés avant
+   le premier titre de section. */
+const CHEMIN_DU_LOGO_ICI = 'pro-essai/logo-1764950400000.png';
+const AVEC_LOGO_ICI = new Set(PLAN.filter((x, k) => k % 120 === 0 || !/^(paires|produit) /.test(x.nom)).map((x) => x.nom));
+const fautesLogo = [];
+let pagesAvecLogo = 0;
+const ordreDesBlocsDe = (doc, html) => INVARIANTS_DE_PAGE.ordreDesBlocs.map((k) => {
+  if (k === 'signatures') return doc.signatures ? html.indexOf('<div class="signatures">') : -1;
+  if (k === 'source') return doc.emetteur.source ? html.indexOf('<p class="source">') : -1;
+  return doc[k] ? html.indexOf(`<p class="titre-section">${doc[k].titre.replace(/&/g, '&amp;')}</p>`) : -1;
+});
 const vuDans = new Set();
 const POLICES_ESSAI = Object.freeze({ inter400: 'SU5URVItNDAw', inter700: 'SU5URVItNzAw', oswald600: 'T1NXQUxELTYwMA==' });
 const ENTITES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': '\'' };
@@ -955,6 +974,18 @@ for (const { nom, c } of PLAN) {
     const vues = chainesDe(doc.conditions).filter((t) => toutes.includes(t));
     if (JSON.stringify(vues) !== JSON.stringify(attendue ? [attendue] : [])) fautesEcheance.push(`${nom} (${x}, ${branche}) : ${JSON.stringify(vues)}`);
   }
+  let docLogo = null;
+  if (AVEC_LOGO_ICI.has(nom)) {
+    try {
+      docLogo = documentDuDevis({ ...i, emetteur: { ...i.emetteur, logo_chemin: CHEMIN_DU_LOGO_ICI } },
+        { logo: { chemin: CHEMIN_DU_LOGO_ICI, base64: PNG_PALETTE } });
+    } catch (err) { fautesLogo.push(`${nom} : la composition avec un logo lève (${err.message})`); }
+    if (docLogo) {
+      const { logo, ...reste } = docLogo;
+      if (!logo || logo.type !== 'image/png' || logo.base64 !== PNG_PALETTE) fautesLogo.push(`${nom} : le document ne porte pas le logo`);
+      if (JSON.stringify(trier(reste)) !== JSON.stringify(trier(doc))) fautesLogo.push(`${nom} : le document change, au-delà de la clé « logo »`);
+    }
+  }
   const mixte = EXCEPTION_URGENCE.includes(x) && !f.neuf && f.uneUrgente && !f.toutUrgent;
   const retr = doc.retractation;
   const premiere = retr && retr.enveloppes[0] ? retr.enveloppes[0].map((el) => el.texte) : [];
@@ -993,6 +1024,31 @@ for (const { nom, c } of PLAN) {
     if (aPart !== (doc.formulaire ? 1 : 0)) fautesPage.push(`${ici} : ${aPart} élément(s) .page-a-part pour ${doc.formulaire ? 'un' : 'aucun'} formulaire`);
     if (doc.formulaire && !html.includes(`<div class="droit ${INVARIANTS_DE_PAGE.classePageAPart}"><div class="garde-ensemble"><p class="titre-section">${MD.REPRODUITS.formulaire[0]}</p>`)) {
       fautesPage.push(`${ici} : le formulaire ne commence pas son bloc .page-a-part`);
+    }
+    if (docLogo) {
+      let hl = null;
+      try { hl = devisHtml(docLogo, POLICES_ESSAI, presentation); } catch (err) { fautesLogo.push(`${ici} : le gabarit lève avec un logo (${err.message})`); }
+      if (hl) {
+        pagesAvecLogo += 1;
+        /* Les balises deviennent des espaces : le bloc du logo en ajoute ; on
+           compare le texte, les blancs réduits. */
+        const plat = (h) => texteDuHtml(h).replace(/\s+/g, ' ').trim();
+        if (plat(hl) !== plat(html)) fautesLogo.push(`${ici} : le texte de la page change avec un logo`);
+        const avec = ordreDesBlocsDe(doc, hl);
+        const sans = ordreDesBlocsDe(doc, html);
+        const presents = avec.filter((q) => q >= 0);
+        if (JSON.stringify(avec.map((q) => q >= 0)) !== JSON.stringify(sans.map((q) => q >= 0))
+          || presents.some((q, k) => k > 0 && q < presents[k - 1])) fautesLogo.push(`${ici} : l’ordre des blocs, avec un logo`);
+        if ((hl.match(/class="[^"]*\bpage-a-part\b[^"]*"/g) || []).length !== (doc.formulaire ? 1 : 0)) fautesLogo.push(`${ici} : .page-a-part, avec un logo`);
+        const images = (hl.match(/<img\b/g) || []).length;
+        const blocs = (hl.match(/class="logo-bloc"/g) || []).length;
+        const im = hl.indexOf('<img ');
+        const titre = hl.indexOf('<p class="titre-section">');
+        if (images !== 1 || blocs !== 1 || im < 0 || (titre >= 0 && im > titre)) {
+          fautesLogo.push(`${ici} : ${images} image(s), ${blocs} bloc(s) de logo, l’image ${titre >= 0 && im > titre ? 'APRÈS' : 'avant'} le premier titre`);
+        }
+        if ((html.match(/<img\b/g) || []).length !== 0) fautesLogo.push(`${ici} : une image sur la page SANS logo`);
+      }
     }
     const s = html.indexOf('<div class="signatures">');
     const ouvert = html.lastIndexOf('<div class="garde-ensemble">', s);
@@ -1046,6 +1102,10 @@ verifier(`sur les ${pages} pages (${PLAN.length} cas × ${PRESENTATIONS_ICI.leng
   + `les signatures jamais seules dans leur enveloppe ; dans Classique (${classiquesJugees} pages), la première ligne chiffrée porte sa quantité et `
   + 'son prix à l’unité dans ses colonnes, des titres de colonnes avant elle',
 pages === 3 * PLAN.length && fautesPage.length === 0 && classiquesJugees > 0, fautesPage.slice(0, 10).join(' | '));
+verifier(`avec un logo (M2), sur ${AVEC_LOGO_ICI.size} cas × ${PRESENTATIONS_ICI.length} présentations (${pagesAvecLogo} pages, le petit logo de `
+  + 'démonstration) : le même document à la clé « logo » près, le même texte de page, le même ordre des blocs, le même formulaire à part, '
+  + 'une image et un seul bloc de logo, avant le premier titre — le logo ne déplace aucune mention',
+AVEC_LOGO_ICI.size >= 8 && pagesAvecLogo === 3 * AVEC_LOGO_ICI.size && fautesLogo.length === 0, fautesLogo.slice(0, 10).join(' | '));
 verifier(`le tout en moins de ${TEMPS_MAX_MS / 1000} s (écrit ici) : ${(duree / 1000).toFixed(1)} s pour ${PLAN.length} cas`, duree < TEMPS_MAX_MS);
 
 console.log('');

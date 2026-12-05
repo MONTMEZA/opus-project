@@ -65,8 +65,16 @@
  * nomme, le nom de l'entreprise et ce que l'artisan tape s'impriment TELS
  * QUELS.
  *
+ * LE LOGO DE L'ENTREPRISE (M2, cahier §3.4) : ses OCTETS sont un paramètre
+ * de la composition (`reglages.logo`), pas un fait de l'instantané — la base
+ * ne sait ni lire la largeur d'une image ni la figer. Le document ne porte la
+ * clé `logo` QUE pour un logo lisible (`faitsDuLogo`, `logo.js`) : aucun
+ * document ancien ne change, et un logo illisible donne EXACTEMENT le
+ * document sans logo. Un appelant qui oublie le logo d'une fiche qui en a un
+ * fait LEVER la composition, au lieu de rendre une page sans logo.
+ *
  * CE FICHIER N'IMPORTE QUE DES FICHIERS PURS (`devis.js`, `emetteur.js`,
- * `centimes.js`, `formats.js`, `../data/mentions-devis.js`,
+ * `centimes.js`, `formats.js`, `logo.js`, `../data/mentions-devis.js`,
  * `../data/travaux-energie.js`) : `node` le fait tourner.
  */
 
@@ -83,6 +91,7 @@ import {
 } from './emetteur.js';
 import { centimesLisibles } from './centimes.js';
 import { nombreDe } from './formats.js';
+import { faitsDuLogo } from './logo.js';
 import { REPRODUITS, OPUS, MARQUEURS_DROIT, TYPES_INSTALLATION_IMPRIMES } from '../data/mentions-devis.js';
 import { TRAVAUX_ENERGIE } from '../data/travaux-energie.js';
 
@@ -118,7 +127,11 @@ import { TRAVAUX_ENERGIE } from '../data/travaux-energie.js';
  *  - `marqueursDeLaPage` : la liste des textes que la composition a posés
  *    COMME marqueurs (« [à compléter : …] », « [pour un particulier : …] »),
  *    pour que le gabarit les colore par ce qu'ils SONT, plus par leur
- *    premier caractère (TECH-4, étape 2). */
+ *    premier caractère (TECH-4, étape 2).
+ * Toujours 4 à l'étape 2a de M2 (05/12/2026) : le document peut porter une
+ * clé `logo`, mais SEULEMENT quand la fiche a un logo lisible — aucun
+ * document ancien ne change (B.15 le prouve sous cette même version) ;
+ * l'étape 2b la montera. */
 export const VERSION_COMPOSITION = 4;
 
 /* L'espace insécable et la case, par leur code : aucun caractère invisible
@@ -479,6 +492,27 @@ function coordonnees({ nom, etablissement, telephone, email }, avecTelephone) {
   return parties.map((x) => x || voir).filter((x, k, t) => !(x === voir && k > 0 && t[k - 1] === voir)).join(', ');
 }
 
+/* LE LOGO D'UNE COMPOSITION (M2) : jugé AVANT tout le reste (une faute de
+   l'appelant ne doit pas passer pour une page sans logo), puis `{ type,
+   base64 }` si `faitsDuLogo` le dit imprimable, sinon `null`. */
+function logoDeLaComposition(emetteur, reglages) {
+  const o = reglages && typeof reglages === 'object' ? reglages : {};
+  const chemin = emetteur.logo_chemin;
+  const rempli = chemin != null && chemin !== '';
+  const donne = Object.prototype.hasOwnProperty.call(o, 'logo') && o.logo !== undefined;
+  if (rempli && !donne) throw new Error('documentDuDevis : la fiche « Mon entreprise » a un logo (logo_chemin) — passez le logo, ou null');
+  const logo = donne ? o.logo : null;
+  if (logo === null) return null;
+  if (typeof logo !== 'object') throw new Error('documentDuDevis : un logo qui n’est ni null ni un objet');
+  if (!rempli) throw new Error('documentDuDevis : un logo, alors que la fiche n’a pas de logo_chemin');
+  if (logo.chemin !== chemin) throw new Error('documentDuDevis : un logo dont le chemin n’est pas celui de la fiche');
+  const lu = typeof logo.base64 === 'string';
+  if (lu === (typeof logo.echec === 'string')) throw new Error('documentDuDevis : un logo a son base64 OU son échec, jamais les deux ni aucun');
+  if (!lu) return null;
+  const f = faitsDuLogo(logo.base64);
+  return f.ok ? { type: f.type, base64: logo.base64 } : null;
+}
+
 /**
  * LE DOCUMENT COMPOSÉ (§4.2) — un objet de CHAÎNES (et `version`, un entier ;
  * `numero.enAttente`, un booléen ; des `null`). Aucun objet venu de la base,
@@ -487,12 +521,23 @@ function coordonnees({ nom, etablissement, telephone, email }, avecTelephone) {
  * `instantane` : la sortie d'`instantaneDuDevis` (`.instantane`). Un
  * instantané absent LÈVE : la composition ne se fait que sur un aperçu
  * possible.
+ *
+ * `reglages.logo` (M2, cahier §3.4 — le cahier le nomme `options`, nom déjà
+ * pris ici par la liste des lignes en option) : le logo de la fiche « Mon entreprise »,
+ * sous une de ses trois formes — `null` (rien à lire), `{ chemin, base64 }`
+ * (lu), `{ chemin, echec }` (pas pu être lu). Il LÈVE quand la fiche a un
+ * `logo_chemin` et que `reglages` n'a pas de clé `logo` À ELLE (« passez le
+ * logo, ou null »), sur un logo non nul sans `logo_chemin`, sur un `chemin`
+ * qui n'est pas `logo_chemin`, et sur un logo qui n'a ni `base64` ni `echec`.
+ * `document.logo` = `{ type, base64 }` seulement si `faitsDuLogo` le juge
+ * imprimable ; sinon, PAS de clé `logo` du tout.
  */
-export function documentDuDevis(instantane) {
+export function documentDuDevis(instantane, reglages = {}) {
   const i = instantane;
   if (!i || typeof i !== 'object' || !i.devis) throw new Error('documentDuDevis : instantané absent');
   const d = i.devis;
   const e = i.emetteur || {};
+  const logoDuDocument = logoDeLaComposition(e, reglages);
   const regime = e.regime_tva === 'reel' || e.regime_tva === 'franchise' ? e.regime_tva : null;
   const reel = regime === 'reel';
   const valable = d.pour_qui_valable ?? null;
@@ -1061,6 +1106,8 @@ export function documentDuDevis(instantane) {
     signatures,
     formulaire,
     avisEcran,
+    /* Le logo, SEULEMENT quand il est lisible : sinon la clé n'existe pas. */
+    ...(logoDuDocument ? { logo: logoDuDocument } : {}),
     marqueursVus: vus,
     numeroAffiche,
     /* Triés par l'ordre des unités de code (`a < b`, jamais `localeCompare`,

@@ -2328,6 +2328,12 @@ export default function SaisieDevisScreen({
         statut: STATUT,
         mode: 'apercu',
         motifs: rMotifs.status === 'fulfilled' && Array.isArray(rMotifs.value) ? rMotifs.value : null,
+        /* M2 (cahier §3.4) : la clé est OBLIGATOIRE pour `composerLApercu`.
+           Le logo n'est pas encore lu ici (étape 3 : après l'émetteur, avec
+           son délai) : `null` dit « rien de passé », et une fiche qui aurait
+           déjà un `logo_chemin` donnerait une page sans logo, que les faits
+           disent « illisible » — jamais une page qui prétend l'avoir. */
+        logo: null,
       },
     };
   };

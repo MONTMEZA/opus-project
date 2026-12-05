@@ -21,8 +21,10 @@
  * fixed` (WebKit ne l'imprime qu'une fois), tout fond (WebKit ne les imprime
  * pas par défaut : les filets font le travail), les arrondis, les ombres,
  * `flex` et `grid` (leur découpage en pages est le moins sûr), les unités
- * d'écran (`px`, `vh`, `vw`). Aucun script, aucun lien, aucune image : une
- * page qui ne peut rien charger ni rien exécuter.
+ * d'écran (`px`, `vh`, `vw`). Aucun script, aucun lien : une page qui ne
+ * peut rien charger ni rien exécuter. UNE image au plus, depuis M2 : le logo
+ * de l'entreprise, dans une adresse `data:` (rien ne se charge), et
+ * seulement quand le document en porte un (voir « LE LOGO », plus bas).
  *
  * LE PAPIER, PAS L'ÉCRAN. Les tailles sont écrites en points du papier ; iOS
  * imprime 1 px CSS à 0,8 pt (D30), un 9 pt du CSS sort donc en 9,6 pt. Les
@@ -78,6 +80,15 @@
  * texte TAPÉ qui commencerait par « [ » s'imprimait en orange, comme si Opus
  * disait qu'il manque quelque chose. La liste passe par PARAMÈTRE, jamais
  * par une variable du module.
+ *
+ * LE LOGO DE L'ENTREPRISE (M2, décisions du propriétaire du 01/12 et du
+ * 02/12/2026) : une seule fois, en haut de la première page, à une taille
+ * FIXE au plus (25 mm de haut en « Classique », 22 en « Épuré », 15 en
+ * « Compact »), jamais agrandi — au centre au-dessus de l'en-tête en
+ * « Classique », en haut à gauche en « Épuré », en haut à droite en
+ * « Compact ». Son élément et ses deux règles ne sont émis QUE si le document
+ * porte un logo (`document.logo`) : une page SANS logo est, au caractère
+ * près, celle d'avant M2 (`verifier-apercu`, C.11 a et H.6).
  *
  * CE FICHIER N'IMPORTE RIEN, et `node` le fait tourner.
  */
@@ -538,6 +549,72 @@ export function feuilleDe(presentation, largeurs) {
    module ; celle de « Classique », à chaque page (`devisHtml`). */
 const FEUILLES = Object.freeze({ epure: feuilleDe('epure'), compact: feuilleDe('compact') });
 
+/* ================================================================== */
+/*  LE LOGO (M2)                                                       */
+/* ================================================================== */
+
+/** Les types d'un logo imprimé : PNG et JPEG (décision du 01/12/2026). */
+export const TYPES_DU_LOGO = Object.freeze(['image/png', 'image/jpeg']);
+/** Le plus long base64 qu'un logo peut avoir : celui de la limite de l'espace
+ *  `logos` (2 097 152 octets, `schema.sql` section 54), soit
+ *  `ceil(2 097 152 / 3) × 4`. Écrit en LITTÉRAL (ce fichier n'importe rien,
+ *  et calcule en entiers) ; `verifier-apercu` (C.13) le recalcule depuis la
+ *  base et le compare. */
+export const LIMITE_DU_LOGO_BASE64 = 2796204;
+/* Le début du base64 de chaque type : la signature d'un PNG
+   (`89 50 4E 47 0D 0A 1A 0A`) et celle d'un JPEG (`FF D8 FF`), encodées. */
+const DEBUT_DU_LOGO = Object.freeze({ 'image/png': 'iVBORw0KGgo', 'image/jpeg': '/9j/' });
+/** LES PLACES DU LOGO, écrites UNE fois (décisions du 02/12/2026, Q1 et Q2) :
+ *  sa largeur et sa hauteur MAXIMALES sur le papier (en mm du CSS : iOS les
+ *  imprime × 1,0667), son côté, et l'air qui le sépare de ce qui suit. Ses
+ *  règles CSS en sont tirées (`REGLES_DU_LOGO`) ; l'écran de « Mon
+ *  entreprise » les lira pour dessiner le cadre (étape 4). */
+export const PLACE_DU_LOGO = Object.freeze({
+  epure: Object.freeze({ largeurMm: 60, hauteurMm: 22, cote: 'gauche', basMm: 3 }),
+  classique: Object.freeze({ largeurMm: 70, hauteurMm: 25, cote: 'centre', basMm: 4 }),
+  compact: Object.freeze({ largeurMm: 50, hauteurMm: 15, cote: 'droite', basMm: 2 }),
+});
+/* Le côté devient une marge : « auto » à gauche ET à droite (au centre), à
+   gauche seulement (calé à droite), rien (calé à gauche, comme le texte). */
+const MARGE_DU_COTE = Object.freeze({ gauche: '', centre: ' margin: 0 auto;', droite: ' margin: 0 0 0 auto;' });
+/** LES DEUX RÈGLES DU LOGO, par présentation : le bloc (l'air sous lui), et
+ *  l'image — `max-width` et `max-height` SEULEMENT, jamais `width` ni
+ *  `height` : CSS garde la proportion, et un petit logo n'est jamais agrandi.
+ *  Ni `float`, ni `position`, ni fond. Ajoutées APRÈS la feuille de la
+ *  présentation, et seulement quand la page porte un logo. */
+export const REGLES_DU_LOGO = Object.freeze(Object.fromEntries(PRESENTATIONS.map((p) => {
+  const x = PLACE_DU_LOGO[p];
+  return [p, Object.freeze([`.logo-bloc { margin: 0 0 ${x.basMm}mm 0; }`,
+    `.logo { display: block;${MARGE_DU_COTE[x.cote]} max-width: ${x.largeurMm}mm; max-height: ${x.hauteurMm}mm; }`])];
+})));
+/* Un caractère de l'alphabet du base64 (A-Z, a-z, 0-9, « + », « / »). */
+const dansLAlphabet = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 43 || c === 47;
+/* L'ÉLÉMENT DU LOGO, ou LÈVE (une faute de programmation, pas un état de
+   l'écran : la composition ne pose `document.logo` que pour un logo qu'elle
+   a lu) — un type hors de `TYPES_DU_LOGO`, un base64 qui n'a pas la bonne
+   FORME (vérifiée par une BOUCLE sur `charCodeAt`, jamais par une expression
+   régulière sur 2,8 millions de caractères sous Hermes : l'alphabet, puis au
+   plus deux « = » à la fin, une longueur multiple de 4), trop long, ou dont
+   le début contredit le type. `alt=""` : l'image ne dit rien de plus que
+   l'identité écrite à côté. */
+function logoDe(l) {
+  if (!l || typeof l !== 'object' || !TYPES_DU_LOGO.includes(l.type)) throw new Error('devisHtml : un logo qui n’est ni un PNG ni un JPEG');
+  const b = l.base64;
+  if (typeof b !== 'string' || b.length === 0 || b.length % 4 !== 0 || b.length > LIMITE_DU_LOGO_BASE64) {
+    throw new Error('devisHtml : un logo dont le base64 est vide, trop long, ou d’une longueur qui n’est pas un multiple de 4');
+  }
+  let egal = 0;
+  for (let i = 0; i < b.length; i += 1) {
+    const c = b.charCodeAt(i);
+    if (c === 61) {
+      if (i < b.length - 2) throw new Error('devisHtml : un logo dont le base64 a un « = » ailleurs qu’à la fin');
+      egal += 1;
+    } else if (egal > 0 || !dansLAlphabet(c)) throw new Error('devisHtml : un logo dont le base64 n’a pas la bonne forme');
+  }
+  if (!b.startsWith(DEBUT_DU_LOGO[l.type])) throw new Error('devisHtml : un logo dont les premiers octets contredisent son type');
+  return `<div class="logo-bloc"><img class="logo" alt="" src="data:${l.type};base64,${b}"></div>`;
+}
+
 /* Une police : une chaîne base64, rien d'autre (aucun guillemet, aucune
    parenthèse ne peut fermer l'adresse), sous la limite. */
 function police(polices, cle) {
@@ -773,7 +850,12 @@ export function devisHtml(document, polices, presentation = PRESENTATION_PAR_DEF
   /* LA FEUILLE : celle d'Épuré ou de Compact, calculée une fois ; celle de
      « Classique », calculée pour CETTE page, d'après ses valeurs (M1 bis). */
   const feuille = presentation === 'classique' ? feuilleDe('classique', largeursDeClassique(lignesDuDocument)) : FEUILLES[presentation];
-  const css = `${policesEnCss(polices)}\n${feuille}`;
+  /* LE LOGO (M2) : seulement si le document en porte un — la clé `logo`
+     n'existe pas sinon, et la page est alors celle d'avant M2, au caractère
+     près. Ses deux règles s'ajoutent APRÈS la feuille, dans la même
+     `<style>`. */
+  const logo = Object.prototype.hasOwnProperty.call(d, 'logo') ? logoDe(d.logo) : '';
+  const css = `${policesEnCss(polices)}\n${feuille}${logo ? `\n${REGLES_DU_LOGO[presentation].join('\n')}` : ''}`;
 
   /* L'EN-TÊTE (bloc 2) : l'émetteur à gauche, le devis à droite. */
   const identite = d.emetteur.identite.map((t, k) => p(k === 0 ? 'nom' : 'mention', chaine(t, 'une ligne d’identité'), marqueurs)).join('');
@@ -786,7 +868,12 @@ export function devisHtml(document, polices, presentation = PRESENTATION_PAR_DEF
     p('', d.enTete.validite, marqueurs),
     p('', d.enTete.cout, marqueurs),
   ].join('');
-  const entete = div('entete', `${div('emetteur', identite)}${div('devis', droite)}`);
+  /* Le logo, à SA place : premier enfant de l'émetteur en « Épuré » (en haut
+     à gauche), de la colonne du devis en « Compact » (en haut à droite,
+     au-dessus de « DEVIS ») ; en « Classique », un bloc à lui, entre la bande
+     et l'en-tête (au centre). */
+  const logoA = (p) => (presentation === p ? logo : '');
+  const entete = div('entete', `${div('emetteur', `${logoA('epure')}${identite}`)}${div('devis', `${logoA('compact')}${droite}`)}`);
 
   /* LES MARQUES DANS LE FLUX (bloc 3) : en page 1, encadrées. */
   const marques = div('marques', ['apercu', 'essai', 'exemple'].filter((k) => d.marques[k] != null)
@@ -849,6 +936,7 @@ export function devisHtml(document, polices, presentation = PRESENTATION_PAR_DEF
   const droit = (k) => blocDeDroit(d[k], 'droit', marqueurs, avecSignatures(k));
   const corps = [
     BANDE,
+    logoA('classique'),
     entete,
     marques,
     client,

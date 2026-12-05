@@ -1,9 +1,10 @@
 /**
- * LES TROIS PDF DE DONNÉES DE L'APERÇU — étape 2c-1, cahier §8.1 E (K16).
+ * LES QUATRE PDF DE DONNÉES DE L'APERÇU — étape 2c-1, cahier §8.1 E (K16) ;
+ * le quatrième depuis M2 (étape 2a, cahier §3.6).
  *
  * CE QUE FAIT CE SCRIPT
  * ---------------------
- * Il fabrique les trois PDF sur lesquels `verifier-apercu` (E) pose le VRAI
+ * Il fabrique les quatre PDF sur lesquels `verifier-apercu` (E) pose le VRAI
  * tampon, dans GitHub, sans navigateur :
  *
  *   - `scripts/donnees/apercu-chromium-1.pdf`  : un devis d'UNE ligne ;
@@ -13,7 +14,11 @@
  *   - `scripts/donnees/apercu-xobjet.pdf`      : le premier, chaque page
  *     enveloppée dans un XObject de forme — ce que fait iOS, qui redessine
  *     chaque page du PDF de WebKit (`CGContextDrawPDFPage`) : ses polices ne
- *     sont plus dans les ressources de la page (T2).
+ *     sont plus dans les ressources de la page (T2) ;
+ *   - `scripts/donnees/apercu-chromium-logo.pdf` (M2) : le devis d'une ligne
+ *     AVEC un logo — un PNG à palette transparente, inventé et figé en
+ *     littéral (`scripts/donnees/logos-essai.mjs`) : Chromium l'embarque
+ *     comme une image ET son masque (deux images, E.5).
  *
  * Les deux premiers sortent de Chromium, par la VRAIE chaîne : l'instantané,
  * la composition, le gabarit, les polices engendrées (`polices-devis.js`),
@@ -42,7 +47,7 @@
  *
  * `--seulement <nom>` (étape 0 de M2, critique PT-1) : n'écrit QUE ce PDF-là
  * (un nom de `scripts/donnees/` que ce script fabrique ; répétable). Sans
- * cette option, le script réécrit les trois — et deux fabrications ne
+ * cette option, le script réécrit les quatre — et deux fabrications ne
  * rendant pas les mêmes octets, le témoin `apercu-chromium-1.pdf`, dont le
  * code `tampon` a été VU sur l'iPhone le 30/11, changerait (MESURÉ par la
  * critique PT de M2 : quatre ✘ dont H.6). Un nom inconnu est REFUSÉ avant
@@ -68,6 +73,7 @@ import { clientDepuisBase } from '../src/lib/clients.js';
 import { IDENTITE_DEMO_DU_PRO } from '../src/data/siret-demo.js';
 import * as A4 from '../src/lib/format-a4.js';
 import { policesDuDocument } from '../src/lib/tampon-apercu.js';
+import { PNG_PALETTE } from './donnees/logos-essai.mjs';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DONNEES = path.join(RACINE, 'scripts/donnees');
@@ -80,7 +86,7 @@ const sha256 = (o) => createHash('sha256').update(o).digest('hex');
 
 /* LES PDF QUE CE SCRIPT FABRIQUE, dans l'ordre ; et `--seulement`, lu ici,
    AVANT toute fabrication : un nom inconnu est refusé sans rien écrire. */
-const LES_PDF = Object.freeze(['apercu-chromium-1.pdf', 'apercu-chromium-60.pdf', 'apercu-xobjet.pdf']);
+const LES_PDF = Object.freeze(['apercu-chromium-1.pdf', 'apercu-chromium-60.pdf', 'apercu-xobjet.pdf', 'apercu-chromium-logo.pdf']);
 const SEULEMENT = (() => {
   const noms = [];
   const args = process.argv.slice(2);
@@ -252,10 +258,20 @@ const ENTREES_60 = entreesDe({
   client: clientBrut('Łukasz Ağaoğlu'),
 });
 
-function pageDe(entrees, nom) {
+/* LE DEVIS D'UNE LIGNE, AVEC UN LOGO (M2) : la fiche porte un
+   `logo_chemin`, et la composition reçoit ses octets (`documentDuDevis`,
+   `reglages.logo`) — la page « Épuré », le logo en tête du bloc de
+   l'entreprise. */
+const CHEMIN_DU_LOGO = 'pro-exemple/logo-1764950400000.png';
+const UNE_LOGO = { ...UNE, emetteur: { ...EMETTEUR, logo_chemin: CHEMIN_DU_LOGO } };
+const LOGO_DE_L_EXEMPLE = Object.freeze({ chemin: CHEMIN_DU_LOGO, base64: PNG_PALETTE });
+
+function pageDe(entrees, nom, logo = null) {
   const r = instantaneDuDevis(entrees);
   if (!r.ok) refus(`${nom} : l’instantané refuse (${r.raison}).`);
-  return devisHtml(documentDuDevis(r.instantane), POLICES_DEVIS);
+  const document = documentDuDevis(r.instantane, { logo });
+  if (logo && !document.logo) refus(`${nom} : le logo de l’exemple ne s’imprime pas.`);
+  return devisHtml(document, POLICES_DEVIS);
 }
 
 /* ------------------------------------------------------------------ */
@@ -276,10 +292,11 @@ try {
   const version = navigateur.version();
   /* Le premier n'est refait que s'il s'écrit ; la variante XObject demandée
      seule part de celui qui est sur le disque. */
-  const aRefaire = [['apercu-chromium-1.pdf', UNE], ['apercu-chromium-60.pdf', ENTREES_60]].filter(([n]) => ECRITS.includes(n));
-  for (const [nom, entrees] of aRefaire) {
+  const aRefaire = [['apercu-chromium-1.pdf', UNE], ['apercu-chromium-60.pdf', ENTREES_60],
+    ['apercu-chromium-logo.pdf', UNE_LOGO, LOGO_DE_L_EXEMPLE]].filter(([n]) => ECRITS.includes(n));
+  for (const [nom, entrees, logo = null] of aRefaire) {
     const page = await navigateur.newPage();
-    await page.setContent(pageDe(entrees, nom), { waitUntil: 'load' });
+    await page.setContent(pageDe(entrees, nom, logo), { waitUntil: 'load' });
     await page.evaluate(() => document.fonts.ready);
     pdfs[nom] = Buffer.from(await page.pdf({
       width: A4.A4_MM.largeur, height: A4.A4_MM.hauteur, margin: A4.MARGES_MM, scale: 1.0667,
@@ -326,5 +343,5 @@ const aEcrire = Object.entries(pdfs).filter(([nom]) => ECRITS.includes(nom));
 if (aEcrire.length !== ECRITS.length) refus(`fabriqués ${aEcrire.map(([n]) => n).join(', ') || 'aucun'}, demandés ${ECRITS.join(', ')} : rien n’est écrit.`);
 mkdirSync(DONNEES, { recursive: true });
 for (const [nom, octets] of aEcrire) writeFileSync(path.join(DONNEES, nom), octets);
-console.log(`✔ ${aEcrire.length === LES_PDF.length ? 'Les trois PDF sont écrits' : `${ECRITS.join(', ')} ${ECRITS.length > 1 ? 'sont écrits' : 'est écrit'}, et lui seul`} `
+console.log(`✔ ${aEcrire.length === LES_PDF.length ? 'Les quatre PDF sont écrits' : `${ECRITS.join(', ')} ${ECRITS.length > 1 ? 'sont écrits' : 'est écrit'}, et lui seul`} `
   + 'dans scripts/donnees/. Puis : npm run verifier-apercu -- --figer, et relisez le diff.');

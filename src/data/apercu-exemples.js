@@ -113,11 +113,15 @@ function entrepriseEtFiche(maintenant, listes = null) {
 }
 
 /* Les données que la séance compose : un exemple n'a pas de liste « Pour le
-   remettre » (`motifs: null`), et l'écran tait alors le compte des points. */
+   remettre » (`motifs: null`), et l'écran tait alors le compte des points.
+   `logo: null` (M2, cahier §3.4) : la clé est OBLIGATOIRE pour
+   `composerLApercu`, et ces cinq exemples n'ont pas de logo (leur fiche n'a
+   pas de `logo_chemin`) — leurs pages, et les codes vus sur l'iPhone, ne
+   changent pas. */
 const donnees = (devisLu, client, maintenant, listes = null) => ({
   ok: true,
   donnees: {
-    devisLu, ...entrepriseEtFiche(maintenant, listes), client, statut: 'essai', mode: 'exemple', motifs: null,
+    devisLu, ...entrepriseEtFiche(maintenant, listes), client, statut: 'essai', mode: 'exemple', motifs: null, logo: null,
   },
 });
 

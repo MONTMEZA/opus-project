@@ -18,6 +18,14 @@
  * quand elle n'a pas pu l'être — l'écran tait alors le compte des points
  * (A.2). Une liste lue et vide n'est pas une liste illisible.
  *
+ * ET `logo` (M2, cahier §3.4), OBLIGATOIRE comme une entrée de l'instantané
+ * — une clé absente LÈVE : `null` (la fiche n'a pas de logo), `{ chemin,
+ * base64 }` (lu), `{ chemin, echec }` (pas pu être lu). Ce sont des OCTETS,
+ * passés à la composition (`documentDuDevis`) : la base ne sait pas lire une
+ * image, et l'instantané ne porte que son CHEMIN (`emetteur.logo_chemin`).
+ * Un appelant qui oublierait la clé ferait LEVER l'aperçu, au lieu de rendre
+ * en silence une page sans le logo de l'artisan.
+ *
  * CE FICHIER N'IMPORTE QUE DES FICHIERS PURS : `node` le fait tourner.
  */
 import { instantaneDuDevis } from './instantane-devis.js';
@@ -25,6 +33,7 @@ import { documentDuDevis, LIGNE_DECENNALE } from './document-devis.js';
 import { OPUS } from '../data/mentions-devis.js';
 import { devisHtml, PRESENTATIONS, PRESENTATION_PAR_DEFAUT } from './devis-html.js';
 import { compterLesPlaces, droitsDuClient } from './devis.js';
+import { faitsDuLogo } from './logo.js';
 
 /* Ce que la page porte de ce qui n'y est pas encore joint (2c-2, DR8) : les
    deux tournures du document, et elles seules (`OPUS.decennale`,
@@ -65,45 +74,87 @@ function piecesDeLEnergie(document) {
  *     devis est « Oui » au bâtiment neuf — la grille de la page
  *     (`droitsDuClient`, la même que la composition) : un client protégé,
  *     et « Oui ». Pour un client « pour son entreprise », ces blocs
- *     n'existent de toute façon pas : la phrase se tait.
+ *     n'existent de toute façon pas : la phrase se tait ;
+ *   - `logo` (M2, cahier §3.4) : `'present'` (la page porte le logo),
+ *     `'absent'` (la fiche n'a pas de `logo_chemin`) ou `'illisible'` (elle
+ *     en a un, et la page ne le porte pas : pas pu être lu, ou refusé) ;
+ *   - `logoLu` : pour « Détails de la fabrication », `{ type, largeur,
+ *     hauteur, octets }` d'un logo lu et imprimable, `{ echec }` sinon (la
+ *     raison de la lecture, ou celle de `faitsDuLogo`), `null` sans logo.
+ *     Jamais le base64, jamais le chemin (il porte l'identifiant du compte).
  */
-export function faitsDeLApercu(instantane, document) {
+export function faitsDeLApercu(instantane, document, logo = null) {
   const d = instantane && instantane.devis ? instantane.devis : {};
+  const e = instantane && instantane.emetteur ? instantane.emetteur : {};
   const droits = droitsDuClient({ valable: d.pour_qui_valable ?? null, chantierNeuf: d.chantier_neuf_conso });
+  const rempli = e.logo_chemin != null && e.logo_chemin !== '';
+  const present = !!(document && document.logo);
   return Object.freeze({
     exemple: !!(document && document.marques && document.marques.exemple),
     decennale: Array.isArray(document && document.informations) && document.informations.includes(LIGNE_DECENNALE),
     justificatifs: piecesDeLEnergie(document),
     neuf: droits.neuf && droits.protege,
+    logo: present ? 'present' : (rempli ? 'illisible' : 'absent'),
+    logoLu: rempli ? logoLuDe(logo) : null,
   });
 }
 
+/* Ce que « Détails de la fabrication » dit du logo : ses faits, ou la
+   raison de son absence — jamais ses octets. */
+function logoLuDe(logo) {
+  if (!logo || typeof logo !== 'object') return Object.freeze({ echec: 'non_passe' });
+  if (typeof logo.echec === 'string') return Object.freeze({ echec: logo.echec });
+  if (typeof logo.base64 !== 'string') return Object.freeze({ echec: 'non_passe' });
+  const f = faitsDuLogo(logo.base64);
+  return f.ok
+    ? Object.freeze({ type: f.type, largeur: f.largeur, hauteur: f.hauteur, octets: f.octets })
+    : Object.freeze({ echec: f.raison });
+}
+
 /**
- * `{ ok: true, html, document, places, faits, presentation }`, ou le refus
- * de l'instantané tel quel (`{ ok: false, raison, phrase? }`) : la séance en
+ * `{ ok: true, html, document, places, faits, presentation,
+ * presentationEnregistree, presentationInconnue }`, ou le refus de
+ * l'instantané tel quel (`{ ok: false, raison, phrase? }`) : la séance en
  * fait sa phrase. `places` : `{ page, horsPage, pasEncore }` sur la liste
  * lue (2c-2, `compterLesPlaces`), ou `null`. `faits` : `faitsDeLApercu`.
  *
- * `options.presentation` (M1, étape 2) : la présentation de la page, une clé
- * de `PRESENTATIONS` — « Épuré » quand elle n'est pas donnée. Le DOCUMENT est
- * le même dans les trois : seule la page change. Une présentation inconnue
- * rend `{ ok: false, raison: 'presentation_inconnue' }` AVANT toute
- * composition, sans appeler le gabarit (qui lèverait).
+ * `options.presentation` (M1, étape 2 ; M2, cahier §3.5) : la présentation
+ * DEMANDÉE, une clé de `PRESENTATIONS` — une clé inconnue rend `{ ok: false,
+ * raison: 'presentation_inconnue' }` AVANT toute composition, sans appeler le
+ * gabarit (qui lèverait) : c'est une faute de programmation. AUCUNE demandée
+ * (`undefined` ou `null`) : la présentation ENREGISTRÉE dans « Mon
+ * entreprise » (`emetteur.presentation_devis`) ; vide → « Épuré » ; une valeur
+ * que cette version ne connaît pas (écrite par une version plus récente) →
+ * « Épuré » ET `presentationInconnue: true` — jamais un refus, qui
+ * empêcherait tout aperçu à une application en retard. Le DOCUMENT est le
+ * même dans les trois : seule la page change.
+ * `presentationEnregistree` : `null` ou une clé connue.
  */
 export function composerLApercu(donnees, maintenant, polices, options = {}) {
-  const { presentation = PRESENTATION_PAR_DEFAUT } = options && typeof options === 'object' ? options : {};
-  if (!PRESENTATIONS.includes(presentation)) return { ok: false, raison: 'presentation_inconnue' };
-  const { motifs = null, ...entrees } = donnees && typeof donnees === 'object' ? donnees : {};
+  const { presentation: demandee = null } = options && typeof options === 'object' ? options : {};
+  if (demandee != null && !PRESENTATIONS.includes(demandee)) return { ok: false, raison: 'presentation_inconnue' };
+  const lu = donnees && typeof donnees === 'object' ? donnees : {};
+  if (!Object.prototype.hasOwnProperty.call(lu, 'logo') || lu.logo === undefined) {
+    throw new Error('composerLApercu : la clé « logo » manque dans les données — passez le logo lu, ou null');
+  }
+  const { motifs = null, logo, ...entrees } = lu;
   const r = instantaneDuDevis({ ...entrees, maintenant });
   if (!r.ok) return r;
-  const document = documentDuDevis(r.instantane);
+  const brute = r.instantane.emetteur ? r.instantane.emetteur.presentation_devis : null;
+  const ecrite = brute != null && brute !== '';
+  const presentationEnregistree = ecrite && PRESENTATIONS.includes(brute) ? brute : null;
+  const presentationInconnue = ecrite && presentationEnregistree === null;
+  const presentation = demandee != null ? demandee : (presentationEnregistree || PRESENTATION_PAR_DEFAUT);
+  const document = documentDuDevis(r.instantane, { logo });
   return {
     ok: true,
     html: devisHtml(document, polices, presentation),
     document,
     places: Array.isArray(motifs) ? compterLesPlaces(motifs) : null,
-    faits: faitsDeLApercu(r.instantane, document),
+    faits: faitsDeLApercu(r.instantane, document, logo),
     presentation,
+    presentationEnregistree,
+    presentationInconnue,
   };
 }
 

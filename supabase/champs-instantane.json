@@ -1,9 +1,9 @@
 {
- "_lisez_moi": "La liste FERMÉE des champs de l’instantané d’un devis (étape 2c-1, cahier §3 ; instantané 2 depuis 2c-2, cahier §3.16 : 146 chemins) : chaque clé que instantaneDuDevis (src/lib/instantane-devis.js) produit, et rien d’autre — verifier-apercu compare les deux, dans les deux sens. « chemin » : la table d’origine puis la colonne, aux noms de la base (« [] » pour une liste) ; « source » : la LECTURE du téléphone, puis « ; » et la COLONNE de la base (table.colonne) ; « imprime » : « oui », « non », « oui (…) » ou « non (…) », une forme fermée — les champs ajoutés en 2c-2 disent ce que la composition 2 imprimera : la composition 1 ne les lit pas ; « en2c3 » : ce que l’étape 2c-3 fera de la valeur à la remise — en_place (figée avec la ligne devis ou devis_lignes), copie, pose (posée par la base), aucun (paramètre d’aperçu). L’essai SQL de 2c-3a la relira. Jamais dans l’instantané : le téléphone, l’e-mail et les notes d’un client ; la source du devis, quote_request_id, sos_request_id, le texte d’une demande ou d’une urgence ; created_at, modifie_le et generation du devis ; le badge ; un prix de référence ; les avis de « Pour le remettre » ; les lignes de « Mon entreprise » que le devis ne nomme pas, et le pro_id et le created_at de celles qu’il nomme.",
+ "_lisez_moi": "La liste FERMÉE des champs de l’instantané d’un devis (étape 2c-1, cahier §3 ; instantané 2 depuis 2c-2, cahier §3.16 : 146 chemins ; instantané 3 depuis M2, cahier M2 §3.4 : 148 chemins, la présentation enregistrée et le chemin du logo) : chaque clé que instantaneDuDevis (src/lib/instantane-devis.js) produit, et rien d’autre — verifier-apercu compare les deux, dans les deux sens. « chemin » : la table d’origine puis la colonne, aux noms de la base (« [] » pour une liste) ; « source » : la LECTURE du téléphone, puis « ; » et la COLONNE de la base (table.colonne) ; « imprime » : « oui », « non », « oui (…) » ou « non (…) », une forme fermée — les champs ajoutés en 2c-2 disent ce que la composition 2 imprimera : la composition 1 ne les lit pas ; « en2c3 » : ce que l’étape 2c-3 fera de la valeur à la remise — en_place (figée avec la ligne devis ou devis_lignes), copie, pose (posée par la base), aucun (paramètre d’aperçu). L’essai SQL de 2c-3a la relira. Jamais dans l’instantané : le téléphone, l’e-mail et les notes d’un client ; la source du devis, quote_request_id, sos_request_id, le texte d’une demande ou d’une urgence ; created_at, modifie_le et generation du devis ; le badge ; un prix de référence ; les avis de « Pour le remettre » ; les lignes de « Mon entreprise » que le devis ne nomme pas, et le pro_id et le created_at de celles qu’il nomme.",
  "champs": [
   {
    "chemin": "version",
-   "type": "entier, 2",
+   "type": "entier, 3",
    "source": "constante d’instantane-devis.js (VERSION_INSTANTANE)",
    "imprime": "non",
    "en2c3": "copie"
@@ -671,6 +671,20 @@
    "type": "texte, entier, booléen ou vide",
    "source": "api.monEmetteur().emetteur (ligne brute) ; emetteur.reclamations_texte",
    "imprime": "oui (par enteteImprimeDetaille (identité, mentions, régime de TVA))",
+   "en2c3": "copie"
+  },
+  {
+   "chemin": "emetteur.presentation_devis",
+   "type": "texte (epure, classique, compact) ou vide",
+   "source": "api.monEmetteur().emetteur (ligne brute) ; emetteur.presentation_devis",
+   "imprime": "non (elle choisit la présentation de la page)",
+   "en2c3": "copie"
+  },
+  {
+   "chemin": "emetteur.logo_chemin",
+   "type": "texte ou vide",
+   "source": "api.monEmetteur().emetteur (ligne brute) ; emetteur.logo_chemin",
+   "imprime": "non (le chemin ne s’imprime jamais ; 2c-3 copie le FICHIER)",
    "en2c3": "copie"
   },
   {

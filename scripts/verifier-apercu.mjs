@@ -55,9 +55,10 @@
  *      `scripts/donnees/apercu-empreintes.json` : une empreinte qui change
  *      SOUS LA MÊME VERSION est refusée, même par `--figer`.
  *
- * E tourne AUSSI sur trois PDF commités (`scripts/donnees/`, K16) : deux PDF
- * de Chromium faits par la vraie chaîne et les vraies polices, et le premier
- * dont chaque page est un XObject, comme iOS (`generer-pdf-apercu.mjs`).
+ * E tourne AUSSI sur quatre PDF commités (`scripts/donnees/`, K16) : deux PDF
+ * de Chromium faits par la vraie chaîne et les vraies polices, le premier
+ * dont chaque page est un XObject, comme iOS, et (M2, étape 2a) l'exemple
+ * « une ligne » avec un logo en PNG à palette (`generer-pdf-apercu.mjs`).
  *
  * Chaque vérification porte son NUMÉRO dans sa sortie (« A.1 », « C.4 ») :
  * le banc de sabotages relève le nom de celle qui rougit (K13). Une section
@@ -109,7 +110,7 @@
  *       null : écrit la référence des pages sans logo — une décision du
  *       propriétaire, jamais la réparation d'un contrôle rouge)
  */
-import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -141,7 +142,12 @@ import ts from 'typescript';
 import {
   devisHtml, echapper, VERSION_GABARIT, PALETTE_PAPIER, RANG_GABARIT, TITRE_DE_LA_FENETRE, LIMITE_POLICE, CLASSES_EN_OSWALD,
   INVARIANTS_DE_PAGE, PRESENTATIONS, PRESENTATION_PAR_DEFAUT, feuilleDe, REGLES_EPURE, PALIERS_CLASSIQUE, AVANCES, REGLE_DES_COLONNES,
+  TYPES_DU_LOGO, LIMITE_DU_LOGO_BASE64, PLACE_DU_LOGO, REGLES_DU_LOGO,
 } from '../src/lib/devis-html.js';
+/* M2 (étape 2a) : le logo pur, et ses octets d'essai FIGÉS en littéraux
+   (cahier §7.2, PT-14 : jamais fabriqués par le zlib de node au passage). */
+import * as LOGO from '../src/lib/logo.js';
+import * as LOGOS from './donnees/logos-essai.mjs';
 import * as A4 from '../src/lib/format-a4.js';
 import * as TOUT_DEVIS from '../src/lib/devis.js';
 import * as TOUT_EMETTEUR from '../src/lib/emetteur.js';
@@ -171,6 +177,9 @@ import { C as COULEURS } from '../src/theme.js';
    depuis 2c-2 (TEMPS 2, chaque bloc est imprimé) ; il reste écrit ICI pour
    que B.12 et B.14 vérifient qu'aucune ne s'imprime. */
 const PREFIXE_A_VENIR = '[prochaine version d’Opus : ';
+/* Les mêmes littéraux dans un objet ordinaire : un accès par un nom calculé
+   (`LITTERAUX_DES_LOGOS[n]`) ne se vérifie pas sur un espace de noms. */
+const LITTERAUX_DES_LOGOS = Object.freeze({ ...LOGOS });
 
 /* `@cantoo/pdf-lib` par `createRequire` (K-m3) : un `import` prendrait la
    construction `es/`, alors que Metro empaquette `cjs/`. */
@@ -240,6 +249,15 @@ const EMPREINTES_VUES_SUR_L_IPHONE = Object.freeze({
    pas encore. */
 const EMPREINTES_VUES_LE_30_11 = Object.freeze(['E1', 'E5', 'E60', 'Eu', 'En', 'tampon']);
 const EMPREINTE_DES_PAGES_SANS_LOGO = '4bfa2e82dc7371b87e9105692788d7fbdfd7bc2b465ac4109f384faacc59b060';
+/* LA SECONDE RÉFÉRENCE, « AVEC LOGO » (M2, étape 2a ; cahier §3.6, ECT-21 b) :
+   le SHA-256 de `scripts/donnees/apercu-pages-avec-logo.json` — les pages des
+   cas dont la fiche a un `logo_chemin` (le logo imprimé, ou la page sans
+   logo quand il est illisible), dans les trois présentations. La même
+   machinerie que la première (`jugerLaReference`), le même chemin de
+   décision visible (la constante à null dans le diff, puis
+   --figer-reference). Figée le 05/12/2026, sans avoir été vue sur
+   l'iPhone. */
+const EMPREINTE_DES_PAGES_AVEC_LOGO = '867e1f15b90ca74de6c0763351d03a9c42587163d0907e66837d63dcd08e8e13';
 /* `--figer-reference` : écrire `scripts/donnees/apercu-pages-sans-logo.json`
    — jamais en CI, seulement si la constante ci-dessus vaut `null`, et jamais
    par-dessus une page qui y est déjà et qui aurait changé. */
@@ -270,6 +288,21 @@ const egal = (a, b) => canon(a) === canon(b);
 /* Les commentaires partent avant toute lecture du code : un contrôle qui
    accuse la documentation qui explique le défaut, ce projet l'a vu dix fois. */
 const sansCommentaires = (c) => c.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+/* LA LIMITE D'UN LOGO, LUE DANS `schema.sql` (cahier §7.2, A.7 et C.13) :
+   la borne de l'espace `logos` (`file_size_limit`), écrite UNE fois dans la
+   base ; un base64 de N octets a au plus ceil(N / 3) × 4 caractères. Le
+   gabarit (`LIMITE_DU_LOGO_BASE64`) doit égaler ce calcul — C.13 le dit. */
+const OCTETS_DE_L_ESPACE_LOGOS = (() => {
+  const m = /values \('logos', 'logos', false, (\d+), array\['image\/png', 'image\/jpeg'\]\)/.exec(lire('supabase/schema.sql'));
+  return m ? Number(m[1]) : null;
+})();
+const LIMITE_LUE_DANS_LE_SCHEMA = OCTETS_DE_L_ESPACE_LOGOS == null ? null : Math.ceil(OCTETS_DE_L_ESPACE_LOGOS / 3) * 4;
+/* Les premiers octets DÉCODÉS qu'exige chaque type (écrits ici, pas lus
+   dans le gabarit). */
+const DEBUTS_DU_LOGO = Object.freeze({
+  'image/png': [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A],
+  'image/jpeg': [0xFF, 0xD8, 0xFF],
+});
 /* Toutes les CHAÎNES d'un objet, avec leur chemin. */
 function chaines(v, chemin = '', sortie = []) {
   if (typeof v === 'string') sortie.push({ chemin, texte: v });
@@ -426,8 +459,23 @@ function cas(nom, o = {}) {
     statut: o.statut ?? 'essai',
     mode: o.mode ?? 'apercu',
   };
-  return { nom, brut, entrees, attendu: o.attendu || {} };
+  /* M2 (étape 2a) : le logo, un paramètre de la COMPOSITION (cahier §3.4),
+     jamais une entrée de l'instantané — rangé À CÔTÉ des entrées, et
+     SEULEMENT pour un cas qui en porte un : les cas anciens n'ont pas de clé
+     `logo`, leurs données ne changent pas (B.15). */
+  return { nom, brut, entrees, attendu: o.attendu || {}, ...(Object.prototype.hasOwnProperty.call(o, 'logo') ? { logo: o.logo } : {}) };
 }
+/* Le logo d'un cas, tel que `documentDuDevis` le reçoit : `null` pour un cas
+   qui n'en porte pas. */
+const logoDu = (c) => (c && Object.prototype.hasOwnProperty.call(c, 'logo') ? c.logo : null);
+/* LES CHEMINS ET LES FICHES DES CAS AVEC LOGO (M2) : la forme que la base
+   exige (`emetteur_logo_chemin_check` : `<pro_id>/logo-<13 chiffres>.png` ou
+   `.jpg`). */
+const CHEMIN_PNG = 'pro-1/logo-1764950400000.png';
+const CHEMIN_JPG = 'pro-1/logo-1764950400000.jpg';
+const EM_LOGO_PNG = Object.freeze({ ...EM, logo_chemin: CHEMIN_PNG });
+const EM_LOGO_JPG = Object.freeze({ ...EM, logo_chemin: CHEMIN_JPG });
+const avecLogo = (nom, em, logo, o = {}) => cas(nom, { ...o, emetteur: em, logo });
 
 const PIECE = { type: 'piece', designation: 'Salle de bains', quantite_milliemes: null, unite: null, prix_unitaire_centimes: null,
   taux_tva_centiemes: null, total_centimes: null };
@@ -804,6 +852,30 @@ const CAS_A = [
   auPalier('Classique, au réel : la quantité sur deux lignes dans 16 mm par la limite de 25 mm (« 125,75 m linéaires », 29 mm sans elle)',
     'reel', [{ designation: 'Plinthes en chêne', unite: 'm', quantite_milliemes: 125750, prix_unitaire_centimes: 1200,
       taux_tva_centiemes: 2000, total_centimes: 150900 }], [tvaBrute(2000, 150900, 30180)], totauxEcrits(150900, 30180, 181080)),
+  /* LES CAS AVEC LOGO (M2, étape 2a ; cahier §7.2), À LA FIN : un cas
+     ajouté ne déplace aucun cas ancien. Leurs octets sont FIGÉS en
+     littéraux (`scripts/donnees/logos-essai.mjs`). Le TYPE vient des
+     octets, jamais de l'extension du chemin (le quatrième). Joués par
+     TOUTES les sections C, dans les trois présentations. */
+  avecLogo('M2 : un logo PNG opaque', EM_LOGO_PNG, { chemin: CHEMIN_PNG, base64: LOGOS.PNG_OPAQUE }),
+  avecLogo('M2 : un logo PNG transparent (RGBA)', EM_LOGO_PNG, { chemin: CHEMIN_PNG, base64: LOGOS.PNG_TRANSPARENT }),
+  avecLogo('M2 : un logo JPEG', EM_LOGO_JPG, { chemin: CHEMIN_JPG, base64: LOGOS.JPEG }),
+  avecLogo('M2 : un logo PNG rangé sous un chemin .jpg (le type vient des octets)', EM_LOGO_JPG,
+    { chemin: CHEMIN_JPG, base64: LOGOS.PNG_PALETTE }),
+  /* …un logo à palette sur un devis long et un client « pour son
+     entreprise » (la page sans droit de rétractation), en franchise. */
+  avecLogo('M2 : un logo PNG à palette, en franchise, pour un client « pour son entreprise »',
+    Object.freeze({ ...EM_LOGO_PNG, regime_tva: 'franchise' }), { chemin: CHEMIN_PNG, base64: LOGOS.PNG_PALETTE }, {
+      devis: { pour_qui: 'professionnel', total_tva_centimes: 0, total_ttc_centimes: 56250, total_ttc_options_centimes: 56250 },
+      lignes: [sansTaux({})], tva: [tvaBrute(0, 56250, 0)],
+    }),
+  /* LES CAS SANS LOGO QUI EN AVAIENT UN (cahier §3.6) : la fiche porte un
+     `logo_chemin`, et la page n'a pas de logo — leur page doit être ÉGALE,
+     au caractère près, à celle du même devis sans `logo_chemin` (C.13). */
+  avecLogo('M2 : le logo n’a pas pu être lu (téléchargement)', EM_LOGO_PNG, { chemin: CHEMIN_PNG, echec: 'telechargement' }),
+  avecLogo('M2 : un logo SVG (signature refusée)', EM_LOGO_PNG, { chemin: CHEMIN_PNG, base64: LOGOS.SVG }),
+  avecLogo('M2 : un logo de 5 000 × 100 pixels (au-delà de 4 000 de côté)', EM_LOGO_PNG, { chemin: CHEMIN_PNG, base64: LOGOS.PNG_TROP_LARGE }),
+  avecLogo('M2 : un logo JPEG arithmétique (en-tête illisible)', EM_LOGO_JPG, { chemin: CHEMIN_JPG, base64: LOGOS.JPEG_ARITHMETIQUE }),
 ];
 
 /* LE RÉSULTAT D'UN CAS : l'instantané (ou ce qui a été levé), et le
@@ -818,7 +890,7 @@ function resultat(c) {
   if (!r.ok) return { refus: r };
   let document = null;
   try {
-    document = documentDuDevis(r.instantane);
+    document = documentDuDevis(r.instantane, { logo: logoDu(c) });
   } catch (e) {
     return { instantane: r.instantane, documentLeve: String(e && e.message) };
   }
@@ -915,8 +987,21 @@ section('A.1 Les clés de l’instantané = supabase/champs-instantane.json, dan
   /* 2c-2 (cahier §3.16) : LE COMPTE, en dur — 110 chemins en 2c-1, 146 avec
      l'instantané 2 (14 colonnes du devis, 21 chemins des trois listes, 1 de
      la preuve de TVA). Un chemin ajouté ou retiré se décide, et se dit ici. */
-  verifier('A.1 la liste compte 146 chemins (110 en 2c-1, + 14 du devis, + 21 des trois listes, + 1 de la preuve de TVA)',
-    CHEMINS_DU_FICHIER.length === 146, String(CHEMINS_DU_FICHIER.length));
+  /* M2 (étape 2a, cahier §7.2) : 148 — les deux colonnes de « Mon
+     entreprise » que M2 ajoute (`presentation_devis`, `logo_chemin`), et
+     AUCUN chemin `logo.*` : les octets du logo ne sont pas une entrée de
+     l'instantané (§3.4), la base ne sait pas les lire. */
+  verifier('A.1 la liste compte 148 chemins (110 en 2c-1, + 14 du devis, + 21 des trois listes, + 1 de la preuve de TVA, '
+    + '+ 2 de « Mon entreprise » en M2)', CHEMINS_DU_FICHIER.length === 148, String(CHEMINS_DU_FICHIER.length));
+  const deM2 = ['emetteur.presentation_devis', 'emetteur.logo_chemin'];
+  const champsM2 = deM2.map((c) => (FICHIER.champs || []).find((x) => x.chemin === c));
+  verifier('A.1 M2 : emetteur.presentation_devis et emetteur.logo_chemin sont dans la liste, après emetteur.reclamations_texte, leur source '
+    + 'nomme « emetteur.… », aucun ne s’imprime (« non (…) »), 2c-3 les COPIE ; et aucun chemin « logo » ou « logo.* »',
+  champsM2.every((x) => x && x.source.endsWith(` ; ${x.chemin}`) && /^non \(/.test(x.imprime) && x.en2c3 === 'copie')
+    && egal(CHEMINS_DU_FICHIER.slice(CHEMINS_DU_FICHIER.indexOf('emetteur.reclamations_texte') + 1,
+      CHEMINS_DU_FICHIER.indexOf('emetteur.reclamations_texte') + 3), deM2)
+    && !CHEMINS_DU_FICHIER.some((x) => /^logo($|[.[])/.test(x) || /\.logo($|[.[])/.test(x)),
+  JSON.stringify(champsM2));
   /* « imprime » est d'une forme FERMÉE (critique CT11) : « oui », « non »,
      « oui (…) » ou « non (…) » — le poison inverse de C.2 lit le premier
      mot ; une prose libre ne dirait plus si le champ s'imprime. */
@@ -969,6 +1054,9 @@ section('A.2 Le téléphone, l’e-mail et les notes du client n’entrent jamai
     const tout = JSON.stringify(r);
     temoins.forEach((t) => { if (tout.includes(t)) fautes.push(`${c.nom} : « ${t} » se retrouve dans la sortie`); });
   }
+  /* M2 (étape 2a, cahier §7.2) : « ni le chemin du logo ni son base64 ne
+     sortent comme texte » se juge APRÈS le gabarit (il lit les pages) — en
+     tête de la section C.13. */
   const fichePleine = clientDepuisBase(CLIENT_BRUT);
   verifier('A.2 la fiche passée PORTE bien les trois champs (sinon le contrôle ne prouve rien)',
     fichePleine.telephone && fichePleine.email && fichePleine.notes, JSON.stringify(fichePleine));
@@ -1142,6 +1230,18 @@ section('A.5 La parité avec la base (K10) : lignes brutes → conversions de l�
   verifier('A.5 chaque cas : l’instantané = les lignes brutes projetées sur le fichier — les trois listes de 2c-2 FILTRÉES par le devis '
     + '(son ordre, sans doublon, sans orphelin, sans la ligne d’une autre entreprise ; les signes par created_at puis id), sans pro_id '
     + 'ni created_at', fautes.length === 0, fautes.slice(0, 10).join(' | '));
+  /* M2 (étape 2a, cahier §7.2) : la parité APPREND les deux colonnes de
+     « Mon entreprise » — elles viennent du fichier, donc de `projeter` ;
+     ici, la preuve qu'elles passent VRAIMENT : un cas les porte remplies
+     (le chemin du logo), les autres vides. */
+  const lc = RESULTATS_A.filter(({ r }) => r.instantane && r.instantane.emetteur).map(({ c, r }) => [c, r.instantane.emetteur]);
+  verifier('A.5 M2 : emetteur.presentation_devis et emetteur.logo_chemin passent la parité — vides sur les cas sans logo, le chemin de '
+    + 'la fiche sur les cas avec logo (jamais déduit des octets)',
+  lc.length > 0 && lc.every(([, em]) => 'presentation_devis' in em && 'logo_chemin' in em)
+    && lc.filter(([c]) => logoDu(c) !== null).every(([c, em]) => em.logo_chemin === c.entrees.emetteur.logo_chemin
+      && em.logo_chemin === logoDu(c).chemin)
+    && lc.filter(([c]) => logoDu(c) === null).every(([, em]) => em.logo_chemin === null && em.presentation_devis === null)
+    && lc.some(([c]) => logoDu(c) !== null), String(lc.length));
   const nommes = CAS_A.filter((c) => c.attendu.lieux || c.attendu.labels || c.attendu.sousTraitants);
   verifier('A.5 …dont quatre cas, au moins, aux identifiants écrits en toutes lettres (le devis qui choisit, la date de bord, « Non »)',
     nommes.length >= 4 && nommes.some((c) => (c.attendu.lieux || []).length >= 2) && nommes.some((c) => (c.attendu.labels || []).length >= 3),
@@ -1242,12 +1342,17 @@ section('A.6 Le déterminisme (K7) : trois fuseaux, deux horloges fausses');
      (02/12/2026) : le gabarit monte SEUL à 4 (« Classique » : les colonnes
      ajustées au devis, le filet des lignes) — la composition reste à 4,
      l'instantané à 2, et aucune page d'Épuré ni de Compact ne change
-     (C.11 a, H.6). */
-  verifier('A.6 les versions portées par l’instantané = VERSION_COMPOSITION et VERSION_GABARIT ; M1 bis : VERSION_INSTANTANE = 2, '
-    + 'VERSION_COMPOSITION = 4 (les cases, les titres des colonnes, la liste des marqueurs) et VERSION_GABARIT = 4 (« Classique » : '
-    + 'les colonnes ajustées au devis, le filet des lignes), en dur',
-    VERSIONS_DU_RENDU.composition === VERSION_COMPOSITION && VERSIONS_DU_RENDU.gabarit === VERSION_GABARIT && VERSION_INSTANTANE === 2
-      && VERSION_COMPOSITION === 4 && VERSION_GABARIT === 4 && RESULTATS_A[0].r.instantane.version === 2
+     (C.11 a, H.6).
+     M2, ÉTAPE 2a (05/12/2026, cahier §3.6) : l'instantané monte SEUL à 3 (deux
+     colonnes de « Mon entreprise » : `presentation_devis`, `logo_chemin`) ;
+     la composition et le gabarit restent à 4 — B.15 prouve alors, par sa
+     règle d'aujourd'hui, qu'aucun document ni aucune page des cas anciens ne
+     change. L'étape 2b montera la composition (5) et le gabarit (5). */
+  verifier('A.6 les versions portées par l’instantané = VERSION_COMPOSITION et VERSION_GABARIT ; M2, étape 2a : VERSION_INSTANTANE = 3 '
+    + '(les deux colonnes de « Mon entreprise »), VERSION_COMPOSITION = 4 (les cases, les titres des colonnes, la liste des marqueurs) et '
+    + 'VERSION_GABARIT = 4 (« Classique » : les colonnes ajustées au devis, le filet des lignes), en dur',
+    VERSIONS_DU_RENDU.composition === VERSION_COMPOSITION && VERSIONS_DU_RENDU.gabarit === VERSION_GABARIT && VERSION_INSTANTANE === 3
+      && VERSION_COMPOSITION === 4 && VERSION_GABARIT === 4 && RESULTATS_A[0].r.instantane.version === 3
       && RESULTATS_A[0].r.instantane.versions.composition === VERSION_COMPOSITION
       && RESULTATS_A[0].r.instantane.versions.gabarit === VERSION_GABARIT,
     JSON.stringify([VERSIONS_DU_RENDU, VERSION_GABARIT]));
@@ -1255,7 +1360,9 @@ section('A.6 Le déterminisme (K7) : trois fuseaux, deux horloges fausses');
      depuis M1 bis, le GABARIT non plus : il calcule les largeurs des
      colonnes de « Classique », en entiers, et l'iPhone doit rendre la même
      page que `node`. */
-  const FICHIERS_PURS = ['src/lib/instantane-devis.js', 'src/lib/document-devis.js', 'src/lib/devis-html.js'];
+  /* M2 (étape 2a) : `logo.js` y entre — il décide si un logo s'imprime, et
+     le téléphone doit en décider comme `node`. */
+  const FICHIERS_PURS = ['src/lib/instantane-devis.js', 'src/lib/document-devis.js', 'src/lib/devis-html.js', 'src/lib/logo.js'];
   const interdits = [/\bIntl\b/, /\bDate\.now\b/, /new Date\(\s*\)/, /\blocaleCompare\b/, /\btoLocale\w*\(/, /\bMath\.round\b/,
     /\.toFixed\(/, /\bparseFloat\b/, /\bprocess\./, /\bDate\.parse\b/];
   const trouves = [];
@@ -1269,20 +1376,226 @@ section('A.6 Le déterminisme (K7) : trois fuseaux, deux horloges fausses');
     if (!corps) trouves.push(`formats.js : ${nom} introuvable`);
     interdits.forEach((re) => { if (re.test(corps)) trouves.push(`formats.js ${nom} : ${re}`); });
   });
-  verifier('A.6 ni Intl, ni horloge, ni langue, ni arrondi flottant dans la chaîne (instantané, composition, gabarit, jourAParis, nombreDe)',
+  verifier('A.6 ni Intl, ni horloge, ni langue, ni arrondi flottant dans la chaîne (instantané, composition, gabarit, logo, jourAParis, nombreDe)',
     trouves.length === 0, trouves.join(' | '));
   /* Les imports : des listes FERMÉES (des fichiers purs, que `node` ouvre). */
   const importsDe = (f) => [...sansCommentaires(lire(f)).matchAll(/^import[\s\S]*?from\s+'([^']+)';/gm)].map((m) => m[1]).sort();
   verifier('A.6 instantane-devis.js n’importe que ./devis.js et ./formats.js',
     egal(importsDe('src/lib/instantane-devis.js'), ['./devis.js', './formats.js']), JSON.stringify(importsDe('src/lib/instantane-devis.js')));
   verifier('A.6 document-devis.js n’importe que ./centimes.js, ./devis.js, ./emetteur.js, ./formats.js, '
-    + '../data/mentions-devis.js et ../data/travaux-energie.js (2c-2)',
+    + '../data/mentions-devis.js et ../data/travaux-energie.js (2c-2), et ./logo.js (M2 : c’est LUI qui appelle faitsDuLogo)',
     egal(importsDe('src/lib/document-devis.js'), ['../data/mentions-devis.js', '../data/travaux-energie.js', './centimes.js', './devis.js',
-      './emetteur.js', './formats.js']),
+      './emetteur.js', './formats.js', './logo.js']),
     JSON.stringify(importsDe('src/lib/document-devis.js')));
+  /* `logo.js` n'importe RIEN — ni par `import`, ni par `require`, ni par un
+     `import()` (cahier §3.3). Lu sans ses commentaires. */
+  const logoCode = sansCommentaires(lire('src/lib/logo.js'));
+  verifier('A.6 logo.js n’importe RIEN (ni import, ni require, ni import())', importsDe('src/lib/logo.js').length === 0
+    && !/\brequire\s*\(/.test(logoCode) && !/\bimport\s*\(/.test(logoCode) && !/^\s*import\b/m.test(logoCode),
+  JSON.stringify(importsDe('src/lib/logo.js')));
   verifier('A.6 formats.js et clients.js n’importent toujours rien',
     importsDe('src/lib/formats.js').length === 0 && importsDe('src/lib/clients.js').length === 0,
     JSON.stringify([importsDe('src/lib/formats.js'), importsDe('src/lib/clients.js')]));
+}
+
+section('A.7 Le logo pur (M2, cahier §3.3) : signature, en-tête, faits, plan — sur des octets FIGÉS en littéraux');
+{
+  /* (a) LES LITTÉRAUX : `scripts/donnees/logos-essai.mjs` n'importe rien et
+     n'exporte que des chaînes littérales (lu par l'arbre syntaxique) ; les
+     PIXELS de ses trois PNG — l'IDAT inflaté, déterministe — égaux à leur
+     empreinte écrite ICI (PT-14 : un littéral récrit sans le dire rougit). */
+  const sf = ts.createSourceFile('logos-essai.mjs', lire('scripts/donnees/logos-essai.mjs'), ts.ScriptTarget.Latest, true);
+  const mauvais = sf.statements.filter((s) => !(ts.isVariableStatement(s)
+    && (s.modifiers || []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+    && (s.declarationList.flags & ts.NodeFlags.Const) !== 0
+    && s.declarationList.declarations.every((d) => d.initializer && ts.isStringLiteral(d.initializer))));
+  verifier('A.7 logos-essai.mjs n’importe rien et n’exporte que des chaînes littérales (export const X = \'…\')',
+    mauvais.length === 0 && Object.keys(LOGOS).length === 25, `${mauvais.length} instruction(s) hors de la forme ; ${Object.keys(LOGOS).length} exports`);
+  const pixelsDe = (b) => {
+    const o = Buffer.from(b, 'base64');
+    const morceaux = [];
+    for (let k = 8; k + 8 <= o.length;) {
+      const n = o.readUInt32BE(k);
+      if (o.toString('latin1', k + 4, k + 8) === 'IDAT') morceaux.push(o.subarray(k + 8, k + 8 + n));
+      k += 12 + n;
+    }
+    return createHash('sha256').update(zlib.inflateSync(Buffer.concat(morceaux))).digest('hex');
+  };
+  const PIXELS_FIGES = {
+    PNG_OPAQUE: 'eb72695829150f3319d50a1d96ac6d1cb0caaf4d7559d1216d0b62c0330910d7',
+    PNG_TRANSPARENT: '64969a19f0bde97b20a9d779b5d93a4b439d80c2d8e4d189edca9dc5cb0ffe41',
+    PNG_PALETTE: '92f4065af7b6f34c3c0aa93411d5d6ed6f13b7c26c3b3736dce777bc3d8f587b',
+  };
+  const pixelsFaux = Object.entries(PIXELS_FIGES).filter(([n, h]) => pixelsDe(LITTERAUX_DES_LOGOS[n]) !== h).map(([n]) => n);
+  verifier('A.7 les pixels des trois PNG d’essai (l’IDAT inflaté) = leur empreinte écrite en dur', pixelsFaux.length === 0, pixelsFaux.join(', '));
+
+  /* (b) CHAQUE LITTÉRAL, ce que logo.js en dit — en toutes lettres : la
+     signature (512 octets lus), l'en-tête (le JPEG lu de segment en segment :
+     la vignette EXIF ne donne pas 16 × 16), les faits (avec la limite de
+     l'espace), le plan. */
+  const octetsDe = (b) => [...Buffer.from(b, 'base64')];
+  const ORACLE = {
+    PNG_OPAQUE: ['png', [120, 48], { ok: true, type: 'image/png', largeur: 120, hauteur: 48, octets: 215 }],
+    PNG_TRANSPARENT: ['png', [64, 64], { ok: true, type: 'image/png', largeur: 64, hauteur: 64, octets: 325 }],
+    PNG_PALETTE: ['png', [96, 40], { ok: true, type: 'image/png', largeur: 96, hauteur: 40, octets: 220 }],
+    JPEG: ['jpeg', [80, 40], { ok: true, type: 'image/jpeg', largeur: 80, hauteur: 40, octets: 884 }],
+    JPEG_VIGNETTE: ['jpeg', [80, 40], { ok: true, type: 'image/jpeg', largeur: 80, hauteur: 40, octets: 1195 }],
+    JPEG_ARITHMETIQUE: ['jpeg', null, { ok: false, raison: 'entete' }],
+    JPEG_SANS_SOF: ['jpeg', null, { ok: false, raison: 'entete' }],
+    PNG_TRONQUE: ['png', null, { ok: false, raison: 'entete' }],
+    PNG_ZERO: ['png', null, { ok: false, raison: 'entete' }],
+    PNG_GEANT: ['png', [20000, 20000], { ok: false, raison: 'pixels' }],
+    PNG_TROP_LARGE: ['png', [5000, 100], { ok: false, raison: 'pixels' }],
+    SVG: ['svg', null, { ok: false, raison: 'signature' }],
+    SVG_ESPACE: ['svg', null, { ok: false, raison: 'signature' }],
+    PDF: ['pdf', null, { ok: false, raison: 'signature' }],
+    PSD: ['psd', null, { ok: false, raison: 'signature' }],
+    EPS: ['eps', null, { ok: false, raison: 'signature' }],
+    GIF: ['gif', null, { ok: false, raison: 'signature' }],
+    BMP: ['bmp', null, { ok: false, raison: 'signature' }],
+    TIFF: ['tiff', null, { ok: false, raison: 'signature' }],
+    WEBP: ['webp', null, { ok: false, raison: 'signature' }],
+    HEIC: ['heic', null, { ok: false, raison: 'signature' }],
+    HEIF: ['heif', null, { ok: false, raison: 'signature' }],
+    AVIF: ['avif', null, { ok: false, raison: 'signature' }],
+    AVIF_COMPAT: ['avif', null, { ok: false, raison: 'signature' }],
+    TEXTE: [null, null, { ok: false, raison: 'signature' }],
+  };
+  const fautesB = [];
+  for (const [n, [sig, dims, faits]] of Object.entries(ORACLE)) {
+    const o = octetsDe(LITTERAUX_DES_LOGOS[n]);
+    const s = LOGO.signatureDuLogo(o.slice(0, 512));
+    const e = LOGO.enTeteDuFichier(o);
+    const f = LOGO.faitsDuLogo(LITTERAUX_DES_LOGOS[n]);
+    if (s !== sig) fautesB.push(`${n} : signature ${s}`);
+    if (!egal(e, dims ? { largeur: dims[0], hauteur: dims[1] } : null)) fautesB.push(`${n} : en-tête ${JSON.stringify(e)}`);
+    if (!egal(f, faits)) fautesB.push(`${n} : faits ${JSON.stringify(f)}`);
+  }
+  verifier(`A.7 les ${Object.keys(ORACLE).length} littéraux : signature, en-tête et faits, en toutes lettres (la vignette EXIF ignorée, `
+    + 'l’arithmétique, un JPEG sans SOF, un PNG tronqué ou 0 × 0 refusés, 20 000 et 5 000 pixels refusés, un SVG précédé d’un BOM et de '
+    + '« <?xml » reconnu)', fautesB.length === 0 && Object.keys(ORACLE).length === Object.keys(LOGOS).length, fautesB.slice(0, 6).join(' | '));
+
+  /* (c) LES BASE64 MALFORMÉS ET LA LIMITE : longueur non multiple de 4
+     (PT-11), un caractère hors de l'alphabet, un « = » au milieu, trop de
+     « = » ; au-delà de la limite (un vrai PNG gonflé à 2 097 153 octets) ;
+     une limite passée en option. Les octets comptés depuis la longueur. */
+  const gros = Buffer.concat([Buffer.from(LOGOS.PNG_OPAQUE, 'base64'), Buffer.alloc(LOGO.LIMITE_DU_LOGO_OCTETS + 1 - 215)]).toString('base64');
+  const juste = Buffer.concat([Buffer.from(LOGOS.PNG_OPAQUE, 'base64'), Buffer.alloc(LOGO.LIMITE_DU_LOGO_OCTETS - 215)]).toString('base64');
+  const MAL = [['iVBORw0KGgo', 'base64'], ['iVBORw0KGgo$AAA', 'base64'], ['iVBO=w0KGgoA', 'base64'], ['iVBORw0KGg===', 'base64'],
+    ['', 'base64'], [gros, 'octets']];
+  const fautesC = MAL.filter(([b, r]) => !egal(LOGO.faitsDuLogo(b), { ok: false, raison: r })).map(([b]) => b.slice(0, 16));
+  verifier('A.7 un base64 malformé (longueur non multiple de 4, un caractère hors de l’alphabet, un « = » au milieu, trop de « = », vide) '
+    + 'rend « base64 » ; un PNG de 2 097 153 octets rend « octets », un de 2 097 152 passe ; une limite passée en option est tenue',
+  fautesC.length === 0 && LOGO.faitsDuLogo(juste).ok === true
+    && egal(LOGO.faitsDuLogo(LOGOS.JPEG, { limiteOctets: 883 }), { ok: false, raison: 'octets' }) && LOGO.faitsDuLogo(LOGOS.JPEG, { limiteOctets: 884 }).ok,
+  fautesC.join(', '));
+  verifier('A.7 les octets se comptent depuis la LONGUEUR et le remplissage (« QQ== » 1, « QUI= » 2, « QUJD » 3)',
+    LOGO.octetsDuBase64Compte('QQ==') === 1 && LOGO.octetsDuBase64Compte('QUI=') === 2 && LOGO.octetsDuBase64Compte('QUJD') === 3
+    && LOGO.remplissageDuBase64('QQ==') === 2 && LOGO.remplissageDuBase64('QU=I') === -1, '');
+
+  /* (d) LE PLAN (`planDePreparation`), signature par signature : le format
+     de SORTIE (TIFF, BMP, GIF, WebP → PNG ; HEIC, HEIF, AVIF → JPEG),
+     TOUJOURS un redessin (un côté, jamais plus grand que l'original), le
+     second passage, « petit » sous 600, les refus qui nomment le format, et
+     les bornes AVANT décodage (30 Mo, 12 000 pixels, 60 Mpx). */
+  const plan = (o) => LOGO.planDePreparation(o);
+  const fautesD = [];
+  const attendre = (nom, o, attendu) => { const r = plan(o); if (!egal(r, attendu)) fautesD.push(`${nom} : ${JSON.stringify(r)}`); };
+  for (const [sig, format] of [['tiff', 'png'], ['bmp', 'png'], ['gif', 'png'], ['webp', 'png'], ['heic', 'jpeg'], ['heif', 'jpeg'], ['avif', 'jpeg']]) {
+    attendre(sig, { signature: sig, octetsDuFichier: 1000 }, { ok: true, format, cote: null, compression: format === 'jpeg' ? 0.9 : 1,
+      secondPassage: null, petit: null, mesurer: true });
+  }
+  attendre('png 120 × 48', { signature: 'png', largeur: 120, hauteur: 48, octetsDuFichier: 215 },
+    { ok: true, format: 'png', cote: 120, compression: 1, secondPassage: null, petit: true, mesurer: false });
+  attendre('jpeg 3 000 × 2 000', { signature: 'jpeg', largeur: 3000, hauteur: 2000, octetsDuFichier: 900000 },
+    { ok: true, format: 'jpeg', cote: 1200, compression: 0.9, secondPassage: { cote: 800 }, petit: false, mesurer: false });
+  attendre('png 1 000 × 500', { signature: 'png', largeur: 1000, hauteur: 500 },
+    { ok: true, format: 'png', cote: 1000, compression: 1, secondPassage: { cote: 800 }, petit: false, mesurer: false });
+  attendre('png 800 × 300', { signature: 'png', largeur: 800, hauteur: 300 },
+    { ok: true, format: 'png', cote: 800, compression: 1, secondPassage: null, petit: false, mesurer: false });
+  attendre('png 599 × 100', { signature: 'png', largeur: 599, hauteur: 100 },
+    { ok: true, format: 'png', cote: 599, compression: 1, secondPassage: null, petit: true, mesurer: false });
+  attendre('png 600 × 100', { signature: 'png', largeur: 600, hauteur: 100 },
+    { ok: true, format: 'png', cote: 600, compression: 1, secondPassage: null, petit: false, mesurer: false });
+  attendre('pdf', { signature: 'pdf' }, { ok: false, refus: 'R1' });
+  attendre('svg', { signature: 'svg' }, { ok: false, refus: 'R2' });
+  attendre('psd', { signature: 'psd' }, { ok: false, refus: 'R8', format: 'PSD' });
+  attendre('eps', { signature: 'eps' }, { ok: false, refus: 'R8', format: 'EPS' });
+  attendre('inconnu', { signature: null }, { ok: false, refus: 'R3' });
+  attendre('png sans en-tête lisible', { signature: 'png', octetsDuFichier: 20 }, { ok: false, refus: 'R3' });
+  attendre('jpeg sans en-tête lisible', { signature: 'jpeg' }, { ok: false, refus: 'R3' });
+  attendre('31 457 281 octets', { signature: 'heic', octetsDuFichier: 31457281 }, { ok: false, refus: 'R4bis' });
+  attendre('12 001 × 10', { signature: 'png', largeur: 12001, hauteur: 10 }, { ok: false, refus: 'R4bis' });
+  attendre('12 000 × 5 001', { signature: 'png', largeur: 12000, hauteur: 5001 }, { ok: false, refus: 'R4bis' });
+  attendre('un PDF de 40 Mo (la borne avant décodage d’abord)', { signature: 'pdf', octetsDuFichier: 41943040 }, { ok: false, refus: 'R4bis' });
+  const borne = plan({ signature: 'heic', octetsDuFichier: 31457280 });
+  const borne2 = plan({ signature: 'png', largeur: 12000, hauteur: 5000 });
+  verifier('A.7 le plan, signature par signature : le format de sortie, toujours un redessin (jamais plus grand que l’original), le second '
+    + 'passage au-delà de 800, « petit » sous 600, les refus qui nomment le format, les bornes AVANT décodage (30 Mo, 12 000 px, 60 Mpx)',
+  fautesD.length === 0 && borne.ok === true && borne2.ok === true && borne2.cote === 1200, fautesD.slice(0, 6).join(' | '));
+  const suite = LOGO.suiteDuPlan;
+  const pl = plan({ signature: 'png', largeur: 1500, hauteur: 900 });
+  const petitPl = plan({ signature: 'png', largeur: 700, hauteur: 300 });
+  verifier('A.7 ce qui suit un rendu : sous 1 048 576 octets on garde ; au-delà, un second passage à 800, puis le refus R4',
+    egal(suite(pl, { passage: 1, octets: 1048576 }), { garder: true }) && egal(suite(pl, { passage: 1, octets: 1048577 }), { repasser: { cote: 800 } })
+    && egal(suite(pl, { passage: 2, octets: 1048577 }), { refus: 'R4' }) && egal(suite(petitPl, { passage: 1, octets: 2000000 }), { refus: 'R4' })
+    && egal(suite(null, { passage: 1, octets: 10 }), { refus: 'R4' }), '');
+
+  /* (e) LES NOMBRES DU §3.3, en dur ; et la limite du gabarit tirée de la
+     base (une seule source pour le nombre). */
+  verifier('A.7 les nombres du §3.3 : 2 097 152, 1 048 576, 1 200, 800, 600, 4 000 et 8 Mpx, 30 Mo, 12 000 et 60 Mpx, 0,9',
+    LOGO.LIMITE_DU_LOGO_OCTETS === 2097152 && LOGO.CIBLE_DU_LOGO_OCTETS === 1048576 && LOGO.COTE_DU_LOGO === 1200
+    && LOGO.COTE_DU_SECOND_PASSAGE === 800 && LOGO.COTE_D_UN_PETIT_LOGO === 600 && egal(LOGO.PIXELS_DU_LOGO, { cote: 4000, total: 8000000 })
+    && egal(LOGO.AVANT_DECODAGE, { octets: 31457280, cote: 12000, total: 60000000 }) && LOGO.COMPRESSION_DU_JPEG === 0.9
+    && egal(LOGO.TYPES_DE_LOGO, { png: 'image/png', jpeg: 'image/jpeg' }), '');
+  verifier('A.7 la limite de l’espace « logos » lue dans schema.sql (file_size_limit) = LIMITE_DU_LOGO_OCTETS de logo.js ; '
+    + 'LIMITE_DU_LOGO_BASE64 du gabarit = ceil(file_size_limit / 3) × 4',
+  OCTETS_DE_L_ESPACE_LOGOS === LOGO.LIMITE_DU_LOGO_OCTETS && LIMITE_LUE_DANS_LE_SCHEMA === 2796204
+    && LIMITE_DU_LOGO_BASE64 === LIMITE_LUE_DANS_LE_SCHEMA && egal([...TYPES_DU_LOGO], ['image/png', 'image/jpeg']),
+  `${OCTETS_DE_L_ESPACE_LOGOS} / ${LIMITE_LUE_DANS_LE_SCHEMA} / ${LIMITE_DU_LOGO_BASE64}`);
+}
+
+section('A.8 Le contrat de documentDuDevis (M2, cahier §3.4, PT-7) : il LÈVE sur un appel faux ; un logo illisible = aucun logo');
+{
+  const leve = (f) => { try { f(); return false; } catch { return true; } };
+  const sans = RESULTATS_A[0].r.instantane;
+  const avec = structuredClone(sans);
+  avec.emetteur.logo_chemin = CHEMIN_PNG;
+  const avecJpg = structuredClone(sans);
+  avecJpg.emetteur.logo_chemin = CHEMIN_JPG;
+  const docSans = documentDuDevis(sans);
+  verifier('A.8 il LÈVE : une fiche avec logo_chemin sans option logo (et avec logo: undefined) ; un logo non nul sans logo_chemin ; un '
+    + 'chemin qui n’est pas logo_chemin ; un logo qui n’est pas un objet ; un logo qui a son base64 ET son échec, ou ni l’un ni l’autre',
+  leve(() => documentDuDevis(avec)) && leve(() => documentDuDevis(avec, {})) && leve(() => documentDuDevis(avec, { logo: undefined }))
+    && leve(() => documentDuDevis(sans, { logo: { chemin: CHEMIN_PNG, base64: LOGOS.PNG_OPAQUE } }))
+    && leve(() => documentDuDevis(avec, { logo: { chemin: CHEMIN_JPG, base64: LOGOS.PNG_OPAQUE } }))
+    && leve(() => documentDuDevis(avec, { logo: LOGOS.PNG_OPAQUE }))
+    && leve(() => documentDuDevis(avec, { logo: { chemin: CHEMIN_PNG, base64: LOGOS.PNG_OPAQUE, echec: 'delai' } }))
+    && leve(() => documentDuDevis(avec, { logo: { chemin: CHEMIN_PNG } }))
+    && !leve(() => documentDuDevis(avec, { logo: null })) && !leve(() => documentDuDevis(sans, { logo: null })), '');
+  /* Un logo ILLISIBLE donne le document SANS clé `logo`, ÉGAL à celui du
+     même instantané sans logo_chemin (le chemin ne s'imprime pas). */
+  const ILLISIBLES = [['null', null], ['échec de lecture', { chemin: CHEMIN_PNG, echec: 'telechargement' }],
+    ['SVG', { chemin: CHEMIN_PNG, base64: LOGOS.SVG }], ['PDF', { chemin: CHEMIN_PNG, base64: LOGOS.PDF }],
+    ['5 000 pixels', { chemin: CHEMIN_PNG, base64: LOGOS.PNG_TROP_LARGE }], ['tronqué', { chemin: CHEMIN_PNG, base64: LOGOS.PNG_TRONQUE }],
+    ['arithmétique', { chemin: CHEMIN_PNG, base64: LOGOS.JPEG_ARITHMETIQUE }], ['base64 malformé', { chemin: CHEMIN_PNG, base64: 'iVBORw0KGgo' }]];
+  const fautesI = ILLISIBLES.filter(([, logo]) => {
+    const d = documentDuDevis(avec, { logo });
+    return Object.prototype.hasOwnProperty.call(d, 'logo') || !egal(d, docSans);
+  }).map(([n]) => n);
+  verifier(`A.8 un logo illisible (${ILLISIBLES.map(([n]) => n).join(', ')}) rend un document SANS clé « logo », ÉGAL à celui du même `
+    + 'instantané sans logo_chemin', fautesI.length === 0, fautesI.join(', '));
+  /* Un logo LISIBLE : { type, base64 } — le type vient des OCTETS (un PNG
+     rangé sous un chemin .jpg reste un PNG) —, et rien d'autre ne change. */
+  const dPng = documentDuDevis(avec, { logo: { chemin: CHEMIN_PNG, base64: LOGOS.PNG_OPAQUE } });
+  const dJpgPng = documentDuDevis(avecJpg, { logo: { chemin: CHEMIN_JPG, base64: LOGOS.PNG_PALETTE } });
+  const dJpeg = documentDuDevis(avecJpg, { logo: { chemin: CHEMIN_JPG, base64: LOGOS.JPEG_VIGNETTE } });
+  const sansSonLogo = (d) => { const { logo, ...reste } = d; return reste; };
+  verifier('A.8 un logo lisible : document.logo = { type, base64 } (le type lu dans les octets, pas dans l’extension du chemin), le reste '
+    + 'du document ÉGAL à celui sans logo',
+  egal(dPng.logo, { type: 'image/png', base64: LOGOS.PNG_OPAQUE }) && egal(dJpgPng.logo, { type: 'image/png', base64: LOGOS.PNG_PALETTE })
+    && egal(dJpeg.logo, { type: 'image/jpeg', base64: LOGOS.JPEG_VIGNETTE })
+    && [dPng, dJpgPng, dJpeg].every((d) => egal(sansSonLogo(d), docSans)), JSON.stringify([dPng.logo && dPng.logo.type, dJpgPng.logo && dJpgPng.logo.type]));
 }
 
 /* ================================================================== */
@@ -1316,12 +1629,18 @@ const docDe = (debut) => {
    le mot « colonnes », pris deux fois dans le document ET imprimé (le
    tableau de TVA, les signatures), jamais par `includes` (N14). */
 const PRESENTATIONS_DU_CONTROLE = Object.freeze(['epure', 'classique', 'compact']);
+/* M2 (étape 2a, cahier §7.2) : `logo` — son type et son base64 ne
+   s'impriment JAMAIS comme du texte (le gabarit en fait l'adresse d'une
+   image ; C.13 juge que `src` est EXACTEMENT celle du document). */
 const CHEMINS_JAMAIS_IMPRIMES = Object.freeze(['avisEcran', 'marqueursVus', 'marqueursDeLaPage', 'numeroAffiche', 'numero.libelle',
-  'numero.prefixe']);
+  'numero.prefixe', 'logo']);
+/* Un chemin SOUS une clé : la clé elle-même, un élément de sa liste, ou un
+   champ de son objet (« logo.type »). */
+const sousLeChemin = (chemin, k) => chemin === k || chemin.startsWith(`${k}[`) || chemin.startsWith(`${k}.`);
 const CHEMIN_D_UNE_CASE = /^(decompte|options\.lignes)\[\d+\]\.(cases|intitules|detail)(\.|$)/;
 function cheminsImprimes(chemin, presentation) {
   if (!PRESENTATIONS_DU_CONTROLE.includes(presentation)) throw new Error(`verifier-apercu : une présentation inconnue (${presentation})`);
-  if (CHEMINS_JAMAIS_IMPRIMES.some((k) => chemin === k || chemin.startsWith(`${k}[`))) return false;
+  if (CHEMINS_JAMAIS_IMPRIMES.some((k) => sousLeChemin(chemin, k))) return false;
   const m = CHEMIN_D_UNE_CASE.exec(chemin);
   if (!m) return true;
   if (m[2] === 'detail') return presentation !== 'classique';
@@ -1335,15 +1654,15 @@ function cheminsImprimes(chemin, presentation) {
    montre (en un morceau), et les vérifications B le lisent ; seul C.9, qui
    compare nœud par nœud, l'écarte. Sans `marqueursDeLaPage` dans
    `HORS_DE_LA_PAGE`, B.6 compterait chaque marqueur DEUX fois. */
-const HORS_DE_LA_PAGE = ['avisEcran', 'marqueursVus', 'marqueursDeLaPage'];
-const texteDeLaPage = (d) => chaines(d).filter((x) => !HORS_DE_LA_PAGE.some((k) => x.chemin === k || x.chemin.startsWith(`${k}[`))
+const HORS_DE_LA_PAGE = ['avisEcran', 'marqueursVus', 'marqueursDeLaPage', 'logo'];
+const texteDeLaPage = (d) => chaines(d).filter((x) => !HORS_DE_LA_PAGE.some((k) => sousLeChemin(x.chemin, k))
   && (!CHEMIN_D_UNE_CASE.test(x.chemin) || cheminsImprimes(x.chemin, 'epure')));
 /* CE QUE LES TROIS PRÉSENTATIONS IMPRIMENT ENSEMBLE (M1, étape 2, cahier
    §2.5 et I5) : l'UNION, par `cheminsImprimes` — le détail d'Épuré et de
    Compact, les cases et les titres des colonnes de Classique. B.9 la juge :
    une case de Classique sans « HT » au réel, ou une colonne « TVA » en
    franchise, ne s'imprime que là, et la vue d'Épuré ne la verrait pas. */
-const texteDesTroisPages = (d) => chaines(d).filter((x) => !HORS_DE_LA_PAGE.some((k) => x.chemin === k || x.chemin.startsWith(`${k}[`))
+const texteDesTroisPages = (d) => chaines(d).filter((x) => !HORS_DE_LA_PAGE.some((k) => sousLeChemin(x.chemin, k))
   && (!CHEMIN_D_UNE_CASE.test(x.chemin) || PRESENTATIONS_DU_CONTROLE.some((p) => cheminsImprimes(x.chemin, p))));
 /* Un montant imprimé → des centimes (« 1 234,50 € » → 123450 ; « Offert » → 0). */
 const centimesDe = (t) => {
@@ -1378,6 +1697,22 @@ section('B.1 La sortie : des chaînes, `version` entier, `numero.enAttente` bool
     'dechets', 'decompte', 'decompteVide', 'emetteur', 'enTete', 'energie', 'executionAnticipee', 'formulaire', 'informations', 'marques',
     'marqueursDeLaPage', 'marqueursVus', 'numero', 'numeroAffiche', 'options', 'piecesRemplacees', 'retractation', 'signatures', 'titre',
     'titres', 'totaux', 'version']), cles.join(', '));
+  /* M2 (étape 2a, cahier §7.2) : `logo` entre dans la liste fermée — mais
+     PRÉSENTE SEULEMENT quand le document porte un logo : les mêmes clés
+     plus `logo` sur un document avec logo, les mêmes clés sans lui sur tous
+     les autres (un logo illisible compris). `logo` = { type, base64 }, rien
+     d'autre, le type dans la liste du gabarit. */
+  const casLogo = DOCS_A.filter(({ d: x }) => Object.prototype.hasOwnProperty.call(x, 'logo'));
+  const fautesLogo = DOCS_A.filter(({ c, d: x }) => {
+    const a = Object.prototype.hasOwnProperty.call(x, 'logo');
+    const attendues = a ? [...cles, 'logo'].sort() : cles;
+    if (!egal(Object.keys(x).sort(), attendues)) return true;
+    if (!a) return false;
+    return !egal(Object.keys(x.logo), ['type', 'base64']) || !TYPES_DU_LOGO.includes(x.logo.type)
+      || typeof x.logo.base64 !== 'string' || !logoDu(c) || x.logo.base64 !== logoDu(c).base64;
+  }).map(({ c }) => c.nom);
+  verifier(`B.1 M2 : « logo » seulement sur les documents qui portent un logo (${casLogo.length} cas), { type, base64 } et rien d’autre — `
+    + 'les autres documents ont exactement les clés d’avant M2', fautesLogo.length === 0 && casLogo.length >= 5, fautesLogo.join(' | '));
   /* `marqueursDeLaPage` (M1, cahier §2.2) : des chaînes, triées par l'ordre
      des unités de code (`a < b`, la règle qui ne dépend d'aucun moteur),
      sans doublon, sur CHAQUE document. */
@@ -3075,8 +3410,12 @@ section('B.18 Où « Classique » posera les titres des colonnes (M1) : un oracl
 
 /* LES LISTES POSITIVES (§4.4), écrites ICI et pas lues dans le gabarit : un
    oracle qui serait le code ne garderait rien (K11). */
+/* M2 (étape 2a) : `img` entre dans la liste — UNE image, le logo de
+   l'entreprise, jugée plus bas (`jugerLogo`) : seul enfant d'un `.logo-bloc`,
+   `alt=""`, une adresse `data:` du type annoncé et pas plus longue que la
+   limite LUE dans `schema.sql`. */
 const ELEMENTS_PERMIS = ['html', 'head', 'meta', 'title', 'style', 'body', 'div', 'span', 'p', 'table', 'thead', 'tbody', 'tr', 'th',
-  'td', 'svg', 'rect', 'polygon'];
+  'td', 'svg', 'rect', 'polygon', 'img'];
 const ATTRIBUTS_PERMIS = {
   '*': ['class', 'aria-hidden'],
   html: ['lang'],
@@ -3084,12 +3423,47 @@ const ATTRIBUTS_PERMIS = {
   svg: ['xmlns', 'viewbox', 'width', 'height', 'preserveaspectratio'],
   rect: ['x', 'y', 'width', 'height', 'fill'],
   polygon: ['points', 'fill'],
+  img: ['src', 'alt'],
 };
+/* L'IMAGE DU LOGO, jugée (C.3 / C.4) : au plus UNE `<img>`, seul enfant d'un
+   `.logo-bloc` qui n'a qu'elle, sa seule classe `logo`, ses attributs en
+   minuscules, `alt=""`, et `src` = EXACTEMENT `data:image/png;base64,` ou
+   `data:image/jpeg;base64,` suivi d'un base64 strict (sans blanc, longueur
+   multiple de 4, au plus la limite lue dans `schema.sql`) dont les premiers
+   octets décodés sont ceux du type. Un `.logo-bloc` sans image est refusé. */
+function jugerLogo(elements, fautes) {
+  const images = elements.filter((e) => e.nom === 'img');
+  if (images.length > 1) fautes.push(`${images.length} <img> (une au plus : le logo)`);
+  for (const img of images) {
+    for (const [a] of img.attributs) if (a !== a.toLowerCase()) fautes.push(`l’attribut « ${a} » de <img> n’est pas en minuscules`);
+    if (!egal(classesDe(img), ['logo'])) fautes.push(`<img> sans la seule classe « logo » (« ${classesDe(img).join(' ')} »)`);
+    const attr = (n) => { const x = img.attributs.find(([a]) => a.toLowerCase() === n); return x ? x[1] : undefined; };
+    if (attr('alt') !== '') fautes.push(`<img> : alt doit valoir "" (« ${attr('alt')} »)`);
+    const src = attr('src');
+    const m = typeof src === 'string' ? /^data:(image\/png|image\/jpeg);base64,([A-Za-z0-9+/]*={0,2})$/.exec(src) : null;
+    if (!m) { fautes.push(`<img> : src n’est pas une adresse data:image/png ou data:image/jpeg en base64 strict (« ${String(src).slice(0, 40)} »)`); }
+    else {
+      const b64 = m[2];
+      if (b64.length === 0 || b64.length % 4 !== 0) fautes.push(`<img> : un base64 de ${b64.length} caractères (un multiple de 4, non vide)`);
+      if (LIMITE_LUE_DANS_LE_SCHEMA == null || b64.length > LIMITE_LUE_DANS_LE_SCHEMA) fautes.push(`<img> : un base64 au-delà de la limite lue dans schema.sql (${b64.length})`);
+      const debut = [...Buffer.from(b64.slice(0, 16), 'base64')];
+      const attendu = DEBUTS_DU_LOGO[m[1]];
+      if (!attendu.every((o, k) => debut[k] === o)) fautes.push(`<img> : les premiers octets ne sont pas ceux de ${m[1]}`);
+    }
+    const parent = img.parent;
+    if (!parent || parent.nom !== 'div' || !egal(classesDe(parent), ['logo-bloc']) || parent.enfants.length !== 1) {
+      fautes.push('<img> n’est pas le SEUL enfant d’un div.logo-bloc qui n’a qu’elle');
+    }
+  }
+  for (const b of elements.filter((e) => aLaClasse(e, 'logo-bloc'))) {
+    if (!(b.enfants.length === 1 && b.enfants[0].nom === 'img')) fautes.push('un .logo-bloc sans son image');
+  }
+}
 const XMLNS_SVG = 'http://www.w3.org/2000/svg';
 const PALETTE_ATTENDUE = { encre: '#1A1B19', gris: '#6A665C', filet: '#CFC9BB', orangeLire: '#B14212', orangeBande: '#E85C1F' };
 const PROPRIETES_PERMISES = ['font-family', 'font-size', 'font-weight', 'font-style', 'font-variant-numeric', 'font-feature-settings',
   'line-height', 'color', 'text-align', 'text-transform', 'letter-spacing', 'white-space', 'overflow-wrap', 'word-break', 'hyphens',
-  '-webkit-text-size-adjust', 'width', 'min-width', 'max-width', 'vertical-align', 'display', 'table-layout', 'border-collapse',
+  '-webkit-text-size-adjust', 'width', 'min-width', 'max-width', 'max-height', 'vertical-align', 'display', 'table-layout', 'border-collapse',
   'border-spacing', 'box-sizing', 'visibility', 'position', 'left', 'right', 'top', 'bottom', 'break-inside', 'page-break-inside',
   'break-before', 'page-break-before', 'break-after', 'page-break-after', 'orphans', 'widows'];
 const proprietePermise = (p) => PROPRIETES_PERMISES.includes(p) || /^(margin|padding)(-(top|right|bottom|left))?$/.test(p)
@@ -3293,8 +3667,14 @@ function jugerCss(css) {
              restent refusés ; la contre-épreuve le prouve plus bas. */
           const pageAPart = egal(sel, [`.${INVARIANTS_DE_PAGE.classePageAPart}`])
             && ((p === 'break-before' && x.v === 'page') || (p === 'page-break-before' && x.v === 'always'));
+          /* « margin: … auto » : pour les SEULS sélecteurs qui l'emploient
+             (les totaux et la TVA, calés à droite ; le logo, M2, centré ou
+             calé à droite). Ailleurs, refusé (le cahier M2 §7.2 le voulait
+             pour `.logo` seul : `.totaux` et `.tva` l'emploient depuis
+             2c-1). */
+          const margeAuto = /^margin/.test(p) && x.v === 'auto' && sel.length === 1 && ['.totaux', '.tva', '.logo'].includes(sel[0]);
           const permis = p === 'font-family' || (MOTS_CLES[p] || []).includes(x.v) || pageAPart
-            || (/^margin/.test(p) && x.v === 'auto') || (/^border/.test(p) && ['solid', 'none'].includes(x.v));
+            || margeAuto || (/^border/.test(p) && ['solid', 'none'].includes(x.v));
           if (!permis) fautes.push(`« ${p}: ${x.v} »`);
         }
       }
@@ -3386,7 +3766,8 @@ function lireHtml(html) {
       k = fin + '</style>'.length;
       continue;
     }
-    if (nom !== 'meta') courant = el;
+    /* `meta` et `img` sont des éléments VIDES (M2 : le logo). */
+    if (nom !== 'meta' && nom !== 'img') courant = el;
   }
   if (courant !== racine) fautes.push(`<${courant.nom}> jamais fermé`);
   return { racine, fautes };
@@ -3421,6 +3802,7 @@ function jugerHtml(html) {
     }
   }
   if (css == null) fautes.push('aucun <style>');
+  jugerLogo(elements, fautes);
   const jugeCss = css == null ? { fautes: [], faces: [], regles: [] } : jugerCss(css);
   fautes.push(...jugeCss.fautes);
   const html0 = elements.find((e) => e.nom === 'html');
@@ -3453,6 +3835,9 @@ const textesImprimes = (d, presentation) => chaines(d).filter((x) => cheminsImpr
    ou Compact porte sa présentation entre crochets. */
 const DOCUMENTS_DES_PAGES = [...DOCS_A.map((x) => ({ nom: x.c.nom, i: x.i, d: x.d })),
   ...DOCS_REMISE.map((x) => ({ nom: `cas-remise ${x.k.n}`, i: x.i, d: x.d }))];
+/* Les documents de la référence SANS logo (M2) : ceux dont la fiche n'a pas
+   de `logo_chemin` — C.11.8 et C.11.10 lisent ses pages « Classique ». */
+const NB_DOCUMENTS_SANS_CHEMIN_DE_LOGO = DOCUMENTS_DES_PAGES.filter((x) => !(x.i && x.i.emetteur && x.i.emetteur.logo_chemin)).length;
 const PAGES = DOCUMENTS_DES_PAGES.flatMap((x) => PRESENTATIONS_DU_CONTROLE.map((presentation) => {
   let html = null;
   let leve = null;
@@ -3547,6 +3932,18 @@ await sousGarde('C.2', async () => {
   verifier('C.2 une désignation « <script>…</script> » et « "onload= » ressortent ÉCHAPPÉES, la page reste juste',
     html.includes('&lt;script&gt;alert(1)&lt;/script&gt;') && !/<script/i.test(html) && !/<img/i.test(html) && html.includes('&quot;onload=')
       && j.fautes.length === 0, j.fautes.slice(0, 4).join(' | '));
+  /* M2 (étape 2a, cahier §7.2) : « aucun <img » est devenu « le seul <img>
+     est celui du gabarit, dans un .logo-bloc, et SEULEMENT si le document
+     porte un logo » — sur CHAQUE page des trois présentations. */
+  const fautesImg = PAGES.filter((x) => x.html).map((x) => {
+    const n = (x.html.match(/<img\b/gi) || []).length;
+    const attendu = x.d && x.d.logo ? 1 : 0;
+    const dansLeBloc = (x.html.match(/<div class="logo-bloc"><img class="logo" alt="" src="data:image\/(png|jpeg);base64,/g) || []).length;
+    return n === attendu && dansLeBloc === attendu ? null : `${x.nom} : ${n} <img>, ${dansLeBloc} dans un .logo-bloc, ${attendu} attendu`;
+  }).filter(Boolean);
+  const avecImage = PAGES.filter((x) => x.html && x.d && x.d.logo).length;
+  verifier(`C.2 M2 : le seul <img> d’une page est celui du gabarit, dans un .logo-bloc, et SEULEMENT si le document porte un logo — `
+    + `${PAGES.length} pages, dont ${avecImage} avec une image`, fautesImg.length === 0 && avecImage >= 15, fautesImg.slice(0, 4).join(' | '));
   verifier('C.2 …et se relisent INTACTES dans le texte de la page', textes.includes('<script>alert(1)</script>')
     && textes.includes('"onload=alert(2) x=\'y\' & <b>gras</b>') && textes.includes('<img src=x onerror=alert(3)>')
     && textes.includes('Objet : R&D <style>p{}</style>'), JSON.stringify(textes.slice(0, 30)));
@@ -3562,7 +3959,7 @@ await sousGarde('C.2', async () => {
   const poison = () => { rang += 1; return `P${String(rang).padStart(2, '0')}<b>x</b>"onload=y' &`; };
   const ligneP = (type, o = {}) => ({ type, designation: poison(), ...(type === 'poste' || type === 'option' ? {} : {
     quantite_milliemes: null, unite: null, prix_unitaire_centimes: null, taux_tva_centiemes: null, total_centimes: null }), ...o });
-  const cp = cas('échappement, chaque champ', {
+  const optsPoison = {
     lignes: [ligneP('zone'), ligneP('piece'), ligneP('poste'), ligneP('option', { total_centimes: 45000 }), ligneP('reserve')],
     client: { ...CLIENT_BRUT, nom: poison(), adresse: poison(), code_postal: poison(), ville: poison() },
     devis: { objet: poison(), lieu_adresse: poison(), lieu_code_postal: poison(), lieu_ville: poison(), delai_execution: poison(),
@@ -3584,23 +3981,31 @@ await sousGarde('C.2', async () => {
     lieux: [lieuBrut('lieu-p', { raison_sociale: poison(), adresse: poison(), ville: poison(), type_installation: 'autre', libelle: poison() })],
     labels: [labelBrut('lab-p', { organisme: poison(), intitule: poison(), reference: poison() })],
     sousTraitants: [sousTraitantBrut('st-p', { raison_sociale: poison() })],
+  };
+  const cp = cas('échappement, chaque champ', optsPoison);
+  /* M2 (étape 2a, cahier §7.2) : le MÊME cas, AVEC un logo — chaque champ
+     empoisonné doit ressortir pareil quand la page porte une image. */
+  const cpLogo = cas('échappement, chaque champ, avec un logo', {
+    ...optsPoison, emetteur: { ...optsPoison.emetteur, logo_chemin: CHEMIN_PNG }, logo: { chemin: CHEMIN_PNG, base64: LOGOS.PNG_OPAQUE },
   });
   const poisons = Array.from({ length: rang }, (_, k) => `P${String(k + 1).padStart(2, '0')}<b>x</b>"onload=y' &`);
-  const rp = resultat(cp);
   /* DANS CHACUNE DES TROIS PRÉSENTATIONS (M1, étape 2) : les champs que SA
      page imprime, par `cheminsImprimes`. */
-  for (const presentation of PRESENTATIONS_DU_CONTROLE) {
+  for (const [cpx, avecLeLogo] of [[cp, false], [cpLogo, true]]) for (const presentation of PRESENTATIONS_DU_CONTROLE) {
+    const rp = resultat(cpx);
     const htmlP = rp.document ? devisHtml(rp.document, POLICES_ESSAI, presentation) : '';
     const jp = htmlP ? jugerHtml(htmlP) : { fautes: ['pas de page'], racine: { enfants: [] } };
     const textesP = textesDuCorps(jp.racine).map((n) => n.texte);
     const imprimesP = chaines(rp.document || {}).filter((y) => cheminsImprimes(y.chemin, presentation));
     const portes = poisons.filter((x) => imprimesP.some(({ texte }) => texte.includes(x)));
     const perdus = portes.filter((x) => !textesP.some((y) => y.includes(x)));
-    verifier(`C.2 (${presentation}) ${portes.length} champs empoisonnés que la page imprime (sur ${poisons.length}) : aucun élément ni `
+    verifier(`C.2 (${presentation}${avecLeLogo ? ', avec un logo' : ''}) ${portes.length} champs empoisonnés que la page imprime (sur `
+      + `${poisons.length}) : aucun élément ni `
       + 'attribut né d’un champ, la page dans ses listes positives, chaque texte relu INTACT (2c-2 : le seuil monte de 35 à 48, les huit '
       + 'champs des trois listes)',
     portes.length >= 48 && poisons.length === 52 && !/<b>/.test(htmlP) && !/<b /.test(htmlP)
-      && jp.fautes.length === 0 && perdus.length === 0,
+      && jp.fautes.length === 0 && perdus.length === 0 && (avecLeLogo ? Boolean(rp.document && rp.document.logo)
+        && (htmlP.match(/<img /g) || []).length === 1 : !/<img/i.test(htmlP)),
     `${jp.fautes.slice(0, 3).join(' | ')} ${perdus.join(', ')} — non imprimés : ${poisons.filter((x) => !portes.includes(x)).map((x) => x.slice(0, 3)).join(', ')}`);
   }
 
@@ -3967,6 +4372,37 @@ await sousGarde('C.5', async () => {
   const essai = docDe('payant, réduction').d;
   verifier('C.5 le cas « payant… » a bien une zone, une pièce, des options (sinon la structure n’est pas éprouvée)',
     essai.decompte.some((b) => b.genre === 'zone') && essai.decompte.some((b) => b.genre === 'piece') && !!essai.options, '');
+  /* M2 (étape 2a, cahier §3.1 et §7.2) : LA PLACE DU LOGO, présentation par
+     présentation — une fois, en haut de la page 1 (Q1, Q2) : en
+     « Classique », entre la bande et l'en-tête (centré par sa règle) ; en
+     « Épuré », en tête du bloc de l'entreprise (à gauche) ; en
+     « Compact », en tête du bloc du devis (à droite). Écrit ICI, à part du
+     gabarit. */
+  const placeDuLogo = (racine, presentation) => {
+    let bloc = null;
+    parcourir(racine, (n) => { if (aLaClasse(n, 'logo-bloc')) bloc = n; });
+    if (!bloc) return 'aucun .logo-bloc';
+    const parent = bloc.parent;
+    const freres = (parent.enfants || []).filter((e) => e.nom);
+    if (presentation === 'classique') {
+      const k = freres.indexOf(bloc);
+      return parent.nom === 'body' && k === 1 && aLaClasse(freres[0], 'bande') && aLaClasse(freres[2], 'entete') ? null
+        : 'en « Classique », pas entre la bande et l’en-tête';
+    }
+    const hote = presentation === 'epure' ? 'emetteur' : 'devis';
+    return aLaClasse(parent, hote) && freres[0] === bloc && aLaClasse(parent.parent, 'entete') ? null
+      : `en « ${presentation} », pas en tête de .entete .${hote}`;
+  };
+  const fautesPlace = [];
+  let pagesAvecLogo = 0;
+  for (const x of PAGES.filter((y) => y.html && y.d && y.d.logo)) {
+    pagesAvecLogo += 1;
+    const f = placeDuLogo(lireHtml(x.html).racine, x.presentation);
+    if (f) fautesPlace.push(`${x.nom} : ${f}`);
+  }
+  verifier(`C.5 M2 : la place du logo sur ${pagesAvecLogo} pages — « Classique » entre la bande et l’en-tête, « Épuré » en tête du bloc de `
+    + 'l’entreprise, « Compact » en tête du bloc du devis ; une seule fois', fautesPlace.length === 0 && pagesAvecLogo >= 15
+    && pagesAvecLogo % 3 === 0, fautesPlace.slice(0, 4).join(' | '));
 });
 
 section('C.6 Les marques dans le flux — dans les trois présentations');
@@ -4588,6 +5024,9 @@ const DISPLAY_PAR_DEFAUT = Object.freeze({
   head: 'none', meta: 'none', title: 'none', style: 'none',
   table: 'table', thead: 'table-header-group', tbody: 'table-row-group', tr: 'table-row', td: 'table-cell', th: 'table-cell',
   span: 'inline', svg: 'inline', rect: 'inline', polygon: 'inline',
+  /* M2 (étape 2a) : le logo — une image est en ligne par défaut ; le
+     gabarit la pose en `display: block` (`REGLES_DU_LOGO`). */
+  img: 'inline',
 });
 /* LES STYLES CALCULÉS d'une page : `style(el)` → { taillePt, poids,
    famille, espacementPt, blanc, cache, aucun, display, paddingMm: { haut,
@@ -5108,6 +5547,15 @@ const EN_TETE_REFERENCE = 'La page « Épuré » d’un devis sans logo est cell
   + 'figées le 02/12/2026 sans avoir été vues sur l’iPhone ce jour-là. Les changer est une décision du propriétaire. '
   + 'ENGENDRÉ par « npm run verifier-apercu -- --figer-reference », qui ne l’écrit que si EMPREINTE_DES_PAGES_SANS_LOGO '
   + 'vaut null dans scripts/verifier-apercu.mjs, où le SHA-256 de ce fichier est écrit en dur. Ni --figer ni rien d’autre ne le récrit.';
+const FICHIER_REFERENCE_LOGO = 'scripts/donnees/apercu-pages-avec-logo.json';
+const EN_TETE_REFERENCE_LOGO = 'Les pages d’un devis dont la fiche « Mon entreprise » a un logo (M2, décisions du propriétaire du 01/12 et du '
+  + '02/12/2026 : le logo en haut de la page 1, centré en « Classique », à gauche en « Épuré », à droite en « Compact », jamais agrandi) ; '
+  + 'un logo illisible donne la page sans logo. Figées le 05/12/2026 sans avoir été vues sur l’iPhone. Les changer est une décision du '
+  + 'propriétaire. ENGENDRÉ par « npm run verifier-apercu -- --figer-reference », qui ne l’écrit que si EMPREINTE_DES_PAGES_AVEC_LOGO vaut '
+  + 'null dans scripts/verifier-apercu.mjs, où le SHA-256 de ce fichier est écrit en dur. Ni --figer ni rien d’autre ne le récrit.';
+/* Les cas de B.15 dont les DONNÉES portent un `logo_chemin` (M2), en dur :
+   l'univers de la seconde référence, et ce que la première écarte. */
+const CAS_AVEC_UN_CHEMIN_DE_LOGO = 9;
 const sansRetourChariot = (t) => t.replace(/\r\n/g, '\n');
 const EMPREINTE_SHA256 = /^[0-9a-f]{64}$/;
 /* LES CAS QUE B.15 COMPOSE, écrits UNE fois : B.15 (`empreintesActuelles`)
@@ -5117,11 +5565,18 @@ function lesCasDeB15() {
   const liste = [];
   for (const c of CAS_A) {
     const { devisLu, client, ...autres } = c.entrees;
-    liste.push({ nom: c.nom, donnees: sansLesAjoutsVides({ brut: c.brut, ...autres }), r: instantaneDuDevis(c.entrees) });
+    /* M2 (étape 2a) : le logo d'un cas qui en porte un entre dans ses
+       DONNÉES (ses octets changent la page) ; un cas ancien n'a pas de clé
+       `logo` — ses données ne changent pas. `logo` suit le cas jusqu'à la
+       composition (`documentDuDevis`, qui LÈVE sans lui quand la fiche a un
+       `logo_chemin`). */
+    const avecSonLogo = Object.prototype.hasOwnProperty.call(c, 'logo') ? { logo: c.logo } : {};
+    liste.push({ nom: c.nom, donnees: sansLesAjoutsVides({ brut: c.brut, ...autres, ...avecSonLogo }), r: instantaneDuDevis(c.entrees),
+      logo: logoDu(c) });
   }
   for (const k of JSON.parse(lire('supabase/cas-remise.json')).cas) {
     const { attendu, ...sansAttendu } = k;
-    liste.push({ nom: `cas-remise ${k.n}`, donnees: { k: sansAttendu, ENT, EM, TARIFS_35, MAINTENANT }, r: docDuCasRemise(k) });
+    liste.push({ nom: `cas-remise ${k.n}`, donnees: { k: sansAttendu, ENT, EM, TARIFS_35, MAINTENANT }, r: docDuCasRemise(k), logo: null });
   }
   return liste;
 }
@@ -5130,22 +5585,29 @@ function lesCasDeB15() {
    C'est ce que `--figer-reference` écrit. */
 const presentationsDuGabarit = () => [...PRESENTATIONS];
 /* Le fichier : un cas par ligne, pour que son diff se relise. */
-function ecrireReference(cas) {
+function ecrireReference(cas, enTete = EN_TETE_REFERENCE) {
   const noms = Object.keys(cas);
-  return ['{', `  "_": ${JSON.stringify(EN_TETE_REFERENCE)},`, '  "cas": {',
+  return ['{', `  "_": ${JSON.stringify(enTete)},`, '  "cas": {',
     ...noms.map((k, i) => `    ${JSON.stringify(k)}: ${JSON.stringify(cas[k])}${i < noms.length - 1 ? ',' : ''}`), '  }', '}', ''].join('\n');
 }
 
-section(`C.11 a La référence des pages sans logo (M1) : ${FIGER_REFERENCE ? '--figer-reference (écrite seulement si EMPREINTE_DES_PAGES_SANS_LOGO vaut null)' : `${FICHIER_REFERENCE}, `
-  + 'protégé par son SHA-256 écrit en dur'} — ce qu’aucun --figer ne régénère`);
-await sousGarde('C.11 a', async () => {
+/* LE JUGEMENT D'UNE RÉFÉRENCE DES PAGES (M1 ; M2, étape 2a : DEUX
+   références, la même machinerie — un cas retiré avec la constante
+   recalculée, une ligne doublée, un ordre changé sont refusés pour l'une
+   comme pour l'autre, cahier §3.6 et ECT-21 b). `R` : son étiquette, son
+   fichier, sa constante (et son nom), son en-tête, son univers (une
+   fonction sur un cas de `lesCasDeB15`, et sa phrase), le nombre de cas
+   qu'elle écarte (en dur) et le nombre de cas qu'elle porte au moins. */
+async function jugerLaReference(R) {
   const P = await chargerPolices();
   /* Les documents des cas que B.15 compose (ses refus n'ont pas de page). */
   const documents = new Map();
   let refus = 0;
+  let ecartes = 0;
   for (const c of lesCasDeB15()) {
+    if (!R.dansLUnivers(c)) { ecartes += 1; continue; }
     if (!c.r.ok) { refus += 1; continue; }
-    documents.set(c.nom, documentDuDevis(c.r.instantane));
+    documents.set(c.nom, documentDuDevis(c.r.instantane, { logo: c.logo }));
   }
   /* La page d'un cas sous une présentation. « Épuré » est composée deux
      fois, sans la nommer et en la nommant : les deux doivent être la même
@@ -5159,19 +5621,24 @@ await sousGarde('C.11 a', async () => {
 
   if (FIGER_REFERENCE) {
     if (process.env.CI) {
-      verifier('C.11 a --figer-reference ne tourne jamais en CI : la référence se refait sur un poste, par une décision', false, 'CI');
+      verifier(`${R.etiquette} --figer-reference ne tourne jamais en CI : la référence se refait sur un poste, par une décision`, false, 'CI');
       return;
     }
-    if (EMPREINTE_DES_PAGES_SANS_LOGO !== null) {
-      verifier('C.11 a --figer-reference REFUSE tant que EMPREINTE_DES_PAGES_SANS_LOGO n’est pas null : refaire la référence est une DÉCISION '
+    if (R.constante !== null && REFERENCES_A_FIGER.length === 0) {
+      verifier(`${R.etiquette} --figer-reference REFUSE tant que ${R.nomConstante} n’est pas null : refaire la référence est une DÉCISION `
         + 'du propriétaire — mettez la constante à null DANS LE DIFF de scripts/verifier-apercu.mjs, relancez, puis recopiez l’empreinte '
-        + 'imprimée', false, `EMPREINTE_DES_PAGES_SANS_LOGO = '${EMPREINTE_DES_PAGES_SANS_LOGO}'`);
+        + 'imprimée', false, `${R.nomConstante} = '${R.constante}'`);
       return;
     }
+  }
+  /* M2 (étape 2a) : DEUX références. Sous --figer-reference, seule celle
+     dont la constante vaut null s'écrit ; l'autre est jugée comme d'habitude
+     (elle n'est pas refaite). Si aucune ne vaut null, chacune REFUSE. */
+  if (FIGER_REFERENCE && R.constante === null) {
     let ancien = null;
-    if (existsSync(FICHIER_REFERENCE)) {
-      try { ancien = JSON.parse(lire(FICHIER_REFERENCE)); } catch (er) {
-        verifier('C.11 a --figer-reference : le fichier existant se lit (sinon RIEN n’est écrit : supprimez-le, dans le diff, puis relancez)',
+    if (existsSync(R.fichier)) {
+      try { ancien = JSON.parse(lire(R.fichier)); } catch (er) {
+        verifier(`${R.etiquette} --figer-reference : le fichier existant se lit (sinon RIEN n’est écrit : supprimez-le, dans le diff, puis relancez)`,
           false, er.message);
         return;
       }
@@ -5181,7 +5648,7 @@ await sousGarde('C.11 a', async () => {
          SUPPRIMER le fichier, dans le diff. */
       const casAncien = ancien && ancien.cas;
       if (!casAncien || typeof casAncien !== 'object' || Array.isArray(casAncien)) {
-        verifier('C.11 a --figer-reference : le fichier existant a la forme d’une référence (un objet « cas ») — sinon RIEN n’est écrit : '
+        verifier(`${R.etiquette} --figer-reference : le fichier existant a la forme d’une référence (un objet « cas ») — sinon RIEN n’est écrit : `
           + 'supprimez-le, dans le diff, puis relancez', false, 'pas d’objet « cas »');
         return;
       }
@@ -5191,7 +5658,7 @@ await sousGarde('C.11 a', async () => {
        gabarit qui rendrait d'autres présentations, ou dans un autre ordre,
        écrirait un fichier que la garde refuse dans le même passage. */
     if (!egal(presentations, [...PRESENTATIONS_DU_CONTROLE])) {
-      verifier('C.11 a --figer-reference REFUSE : le gabarit ne rend pas exactement epure, classique, compact, dans cet ordre '
+      verifier(`${R.etiquette} --figer-reference REFUSE : le gabarit ne rend pas exactement epure, classique, compact, dans cet ordre `
         + '(PRESENTATIONS_DU_CONTROLE) — RIEN n’est écrit', false, `PRESENTATIONS = ${presentations.join(', ')}`);
       return;
     }
@@ -5218,30 +5685,30 @@ await sousGarde('C.11 a', async () => {
         else if (nouveau[nom][p] !== v) fautes.push(`${nom} (${p}) : la page a changé`);
       }
     }
-    verifier('C.11 a --figer-reference : aucune page déjà dans le fichier n’a changé, aucun cas n’a disparu, et « Épuré » est la page par '
+    verifier(`${R.etiquette} --figer-reference : aucune page déjà dans le fichier n’a changé, aucun cas n’a disparu, et « Épuré » est la page par `
       + 'défaut (sinon RIEN n’est écrit ; changer une page de référence est une décision du propriétaire : supprimez le fichier dans le '
       + 'diff, puis relancez)', fautes.length === 0, fautes.slice(0, 6).join(' | '));
     if (fautes.length) return;
-    const texte = ecrireReference(nouveau);
-    writeFileSync(FICHIER_REFERENCE, texte);
-    console.log(`  ✎ ${FICHIER_REFERENCE} écrit : ${Object.keys(nouveau).length} cas × ${presentations.length} présentation(s) `
+    const texte = ecrireReference(nouveau, R.enTete);
+    writeFileSync(R.fichier, texte);
+    console.log(`  ✎ ${R.fichier} écrit : ${Object.keys(nouveau).length} cas × ${presentations.length} présentation(s) `
       + `(${presentations.join(', ')}). Recopiez son empreinte dans scripts/verifier-apercu.mjs : `
-      + `const EMPREINTE_DES_PAGES_SANS_LOGO = '${sha256(sansRetourChariot(texte))}';`);
+      + `const ${R.nomConstante} = '${sha256(sansRetourChariot(texte))}';`);
   }
 
-  const texte = existsSync(FICHIER_REFERENCE) ? lire(FICHIER_REFERENCE) : null;
-  verifier(`C.11 a ${FICHIER_REFERENCE} existe (le refaire est une décision du propriétaire : voir « LES GARDES D’ÉPURÉ », en tête de ce `
+  const texte = existsSync(R.fichier) ? lire(R.fichier) : null;
+  verifier(`${R.etiquette} ${R.fichier} existe (le refaire est une décision du propriétaire : voir « LES GARDES D’ÉPURÉ », en tête de ce `
     + 'contrôle)', texte !== null, 'absent');
   if (texte === null) return;
   const empreinte = sha256(sansRetourChariot(texte));
-  verifier('C.11 a son SHA-256 = EMPREINTE_DES_PAGES_SANS_LOGO, écrite en dur dans ce contrôle (refaire le fichier, même à l’identique '
+  verifier(`${R.etiquette} son SHA-256 = ${R.nomConstante}, écrite en dur dans ce contrôle (refaire le fichier, même à l’identique `
     + 'd’une page changée, se voit dans le diff)',
-  typeof EMPREINTE_DES_PAGES_SANS_LOGO === 'string' && EMPREINTE_SHA256.test(EMPREINTE_DES_PAGES_SANS_LOGO) && empreinte === EMPREINTE_DES_PAGES_SANS_LOGO,
-  EMPREINTE_DES_PAGES_SANS_LOGO === null ? `la constante vaut null : recopiez « ${empreinte} »`
-    : `le fichier a ${empreinte}, la constante ${EMPREINTE_DES_PAGES_SANS_LOGO} — les pages sans logo sont une décision du propriétaire`);
+  typeof R.constante === 'string' && EMPREINTE_SHA256.test(R.constante) && empreinte === R.constante,
+  R.constante === null ? `la constante vaut null : recopiez « ${empreinte} »`
+    : `le fichier a ${empreinte}, la constante ${R.constante} — ces pages sont une décision du propriétaire`);
   let ref = null;
   try { ref = JSON.parse(texte); } catch (er) {
-    verifier('C.11 a le fichier se lit (JSON)', false, er.message);
+    verifier(`${R.etiquette} le fichier se lit (JSON)`, false, er.message);
     return;
   }
   const cas = ref && ref.cas && typeof ref.cas === 'object' && !Array.isArray(ref.cas) ? ref.cas : {};
@@ -5252,15 +5719,15 @@ await sousGarde('C.11 a', async () => {
     return !x || typeof x !== 'object' || !egal(Object.keys(x), presentationsDuFichier)
       || !Object.values(x).every((v) => typeof v === 'string' && EMPREINTE_SHA256.test(v));
   });
-  verifier(`C.11 a son en-tête dit la décision ; ${noms.length} cas, chacun avec une empreinte SHA-256 par présentation `
+  verifier(`${R.etiquette} son en-tête dit la décision ; ${noms.length} cas, chacun avec une empreinte SHA-256 par présentation `
     + `(${presentationsDuFichier.join(', ') || 'aucune'}), « epure » compris, les mêmes partout`,
-  ref._ === EN_TETE_REFERENCE && noms.length > 200 && presentationsDuFichier.includes('epure') && malFormes.length === 0,
+  ref._ === R.enTete && noms.length >= R.auMoins && presentationsDuFichier.includes('epure') && malFormes.length === 0,
   `en-tête : ${String(ref && ref._).slice(0, 60)}… | ${malFormes.slice(0, 5).join(' | ')}`);
   /* CONTROLES-6 : la référence porte les TROIS présentations, dans l'ordre
      du contrôle — jamais « Épuré » seule (ce qu'elle était avant le
      02/12/2026), jamais une présentation de moins. Comparée à la liste
      écrite ICI, pas à celle du code jugé. */
-  verifier('C.11 a les présentations de la référence = epure, classique, compact, dans cet ordre (PRESENTATIONS_DU_CONTROLE, écrite en '
+  verifier(`${R.etiquette} les présentations de la référence = epure, classique, compact, dans cet ordre (PRESENTATIONS_DU_CONTROLE, écrite en `
     + 'toutes lettres dans ce contrôle) : une référence ramenée à « Épuré » seule, qui perd ou gagne une présentation, ou qui les range '
     + 'autrement, rougit',
   egal(presentationsDuFichier, [...PRESENTATIONS_DU_CONTROLE]) && egal(presentationsDuFichier, ['epure', 'classique', 'compact']),
@@ -5277,9 +5744,9 @@ await sousGarde('C.11 a', async () => {
       if (e !== attendue) fautes.push(`${nom} (${p}) : la page a changé`);
     }
   }
-  verifier(`C.11 a les ${pages} pages du fichier = celles d’aujourd’hui, au caractère près (« Épuré » composée deux fois : sans nommer de `
-    + 'présentation, et nommée)', fautes.length === 0 && pages >= noms.length && noms.length > 200,
-  `${fautes.length} écart(s) : ${fautes.slice(0, 5).join(' | ')} — les pages sans logo sont celles que dit l’en-tête de la référence : `
+  verifier(`${R.etiquette} les ${pages} pages du fichier = celles d’aujourd’hui, au caractère près (« Épuré » composée deux fois : sans nommer de `
+    + 'présentation, et nommée)', fautes.length === 0 && pages >= noms.length && noms.length >= R.auMoins,
+  `${fautes.length} écart(s) : ${fautes.slice(0, 5).join(' | ')} — ces pages sont celles que dit l’en-tête de la référence : `
     + 'les changer est une décision du propriétaire, pas la réparation de ce contrôle');
   /* La référence est COMPLÈTE et dans sa forme : exactement les cas de B.15,
      dans leur ordre, écrits comme `ecrireReference` les écrit (voir le
@@ -5287,19 +5754,54 @@ await sousGarde('C.11 a', async () => {
   const casDeB15 = [...documents.keys()];
   const absents = casDeB15.filter((n) => !(n in cas));
   const enTrop = noms.filter((n) => !documents.has(n));
-  verifier(`C.11 a la référence porte EXACTEMENT les ${casDeB15.length} cas que B.15 compose, dans leur ordre : un cas retiré rougit `
+  verifier(`${R.etiquette} la référence porte EXACTEMENT les ${casDeB15.length} cas de B.15 de son univers (${R.univers}), dans leur ordre : un cas retiré rougit `
     + '(elle ne peut pas rétrécir), un cas nouveau aussi (il y entre par une décision : la constante à null, puis --figer-reference)',
   egal(noms, casDeB15),
   `${absents.length} absent(s)${absents.length ? ` (${absents.slice(0, 4).join(' ; ')}${absents.length > 4 ? ' ; …' : ''})` : ''}, `
     + `${enTrop.length} en trop${enTrop.length ? ` (${enTrop.slice(0, 4).join(' ; ')})` : ''}${absents.length === 0 && enTrop.length === 0 ? ', ordre différent' : ''}`);
-  verifier('C.11 a le fichier est, au caractère près, ce que --figer-reference écrit (un cas par ligne, ni ligne en double, ni champ '
-    + 'ajouté, ni autre ordre)', sansRetourChariot(texte) === ecrireReference(cas),
+  verifier(`${R.etiquette} le fichier est, au caractère près, ce que --figer-reference écrit (un cas par ligne, ni ligne en double, ni champ `
+    + 'ajouté, ni autre ordre)', sansRetourChariot(texte) === ecrireReference(cas, R.enTete),
   'le fichier n’est pas sous la forme qu’écrit --figer-reference');
   /* Ce compte ne dit « tous dans la référence » que si c'est VRAI (seconde
      épreuve de la référence : il s'imprimait aussi sous un ✘). */
-  console.log(`  … ${documents.size} cas composés par B.15 (et ${refus} refus, sans page)${egal(noms, casDeB15)
+  /* L'UNIVERS, compté EN DUR (cahier §3.6, PT-7) : les cas écartés de cette
+     référence parce que leurs DONNÉES portent, ou ne portent pas, un
+     `logo_chemin` — jamais parce que le document a, ou n'a pas, de logo
+     (un appelant qui oublierait le logo le remplirait). */
+  if (R.ecartesEnDur != null) {
+    verifier(`${R.etiquette} son univers : ${R.univers} — ${R.ecartesEnDur} cas de B.15 écartés, en dur`, ecartes === R.ecartesEnDur,
+      `${ecartes} écarté(s)`);
+  } else {
+    verifier(`${R.etiquette} son univers : ${R.univers} — ${R.auMoins} cas de B.15, en dur (ceux que la première référence écarte)`,
+      documents.size + refus === R.auMoins, `${documents.size + refus} cas`);
+  }
+  console.log(`  … ${documents.size} cas composés par B.15 dans cet univers (et ${refus} refus, sans page)${egal(noms, casDeB15)
     ? ', tous dans la référence, dans leur ordre.' : ` ; la référence en porte ${noms.length}, ${absents.length} absent(s), ${enTrop.length} en trop.`}`);
-});
+}
+
+/* LES DEUX RÉFÉRENCES (M2, étape 2a). L'univers d'une référence se lit
+   dans les DONNÉES du cas : la fiche « Mon entreprise » porte-t-elle un
+   `logo_chemin` ? (PT-7 : jamais « le document a-t-il un logo », qu'un
+   appelant oublié remplirait.) */
+const cheminDansLesDonnees = (c) => !!(c && c.donnees && c.donnees.emetteur && c.donnees.emetteur.logo_chemin);
+const REFERENCES_DES_PAGES = Object.freeze([
+  Object.freeze({
+    etiquette: 'C.11 a', fichier: FICHIER_REFERENCE, constante: EMPREINTE_DES_PAGES_SANS_LOGO, nomConstante: 'EMPREINTE_DES_PAGES_SANS_LOGO',
+    enTete: EN_TETE_REFERENCE, dansLUnivers: (c) => !cheminDansLesDonnees(c),
+    univers: 'les cas dont les données n’ont pas de logo_chemin', ecartesEnDur: CAS_AVEC_UN_CHEMIN_DE_LOGO, auMoins: 201,
+  }),
+  Object.freeze({
+    etiquette: 'C.13 (9)', fichier: FICHIER_REFERENCE_LOGO, constante: EMPREINTE_DES_PAGES_AVEC_LOGO, nomConstante: 'EMPREINTE_DES_PAGES_AVEC_LOGO',
+    enTete: EN_TETE_REFERENCE_LOGO, dansLUnivers: cheminDansLesDonnees,
+    univers: 'les cas dont les données ont un logo_chemin', ecartesEnDur: null, auMoins: CAS_AVEC_UN_CHEMIN_DE_LOGO,
+  }),
+]);
+/* Sous --figer-reference, les références dont la constante vaut null. */
+const REFERENCES_A_FIGER = REFERENCES_DES_PAGES.filter((R) => R.constante === null);
+
+section(`C.11 a La référence des pages sans logo (M1) : ${FIGER_REFERENCE ? '--figer-reference (écrite seulement si EMPREINTE_DES_PAGES_SANS_LOGO vaut null)' : `${FICHIER_REFERENCE}, `
+  + 'protégé par son SHA-256 écrit en dur'} — ce qu’aucun --figer ne régénère ; son univers : les cas sans logo_chemin`);
+await sousGarde('C.11 a', async () => { await jugerLaReference(REFERENCES_DES_PAGES[0]); });
 
 /* ================================================================== */
 /*  C.11 CE QU'UNE PRÉSENTATION A LE DROIT D'ÉCRIRE (M1, cahier §3.4, §7.6) */
@@ -5627,14 +6129,20 @@ await sousGarde('C.11', async () => {
     parcourir(racine, (n) => { if (n.nom === 'style') f.push(n); });
     return f.length === 1 ? f[0].css : null;
   };
+  /* M2 (étape 2a, cahier §7.2) : les règles du LOGO sont retirées des DEUX
+     feuilles avant de comparer — chacune telle que le gabarit l'écrit pour
+     SA présentation (ses valeurs diffèrent : c'est voulu, et C.13 les juge
+     en toutes lettres). Retirées au caractère près : une règle du logo
+     changée resterait, et rougirait ici. */
+  const sansLeLogo = (css, p) => (css == null ? null : REGLES_DU_LOGO[p].reduce((c, r) => c.replace(`\n${r}`, ''), css));
   for (const x of DOCUMENTS_DES_PAGES) {
     const pages = Object.fromEntries(PAGES.filter((y) => y.d === x.d && y.html).map((y) => [y.presentation, y.html]));
     if (!pages.epure) continue;
-    const cssEpure = feuilleDeLaPage(pages.epure);
+    const cssEpure = sansLeLogo(feuilleDeLaPage(pages.epure), 'epure');
     for (const p of ['classique', 'compact']) {
       if (!pages[p]) { fautes.push(`${x.nom} [${p}] : aucune page`); continue; }
       jugees += 1;
-      const css = feuilleDeLaPage(pages[p]);
+      const css = sansLeLogo(feuilleDeLaPage(pages[p]), p);
       if (css == null || cssEpure == null) { fautes.push(`${x.nom} [${p}] : pas exactement une <style>`); continue; }
       const r = jugerLaFeuille(cssEpure, css, p);
       r.fautes.forEach((f) => fautes.push(`${x.nom} [${p}] : ${f}`));
@@ -5711,9 +6219,9 @@ await sousGarde('C.11', async () => {
     + 'qu’aucune page de la référence ne change',
   nomsDeLaReference !== null && jamais.length === 0 && LARGEURS_DE_LA_CARTE.length === 8
     && nbLargeurs === 2 * Object.values(PALIERS_DECIDES).reduce((n, liste) => n + liste.length, 0)
-    && pagesDeLaReference === DOCUMENTS_DES_PAGES.length,
+    && pagesDeLaReference === NB_DOCUMENTS_SANS_CHEMIN_DE_LOGO,
   nomsDeLaReference === null ? 'la référence ne se lit pas'
-    : `jamais employées : ${jamais.join(' | ') || '—'} ; ${pagesDeLaReference} pages de la référence sur ${DOCUMENTS_DES_PAGES.length}`);
+    : `jamais employées : ${jamais.join(' | ') || '—'} ; ${pagesDeLaReference} pages de la référence sur ${NB_DOCUMENTS_SANS_CHEMIN_DE_LOGO}`);
 
   /* LA CONTRE-ÉPREUVE : chaque façon de sortir de la carte, glissée dans la
      feuille d'une page (remplacer une règle à sa place, ou ajouter en fin),
@@ -6361,7 +6869,7 @@ await sousGarde('C.11.8', async () => {
   verifier(`C.11.8 la référence emploie, régime par régime, chacun des ${nbAtteints} paliers que les formes atteignent (au réel et en `
     + `franchise), par une colonne qui porte une valeur, sur ses ${pagesReference} pages « Classique » : retirer un palier, dans le `
     + 'gabarit ET dans ce contrôle, change au moins une page de la référence',
-  nomsReference !== null && nonEmployes.length === 0 && nbAtteints > 20 && pagesReference === DOCUMENTS_DES_PAGES.length,
+  nomsReference !== null && nonEmployes.length === 0 && nbAtteints > 20 && pagesReference === NB_DOCUMENTS_SANS_CHEMIN_DE_LOGO,
   nomsReference === null ? 'la référence ne se lit pas' : `jamais employés par la référence : ${nonEmployes.join(' | ') || '—'}`);
 
   /* LA RÉFÉRENCE VOIT CHAQUE DÉCISION SUR LA RÈGLE (banc final de M1 bis,
@@ -6427,7 +6935,7 @@ await sousGarde('C.11.8', async () => {
     + 'de 0 à 20 vingtièmes de mm ; la limite de « une ligne d’abord » de chaque colonne à chacun de ses autres paliers) qui changerait une '
     + `des ${pagesDeLaBase.length} pages des formes que la base peut produire change au moins une des ${pagesReferenceC.length} pages `
     + `« Classique » de la référence ; les ${sansEffet.length} sans effet sur aucune d’elles = DECISIONS_SANS_EFFET`,
-  nomsReference !== null && toutesJugees && invisibles.length === 0 && pagesReferenceC.length === DOCUMENTS_DES_PAGES.length
+  nomsReference !== null && toutesJugees && invisibles.length === 0 && pagesReferenceC.length === NB_DOCUMENTS_SANS_CHEMIN_DE_LOGO
     && egal(sansEffet, DECISIONS_SANS_EFFET) && AUTRES_REGLES.length - sansEffet.length >= 10
     && pagesDeLaBase.length > 1000 && pagesDeLaBase.length < pages.length,
   `${toutesJugees ? '' : 'pas toutes jugées, ou deux fois ; '}invisibles : ${invisibles.join(' | ') || '—'} ; sans effet : ${sansEffet.join(', ')}`);
@@ -6734,6 +7242,188 @@ await sousGarde('C.12', async () => {
     + 'à l’encre)', vusEnOrange === 3 * EN_TETE_D_UN_PARAGRAPHE.length && fautesC.length > 0 && fautesJuste.length === 0,
   `vus : ${vusEnOrange} | oracle : ${fautesC.length} | témoin : ${fautesJuste.join(' ; ')}`);
 });
+
+/* ================================================================== */
+/*  C.13 LE LOGO DE L'ENTREPRISE (M2, étape 2a ; cahier §3.1 à §3.6, §7.2) */
+/* ================================================================== */
+
+section('C.13 Le logo (M2) : ses règles en toutes lettres, présentes si et seulement si la page porte l’image, la place, ce que le '
+  + 'gabarit refuse, la limite lue dans la base, la page sans logo, la présentation enregistrée, l’adresse de l’image, la seconde référence');
+await sousGarde('C.13', async () => {
+  /* M2 (étape 2a, cahier §7.2) : ni le CHEMIN du logo (il porte
+     l'identifiant du compte) ni son base64 ne sortent comme TEXTE — ni dans
+     une chaîne imprimée du document, sous aucune présentation, ni dans le
+     texte des trois pages. Le base64 n'est que dans `document.logo`, et la
+     page ne le porte que dans l'adresse de l'image (C.13). */
+  const fautesLogo = [];
+  let casAvecChemin = 0;
+  let avecLogoImprime = 0;
+  for (const { c, r } of RESULTATS_A) {
+    if (!r.document) continue;
+    const chemin = r.instantane.emetteur && r.instantane.emetteur.logo_chemin;
+    const b64 = logoDu(c) && typeof logoDu(c).base64 === 'string' ? logoDu(c).base64 : null;
+    if (!chemin) continue;
+    casAvecChemin += 1;
+    if (r.document.logo) avecLogoImprime += 1;
+    const temoinsLogo = [chemin, chemin.split('/')[1], ...(b64 ? [b64.slice(0, 24), b64.slice(-24)] : [])];
+    for (const presentation of PRESENTATIONS_DU_CONTROLE) {
+      const textes = textesImprimes(r.document, presentation);
+      const corps = textesDuCorps(lireHtml(devisHtml(r.document, POLICES_ESSAI, presentation)).racine).map((n) => n.texte).join('\n');
+      temoinsLogo.forEach((x) => {
+        if (textes.some((s) => s.includes(x))) fautesLogo.push(`${c.nom} [${presentation}] : « ${x.slice(0, 20)}… » dans une chaîne imprimée`);
+        if (corps.includes(x)) fautesLogo.push(`${c.nom} [${presentation}] : « ${x.slice(0, 20)}… » dans le texte de la page`);
+      });
+    }
+  }
+  verifier(`A.2 (M2, jugé ici, après le gabarit) : ni le chemin du logo ni son base64 ne sortent comme texte, sur les ${casAvecChemin} cas dont la fiche a un logo `
+    + `(${avecLogoImprime} avec un logo imprimé), dans les trois présentations`,
+  fautesLogo.length === 0 && casAvecChemin >= 9 && avecLogoImprime >= 5, `${casAvecChemin} / ${avecLogoImprime} ; ${fautesLogo.slice(0, 4).join(' | ')}`);
+
+  /* (1) LES RÈGLES, présentation par présentation, EN TOUTES LETTRES (Q1,
+     Q2 du 02/12/2026 : « Compact » à droite ; une fois, en haut de la page
+     1 ; au plus 25 mm de haut en « Classique », 22 en « Épuré », 15 en
+     « Compact » ; jamais agrandi — `max-*`, jamais `width` ni `height`). */
+  const REGLES_ECRITES = {
+    epure: ['.logo-bloc { margin: 0 0 3mm 0; }', '.logo { display: block; max-width: 60mm; max-height: 22mm; }'],
+    classique: ['.logo-bloc { margin: 0 0 4mm 0; }', '.logo { display: block; margin: 0 auto; max-width: 70mm; max-height: 25mm; }'],
+    compact: ['.logo-bloc { margin: 0 0 2mm 0; }', '.logo { display: block; margin: 0 0 0 auto; max-width: 50mm; max-height: 15mm; }'],
+  };
+  verifier('C.13 (1) les règles du logo, en toutes lettres : « Épuré » 60 × 22 mm à gauche, « Classique » 70 × 25 mm centré, « Compact » '
+    + '50 × 15 mm à droite — des max-*, jamais agrandi',
+  egal(Object.fromEntries(Object.entries(REGLES_DU_LOGO).map(([k, v]) => [k, [...v]])), REGLES_ECRITES)
+    && egal(Object.keys(PLACE_DU_LOGO), ['epure', 'classique', 'compact'])
+    && PLACE_DU_LOGO.epure.hauteurMm === 22 && PLACE_DU_LOGO.classique.hauteurMm === 25 && PLACE_DU_LOGO.compact.hauteurMm === 15
+    && PLACE_DU_LOGO.epure.cote === 'gauche' && PLACE_DU_LOGO.classique.cote === 'centre' && PLACE_DU_LOGO.compact.cote === 'droite',
+  JSON.stringify(REGLES_DU_LOGO));
+
+  /* (2) PRÉSENTES SI ET SEULEMENT SI la page porte l'élément — à la FIN de
+     la feuille, une fois chacune ; sur chaque page des trois présentations. */
+  const feuilleDe2 = (html) => { const m = /<style>([\s\S]*?)<\/style>/.exec(html); return m ? m[1] : ''; };
+  const fautes2 = PAGES.filter((x) => x.html).map((x) => {
+    const css = feuilleDe2(x.html);
+    const img = /<img\b/.test(x.html);
+    const r = REGLES_ECRITES[x.presentation];
+    const presentes = r.map((y) => css.split(y).length - 1);
+    if (img) return css.endsWith(`\n${r.join('\n')}`) && presentes.every((n) => n === 1) ? null : `${x.nom} : image, règles ${presentes}`;
+    return presentes.every((n) => n === 0) && !/\.logo/.test(css) ? null : `${x.nom} : sans image, des règles du logo`;
+  }).filter(Boolean);
+  verifier(`C.13 (2) les règles du logo sont dans la feuille SI ET SEULEMENT SI la page porte l’image (à la fin, une fois chacune) — `
+    + `${PAGES.length} pages`, fautes2.length === 0, fautes2.slice(0, 4).join(' | '));
+
+  /* (3) LA PLACE : jugée en C.5 (« la place du logo »), ici rappelée par
+     l'oracle des côtés — la règle d'un côté est bien celle de sa place. */
+  verifier('C.13 (3) la place : « Classique » centré (margin: 0 auto), « Compact » à droite (margin: 0 0 0 auto), « Épuré » sans marge '
+    + 'automatique (à gauche) — et C.5 juge l’endroit dans la page',
+  REGLES_ECRITES.classique[1].includes('margin: 0 auto;') && REGLES_ECRITES.compact[1].includes('margin: 0 0 0 auto;')
+    && !/margin/.test(REGLES_ECRITES.epure[1]), '');
+
+  /* (4) LE GABARIT LÈVE sur un logo faux — jamais une page avec une
+     adresse qu'il n'aurait pas jugée. */
+  const leve = (f) => { try { f(); return false; } catch { return true; } };
+  const base = DOCUMENTS_DES_PAGES[0].d;
+  const avecLogoFaux = (logo) => () => devisHtml({ ...base, logo }, POLICES_ESSAI, 'epure');
+  const trop = `iVBORw0KGgo${'A'.repeat(LIMITE_DU_LOGO_BASE64 - 7)}`;
+  const juste = `iVBORw0KGgo${'A'.repeat(LIMITE_DU_LOGO_BASE64 - 11)}`;
+  const LEVEES = [
+    ['un type hors liste (image/gif)', { type: 'image/gif', base64: LOGOS.GIF }],
+    ['un type absent', { base64: LOGOS.PNG_OPAQUE }],
+    ['un base64 malformé', { type: 'image/png', base64: 'iVBORw0K$goA' }],
+    ['un « = » au milieu', { type: 'image/png', base64: 'iVBO=w0KGgoA' }],
+    ['une longueur non multiple de 4', { type: 'image/png', base64: 'iVBORw0KGgo' }],
+    ['trop long', { type: 'image/png', base64: trop }],
+    ['un début qui contredit le type', { type: 'image/jpeg', base64: LOGOS.PNG_OPAQUE }],
+    ['un base64 qui n’est pas une chaîne', { type: 'image/png', base64: null }],
+    ['un logo null', null],
+  ];
+  const nonLevees = LEVEES.filter(([, l]) => !leve(avecLogoFaux(l))).map(([n]) => n);
+  verifier(`C.13 (4) le gabarit LÈVE sur ${LEVEES.length} logos faux (${LEVEES.map(([n]) => n).join(', ')}), et rend la page d’un base64 `
+    + 'de la longueur limite', nonLevees.length === 0 && trop.length === LIMITE_DU_LOGO_BASE64 + 4 && juste.length === LIMITE_DU_LOGO_BASE64
+    && !leve(avecLogoFaux({ type: 'image/png', base64: juste })), nonLevees.join(', '));
+
+  /* (5) LA LIMITE, calculée depuis schema.sql. */
+  verifier('C.13 (5) LIMITE_DU_LOGO_BASE64 = ceil(file_size_limit de l’espace « logos », lu dans schema.sql, / 3) × 4',
+    LIMITE_DU_LOGO_BASE64 === LIMITE_LUE_DANS_LE_SCHEMA && LIMITE_LUE_DANS_LE_SCHEMA === Math.ceil(2097152 / 3) * 4, String(LIMITE_DU_LOGO_BASE64));
+
+  /* (6) UN LOGO ILLISIBLE, REFUSÉ OU TROP GRAND donne EXACTEMENT la page
+     sans logo — par égalité DIRECTE, page à page, avec le même devis dont la
+     fiche n'a pas de logo_chemin. */
+  const P = await chargerPolices();
+  const pagesDe = (d) => PRESENTATIONS_DU_CONTROLE.map((pr) => devisHtml(d, P.POLICES_DEVIS, pr));
+  const sansChemin = RESULTATS_A[0].r.instantane;
+  const avecChemin = structuredClone(sansChemin);
+  avecChemin.emetteur.logo_chemin = CHEMIN_PNG;
+  const pagesSans = pagesDe(documentDuDevis(sansChemin));
+  const tropGrand = Buffer.concat([Buffer.from(LOGOS.PNG_OPAQUE, 'base64'), Buffer.alloc(LOGO.LIMITE_DU_LOGO_OCTETS + 1 - 215)]).toString('base64');
+  const SANS_LOGO = [['échec de lecture', { chemin: CHEMIN_PNG, echec: 'delai' }], ['signature refusée (SVG)', { chemin: CHEMIN_PNG, base64: LOGOS.SVG }],
+    ['pixels au-delà', { chemin: CHEMIN_PNG, base64: LOGOS.PNG_GEANT }], ['trop grand (2 097 153 octets)', { chemin: CHEMIN_PNG, base64: tropGrand }],
+    ['en-tête illisible', { chemin: CHEMIN_PNG, base64: LOGOS.JPEG_SANS_SOF }], ['null', null]];
+  const differents = SANS_LOGO.filter(([, logo]) => !egal(pagesDe(documentDuDevis(avecChemin, { logo })), pagesSans)).map(([n]) => n);
+  /* …et les quatre cas A « qui en avaient un » : leurs pages = celles du même
+     cas sans logo_chemin. */
+  const casSansLogo = CAS_A.filter((c) => logoDu(c) !== null && !resultat(c).document.logo);
+  const differentsA = casSansLogo.filter((c) => {
+    const r = resultat(c);
+    const i = structuredClone(r.instantane);
+    i.emetteur.logo_chemin = null;
+    return !egal(pagesDe(r.document), pagesDe(documentDuDevis(i)));
+  }).map((c) => c.nom);
+  verifier(`C.13 (6) un logo illisible, refusé ou trop grand (${SANS_LOGO.map(([n]) => n).join(', ')}) donne, dans les trois présentations, `
+    + `EXACTEMENT la page sans logo ; de même les ${casSansLogo.length} cas A « qui en avaient un »`,
+  differents.length === 0 && differentsA.length === 0 && casSansLogo.length === 4, [...differents, ...differentsA].join(', '));
+
+  /* (7) LA PRÉSENTATION ENREGISTRÉE (cahier §3.5) : aucune demandée → celle
+     de « Mon entreprise » ; vide → « Épuré » ; inconnue (une version plus
+     récente) → « Épuré » ET presentationInconnue, jamais un refus ; une
+     demandée l'emporte. Les pages égales à celles de la RÉFÉRENCE sans logo
+     (« réel, complet »), par égalité directe de leur empreinte. */
+  const ref = JSON.parse(lire(FICHIER_REFERENCE)).cas['réel, complet'];
+  /* Les données du premier cas, comme la séance les lit (`donneesDe` vit
+     plus bas, en H) : ses entrées sans l'instant, et `logo: null`. */
+  const donneesC13 = (() => { const { maintenant, ...r } = CAS_A[0].entrees; return { ...r, logo: null }; })();
+  const avecPresentation = (pres) => ({ ...donneesC13, emetteur: { ...EM, presentation_devis: pres } });
+  const cl = composerLApercu(avecPresentation('classique'), MAINTENANT, P.POLICES_DEVIS);
+  const inc = composerLApercu(avecPresentation('moderne'), MAINTENANT, P.POLICES_DEVIS);
+  const vide = composerLApercu(avecPresentation(''), MAINTENANT, P.POLICES_DEVIS);
+  const aucune = composerLApercu(donneesC13, MAINTENANT, P.POLICES_DEVIS);
+  const demandee = composerLApercu(avecPresentation('classique'), MAINTENANT, P.POLICES_DEVIS, { presentation: 'compact' });
+  const demandeeNull = composerLApercu(avecPresentation('compact'), MAINTENANT, P.POLICES_DEVIS, { presentation: null });
+  verifier('C.13 (7) la présentation enregistrée : « classique » → la page Classique de la référence ; inconnue (« moderne ») → la page '
+    + '« Épuré » et presentationInconnue, jamais un refus ; vide ou absente → « Épuré » ; une présentation demandée l’emporte ; null = '
+    + 'aucune demandée',
+  cl.ok && cl.presentation === 'classique' && cl.presentationEnregistree === 'classique' && cl.presentationInconnue === false
+    && sha256(cl.html) === ref.classique
+    && inc.ok && inc.presentation === 'epure' && inc.presentationEnregistree === null && inc.presentationInconnue === true
+    && sha256(inc.html) === ref.epure
+    && vide.ok && vide.presentation === 'epure' && vide.presentationInconnue === false && vide.presentationEnregistree === null
+    && aucune.ok && aucune.presentation === 'epure' && aucune.presentationEnregistree === null && sha256(aucune.html) === ref.epure
+    && demandee.ok && demandee.presentation === 'compact' && demandee.presentationEnregistree === 'classique' && sha256(demandee.html) === ref.compact
+    && demandeeNull.ok && demandeeNull.presentation === 'compact',
+  JSON.stringify([cl.presentation, inc.presentation, inc.presentationInconnue, vide.presentation, demandee.presentation]));
+  const leveC = (d, o) => { try { composerLApercu(d, MAINTENANT, POLICES_ESSAI, o); return false; } catch { return true; } };
+  const { logo: _sansCle, ...sansCle } = donneesC13;
+  verifier('C.13 (7) composerLApercu EXIGE la clé « logo » (absente ou undefined : il LÈVE ; null : il compose) — et une présentation '
+    + 'demandée inconnue est refusée AVANT, sans composer',
+  leveC(sansCle) && leveC({ ...sansCle, logo: undefined }) && !leveC({ ...sansCle, logo: null })
+    && composerLApercu(sansCle, MAINTENANT, POLICES_ESSAI, { presentation: 'inconnue' }).raison === 'presentation_inconnue', '');
+
+  /* (8) L'ADRESSE DE L'IMAGE = EXACTEMENT `data:<type>;base64,<base64>` du
+     document (C.9 ne lit pas les attributs, PT-11). */
+  const fautes8 = PAGES.filter((x) => x.html && x.d && x.d.logo).map((x) => {
+    const { racine } = lireHtml(x.html);
+    let img = null;
+    parcourir(racine, (n) => { if (n.nom === 'img') img = n; });
+    const src = img && (img.attributs.find(([a]) => a === 'src') || [])[1];
+    return src === `data:${x.d.logo.type};base64,${x.d.logo.base64}` ? null : x.nom;
+  }).filter(Boolean);
+  verifier('C.13 (8) l’adresse de l’image = EXACTEMENT « data:<document.logo.type>;base64,<document.logo.base64> », sur chaque page qui la porte',
+    fautes8.length === 0, fautes8.join(', '));
+});
+
+/* (9) LA SECONDE RÉFÉRENCE, « avec logo », et sa constante — la même
+   machinerie que la première (C.11 a). */
+section(`C.13 (9) La référence des pages avec logo (M2) : ${FIGER_REFERENCE ? '--figer-reference (écrite seulement si EMPREINTE_DES_PAGES_AVEC_LOGO vaut null)'
+  : `${FICHIER_REFERENCE_LOGO}, protégé par son SHA-256 écrit en dur`} ; son univers : les cas dont la fiche a un logo_chemin`);
+await sousGarde('C.13 (9)', async () => { await jugerLaReference(REFERENCES_DES_PAGES[1]); });
 
 /* ================================================================== */
 /*  D. LES POLICES ENGENDRÉES — l'empreinte, la couverture, la licence  */
@@ -7218,15 +7908,22 @@ await sousGarde('E.7', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  E, SUR LES TROIS PDF DE DONNÉES (K16) — deux PDF de Chromium, faits */
-/*  par la vraie chaîne avec les polices engendrées, et le premier dont */
-/*  chaque page est un XObject de forme, comme iOS                      */
-/*  (`scripts/generer-pdf-apercu.mjs`). Un PDF fabriqué par pdf-lib     */
+/*  E, SUR LES QUATRE PDF DE DONNÉES (K16) — deux PDF de Chromium,      */
+/*  faits par la vraie chaîne avec les polices engendrées, le premier   */
+/*  dont chaque page est un XObject de forme, comme iOS, et (M2, étape  */
+/*  2a) l'exemple « une ligne » AVEC un logo, un PNG à palette, pour    */
+/*  qu'un PDF de moteur porte une image (`generer-pdf-apercu.mjs`). Le  */
+/*  logo y compte DEUX images : Chromium range le PNG et son masque de  */
+/*  transparence (mesuré le 05/12/2026). Un PDF fabriqué par pdf-lib    */
 /*  n'a ni les polices embarquées ni la structure d'un PDF de moteur :  */
 /*  la propriété des polices ne s'y éprouve que dans son cas NÉGATIF.   */
 /* ------------------------------------------------------------------ */
-const PDF_DE_DONNEES = Object.freeze(['apercu-chromium-1.pdf', 'apercu-chromium-60.pdf', 'apercu-xobjet.pdf']);
-const DE_CHROMIUM = Object.freeze(['apercu-chromium-1.pdf', 'apercu-chromium-60.pdf']);
+const PDF_DE_DONNEES = Object.freeze(['apercu-chromium-1.pdf', 'apercu-chromium-60.pdf', 'apercu-xobjet.pdf', 'apercu-chromium-logo.pdf']);
+const DE_CHROMIUM = Object.freeze(['apercu-chromium-1.pdf', 'apercu-chromium-60.pdf', 'apercu-chromium-logo.pdf']);
+/* Le nombre d'images que chacun porte (E.5) : écrit en toutes lettres. */
+const IMAGES_DES_PDF = Object.freeze({
+  'apercu-chromium-1.pdf': 0, 'apercu-chromium-60.pdf': 0, 'apercu-xobjet.pdf': 0, 'apercu-chromium-logo.pdf': 2,
+});
 const lirePdfDeDonnees = (nom) => readFileSync(`scripts/donnees/${nom}`);
 const ORACLE_TETE = Object.freeze({
   essai: 'APERÇU — ce document n’est pas remis · Document d’essai — sans valeur',
@@ -7238,17 +7935,24 @@ const policesDeLaPage = (page) => {
   return f ? f.entries().length : 0;
 };
 
-section('E.1 (données) Les trois PDF : là, de la bonne nature ; le tampon garde le nombre et la taille de leurs pages');
+section('E.1 (données) Les quatre PDF : là, de la bonne nature ; le tampon garde le nombre et la taille de leurs pages');
 await sousGarde('E.1', async () => {
   const sources = {};
   const absents = PDF_DE_DONNEES.filter((n) => !existsSync(`scripts/donnees/${n}`));
-  verifier('E.1 scripts/donnees/ porte apercu-chromium-1.pdf, apercu-chromium-60.pdf et apercu-xobjet.pdf', absents.length === 0,
-    `manquent : ${absents.join(', ')} — npm run generer-pdf-apercu`);
+  verifier('E.1 scripts/donnees/ porte apercu-chromium-1.pdf, apercu-chromium-60.pdf, apercu-xobjet.pdf et apercu-chromium-logo.pdf',
+    absents.length === 0, `manquent : ${absents.join(', ')} — npm run generer-pdf-apercu`);
+  /* Et l'inverse (M2, étape 2a) : chaque PDF de `scripts/donnees/` est ici,
+     sinon un PDF ajouté sans être jugé ne prouverait rien. */
+  const surLeDisque = readdirSync('scripts/donnees').filter((n) => /\.pdf$/i.test(n)).sort();
+  const horsDeLaListe = surLeDisque.filter((n) => !PDF_DE_DONNEES.includes(n));
+  verifier('E.1 chaque PDF de scripts/donnees/ est dans PDF_DE_DONNEES (et donc jugé par E et figé par B.15)', horsDeLaListe.length === 0
+    && egal(Object.keys(IMAGES_DES_PDF).sort(), [...PDF_DE_DONNEES].sort()), `hors de la liste : ${horsDeLaListe.join(', ')}`);
   if (absents.length) return;
   for (const n of PDF_DE_DONNEES) sources[n] = await PDFLib.PDFDocument.load(lirePdfDeDonnees(n), { updateMetadata: false });
   const un = sources['apercu-chromium-1.pdf'];
   const soixante = sources['apercu-chromium-60.pdf'];
   const x = sources['apercu-xobjet.pdf'];
+  const avecLogo = sources['apercu-chromium-logo.pdf'];
   const tailles = (d) => d.getPages().map((p) => `${p.getWidth()}×${p.getHeight()}`);
   /* LES BORNES DE CHROMIUM (2c-2, cahier §7, EC20 — DÉCIDÉ le 30/11/2026,
      PDF refaits par Chromium 153) : « une page pour une ligne » de 2c-1 est
@@ -7259,10 +7963,11 @@ await sousGarde('E.1', async () => {
      de l'iPhone ne se voient que sur l'iPhone. Refaire ces PDF avec un autre
      Chromium peut changer ces nombres : on les réécrit alors en le
      décidant. */
-  verifier('E.1 deux PDF de Chromium (Skia/PDF), titrés « Aperçu du devis » ; 4 pages pour une ligne, 7 pour soixante (bornes de '
-    + 'Chromium, 30/11/2026) ; chacun sous 60 Ko', DE_CHROMIUM.every((n) => /^Skia\/PDF/.test(sources[n].getProducer() || '')
+  verifier('E.1 trois PDF de Chromium (Skia/PDF), titrés « Aperçu du devis » ; 4 pages pour une ligne, 7 pour soixante (bornes de '
+    + 'Chromium, 30/11/2026), 4 pour une ligne avec un logo, de la même taille (M2, 05/12/2026) ; chacun sous 60 Ko',
+  DE_CHROMIUM.every((n) => /^Skia\/PDF/.test(sources[n].getProducer() || '')
       && sources[n].getTitle() === 'Aperçu du devis' && lirePdfDeDonnees(n).length < 60000) && un.getPageCount() === 4
-      && soixante.getPageCount() === 7,
+      && soixante.getPageCount() === 7 && avecLogo.getPageCount() === 4 && egal(tailles(avecLogo), tailles(un)),
   DE_CHROMIUM.map((n) => `${n} : ${sources[n].getProducer()}, ${sources[n].getPageCount()} p.`).join(' | '));
   verifier('E.1 la variante XObject : les pages du premier, de la même taille, et AUCUNE police dans les ressources de ses pages '
     + '(elles vivent dans les XObjects, comme sous iOS)', egal(tailles(x), tailles(un)) && x.getPages().every((p) => policesDeLaPage(p) === 0)
@@ -7280,7 +7985,7 @@ await sousGarde('E.1', async () => {
     fautes.length === 0, fautes.join(' | '));
 });
 
-section('E.2 (données) Chaque page des trois PDF : la tête, la diagonale, « Page k sur N », et le contenu d’origine gardé');
+section('E.2 (données) Chaque page des quatre PDF : la tête, la diagonale, « Page k sur N », et le contenu d’origine gardé');
 await sousGarde('E.2', async () => {
   const fautes = [];
   let pages = 0;
@@ -7303,7 +8008,7 @@ await sousGarde('E.2', async () => {
     }
   }
   verifier(`E.2 sur ${pages} pages tamponnées (deux jeux de marques) : la tête en toutes lettres, « APERÇU » à 35°, `
-    + '« Devis DEV-2026-···· — Page k sur N », lus dans le flux DÉCODÉ, et le flux d’origine entier', fautes.length === 0 && pages >= 12,
+    + '« Devis DEV-2026-···· — Page k sur N », lus dans le flux DÉCODÉ, et le flux d’origine entier', fautes.length === 0 && pages >= 16,
   fautes.slice(0, 4).join(' | '));
 });
 
@@ -7313,11 +8018,12 @@ await sousGarde('E.5', async () => {
   for (const n of PDF_DE_DONNEES) {
     const t = await tamponEssai(lirePdfDeDonnees(n));
     const p = t.polices;
-    if (issueDesPolices(p) !== 'opus' || !egal(p.noms, ['Inter-Bold', 'Inter-Regular', 'Oswald-SemiBold']) || p.images !== 0
+    if (issueDesPolices(p) !== 'opus' || !egal(p.noms, ['Inter-Bold', 'Inter-Regular', 'Oswald-SemiBold']) || p.images !== IMAGES_DES_PDF[n]
       || p.aucune !== false || !egal(p.autres, []) || !egal(p.standard, [])) fautes.push(`${n} : ${JSON.stringify(p)}`);
   }
-  verifier('E.5 les trois → « opus » : Inter-Bold, Inter-Regular, Oswald-SemiBold, aucune autre, aucune image — la variante '
-    + 'XObject comprise (lue dans TOUS les objets, pas dans les ressources des pages)', fautes.length === 0, fautes.join(' | '));
+  verifier('E.5 les quatre → « opus » : Inter-Bold, Inter-Regular, Oswald-SemiBold, aucune autre ; aucune image, sauf le PDF au logo '
+    + '(images: 2, le PNG et son masque) — la variante XObject comprise (lue dans TOUS les objets, pas dans les ressources des pages)',
+  fautes.length === 0, fautes.join(' | '));
 });
 
 section('E.6 (données) Les métadonnées des PDF de Chromium : lues, et laissées telles quelles');
@@ -7334,7 +8040,7 @@ await sousGarde('E.6', async () => {
     fautes.length === 0, fautes.join(' | '));
 });
 
-section('E.7 (données) Le déterminisme du tampon sur les trois, et l’empreinte FNV-1a du témoin (K9)');
+section('E.7 (données) Le déterminisme du tampon sur les quatre, et l’empreinte FNV-1a du témoin (K9)');
 await sousGarde('E.7', async () => {
   const fautes = [];
   for (const n of PDF_DE_DONNEES) {
@@ -7342,7 +8048,7 @@ await sousGarde('E.7', async () => {
     const b = await tamponEssai(lirePdfDeDonnees(n));
     if (Buffer.compare(Buffer.from(a.octets), Buffer.from(b.octets)) !== 0) fautes.push(n);
   }
-  verifier('E.7 deux tampons de chacun des trois : les MÊMES octets', fautes.length === 0, fautes.join(' | '));
+  verifier('E.7 deux tampons de chacun des quatre : les MÊMES octets', fautes.length === 0, fautes.join(' | '));
   const temoin = await tamponEssai(lirePdfDeDonnees('apercu-chromium-1.pdf'));
   console.log(`  … le témoin (apercu-chromium-1.pdf, marques d’essai), tamponné : FNV-1a ${empreinteFnv1a(temoin.octets)}, `
     + `${temoin.octets.length} octets — la valeur que les Détails doivent montrer sous Hermes (figée en B.15).`);
@@ -7874,13 +8580,19 @@ await sousGarde('G.4', async () => {
    (de faux outils, le vrai tampon). */
 /* M1 (étape 3) : la présentation que la séance passe en troisième argument
    va au gabarit — sans elle, la page d'Épuré (le défaut de `devisHtml`). */
+/* M2 (étape 2a) : le logo des données va à la composition (jamais à
+   l'instantané), comme dans `composerLApercu`. */
 const composerEssai = (donnees, maintenant, options = {}) => {
-  const r = instantaneDuDevis({ ...donnees, maintenant });
+  const { logo = null, ...entrees } = donnees || {};
+  const r = instantaneDuDevis({ ...entrees, maintenant });
   if (!r.ok) return r;
-  const document = documentDuDevis(r.instantane);
+  const document = documentDuDevis(r.instantane, { logo });
   return { ok: true, html: devisHtml(document, POLICES_ESSAI, options && options.presentation), document, places: null };
 };
-const donneesDe = (c) => { const { maintenant, ...reste } = c.entrees; return reste; };
+/* Les données d'un cas telles que la séance les lit : ses entrées, et son
+   logo (`null` pour un cas qui n'en porte pas — la clé est obligatoire pour
+   `composerLApercu`, M2). */
+const donneesDe = (c) => { const { maintenant, ...reste } = c.entrees; return { ...reste, logo: logoDu(c) }; };
 const BILAN_OK = Object.freeze({ ok: true, incompletes: [], enCours: 0, enEchec: 0, nonEnregistrees: 0, devisEnEchec: false, enteteRefuse: [], texte: '' });
 function creerSeanceEssai(o = {}) {
   const horloge = o.horloge || creerHorloge();
@@ -8754,7 +9466,7 @@ await sousGarde('H.2', async () => {
   const compteDe = (textes, mot) => textes.reduce((n, t) => n + t.split(mot).length - 1, 0);
   const vus = { exemple: 0, decennale: 0, justificatifs: 0, neuf: 0 };
   const fauxPage = DOCS_A.map(({ c, i, d }) => {
-    const f = faitsDeLApercu(i, d);
+    const f = faitsDeLApercu(i, d, logoDu(c));
     const textes = texteDeLaPage(d).map((x) => x.texte);
     const neuf = i.devis.chantier_neuf_conso === true && (i.devis.pour_qui_valable ?? null) !== 'professionnel';
     /* Au MÊME instant que le cas (un cas à date de bord en porte un à lui). */
@@ -8763,6 +9475,44 @@ await sousGarde('H.2', async () => {
     return f.exemple === (d.marques.exemple !== null) && f.decennale === (compteDe(textes, A_JOINDRE) > 0)
       && f.justificatifs === compteDe(textes, A_ANNEXER) && f.neuf === neuf && c2.ok && egal(c2.faits, f) ? null : c.nom;
   }).filter(Boolean);
+  /* M2 (étape 2a, cahier §3.4) : les faits du LOGO — « present » si et
+     seulement si le document porte un logo ; « illisible » si la fiche a un
+     logo_chemin et que la page ne le porte pas ; « absent » sinon. Et
+     `logoLu` : les pixels LUS dans les octets (un oracle écrit ici, à part
+     de `faitsDuLogo` : la largeur et la hauteur de l'IHDR d'un PNG, du SOF0
+     d'un JPEG), l'échec de la lecture, `null` sans chemin. Jamais le base64
+     ni le chemin. */
+  const pixelsLus = (b64) => {
+    const o = Buffer.from(b64, 'base64');
+    if (o[0] === 0x89) return { type: 'image/png', largeur: o.readUInt32BE(16), hauteur: o.readUInt32BE(20), octets: o.length };
+    for (let k = 2; k + 9 < o.length;) {
+      const m = o[k + 1];
+      const n = o.readUInt16BE(k + 2);
+      if (m === 0xC0) return { type: 'image/jpeg', largeur: o.readUInt16BE(k + 7), hauteur: o.readUInt16BE(k + 5), octets: o.length };
+      k += 2 + n;
+    }
+    return null;
+  };
+  const vusLogo = { present: 0, absent: 0, illisible: 0 };
+  const fauxLogo = DOCS_A.map(({ c, i, d }) => {
+    const f = faitsDeLApercu(i, d, logoDu(c));
+    const chemin = i.emetteur && i.emetteur.logo_chemin;
+    const attendu = d.logo ? 'present' : (chemin ? 'illisible' : 'absent');
+    vusLogo[f.logo] = (vusLogo[f.logo] || 0) + 1;
+    const lo = logoDu(c);
+    let lu = null;
+    if (chemin) {
+      if (lo && typeof lo.echec === 'string') lu = { echec: lo.echec };
+      else if (d.logo) lu = pixelsLus(lo.base64);
+    }
+    const okLu = !chemin ? f.logoLu === null : (d.logo ? egal(f.logoLu, lu) : (f.logoLu && typeof f.logoLu.echec === 'string'
+      && Object.keys(f.logoLu).length === 1 && (!lu || egal(f.logoLu, lu))));
+    const sansFuite = !JSON.stringify(f).includes(chemin || '\u0000') && !(lo && lo.base64 && JSON.stringify(f).includes(lo.base64.slice(0, 16)));
+    return f.logo === attendu && okLu && sansFuite ? null : `${c.nom} : ${JSON.stringify([f.logo, f.logoLu])}`;
+  }).filter(Boolean);
+  verifier(`H.2 M2 : les faits du logo (present, absent, illisible) et logoLu (les pixels lus dans les octets, ou l’échec) sur les `
+    + `${DOCS_A.length} cas A — ${JSON.stringify(vusLogo)} ; jamais le chemin ni le base64`,
+  fauxLogo.length === 0 && vusLogo.present >= 5 && vusLogo.illisible >= 4 && vusLogo.absent > 50, fauxLogo.slice(0, 4).join(' | '));
   verifier(`H.2 les faits sont ceux de la PAGE, sur les ${DOCS_A.length} cas A composés — et chacun est vrai au moins une fois `
     + `(${JSON.stringify(vus)}) ; les deux tournures sont celles des textes imprimés`,
   fauxPage.length === 0 && Object.values(vus).every((n) => n > 0)
@@ -9325,7 +10075,7 @@ await sousGarde('H.5', async () => {
    `cas-remise.json`) : l'empreinte SHA-256 de ses DONNÉES (les lignes
    brutes, `maintenant` fixé), de son instantané, de son document composé et
    de sa page HTML (avec les VRAIES polices) — ou de son refus. Et pour
-   chacun des trois PDF de données : l'empreinte du PDF, et celle de son
+   chacun des quatre PDF de données : l'empreinte du PDF, et celle de son
    tampon (SHA-256 et FNV-1a).
 
    LA RÈGLE (le procédé d'`essais-sql` et de `generer-cas-remise`) :
@@ -9371,10 +10121,10 @@ async function empreintesActuelles() {
        de page sous le même numéro de gabarit). */
     colonnes: sha256(canon(REGLE_DES_COLONNES)),
   };
-  const empreinteDe = (donnees, r) => {
+  const empreinteDe = (donnees, r, logo) => {
     const e = { donnees: sha256(canon(donnees)) };
     if (!r.ok) return { ...e, refus: sha256(canon(r)) };
-    const document = documentDuDevis(r.instantane);
+    const document = documentDuDevis(r.instantane, { logo });
     /* M1, étape 2 (cahier I4) : la page de chaque présentation. `html`
        reste la page composée SANS nommer de présentation (« Épuré », ce que
        l'aperçu fait par défaut) ; `htmlClassique` et `htmlCompact`
@@ -9391,7 +10141,7 @@ async function empreintesActuelles() {
   const ranger = (nom, valeur) => { if (nom in cas) doublons.push(nom); cas[nom] = valeur; };
   /* Les cas A, puis les 237 de `cas-remise.json` : la liste écrite UNE fois
      (`lesCasDeB15`, section C.11 a), que la référence des pages lit aussi. */
-  for (const c of lesCasDeB15()) ranger(c.nom, empreinteDe(c.donnees, c.r));
+  for (const c of lesCasDeB15()) ranger(c.nom, empreinteDe(c.donnees, c.r, c.logo));
   const tampons = {};
   for (const n of PDF_DE_DONNEES) {
     const octets = lirePdfDeDonnees(n);
@@ -9647,7 +10397,7 @@ await sousGarde('I.1', async () => {
   const PROPRES = ['src/components/AfficheurPdf.js', 'src/components/AfficheurPdf.web.js', 'src/components/ApercuDevis.js',
     'src/components/CarteApercu.js', 'src/data/apercu-exemples.js', 'src/lib/composition-apercu.js', 'src/lib/devis-html.js',
     'src/lib/devis-pdf.js', 'src/lib/devis-pdf.web.js', 'src/lib/document-devis.js', 'src/lib/empreintes-apercu.js', 'src/lib/etapes-apercu.js',
-    'src/lib/fabrication-apercu.js', 'src/lib/format-a4.js', 'src/lib/instantane-devis.js', 'src/lib/reglages-afficheur.js',
+    'src/lib/fabrication-apercu.js', 'src/lib/format-a4.js', 'src/lib/instantane-devis.js', 'src/lib/logo.js', 'src/lib/reglages-afficheur.js',
     'src/lib/tampon-apercu.js'];
   const absentsDesMots = PROPRES.filter((x) => !(MOTS || []).includes(x));
   verifier('I.1 les fichiers PROPRES de l’aperçu sont tous dans la liste des mots de `verifier-etats` (« registre », « vérifié »)',

@@ -45,8 +45,16 @@ import { jourAParis } from './formats.js';
  *  et le texte de la déclaration sur l'honneur du n° de TVA. Au TEMPS 1, la
  *  composition et le gabarit ne les lisaient pas (`verifier-apercu`, B.15, a
  *  prouvé qu'aucun document n'avait changé) ; au TEMPS 2, ils les lisent, et
- *  leurs versions sont montées à 2 (`VERSIONS_DU_RENDU`). */
-export const VERSION_INSTANTANE = 2;
+ *  leurs versions sont montées à 2 (`VERSIONS_DU_RENDU`).
+ *  3 depuis le 05/12/2026 (étape « modèles et logo », M2, étape 2a, cahier M2
+ *  §3.4) : deux colonnes de « Mon entreprise » de plus, `presentation_devis`
+ *  (la présentation choisie une fois pour tous les devis) et `logo_chemin`
+ *  (où le logo est rangé, dans l'espace privé `logos`). Montée SEULE : la
+ *  composition et le gabarit gardent leurs versions, et `verifier-apercu`
+ *  (B.15) prouve qu'aucun document ni aucune page ancienne n'a changé. Aucun
+ *  « fait » du logo (type, pixels, octets) n'entre ici : la base ne sait pas
+ *  les poser ; les OCTETS du logo sont un paramètre de la composition. */
+export const VERSION_INSTANTANE = 3;
 
 /**
  * LES VERSIONS DU RENDU qu'un instantané porte (`versions`) : celle de la
@@ -180,6 +188,10 @@ const EMETTEUR = Object.freeze([
   'mediateur_nom', 'mediateur_adresse', 'mediateur_site',
   'garantie_legale_texte', 'garantie_commerciale_texte', 'sav_texte',
   'modalites_paiement_texte', 'modalites_execution_texte', 'reclamations_texte',
+  /* M2 (cahier §3.4) : la présentation enregistrée (elle CHOISIT la page,
+     elle ne s'imprime pas) et le chemin du logo (jamais imprimé : 2c-3
+     copiera le FICHIER, comme une attestation). */
+  'presentation_devis', 'logo_chemin',
 ]);
 const ASSURANCES = Object.freeze([
   'nature', 'libelle', 'assureur_nom', 'assureur_coordonnees', 'couverture', 'numero_contrat',
