@@ -790,8 +790,17 @@ releve.push({ troisPresentations: tableauDesPages });
    colonne (au vingtième de px). Sous WebKit, la tolérance serait 0,1 px
    (C5) ; ce balayage ne tourne que sous Chromium, qui dessine l'espace à
    550 unités, plus étroite que les 576 de l'iPhone : la règle, elle,
-   compte 576 (l'oracle de `verifier-apercu`, C.11.8, le tient). */
-titre('I ter. Classique : chaque palier, par sa plus longue valeur (M1 bis)');
+   compte 576 (l'oracle de `verifier-apercu`, C.11.8, le tient).
+   LES LIGNES À PRÉCISIONS (relecture de M1 bis, CONTROLES-1, fermé à
+   l'étape 0 de M2) : chaque page a sa jumelle, dont la ligne qui porte la
+   valeur a ses précisions — un poste « fourniture non comprise ·
+   réparation urgente », une option « fourniture non comprise » (la base
+   refuse l'urgence sur une option). Les plus longues valeurs se retiennent
+   par (régime, colonne, palier) ET par genre de ligne (simple, à
+   précisions) : sans cela, la jumelle, de mêmes valeurs, ne serait jamais
+   retenue, et une règle qui sauterait les lignes à précisions passerait
+   (MESURÉ par la relecture de M1 bis : 366 justes, 0 en échec). */
+titre('I ter. Classique : chaque palier, par sa plus longue valeur, en lignes simples et à précisions (M1 bis, CONTROLES-1)');
 const NEUFS_B = (k) => 10 ** k - 1;
 const UNITES_DU_BALAYAGE = ['m2', 'm3', 'm', 'u', 'h', 'jour', 'forfait'];
 const unitesDuTexte = (t) => [...t].reduce((s, c) => {
@@ -799,9 +808,21 @@ const unitesDuTexte = (t) => [...t].reduce((s, c) => {
   return s === null || a === undefined ? null : s + a;
 }, 0);
 const candidatsDuBalayage = [];
+const GENRES_DE_LIGNE = ['simple', 'à précisions'];
+/* Le genre d'une ligne du DOCUMENT : lu dans ses cases, jamais dans le nom
+   de la page. */
+const genreDeLaLigne = (x) => (x.cases && x.cases.precisions != null ? 'à précisions' : 'simple');
 for (const regime of ['reel', 'franchise']) {
   const tauxDeBase = regime === 'reel' ? 2000 : 0;
+  /* La jumelle : la DERNIÈRE ligne (celle qui porte la valeur) avec ses
+     précisions. */
+  const aPrecisions = (lignes) => lignes.map((x, k) => (k < lignes.length - 1 ? x
+    : { ...x, fournitureNonComprise: true, ...(x.type === 'option' ? {} : { urgence: true }) }));
   const ajouter = (nom, lignes) => {
+    ajouterUne(nom, lignes);
+    ajouterUne(`${nom}, à précisions`, aPrecisions(lignes));
+  };
+  const ajouterUne = (nom, lignes) => {
     let donnees = null;
     try {
       donnees = varier(E1, (d) => {
@@ -893,12 +914,13 @@ for (const c of candidatsDuBalayage) {
         inconnusB.push(`${c.regime} ${k} « ${v} »`);
         continue;
       }
-      const cle = `${c.regime}|${k}|${palier}`;
+      const genre = genreDeLaLigne(x);
+      const cle = `${c.regime}|${k}|${palier}|${genre}`;
       if (!retenues.has(cle)) retenues.set(cle, {});
       const r = retenues.get(cle);
       for (const sens of SENS) {
         if (!r[sens] || mesure[sens] > r[sens].mesure[sens]) {
-          r[sens] = { regime: c.regime, colonne: k, palier, valeur: v, mesure, html: compose.html, largeurs: largeursDeClassique(lignesDoc) };
+          r[sens] = { regime: c.regime, colonne: k, palier, genre, valeur: v, mesure, html: compose.html, largeurs: largeursDeClassique(lignesDoc) };
         }
       }
     }
@@ -919,15 +941,24 @@ for (const r of retenues.values()) {
   }
 }
 verifier(`les ${candidatsDuBalayage.length} pages du balayage se composent toutes (aucun refus)`, refusesB.length === 0, refusesB.slice(0, 4).join(' | '));
-const paliersAtteints = (regime, k) => PALIERS_CLASSIQUE[k].filter((p) => retenues.has(`${regime}|${k}|${p}`));
+const paliersAtteints = (regime, k, genre = 'simple') => PALIERS_CLASSIQUE[k].filter((p) => retenues.has(`${regime}|${k}|${p}|${genre}`));
 const sansValeur = [];
+const ecartsDesGenres = [];
 for (const regime of ['reel', 'franchise']) {
   for (const k of COLONNES_B) {
     if (regime === 'franchise' && k === 'tva') continue;
-    const manquants = PALIERS_CLASSIQUE[k].filter((p) => !retenues.has(`${regime}|${k}|${p}`));
+    const manquants = PALIERS_CLASSIQUE[k].filter((p) => !retenues.has(`${regime}|${k}|${p}|simple`));
     if (manquants.length) sansValeur.push(`${regime} ${k} : ${manquants.join(', ')} mm`);
+    const simples = paliersAtteints(regime, k, 'simple').join('·');
+    const aPrecisions = paliersAtteints(regime, k, 'à précisions').join('·');
+    if (simples !== aPrecisions) ecartsDesGenres.push(`${regime} ${k} : simples ${simples || '—'}, à précisions ${aPrecisions || '—'}`);
   }
 }
+/* Chaque palier qu'une ligne simple atteint, une ligne à précisions
+   l'atteint aussi : sinon, la jumelle ne mesure pas ce palier-là. */
+verifier('les lignes à précisions atteignent, régime par régime et colonne par colonne, les mêmes paliers que les lignes simples',
+  ecartsDesGenres.length === 0 && GENRES_DE_LIGNE.every((g) => [...retenues.keys()].some((c) => c.endsWith(`|${g}`))),
+  ecartsDesGenres.join(' | '));
 noter('paliers atteints par une valeur (réel)', COLONNES_B.map((k) => `${k} ${paliersAtteints('reel', k).join('·')}`).join(' ; '));
 noter('paliers atteints par une valeur (franchise)', COLONNES_B.filter((k) => k !== 'tva').map((k) => `${k} ${paliersAtteints('franchise', k).join('·')}`).join(' ; '));
 noter('paliers sans aucune valeur du balayage', sansValeur.join(' | ') || 'aucun');
@@ -984,11 +1015,11 @@ for (const x of aMesurer) {
     if (!lignesVues) fautes.push('aucune ligne à colonnes dans la page');
     return { fautes, lignesVues };
   }, x.largeurs);
-  relevesB.push(`${x.regime} ${x.colonne} ${x.palier} mm « ${x.valeur.replace(/\s/g, '·')} »`);
-  r.fautes.forEach((f) => fautesB.push(`${x.regime} ${x.colonne} ${x.palier} mm « ${x.valeur.replace(/\s/g, '·')} » : ${f}`));
+  relevesB.push(`${x.regime} ${x.colonne} ${x.palier} mm (${x.genre}) « ${x.valeur.replace(/\s/g, '·')} »`);
+  r.fautes.forEach((f) => fautesB.push(`${x.regime} ${x.colonne} ${x.palier} mm (${x.genre}) « ${x.valeur.replace(/\s/g, '·')} » : ${f}`));
 }
 await pageBalayage.close();
-verifier(`les ${retenues.size} paliers atteints, chacun par ses plus longues valeurs (${aMesurer.length} pages : le morceau, la ligne, les unités), au réel et en franchise : aucun texte ne sort de sa case, `
+verifier(`les ${retenues.size} paliers atteints (lignes simples et à précisions), chacun par ses plus longues valeurs (${aMesurer.length} pages : le morceau, la ligne, les unités), au réel et en franchise : aucun texte ne sort de sa case, `
   + 'chaque case a la largeur déclarée (le filet ne joue pas), chaque case est alignée sur son titre (au vingtième de px, Chromium)',
 fautesB.length === 0 && retenues.size > 20, fautesB.slice(0, 6).join(' | '));
 noter('le balayage', `${candidatsDuBalayage.length} pages composées, ${aMesurer.length} mesurées`);

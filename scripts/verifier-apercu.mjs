@@ -6072,13 +6072,27 @@ function lesFormesDeLOracle() {
        laisse vide, lui aussi, la colonne de la forme). Un prix nul n'existe
        qu'offert (`devis_ligne_offert_check`) : par les deux porteurs offerts
        seulement. C.11.8 exige, plus bas, que chaque valeur soit vue par
-       chacun de ses porteurs. */
+       chacun de ses porteurs.
+       TROIS PORTEURS DE PLUS (relecture de M1 bis, CONTROLES-1 et
+       CONTROLES-2, fermés avant M2) : une ligne À PRÉCISIONS — un poste
+       « fourniture non comprise · réparation urgente », une option
+       « fourniture non comprise » (la base refuse l'urgence sur une
+       option, `devis_ligne_urgence_check`) —, et un poste RANGÉ APRÈS une
+       zone et une pièce. Sans eux, une règle qui saute les postes à
+       précisions passait TOUT, et une règle qui ne lit que les lignes
+       d'avant la première zone n'était vue que par Ec (H.6) — plus rien
+       une fois Ec recopiée (MESURÉ). Leurs traits se décalaient jusqu'à
+       12 mm, sans rien faire déborder : le filet élargit la case. */
     const offerte = (o) => ({ ...o, offert: true, total_centimes: 0 });
+    const AVEC_PRECISIONS = Object.freeze({ fourniture_non_comprise: true, urgence: true });
     const PORTEURS = [
       ['poste', (o) => [poste(o)], false],
       ['poste offert', (o) => [poste(offerte(o))], true],
       ['option', (o, vide) => [poste(vide ? o : {}), option(o)], false],
       ['option offerte', (o, vide) => [poste(vide ? o : {}), option(offerte(o))], true],
+      ['poste à précisions', (o) => [poste({ ...o, ...AVEC_PRECISIONS })], false],
+      ['option à précisions', (o, vide) => [poste(vide ? o : {}), option({ ...o, fourniture_non_comprise: true })], false],
+      ['poste après une zone et une pièce', (o, vide) => [poste(vide ? o : {}), ZONE, PIECE, poste(o)], false],
     ];
     const porter = (colonne, o, quoi, { vide = false, prixNul = false } = {}) => PORTEURS
       .filter(([, , offerts]) => offerts || !prixNul)
@@ -6095,7 +6109,18 @@ function lesFormesDeLOracle() {
     }
     for (let k = 1; k <= 8; k += 1) porter('prix', { prix_unitaire_centimes: NEUFS(k) * 100 + 99 }, `prix à ${k} chiffres`);
     porter('prix', { prix_unitaire_centimes: 0 }, 'prix nul', { prixNul: true });
-    for (let k = 1; k <= 8; k += 1) ajouter('total', [poste({ total_centimes: NEUFS(k) * 100 + 99 })], `total à ${k} chiffres`);
+    /* LE TOTAL a aussi ses porteurs : un poste, un poste à précisions, un
+       poste rangé après une zone et une pièce ; le total d'une option, par
+       une option et une option à précisions (un total offert dit
+       « Offert », et n'en a pas d'autre). Sans eux, une colonne Total qui
+       sauterait les postes à précisions, ou ne lirait que les lignes
+       d'avant la première zone, passait l'oracle (MESURÉ, étape 0 de M2). */
+    for (let k = 1; k <= 8; k += 1) {
+      const t = NEUFS(k) * 100 + 99;
+      ajouter('total', [poste({ total_centimes: t })], `total à ${k} chiffres`);
+      ajouter('total', [poste({ total_centimes: t, ...AVEC_PRECISIONS })], `total à ${k} chiffres, poste à précisions`);
+      ajouter('total', [poste(), ZONE, PIECE, poste({ total_centimes: t })], `total à ${k} chiffres, poste après une zone et une pièce`);
+    }
     ajouter('total', [poste({ offert: true, total_centimes: 0 })], 'total offert');
     const taux0 = regime === 'reel' ? [2000, 550, 1000, 0, null] : [0];
     for (let k = 1; k <= 8; k += 1) {
@@ -6104,6 +6129,8 @@ function lesFormesDeLOracle() {
           const tva = t == null ? 0 : tvaDe(ht, t);
           if (tva == null || ht + tva > PLAFOND_DE_LA_BASE) continue;
           ajouter('total', [poste(), option({ total_centimes: ht, taux_tva_centiemes: t })], `option ${ht} c à ${t} c. de point`);
+          ajouter('total', [poste(), option({ total_centimes: ht, taux_tva_centiemes: t, fourniture_non_comprise: true })],
+            `option ${ht} c à ${t} c. de point, à précisions`);
         }
       }
     }
@@ -6179,15 +6206,35 @@ await sousGarde('C.11.8', async () => {
      dans `options`, une ligne offerte dit « Offert » à son total), par un
      poste, un poste offert, une option et une option offerte — un prix nul,
      par les deux porteurs offerts, et par eux seuls. Sans eux, une largeur
-     qui ignorerait les lignes offertes ou les options passerait l'oracle. */
-  const TOUS_LES_PORTEURS = ['option', 'option offerte', 'poste', 'poste offert'];
+     qui ignorerait les lignes offertes ou les options passerait l'oracle.
+     Et (CONTROLES-1 et CONTROLES-2 de M1 bis, fermés à l'étape 0 de M2) par
+     un poste À PRÉCISIONS, une option à précisions et un poste RANGÉ APRÈS
+     une zone et une pièce, lus dans le document — les précisions dans les
+     cases de la ligne, le rang par les blocs « zone » et « pièce » qui la
+     précèdent dans le détail ; et chaque TOTAL autre qu'« Offert » par un
+     poste, un poste à précisions et un poste après une zone et une pièce
+     (celui d'une option, par une option et une option à précisions).
+     Retirer un de ces porteurs des formes rougit ici. */
+  const TOUS_LES_PORTEURS = ['option', 'option offerte', 'option à précisions', 'poste', 'poste offert', 'poste à précisions',
+    'poste après une zone et une pièce'];
+  const PORTEURS_DU_TOTAL = { poste: ['poste', 'poste à précisions', 'poste après une zone et une pièce'], option: ['option', 'option à précisions'] };
   const porteursVus = new Map();
+  const totauxVus = new Map();
   const prixNuls = new Set();
   for (const x of pages) {
-    const lignesDuDocument = [...x.document.decompte.filter((b) => b.genre === 'ligne').map((l) => ({ l, option: false })),
-      ...((x.document.options && x.document.options.lignes) || []).map((l) => ({ l, option: true }))];
-    for (const { l, option } of lignesDuDocument) {
-      const porteur = `${option ? 'option' : 'poste'}${l.total === 'Offert' ? (option ? ' offerte' : ' offert') : ''}`;
+    const lignesDuDocument = [];
+    let apresZone = false;
+    let apresPiece = false;
+    for (const b of x.document.decompte) {
+      if (b.genre === 'zone') apresZone = true;
+      else if (b.genre === 'piece') apresPiece = true;
+      else if (b.genre === 'ligne') lignesDuDocument.push({ l: b, option: false, rangee: apresZone && apresPiece });
+    }
+    ((x.document.options && x.document.options.lignes) || []).forEach((l) => lignesDuDocument.push({ l, option: true, rangee: false }));
+    for (const { l, option, rangee } of lignesDuDocument) {
+      const genre = option ? 'option' : 'poste';
+      const suite = `${l.cases && l.cases.precisions != null ? ' à précisions' : ''}${rangee ? ' après une zone et une pièce' : ''}`;
+      const porteur = `${genre}${l.total === 'Offert' ? (option ? ' offerte' : ' offert') : ''}${suite}`;
       for (const [k, v] of [['quantite', l.cases && l.cases.quantite], ['prix', l.cases && l.cases.prixUnitaire], ['tva', l.cases && l.cases.tva]]) {
         if (v == null) continue;
         const cle = `${x.f.regime}|${k}|${v}`;
@@ -6195,14 +6242,27 @@ await sousGarde('C.11.8', async () => {
         porteursVus.get(cle).add(porteur);
         if (x.f.prixNul && k === 'prix' && x.f.colonne === 'prix' && l.total === 'Offert') prixNuls.add(cle);
       }
+      if (l.total != null && l.total !== 'Offert') {
+        const cle = `${x.f.regime}|${genre}|${l.total}`;
+        if (!totauxVus.has(cle)) totauxVus.set(cle, new Set());
+        totauxVus.get(cle).add(`${genre}${suite}`);
+      }
     }
   }
-  const malPortees = [...porteursVus].filter(([cle, s]) => !egal([...s].sort(),
-    prixNuls.has(cle) ? ['option offerte', 'poste offert'] : TOUS_LES_PORTEURS))
-    .map(([cle, s]) => `${cle.replace(/\s/g, '·')} : ${[...s].sort().join(', ')}`);
+  const trie = (t) => [...t].sort();
+  const malPortees = [...porteursVus].filter(([cle, s]) => !egal(trie(s),
+    trie(prixNuls.has(cle) ? ['option offerte', 'poste offert'] : TOUS_LES_PORTEURS)))
+    .map(([cle, s]) => `${cle.replace(/\s/g, '·')} : ${trie(s).join(', ')}`);
   verifier(`C.11.8 chacune des ${porteursVus.size} valeurs de quantité, de prix et de TVA des formes est portée par un poste, un poste `
-    + `offert, une option et une option offerte (les ${prixNuls.size} prix nuls, par les deux porteurs offerts seulement)`,
+    + `offert, une option, une option offerte, un poste à précisions, une option à précisions et un poste rangé après une zone et une `
+    + `pièce (les ${prixNuls.size} prix nuls, par les deux porteurs offerts seulement)`,
   malPortees.length === 0 && prixNuls.size === 2 && porteursVus.size > 200, malPortees.slice(0, 5).join(' | '));
+  const totauxMalPortes = [...totauxVus].filter(([cle, s]) => !egal(trie(s), trie(PORTEURS_DU_TOTAL[cle.split('|')[1]])))
+    .map(([cle, s]) => `${cle.replace(/\s/g, '·')} : ${trie(s).join(', ')}`);
+  const totauxDOption = [...totauxVus.keys()].filter((c) => c.split('|')[1] === 'option').length;
+  verifier(`C.11.8 chacun des ${totauxVus.size} totaux des formes (autres qu’« Offert ») est porté par un poste, un poste à précisions et `
+    + `un poste rangé après une zone et une pièce — les ${totauxDOption} totaux d’option, par une option et une option à précisions`,
+  totauxMalPortes.length === 0 && totauxVus.size > 100 && totauxDOption > 50, totauxMalPortes.slice(0, 5).join(' | '));
   /* La table couvre EXACTEMENT les caractères des formes (et les dix
      chiffres, que les formes « 9…9 » ne montrent pas tous) : une unité
      nouvelle (« kg ») ajoute des caractères, qui doivent y entrer, lus dans
