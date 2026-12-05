@@ -131,8 +131,17 @@ import { TRAVAUX_ENERGIE } from '../data/travaux-energie.js';
  * Toujours 4 à l'étape 2a de M2 (05/12/2026) : le document peut porter une
  * clé `logo`, mais SEULEMENT quand la fiche a un logo lisible — aucun
  * document ancien ne change (B.15 le prouve sous cette même version) ;
- * l'étape 2b la montera. */
-export const VERSION_COMPOSITION = 4;
+ * l'étape 2b la montera.
+ *
+ * 5 depuis l'étape 2b de M2 (05/12/2026, cahier M2 §3.6) : la composition
+ * qui sait poser `logo` reçoit son numéro, en même temps que le gabarit
+ * (5). Montée APRÈS l'étape 2a, qui a prouvé sous la version 4 qu'aucun
+ * document ancien ne changeait : à cette montée, un document ancien ne
+ * change QUE par son numéro (`version`, ci-dessous), et aucune page ne
+ * change (`verifier-apercu` : C.11 a, la référence des pages avec logo,
+ * H.6 ; et le script de comparaison des empreintes de l'étape, qui
+ * recompose chaque document avec l'ancien numéro). */
+export const VERSION_COMPOSITION = 5;
 
 /* L'espace insécable et la case, par leur code : aucun caractère invisible
    ni aucune séquence d'échappement dans ce fichier. */

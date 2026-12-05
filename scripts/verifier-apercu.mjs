@@ -1367,12 +1367,23 @@ section('A.6 Le déterminisme (K7) : trois fuseaux, deux horloges fausses');
      colonnes de « Mon entreprise » : `presentation_devis`, `logo_chemin`) ;
      la composition et le gabarit restent à 4 — B.15 prouve alors, par sa
      règle d'aujourd'hui, qu'aucun document ni aucune page des cas anciens ne
-     change. L'étape 2b montera la composition (5) et le gabarit (5). */
-  verifier('A.6 les versions portées par l’instantané = VERSION_COMPOSITION et VERSION_GABARIT ; M2, étape 2a : VERSION_INSTANTANE = 3 '
-    + '(les deux colonnes de « Mon entreprise »), VERSION_COMPOSITION = 4 (les cases, les titres des colonnes, la liste des marqueurs) et '
-    + 'VERSION_GABARIT = 4 (« Classique » : les colonnes ajustées au devis, le filet des lignes), en dur',
+     change. L'étape 2b montera la composition (5) et le gabarit (5).
+     M2, ÉTAPE 2b (05/12/2026, cahier §3.6, §9) : la composition monte à 5 et
+     le gabarit à 5, ENSEMBLE — le logo (la clé `logo` du document, son
+     élément et ses règles dans la page) reçoit ses numéros ; l'instantané
+     reste à 3. Ce contrôle les écrit EN DUR, et c'est voulu (S35 : un
+     gabarit laissé à 4 rougit ici). Ce que B.15 ne peut plus prouver à
+     cette montée (deux versions changent ensemble, donc tout document et
+     toute page seraient « permis » par `--figer`) est tenu ailleurs : les
+     pages par C.11 a (sans logo), la seconde référence (avec logo) et H.6 ;
+     les documents et les instantanés par le script de comparaison de
+     l'étape, qui recompose chaque cas avec les anciens numéros et retrouve
+     les empreintes d'avant. */
+  verifier('A.6 les versions portées par l’instantané = VERSION_COMPOSITION et VERSION_GABARIT ; M2, étape 2b : VERSION_INSTANTANE = 3 '
+    + '(les deux colonnes de « Mon entreprise »), VERSION_COMPOSITION = 5 et VERSION_GABARIT = 5 (le logo : la clé du document, '
+    + 'son élément et ses règles dans la page), en dur',
     VERSIONS_DU_RENDU.composition === VERSION_COMPOSITION && VERSIONS_DU_RENDU.gabarit === VERSION_GABARIT && VERSION_INSTANTANE === 3
-      && VERSION_COMPOSITION === 4 && VERSION_GABARIT === 4 && RESULTATS_A[0].r.instantane.version === 3
+      && VERSION_COMPOSITION === 5 && VERSION_GABARIT === 5 && RESULTATS_A[0].r.instantane.version === 3
       && RESULTATS_A[0].r.instantane.versions.composition === VERSION_COMPOSITION
       && RESULTATS_A[0].r.instantane.versions.gabarit === VERSION_GABARIT,
     JSON.stringify([VERSIONS_DU_RENDU, VERSION_GABARIT]));

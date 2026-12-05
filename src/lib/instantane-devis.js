@@ -68,9 +68,14 @@ export const VERSION_INSTANTANE = 3;
  * les trois présentations, et l'orange des marqueurs tiré de la
  * composition) ; 4 depuis le 02/12/2026 (M1 bis : dans « Classique », les
  * colonnes de chiffres ajustées au devis, et le « filet » des lignes — la
- * composition, elle, ne change pas).
+ * composition, elle, ne change pas). Composition 5 ET gabarit 5 depuis le
+ * 05/12/2026 (M2, étape 2b, cahier M2 §3.6) : le logo — la clé `logo` du
+ * document, son élément et ses règles dans la page —, posé à l'étape 2a
+ * sans toucher ces deux numéros ; montés ici ensemble, une fois prouvé
+ * qu'aucun document ni aucune page ancienne n'avait changé. L'instantané,
+ * lui, garde sa forme (3).
  */
-export const VERSIONS_DU_RENDU = Object.freeze({ composition: 4, gabarit: 4 });
+export const VERSIONS_DU_RENDU = Object.freeze({ composition: 5, gabarit: 5 });
 
 /**
  * LES MODES, en liste FERMÉE qui ferme par défaut (K-m7) : un mode hors de

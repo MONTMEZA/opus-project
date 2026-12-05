@@ -99,8 +99,15 @@
  *  des marqueurs tiré de la composition. 4 depuis M1 bis (02/12/2026) : dans
  *  « Classique », les colonnes de chiffres ajustées au devis (des paliers,
  *  `REGLE_DES_COLONNES`), et le « filet » des lignes (`table-layout: auto`).
- *  Épuré et Compact ne changent pas d'un caractère. */
-export const VERSION_GABARIT = 4;
+ *  Épuré et Compact ne changent pas d'un caractère.
+ *  5 depuis M2, étape 2b (05/12/2026, cahier M2 §3.2, §3.6) : le logo — son
+ *  élément (`PLACE_DU_LOGO`) et ses règles (`REGLES_DU_LOGO`), posés à
+ *  l'étape 2a SANS monter ce numéro (B.15 a alors prouvé, sous le gabarit 4,
+ *  qu'aucune page ancienne ne changeait). Une page SANS logo ne change pas
+ *  d'un caractère, dans aucune présentation (C.11 a, H.6) ; les pages AVEC
+ *  logo sont celles de la seconde référence (`apercu-pages-avec-logo.json`,
+ *  figée à l'étape 2a). Un devis remis (2c-3) portera ce numéro. */
+export const VERSION_GABARIT = 5;
 
 /** Les présentations que le gabarit sait rendre, dans l'ordre de l'écran ;
  *  « Épuré » par défaut — la page d'avant M1. Une présentation inconnue
