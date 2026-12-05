@@ -1409,6 +1409,11 @@ n'est plus celui qu'on a signé.
 réutilisé : un avatar est rond et c'est un portrait, un logo est rectangulaire et
 c'est une marque. La réutilisation est tentante et donnerait un logo tronqué.
 
+> **Corrigé en M2 : privé.** L'espace `logos` est PRIVÉ (décision du
+> propriétaire du 01/12/2026 ; section 54 de `schema.sql`) : lu par son seul
+> titulaire, par une adresse signée, et la colonne s'appelle `logo_chemin`,
+> pas `logo_url`. Le paragraphe ci-dessus décrit le plan d'avant.
+
 ### 3.7 Comment le §19 est tenu sans que la visite devienne obligatoire
 
 Le §19 du cahier Visite exige une **forme**, pas une colonne :
@@ -2086,7 +2091,9 @@ numéro, son instantané ET son fichier**, et sans les garanties, les frais de
 déplacement et le délai d'exécution (§2.0). `lieu_conclusion` (défaut
 `hors_etablissement`, **à confirmer par la question 7**) et `urgence_sollicitee`.
 `validite_jusqu_au`, choisie dans le calendrier existant. `emetteur.logo_url` et
-l'espace public `logos`. L'espace privé `devis` avec son `allowed_mime_types`.
+l'espace public `logos` (**corrigé en M2 : privé** — `emetteur.logo_chemin` et
+l'espace PRIVÉ `logos`, section 54 de `schema.sql`, décision du 01/12).
+L'espace privé `devis` avec son `allowed_mime_types`.
 `expo-print` + `expo-sharing`, **et la branche `Platform.OS === 'web'` de
 `devis-pdf.js`** (§3.6). **L'envoi à deux pièces.** Le point 5 de `erreurs.js`
 (§3.14).
@@ -4556,7 +4563,8 @@ Ce que la suite doit savoir :
   gabarit (`src/lib/devis-html.js`) n'écrit que des éléments et des
   propriétés CSS de listes FERMÉES, et la marque ne s'écrit que dans la
   marge définie par `format-a4.js`. Le logo demande une migration (l'espace
-  public `logos` que ce plan prévoit) ;
+  public `logos` que ce plan prévoit — **corrigé en M2 : privé**, décision du
+  01/12, section 54 de `schema.sql`) ;
 - **2c-3a relira `supabase/champs-instantane.json`** (110 champs, chacun
   avec ce que 2c-3 en fera : figé en place, copié, posé par la base) ; un
   tableau de valeurs simples y est une FEUILLE (`energie_travaux`). Et les

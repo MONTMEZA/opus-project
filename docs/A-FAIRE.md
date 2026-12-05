@@ -6852,6 +6852,188 @@ travail, à titre indicatif) ; Ec (`8d46d808` depuis M1 bis) et Ek ne sont
 vus sur aucun iPhone ; l'état « appuyé » des rangées `Option`, après leur déménagement
 dans `ui.js`, n'a pas été comparé.
 
+### Après M2 — ce qui reste (05/12/2026)
+
+M2 (le choix de la présentation enregistré, et le logo) est construit, en
+onze commits jusqu'à `8f7c55c` ; **la vraie base n'a PAS encore sa
+migration**. La relecture adverse unique (quatre angles, chaque constat
+contredit), le banc des sabotages et les mesures au navigateur ont rendu
+leurs constats le 05/12 ; les corrections décidées sont faites (un défaut
+du gabarit avec certains PNG, une erreur du sélecteur de photos qui ne
+s'affichait pas, deux phrases des textes légaux, des trous de contrôle).
+Ce qui suit n'est PAS corrigé, chacun avec sa mesure.
+
+**(a) Avant de livrer : l'ordre, et il compte (BASE-M2-2)**
+
+- [ ] **D'abord la migration M2 sur la vraie base, puis la fonction
+  `compte` redéployée et RELUE par son empreinte SHA-256 (`7c82ea19…83ad7`
+  depuis le 05/12 : un commentaire y a changé), et SEULEMENT ENSUITE votre
+  `git pull`.** Les messages des commits ne nomment que la migration
+  (« NE PAS FAIRE git pull AVANT LA MIGRATION M2 ») : la fonction n'y est
+  pas. Or si l'application nouvelle tourne avant la fonction nouvelle, un
+  logo envoyé puis le compte supprimé laisse le fichier dans l'espace privé
+  pour toujours, sans un mot (LU : le cahier v2 le dit lui-même, §2.7). Le
+  feu vert ne se donne qu'après la relecture de la fonction. **À écrire
+  aussi dans la section M2 de CLAUDE.md**, quand elle sera écrite.
+
+**(b) La base et la fonction `compte`**
+
+- [ ] **Le ménage d'un compte vide `logos/<identifiant du compte>`, alors
+  que l'envoi accepte les dossiers de `mes_entreprises()`** (BASE-M2-3).
+  Aujourd'hui `mes_entreprises()` rend exactement l'identifiant du compte :
+  c'est le même dossier, rien ne fuit. Le jour où elle rendra autre chose
+  (des accès de compagnons, c'est sa raison d'être), des logos seraient
+  rangés là où `compte` ne lit pas : un ménage incomplet, sans erreur. À
+  changer EN MÊME TEMPS que `mes_entreprises()` (LU ; aucun contrôle ne
+  relie les deux).
+- [ ] **Aucune borne au nombre de fichiers dans `logos`** (BASE-M2-5).
+  Chaque envoi crée un nom neuf (horodaté) et aucune règle ne permet d'en
+  retirer (D5) : un artisan qui change souvent de logo, ou un envoi
+  abandonné, laisse un fichier (1 Mio au plus par l'application ; un client
+  modifié peut en ranger de 2 Mio sans fin) jusqu'à la suppression du
+  compte (MESURÉ sur PostgreSQL local). Même famille que `documents`. À
+  traiter avec un quota par compte des espaces privés. Au-delà de 1 000
+  fichiers dans un dossier, `compte` le DIT (« n’a pas pu être lu en
+  entier ») au lieu de se taire.
+- [ ] **La phrase du refus de type (R5) dit « ce n’est pas un PNG ou un
+  JPEG », alors que le stockage ne juge que le type ANNONCÉ** (BASE-M2-6).
+  Aujourd'hui l'application annonce toujours le bon type : le cas est
+  hypothétique (LU). À relire avec le texte EXACT de ce refus (le 415), à
+  relever pendant l'essai sur la vraie base ; proposée : « le stockage
+  d’Opus a refusé le type annoncé pour ce fichier (il n’accepte que PNG et
+  JPEG) ».
+
+**(c) La page du devis**
+
+- [ ] **Sur le papier de l'iPhone, le logo sort à 26,7 / 23,5 / 16 mm de
+  haut, pas à 25 / 22 / 15 mm** (PAGE-M2-2, CTL-3). Les tailles décidées le
+  02/12 sont écrites en millimètres du gabarit, et l'iPhone imprime tout,
+  texte compris, 6,7 % plus grand (D30 de 2c-1). MESURÉ sur un PDF fait par
+  Chromium à l'échelle de l'iPhone, avec le logo de démonstration
+  (480 × 180) : 71,3 × 26,7 mm en « Classique », 62,5 × 23,5 mm en
+  « Épuré » (plus large aussi que les 60 mm), 42,6 × 16,1 mm en
+  « Compact ». Rien n'est cassé : toute la page grandit de même. **À vous
+  dire, et à vous de décider** : garder, ou écrire 23,4 / 20,6 / 14,1 mm
+  pour obtenir 25 / 22 / 15 mm sur le papier (une décision visible : la
+  seconde référence des pages changerait).
+- [ ] **En « Épuré », le logo pousse vos coordonnées de 26,7 mm vers le
+  bas, et « DEVIS » reste en haut à droite** : l'en-tête est nettement
+  déséquilibré (MESURÉ au navigateur ; le bas de l'en-tête passe de
+  49,4 mm à 76,0 mm du haut du contenu). C'est voulu par vos réponses Q1 et
+  Q2, et c'est ce qui coûte une page de plus à « 60 lignes » avec un logo :
+  7 → 8 pages (Chromium à l'échelle de l'iPhone, indicatif). « Classique »
+  et « Compact » ne prennent aucune page de plus.
+- [ ] **En « Compact », le dessin du logo de démonstration s'arrête environ
+  5 px avant le bord droit de « DEVIS »** (MESURÉ au navigateur). La boîte
+  de l'image est collée au bord : l'écart vient d'une marge transparente
+  du PNG de démonstration, pas du gabarit. Vous pourriez le lire comme un
+  mauvais alignement ; votre vrai logo, s'il n'a pas de marge, n'en aura
+  pas.
+- [ ] **Un JPEG dont les métadonnées dépassent 1 Mio avant l'image est
+  refusé « n’a pas pu être lu comme une image » (R3)** (PAGE-M2-4). MESURÉ
+  sur les fonctions : un JPEG de 400 × 100 précédé de 17 blocs de
+  métadonnées de 64 Ko. La préparation ne lit que le premier Mio. Cas réel
+  mais rare (un logo exporté de Photoshop avec beaucoup d'historique) ; on
+  le contourne en réenregistrant le fichier. À corriger en lisant plus
+  loin, ou en redessinant puis mesurant comme pour une photo HEIC.
+- [ ] **Un logo dont l'en-tête est valable mais le corps cassé est compté
+  « présent »** (PAGE-M2-5) : la page ne montre rien, et l'écran ne
+  l'explique pas (MESURÉ au navigateur : les 33 premiers octets d'un PNG,
+  puis rien ; ce que font l'iPhone et `expo-print` n'est pas établi). Ne
+  vient que d'un fichier fabriqué : la préparation redessine toujours.
+  **Pour 2c-3, avant de figer un devis** : vérifier que l'image se décode,
+  ou exiger la fin d'un PNG (IEND) ou d'un JPEG (EOI).
+- [ ] **Le logo est relu trois fois à chaque composition** (PAGE-M2-6),
+  refaite à chaque essai d'une autre présentation : 79 à 96 ms sous `node`
+  pour un PNG de 2 Mio, contre 1 ms sans logo (MESURÉ) ; sous Hermes, pas
+  mesuré. À mesurer sur l'iPhone avec un logo de 1 à 2 Mio avant de
+  calculer ses faits une seule fois.
+
+**(d) L'écran**
+
+- [ ] **Le cadre de « Mon entreprise » AGRANDIT un petit logo, que la page
+  n'agrandit jamais** (PAGE-M2-3, ECR-3). Le cadre dit « Votre logo
+  s’imprimera à peu près ainsi », et remplit sa boîte (`contain` agrandit).
+  CALCULÉ et MESURÉ : un logo de 100 × 40 px s'imprime à 28 × 11 mm, et le
+  cadre le montre à 55 × 22 mm en « Épuré » (× 1,95), 62,5 × 25 mm en
+  « Classique » (× 2,21) ; un PNG de 50 × 20 px s'imprime à 13,2 × 5,3 mm
+  dans les trois. À partir d'environ 200 à 230 px de large, aucun écart.
+  L'avis « petit » s'affiche déjà (sous 600 px), et l'aperçu du devis
+  montre la vraie taille. À corriger : dessiner l'image à sa taille
+  imprimée dans le cadre, ou le dire sous le cadre.
+- [ ] **Des textes hors de la constante, et une constante morte** (ECR-6).
+  « Confirmer le retrait » et son étiquette VoiceOver sont écrits en dur
+  dans `FichePresentation.js` : aucun contrôle ne les compare mot pour mot.
+  `TEXTES_DE_LA_PRESENTATION.occupe` n'est lu nulle part, et
+  `MonEntreprise` garde sa propre copie de la même phrase (LU).
+- [ ] **Deux petits défauts de texte** (ECR-7) : « touchez « Enregistrer » »
+  (T28, T32) quand le bouton s'appelle « Enregistrer la présentation » ; et
+  une majuscule après deux-points dans l'étiquette VoiceOver des portes
+  (« Photothèque : Une image… »). Le refus anglais du stockage au-delà de
+  2 Mio, lui, est traduit depuis le 05/12 (BASE-M2-1).
+- [ ] **Un logo envoyé mais jamais enregistré** (ECR-5, suite). Les textes
+  légaux le disent depuis le 05/12 (« ou envoyé sans être enregistré »),
+  mais l'écran, non : après « Ne pas garder cette image », ou après une
+  issue inconnue de l'envoi (le serveur a reçu, la réponse s'est perdue :
+  la phrase dit « n’a pas pu être envoyé », peut-être à tort pour le
+  fichier), le fichier reste et l'appui suivant en renvoie un autre
+  (MESURÉ sur le réducteur). Facultatif : une ligne sous « Ne pas garder
+  cette image » ; et un jour, un ménage des logos non référencés avant la
+  suppression du compte.
+
+**(e) Les textes**
+
+- [ ] **Le PDF de l'aperçu contient les données de vos clients** (nom,
+  adresse du chantier, prix). Il existe depuis 2c-1 (27/11), et « Cookies
+  et traceurs » n'en parlait pas. Depuis le 05/12, elle dit qu'il est
+  fabriqué dans le dossier temporaire de l'application et effacé ; elle ne
+  dit pas ce qu'il contient. À relire avec le juriste, avec le reste des
+  textes.
+
+**(f) Les contrôles**
+
+- [ ] **Pour 2c-3a : une colonne apprise par `rowToDevis`, ou un motif
+  ajouté à `emetteur_incomplet()`, change les données de B.15 sur les 237
+  cas de `cas-remise.json`.** Depuis le 05/12 (CTL-1), la porte est écrite :
+  une colonne qui arrive VIDE (`null` ou `[]`) s'inscrit au registre
+  `AJOUTS_VIDES_DES_CAS_REMISE` de `verifier-apercu` ; des données qui
+  changent pour de bon font un cas NOUVEAU. **On ne renomme ni ne supprime
+  jamais la référence des pages pour en sortir**, et monter une version n'y
+  fait rien.
+- [ ] **La garde « jamais public près de logo » est un filtre de MOTS**
+  (CTL-5). MESURÉ avec l'expression telle qu'écrite : « Votre logo n’est
+  jamais rendu public » est refusée (alors qu'elle est juste), « Votre logo
+  est publié sur vos devis » passe. De même, « aucune fonction de
+  `schema.sql` ne nomme l'espace `logos` » accusera une future fonction qui
+  cite le mot (2c-3 ?). Aucun texte actuel n'est concerné.
+- [ ] **L'avertissement « il reste moins de 15 000 octets » n'est vu que
+  dans le journal de GitHub, en vert** (CTL-6). C'est une ligne de
+  `lire-exports`, qui ne tourne pas dans `npm run verifier` ; une ligne ⚠
+  dans un passage vert n'envoie aucun e-mail. La règle « vous prévenir
+  AVANT de continuer » ne tient que si chaque étape qui touche `src/` lance
+  les exports et lit `lire-exports` : à écrire dans la routine des étapes,
+  ou à faire écrire dans le résumé du passage GitHub.
+- [ ] **63 sabotages « neutralisés » du banc passent au vert** : pour
+  chacun, le défaut ET la vérification qui le garde ont été retirés
+  ensemble, et rien d'autre n'a rougi — chacune de ces vérifications est
+  donc la SEULE garde de son défaut (la famille C14 et C16 de 2c-2). Deux
+  ont un vrai effet sur vos données s'ils arrivaient : **S106, le fichier
+  ORIGINAL envoyé à la place de l'image préparée, avec ses métadonnées
+  (EXIF) et sa position GPS**, si `preparerLogo` était changé ; et **S57,
+  un PNG transformé en JPEG, sa transparence perdue**. Les autres :
+  - avec un effet sur l'application : D9 (2 Mo gardés), S112, S115, D33,
+    S52, S54, S58, S102, S104, S61, D58 (un envoi refusé au moment
+    d'envoyer), S53, V24, S96, S99, S100, S101, D25, D26, D23, S59, S116,
+    S97, S98, S107, S120b, D20, D19, V20, S45 ;
+  - structurelles ou de texte : S35b (les versions), D1 (`logo.js`
+    n'importe rien), S110, S39, D42, D45, D46, D43b, S114, D47, D30, S83,
+    D6, S34a, S95-double, D8, S78, D14, D12, D13, D10, S87d, S87a, D11b,
+    D50, D51b, D53, D54, D55, D57, D59.
+
+  Au second passage, neuf restent vertes : D1, D9, S110, S39, S112, V20,
+  S45, D6, et S89b (qu'une autre vérification voit). Rien à corriger tant qu'on ne touche pas ces vérifications ;
+  les doubler une à une est un travail à part.
+
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 
 Votre image (le casque et « OPUS », noir sur orange) est devenue l'icône de
