@@ -6041,7 +6041,16 @@ relecture fait rougir le contrôle.
 - [ ] **TECH-1, le reste** : un sous-traitant SANS label dont la raison
   sociale contiendrait « , son justificatif à annexer à ce devis. » compterait
   une pièce de trop (LU). Absurde ; noté.
-- [ ] **TECH-2, TECH-3** : en (b).
+- [ ] **TECH-2, TECH-3** : en (b). — **TECH-2 fait le 05/12/2026 (étape
+  0 bis de M2)** : `PAIRES` et `commeImprime` vivent dans
+  `scripts/donnees/mentions-recettes.mjs`, déplacés au caractère près ;
+  `mentions-devis.js` n'exporte plus que ses six textes imprimés
+  (`verifier-mentions` le vérifie, et refait les mêmes textes depuis les
+  mêmes paires), l'empreinte des mentions de `verifier-legal` est la MÊME
+  (`15f6230b29c8…`, elle lit les deux fichiers), et `lire-exports` vérifie
+  deux marques des recettes : dans leur fichier, dans aucun fichier de
+  `src/`, pas dans le `.hbc`. Mesuré dans le dépôt : −3 898 octets sur le
+  `.hbc` iOS (8 068 892 → 8 064 994), −14 073 sur Android. TECH-3 reste.
 - [ ] **TECH-4, avec les modèles** : un texte tapé qui commence par « [ »
   s'imprime en orange, comme un marqueur, aussi dans les signatures (MESURÉ)
   et les lieux de dépôt (LU) ; la classe d'après le GENRE, pas le 1er
@@ -6385,13 +6394,32 @@ kilo-octets (TECHNIQUE-1).
   alors que le délai doux est de 60 s (lu, pas mesuré ; un reste de 2c-1,
   voir « 2.1 — Un rendu arrivé entre 60 et 90 s est encore effacé » plus
   haut ; la question 14).
-- [ ] **TECHNIQUE-2 — les empreintes de contrôle d'Opus Dev
+- [x] **TECHNIQUE-2 — les empreintes de contrôle d'Opus Dev
   (`empreintesDeControle`) partent dans le paquet publié** (depuis 2c-1 ;
   M1 les a agrandies avec Ec et Ek). Gain réel d'environ 1,4 Ko de
   JavaScript : les déplacer dans un fichier chargé dans la branche
   `if (__DEV__) { … }`, avec I.1 et H.4 à suivre. « Exemple : bâtiment
   neuf », « Détails de la fabrication » et `changerPresentationExemple`
   sont aussi encore dans le paquet publié. Avec M2 ou après.
+  **Fait le 05/12/2026 (étape 0 bis de M2)** : le calcul vit dans
+  `src/lib/empreintes-apercu.js`, déplacé tel quel, chargé par un `require`
+  DANS la branche `if (__DEV__) { … }` d'`empreintesDuTelephone` ; H.4
+  l'exige (la forme, et que ses trois noms ne soient définis que là), I.1,
+  `verifier-etats`, `verifier-devis` et `verifier-imports` le relisent, et
+  `lire-exports` vérifie ses deux marques (deux listes de paires écrites en
+  une chaîne, des données du calcul) : absentes du `.hbc` publié, présentes
+  dans le paquet de développement. Les huit empreintes n'ont pas bougé (H.6,
+  en dur). **Mesuré dans le dépôt** : le `.hbc` iOS passe de 8 073 032 à
+  8 069 035 octets (−3 997) ; celui d'Android, lui, GROSSIT de 5 785 —
+  la taille n'est pas additive (TECHNIQUE-1), et seul celui d'iOS a un
+  plafond. **Restent dans le paquet publié, exprès** : les neuf textes
+  d'Opus Dev de `TEXTES_DE_L_ECRAN` (« Exemple : … », « Détails de la
+  fabrication »…), et `ouvrirExemple`, `changerPresentationExemple`.
+  Mesuré : vider ces neuf textes fait GROSSIR le `.hbc` iOS de 214 octets
+  (le bruit d'Hermes) — aucun gain à attendre, alors que les sortir
+  demanderait de couper l'oracle d'H.2 et trois formes figées ENTIÈRES
+  d'H.4. Les deux fonctions, gardées par `if (!(__DEV__ && …)) return;`,
+  n'ont pas été mesurées.
 - [ ] **TECHNIQUE-3 — une séance née d'un choix de présentation (celle qui
   en remplace une autre) garde, une fois arrêtée, la lecture du devis en
   mémoire** (au pire deux lectures : la saisie la tient par sa référence et
@@ -6400,13 +6428,22 @@ kilo-octets (TECHNIQUE-1).
   ne PAS toucher `fermerCarte` (H.3 rougirait). Le commentaire de la séance
   et le cahier (§6.1) disent la lecture « relâchée » : c'est faux pour une
   séance qui en remplace une autre.
-- [ ] **TECHNIQUE-4 — les trois styles d'`Option` sont écrits deux fois**
+- [x] **TECHNIQUE-4 — les trois styles d'`Option` sont écrits deux fois**
   (`ui.js` et `FicheEmetteur.js`, gardés égaux par un contrôle) :
   `FicheEmetteur` peut lire ceux d'`ui.js` (mesuré : −144 octets), et la
   comparaison des copies dans `verifier-emetteur` se REMPLACE alors par
   « `FicheEmetteur` lit les trois styles d'`ui.js` et n'en définit aucun »
   (la retirer laisserait la règle sans garde) ; un objet étalé ferait au
   contraire grossir le paquet (+413 à +565).
+  **Fait le 05/12/2026 (étape 0 bis de M2)** : la feuille de `FicheEmetteur`
+  écrit `optionTexte: uiStyles.optionTexte` (et les deux autres) — les MÊMES
+  objets que ceux d'`ui.js`, aucun texte d'écran ni aucune mise en page ne
+  change, les `s.optionAide` du fichier restent tels quels ; et
+  `verifier-emetteur` exige désormais ces trois lignes exactement, une seule
+  écriture de chaque clé, l'import d'`uiStyles` depuis `./ui`, aucun
+  étalement, et qu'`ui.js` définisse toujours les trois. **Mesuré dans le
+  dépôt** : −143 octets sur le `.hbc` iOS (8 069 035 → 8 068 892), −144 sur
+  Android.
 - [ ] **CONTROLES-3 — les marqueurs d'une ligne ne sont jugés que par des
   empreintes.** Une vérification de structure dans C.12 est mesurée verte,
   et voit les cinq sabotages. La référence étendue ferme le passage par une
@@ -6792,6 +6829,14 @@ publie », appliquée à l'envoi : l'agent écrit, l'artisan envoie).
     ne sert qu'aux essais (le texte inventé du mode démonstration, d'autres
     outils d'Opus Dev), chaque morceau vérifié avant. L'alarme n'est PAS
     relevée.
+    **L'étape 0 bis de M2 l'a fait le 05/12/2026, pour la première moitié**
+    (ce qui ne se voit pas) : TECHNIQUE-2, TECHNIQUE-4, et `PAIRES` /
+    `commeImprime` (TECH-2 de 2c-2). Mesuré dans le dépôt, avec `--clear` :
+    le `.hbc` iOS passe de **8 073 032 à 8 064 994 octets (−8 038)**, la
+    marge sous l'alarme de **54 701 à 62 739**. Rien ne change dans Opus
+    Dev ni dans aucune page (C.11 a, B.15 et H.6 verts sans `--figer`).
+    Le mode démonstration n'a PAS été touché : il ne se sort que si la marge
+    tombe sous 15 000 octets pendant M2.
 
   **Avant de construire M2** : fermer CONTROLES-2 de M1 bis (voir (c bis)),
   pour que M2 ne puisse pas rendre la seule garde aveugle en recopiant Ec.

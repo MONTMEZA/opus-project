@@ -47,7 +47,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { File, Directory, Paths } from 'expo-file-system';
 import { creerFabrique } from './fabrication-apercu.js';
 import * as A4 from './format-a4.js';
-import { composerLApercu, empreintesDeControle } from './composition-apercu.js';
+import { composerLApercu } from './composition-apercu.js';
 import { nouvelIdentifiant } from './identifiant.js';
 
 /* LE MODULE PDF, chargé au geste (D29). La forme est exacte : le `require`
@@ -155,9 +155,11 @@ export function purgerApercus() {
  * LES EMPREINTES DE CONTRÔLE (K9, `__DEV__` seulement) — huit caractères
  * chacune, que le propriétaire compare à celles qu'imprime
  * `verifier-apercu` (H.4) : si elles sont égales, Hermes compose et tamponne
- * comme `node`. Les exemples et le PDF témoin se chargent ICI, au geste.
- * Rien d'un vrai devis n'y entre (C-M13). Ne lève jamais : une erreur se dit
- * dans les Détails.
+ * comme `node`. Les exemples, le PDF témoin ET le calcul des empreintes
+ * (`empreintes-apercu.js`, sorti de `composition-apercu.js` à l'étape 0 bis
+ * de M2 : il partait dans la version publiée, TECHNIQUE-2) se chargent ICI,
+ * au geste. Rien d'un vrai devis n'y entre (C-M13). Ne lève jamais : une
+ * erreur se dit dans les Détails.
  *
  * LA RÈGLE DU PAQUET (étape « modèles et logo », M0, mesuré le 30/11/2026) :
  * une SORTIE ANTICIPÉE sous `__DEV__` (« if (!__DEV__) return null; » puis
@@ -171,14 +173,15 @@ export function purgerApercus() {
  * d'autres formes (un `&&`, une constante qui vaut `__DEV__` — mesuré par la
  * relecture de M0) ; Opus n'en accepte qu'une, celle-ci, pour qu'elle se
  * lise d'un coup d'œil. Aujourd'hui, donc : jamais dans une version publiée
- * — ni exécutés, ni dans le paquet. `verifier-apercu` (H.4) refuse toute
+ * — ni exécutés, ni dans le paquet ; et, depuis l'étape 0 bis de M2, le
+ * calcul des empreintes non plus. `verifier-apercu` (H.4) refuse toute
  * autre forme, et `lire-exports` vérifie dans le paquet construit que leurs
  * marques n'y sont pas.
  */
 export async function empreintesDuTelephone() {
   if (__DEV__) {
     try {
-      return await empreintesDeControle({
+      return await require('./empreintes-apercu').empreintesDeControle({
         exemples: require('../data/apercu-exemples'),
         temoin: require('../data/pdf-temoin').PDF_TEMOIN,
         pdfLib: modulePdf(),

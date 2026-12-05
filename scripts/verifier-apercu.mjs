@@ -158,9 +158,11 @@ import {
   phrasesDeLApercu, phraseDesPiecesAJoindre, faitsDeLaPage, PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation,
 } from '../src/lib/etapes-apercu.js';
 import { PROPS_AFFICHEUR, adresseAutorisee, DELAI_AFFICHAGE } from '../src/lib/reglages-afficheur.js';
-import {
-  composerLApercu, empreintesDeControle, MAINTENANT_DES_EMPREINTES, MARQUES_DU_TEMOIN, faitsDeLApercu, A_JOINDRE, A_ANNEXER,
-} from '../src/lib/composition-apercu.js';
+import { composerLApercu, faitsDeLApercu, A_JOINDRE, A_ANNEXER } from '../src/lib/composition-apercu.js';
+/* Les empreintes de contrôle d'Opus Dev (K9) : sorties de
+   `composition-apercu.js` à l'étape 0 bis de M2 (TECHNIQUE-2), pour ne plus
+   partir dans la version publiée (H.4, et les marques de `lire-exports`). */
+import { empreintesDeControle, MAINTENANT_DES_EMPREINTES, MARQUES_DU_TEMOIN } from '../src/lib/empreintes-apercu.js';
 import { OPUS as OPUS_IMPRIME, MARQUEURS_DROIT, REPRODUITS as REPRODUITS_IMPRIMES } from '../src/data/mentions-devis.js';
 import { TRAVAUX_ENERGIE } from '../src/data/travaux-energie.js';
 import { MOTS_INTERDITS, juger as jugerUnMot, contreEpreuves as contreEpreuvesDesMots } from './donnees/mots-interdits.mjs';
@@ -7518,10 +7520,10 @@ await sousGarde('F.2', async () => {
     !!fonction && sonde.length === 1 && sonde[0].getStart(sf) < impression[0].getStart(sf), `${impression.length} require, ${sonde.length} sonde`);
 
   const interdits = ['expo-print', 'react-native-webview', '@cantoo/pdf-lib', 'react-native-share'];
-  const enHaut = importsStatiquesDe(sf).filter((m) => interdits.includes(m) || /polices-devis|apercu-exemples|pdf-temoin/.test(m));
+  const enHaut = importsStatiquesDe(sf).filter((m) => interdits.includes(m) || /polices-devis|apercu-exemples|pdf-temoin|empreintes-apercu/.test(m));
   const auModule = req.filter((n) => !fonctionDe(n)).map((n) => premierArgument(n));
-  verifier('F.2 devis-pdf.js n’importe en haut ni expo-print, ni react-native-webview, ni pdf-lib, ni les polices, les exemples ou le '
-    + 'témoin ; aucun `require` au niveau du module', enHaut.length === 0 && auModule.length === 0, [...enHaut, ...auModule].join(', '));
+  verifier('F.2 devis-pdf.js n’importe en haut ni expo-print, ni react-native-webview, ni pdf-lib, ni les polices, les exemples, le '
+    + 'témoin ou le calcul des empreintes ; aucun `require` au niveau du module', enHaut.length === 0 && auModule.length === 0, [...enHaut, ...auModule].join(', '));
 
   const formateurs = ['src/lib/devis-pdf.js', 'src/lib/fabrication-apercu.js'].flatMap((x) => {
     const a = arbreDe(x);
@@ -9088,14 +9090,16 @@ await sousGarde('H.4', async () => {
   const fautes = [];
   for (const x of fichiers) {
     const texte = lire(x);
-    if (!/apercu-exemples|polices-devis|pdf-temoin/.test(texte)) continue;
+    if (!/apercu-exemples|polices-devis|pdf-temoin|empreintes-apercu/.test(texte)) continue;
     const a = ts.createSourceFile(x, texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    importsStatiquesDe(a).filter((m) => /apercu-exemples|polices-devis|pdf-temoin/.test(m)).forEach((m) => fautes.push(`${x} : import ${m}`));
-    requiresDe(a).filter((n) => /apercu-exemples|polices-devis|pdf-temoin/.test(premierArgument(n)) && !fonctionDe(n))
+    importsStatiquesDe(a).filter((m) => /apercu-exemples|polices-devis|pdf-temoin|empreintes-apercu/.test(m))
+      .forEach((m) => fautes.push(`${x} : import ${m}`));
+    requiresDe(a).filter((n) => /apercu-exemples|polices-devis|pdf-temoin|empreintes-apercu/.test(premierArgument(n)) && !fonctionDe(n))
       .forEach((n) => fautes.push(`${x} : require('${premierArgument(n)}') au niveau du module`));
     noeudsDe(a, (n) => n.kind === ts.SyntaxKind.ImportKeyword && ts.isCallExpression(n.parent)).forEach(() => fautes.push(`${x} : import()`));
   }
-  verifier(`H.4 sur ${fichiers.length} fichiers : apercu-exemples.js, polices-devis.js et pdf-temoin.js ne sont importés en haut d’aucun`,
+  verifier(`H.4 sur ${fichiers.length} fichiers : apercu-exemples.js, polices-devis.js, pdf-temoin.js et empreintes-apercu.js ne sont `
+    + 'importés en haut d’aucun',
     fautes.length === 0 && fichiers.length > 50, fautes.join(' | '));
 
   /* M0 (étape « modèles et logo », MESURÉ le 30/11/2026) : LA GARDE DU
@@ -9133,23 +9137,48 @@ await sousGarde('H.4', async () => {
   const horsGarde = [];
   for (const x of fichiers) {
     const texte = lire(x);
-    if (!/apercu-exemples|pdf-temoin/.test(texte)) continue;
+    if (!/apercu-exemples|pdf-temoin|empreintes-apercu/.test(texte)) continue;
     const a = ts.createSourceFile(x, texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    const cibles = requiresDe(a).filter((n) => /(^|\/)(apercu-exemples|pdf-temoin)(\.js)?$/.test(premierArgument(n)));
+    const cibles = requiresDe(a).filter((n) => /(^|\/)(apercu-exemples|pdf-temoin|empreintes-apercu)(\.js)?$/.test(premierArgument(n)));
     for (const n of cibles) {
       const ligneDe = a.getLineAndCharacterOfPosition(n.getStart(a)).line + 1;
       (sousLaGardeDev(n) ? gardes : horsGarde).push(`${x}:${ligneDe} → ${premierArgument(n)}`);
     }
     if (cibles.length) noeudsDe(a, declareDev).forEach((n) => horsGarde.push(`${x} : déclare \`__DEV__\` (${n.getText(a).slice(0, 40)})`));
   }
+  /* Étape 0 bis de M2 (TECHNIQUE-2) : le calcul des empreintes
+     (`empreintes-apercu.js`) entre dans la règle — il partait dans la
+     version publiée tant qu'il vivait dans `composition-apercu.js`. */
   const ATTENDUS_SOUS_GARDE = [['src/lib/devis-pdf.js', '../data/apercu-exemples'], ['src/lib/devis-pdf.js', '../data/pdf-temoin'],
-    ['src/OpusApp.js', './data/apercu-exemples']];
+    ['src/lib/devis-pdf.js', './empreintes-apercu'], ['src/OpusApp.js', './data/apercu-exemples']];
   const manquants = ATTENDUS_SOUS_GARDE.filter(([f, m]) => !gardes.some((g) => g.startsWith(`${f}:`) && g.endsWith(`→ ${m}`)));
-  verifier(`H.4 sur ${fichiers.length} fichiers : chaque \`require\` d’apercu-exemples et de pdf-temoin est DANS une branche `
+  verifier(`H.4 sur ${fichiers.length} fichiers : chaque \`require\` d’apercu-exemples, de pdf-temoin et d’empreintes-apercu est DANS une branche `
     + '« if (__DEV__) » ou un ternaire « __DEV__ ? » (une sortie anticipée « if (!__DEV__) return » ne les retire pas du paquet publié)',
   horsGarde.length === 0 && manquants.length === 0 && gardes.length >= ATTENDUS_SOUS_GARDE.length,
   [...horsGarde.map((t) => `hors de la branche __DEV__ : ${t}`), ...manquants.map(([f, m]) => `introuvable sous la garde : ${f} → ${m}`)]
     .join(' | ') || `${gardes.length} sous la garde`);
+  /* LE CALCUL DES EMPREINTES N'EST DÉFINI QU'À UN ENDROIT (étape 0 bis de
+     M2) : `empreintes-apercu.js`. Le recopier dans un fichier chargé au
+     démarrage (`composition-apercu.js`, d'où il vient) le renverrait dans la
+     version publiée — et les marques de `lire-exports`, qui sont celles de
+     CE fichier, ne le verraient pas. Par l'arbre : aucune déclaration (une
+     fonction, une constante) nommée `empreintesDeControle`,
+     `MAINTENANT_DES_EMPREINTES` ou `MARQUES_DU_TEMOIN` hors de ce fichier. */
+  const NOMS_DES_EMPREINTES = ['empreintesDeControle', 'MAINTENANT_DES_EMPREINTES', 'MARQUES_DU_TEMOIN'];
+  const definitions = [];
+  for (const x of fichiers) {
+    const texte = lire(x);
+    if (!NOMS_DES_EMPREINTES.some((nom) => texte.includes(nom))) continue;
+    const a = ts.createSourceFile(x, texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    noeudsDe(a, (n) => (ts.isFunctionDeclaration(n) || ts.isVariableDeclaration(n)) && !!n.name && ts.isIdentifier(n.name)
+      && NOMS_DES_EMPREINTES.includes(n.name.text))
+      .forEach((n) => definitions.push(`${x} : ${n.name.text}`));
+  }
+  verifier('H.4 le calcul des empreintes d’Opus Dev n’est défini que dans `empreintes-apercu.js` (sorti de `composition-apercu.js`, '
+    + 'qui part dans la version publiée — TECHNIQUE-2)',
+  definitions.length === NOMS_DES_EMPREINTES.length && definitions.every((d) => d.startsWith('src/lib/empreintes-apercu.js : '))
+    && NOMS_DES_EMPREINTES.every((nom) => definitions.includes(`src/lib/empreintes-apercu.js : ${nom}`)),
+  definitions.join(' | ') || 'aucune définition');
   const ex = arbreDe('src/data/apercu-exemples.js');
   const modulesEx = [...importsStatiquesDe(ex), ...requiresDe(ex).map(premierArgument)];
   verifier('H.4 les exemples ne lisent ni n’écrivent la base : ni `api`, ni `supabase`, ni le réseau',
@@ -9617,7 +9646,7 @@ await sousGarde('I.1', async () => {
     + 'nommé au socle — un fichier nouveau qui n’y est pas rougit', !!MOTS && !!MODULE && sansListe.length === 0, sansListe.join(', '));
   const PROPRES = ['src/components/AfficheurPdf.js', 'src/components/AfficheurPdf.web.js', 'src/components/ApercuDevis.js',
     'src/components/CarteApercu.js', 'src/data/apercu-exemples.js', 'src/lib/composition-apercu.js', 'src/lib/devis-html.js',
-    'src/lib/devis-pdf.js', 'src/lib/devis-pdf.web.js', 'src/lib/document-devis.js', 'src/lib/etapes-apercu.js',
+    'src/lib/devis-pdf.js', 'src/lib/devis-pdf.web.js', 'src/lib/document-devis.js', 'src/lib/empreintes-apercu.js', 'src/lib/etapes-apercu.js',
     'src/lib/fabrication-apercu.js', 'src/lib/format-a4.js', 'src/lib/instantane-devis.js', 'src/lib/reglages-afficheur.js',
     'src/lib/tampon-apercu.js'];
   const absentsDesMots = PROPRES.filter((x) => !(MOTS || []).includes(x));

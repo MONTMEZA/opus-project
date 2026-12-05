@@ -49,7 +49,13 @@
  *      (Metro les remplace par des numéros) — MESURÉ le 01/12 sur le `.hbc`
  *      de `006b77a`, qui portait les exemples ET le témoin : « LE PDF TÉMOIN
  *      DES EMPREINTES », « entrepriseEtFiche », « ./devis-demo.js » y
- *      valaient 0. Une marque de ce genre rendrait la recherche aveugle. Puis le `.hbc` ne dépasse pas le PLAFOND
+ *      valaient 0. Une marque de ce genre rendrait la recherche aveugle.
+ *      Depuis l'étape 0 bis de M2 (05/12/2026), le calcul des empreintes
+ *      d'Opus Dev (`empreintes-apercu.js`) a ses marques dans la même liste ;
+ *      et les RECETTES des mentions (`commeImprime`, `PAIRES`), sorties de
+ *      `src/` vers `scripts/donnees/mentions-recettes.mjs`, ont les leurs :
+ *      dans leur fichier, dans AUCUN fichier de `src/`, et pas dans le
+ *      `.hbc`. Puis le `.hbc` ne dépasse pas le PLAFOND
  *      (`PLAFOND_HBC_IOS`, écrit une fois, avec sa raison) — la taille, le
  *      plafond et la marge s'affichent à chaque passage. Et aucun chemin de
  *      la machine n'est dans le `.hbc` (ni celui du dépôt, ni l'adresse d'un
@@ -168,6 +174,27 @@ const MARQUES_DE_DEVELOPPEMENT = [
   { fichier: 'src/data/apercu-exemples.js', marque: 'de000060-0000-4000-8000-000000000060' },
   { fichier: 'src/data/apercu-exemples.js', marque: 'cl-exemple-60' },
   { fichier: 'src/data/apercu-exemples.js', marque: '7 chemin Imaginaire' },
+  /* Étape 0 bis de M2 (05/12/2026, TECHNIQUE-2) : le calcul des empreintes
+     d'Opus Dev, sorti de `composition-apercu.js` (qui part dans la version
+     publiée) vers `empreintes-apercu.js`, chargé dans la branche `__DEV__`.
+     Ses deux listes de paires sont des DONNÉES du calcul, écrites en une
+     chaîne chacune et découpées : une paire de chacune sert de marque. */
+  { fichier: 'src/lib/empreintes-apercu.js', marque: 'E60:exempleSoixanteLignes' },
+  { fichier: 'src/lib/empreintes-apercu.js', marque: 'Ec:classique Ek:compact' },
+];
+/* LES RECETTES DES MENTIONS, SORTIES DE `src/` (étape 0 bis de M2,
+   05/12/2026) : `commeImprime` et `PAIRES` ne servent qu'aux contrôles ;
+   elles vivaient dans `src/data/mentions-devis.js`, que la page importe, et
+   partaient dans le paquet du téléphone. Elles vivent désormais dans
+   `scripts/donnees/mentions-recettes.mjs`, hors du paquet. Leurs marques :
+   une chaîne du CODE de ce fichier (lue par l'arbre, comme ci-dessus), que
+   AUCUN fichier de `src/`, d'`App.js` ou d'`index.js` n'écrit — sinon elle
+   pourrait être dans le `.hbc` pour une autre raison —, et qui n'est pas
+   dans le `.hbc` iOS publié. Le genre d'une paire, et la clé de la source
+   de l'avis type. */
+const MARQUES_SORTIES_DE_SRC = [
+  { fichier: 'scripts/donnees/mentions-recettes.mjs', marque: 'passage_officiel' },
+  { fichier: 'scripts/donnees/mentions-recettes.mjs', marque: 'conso_annexe_R221_3' },
 ];
 /* Une marque se cherche dans le `.hbc` dans les DEUX formes où Hermes range
    une chaîne : ASCII (latin1) et UTF-16 (s'il lui arrivait d'y passer). */
@@ -235,6 +262,16 @@ for (const { fichier, marque } of MARQUES_DE_DEVELOPPEMENT) {
       + 'un commentaire, un nom de fonction ou de constante, ni un chemin d’import : la construction publiée les retire, et l’absence ne '
       + 'prouverait plus rien. Puis la mettre à jour ici');
 }
+console.log('\nLes recettes des mentions, sorties de src/ (étape 0 bis de M2) : leurs marques, dans leur fichier et dans aucun fichier du paquet');
+for (const { fichier, marque } of MARQUES_SORTIES_DE_SRC) {
+  const source = path.join(RACINE, fichier);
+  const chez = fichiersDuPaquet.filter((f) => readFileSync(f, 'utf8').includes(marque)).map((f) => path.relative(RACINE, f));
+  const dansLeCode = existsSync(source) ? chainesDuCodeAvec(readFileSync(source, 'utf8'), fichier, marque) : 0;
+  verifier(`« ${marque} » est dans ${fichier}, dans une CHAÎNE DU CODE (${dansLeCode}), et dans AUCUN fichier de src/, d’App.js ni d’index.js`,
+    existsSync(source) && chez.length === 0 && dansLeCode >= 1,
+    `écrite dans : ${chez.join(', ') || 'aucun fichier du paquet'} ; dans une chaîne du code : ${dansLeCode} — une recette des mentions `
+      + '(`commeImprime`, `PAIRES`) est revenue dans `src/` ? Elle repartirait dans le paquet du téléphone, où elle ne sert pas');
+}
 
 const EXPORTS = [
   { nom: 'iOS', journal: 'export-ios.log', dossier: 'paquet-ios', plateforme: 'ios', extension: '.hbc' },
@@ -291,11 +328,15 @@ if (paquets['paquet-ios']) {
   /* 2 bis. LES DONNÉES DE DÉVELOPPEMENT, ABSENTES ; LE PLAFOND ; LE CHEMIN. */
   console.log('\niOS publié : ni le témoin ni les exemples, et un plafond de taille');
   const presentes = MARQUES_DE_DEVELOPPEMENT.filter(({ marque }) => dansLeBytecode(b, marque));
-  verifier(`ni le PDF témoin ni les exemples d’Opus Dev : aucune des ${MARQUES_DE_DEVELOPPEMENT.length} marques n’est dans le .hbc`,
+  verifier(`ni le PDF témoin, ni les exemples, ni le calcul des empreintes d’Opus Dev : aucune des ${MARQUES_DE_DEVELOPPEMENT.length} `
+    + 'marques n’est dans le .hbc',
     presentes.length === 0,
     `${presentes.map(({ fichier, marque }) => `« ${marque} » (${fichier})`).join(' | ')} — un \`require\` de ce fichier n’est plus DANS `
       + 'une branche « if (__DEV__) » (ou un ternaire « __DEV__ ? ») : une sortie anticipée « if (!__DEV__) return » ne le retire pas '
       + 'du paquet publié (verifier-apercu, H.4)');
+  const recettes = MARQUES_SORTIES_DE_SRC.filter(({ marque }) => dansLeBytecode(b, marque));
+  verifier(`ni les recettes des mentions (\`commeImprime\`, \`PAIRES\`) : aucune des ${MARQUES_SORTIES_DE_SRC.length} marques n’est dans le .hbc`,
+    recettes.length === 0, recettes.map(({ fichier, marque }) => `« ${marque} » (${fichier})`).join(' | '));
   const taille = b.length;
   console.log(`  · taille du .hbc iOS : ${enOctets(taille)} octets · plafond : ${enOctets(PLAFOND_HBC_IOS)} · `
     + `marge : ${enOctets(PLAFOND_HBC_IOS - taille)}`);
@@ -369,8 +410,9 @@ if (paquets['paquet-ios-dev']) {
      construction publiée — c'est la règle « une chaîne du code » qui le
      tient (ci-dessus). */
   const manquantes = MARQUES_DE_DEVELOPPEMENT.filter(({ marque }) => !js.includes(marque));
-  const modules = ['"src/data/pdf-temoin.js"', '"src/data/apercu-exemples.js"'].filter((m) => !js.includes(m));
-  verifier(`le PDF témoin et les exemples y sont : les ${MARQUES_DE_DEVELOPPEMENT.length} marques et leurs deux modules (Opus Dev les garde)`,
+  const modules = ['"src/data/pdf-temoin.js"', '"src/data/apercu-exemples.js"', '"src/lib/empreintes-apercu.js"'].filter((m) => !js.includes(m));
+  verifier(`le PDF témoin, les exemples et le calcul des empreintes y sont : les ${MARQUES_DE_DEVELOPPEMENT.length} marques et leurs `
+    + 'trois modules (Opus Dev les garde)',
     manquantes.length === 0 && modules.length === 0,
     [...manquantes.map(({ fichier, marque }) => `« ${marque} » (${fichier})`), ...modules].join(' | ')
       + ' — Opus Dev perdrait ses exemples ; et la recherche du .hbc ne serait plus éprouvée');

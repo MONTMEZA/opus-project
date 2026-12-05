@@ -47,7 +47,7 @@ import {
   C, F, T, S, R, TOUCHE, APPUI, interligne,
 } from '../theme';
 import {
-  BtnMini, TextArea, Interrupteur, Option,
+  BtnMini, TextArea, Interrupteur, Option, uiStyles,
 } from './ui';
 import ChampLocal from './ChampLocal';
 import ChampVille from './ChampVille';
@@ -196,10 +196,10 @@ export function memeEtat(a, b) {
 
 /* `Option` a déménagé dans `ui.js` (M1, 01/12/2026) : l'aperçu d'un devis
    s'en sert pour choisir sa présentation, et deux copies se seraient
-   désalignées. C'est le MÊME composant, au pixel près ; ce fichier garde
-   ses trois styles de texte (`optionTexte`, `optionLibelle`, `optionAide`),
-   qui servent aussi à ses rangées de lieux, de signes et de
-   sous-traitants. */
+   désalignées. C'est le MÊME composant, au pixel près ; ses trois styles de
+   texte (`optionTexte`, `optionLibelle`, `optionAide`), qui servent aussi à
+   ses rangées de lieux, de signes et de sous-traitants, sont LUS dans
+   `ui.js` (`uiStyles`) depuis l'étape 0 bis de M2 — plus une copie. */
 
 /* `Interrupteur` a déménagé dans `ui.js` (lot 1 du devis, 22/10/2026) : le
    devis en a besoin aussi, et deux copies se seraient désalignées. C'est
@@ -1582,11 +1582,15 @@ const s = StyleSheet.create({
   declare: { fontFamily: F.inter6, fontSize: T.petit, color: C.okTexte, marginTop: S.xs },
   options: { gap: S.xs },
   /* Les rangées de lieux, de signes et de sous-traitants écrivent avec les
-     mots d'`Option` (qui vit dans `ui.js` depuis M1) : ses trois styles de
-     texte restent ici, au caractère près ceux de `ui.js`. */
-  optionTexte: { flex: 1, minWidth: 0, gap: S.xs },
-  optionLibelle: { fontFamily: F.inter6, fontSize: T.courant, color: C.ink },
-  optionAide: { fontFamily: F.inter, fontSize: T.petit, color: C.muted, lineHeight: interligne(T.petit) },
+     mots d'`Option` (qui vit dans `ui.js` depuis M1) : elles LISENT ses
+     trois styles de texte dans `ui.js`, sans les recopier (étape 0 bis de
+     M2, TECHNIQUE-4 : deux copies tenues égales par un contrôle pesaient
+     dans le paquet publié, et pouvaient se désaligner). Ce sont les MÊMES
+     objets : `s.optionAide === uiStyles.optionAide`. Pas d'objet étalé
+     (`...uiStyles`) : il ferait au contraire grossir le paquet. */
+  optionTexte: uiStyles.optionTexte,
+  optionLibelle: uiStyles.optionLibelle,
+  optionAide: uiStyles.optionAide,
   replie: { flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: TOUCHE },
   replieTexte: { fontFamily: F.oswald6, fontSize: T.courant, color: C.accent2 },
   ligneCp: { flexDirection: 'row', gap: S.md },

@@ -72,7 +72,8 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
-import * as MD from '../src/data/mentions-devis.js';
+import * as MD_IMPRIMES from '../src/data/mentions-devis.js';
+import * as RECETTES from './donnees/mentions-recettes.mjs';
 import {
   MENTIONS_OBLIGATOIRES, REPONSES, NATURES, QUAND, OU, JETONS_DU_TEMOIN, CAS_HORS_SOURCES, SANS_CITATION,
 } from './donnees/mentions-obligatoires.mjs';
@@ -101,6 +102,15 @@ const trier = (v) => {
 };
 const egal = (a, b) => JSON.stringify(trier(a)) === JSON.stringify(trier(b));
 const NBSP = String.fromCharCode(0xa0);
+/* CE QUE CE CONTRÔLE JUGE : les textes IMPRIMÉS (`src/data/mentions-devis.js`)
+   et leurs RECETTES (`commeImprime` et `PAIRES`), qui vivent dans
+   `scripts/donnees/mentions-recettes.mjs` depuis l'étape 0 bis de M2 — elles
+   ne servent qu'ici et à l'empreinte de `verifier-legal`, et ne partent plus
+   dans le paquet du téléphone. Les deux, réunis sous un seul nom : chaque
+   vérification ci-dessous lit exactement ce qu'elle lisait avant. Et rien
+   d'autre de ces recettes ne revient dans `src/` : un export de plus d'un
+   côté ou de l'autre se DÉCIDE (vérifié tout de suite). */
+const MD = Object.freeze({ ...MD_IMPRIMES, ...RECETTES });
 
 const SOURCES = lireJson('./donnees/mentions-sources.json').sources;
 const GRILLE = lireJson('./donnees/grille-2c-2.json');
@@ -285,6 +295,19 @@ let leve = false;
 try { MD.commeImprime('un " seul'); } catch (err) { leve = true; }
 verifier('commeImprime, en toutes lettres : l’apostrophe et les guillemets SEULS changent — aucune espace, aucune lettre (« A l’attention » reste '
   + 'sans accent), « (*) » gardé ; un guillemet sans son pair LÈVE', fautesNorm.length === 0 && leve, fautesNorm.join(' | '));
+/* OÙ VIVENT LES RECETTES (étape 0 bis de M2, 05/12/2026) : `commeImprime` et
+   `PAIRES` ne servent qu'aux contrôles ; rangées dans `mentions-devis.js`,
+   que la page importe, elles partaient dans le paquet du téléphone. La
+   propriété : `mentions-devis.js` n'exporte QUE les six textes imprimés, les
+   recettes n'exportent QUE leurs deux noms, et aucun nom n'est des deux
+   côtés (la réunion `MD`, plus haut, en cacherait un). */
+const EXPORTS_IMPRIMES = ['MARQUEURS_DROIT', 'MENTION_FRANCHISE', 'OPUS', 'REPRODUITS', 'TYPES_INSTALLATION_IMPRIMES', 'VERSION_MENTIONS'];
+const EXPORTS_RECETTES = ['PAIRES', 'commeImprime'];
+verifier('`commeImprime` et `PAIRES` vivent dans `scripts/donnees/mentions-recettes.mjs`, et lui seul : `mentions-devis.js` (le paquet du '
+  + 'téléphone) n’exporte que ses six textes imprimés, sans aucune recette',
+egal(Object.keys(MD_IMPRIMES).sort(), EXPORTS_IMPRIMES) && egal(Object.keys(RECETTES).sort(), EXPORTS_RECETTES)
+  && Object.keys(MD).length === EXPORTS_IMPRIMES.length + EXPORTS_RECETTES.length,
+`${Object.keys(MD_IMPRIMES).sort().join(', ')} | ${Object.keys(RECETTES).sort().join(', ')}`);
 
 /* LES COPIES EN TOUTES LETTRES — fabriquées le 30/11/2026 depuis l'objet
    exporté, puis RELUES (l'insécable écrite `${NBSP}`) : un texte imprimé qui

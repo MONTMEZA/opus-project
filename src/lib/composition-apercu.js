@@ -21,13 +21,10 @@
  * CE FICHIER N'IMPORTE QUE DES FICHIERS PURS : `node` le fait tourner.
  */
 import { instantaneDuDevis } from './instantane-devis.js';
-import { documentDuDevis, MARQUES, RANG_EN_ATTENTE, LIGNE_DECENNALE } from './document-devis.js';
+import { documentDuDevis, LIGNE_DECENNALE } from './document-devis.js';
 import { OPUS } from '../data/mentions-devis.js';
 import { devisHtml, PRESENTATIONS, PRESENTATION_PAR_DEFAUT } from './devis-html.js';
 import { compterLesPlaces, droitsDuClient } from './devis.js';
-import { tamponner } from './tampon-apercu.js';
-import * as A4 from './format-a4.js';
-import { empreinteFnv1a } from './etapes-apercu.js';
 
 /* Ce que la page porte de ce qui n'y est pas encore joint (2c-2, DR8) : les
    deux tournures du document, et elles seules (`OPUS.decennale`,
@@ -110,52 +107,7 @@ export function composerLApercu(donnees, maintenant, polices, options = {}) {
   };
 }
 
-/**
- * LES EMPREINTES DE CONTRÔLE (K9, cahier §6.2) — de quoi prouver, sur
- * l'iPhone, que Hermes compose et tamponne comme `node` : l'empreinte FNV-1a
- * (huit caractères) de la page HTML des cinq exemples composés à un instant
- * FIXÉ, et celle du tampon posé sur le PDF témoin
- * (`scripts/donnees/apercu-chromium-1.pdf`, recopié dans `pdf-temoin.js`)
- * avec les marques d'essai. `verifier-apercu` (H.4) imprime les valeurs
- * attendues ; les Détails de la fabrication (`__DEV__`) montrent celles du
- * téléphone. Rien d'un vrai devis n'y entre (C-M13).
- *
- * `exemples` : le module `apercu-exemples.js` ; `temoin` : le PDF témoin
- * (base64 ou octets : `pdf-lib` lit les deux) ; `pdfLib`, `polices` : les
- * modules chargés par l'enveloppe.
- */
-export const MAINTENANT_DES_EMPREINTES = Date.UTC(2026, 10, 26, 9, 30);
-export const MARQUES_DU_TEMOIN = Object.freeze({ apercu: MARQUES.apercu, essai: MARQUES.essai, exemple: null });
-
-export async function empreintesDeControle({ exemples, temoin, pdfLib, polices }) {
-  const e = {};
-  /* 2c-2 (cahier §7) : deux exemples de plus, Eu (« tout urgent ») et En
-     (« bâtiment neuf ») — six empreintes en tout, dans l'ordre de l'écran. */
-  const LISTE = [['E1', 'exempleUneLigne'], ['E5', 'exempleCinqPostes'], ['E60', 'exempleSoixanteLignes'],
-    ['Eu', 'exempleToutUrgent'], ['En', 'exempleBatimentNeuf']];
-  const lus = [];
-  for (const [nom, fonction] of LISTE) {
-    const lu = await exemples[fonction](MAINTENANT_DES_EMPREINTES);
-    lus.push(lu);
-    const c = lu && lu.ok ? composerLApercu(lu.donnees, MAINTENANT_DES_EMPREINTES, polices) : null;
-    e[nom] = c && c.ok ? empreinteFnv1a(c.html) : 'refus';
-  }
-  /* M1, étape 2 (cahier §7.8) : Ec et Ek, les cinq exemples rendus en
-     « Classique » (resp. « Compact ») — l'empreinte de la suite de leurs
-     empreintes, mises bout à bout dans l'ordre E1, E5, E60, Eu, En. Un seul
-     refus, et la valeur est « refus » : huit caractères qui ne disent rien
-     ne prouveraient rien. */
-  for (const [nom, presentation] of [['Ec', 'classique'], ['Ek', 'compact']]) {
-    const suite = lus.map((lu) => {
-      const c = lu && lu.ok ? composerLApercu(lu.donnees, MAINTENANT_DES_EMPREINTES, polices, { presentation }) : null;
-      return c && c.ok ? empreinteFnv1a(c.html) : null;
-    });
-    e[nom] = suite.every(Boolean) ? empreinteFnv1a(suite.join('')) : 'refus';
-  }
-  if (!pdfLib || pdfLib.absent || !temoin) e.tampon = 'pdf-lib absent';
-  else {
-    const t = await tamponner(pdfLib, temoin, { textes: MARQUES_DU_TEMOIN, numeroAffiche: `DEV-2026-${RANG_EN_ATTENTE}`, a4: A4 });
-    e.tampon = empreinteFnv1a(t.octets);
-  }
-  return e;
-}
+/* LES EMPREINTES DE CONTRÔLE d'Opus Dev (K9) ne vivent plus ici : elles sont
+   dans `empreintes-apercu.js`, que seule la branche `__DEV__` de
+   `empreintesDuTelephone` (`devis-pdf.js`) charge — ce fichier-ci part dans
+   la version publiée, elles non (étape 0 bis de M2, TECHNIQUE-2). */

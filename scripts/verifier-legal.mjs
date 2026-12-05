@@ -3817,9 +3817,13 @@ console.log('\nÉtape 2b-6 — le label RGE et les sous-traitants : les textes e
    JSON CANONIQUE — clés triées à chaque niveau, AUCUNE normalisation des
    blancs (une espace insécable changée en espace ordinaire change
    l'empreinte : S54) — de TOUT ce qu'exporte `src/data/mentions-devis.js`
-   (les textes reproduits, les rédactions d'Opus, les paires, les
-   marqueurs, les types d'installation, la mention de franchise, la version
-   des sources, et le TEXTE SOURCE de `commeImprime`), de la grille
+   (les textes reproduits, les rédactions d'Opus, les marqueurs, les types
+   d'installation, la mention de franchise, la version des sources) ET
+   `scripts/donnees/mentions-recettes.mjs` (les paires, et le TEXTE SOURCE de
+   `commeImprime` : deux recettes sorties de `mentions-devis.js` à l'étape
+   0 bis de M2, pour ne plus partir dans le paquet du téléphone — l'objet
+   haché garde la MÊME forme, une seule clé `mentionsDevis` qui porte les
+   huit exports, donc la MÊME empreinte), de la grille
    (`scripts/donnees/grille-2c-2.json`) et de `MENTIONS_OBLIGATOIRES`. Ce
    n'est PAS l'empreinte des textes légaux plus haut, qui réduit les blancs
    (`\s+`) : elle n'aurait pas vu une insécable.
@@ -3871,6 +3875,7 @@ console.log('\nLa relecture des mentions des devis (2c-2) : trois drapeaux, et l
 {
   const { createHash } = await import('node:crypto');
   const MD = await import('../src/data/mentions-devis.js');
+  const RECETTES = await import('./donnees/mentions-recettes.mjs');
   const { MENTIONS_OBLIGATOIRES } = await import('./donnees/mentions-obligatoires.mjs');
   const { jourAParis } = await import('../src/lib/formats.js');
   const GRILLE = JSON.parse(readFileSync(new URL('./donnees/grille-2c-2.json', import.meta.url), 'utf8'));
@@ -3878,9 +3883,12 @@ console.log('\nLa relecture des mentions des devis (2c-2) : trois drapeaux, et l
      main) : un export ajouté demain entre dans l'empreinte tout seul ; une
      fonction y entre par son texte source. La liste attendue est écrite
      plus bas : un export inconnu se DÉCIDE. */
-  const exportsMentions = Object.keys(MD).sort();
+  const exportsImprimes = Object.keys(MD).sort();
+  const exportsRecettes = Object.keys(RECETTES).sort();
+  const tous = { ...MD, ...RECETTES };
+  const exportsMentions = Object.keys(tous).sort();
   const objet = {
-    mentionsDevis: Object.fromEntries(exportsMentions.map((k) => [k, typeof MD[k] === 'function' ? MD[k].toString() : MD[k]])),
+    mentionsDevis: Object.fromEntries(exportsMentions.map((k) => [k, typeof tous[k] === 'function' ? tous[k].toString() : tous[k]])),
     grille: GRILLE,
     mentionsObligatoires: MENTIONS_OBLIGATOIRES,
   };
@@ -3888,12 +3896,19 @@ console.log('\nLa relecture des mentions des devis (2c-2) : trois drapeaux, et l
   console.log(`  · l’empreinte de ce qu’il y a à relire aujourd’hui : ${EMPREINTE_DES_MENTIONS}`);
   const EXPORTS_ATTENDUS = ['MARQUEURS_DROIT', 'MENTION_FRANCHISE', 'OPUS', 'PAIRES', 'REPRODUITS', 'TYPES_INSTALLATION_IMPRIMES',
     'VERSION_MENTIONS', 'commeImprime'];
-  verifier('l’empreinte couvre EXACTEMENT les huit exports de `mentions-devis.js` (dont `commeImprime` par son texte), la grille et '
-    + 'les mentions obligatoires — un export nouveau se décide ici',
-  JSON.stringify(exportsMentions) === JSON.stringify(EXPORTS_ATTENDUS) && Array.isArray(GRILLE.lignes) && GRILLE.lignes.length > 0
+  /* Les six de `mentions-devis.js`, les deux des recettes, aucun des deux
+     côtés à la fois (une réunion cacherait un doublon). */
+  const EXPORTS_RECETTES = ['PAIRES', 'commeImprime'];
+  verifier('l’empreinte couvre EXACTEMENT les huit exports des mentions — les six textes imprimés de `mentions-devis.js` et les deux '
+    + 'recettes de `scripts/donnees/mentions-recettes.mjs` (dont `commeImprime` par son texte) —, la grille et les mentions '
+    + 'obligatoires — un export nouveau se décide ici',
+  JSON.stringify(exportsMentions) === JSON.stringify(EXPORTS_ATTENDUS)
+    && JSON.stringify(exportsRecettes) === JSON.stringify(EXPORTS_RECETTES)
+    && JSON.stringify(exportsImprimes) === JSON.stringify(EXPORTS_ATTENDUS.filter((k) => !EXPORTS_RECETTES.includes(k)))
+    && Array.isArray(GRILLE.lignes) && GRILLE.lignes.length > 0
     && Array.isArray(MENTIONS_OBLIGATOIRES) && MENTIONS_OBLIGATOIRES.length > 0
     && objet.mentionsDevis.commeImprime.includes('replace'),
-  JSON.stringify(exportsMentions));
+  `${JSON.stringify(exportsImprimes)} | ${JSON.stringify(exportsRecettes)}`);
   const NBSP = String.fromCharCode(0xa0);
   const avecUneEspace = { ...objet, mentionsDevis: { ...objet.mentionsDevis, OPUS: { ...MD.OPUS, certificationPrefixe10: MD.OPUS.certificationPrefixe10.split(NBSP).join(' ') } } };
   verifier('…et elle lit les OCTETS : la même chose, une insécable changée en espace ordinaire, rend une AUTRE empreinte (S54) ; '

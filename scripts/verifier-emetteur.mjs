@@ -3234,8 +3234,13 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
      modèle de l'interrupteur, juste en dessous : c'est `ui.js` qui doit la
      porter, avec son rôle, son état ET `aria-checked` ; les QUATRE fichiers
      de « Mon entreprise » qui s'en servent l'importent de là ; aucune copie
-     ne reste ailleurs ; et les trois styles de texte que `FicheEmetteur`
-     garde pour ses rangées sont, au caractère près, ceux de `ui.js`. */
+     ne reste ailleurs. Les trois styles de texte que `FicheEmetteur` emploie
+     pour ses rangées : jusqu'à l'étape 0 bis de M2, une COPIE tenue égale au
+     caractère près ; depuis (TECHNIQUE-4, 05/12/2026), `FicheEmetteur` les
+     LIT dans `ui.js` (`uiStyles`) et n'en définit aucun — la comparaison des
+     copies est REMPLACÉE par cette propriété (la retirer laisserait la règle
+     sans garde : une copie pourrait revenir et diverger). `ui.js`, lui, doit
+     toujours les définir. */
   const ui = sansCommentaires(lireSiExiste('src/components/ui.js') || '');
   const option = (/export function Option\(\{ choisi, libelle, aide, onPress \}\) \{[\s\S]*?\n\}\n/.exec(ui) || [''])[0];
   const IMPORTEURS_OPTION = ['FicheEmetteur', 'FicheAssurance', 'FicheLieuDepot', 'FicheSousTraitant'];
@@ -3243,14 +3248,21 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
   const copies = spawnSync('git', ['grep', '-l', '-E', 'export (function|const) Option\\b', '--', 'src'], { encoding: 'utf8' }).stdout
     .split('\n').filter(Boolean);
   const styleDe = (texte, nom) => (new RegExp(`\\n\\s*${nom}: (\\{[^}]*\\})`).exec(texte) || [])[1] || null;
+  /* `FicheEmetteur` lit les trois styles : chacun EXACTEMENT
+     « optionX: uiStyles.optionX, » dans sa feuille, une seule fois, et
+     aucune autre écriture de ces trois clés (ni un objet, ni un étalement). */
+  const STYLES_D_OPTION = ['optionTexte', 'optionLibelle', 'optionAide'];
+  const litLeStyle = (nom) => (fe.match(new RegExp(`\\n\\s*${nom}:`, 'g')) || []).length === 1
+    && new RegExp(`\\n\\s*${nom}: uiStyles\\.${nom},\\n`).test(fe);
   verifier('`Option` vit dans `ui.js` (M1) : rôle « radio », `accessibilityState={{ checked: !!choisi }}`, `aria-checked={!!choisi}`, '
     + 'son style `option` à `minHeight: TOUCHE` ; les quatre fichiers qui s’en servent l’importent de `./ui`, aucune copie ailleurs ; '
-    + 'les trois styles de texte de `FicheEmetteur` = ceux de `ui.js`, au caractère près',
+    + '`FicheEmetteur` LIT les trois styles de texte dans `ui.js` (`uiStyles`) et n’en définit aucun (TECHNIQUE-4) ; `ui.js` les définit',
   /accessibilityRole="radio"/.test(option) && /accessibilityState=\{\{ checked: !!choisi \}\}/.test(option)
     && /aria-checked=\{!!choisi\}/.test(option) && /\n\s*option:\s*\{[^}]*minHeight: TOUCHE/.test(ui)
     && IMPORTEURS_OPTION.every((n) => deUi(code[n]) && !/from '\.\/FicheEmetteur'/.test(code[n]))
     && copies.length === 1 && copies[0] === 'src/components/ui.js'
-    && ['optionTexte', 'optionLibelle', 'optionAide'].every((k) => !!styleDe(fe, k) && styleDe(fe, k) === styleDe(ui, k))
+    && STYLES_D_OPTION.every((k) => !!styleDe(ui, k) && !styleDe(fe, k) && litLeStyle(k))
+    && /import \{[^}]*\buiStyles\b[^}]*\} from '\.\/ui';/.test(fe) && !/\.\.\.\s*uiStyles\b/.test(fe)
     && !/\n\s*option:\s*\{/.test(fe),
   `${copies.join(', ')} | ${IMPORTEURS_OPTION.filter((n) => !deUi(code[n])).join(', ')}`);
   verifier('les choix sont des rangées `Option` (radio, 44 points), jamais `PillToggle`',

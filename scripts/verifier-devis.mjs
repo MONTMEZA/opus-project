@@ -6524,6 +6524,9 @@ console.log('\n  32. dans les fichiers du calcul : une seule orthographe, jamais
     'src/lib/composition-apercu.js', 'src/lib/devis-pdf.js', 'src/lib/devis-pdf.web.js', 'src/lib/etapes-apercu.js',
     'src/components/ApercuDevis.js', 'src/components/CarteApercu.js', 'src/components/AfficheurPdf.js',
     'src/components/AfficheurPdf.web.js', 'src/data/apercu-exemples.js',
+    /* Étape 0 bis de M2 (05/12/2026, TECHNIQUE-2) : le calcul des empreintes
+       d'Opus Dev, sorti de `composition-apercu.js`. */
+    'src/lib/empreintes-apercu.js',
     /* 2c-2 (30/11/2026) : les textes IMPRIMÉS du devis — ni `acceptee`, ni
        un calcul d'argent en flottant n'y ont leur place non plus. */
     'src/data/mentions-devis.js'];

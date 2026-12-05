@@ -436,10 +436,15 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
   }
   const interditsAuDemarrage = [
     ...['expo-print', 'react-native-webview', '@cantoo/pdf-lib'].filter((m) => paquetsAuDemarrage.has(m)),
-    ...['src/data/polices-devis.js', 'src/data/apercu-exemples.js', 'src/data/pdf-temoin.js'].filter((x) => statiques.has(x)),
+    /* Étape 0 bis de M2 (TECHNIQUE-2) : le calcul des empreintes d'Opus Dev
+       non plus — il partait dans la version publiée tant qu'il vivait dans
+       `composition-apercu.js`, que la saisie charge au démarrage. */
+    ...['src/data/polices-devis.js', 'src/data/apercu-exemples.js', 'src/data/pdf-temoin.js', 'src/lib/empreintes-apercu.js']
+      .filter((x) => statiques.has(x)),
   ];
   verifier(`au démarrage (${statiques.size} fichiers chargés par les imports statiques depuis App.js) : ni expo-print, ni `
-    + 'react-native-webview, ni @cantoo/pdf-lib, ni les polices du devis, ni les exemples, ni le témoin de l’aperçu',
+    + 'react-native-webview, ni @cantoo/pdf-lib, ni les polices du devis, ni les exemples, ni le témoin de l’aperçu, ni le calcul '
+    + 'des empreintes d’Opus Dev',
   interditsAuDemarrage.length === 0 && statiques.size > 50 && statiques.has('src/screens/SaisieDevisScreen.js')
     && statiques.has('src/lib/devis-pdf.js'),
   interditsAuDemarrage.length ? `${interditsAuDemarrage.join(', ')} → chargés au démarrage d’Opus`

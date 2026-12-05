@@ -628,6 +628,9 @@ console.log('\nCe que l’écran dit d’une entreprise : jamais « vérifiée �
     'src/lib/composition-apercu.js', 'src/lib/devis-pdf.js', 'src/lib/devis-pdf.web.js', 'src/components/ApercuDevis.js',
     'src/components/CarteApercu.js', 'src/components/AfficheurPdf.js', 'src/components/AfficheurPdf.web.js',
     'src/data/apercu-exemples.js',
+    /* …et, depuis l'étape 0 bis de M2 (05/12/2026, TECHNIQUE-2), le calcul
+       des empreintes d'Opus Dev, sorti de `composition-apercu.js`. */
+    'src/lib/empreintes-apercu.js',
     /* …et, depuis l'étape 2c-2 (30/11/2026, cahier §8.1, DÉCIDÉ), les
        textes de droit que la page IMPRIME (`mentions-devis.js`). Les textes
        officiels qu'il reproduit disent « certifie » (les modèles de
