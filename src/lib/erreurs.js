@@ -1173,6 +1173,17 @@ export function messageClair(e, quoi = '', { rienAffiche = false } = {}) {
     return phrase(sujet, 'un fichier du même nom est déjà rangé, et Opus ne remplace '
       + 'jamais un fichier envoyé. Recommencez l’envoi : il partira sous un nom neuf.');
   }
+  /* UN TYPE DE FICHIER QUE L'ESPACE REFUSE (M2, R5 — l'espace privé `logos`
+     n'accepte que PNG et JPEG, `allowed_mime_types` de la section 54). Le
+     stockage répond 415, « invalid_mime_type », « mime type … is not
+     supported » : le téléphone l'enveloppe dans « Envoi refusé par
+     Supabase : … » (`storage.js`, sans code), le navigateur le rend avec
+     `statusCode` — les DEUX formes sont reconnues, comme le 409 au-dessus.
+     Le texte exact se relève à l'essai réel (ECT-17). */
+  if (m.includes('invalid_mime_type') || statut === '415'
+    || (m.includes('mime type') && (m.includes('not supported') || m.includes('not allowed')))) {
+    return phrase(sujet, 'le stockage d’Opus a refusé ce fichier : ce n’est pas un PNG ou un JPEG.');
+  }
   /* 23505 — « cela existe déjà » ne disait ni quoi, ni quoi faire. Une
      contrainte d'unicité qui garde une saisie aura sa phrase dans
      `MESSAGES_CONTRAINTE` ; sinon, le cas le plus fréquent : la même ligne

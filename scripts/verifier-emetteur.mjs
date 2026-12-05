@@ -3077,10 +3077,13 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
      mode `sousTraitant`) — chaque règle de cette partie qui parcourt
      `ECRANS` les lit désormais (un seul `Modal`, aucun `FeuilleBas`, aucune
      `FlatList` dans un `ScrollView`, aucun `PillToggle`…). */
+  /* DOUZE depuis M2 (étape 4, cahier §5.2, DÉCIDÉ) : `FichePresentation`
+     (la présentation de vos devis et le logo, le mode `presentation`) —
+     chaque règle qui parcourt `ECRANS` la lit désormais. */
   const ECRANS = ['MonEntreprise', 'IdentiteEntreprise', 'PretAEmettre', 'ApercuEntete', 'FicheEmetteur',
-    'FicheAssurance', 'FicheLieuDepot', 'FicheLabel', 'FicheSousTraitant', 'ListeMediateurs', 'SaisieTva'];
+    'FicheAssurance', 'FicheLieuDepot', 'FicheLabel', 'FicheSousTraitant', 'FichePresentation', 'ListeMediateurs', 'SaisieTva'];
   const absents = ECRANS.filter((n) => lireSiExiste(`src/components/${n}.js`) == null);
-  verifier('les onze composants de « Mon entreprise » existent', absents.length === 0 && ECRANS.length === 11, absents.join(', '));
+  verifier('les douze composants de « Mon entreprise » existent', absents.length === 0 && ECRANS.length === 12, absents.join(', '));
 
   const code = Object.fromEntries(ECRANS.map((n) => [n, sansCommentaires(lireSiExiste(`src/components/${n}.js`) || '')]));
   const me = code.MonEntreprise;
@@ -3132,8 +3135,12 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
      posé par `FicheLieuDepot`) fait attendre la croix, comme une assurance.
      2b-6 : un signe de qualité et un sous-traitant aussi (`occupeLabel`,
      `occupeSousTraitant`, posés par `FicheLabel` et `FicheSousTraitant`) —
-     leur certificat ou leur justificatif part D'ABORD, la ligne ensuite. */
-  const FORME_DE_FERMER = "if (occupe || occupeAssurance || occupeLieu || occupeLabel || occupeSousTraitant) { afficher('' + ''); return; } "
+     leur certificat ou leur justificatif part D'ABORD, la ligne ensuite.
+     M2 (étape 4, cahier §5.2, ECT-20) : la forme CHANGE, EN LE DISANT —
+     `occupePresentation` (posé par `FichePresentation` pendant l'envoi du
+     logo et l'écriture des deux colonnes) fait attendre la croix aussi
+     (S117). */
+  const FORME_DE_FERMER = "if (occupe || occupeAssurance || occupeLieu || occupeLabel || occupeSousTraitant || occupePresentation) { afficher('' + ''); return; } "
     + "if (occupeTva) { afficher(messageDOccupationTva(occupeTva, { fermer: true }), ''); return; } "
     + "if (!quitter && aDesChangements()) { setQuitter(true); retour.avertissement(); retour.annoncer(''); return; } onFermer();";
   verifier('…« Quitter sans enregistrer » passe par `fermer`, comme la croix et le geste de retour d’Android : pendant un envoi, il '
@@ -3143,7 +3150,7 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
     && /accessibilityLabel="Fermer « Mon entreprise »"/.test(me) && (me.match(/onPress=\{fermer\}/g) || []).length === 2
     && !/onPress=\{onFermer\}|onPress=\{\(\) => onFermer\(\)\}/.test(me)
     && (me.match(/\bonFermer\(\)/g) || []).length === 1 && /\n {4}onFermer\(\);$/.test(corpsFermer)
-    && /if \(occupe \|\| occupeAssurance \|\| occupeLieu \|\| occupeLabel \|\| occupeSousTraitant\) \{/.test(corpsFermer)
+    && /if \(occupe \|\| occupeAssurance \|\| occupeLieu \|\| occupeLabel \|\| occupeSousTraitant \|\| occupePresentation\) \{/.test(corpsFermer)
     && /if \(occupeTva\) \{/.test(corpsFermer)
     && /if \(!quitter && aDesChangements\(\)\) \{/.test(corpsFermer)
     && formeDeFermer === FORME_DE_FERMER && (me.match(/\bconst fermer = /g) || []).length === 1,
@@ -3383,13 +3390,14 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
   const enregistrerLieuMe = corps(me, 'const enregistrerLieu = async (valeurs) => {');
   const retirerLieuMe = corps(me, 'const retirerLieu = async (l) => {');
   verifier('la croix PENDANT un envoi n’offre pas de « quitter sans enregistrer » : elle attend',
-    /if \(occupe \|\| occupeAssurance \|\| occupeLieu \|\| occupeLabel \|\| occupeSousTraitant\) \{[^}]*Enregistrement en cours[^}]*return;\s*\}/
+    /if \(occupe \|\| occupeAssurance \|\| occupeLieu \|\| occupeLabel \|\| occupeSousTraitant \|\| occupePresentation\) \{[^}]*Enregistrement en cours[^}]*return;\s*\}/
       .test(fermerMe)
     && fermerMe.indexOf('occupeAssurance') < fermerMe.indexOf('aDesChangements()')
     && fermerMe.indexOf('occupeLieu') > 0 && fermerMe.indexOf('occupeLieu') < fermerMe.indexOf('aDesChangements()')
     && /onOccupe=\{setOccupeAssurance\}/.test(me) && /onOccupe=\{setOccupeLieu\}/.test(me)
     && /onOccupe=\{setOccupeLabel\}/.test(me) && /onOccupe=\{setOccupeSousTraitant\}/.test(me)
-    && ['occupeLabel', 'occupeSousTraitant'].every((x) => fermerMe.indexOf(x) > 0
+    && /onOccupe=\{setOccupePresentation\}/.test(me)
+    && ['occupeLabel', 'occupeSousTraitant', 'occupePresentation'].every((x) => fermerMe.indexOf(x) > 0
       && fermerMe.indexOf(x) < fermerMe.indexOf('aDesChangements()')),
     'Un renoncement qui n’en est pas un : l’écriture déjà partie aboutit quand même.');
   /* 2b-6 : un signe de qualité et un sous-traitant, enregistrés ou retirés,
@@ -4239,6 +4247,369 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
   const titres = fichiersSrc.filter((f) => /titre="Mon entreprise"|style=\{s\.titre\}[^>]*>Mon entreprise</.test(textes[f]));
   verifier('un seul composant TITRÉ « Mon entreprise »',
     titres.length === 1 && titres[0] === 'src/components/MonEntreprise.js', titres.join(', ') || 'aucun');
+}
+
+
+/* ================================================================== */
+/*  6. M2, ÉTAPE 4 — « PRÉSENTATION DE VOS DEVIS » ET LE LOGO           */
+/* ================================================================== */
+/* Le cahier de M2 (§4.2, §4.3, §5.1, §5.2, §5.4, §6.2, §7.4) : ce qui
+   DÉCIDE vit dans des fonctions pures — `changementsDeLaPresentation`,
+   `colonnesAEnvoyer`, `aDesChangementsDeLaPresentation`,
+   `messageApresPresentation`, `fusionnerPresentation` (`emetteur.js`),
+   `phraseDuRefus` (`logo.js`) —, et ce contrôle les FAIT TOURNER (ECT-19 :
+   la v1 n'avait pour S59 que `mesure-devis`, au navigateur, un trou par
+   son propre critère). L'écran, `media.js` et l'API se lisent comme des
+   propriétés : l'ordre (le plan avant le manipulateur, le fichier avant la
+   colonne), les `disabled`, le chemin gardé après T28, deux portes et
+   jamais l'Appareil photo. Les textes sont recopiés ICI, en toutes lettres
+   (les phrases T1 à T34 et R1 à R8 du cahier §6.2) : un mot changé se
+   décide, dans le diff de ce contrôle. */
+console.log('\n6. M2 — « Présentation de vos devis » et le logo (étape 4) : les fonctions pures, les textes, l’écran');
+{
+  let L = null;
+  let H = null;
+  try {
+    L = await import('../src/lib/logo.js');
+    H = await import('../src/lib/devis-html.js');
+  } catch (e) {
+    verifier('`logo.js` et `devis-html.js` s’importent sous `node`', false, String(e && e.message));
+  }
+  const TXP = (E && E.TEXTES_DE_LA_PRESENTATION) || {};
+
+  /* --- 6a. LES TEXTES, mot pour mot (cahier §6.2) --- */
+  const TEXTES_ATTENDUS = {
+    titre: 'Présentation de vos devis',
+    presentation: 'Présentation : {nom}.',
+    aucune: 'Aucune choisie : l’aperçu de vos devis s’ouvre en « Épuré ».',
+    inconnue: 'Votre présentation n’est pas connue de cette version d’Opus : l’aperçu de vos devis s’ouvre en « Épuré ». Mettez Opus à jour.',
+    lectureDuLogo: 'Lecture de votre logo…',
+    logoNonAffiche: 'Votre logo n’a pas pu s’afficher ici. Il n’est pas perdu : réessayez.',
+    reessayer: 'Réessayer',
+    aucunLogo: 'Aucun logo.',
+    aideDeLaCarte: 'Elle vaut pour tous vos devis. Pour voir un de vos devis dans chaque présentation : ouvrez-le, puis « Aperçu du devis » (sur iPhone).',
+    choisir: 'Choisir la présentation et le logo',
+    modifier: 'Modifier la présentation et le logo',
+    intro: 'Elle vaut pour tous vos devis : leur aperçu s’ouvre dans cette présentation, et vous pouvez y essayer les deux autres sans rien changer.',
+    titrePresentation: 'Présentation',
+    parDefaut: 'C’est la présentation par défaut.',
+    titreDuLogo: 'Votre logo',
+    aideDuLogo: 'En PNG ou en JPEG, depuis la Photothèque ou Fichiers ; une photo de votre iPhone, ou une image dans un autre format, est convertie. Opus le réduit s’il est grand, ne l’agrandit jamais et garde la transparence d’un PNG. Aucun écran d’Opus ne le montre à quelqu’un d’autre que vous ; il s’imprime en tête de vos devis : en haut à gauche en « Épuré », au centre en « Classique », en haut à droite en « Compact ».',
+    aPeuPres: 'Votre logo s’imprimera à peu près ainsi. La vraie page se voit dans « Aperçu du devis » d’un de vos devis.',
+    pixels: '{largeur} × {hauteur} pixels',
+    petit: 'Votre logo est petit ({largeur} × {hauteur} pixels) : imprimé, il risque d’être flou. Si vous en avez une version plus grande, choisissez-la.',
+    photos: { libelle: 'Photothèque', aide: 'Une image déjà enregistrée' },
+    fichiers: { libelle: 'Fichiers', aide: 'Une image reçue par e-mail, par exemple' },
+    retirer: 'Retirer le logo de vos devis',
+    coutDuRetrait: 'Vos devis s’imprimeront sans logo. Le fichier reste dans votre espace privé jusqu’à la suppression de votre compte. Touchez de nouveau pour confirmer.',
+    nePasGarder: 'Ne pas garder cette image',
+    enregistrer: 'Enregistrer la présentation',
+    envoi: 'Envoi du logo…',
+    ecriture: 'Enregistrement…',
+    presentationEnregistree: 'Présentation enregistrée : l’aperçu de vos devis s’ouvrira en « {nom} ».',
+    logoEnregistre: 'Logo enregistré : il s’imprimera en tête de vos devis.',
+    lesDeuxEnregistres: 'Logo et présentation enregistrés : l’aperçu de vos devis s’ouvrira en « {nom} », avec votre logo.',
+    envoyeNonEnregistre: 'Votre logo est envoyé, mais pas enregistré : touchez de nouveau « Enregistrer », il ne sera pas renvoyé.',
+    logoRetire: 'Logo retiré de vos devis. Le fichier reste dans votre espace privé jusqu’à la suppression de votre compte.',
+    retraitEnAttente: 'Le logo sera retiré à l’enregistrement.',
+    annulerRetrait: 'Annuler le retrait',
+    preparation: 'Préparation de votre logo…',
+    logoPret: 'Logo prêt, {largeur} × {hauteur} pixels : touchez « Enregistrer » pour le garder.',
+    envoiImpossible: 'Votre logo n’a pas pu être envoyé, et rien n’est enregistré : {motif}',
+    imageDuLogo: 'Votre logo',
+    imageDuLogoMode: 'Votre logo, à peu près comme il s’imprimera',
+    annuler: 'Annuler',
+    occupe: 'Enregistrement en cours : attendez qu’il se termine. L’interrompre ne l’annulerait pas.',
+    demo: '{quoi} pour la démonstration : rien n’est écrit en base.',
+  };
+  const clesAttendues = Object.keys(TEXTES_ATTENDUS).sort();
+  const clesLues = Object.keys(TXP).sort();
+  const differents = clesAttendues.filter((k) => JSON.stringify(TXP[k]) !== JSON.stringify(TEXTES_ATTENDUS[k]));
+  verifier('6a. `TEXTES_DE_LA_PRESENTATION` : les phrases T1 à T34 du cahier (§6.2), mot pour mot, et pas une clé de plus ni de moins',
+    JSON.stringify(clesLues) === JSON.stringify(clesAttendues) && differents.length === 0,
+    `clés lues : ${clesLues.length}, attendues : ${clesAttendues.length} ; différentes : ${differents.join(', ')}`);
+  verifier('…`textePresentation` remplit chaque « {…} » par une FONCTION (un nom tapé n’est jamais lu comme un motif) — « $& » et « {nom} » dans un nom restent tels quels',
+    E && E.textePresentation(TEXTES_ATTENDUS.presentation, { nom: 'A$&B{nom}' }) === 'Présentation : A$&B{nom}.'
+    && E.textePresentation(TEXTES_ATTENDUS.pixels, { largeur: 1200, hauteur: 300 }) === '1200 × 300 pixels');
+
+  /* Les refus R1 à R8 (cahier §6.2, PT-3, PT-4) ; S120 : la limite de R4
+     se TIRE de la constante, elle n'est jamais écrite en dur ni arrondie. */
+  const REFUS_ATTENDUS = {
+    R1: 'Ce fichier est un PDF. Opus lit un logo en image : demandez-le en PNG à qui l’a dessiné.',
+    R2: 'Ce fichier est un SVG, une image dessinée. Opus lit un logo en image : demandez-le en PNG à qui l’a dessiné.',
+    R3: 'Ce fichier n’a pas pu être lu comme une image. Opus lit un logo en PNG ou en JPEG.',
+    R4: 'Même réduit, ce logo pèse plus de {limite}, la limite d’Opus. Un logo aussi lourd est souvent une photo : choisissez une version plus simple.',
+    R4bis: 'Cette image est trop grande pour un logo ({largeur} × {hauteur} pixels) : choisissez une version plus petite.',
+    R4bisPoids: 'Cette image est trop grande pour un logo (plus de {poids}) : choisissez une version plus petite.',
+    R8: 'Ce fichier est un {format}. Opus lit un logo en image : enregistrez-le en PNG, puis choisissez-le de nouveau.',
+  };
+  const PR = (L && L.PHRASES_DES_REFUS) || {};
+  verifier('6a. `PHRASES_DES_REFUS` : R1 à R8 mot pour mot (R4 bis a deux formes, par les pixels ou par le poids — écart au cahier, qui les réunissait)',
+    JSON.stringify(Object.keys(PR).sort()) === JSON.stringify(Object.keys(REFUS_ATTENDUS).sort())
+    && Object.keys(REFUS_ATTENDUS).every((k) => PR[k] === REFUS_ATTENDUS[k]),
+    Object.keys(REFUS_ATTENDUS).filter((k) => PR[k] !== REFUS_ATTENDUS[k]).join(', '));
+  if (L) {
+    const r4 = L.phraseDuRefus({ refus: 'R4' });
+    const limite = L.enMegaoctets(L.CIBLE_DU_LOGO_OCTETS);
+    verifier('6a. S120 — la limite de R4 vient de `CIBLE_DU_LOGO_OCTETS` (« 1 Mo » pour 1 048 576), par `enMegaoctets`, qui n’arrondit pas : 1,5 Mo reste 1,5 Mo, et le gabarit ne porte aucun chiffre',
+      L.CIBLE_DU_LOGO_OCTETS === 1048576 && limite === '1 Mo'
+      && r4 === REFUS_ATTENDUS.R4.replace('{limite}', () => limite)
+      && L.enMegaoctets(1572864) === '1,5 Mo' && L.enMegaoctets(31457280) === '30 Mo'
+      && !/[0-9]/.test(PR.R4 || '0'),
+      r4);
+    verifier('…R4 bis dit les PIXELS quand on les sait, sinon le POIDS tiré d’`AVANT_DECODAGE` (« 30 Mo ») ; R8 ne connaît que PSD et EPS ; un refus inconnu rend R3, jamais une phrase vide',
+      L.phraseDuRefus({ refus: 'R4bis', largeur: 13000, hauteur: 400 }) === 'Cette image est trop grande pour un logo (13000 × 400 pixels) : choisissez une version plus petite.'
+      && L.phraseDuRefus({ refus: 'R4bis' }) === 'Cette image est trop grande pour un logo (plus de 30 Mo) : choisissez une version plus petite.'
+      && L.phraseDuRefus({ refus: 'R8', format: 'EPS' }).includes('un EPS.')
+      && L.phraseDuRefus({ refus: 'R8', format: 'GIF' }).includes('un PSD.')
+      && L.phraseDuRefus({ refus: 'R9' }) === REFUS_ATTENDUS.R3);
+  }
+
+  /* --- 6b. LES CHANGEMENTS DU MODE, faits tourner (ECT-19) --- */
+  if (E && E.changementsDeLaPresentation) {
+    const ch = E.changementsDeLaPresentation;
+    const init = (lue) => E.etatInitialDeLaPresentation(lue);
+    const suite = (etat, ...evs) => evs.reduce((e, ev) => ch(e, ev), etat);
+    const vide = init(null);
+    const avecLogo = init({ presentation_devis: 'classique', logo_chemin: 'u/logo-1764700000000.png' });
+    const IMG = { uri: 'file:///cache/logo-a.png', format: 'png', largeur: 800, hauteur: 200 };
+    const IMG2 = { uri: 'file:///cache/logo-b.png', format: 'png', largeur: 900, hauteur: 300 };
+
+    verifier('6b. S51 — ouvrir le mode n’écrit RIEN : l’état initial n’a rien de choisi, aucune image, aucun retrait, et ce qui partirait est VIDE',
+      vide.phase === 'repos' && vide.choisie === null && vide.image === null && vide.retrait === false
+      && JSON.stringify(E.colonnesAEnvoyer({ lue: vide.lue, choisie: vide.choisie })) === '{}'
+      && E.aDesChangementsDeLaPresentation(vide) === false
+      && E.optionCochee(vide) === 'epure');
+    const epureTouche = suite(vide, { type: 'option', cle: 'epure' });
+    verifier('6b. S59 — toucher « Épuré » quand rien n’est enregistré n’est PAS un changement : rien ne partirait, et quitter ne demande rien',
+      epureTouche.choisie === 'epure' && E.aDesChangementsDeLaPresentation(epureTouche) === false
+      && JSON.stringify(E.colonnesAEnvoyer({ lue: epureTouche.lue, choisie: 'epure' })) === '{}');
+    const classiqueTouche = suite(vide, { type: 'option', cle: 'classique' });
+    verifier('…toucher « Classique » en est un : `presentation_devis` partirait, et quitter demanderait',
+      E.aDesChangementsDeLaPresentation(classiqueTouche) === true
+      && JSON.stringify(E.colonnesAEnvoyer({ lue: vide.lue, choisie: 'classique' })) === JSON.stringify({ presentation_devis: 'classique' }));
+    verifier('…une clé inconnue est refusée (le même objet rendu) ; « Classique » touché sur une fiche déjà en « Classique » n’écrit rien',
+      ch(vide, { type: 'option', cle: 'moderne' }) === vide
+      && JSON.stringify(E.colonnesAEnvoyer({ lue: avecLogo.lue, choisie: 'classique' })) === '{}');
+
+    const prep1 = suite(vide, { type: 'preparation', generation: 1 });
+    verifier('6b. une préparation est un CHANGEMENT (quitter demande), et pendant elle, rien n’est accepté : ni un choix, ni « Retirer », ni un envoi, ni une autre préparation de même génération',
+      prep1.phase === 'preparation' && E.aDesChangementsDeLaPresentation(prep1) === true
+      && ch(prep1, { type: 'option', cle: 'compact' }) === prep1
+      && ch(prep1, { type: 'retirer' }) === prep1
+      && ch(prep1, { type: 'envoi' }) === prep1
+      && ch(prep1, { type: 'preparation', generation: 1 }) === prep1);
+    /* S96 : deux choix rapprochés — la première préparation finit APRÈS la
+       seconde. L'écran ne lance une seconde préparation qu'au repos ; on
+       joue donc ce que le réducteur reçoit dans le pire ordre : la
+       génération 2 posée, puis la 1 qui arrive en retard. */
+    const prete2 = suite(vide, { type: 'preparation', generation: 1 }, { type: 'prete', generation: 1, image: IMG },
+      { type: 'preparation', generation: 2 }, { type: 'prete', generation: 2, image: IMG2 });
+    const tardive = ch(prete2, { type: 'prete', generation: 1, image: IMG });
+    const prepEnCours = suite(vide, { type: 'preparation', generation: 1 }, { type: 'prete', generation: 1, image: IMG }, { type: 'preparation', generation: 2 });
+    verifier('6b. S96 — LA GÉNÉRATION : une préparation plus ancienne qui finit après une plus récente ne pose JAMAIS son image, ni son refus ; une génération qui ne monte pas est refusée',
+      prete2.image === IMG2 && tardive === prete2
+      && ch(prepEnCours, { type: 'prete', generation: 1, image: IMG }) === prepEnCours
+      && ch(prepEnCours, { type: 'refusee', generation: 1, phrase: 'x' }) === prepEnCours
+      && ch(suite(vide, { type: 'preparation', generation: 3 }, { type: 'refusee', generation: 3, phrase: 'r' }), { type: 'preparation', generation: 2 }).phase === 'repos');
+
+    const r1 = ch(avecLogo, { type: 'retirer' });
+    const r2 = ch(r1, { type: 'retirer' });
+    verifier('6b. S53 — « Retirer le logo » en DEUX appuis : le premier ne fait que dire le coût (T21), le second met le retrait EN ATTENTE ; aucun des deux n’écrit (rien ne part tant qu’on n’enregistre pas)',
+      r1.confirmeRetrait === true && r1.retrait === false
+      && JSON.stringify(E.colonnesAEnvoyer({ lue: r1.lue, choisie: r1.choisie, retrait: r1.retrait })) === '{}'
+      && r2.retrait === true && r2.confirmeRetrait === false
+      && JSON.stringify(E.colonnesAEnvoyer({ lue: r2.lue, choisie: r2.choisie, retrait: r2.retrait })) === JSON.stringify({ logo_chemin: null }));
+    const choixPuisRetrait = suite(avecLogo, { type: 'option', cle: 'compact' }, { type: 'retirer' }, { type: 'retirer' });
+    verifier('6b. S99 — le retrait en attente GARDE le choix en cours : « Compact » touché puis le logo retiré partent ENSEMBLE, à l’enregistrement ; « Annuler le retrait » rend le logo, le choix reste',
+      choixPuisRetrait.choisie === 'compact' && choixPuisRetrait.retrait === true
+      && JSON.stringify(E.colonnesAEnvoyer({ lue: choixPuisRetrait.lue, choisie: 'compact', retrait: true })) === JSON.stringify({ presentation_devis: 'compact', logo_chemin: null })
+      && ch(choixPuisRetrait, { type: 'annulerRetrait' }).retrait === false
+      && ch(choixPuisRetrait, { type: 'annulerRetrait' }).choisie === 'compact');
+    verifier('…« Retirer » n’existe que s’il y a un logo ENREGISTRÉ, sans image préparée : sans logo, ou avec une image prête, le même objet est rendu',
+      ch(vide, { type: 'retirer' }) === vide
+      && (() => { const p = suite(avecLogo, { type: 'preparation', generation: 1 }, { type: 'prete', generation: 1, image: IMG }); return ch(p, { type: 'retirer' }) === p; })());
+
+    /* L'envoi, l'échec, et le chemin gardé (S98). */
+    const prete = suite(vide, { type: 'preparation', generation: 1 }, { type: 'prete', generation: 1, image: IMG });
+    const envoi = ch(prete, { type: 'envoi' });
+    const envoye = ch(envoi, { type: 'envoye', chemin: 'u/logo-1764700000123.png' });
+    const t28 = ch(envoye, { type: 'echec', phrase: TEXTES_ATTENDUS.envoyeNonEnregistre });
+    verifier('6b. S98 — après T28 (le fichier parti, la colonne non), l’image ET le chemin envoyé sont GARDÉS ; un nouvel « envoi » est refusé : seul `ecriture` repart',
+      envoi.phase === 'envoi' && envoye.phase === 'ecriture' && envoye.cheminEnvoye === 'u/logo-1764700000123.png'
+      && t28.phase === 'repos' && t28.image === IMG && t28.cheminEnvoye === 'u/logo-1764700000123.png'
+      && t28.alerte === TEXTES_ATTENDUS.envoyeNonEnregistre
+      && ch(t28, { type: 'envoi' }) === t28 && ch(t28, { type: 'ecriture' }).phase === 'ecriture');
+    verifier('…« Ne pas garder cette image » oublie l’image ET son chemin envoyé ; pendant l’envoi, rien d’autre n’est accepté (ni un choix, ni « Ne pas garder », ni une préparation)',
+      ch(t28, { type: 'nePasGarder' }).image === null && ch(t28, { type: 'nePasGarder' }).cheminEnvoye === null
+      && ch(envoi, { type: 'option', cle: 'compact' }) === envoi
+      && ch(envoi, { type: 'nePasGarder' }) === envoi
+      && ch(envoi, { type: 'preparation', generation: 9 }) === envoi);
+  }
+
+  /* --- 6c. CE QUI PART (S100) et la phrase d'après (T26, T27, T29) --- */
+  if (E && E.colonnesAEnvoyer) {
+    const lueVide = { presentation_devis: null, logo_chemin: null };
+    verifier('6c. S100 — un logo SEUL n’envoie pas `presentation_devis` ; un retrait sans logo enregistré n’envoie rien ; une valeur lue INCONNUE n’est jamais écrite sans appui',
+      JSON.stringify(E.colonnesAEnvoyer({ lue: lueVide, cheminNeuf: 'u/logo-1764700000000.png' })) === JSON.stringify({ logo_chemin: 'u/logo-1764700000000.png' })
+      && JSON.stringify(E.colonnesAEnvoyer({ lue: lueVide, retrait: true })) === '{}'
+      && JSON.stringify(E.colonnesAEnvoyer({ lue: { presentation_devis: 'moderne', logo_chemin: null } })) === '{}'
+      && JSON.stringify(E.colonnesAEnvoyer({ lue: { presentation_devis: 'moderne', logo_chemin: null }, choisie: 'epure' })) === JSON.stringify({ presentation_devis: 'epure' })
+      && E.optionCochee(E.etatInitialDeLaPresentation({ presentation_devis: 'moderne' })) === null);
+    const M2 = (colonnes, demo = false) => E.messageApresPresentation({ colonnes, nom: 'Classique', demo });
+    verifier('6c. la phrase d’après : T26 pour la présentation seule, T27 pour le logo seul ou les deux, T29 pour un retrait — et RIEN quand rien n’est parti',
+      M2({ presentation_devis: 'classique' }) === 'Présentation enregistrée : l’aperçu de vos devis s’ouvrira en « Classique ».'
+      && M2({ logo_chemin: 'u/logo-1764700000000.png' }) === TEXTES_ATTENDUS.logoEnregistre
+      && M2({ presentation_devis: 'classique', logo_chemin: 'u/logo-1764700000000.png' }) === 'Logo et présentation enregistrés : l’aperçu de vos devis s’ouvrira en « Classique », avec votre logo.'
+      && M2({ logo_chemin: null }) === TEXTES_ATTENDUS.logoRetire
+      && M2({}) === null);
+    verifier('…en démonstration, jamais T29 (« Le fichier reste dans votre espace privé » serait faux : rien n’est envoyé) — « … pour la démonstration : rien n’est écrit en base. »',
+      M2({ logo_chemin: null }, true) === 'Logo retiré pour la démonstration : rien n’est écrit en base.'
+      && !Object.values({ a: M2({ logo_chemin: null }, true), b: M2({ logo_chemin: 'u/x' }, true), c: M2({ presentation_devis: 'compact' }, true) })
+        .some((t) => /espace privé/.test(t || '')));
+  }
+
+  /* --- 6d. S101 : la ligne ENTIÈRE, en démonstration — faite tourner --- */
+  if (E && D) {
+    const base = D.fabriquerEmetteurDemo(new Date('2026-12-05T10:00:00Z')).emetteur;
+    const fusion = E.fusionnerPresentation(base, { presentation_devis: 'compact', autre: 'jamais' });
+    verifier('6d. S101 — `fusionnerPresentation` garde TOUTES les autres colonnes (le régime de TVA compris) et ne laisse passer que les deux colonnes du mode',
+      fusion.regime_tva === base.regime_tva && fusion.telephone === base.telephone && fusion.presentation_devis === 'compact'
+      && !('autre' in fusion) && Object.keys(base).every((k) => k in fusion));
+    /* Le CORPS de `enregistrerPresentationDemo`, pris dans `api.js` et
+       exécuté avec les vraies fonctions d'`emetteur.js` : une ligne
+       partielle (`{ presentation_devis, logo_chemin }`) rougirait. */
+    const apiBrut = lire('src/lib/api.js');
+    const decl = 'async function enregistrerPresentationDemo(colonnes = {})';
+    const corpsDemo = corps(apiBrut, decl);
+    let rendue = null;
+    let refus = null;
+    let erreurDuBanc = '';
+    if (corpsDemo) {
+      try {
+        const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+        const fiche = { emetteur: { ...base } };
+        const executer = new AsyncFunction('colonnes', 'moiEnDemo', 'ficheEmetteurDemo', 'pourLaPresentation',
+          'fusionnerPresentation', 'validerEmetteur', 'refusDeContrainte', 'nettoyerEmetteur', corpsDemo.slice(1, -1));
+        const outils = [() => '1', () => fiche, E.pourLaPresentation, E.fusionnerPresentation, E.validerEmetteur,
+          (table, contrainte) => Object.assign(new Error(`refus ${table} ${contrainte}`), { contrainte }), E.nettoyerEmetteur];
+        rendue = await executer({ presentation_devis: 'classique', logo_chemin: '1/logo-1764700000000.png' }, ...outils);
+        try {
+          await executer({ logo_chemin: '2/logo-1764700000000.png' }, ...outils);
+        } catch (e) { refus = e; }
+      } catch (e) { erreurDuBanc = String(e && e.message); }
+    }
+    verifier('6d. S101 — `enregistrerPresentationDemo` (son corps, exécuté) rend la LIGNE ENTIÈRE : le régime de TVA, le téléphone, la nouvelle présentation et le chemin ; et un chemin hors du dossier de la fiche est REFUSÉ par `emetteur_logo_chemin_check`, comme la base',
+      !!corpsDemo && rendue && rendue.regime_tva === base.regime_tva && rendue.telephone === base.telephone
+      && rendue.presentation_devis === 'classique' && rendue.logo_chemin === '1/logo-1764700000000.png'
+      && Object.keys(base).every((k) => k in rendue)
+      && refus && refus.contrainte === 'emetteur_logo_chemin_check',
+      erreurDuBanc || JSON.stringify(rendue && Object.keys(rendue).length));
+  }
+
+  /* --- 6e. Les présentations du mode = celles du gabarit --- */
+  verifier('6e. `PRESENTATIONS_DE_LA_FICHE` = `PRESENTATIONS` de `devis-html.js` (ce que le gabarit sait rendre), dans le même ordre',
+    E && H && JSON.stringify(E.PRESENTATIONS_DE_LA_FICHE) === JSON.stringify(H.PRESENTATIONS));
+
+  /* --- 6f. L'ÉCRAN, `media.js`, l'API — lus comme des propriétés --- */
+  const fp = sansCommentaires(lireSiExiste('src/components/FichePresentation.js') || '');
+  /* `media.js` porte le type d'image du sélecteur (« image », une barre
+     oblique, une étoile) : `sansCommentaires` y verrait l'OUVERTURE d'un
+     commentaire et mangerait le code jusqu'à la fin du suivant. Ici, un
+     commentaire ne commence qu'après un blanc. */
+  const md = (lireSiExiste('src/lib/media.js') || '')
+    .replace(/(^|\s)\/\*[\s\S]*?\*\//g, '$1')
+    .replace(/^\s*\/\/.*$/gm, '');
+  const me6 = sansCommentaires(lireSiExiste('src/components/MonEntreprise.js') || '');
+  const ap6 = sansCommentaires(lire('src/lib/api.js'));
+
+  /* S54 : deux portes, jamais l'Appareil photo (décision du 01/12). */
+  const choisirLogo = corps(md, 'export async function choisirLogo(depuis)');
+  verifier('6f. S54 — deux portes, la Photothèque et Fichiers, JAMAIS l’Appareil photo : `SOURCES_DU_LOGO` vaut `[\'photos\', \'fichiers\']`, `choisirLogo` n’appelle pas `launchCameraAsync`, et l’écran ne parcourt que `SOURCES_DU_LOGO`',
+    /export const SOURCES_DU_LOGO = Object\.freeze\(\['photos', 'fichiers'\]\);/.test(md)
+    && !!choisirLogo && !/launchCamera|requestCameraPermissions|camera/i.test(choisirLogo)
+    && /launchImageLibraryAsync\(\{ mediaTypes: \['images'\], quality: 1 \}\)/.test(choisirLogo)
+    && !/allowsEditing/.test(choisirLogo)
+    && /SOURCES_DU_LOGO\.map\(/.test(fp) && !/launchCamera|choisirImage|prendrePhoto|camera/i.test(fp));
+
+  /* S55, S107, S106 : le plan avant le manipulateur, la sortie et elle seule. */
+  const prep = corps(md, 'export async function preparerLogo(choisi)');
+  const iSig = prep.indexOf('signatureDuLogo(');
+  const iPlan = prep.indexOf('planDePreparation(');
+  const iRefus = prep.indexOf('if (!plan.ok) return refus(');
+  const iRedessin = prep.search(/\bredessiner(?:AuCote)?\(/);
+  verifier('6f. S55, S107 — `preparerLogo` lit la SIGNATURE, puis fait le PLAN (la borne de taille comprise), et refuse AVANT le premier redessin : le manipulateur ne voit jamais un PDF ni une image de trente mégaoctets',
+    !!prep && iSig > 0 && iPlan > iSig && iRefus > iPlan && iRedessin > iRefus
+    && !/ImageManipulator|manipulate\(/.test(prep));
+  const redessin = corps(md, 'async function redessiner(uri, { format, compression, cote, largeur, hauteur })');
+  const retours = [...prep.matchAll(/return finir\(\{([\s\S]*?)\}\);/g)].map((m) => m[1]);
+  verifier('6f. S106 — ce qui est envoyé est la SORTIE du manipulateur (`saveAsync`), relue : `preparerLogo` rend `uri: rendu.uri`, jamais `choisi.uri` — même « petit », le fichier choisi ne part jamais tel quel (son EXIF, sa position GPS)',
+    !!redessin && /saveAsync\(/.test(redessin) && /return \{ uri: sortie\.uri,/.test(redessin)
+    && retours.length === 1 && /\buri: rendu\.uri\b/.test(retours[0]) && !/choisi\.uri/.test(retours[0])
+    && !/uri: choisi\.uri/.test(prep));
+
+  /* S58, S98 : le fichier d'abord, la colonne ensuite, et le chemin gardé. */
+  const enr = corps(fp, 'const enregistrer = async () =>');
+  const iEnvoi = enr.indexOf('api.envoyerLogo(');
+  const iColonne = enr.indexOf('onEnregistrer(');
+  verifier('6f. S58 — le FICHIER d’abord (`api.envoyerLogo`), la COLONNE ensuite (`onEnregistrer`, qui appelle `api.enregistrerPresentation`) ; le mode n’écrit jamais lui-même une colonne',
+    !!enr && iEnvoi > 0 && iColonne > iEnvoi
+    && !/api\.enregistrerPresentation/.test(fp)
+    && /const ligne = await api\.enregistrerPresentation\(colonnes\);/.test(corps(me6, 'const enregistrerPresentation = async (colonnes, image) =>'))
+    && !/envoyerLogo/.test(corps(me6, 'const enregistrerPresentation = async (colonnes, image) =>')));
+  verifier('6f. S98 — après T28, le chemin envoyé est REPRIS (`depart.cheminEnvoye`) et le fichier n’est renvoyé que s’il n’y en a pas',
+    /let chemin = depart\.image \? depart\.cheminEnvoye : null;/.test(enr)
+    && /if \(depart\.image && !chemin\) \{/.test(enr)
+    && enr.indexOf('if (depart.image && !chemin) {') < iEnvoi);
+
+  /* S97 : rien n'est actif pendant la préparation et l'envoi. */
+  const portes = balises(fp, 'Pressable');
+  const mains = balises(fp, 'BtnMain');
+  const minis = balises(fp, 'BtnMini');
+  const groupe = fp.match(/accessibilityRole="radiogroup"[\s\S]{0,120}?pointerEvents=\{occupe \? 'none' : 'auto'\}/);
+  verifier('6f. S97 — PENDANT la préparation et l’envoi, RIEN n’est actif : `occupe = !repos` ; le groupe des présentations ne reçoit plus les touches ; chaque porte, « Retirer », « Ne pas garder », « Annuler le retrait », « Enregistrer » et « Annuler » sont `disabled={occupe}`',
+    /const repos = etat\.phase === 'repos';/.test(fp) && /const occupe = !repos;/.test(fp)
+    && !!groupe
+    && portes.length >= 2 && portes.every((b) => /disabled=\{occupe\}/.test(b.texte))
+    && mains.length === 1 && /disabled=\{occupe\}/.test(mains[0].texte)
+    && minis.length === 3 && minis.every((b) => /disabled=\{occupe\}/.test(b.texte))
+    && minis.some((b) => /label=\{TX\.annuler\}/.test(b.texte) && /onPress=\{onAnnuler\}/.test(b.texte)));
+  verifier('…et la croix de « Mon entreprise » attend : le mode prévient par `onOccupe(true)` AVANT d’écrire, et `onOccupe(false)` dans le `finally`',
+    /enCours\.current = true;\s*onOccupe\(true\);/.test(enr) && /finally \{\s*enCours\.current = false;\s*onOccupe\(false\);\s*\}/.test(enr));
+
+  /* S53 côté écran : le bouton ne fait qu'envoyer l'événement. */
+  verifier('6f. S53 — le bouton « Retirer » ne fait QU’envoyer l’événement `retirer` au réducteur (deux appuis) ; le mode n’écrit jamais `logo_chemin: null` lui-même',
+    portes.some((b) => /onPress=\{\(\) => envoyer\(\{ type: 'retirer' \}\)\}/.test(b.texte))
+    && !/logo_chemin\s*:\s*null/.test(fp));
+
+  /* S116 : quitter voit le mode. */
+  verifier('6f. S116 — `aDesChangements` de « Mon entreprise » voit le mode « Présentation » (le handle du mode, qui lit `aDesChangementsDeLaPresentation`)',
+    /if \(mode === 'presentation' && fichePresentation\.current && fichePresentation\.current\.aDesChangements\(\)\) return true;/.test(corps(me6, 'const aDesChangements = () =>'))
+    && /useImperativeHandle\(ref, \(\) => \(\{\s*aDesChangements: \(\) => aDesChangementsDeLaPresentation\(etat\),\s*\}\)\);/.test(fp)
+    && /ref=\{fichePresentation\}/.test(me6));
+
+  /* S102 : la carte ne pose qu'une adresse de SON chemin. */
+  const effet = me6.match(/useEffect\(\(\) => \{\s*if \(!cheminDuLogo \|\| logoDejaLocal\) return undefined;[\s\S]*?\}, \[cheminDuLogo, logoDejaLocal, essaiLogo\]\);/);
+  verifier('6f. S102 — la carte ne pose l’adresse lue que si elle porte ENCORE le chemin de la fiche (`r.chemin === cheminDuLogo`, et un effet abandonné se tait) ; l’image montrée est celle de ce chemin seulement',
+    !!effet && /if \(vivant && r\.chemin === cheminDuLogo\) setLogoCarte\(r\);/.test(effet[0]) && /return \(\) => \{ vivant = false; \};/.test(effet[0])
+    && /poser\(\{ chemin, uri: uri \|\| null, echec: !uri, locale: false \}\);/.test(corps(me6, 'async function lireAdresseDuLogo(chemin, poser)'))
+    && /const logoDeLaCarte = cheminDuLogo && logoCarte && logoCarte\.chemin === cheminDuLogo \? logoCarte : null;/.test(me6));
+
+  /* S52 : toute écriture d'`emetteur` par l'API passe par une des deux listes. */
+  const ecrituresEmetteur = [...ap6.matchAll(/\.from\('emetteur'\)\s*\.(upsert|update|insert)\(([^\n]*)/g)];
+  verifier('6f. S52 — chaque écriture d’`emetteur` par l’API passe par `pourLaBase(\'emetteur\', …)` (le grand formulaire, qui n’envoie jamais les deux colonnes) ou par `pourLaPresentation` (le mode, qui n’envoie qu’elles)',
+    ecrituresEmetteur.length >= 2
+    && ecrituresEmetteur.every((m) => /pourLaBase\('emetteur'|pourLaPresentation\(/.test(m[2]))
+    && ecrituresEmetteur.some((m) => /pourLaPresentation\(colonnes\)/.test(m[2])),
+    ecrituresEmetteur.map((m) => m[0].slice(0, 90)).join(' ; '));
+  verifier('…et ni `FicheEmetteur` ni le grand formulaire de `MonEntreprise` ne nomment `presentation_devis` ou `logo_chemin` en écriture',
+    !/presentation_devis|logo_chemin/.test(sansCommentaires(lireSiExiste('src/components/FicheEmetteur.js') || ''))
+    && !/presentation_devis|logo_chemin/.test(corps(me6, 'const enregistrer = async () =>')));
+
+  /* L'envoi : le bon espace, PNG ou JPEG. */
+  const envoiLogo = corps(ap6, 'async function envoyerLogoSupabase(prepare)');
+  verifier('6f. `envoyerLogoSupabase` range le logo dans l’espace PRIVÉ `logos`, sous le nom `logo` (`<compte>/logo-<horodatage>`), avec son type PNG ou JPEG',
+    /bucket: 'logos', nom: 'logo'/.test(envoiLogo) && /nomOrigine: prepare\.format === 'png' \? 'logo\.png' : 'logo\.jpg'/.test(envoiLogo));
 }
 
 

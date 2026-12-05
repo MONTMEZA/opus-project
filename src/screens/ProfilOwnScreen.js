@@ -27,7 +27,7 @@ import { BadgeCheck, Lock, ChevronRight, ShieldCheck } from '../components/icons
 import RappelVerification from '../components/RappelVerification';
 import CarteDemandePro from '../components/CarteDemandePro';
 import { resumeVerification, toutValide } from '../lib/verification';
-import { avgReviews } from '../data/demo';
+import { avgReviews } from '../lib/notes-pro';
 
 function Stat({ value, label }) {
   return (

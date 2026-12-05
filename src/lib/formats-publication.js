@@ -38,6 +38,14 @@
  */
 
 /** Les formats qui produisent une image ou une vidéo, donc bons pour le portfolio. */
+/** Dégradés utilisés pour illustrer une nouvelle publication (un format à
+ *  visuel publié sans fichier, en démonstration). Venus de `demo.js` le
+ *  05/12/2026 (M2, Q4) : ils servent aussi en vrai, et `demo.js` ne part
+ *  plus dans la version publiée. */
+export const POST_GRADIENTS = [
+  '#3a3a38,#8a8578', '#1b4b6b,#4d7f9e', '#6b4226,#b98255', '#4b4b2f,#9a9a5a',
+];
+
 export const FORMATS_VISUELS = new Set(['photo', 'video', 'montage', 'avantapres']);
 
 /** Ceux qui alimentent le fil « Vidéos ». */

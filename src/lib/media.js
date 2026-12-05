@@ -5,10 +5,15 @@
  * téléphone. L'envoi vers Supabase Storage se fait ensuite (voir
  * lib/storage.js) : c'est lui qui rend le média visible par les autres.
  */
+import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
+import { File, FileMode, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import {
+  signatureDuLogo, enTeteDuFichier, planDePreparation, suiteDuPlan, phraseDuRefus,
+  TYPES_DE_LOGO, CIBLE_DU_LOGO_OCTETS, AVANT_DECODAGE,
+} from './logo';
 
 /**
  * Limite par fichier. Supabase plafonne aussi côté projet (50 Mo par défaut) :
@@ -355,4 +360,256 @@ export async function choisirPieceJointe(depuis = 'fichiers') {
     taille: a.fileSize ?? (await poidsDe(a.uri)),
     type,
   };
+}
+
+/* ==================================================================== */
+/*  LE LOGO DE L'ENTREPRISE (M2, étape 4 ; cahier §4.2)                  */
+/* ==================================================================== */
+
+/**
+ * LES DEUX PORTES D'UN LOGO — la Photothèque et Fichiers, JAMAIS l'Appareil
+ * photo (décision du propriétaire du 01/12/2026 : un logo est une image
+ * qu'on a déjà, pas une photo qu'on prend). L'écran les lit ici, et leurs
+ * libellés dans `TEXTES_DE_LA_PRESENTATION` (emetteur.js).
+ */
+export const SOURCES_DU_LOGO = Object.freeze(['photos', 'fichiers']);
+
+/**
+ * CHOISIR UN LOGO. Aucune fonction existante ne convenait (cahier §4.2) :
+ * `choisirImage` recadre (en carré sur l'iPhone), `reduireImage` passe tout
+ * en JPEG et perdrait la transparence d'un PNG.
+ *   - `photos` : la photothèque, `quality: 1` et SANS `allowsEditing` — elle
+ *     rend les octets bruts, EXIF et position GPS compris : d'où le redessin
+ *     TOUJOURS, plus bas ;
+ *   - `fichiers` : le sélecteur de documents, qui ACCEPTE le PDF exprès —
+ *     grisé, l'artisan ne comprendrait pas pourquoi ; choisi, il reçoit la
+ *     phrase qui explique (R1).
+ * Rend `{ uri, largeur, hauteur, taille }` (largeur et hauteur : celles que
+ * donne la photothèque, `null` depuis Fichiers), ou `null` (annulé).
+ */
+export async function choisirLogo(depuis) {
+  if (!SOURCES_DU_LOGO.includes(depuis)) throw new Error(`choisirLogo : source inconnue (${String(depuis)})`);
+  if (depuis === 'fichiers') {
+    const res = await DocumentPicker.getDocumentAsync({
+      type: ['image/*', 'application/pdf'],
+      copyToCacheDirectory: true,
+      multiple: false,
+    });
+    if (res.canceled || !res.assets || res.assets.length === 0) return null;
+    const a = res.assets[0];
+    return { uri: a.uri, largeur: null, hauteur: null, taille: Number.isFinite(a.size) ? a.size : null };
+  }
+  if (!(await autorisation(false))) {
+    throw new Error('Accès aux photos refusé. Autorisez-le dans les réglages du téléphone.');
+  }
+  const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+  if (res.canceled || !res.assets || res.assets.length === 0) return null;
+  const a = res.assets[0];
+  const dim = (n) => (Number.isInteger(n) && n > 0 ? n : null);
+  return {
+    uri: a.uri,
+    largeur: dim(a.width),
+    hauteur: dim(a.height),
+    taille: Number.isFinite(a.fileSize) ? a.fileSize : null,
+  };
+}
+
+/* Ce qu'on lit du début d'un fichier pour décider : 1 Mio au plus. La
+   SIGNATURE ne regarde que les 512 premiers octets ; l'EN-TÊTE d'un JPEG,
+   lui, se trouve après son bloc EXIF, qui peut peser plusieurs dizaines de
+   kilo-octets (écart au cahier, qui lisait 512 octets : un JPEG d'iPhone y
+   aurait été refusé, faute d'atteindre sa taille). */
+const DEBUT_LU = 1048576;
+
+/** LE DÉBUT ET LA TAILLE D'UN FICHIER LOCAL, sans le décoder :
+ *  `{ octets, taille }`. Sur le téléphone, une lecture bornée
+ *  (`open(FileMode.ReadOnly)`, `readBytes`, `close`) ; au navigateur, le
+ *  `Blob` de l'adresse, découpé. */
+async function debutDuFichier(uri) {
+  if (Platform.OS === 'web') {
+    const blob = await (await fetch(uri)).blob();
+    const octets = new Uint8Array(await blob.slice(0, DEBUT_LU).arrayBuffer());
+    return { octets, taille: blob.size };
+  }
+  const fichier = new File(uri);
+  const taille = typeof fichier.size === 'number' ? fichier.size : null;
+  const lecteur = fichier.open(FileMode.ReadOnly);
+  try {
+    const n = taille == null ? DEBUT_LU : Math.min(taille, DEBUT_LU);
+    return { octets: lecteur.readBytes(n), taille };
+  } finally {
+    lecteur.close();
+  }
+}
+
+/** Le poids d'un fichier produit, ou `null`. */
+async function poidsDuFichier(uri) {
+  if (Platform.OS === 'web') {
+    try { return (await (await fetch(uri)).blob()).size; } catch { return null; }
+  }
+  return poidsDe(uri);
+}
+
+/**
+ * EFFACER UNE COPIE dont on n'a plus besoin (cahier §4.2, étape 6) : la
+ * copie du sélecteur, une sortie abandonnée du manipulateur, une image
+ * préparée qu'on ne garde pas. Sur le téléphone, SEULEMENT un fichier du
+ * CACHE de l'application (`Paths.cache`) : jamais un fichier de l'artisan
+ * ailleurs. Au navigateur, l'adresse `blob:` est libérée. Un échec n'est pas
+ * une panne : le système vide son cache de lui-même.
+ */
+export function effacerCopie(uri) {
+  if (!uri || typeof uri !== 'string') return;
+  try {
+    if (Platform.OS === 'web') {
+      if (uri.startsWith('blob:') && typeof URL !== 'undefined' && URL.revokeObjectURL) URL.revokeObjectURL(uri);
+      return;
+    }
+    const cache = Paths.cache && Paths.cache.uri;
+    if (!cache || !uri.startsWith(cache)) return;
+    const f = new File(uri);
+    if (f.exists) f.delete();
+  } catch {
+    /* rien : voir ci-dessus */
+  }
+}
+
+/* UN REDESSIN : le manipulateur décode l'image (orientation EXIF
+   appliquée), la réduit si `cote` le demande — par son GRAND côté, jamais
+   agrandie —, et enregistre la SORTIE, PNG (transparence gardée) ou JPEG. */
+async function redessiner(uri, { format, compression, cote, largeur, hauteur }) {
+  let contexte = ImageManipulator.manipulate(uri);
+  if (cote != null && largeur != null && hauteur != null && Math.max(largeur, hauteur) > cote) {
+    contexte = contexte.resize(largeur >= hauteur ? { width: cote } : { height: cote });
+  }
+  const rendu = await contexte.renderAsync();
+  const sortie = await rendu.saveAsync({
+    format: format === 'png' ? SaveFormat.PNG : SaveFormat.JPEG,
+    compress: compression,
+  });
+  return { uri: sortie.uri, largeur: sortie.width || rendu.width || null, hauteur: sortie.height || rendu.height || null };
+}
+
+/* …et L'ORIENTATION. Les dimensions de l'en-tête sont celles d'AVANT
+   l'orientation EXIF, que le manipulateur applique : une photo tournée,
+   réduite par le côté qui était le plus grand, garderait un grand côté
+   RÉEL au-delà de `cote`. Un second redessin, par le bon côté, depuis la
+   première sortie (petite) — qui est alors effacée. */
+async function redessinerAuCote(uri, options) {
+  const rendu = await redessiner(uri, options);
+  const { cote } = options;
+  if (cote == null || !rendu.largeur || !rendu.hauteur || Math.max(rendu.largeur, rendu.hauteur) <= cote) return rendu;
+  const juste = await redessiner(rendu.uri, { ...options, largeur: rendu.largeur, hauteur: rendu.hauteur });
+  effacerCopie(rendu.uri);
+  return juste;
+}
+
+/**
+ * PRÉPARER UN LOGO CHOISI (cahier §4.2) — ce fichier EXÉCUTE le plan de
+ * `planDePreparation` (logo.js) et ne décide RIEN lui-même :
+ *   1. LIRE LE DÉBUT du fichier et sa taille, AVANT tout décodage — devant
+ *      un PDF, le manipulateur lèverait une erreur de « permission » qui
+ *      trompe, et il charge le fichier ENTIER avant de regarder ses pixels ;
+ *   2. LE PLAN : la signature, l'en-tête, la borne de taille (S107) ;
+ *   3. REDESSINER, TOUJOURS — même quand le côté ne change pas (PT-17) :
+ *      c'est la SORTIE, et elle seule, qui est envoyée ; l'EXIF et la
+ *      position GPS d'une photo ne partent jamais (S106) ;
+ *   4. LE POIDS : au-delà de la cible, le second passage du plan ; encore
+ *      trop lourd, R4 ;
+ *   5. VÉRIFIER LA SORTIE : sa signature et sa taille relues ;
+ *   6. EFFACER la copie du sélecteur et les sorties abandonnées.
+ * → `{ ok: true, uri, type, format, largeur, hauteur, octets, petit,
+ *   original: { largeur, hauteur } }` ou `{ ok: false, phrase }`.
+ */
+export async function preparerLogo(choisi) {
+  if (!choisi || !choisi.uri) return { ok: false, phrase: phraseDuRefus({ refus: 'R3' }) };
+  const abandonnees = [];
+  const finir = (resultat) => {
+    abandonnees.forEach(effacerCopie);
+    effacerCopie(choisi.uri);
+    return resultat;
+  };
+  const refus = (plan) => finir({ ok: false, phrase: phraseDuRefus(plan) });
+
+  /* 1. Le début, et la taille. */
+  let debut;
+  try {
+    debut = await debutDuFichier(choisi.uri);
+  } catch {
+    return refus({ refus: 'R3' });
+  }
+  const octetsDuFichier = Number.isFinite(debut.taille) ? debut.taille : (Number.isFinite(choisi.taille) ? choisi.taille : null);
+
+  /* 2. Le plan, avant tout décodage. Les dimensions d'un PNG ou d'un JPEG se
+     lisent dans SON en-tête ; celles qu'a données la photothèque ne servent
+     qu'à un autre format (un HEIC), dont l'en-tête ne se lit pas ici. */
+  const signature = signatureDuLogo(debut.octets.subarray ? debut.octets.subarray(0, 512) : debut.octets);
+  const lues = enTeteDuFichier(debut.octets);
+  const pngOuJpeg = signature === 'png' || signature === 'jpeg';
+  const largeur = lues ? lues.largeur : (pngOuJpeg ? null : choisi.largeur || null);
+  const hauteur = lues ? lues.hauteur : (pngOuJpeg ? null : choisi.hauteur || null);
+  let plan = planDePreparation({ signature, largeur, hauteur, octetsDuFichier });
+  /* Un refus pour le POIDS dit le poids, jamais des pixels qu'on n'a pas
+     jugés (R4 bis a deux formes, `phraseDuRefus`). */
+  const parLePoids = Number.isFinite(octetsDuFichier) && octetsDuFichier > AVANT_DECODAGE.octets;
+  if (!plan.ok) return refus({ ...plan, largeur: parLePoids ? null : largeur, hauteur: parLePoids ? null : hauteur });
+
+  /* 3. Le redessin. Un format d'en-tête illisible (un HEIC venu de Fichiers)
+     se redessine d'abord sans réduire, se MESURE, et le plan se refait avec
+     ses dimensions. */
+  let original = { largeur, hauteur };
+  let rendu;
+  try {
+    if (plan.mesurer) {
+      const mesure = await redessiner(choisi.uri, { format: plan.format, compression: plan.compression, cote: null });
+      original = { largeur: mesure.largeur, hauteur: mesure.hauteur };
+      plan = planDePreparation({
+        signature, largeur: mesure.largeur, hauteur: mesure.hauteur, octetsDuFichier,
+      });
+      if (!plan.ok) { abandonnees.push(mesure.uri); return refus({ ...plan, ...original }); }
+      if (plan.cote != null && Math.max(mesure.largeur, mesure.hauteur) > plan.cote) {
+        abandonnees.push(mesure.uri);
+        rendu = await redessinerAuCote(mesure.uri, { ...plan, ...original });
+      } else {
+        rendu = mesure;
+      }
+    } else {
+      rendu = await redessinerAuCote(choisi.uri, { ...plan, ...original });
+    }
+
+    /* 4. Le poids : le second passage repart de l'ORIGINAL. */
+    let octets = await poidsDuFichier(rendu.uri);
+    let suite = suiteDuPlan(plan, { passage: 1, octets });
+    if (suite.repasser) {
+      abandonnees.push(rendu.uri);
+      rendu = await redessinerAuCote(choisi.uri, { ...plan, cote: suite.repasser.cote, ...original });
+      octets = await poidsDuFichier(rendu.uri);
+      suite = suiteDuPlan(plan, { passage: 2, octets });
+    }
+    if (!suite.garder) { abandonnees.push(rendu.uri); return refus({ refus: suite.refus || 'R4' }); }
+
+    /* 5. La sortie, relue : sa signature est celle qu'on a demandée, et sa
+       taille se lit. */
+    const relu = await debutDuFichier(rendu.uri);
+    const sortieLue = enTeteDuFichier(relu.octets);
+    if (signatureDuLogo(relu.octets.subarray ? relu.octets.subarray(0, 512) : relu.octets) !== plan.format || !sortieLue
+      || !(octets <= CIBLE_DU_LOGO_OCTETS)) {
+      abandonnees.push(rendu.uri);
+      return refus({ refus: 'R3' });
+    }
+    return finir({
+      ok: true,
+      uri: rendu.uri,
+      type: TYPES_DE_LOGO[plan.format],
+      format: plan.format,
+      largeur: sortieLue.largeur,
+      hauteur: sortieLue.hauteur,
+      octets,
+      petit: plan.petit === true,
+      original,
+    });
+  } catch {
+    if (rendu && rendu.uri) abandonnees.push(rendu.uri);
+    return refus({ refus: 'R3' });
+  }
 }

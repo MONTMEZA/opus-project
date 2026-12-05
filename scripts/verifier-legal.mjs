@@ -2317,18 +2317,35 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
        attestation retiré d’une fiche reste dans votre espace privé jusqu’à
        la suppression de votre compte. » Rien d'autre (empreinte d'avant :
        7120c2e7…, celle de 2b-2). La phrase est en plus gardée en toutes
-       lettres par la section « Étape 2b-6 », plus bas. */
+       lettres par la section « Étape 2b-6 », plus bas.
+       Étape M2 (05/12/2026, cahier M2 §6.4, VERSION 2026-12-05) : la même
+       phrase, élargie au logo — « Un certificat, un justificatif ou une
+       attestation retiré d’une fiche, et un logo retiré ou remplacé,
+       restent dans votre espace privé jusqu’à la suppression de votre
+       compte. » Rien d'autre (empreinte d'avant : 2dcfa381…, celle de
+       2b-6). Gardée en toutes lettres par la section « Étape M2 ». */
     'CONFIDENTIALITE:Combien de temps': [section(CONFIDENTIALITE, 'Combien de temps').split(CE_QUI_RESTE_EN_LIGNE).join('[CE_QUI_RESTE_EN_LIGNE]'),
-      '2dcfa381db9bf6cfb8955f0cdf133a2e52d7fb74a7b640f063f481e270913ec2'],
+      '6b124ea35579fea0c6c2b4cb8a380ef54b877196c5471168f92f05fc20a32f88'],
+    /* Étape M2 (05/12/2026) : « Vos droits » sert `EXCLUSIONS_DE_L_EXPORT`
+       telle quelle, qui gagne l'exception d'un fichier retiré (plus bas) ;
+       rien d'autre (empreinte d'avant : 5601e935…). */
     'CONFIDENTIALITE:Vos droits, et comment les exercer ICI': [section(CONFIDENTIALITE, 'Vos droits, et comment les exercer ICI').split('Opposition et limitation')[0],
-      '5601e93511a41c2f30600cb8eedd899298e949fc8306d2796ecefef119413556'],
+      '9f3d2a660ee3e2dca62e7d3d551b047a83fc7756ae71778d9373e4e7899d8a18'],
+    /* Étape M2 (05/12/2026, ECT-15) : « un logo » dans la liste des copies
+       du dossier temporaire, et UNE phrase de plus — le logo lu pour
+       l'aperçu n'est jamais écrit sur le téléphone. Rien d'autre (empreinte
+       d'avant : e54cdc32…). Gardées en toutes lettres par « Étape M2 ». */
     'CONFIDENTIALITE:Cookies et traceurs': [section(CONFIDENTIALITE, 'Cookies et traceurs'),
-      'e54cdc320c6dfab625dff22464d7a5824e3da32bf5a4f8ea3ba4af6d0a4fd6d2'],
+      '136f2723ca7d4593969f9e408d75de375e9d7bf8d5bd067ac7765b15952323bb'],
     'CONFIDENTIALITE:À qui vos données sont transmises': [section(CONFIDENTIALITE, 'À qui vos données sont transmises'),
       'b67871c0b4533494aa7dea5bf6073f67e8355e63138882c0d24c1af2d2000ebf'],
     'CGU:Qui peut s’inscrire': [section(CGU, 'Qui peut s’inscrire'),
       '0fe83b44e5b708324e1c9ccf090af824b20e543de3da53390ca7fd2a3f626bfa'],
-    EXCLUSIONS_DE_L_EXPORT: [EXCLUSIONS_DE_L_EXPORT, 'ffff7c4aeee093673877bbd28abf083dabc63f35aacd86707697e4df5dd898ee'],
+    /* Étape M2 (05/12/2026, BS7) : « vos fichiers eux-mêmes » dit son
+       exception — un fichier retiré d'une fiche (une attestation, un
+       certificat, un logo) n'est rendu ni par son contenu ni par son
+       adresse. Rien d'autre (empreinte d'avant : ffff7c4a…). */
+    EXCLUSIONS_DE_L_EXPORT: [EXCLUSIONS_DE_L_EXPORT, '56b75f87a99b1dd6020d3a5c4130f286ba4ae429d84c866835a1cc118511711b'],
     BORNES_DE_L_EXPORT: [BORNES_DE_L_EXPORT, '4f4390b9444521024b15b0a74608e379218a03218e925375d389b234d28fccff'],
     CE_QUI_EST_GARDE: [CE_QUI_EST_GARDE, '1df85a6fb5f6ab369a2201506a32d7e9cdc6ed63dd4a70e0506505ae059e42c8'],
     /* Et la copie d'inscription corrigée (seconde relecture du 31/10,
@@ -2371,12 +2388,25 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
        nomme les certificats des signes de qualité et les justificatifs des
        sous-traitants. Les trois sont gardés en toutes lettres par la
        section « Étape 2b-6 » (empreinte d'avant : e07dd3e2…, celle de
-       2b-5). */
+       2b-5).
+       Étape « modèles et logo », M2 (05/12/2026, cahier M2 §6.4, VERSION
+       2026-12-05) : DEUX insertions, et rien d'autre — dans la phrase de
+       « Mon entreprise », après les sous-traitants et avant « et vos
+       tarifs », « la présentation choisie pour vos devis et votre logo si
+       vous en envoyez un » ; après la phrase des pièces lisibles par
+       l'administration, « Votre logo, lui, est rangé dans un espace privé à
+       part, que les outils de l’administration d’Opus ne lisent pas. ».
+       Gardées en toutes lettres par la section « Étape M2 » (empreinte
+       d'avant : da2007fb…, celle de 2b-6). */
     'CONFIDENTIALITE:Ce que nous collectons': [section(CONFIDENTIALITE, 'Ce que nous collectons'),
-      'da2007fb55170563e66d5b49639c51a188d38018995abc1aee60fa5479de1020'],
-    /* Étape M2 (02/11/2026) : la section qui dit qui lit quoi. */
+      'e1a79ba86e53a4907609fa95fd156d0fa205dc8e857ace6ea630209c11657c23'],
+    /* Étape M2 du lot S-d (02/11/2026) : la section qui dit qui lit quoi.
+       Étape « modèles et logo », M2 (05/12/2026, cahier M2 §6.4) : « vos
+       justificatifs, les pièces jointes des messages et le logo de vos
+       devis, eux, sont rangés dans des espaces privés » — rien d'autre
+       (empreinte d'avant : fa6e62b2…). */
     'CONFIDENTIALITE:Ce que les autres voient de vous': [section(CONFIDENTIALITE, 'Ce que les autres voient de vous'),
-      'fa6e62b210a174b5d925a939dfa3518cfa2382304bf33ab9c7c38c8047eaa5ec'],
+      '8da2df69965344e9aadf8e051fe5459dd2a728b4a47d3d384dc610d469f59401'],
   };
   for (const [nom, [texte, attendue]] of Object.entries(TEXTES)) {
     const e = empreinte(texte);
@@ -3598,7 +3628,13 @@ console.log('\nÉtape 2b-6 — le label RGE et les sous-traitants : les textes e
   const FRAGMENT_SIGNES = 'vos signes de qualité (label RGE : l’organisme, l’intitulé, le numéro, les travaux couverts, la date de fin et le certificat)';
   const FRAGMENT_ST = 'vos sous-traitants (nom ou raison sociale, numéro SIRET, s’ils détiennent un label RGE, pour quels travaux, jusqu’à quand, et leur justificatif)';
   const iPro6 = collecte.indexOf('Si vous êtes professionnel, pour vos devis');
-  const enchaine = `${FRAGMENT_LIEUX}, ${FRAGMENT_SIGNES}, ${FRAGMENT_ST}, et vos tarifs (frais de déplacement`;
+  /* M2 (05/12/2026, cahier M2 §6.4) : la présentation et le logo
+     s'insèrent ENTRE les sous-traitants et « et vos tarifs » — la règle
+     d'ici est récrite EN LE DISANT : les signes et les sous-traitants
+     restent juste après les lieux, et le fragment de M2 (gardé mot pour mot
+     par la section « Étape M2 ») les sépare des tarifs. */
+  const FRAGMENT_M2_ICI = 'la présentation choisie pour vos devis et votre logo si vous en envoyez un';
+  const enchaine = `${FRAGMENT_LIEUX}, ${FRAGMENT_SIGNES}, ${FRAGMENT_ST}, ${FRAGMENT_M2_ICI}, et vos tarifs (frais de déplacement`;
   const iEnchaine = collecte.indexOf(enchaine);
   const iAucunEcran = collecte.indexOf('Aucun écran d’Opus ne les montre');
   verifier('« Ce que nous collectons » nomme, mot pour mot, les signes de qualité puis les sous-traitants dans la phrase de « Mon entreprise » : juste après les lieux de dépôt (intacts), juste avant « et vos tarifs », donc avant « Aucun écran d’Opus ne les montre »',
@@ -3707,8 +3743,11 @@ console.log('\nÉtape 2b-6 — le label RGE et les sous-traitants : les textes e
   /* « COMBIEN DE TEMPS » : une pièce retirée d'une fiche reste (aucun
      client ne retire un fichier de `documents`, lot S-a). Vrai aussi des
      attestations, que les textes taisaient. */
-  const PIECE_RETIREE = 'Un certificat, un justificatif ou une attestation retiré d’une fiche reste dans votre espace privé jusqu’à la suppression de votre compte.';
-  verifier('« Combien de temps » dit, mot pour mot, qu’un certificat, un justificatif ou une attestation retiré d’une fiche reste dans l’espace privé jusqu’à la suppression du compte',
+  /* M2 (05/12/2026, cahier M2 §6.4, 3) : la phrase est élargie au logo,
+     EN LE DISANT — « et un logo retiré ou remplacé, restent » ; la section
+     « Étape M2 » la garde aussi. */
+  const PIECE_RETIREE = 'Un certificat, un justificatif ou une attestation retiré d’une fiche, et un logo retiré ou remplacé, restent dans votre espace privé jusqu’à la suppression de votre compte.';
+  verifier('« Combien de temps » dit, mot pour mot, qu’un certificat, un justificatif ou une attestation retiré d’une fiche (et, depuis M2, un logo retiré ou remplacé) reste dans l’espace privé jusqu’à la suppression du compte',
     combien.includes(PIECE_RETIREE), `attendu : « ${PIECE_RETIREE} »`);
 
   /* « LES CLIENTS QUE VOUS ENREGISTREZ » : la phrase des sous-traitants
@@ -3969,6 +4008,129 @@ console.log('\nLa relecture des mentions des devis (2c-2) : trois drapeaux, et l
   verifier('…et cet appel réel est écrit mot pour mot, UNE fois : `statut: STATUT` (jamais `\'essai\'` en dur), les trois valeurs de '
     + '`legal.js`, l’empreinte CALCULÉE, le jour de Paris', moi.split(APPEL).length === 2
     && (moi.match(/\bfautesDeRelecture\(\{ statut: STATUT\b/g) || []).length === 1);
+}
+
+/* ==================================================================
+   ÉTAPE « MODÈLES ET LOGO », M2 (05/12/2026) — LA PRÉSENTATION DE VOS
+   DEVIS ET VOTRE LOGO (cahier M2 §6.4, §7.7 ; décisions du propriétaire du
+   01/12 et du 02/12, dont Q3 : les deux phrases des conditions).
+     - UNE VERSION NOUVELLE, plus récente que celle de 2b-6, et son bloc
+       d'historique (les faits, « RIEN D'AUTRE », la limite connue), suivi de
+       la version d'avant (S78) ;
+     - CHAQUE PHRASE DU §6.4, MOT POUR MOT, à sa place : la collecte (« la
+       présentation choisie… », « Votre logo, lui, est rangé dans un espace
+       privé à part… »), ce que les autres voient, « Combien de temps »
+       (S79), « Pourquoi », « Cookies et traceurs » (S119), l'export ;
+     - LES DEUX PHRASES DE Q3, mot pour mot ;
+     - JAMAIS « public », « sur votre fiche » ni « lisible que par vous »
+       près d'un logo (ECT-13, S81, S105) — ni dans les textes légaux, ni
+       dans ceux de l'écran (`TEXTES_DE_LA_PRESENTATION`) ;
+     - « que les outils de l’administration d’Opus ne lisent pas » ⇔ AUCUNE
+       lecture par l'administration (ECT-14) : aucune politique de
+       `storage.objects` qui nomme `logos` et `est_admin`, aucune fonction de
+       `schema.sql` qui nomme `logos`, aucun appel à `logos` dans l'écran
+       d'administration.
+   ================================================================== */
+console.log('\nÉtape M2 — la présentation de vos devis et votre logo : les textes et ce qui les tient');
+{
+  const { TEXTES_DE_LA_PRESENTATION } = await import('../src/lib/emetteur.js');
+  const plat = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const bloc = (liste, titre) => (liste.find((b) => b.titre === titre) || {}).texte || '';
+  const collecte = bloc(CONFIDENTIALITE, 'Ce que nous collectons');
+  const autres = bloc(CONFIDENTIALITE, 'Ce que les autres voient de vous');
+  const combien = bloc(CONFIDENTIALITE, 'Combien de temps');
+  const pourquoi = bloc(CONFIDENTIALITE, 'Pourquoi, et sur quelle base');
+  const cookies = bloc(CONFIDENTIALITE, 'Cookies et traceurs');
+  const interdit = bloc(CGU, 'Ce qui est interdit');
+
+  verifier('VERSION est plus récente que celle de 2b-6 (24/11/2026) : des données nouvelles collectées (la présentation, le logo), sous une version nouvelle (S78)',
+    VERSION > '2026-11-24', `VERSION = ${VERSION}`);
+
+  const sourceLegalM2 = readFileSync('src/data/legal.js', 'utf8');
+  const iHistM2 = sourceLegalM2.indexOf('LA PRÉSENTATION DE VOS DEVIS ET VOTRE LOGO (étape « modèles');
+  const finHistM2 = iHistM2 < 0 ? -1 : sourceLegalM2.indexOf('*/', iHistM2);
+  const histoireM2 = finHistM2 < 0 ? '' : plat(sourceLegalM2.slice(iHistM2, finHistM2));
+  const ATTENDUS_HISTOIRE_M2 = ['la présentation choisie pour vos devis et votre logo', '`logos`', 'UN FICHIER RETIRÉ QUI RESTE',
+    '« Combien de temps »', '`EXCLUSIONS_DE_L_EXPORT`', 'UNE BASE LÉGALE', '« Cookies et traceurs »', '« Votre logo »',
+    '« Ce qui est interdit »', 'Q3', "RIEN D'AUTRE", '« Vos tarifs et vos prix » ne change pas', 'LA MÊME LIMITE', 'ré-accepter', '2019/1150'];
+  verifier('le bloc d’historique de M2 nomme les faits (la présentation et le logo, l’espace privé `logos`, le fichier retiré qui reste, la base légale, le téléphone, la section « Votre logo » et l’interdiction de Q3), « RIEN D’AUTRE » et la limite connue',
+    ATTENDUS_HISTOIRE_M2.every((x) => histoireM2.includes(x)),
+    histoireM2 ? ATTENDUS_HISTOIRE_M2.filter((x) => !histoireM2.includes(x)).map((x) => `« ${x} » manque`).join(' · ')
+      : 'bloc introuvable (« LA PRÉSENTATION DE VOS DEVIS ET VOTRE LOGO (étape « modèles »)');
+  verifier('…et il est suivi de la version précédente, celle de 2b-6',
+    finHistM2 > 0 && sourceLegalM2.slice(finHistM2 + 2).trimStart().startsWith("/* VERSION PRÉCÉDENTE : '2026-11-24'. */"));
+
+  /* LA COLLECTE : le fragment de M2 juste après les sous-traitants et juste
+     avant « et vos tarifs » — donc avant « Aucun écran d’Opus ne les
+     montre », dont la promesse le couvre ; et la phrase de l'espace à part,
+     JUSTE après celle des pièces lisibles par l'administration. */
+  const FRAGMENT_ST_M2 = 'vos sous-traitants (nom ou raison sociale, numéro SIRET, s’ils détiennent un label RGE, pour quels travaux, jusqu’à quand, et leur justificatif)';
+  const FRAGMENT_M2 = 'la présentation choisie pour vos devis et votre logo si vous en envoyez un';
+  const enchaineM2 = `${FRAGMENT_ST_M2}, ${FRAGMENT_M2}, et vos tarifs (frais de déplacement`;
+  const iEnchaineM2 = collecte.indexOf(enchaineM2);
+  const iPro = collecte.indexOf('Si vous êtes professionnel, pour vos devis');
+  verifier('« Ce que nous collectons » nomme, mot pour mot, « la présentation choisie pour vos devis et votre logo si vous en envoyez un » dans la phrase de « Mon entreprise » : après les sous-traitants, avant « et vos tarifs », donc avant « Aucun écran d’Opus ne les montre »',
+    iPro >= 0 && iEnchaineM2 > iPro && collecte.slice(iPro, iEnchaineM2).indexOf('. ') < 0
+    && collecte.indexOf('Aucun écran d’Opus ne les montre') > iEnchaineM2, `attendu : « …${enchaineM2}… »`);
+  const ADMIN_ET_LOGO = 'Les attestations jointes, les certificats de vos signes de qualité et les justificatifs de vos sous-traitants, comme vos autres documents professionnels, sont aussi lisibles par l’administration d’Opus. Votre logo, lui, est rangé dans un espace privé à part, que les outils de l’administration d’Opus ne lisent pas.';
+  verifier('…et, juste après la phrase des pièces lisibles par l’administration : « Votre logo, lui, est rangé dans un espace privé à part, que les outils de l’administration d’Opus ne lisent pas. »',
+    collecte.includes(ADMIN_ET_LOGO), `attendu : « ${ADMIN_ET_LOGO.slice(-120)} »`);
+
+  const PHRASES_M2 = [
+    ['Ce que les autres voient de vous', autres, 'vos justificatifs, les pièces jointes des messages et le logo de vos devis, eux, sont rangés dans des espaces privés.'],
+    ['Combien de temps (S79)', combien, 'Un certificat, un justificatif ou une attestation retiré d’une fiche, et un logo retiré ou remplacé, restent dans votre espace privé jusqu’à la suppression de votre compte.'],
+    ['Pourquoi, et sur quelle base', pourquoi, 'Garder la présentation de vos devis et votre logo, et imprimer ce logo sur vos devis : exécution du contrat. Remettre en avant vos publications'],
+    ['Cookies et traceurs (S119)', cookies, '— une photo réduite, une attestation, une pièce jointe, un logo —'],
+    ['Cookies et traceurs (S119)', cookies, 'Le logo téléchargé pour l’aperçu d’un devis n’est jamais écrit sur le téléphone ; il reste en mémoire le temps de l’aperçu.'],
+    ['EXCLUSIONS_DE_L_EXPORT', EXCLUSIONS_DE_L_EXPORT, 'vos fichiers eux-mêmes, que le fichier rend par leur adresse pour rester lisible — sauf un fichier retiré d’une fiche (une attestation, un certificat, un logo), qui n’est rendu ni par son contenu ni par son adresse, mais reste dans votre espace privé jusqu’à la suppression de votre compte ;'],
+  ];
+  for (const [nom, texte, phrase] of PHRASES_M2) {
+    verifier(`« ${nom} » porte, mot pour mot, la phrase du cahier M2 §6.4 : « ${phrase.slice(0, 70)}… »`, texte.includes(phrase),
+      `attendu : « ${phrase} »`);
+  }
+
+  /* LES DEUX PHRASES DE Q3, MOT POUR MOT (décision du 02/12/2026). */
+  const PHRASE_Q3 = 'Le logo que vous enregistrez dans « Mon entreprise » reste le vôtre. En l’enregistrant, vous autorisez Opus à le conserver dans un espace privé et à le reproduire sur les devis que vous préparez avec Opus — leur aperçu, et les documents que vous remettrez à vos clients —, aussi longtemps que ces devis sont conservés. Vous garantissez avoir le droit de l’utiliser.';
+  verifier('la section « Votre logo » des conditions a EXACTEMENT la phrase de la décision Q3 du 02/12',
+    plat(bloc(CGU, 'Votre logo')) === PHRASE_Q3, plat(bloc(CGU, 'Votre logo')) || 'section introuvable');
+  const PHRASE_P14B_M2 = 'Déclarer dans « Mon entreprise » un signe de qualité que son entreprise ne détient pas, ou pour des travaux qu’il ne couvre pas : le compte peut être fermé.';
+  const INTERDIT_Q3 = 'Enregistrer comme logo celui d’une autre entreprise, ou une marque, sans en avoir le droit : le compte peut être fermé.';
+  verifier('« Ce qui est interdit » porte, mot pour mot, la phrase de Q3 sur le logo, juste après celle du signe de qualité',
+    plat(interdit).includes(`${PHRASE_P14B_M2} ${INTERDIT_Q3}`), `attendu : « ${INTERDIT_Q3} »`);
+
+  /* JAMAIS « public », « sur votre fiche », « lisible que par vous » PRÈS D'UN
+     LOGO (ECT-13) : chaque proposition des textes légaux qui nomme un logo ;
+     et, pour l'écran, TOUS les textes de « Présentation de vos devis » (leur
+     « il » ou « le » désigne le logo). */
+  const INTERDITS_LOGO = /lisibles? (?:que|seulement) (?:par|de|à) vous|\bpubli(?:c|que|quement)\b|sur votre fiche/i;
+  const tousM2 = [...MENTIONS, ...CGU, ...CONFIDENTIALITE].map((b) => b.texte)
+    .concat([CE_QUI_EST_GARDE, CE_QUI_RESTE_EN_LIGNE, CE_QUE_LA_SUPPRESSION_GARDE, EXCLUSIONS_DE_L_EXPORT, BORNES_DE_L_EXPORT]);
+  const propositionsLogo = tousM2.flatMap((t) => t.split(/[.;:!?]\s+|\s+—\s+/)).filter((p) => /\blogos?\b/i.test(p));
+  const fautives = propositionsLogo.filter((p) => INTERDITS_LOGO.test(p));
+  verifier('aucune proposition des textes légaux qui nomme un logo ne dit « public », « sur votre fiche » ni « lisible que par vous » (ECT-13, S81)',
+    propositionsLogo.length >= 6 && fautives.length === 0,
+    fautives.length ? fautives.map((p) => `« ${p.slice(0, 90)} »`).join(' · ') : `${propositionsLogo.length} proposition(s) seulement`);
+  const textesEcran = Object.values(TEXTES_DE_LA_PRESENTATION).flatMap((v) => (v && typeof v === 'object' ? Object.values(v) : [v]));
+  const ecranFautif = textesEcran.filter((t) => INTERDITS_LOGO.test(String(t)));
+  verifier('…ni aucun texte de « Présentation de vos devis » (`TEXTES_DE_LA_PRESENTATION`) : T14 ne dit plus « lisible que par vous » (S105)',
+    textesEcran.length > 20 && ecranFautif.length === 0, ecranFautif.map((t) => `« ${String(t).slice(0, 80)} »`).join(' · '));
+
+  /* « QUE LES OUTILS DE L’ADMINISTRATION D’OPUS NE LISENT PAS » ⇔ AUCUNE
+     LECTURE PAR L'ADMINISTRATION (ECT-14), sur la forme de la garde des
+     conversations masquées. */
+  const schemaM2 = readFileSync('supabase/schema.sql', 'utf8').replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const politiquesObjets = [...schemaM2.matchAll(/create policy\s+"[^"]*"\s+on\s+storage\.objects\b([\s\S]*?);/gi)].map((m) => m[1]);
+  const politiquesLogos = politiquesObjets.filter((c) => /'logos'/.test(c));
+  verifier('aucune politique de `storage.objects` qui nomme `logos` n’ouvre la lecture à l’administration (`est_admin`)',
+    politiquesLogos.length >= 2 && politiquesLogos.every((c) => !/est_admin|administrateurs/i.test(c)),
+    `${politiquesLogos.length} politique(s) sur logos`);
+  const fonctionsLogos = [...schemaM2.matchAll(/create (?:or replace )?function\s+([a-z0-9_.]+)\s*\(([\s\S]*?)\$\$([\s\S]*?)\$\$/gi)]
+    .filter((m) => /\blogos\b/.test(m[3])).map((m) => m[1]);
+  verifier('aucune fonction de `schema.sql` ne nomme l’espace `logos` (la fonction Edge `compte`, qui efface les fichiers d’un compte supprimé, vit hors du schéma)',
+    fonctionsLogos.length === 0, fonctionsLogos.join(', '));
+  const admin = readFileSync('src/screens/AdminScreen.js', 'utf8');
+  verifier('l’écran d’administration n’appelle jamais l’espace `logos`',
+    !/['"`]logos['"`]/.test(admin) && !/adresseDuLogo|lireMonLogo|lireLeLogo/.test(admin));
 }
 
 console.log('');

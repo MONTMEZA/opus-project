@@ -40,7 +40,7 @@ import ChampVille from '../components/ChampVille';
 import { adresseDUrgence } from '../lib/adresse';
 import { CLAVIER } from '../lib/clavier';
 import { decimal1, virgule } from '../lib/formats';
-import { avgReviews } from '../data/demo';
+import { avgReviews } from '../lib/notes-pro';
 
 const ICONES = { wrench: Wrench, zap: Zap, key: Key, thermometer: Thermometer };
 

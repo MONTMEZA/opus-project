@@ -49,10 +49,10 @@ import DemandesScreen from './screens/DemandesScreen';
 import DemandesRecuesScreen, { appeler } from './screens/DemandesRecuesScreen';
 import AdminScreen from './screens/AdminScreen';
 import PasserProScreen from './screens/PasserProScreen';
-import { POST_GRADIENTS, avecAvisPublie, avecAvisRetire, avgReviews } from './data/demo';
+import { avecAvisPublie, avecAvisRetire, avgReviews } from './lib/notes-pro';
 import { METIER_PAR_DEFAUT, nomMetier , metiersDe } from './lib/metiers';
 import { etapesPourLeRecit } from './lib/recit';
-import { FORMATS_VISUELS, FORMATS_VIDEO } from './lib/formats-publication';
+import { FORMATS_VISUELS, FORMATS_VIDEO, POST_GRADIENTS } from './lib/formats-publication';
 import * as api from './lib/api';
 import * as retour from './lib/retour';
 import { useMouvementReduit } from './lib/retour';
@@ -104,7 +104,6 @@ import {
   devisDepuisClient, devisDepuisDemande, devisDepuisDemandeEtFiche, trierDevis,
 } from './lib/devis';
 import { etatAuDepartDeLaLecture, issueDeLaLecture } from './lib/postes';
-import { dateDeDemandeDemo } from './data/devis-demo';
 import { maFiche } from './lib/ma-fiche';
 import { CONVERSATION_IMPOSSIBLE } from './lib/profil-public';
 import { phraseDuRefus, bandeauApresRemise } from './lib/remontee';
@@ -4547,7 +4546,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
         setClientsEtat('ok');
       }
 
-      const date = demande.createdAt || (api.mode === 'demo' ? dateDeDemandeDemo(demande.id) : null);
+      const date = demande.createdAt || (api.mode === 'demo' ? api.dateDeDemandeDemo(demande.id) : null);
       /* Le lieu des travaux : celui de la demande quand il se découpe
          SÛREMENT ; sinon, celui de la fiche — que l'artisan vient de
          vérifier. */

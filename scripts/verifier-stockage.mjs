@@ -291,6 +291,68 @@ for (const f of fichiers) {
 if (appels === 0) ko('aucun appel au stockage trouvé : le contrôle ne lit rien');
 else ok(`${appels} appels au stockage, tous dans la liste permise (ou signalés ci-dessus)`);
 
+console.log('— B ter. Le logo de « Mon entreprise » (M2, étape 4) : envoyé et lu dans `logos`, et nulle part ailleurs');
+{
+  /* S70 : le logo rangé dans `publications` (public) serait lisible de
+     quiconque en connaît l'adresse ; S104 : une adresse signée demandée dans
+     `documents` (le paramètre `espace` oublié) rendrait une image morte, et
+     la carte dirait « n'a pas pu s'afficher ». On relève CHAQUE fonction de
+     src/ dont le nom parle d'un logo, et chaque espace qu'elle nomme. */
+  const fonctionsDuLogo = [];
+  for (const f of fichiers) {
+    const code = sansCommentaires(readFileSync(f, 'utf8'));
+    const nom = f.replace(RACINE + '/', '');
+    for (const m of code.matchAll(/(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/g)) {
+      if (!/logo/i.test(m[1])) continue;
+      let i = m.index + m[0].length;
+      let p = 1;
+      while (i < code.length && p > 0) { if (code[i] === '(') p += 1; else if (code[i] === ')') p -= 1; i += 1; }
+      const debut = code.indexOf('{', i);
+      let q = 0;
+      let fin = debut;
+      for (; fin < code.length; fin += 1) {
+        if (code[fin] === '{') q += 1;
+        else if (code[fin] === '}') { q -= 1; if (q === 0) break; }
+      }
+      fonctionsDuLogo.push({ fichier: nom, nom: m[1], corps: code.slice(debut, fin + 1) });
+    }
+  }
+  const fautes = [];
+  let lectures = 0;
+  let envois = 0;
+  for (const fn of fonctionsDuLogo) {
+    for (const m of fn.corps.matchAll(/\.storage\s*\.\s*from\(\s*([^)]*?)\s*\)/g)) {
+      lectures += 1;
+      if (m[1] !== "'logos'") fautes.push(`${fn.fichier} › ${fn.nom} : storage.from(${m[1]})`);
+    }
+    for (const m of fn.corps.matchAll(/\badresseTemporaire\(([^()]*)\)/g)) {
+      lectures += 1;
+      const args = m[1].split(',').map((x) => x.trim());
+      if (args.length !== 3 || args[2] !== "'logos'") fautes.push(`${fn.fichier} › ${fn.nom} : adresseTemporaire(${m[1]}) — l’espace par défaut est \`documents\``);
+    }
+    for (const m of fn.corps.matchAll(/\benvoyerFichier\(\s*\{([\s\S]*?)\}\s*\)/g)) {
+      envois += 1;
+      const b = m[1].match(/\bbucket\s*:\s*([^,\n}]+)/);
+      if (!b || b[1].trim() !== "'logos'") fautes.push(`${fn.fichier} › ${fn.nom} : envoyerFichier({ bucket: ${b ? b[1].trim() : '?'} })`);
+    }
+  }
+  const noms = fonctionsDuLogo.map((x) => x.nom);
+  if (!noms.includes('envoyerLogoSupabase') || !noms.includes('adresseDuLogoSupabase') || !noms.includes('lireLeLogo')) {
+    ko(`fonctions du logo introuvables (envoyerLogoSupabase, adresseDuLogoSupabase, lireLeLogo) : ${noms.join(', ') || 'aucune'} — le contrôle ne lit rien`);
+  } else if (envois === 0 || lectures < 2) {
+    ko(`aucun envoi (${envois}) ou trop peu de lectures (${lectures}) relevés dans les fonctions du logo : le contrôle ne lit rien`);
+  } else if (fautes.length) {
+    for (const x of fautes) ko(`${x} — le logo vit dans l’espace PRIVÉ \`logos\`, et seulement là (S70, S104)`);
+  } else {
+    ok(`${fonctionsDuLogo.length} fonctions du logo : ${envois} envoi(s) et ${lectures} lecture(s), tous dans \`logos\`, écrit en toutes lettres (S70, S104)`);
+  }
+  /* Et le chemin du logo n'est lu par aucune autre porte : ni une adresse
+     PUBLIQUE (`getPublicUrl`) ni `createSignedUrl` sur un autre espace. */
+  const api = sansCommentaires(lire('src/lib/api.js'));
+  if (/logo_chemin[\s\S]{0,200}getPublicUrl|getPublicUrl[\s\S]{0,200}logo/i.test(api)) ko('une adresse PUBLIQUE est demandée pour un logo (getPublicUrl) : l’espace `logos` est privé');
+  else ok('aucune adresse publique demandée pour un logo');
+}
+
 console.log('— C. Chaque espace créé est vidé par le ménage de compte');
 const crees = new Set();
 for (const m of schema.matchAll(/insert\s+into\s+storage\.buckets[^;]*?values([\s\S]*?)(?:on\s+conflict|;)/gi)) {

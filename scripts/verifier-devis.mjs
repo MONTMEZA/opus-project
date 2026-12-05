@@ -16750,7 +16750,16 @@ console.log('  47. le lot 2b-6 — l’écran : la carte « Énergie et label RG
     const platM = sansEspaces(M49);
     const RESUME = "console.log('\\nLes propositions vues');";
     const iR = M49.indexOf(RESUME);
-    const apresV = finV > 0 && iR > finV ? M49.slice(finV + 5, iR).trim() : 'absente';
+    /* M2 (étape 4, cahier M2 §7.9) : la section de « Présentation de vos
+       devis » passe EN DERNIER — UNE section, et elle seule, vient donc
+       entre celle du vert et le résumé, sans rien d'autre de part et
+       d'autre. La règle change EN LE DISANT : le vert reste la dernière
+       section AVANT celle de M2. */
+    const TITRE_M2 = "await section('M2 : « Mon entreprise » → « Présentation de vos devis »";
+    const iM2 = M49.indexOf(TITRE_M2);
+    const finM2 = iM2 > 0 ? M49.indexOf('\n});\n', iM2) : -1;
+    const entreVetM2 = finV > 0 && iM2 > finV ? M49.slice(finV + 5, iM2).trim() : 'absente';
+    const apresV = finM2 > 0 && iR > finM2 ? M49.slice(finM2 + 5, iR).trim() : 'absente';
     const COPIES_V = [
       ['VERT_DIT', `${D.TITRE_POUR_REMETTRE} : ${D.phraseDesEndroits(D.lireMotifsDeRemise([]))}. Ouvrir la liste`],
       ['VERT_FILET', rgbDe(ThV.ok)], ['VERT_TITRE', rgbDe(ThV.okTexte)], ['ORANGE_FILET', rgbDe(ThV.accentTexte)],
@@ -16789,16 +16798,17 @@ console.log('  47. le lot 2b-6 — l’écran : la carte « Énergie et label RG
     const nb = (re) => (corpsV.match(re) || []).length;
     const glypheLu = /\nconst GLYPHES_FEATHER = JSON\.parse\(readFileSync\('node_modules\/@expo\/vector-icons\/build\/vendor\/react-native-vector-icons\/glyphmaps\/Feather\.json', 'utf8'\)\);\n/.test(M49);
     verifier('s. la section du VERT de `mesure-devis` TOURNE et juge ce qu’elle dit juger : appelée une fois, en début de ligne, la dernière '
-      + 'avant le résumé, sans rien entre les deux ; ni `return`, ses `if` et ses `||` comptés (7 et 3), 25 `verifier(`, cinq témoins jugés, '
+      + 'avant celle de M2 (EN DERNIER, cahier M2 §7.9), qui précède le résumé, sans rien entre les trois ; ni `return`, ses `if` et ses `||` comptés (7 et 3), 25 `verifier(`, cinq témoins jugés, '
       + 'deux `jugerVert`, deux `jugerOrange` ; ses copies (couleurs, phrases, glyphe) égales au code ; ses vérifications décisives écrites '
       + 'telles quelles (C2)',
     faussesV.length === 0 && iV > 0 && M49.split(TITRE_V).length === 2 && M49[iV - 1] === '\n' && apresV === ''
-      && M49.indexOf('await section(', finV) < 0 && corpsV.length > 10000 && nb(/\breturn\b/g) === 0 && nb(/\bif\s*\(/g) === 7
+      && entreVetM2 === '' && M49.split(TITRE_M2).length === 2 && M49[iM2 - 1] === '\n'
+      && M49.indexOf('await section(', finV) === iM2 && M49.indexOf('await section(', finM2) < 0 && corpsV.length > 10000 && nb(/\breturn\b/g) === 0 && nb(/\bif\s*\(/g) === 7
       && nb(/\|\|/g) === 3 && nb(/\bverifier\(/g) === 25
       && nb(/\bjugerLeTemoin\((?:await arreterLeTemoinDuVert\(\)|vus7),/g) === 5 && nb(/\bjugerLeTemoin\(/g) === 5
       && nb(/\bjugerVert\(s2\.(?:haut|bas),/g) === 2 && nb(/\bjugerOrange\(/g) === 2
       && absentesM.length === 0 && absentesC.length === 0 && glypheLu,
-    `copies fausses : ${faussesV.join(', ') || 'aucune'} ; section ${iV > 0} ; après ${json(apresV.slice(0, 80))} ; if ${nb(/\bif\s*\(/g)} ; `
+    `copies fausses : ${faussesV.join(', ') || 'aucune'} ; section ${iV > 0} ; M2 ${iM2 > 0} ; entre ${json(entreVetM2.slice(0, 80))} ; après ${json(apresV.slice(0, 80))} ; if ${nb(/\bif\s*\(/g)} ; `
       + `|| ${nb(/\|\|/g)} ; return ${nb(/\breturn\b/g)} ; verifier ${nb(/\bverifier\(/g)} ; décisives absentes : `
       + `${json([...absentesM, ...absentesC].map((v) => v.slice(0, 60)))} ; glyphe lu ${glypheLu}`);
   }

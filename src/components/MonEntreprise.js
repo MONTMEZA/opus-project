@@ -21,12 +21,13 @@
  * clavier. Aucun `KeyboardAvoidingView` par-dessus — la hauteur du clavier
  * serait comptée deux fois.
  *
- * SEPT MODES DANS LA MÊME FENÊTRE, jamais deux fenêtres empilées (deux
+ * HUIT MODES DANS LA MÊME FENÊTRE, jamais deux fenêtres empilées (deux
  * `Modal` l'une sur l'autre laissent sur iPhone un voile invisible qui
  * avale les touches) :
  *   - `lecture`      : prêt à émettre ? l'entreprise, l'aperçu de l'en-tête,
- *                      vos tarifs, vos lieux de dépôt des déchets, vos
- *                      signes de qualité, vos sous-traitants ;
+ *                      la présentation de vos devis et votre logo, vos
+ *                      tarifs, vos lieux de dépôt des déchets, vos signes
+ *                      de qualité, vos sous-traitants ;
  *   - `edition`      : les informations de devis (`FicheEmetteur`) ;
  *   - `assurance`    : une assurance (`FicheAssurance`) ;
  *   - `lieu`         : un lieu de dépôt des déchets (`FicheLieuDepot`, étape
@@ -35,6 +36,10 @@
  *                      2b-6) — le modèle d'une assurance, certificat joint ;
  *   - `sousTraitant` : un sous-traitant (`FicheSousTraitant`, étape 2b-6) —
  *                      le modèle d'un lieu de dépôt, justificatif joint ;
+ *   - `presentation` : la présentation de vos devis et votre logo
+ *                      (`FichePresentation`, M2) — les DEUX colonnes que le
+ *                      grand formulaire n'envoie jamais ; il s'ouvre depuis
+ *                      sa carte et y revient ;
  *   - `mediateur`    : la liste officielle — une `FlatList` qui REMPLACE le
  *                      `ScrollView`, parce qu'une liste virtualisée ne va pas
  *                      dans un `ScrollView` de même orientation.
@@ -73,10 +78,13 @@ import * as retour from '../lib/retour';
 import { messageClair, messageDeContrainte } from '../lib/erreurs';
 import {
   validerEmetteur, validerTarifs, avisEmetteur, chercherMediateur,
+  TEXTES_DE_LA_PRESENTATION, textePresentation, messageApresPresentation,
 } from '../lib/emetteur';
 import { dateFrancaise } from '../lib/entreprise';
 import { messageTva } from '../lib/tva';
 import { messageDOccupationTva } from '../lib/declaration-tva';
+import { PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation } from '../lib/etapes-apercu';
+import { effacerCopie } from '../lib/media';
 import {
   QUI_VOIT_LES_TARIFS, QUI_VERRAIT_LES_TARIFS, TARIFS_NON_AFFICHES, lignesTarifs,
 } from '../lib/tarifs';
@@ -91,6 +99,7 @@ import FicheAssurance from './FicheAssurance';
 import FicheLieuDepot from './FicheLieuDepot';
 import FicheLabel from './FicheLabel';
 import FicheSousTraitant from './FicheSousTraitant';
+import FichePresentation, { CadreDuLogo } from './FichePresentation';
 import {
   EnteteMediateurs, RangeeMediateur, PiedMediateurs, AucunMediateur,
 } from './ListeMediateurs';
@@ -155,6 +164,21 @@ async function lireFiche(poser, surTarifs = null, surEmetteur = null) {
   } catch (e) {
     poser({ ...FICHE_EN_LECTURE, etat: 'echec' });
     return null;
+  }
+}
+
+/* L'ADRESSE DE L'IMAGE DU LOGO, pour la carte « Présentation de vos devis »
+   (M2, cahier §5.1) : une adresse signée d'une heure dans l'espace privé
+   `logos` (en démonstration, l'adresse locale gardée à côté du chemin). Le
+   résultat PORTE SON CHEMIN : la carte ne pose une adresse que si ce chemin
+   est encore celui de la fiche (ECT-7, S102). Son échec n'atteint aucune
+   autre section. */
+async function lireAdresseDuLogo(chemin, poser) {
+  try {
+    const uri = await api.adresseDuLogo(chemin);
+    poser({ chemin, uri: uri || null, echec: !uri, locale: false });
+  } catch (e) {
+    poser({ chemin, uri: null, echec: true, locale: false });
   }
 }
 
@@ -243,6 +267,19 @@ export default function MonEntreprise({
   const [occupeLabel, setOccupeLabel] = useState(false);
   const [sousTraitant, setSousTraitant] = useState(null);
   const [occupeSousTraitant, setOccupeSousTraitant] = useState(false);
+  /* « PRÉSENTATION DE VOS DEVIS » (M2) : un envoi du logo ou une écriture
+     des deux colonnes en cours — la croix attend et le dit, comme pour une
+     assurance. */
+  const [occupePresentation, setOccupePresentation] = useState(false);
+  /* L'IMAGE DU LOGO de la carte : `{ chemin, uri, echec, locale }`, ou
+     `null` (pas encore lue). `locale` : l'image préparée qu'on vient
+     d'enregistrer, montrée SANS réseau (cahier §5.1). */
+  const [logoCarte, setLogoCarte] = useState(null);
+  const [essaiLogo, setEssaiLogo] = useState(0);
+  /* Le fichier local montré par la carte après un enregistrement : effacé du
+     cache quand la fenêtre se ferme (cahier §4.2, étape 6) — jamais en
+     démonstration, où cette adresse est le seul logo qui existe. */
+  const logoLocal = useRef(null);
   /* Un contrôle de n° de TVA en vol (section 48) : VIES met souvent 10 à
      30 secondes. Fermer la fenêtre ne l'annulerait pas — la fonction Edge
      écrirait quand même la preuve —, et rouvrir montrait un écran qui
@@ -278,10 +315,13 @@ export default function MonEntreprise({
   const ficheLieu = useRef(null);
   const ficheLabel = useRef(null);
   const ficheSousTraitant = useRef(null);
+  const fichePresentation = useRef(null);
   const defile = useRef(null);
   /* Où se trouvent les sections, pour y défiler : l'identité (en lecture),
      le formulaire, et chacune de ses sections. */
-  const positions = useRef({ identite: null, fiche: null, sections: {} });
+  const positions = useRef({
+    identite: null, fiche: null, sections: {}, presentation: null,
+  });
   const cible = useRef(null);
 
   useEffect(() => {
@@ -300,6 +340,23 @@ export default function MonEntreprise({
   const reference = { emetteur: donnees.emetteur, tarifs: donnees.tarifs };
   const demo = api.mode === 'demo';
 
+  /* LE LOGO DE LA CARTE (M2) : lu quand le CHEMIN de la fiche change — et
+     pas quand la carte montre déjà l'image locale qu'on vient
+     d'enregistrer. Une réponse arrivée pour un autre chemin est jetée. */
+  const cheminDuLogo = donnees.etat === 'pret' && donnees.emetteur ? donnees.emetteur.logo_chemin || null : null;
+  const logoDejaLocal = !!(logoCarte && logoCarte.locale && logoCarte.chemin === cheminDuLogo);
+  useEffect(() => {
+    if (!cheminDuLogo || logoDejaLocal) return undefined;
+    let vivant = true;
+    lireAdresseDuLogo(cheminDuLogo, (r) => {
+      if (vivant && r.chemin === cheminDuLogo) setLogoCarte(r);
+    });
+    return () => { vivant = false; };
+  }, [cheminDuLogo, logoDejaLocal, essaiLogo]);
+  useEffect(() => () => {
+    if (logoLocal.current && api.mode !== 'demo') effacerCopie(logoLocal.current);
+  }, []);
+
   /* ------------------------------------------------------------------ */
   /*  Les messages, dans la fenêtre                                      */
   /* ------------------------------------------------------------------ */
@@ -317,6 +374,7 @@ export default function MonEntreprise({
     const p = positions.current;
     let y = null;
     if (c === 'entreprise') y = p.identite;
+    else if (c === 'presentation') y = p.presentation;
     else if (p.fiche != null && p.sections[c] != null) y = p.fiche + p.sections[c];
     if (y == null) return;
     defile.current.scrollTo({ y: Math.max(0, y - S.md), animated: true });
@@ -411,6 +469,29 @@ export default function MonEntreprise({
     enHaut();
   };
 
+  /* « PRÉSENTATION DE VOS DEVIS » (M2) : le mode s'ouvre depuis sa carte,
+     et y revient (« Annuler », un enregistrement réussi) — le retour défile
+     jusqu'à la carte (la cible `presentation`). Ouvrir n'écrit rien. */
+  const ouvrirPresentation = () => {
+    if (donnees.etat !== 'pret') return;
+    if (occupeTva) {
+      afficher(messageDOccupationTva(occupeTva), 'attente');
+      return;
+    }
+    setErreur(null);
+    setMessage(null);
+    setQuitter(false);
+    setCleFiche((k) => k + 1);
+    setMode('presentation');
+    enHaut();
+  };
+
+  const revenirALaCarte = () => {
+    setQuitter(false);
+    cible.current = 'presentation';
+    setMode('lecture');
+  };
+
   const choisirMediateur = (instantane) => {
     setBrouillon(instantane);
     setRecherche('');
@@ -453,6 +534,7 @@ export default function MonEntreprise({
     if (mode === 'lieu' && ficheLieu.current && ficheLieu.current.aDesChangements()) return true;
     if (mode === 'label' && ficheLabel.current && ficheLabel.current.aDesChangements()) return true;
     if (mode === 'sousTraitant' && ficheSousTraitant.current && ficheSousTraitant.current.aDesChangements()) return true;
+    if (mode === 'presentation' && fichePresentation.current && fichePresentation.current.aDesChangements()) return true;
     if (mode === 'assurance' || mode === 'lieu' || mode === 'label' || mode === 'sousTraitant' || mode === 'mediateur') {
       return !!brouillon && !memeEtat(brouillon, etatDepuis(reference));
     }
@@ -471,7 +553,7 @@ export default function MonEntreprise({
      RELIRE4-A, 07/11/2026 : ce bouton appelait `onFermer` directement, et
      touché pendant un envoi il fermait quand même). */
   const fermer = () => {
-    if (occupe || occupeAssurance || occupeLieu || occupeLabel || occupeSousTraitant) {
+    if (occupe || occupeAssurance || occupeLieu || occupeLabel || occupeSousTraitant || occupePresentation) {
       afficher('Enregistrement en cours : attendez qu’il se termine. L’interrompre ne '
         + 'l’annulerait pas.');
       return;
@@ -774,6 +856,46 @@ export default function MonEntreprise({
     }
   };
 
+  /* ------------------------------------------------------------------ */
+  /*  La présentation de vos devis et le logo (M2, étape 4)              */
+  /* ------------------------------------------------------------------ */
+  /* LE FICHIER EST DÉJÀ PARTI quand cette fonction est appelée
+     (`FichePresentation`, le fichier d'abord) : elle n'écrit que les
+     COLONNES, et `api.enregistrerPresentation` rend la LIGNE ENTIÈRE —
+     `surEmetteur` y relit le régime de TVA (ECT-6). Un échec remonte au
+     mode, qui le dit (T28 si le fichier est parti) : ni `setDonnees`, ni
+     `surEmetteur`. */
+  const enregistrerPresentation = async (colonnes, image) => {
+    const ligne = await api.enregistrerPresentation(colonnes);
+    setDonnees((d) => ({ ...d, etat: 'pret', emetteur: ligne || d.emetteur }));
+    if (surEmetteur) surEmetteur(ligne || donnees.emetteur || null);
+    if (Object.prototype.hasOwnProperty.call(colonnes, 'logo_chemin')) {
+      if (colonnes.logo_chemin && image && image.uri) {
+        if (logoLocal.current && logoLocal.current !== image.uri && !demo) effacerCopie(logoLocal.current);
+        logoLocal.current = image.uri;
+        setLogoCarte({ chemin: colonnes.logo_chemin, uri: image.uri, echec: false, locale: true });
+      } else {
+        setLogoCarte(null);
+      }
+    }
+    retour.reussite();
+    setQuitter(false);
+    const nom = colonnes.presentation_devis ? nomDeLaPresentation(colonnes.presentation_devis) || '' : '';
+    afficher(messageApresPresentation({ colonnes, nom, demo }));
+    revenirALaCarte();
+  };
+
+  const reessayerLogo = () => {
+    setLogoCarte(null);
+    setEssaiLogo((n) => n + 1);
+  };
+
+  /* L'image n'a pas pu s'afficher (son adresse a expiré, le réseau) : T6, et
+     « Réessayer » relit l'adresse — seulement pour le chemin qu'elle montrait. */
+  const imageDuLogoEnEchec = (chemin) => {
+    setLogoCarte((l) => (l && l.chemin === chemin ? { ...l, uri: null, echec: true, locale: false } : l));
+  };
+
   /* Ouvrir un certificat ou un justificatif : une adresse SIGNÉE de cinq
      minutes, comme une attestation (`lienAttestation` signe n'importe quel
      fichier de l'espace privé `documents`) ; rien en démonstration. */
@@ -890,6 +1012,18 @@ export default function MonEntreprise({
   const afficheLe = tarifsAffiches && tarifsLus.affiche_le ? dateFrancaise(tarifsLus.affiche_le) : null;
   const aDesTarifs = lignesTarifs(tarifsLus).length > 0;
 
+  /* La carte « Présentation de vos devis » : la présentation lue (T2 à T4),
+     et l'image du logo — seulement celle du chemin de la fiche. */
+  const TP = TEXTES_DE_LA_PRESENTATION;
+  const presentationLue = donnees.emetteur ? donnees.emetteur.presentation_devis || null : null;
+  const presentationConnue = presentationLue != null && PRESENTATIONS_DE_L_ECRAN.includes(presentationLue);
+  let phrasePresentation = TP.aucune;
+  if (presentationConnue) phrasePresentation = textePresentation(TP.presentation, { nom: nomDeLaPresentation(presentationLue) });
+  else if (presentationLue != null) phrasePresentation = TP.inconnue;
+  const logoDeLaCarte = cheminDuLogo && logoCarte && logoCarte.chemin === cheminDuLogo ? logoCarte : null;
+  const uriDuLogo = logoDeLaCarte && !logoDeLaCarte.echec ? logoDeLaCarte.uri : null;
+  const libellePresentation = presentationLue == null && !cheminDuLogo ? TP.choisir : TP.modifier;
+
   const titreBouton = manques.etat === 'pret' && manques.liste.length === 0 && donnees.emetteur
     ? 'Modifier mes informations de devis'
     : 'Compléter mes informations de devis';
@@ -998,6 +1132,45 @@ export default function MonEntreprise({
                     tarifs={donnees.tarifs}
                     preuveTva={donnees.preuveTva}
                   />
+                )}
+                {/* LA PRÉSENTATION DE VOS DEVIS ET VOTRE LOGO (M2, cahier §5.1) —
+                    juste après l'en-tête : c'est ce qui s'imprime en tête du
+                    devis, vu autrement. SEULEMENT une fois la fiche LUE (la
+                    règle de toutes les sections) ; elle ne dépend pas de
+                    l'entreprise. */}
+                {donnees.etat === 'pret' && (
+                  <View
+                    style={s.blocTarifs}
+                    onLayout={(e) => { positions.current.presentation = e.nativeEvent.layout.y; tenterDefilement(); }}
+                  >
+                    <Text style={s.titreBloc} accessibilityRole="header">{TP.titre}</Text>
+                    <Text style={s.texte}>{phrasePresentation}</Text>
+                    {!cheminDuLogo && <Text style={s.texte}>{TP.aucunLogo}</Text>}
+                    {!!uriDuLogo && (
+                      <CadreDuLogo
+                        presentation={presentationConnue ? presentationLue : null}
+                        uri={uriDuLogo}
+                        libelle={TP.imageDuLogo}
+                        onErreur={() => imageDuLogoEnEchec(cheminDuLogo)}
+                      />
+                    )}
+                    {!!cheminDuLogo && !logoDeLaCarte && <Text style={s.texte}>{TP.lectureDuLogo}</Text>}
+                    {!!(logoDeLaCarte && logoDeLaCarte.echec) && (
+                      <>
+                        <Text style={s.texte}>{TP.logoNonAffiche}</Text>
+                        <BtnMini outline label={TP.reessayer} onPress={reessayerLogo} style={s.cible} />
+                      </>
+                    )}
+                    <Text style={s.intro}>{TP.aideDeLaCarte}</Text>
+                    <Pressable
+                      onPress={ouvrirPresentation}
+                      accessibilityRole="button"
+                      accessibilityLabel={libellePresentation}
+                      style={({ pressed }) => [s.rangee, pressed && APPUI.discret]}
+                    >
+                      <Text style={s.rangeeTexte}>{libellePresentation}</Text>
+                    </Pressable>
+                  </View>
                 )}
                 {/* VOS TARIFS (lot T) — SEULEMENT une fois la fiche LUE : pendant
                     la lecture ou après un échec, `tarifs` vaut `null`, et le
@@ -1137,6 +1310,18 @@ export default function MonEntreprise({
                   style={s.enregistrer}
                 />
               </>
+            )}
+
+            {mode === 'presentation' && (
+              <FichePresentation
+                key={`presentation-${cleFiche}`}
+                ref={fichePresentation}
+                lue={donnees.emetteur}
+                logoEnregistre={uriDuLogo}
+                onEnregistrer={enregistrerPresentation}
+                onAnnuler={revenirALaCarte}
+                onOccupe={setOccupePresentation}
+              />
             )}
 
             {mode === 'assurance' && (

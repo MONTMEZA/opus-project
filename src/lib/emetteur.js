@@ -2392,3 +2392,299 @@ export function mediateurDeLaListe(nom, site) {
   const s = siteNu(site);
   return MEDIATEURS.find((m) => sansAccents(m.nom).trim() === n && siteNu(m.site) === s) || null;
 }
+
+/* ================================================================== */
+/*  « PRÉSENTATION DE VOS DEVIS » — LE MODE QUI ÉCRIT LES DEUX COLONNES */
+/*  (M2, étape 4 ; cahier §4.3, §5.1, §5.2, §6.1, §6.2)                */
+/* ================================================================== */
+
+/**
+ * LES TEXTES DE « PRÉSENTATION DE VOS DEVIS », mot pour mot (cahier §6.1 et
+ * §6.2, T1 à T34) — UNE constante, lue par l'écran (`MonEntreprise`,
+ * `FichePresentation`) et comparée MOT POUR MOT par `verifier-emetteur`
+ * (ECT-22). Les refus de la préparation (R1 à R8) vivent dans `logo.js`, à
+ * côté du plan qui les choisit ; R5 à R7 dans `erreurs.js`. « {nom} »,
+ * « {largeur} », « {hauteur} », « {motif} » sont remplis par
+ * `textePresentation`, qui ne lit jamais un nom comme un motif de `replace`
+ * (la règle de 2b-6, ÉCRAN-3).
+ *
+ * Deux libellés de plus que le cahier ne numérote pas : « Réessayer » (T6)
+ * et « Annuler », et les textes de VoiceOver de l'image (§5.6 : jamais
+ * « tel qu'il s'imprimera », qui promettrait la page exacte).
+ */
+export const TEXTES_DE_LA_PRESENTATION = Object.freeze({
+  /* T1, T11 */
+  titre: 'Présentation de vos devis',
+  /* T2 à T4 : la présentation, en lecture. */
+  presentation: 'Présentation : {nom}.',
+  aucune: 'Aucune choisie : l’aperçu de vos devis s’ouvre en « Épuré ».',
+  inconnue: 'Votre présentation n’est pas connue de cette version d’Opus : l’aperçu de vos devis s’ouvre en « Épuré ». '
+    + 'Mettez Opus à jour.',
+  /* T5 à T7 : le logo, en lecture. */
+  lectureDuLogo: 'Lecture de votre logo…',
+  logoNonAffiche: 'Votre logo n’a pas pu s’afficher ici. Il n’est pas perdu : réessayez.',
+  reessayer: 'Réessayer',
+  aucunLogo: 'Aucun logo.',
+  /* T8 à T10 */
+  aideDeLaCarte: 'Elle vaut pour tous vos devis. Pour voir un de vos devis dans chaque présentation : ouvrez-le, puis '
+    + '« Aperçu du devis » (sur iPhone).',
+  choisir: 'Choisir la présentation et le logo',
+  modifier: 'Modifier la présentation et le logo',
+  /* T12, T13 : le mode. */
+  intro: 'Elle vaut pour tous vos devis : leur aperçu s’ouvre dans cette présentation, et vous pouvez y essayer les deux '
+    + 'autres sans rien changer.',
+  titrePresentation: 'Présentation',
+  parDefaut: 'C’est la présentation par défaut.',
+  /* T14 à T17 : le logo, dans le mode. La fin de T14 suit la réponse Q1 du
+     02/12 (« Compact » : en haut à droite). */
+  titreDuLogo: 'Votre logo',
+  aideDuLogo: 'En PNG ou en JPEG, depuis la Photothèque ou Fichiers ; une photo de votre iPhone, ou une image dans un autre '
+    + 'format, est convertie. Opus le réduit s’il est grand, ne l’agrandit jamais et garde la transparence d’un PNG. Aucun '
+    + 'écran d’Opus ne le montre à quelqu’un d’autre que vous ; il s’imprime en tête de vos devis : en haut à gauche en '
+    + '« Épuré », au centre en « Classique », en haut à droite en « Compact ».',
+  aPeuPres: 'Votre logo s’imprimera à peu près ainsi. La vraie page se voit dans « Aperçu du devis » d’un de vos devis.',
+  pixels: '{largeur} × {hauteur} pixels',
+  petit: 'Votre logo est petit ({largeur} × {hauteur} pixels) : imprimé, il risque d’être flou. Si vous en avez une '
+    + 'version plus grande, choisissez-la.',
+  /* T18, T19 : les deux portes — jamais l'Appareil photo (décision du 01/12). */
+  photos: Object.freeze({ libelle: 'Photothèque', aide: 'Une image déjà enregistrée' }),
+  fichiers: Object.freeze({ libelle: 'Fichiers', aide: 'Une image reçue par e-mail, par exemple' }),
+  /* T20 à T22 */
+  retirer: 'Retirer le logo de vos devis',
+  coutDuRetrait: 'Vos devis s’imprimeront sans logo. Le fichier reste dans votre espace privé jusqu’à la suppression de '
+    + 'votre compte. Touchez de nouveau pour confirmer.',
+  nePasGarder: 'Ne pas garder cette image',
+  /* T23 à T25 */
+  enregistrer: 'Enregistrer la présentation',
+  envoi: 'Envoi du logo…',
+  ecriture: 'Enregistrement…',
+  /* T26 à T29 : ce qui est dit après un enregistrement réussi. */
+  presentationEnregistree: 'Présentation enregistrée : l’aperçu de vos devis s’ouvrira en « {nom} ».',
+  logoEnregistre: 'Logo enregistré : il s’imprimera en tête de vos devis.',
+  lesDeuxEnregistres: 'Logo et présentation enregistrés : l’aperçu de vos devis s’ouvrira en « {nom} », avec votre logo.',
+  envoyeNonEnregistre: 'Votre logo est envoyé, mais pas enregistré : touchez de nouveau « Enregistrer », il ne sera pas '
+    + 'renvoyé.',
+  logoRetire: 'Logo retiré de vos devis. Le fichier reste dans votre espace privé jusqu’à la suppression de votre compte.',
+  /* T30 */
+  retraitEnAttente: 'Le logo sera retiré à l’enregistrement.',
+  annulerRetrait: 'Annuler le retrait',
+  /* T31, T32, T34 */
+  preparation: 'Préparation de votre logo…',
+  logoPret: 'Logo prêt, {largeur} × {hauteur} pixels : touchez « Enregistrer » pour le garder.',
+  envoiImpossible: 'Votre logo n’a pas pu être envoyé, et rien n’est enregistré : {motif}',
+  /* VoiceOver (§5.6), et les deux derniers boutons. */
+  imageDuLogo: 'Votre logo',
+  imageDuLogoMode: 'Votre logo, à peu près comme il s’imprimera',
+  annuler: 'Annuler',
+  /* La phrase de `fermer()` de « Mon entreprise » : pendant l'envoi,
+     la croix de la fenêtre la dit (« Annuler » est désactivé). */
+  occupe: 'Enregistrement en cours : attendez qu’il se termine. L’interrompre ne l’annulerait pas.',
+  /* En démonstration, jamais T29 (« le fichier reste dans votre espace
+     privé » : il n'y a pas de fichier, ECT-12) — la forme des phrases de
+     démonstration de la fenêtre. */
+  demo: '{quoi} pour la démonstration : rien n’est écrit en base.',
+});
+
+/** Remplit chaque « {cle} » sans jamais lire un nom comme un motif de
+ *  `replace` : ni « $& », ni « $' » (ÉCRAN-3 de 2b-6). */
+export function textePresentation(gabarit, valeurs = {}) {
+  /* `split` puis `join` : aucune chaîne n'y est lue comme un motif — le même
+     service qu'une fonction de remplacement, pour CHAQUE occurrence. */
+  return Object.keys(valeurs).reduce((t, cle) => t.split(`{${cle}}`).join(String(valeurs[cle])), String(gabarit));
+}
+
+/** Les présentations que la base accepte (`emetteur_presentation_check`) —
+ *  la même liste que `PRESENTATIONS` de `devis-html.js`, que ce fichier
+ *  n'importe pas : `verifier-emetteur` compare les trois. */
+export const PRESENTATIONS_DE_LA_FICHE = Object.freeze(['epure', 'classique', 'compact']);
+
+const lueDe = (lue) => ({
+  presentation_devis: lue && lue.presentation_devis != null ? String(lue.presentation_devis) : null,
+  logo_chemin: lue && lue.logo_chemin != null ? String(lue.logo_chemin) : null,
+});
+
+/**
+ * L'ÉTAT DE DÉPART DU MODE, depuis la fiche LUE. Rien n'est choisi : ouvrir
+ * le mode n'écrit rien, pas même « epure » (S51).
+ *   - `phase` : `'repos'`, `'preparation'`, `'envoi'`, `'ecriture'` — hors
+ *     du repos, AUCUN geste n'est pris (ECT-1, ECT-2) ;
+ *   - `choisie` : la clé d'une `Option` TOUCHÉE, ou `null` ;
+ *   - `image` : l'image préparée (`preparerLogo`), pas encore enregistrée ;
+ *   - `cheminEnvoye` : le chemin où CETTE image est déjà rangée — un
+ *     enregistrement de la colonne qui échoue (T28) ne renvoie pas le
+ *     fichier au prochain appui (ECT-3) ;
+ *   - `retrait` : le retrait du logo EN ATTENTE (le seul « Enregistrer »
+ *     l'écrit, ECT-4) ; `confirmeRetrait` : le premier appui fait ;
+ *   - `generation` : le numéro de la DERNIÈRE préparation lancée — une
+ *     préparation plus ancienne qui finit après est jetée (ECT-1) ;
+ *   - `alerte` : la phrase d'un refus ou d'un échec, sous les boutons.
+ */
+export function etatInitialDeLaPresentation(lue = null) {
+  return Object.freeze({
+    lue: Object.freeze(lueDe(lue)),
+    phase: 'repos',
+    choisie: null,
+    image: null,
+    cheminEnvoye: null,
+    retrait: false,
+    confirmeRetrait: false,
+    generation: 0,
+    alerte: null,
+  });
+}
+
+/**
+ * LES CHANGEMENTS DU MODE — une fonction PURE, que `verifier-emetteur` fait
+ * tourner (ECT-19) ; l'écran la passe à `useReducer`. Un événement qui
+ * n'a pas de sens dans la phase rend l'état INCHANGÉ (le même objet) :
+ *   - `option` (`cle`) : une présentation touchée — au repos ;
+ *   - `retirer` : premier appui → la phrase du coût ; second → le retrait
+ *     EN ATTENTE, rien d'écrit (S53, S99) — seulement s'il y a un logo
+ *     ENREGISTRÉ, pas d'image préparée, et pas déjà de retrait ;
+ *   - `annulerRetrait`, `nePasGarder` (l'image préparée oubliée) ;
+ *   - `preparation` (`generation`) → la phase `preparation` ;
+ *   - `prete` (`generation`, `image`) et `refusee` (`generation`, `phrase`) :
+ *     seulement la préparation de la MÊME génération (S96) ;
+ *   - `envoi` → `envoye` (`chemin`) → `ecriture` ; `echec` (`phrase`) revient
+ *     au repos en GARDANT l'image et le chemin envoyé.
+ */
+export function changementsDeLaPresentation(etat, evenement) {
+  const e = etat || etatInitialDeLaPresentation();
+  const ev = evenement || {};
+  const avec = (champs) => Object.freeze({ ...e, ...champs });
+  const auRepos = e.phase === 'repos';
+  switch (ev.type) {
+    case 'option':
+      if (!auRepos || !PRESENTATIONS_DE_LA_FICHE.includes(ev.cle)) return e;
+      return avec({ choisie: ev.cle, confirmeRetrait: false, alerte: null });
+    case 'retirer':
+      if (!auRepos || e.lue.logo_chemin == null || e.image || e.retrait) return e;
+      if (!e.confirmeRetrait) return avec({ confirmeRetrait: true, alerte: null });
+      return avec({ retrait: true, confirmeRetrait: false, alerte: null });
+    case 'annulerRetrait':
+      if (!auRepos || (!e.retrait && !e.confirmeRetrait)) return e;
+      return avec({ retrait: false, confirmeRetrait: false });
+    case 'nePasGarder':
+      if (!auRepos || !e.image) return e;
+      return avec({ image: null, cheminEnvoye: null, alerte: null });
+    case 'preparation':
+      if (!auRepos || !Number.isInteger(ev.generation) || ev.generation <= e.generation) return e;
+      return avec({ phase: 'preparation', generation: ev.generation, confirmeRetrait: false, alerte: null });
+    case 'prete':
+      if (e.phase !== 'preparation' || ev.generation !== e.generation || !ev.image) return e;
+      return avec({ phase: 'repos', image: ev.image, cheminEnvoye: null, retrait: false, alerte: null });
+    case 'refusee':
+      if (e.phase !== 'preparation' || ev.generation !== e.generation) return e;
+      return avec({ phase: 'repos', alerte: ev.phrase || null });
+    case 'envoi':
+      if (!auRepos || !e.image || e.cheminEnvoye) return e;
+      return avec({ phase: 'envoi', confirmeRetrait: false, alerte: null });
+    case 'envoye':
+      if (e.phase !== 'envoi' || !ev.chemin) return e;
+      return avec({ phase: 'ecriture', cheminEnvoye: String(ev.chemin) });
+    case 'ecriture':
+      if (!auRepos) return e;
+      return avec({ phase: 'ecriture', confirmeRetrait: false, alerte: null });
+    case 'echec':
+      if (e.phase !== 'envoi' && e.phase !== 'ecriture') return e;
+      return avec({ phase: 'repos', alerte: ev.phrase || null });
+    default:
+      return e;
+  }
+}
+
+/** La présentation que le mode montre COCHÉE : celle qu'on a touchée ; sinon
+ *  la valeur lue ; « epure » quand rien n'est enregistré ; AUCUNE quand la
+ *  valeur lue est inconnue de cette version (T4, ECT-5). */
+export function optionCochee(etat) {
+  if (etat && etat.choisie) return etat.choisie;
+  const lue = etat && etat.lue ? etat.lue.presentation_devis : null;
+  if (lue == null) return 'epure';
+  return PRESENTATIONS_DE_LA_FICHE.includes(lue) ? lue : null;
+}
+
+/**
+ * CE QUI PART VERS LA BASE (cahier §4.3, ECT-5) — seulement ce qu'un APPUI a
+ * changé :
+ *   - `presentation_devis`, si une `Option` a été touchée ET que sa clé
+ *     diffère de la valeur lue (`null` lu comme « epure » : toucher
+ *     « Épuré », déjà affiché coché, n'écrit rien, S59) — une valeur lue
+ *     INCONNUE n'est donc jamais écrite sans appui ;
+ *   - `logo_chemin`, le chemin d'un envoi NEUF, ou `null` pour un retrait —
+ *     jamais la présentation pour un logo seul (S100).
+ */
+export function colonnesAEnvoyer({ lue = null, choisie = null, cheminNeuf = null, retrait = false } = {}) {
+  const l = lueDe(lue);
+  const sortie = {};
+  if (choisie != null && PRESENTATIONS_DE_LA_FICHE.includes(choisie)) {
+    const vue = l.presentation_devis == null ? 'epure' : l.presentation_devis;
+    if (choisie !== vue) sortie.presentation_devis = choisie;
+  }
+  if (cheminNeuf) sortie.logo_chemin = String(cheminNeuf);
+  else if (retrait === true && l.logo_chemin != null) sortie.logo_chemin = null;
+  return sortie;
+}
+
+/** Y a-t-il quelque chose qui serait perdu en quittant ? Une préparation ou
+ *  un envoi en cours, une image préparée, un retrait en attente, ou une
+ *  présentation touchée qui CHANGERAIT la base (S59 : « Épuré » touché quand
+ *  rien n'est enregistré n'en est pas un). */
+export function aDesChangementsDeLaPresentation(etat) {
+  if (!etat) return false;
+  if (etat.phase !== 'repos' || etat.image || etat.retrait) return true;
+  return Object.prototype.hasOwnProperty.call(
+    colonnesAEnvoyer({ lue: etat.lue, choisie: etat.choisie }), 'presentation_devis',
+  );
+}
+
+/**
+ * LA PHRASE APRÈS UN ENREGISTREMENT RÉUSSI (T26, T27, T29 ; en
+ * démonstration, la forme « … pour la démonstration : rien n’est écrit en
+ * base. », jamais T29). `colonnes` : ce qui est parti ; `nom` : le NOM de la
+ * présentation écrite. Rien n'est parti → `null` (rien n'est dit
+ * d'enregistré).
+ */
+export function messageApresPresentation({ colonnes = {}, nom = '', demo = false } = {}) {
+  const T = TEXTES_DE_LA_PRESENTATION;
+  const p = Object.prototype.hasOwnProperty.call(colonnes, 'presentation_devis');
+  const l = Object.prototype.hasOwnProperty.call(colonnes, 'logo_chemin');
+  const retire = l && colonnes.logo_chemin == null;
+  const pose = l && !retire;
+  if (!p && !l) return null;
+  if (demo) {
+    let quoi = 'Logo retiré';
+    if (p && pose) quoi = 'Logo et présentation enregistrés';
+    else if (p && retire) quoi = 'Présentation enregistrée et logo retiré';
+    else if (p) quoi = 'Présentation enregistrée';
+    else if (pose) quoi = 'Logo enregistré';
+    return textePresentation(T.demo, { quoi });
+  }
+  if (p && pose) return textePresentation(T.lesDeuxEnregistres, { nom });
+  if (p && retire) return `${textePresentation(T.presentationEnregistree, { nom })} ${T.logoRetire}`;
+  if (p) return textePresentation(T.presentationEnregistree, { nom });
+  if (pose) return T.logoEnregistre;
+  return T.logoRetire;
+}
+
+/**
+ * LA FICHE APRÈS UN ENREGISTREMENT DE LA PRÉSENTATION, en démonstration —
+ * l'upsert PARTIEL de la base : les colonnes envoyées remplacent, toutes les
+ * autres RESTENT (le régime de TVA compris : `recevoirEmetteur` le relit
+ * dans la ligne reçue, ECT-6). Seules les deux colonnes du mode passent.
+ * Une fiche absente naît de ces seules colonnes.
+ */
+export function fusionnerPresentation(fiche, colonnes) {
+  return { ...(fiche || {}), ...pourLaPresentation(colonnes) };
+}
+
+/** CE QUI PART du mode « Présentation de vos devis » : les deux colonnes
+ *  DONNÉES, et rien d'autre (une clé absente n'est pas envoyée — un upsert
+ *  qui la nommerait l'écraserait). Le pendant de `pourLaBase`, qui ne les
+ *  envoie jamais. */
+export function pourLaPresentation(colonnes) {
+  const sortie = {};
+  for (const c of COLONNES_DE_LA_PRESENTATION) {
+    if (colonnes && Object.prototype.hasOwnProperty.call(colonnes, c)) sortie[c] = colonnes[c] == null ? null : colonnes[c];
+  }
+  return sortie;
+}

@@ -34,7 +34,7 @@ import {
   detailDocument, detailRge, VALIDE, ATTENTE, REFUSE, ABSENT,
   pieceExistence, pieceAssurance,
 } from '../lib/verification';
-import { avgReviews } from '../data/demo';
+import { avgReviews } from '../lib/notes-pro';
 import { aiSummarizeReviews } from '../lib/ai';
 import { CLAVIER } from '../lib/clavier';
 import { decimal1 } from '../lib/formats';

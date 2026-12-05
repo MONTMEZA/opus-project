@@ -1743,14 +1743,17 @@ const verifierApplication = () => {
   /* L'OCCUPATION SAIT CE QUI EST EN VOL (2b-2, cahier §3.7) : le contrôle,
      la déclaration ou le retrait — chacun se dit au-dessus (`onOccupe`), et
      « Mon entreprise » refuse de se fermer ou de passer en édition pendant
-     chacun. Chaque envoi lève l'occupation dans son `finally`. */
+     chacun. Chaque envoi lève l'occupation dans son `finally`.
+     M2 (étape 4, cahier §5.2) : TROIS gardes au lieu de deux, EN LE
+     DISANT — ouvrir « Présentation de vos devis » est refusé aussi pendant
+     un envoi de la TVA (le même `if (occupeTva) {`, la même phrase). */
   const occupations = ['controle', 'declaration', 'retrait'];
   verifier('…l’envoi en vol se dit au-dessus (`onOccupe`, avec CE qui part : le contrôle, la déclaration, le retrait), et « Mon '
-    + 'entreprise » refuse de se fermer ou de passer en édition',
+    + 'entreprise » refuse de se fermer, de passer en édition ou d’ouvrir « Présentation de vos devis » (M2)',
     occupations.every((q) => (ecran.match(new RegExp(`if \\(onOccupe\\) onOccupe\\('${q}'\\);`, 'g')) || []).length === 1)
     && (ecran.match(/finally\s*\{\s*enVol\.current = false;\s*if \(onOccupe\) onOccupe\(null\);/g) || []).length === 3
     && !/onOccupe\((?:true|false)\)/.test(ecran)
-    && (sansCommentaires(lire('src/components/MonEntreprise.js')).match(/if \(occupeTva\) \{/g) || []).length === 2);
+    && (sansCommentaires(lire('src/components/MonEntreprise.js')).match(/if \(occupeTva\) \{/g) || []).length === 3);
   const meCode = sansCommentaires(lire('src/components/MonEntreprise.js'));
   /* …et le message d'attente NOMME ce qui part : `messageDOccupationTva`
      (declaration-tva.js), fait tourner ici sur les trois occupations ; il
@@ -1759,7 +1762,7 @@ const verifierApplication = () => {
   const occ = OCC;
   verifier('…et le message « attendez » nomme ce qui part (le contrôle, la déclaration, le retrait) et part avec la fin de l’envoi (il '
     + 'disait « en cours » sur un numéro reconnu)',
-    (meCode.match(/afficher\(messageDOccupationTva\(occupeTva(?:, \{ fermer: true \})?\), 'attente'\);/g) || []).length === 2
+    (meCode.match(/afficher\(messageDOccupationTva\(occupeTva(?:, \{ fermer: true \})?\), 'attente'\);/g) || []).length === 3
     && /const occuperTva = \(quoi\) => \{\s*setOccupeTva\(quoi \|\| null\);\s*if \(!quoi\) setMessage\(\(m\) => \(m && m\.ton === 'attente' \? null : m\)\);\s*\};/.test(meCode)
     && /onOccupeTva=\{occuperTva\}/.test(meCode)
     && occ.messageDOccupationTva('controle') === 'Contrôle auprès de VIES en cours : attendez sa réponse.'

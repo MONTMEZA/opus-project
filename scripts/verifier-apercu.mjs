@@ -10844,6 +10844,12 @@ await sousGarde('I.1', async () => {
     'src/data/formes-juridiques.js', 'src/data/mediateurs.js', 'src/data/photos-demo.js', 'src/data/pieces-justificatives.js',
     'src/data/siret-demo.js',
     'src/data/polices-devis.js', 'src/data/pdf-temoin.js',
+    /* M2 (étape 4, décision Q4) : ce qui sert AUSSI en vrai a quitté
+       `demo.js` (qui ne part plus dans la version publiée), et `demo.js` le
+       ré-exporte — la note d'un artisan (`notes-pro.js`, relue par
+       `verifier-notes` et `verifier-demo`) et les dégradés d'une
+       publication (`formats-publication.js`, relu par `verifier-conseil`). */
+    'src/lib/notes-pro.js', 'src/lib/formats-publication.js',
   ];
   const sansListe = fermeture.filter((x) => !SOCLE.includes(x) && !(MOTS || []).includes(x) && !(MODULE || []).includes(x));
   verifier('I.1 chaque fichier de l’aperçu est relu par une liste (`verifier-etats` DEVIS, `verifier-devis` FICHIERS_DU_MODULE) ou '

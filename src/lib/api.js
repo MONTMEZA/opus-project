@@ -9,11 +9,6 @@
  * Ça permet de lancer l'app dans Expo Go avant même d'avoir créé la base.
  */
 import { supabase, hasSupabase } from './supabase';
-import {
-  proProfiles as demoPros, initialPosts, initialConversations, initialNotifications,
-  initialDemandes, initialAnnonces, initialDemandesRecues, initialChantiers,
-  initialClients, initialReponsesAnnonces, REMONTEES_DEMO, particuliersDemo,
-} from '../data/demo';
 import { villeVisible, demandesAMontrer, DEMANDES_SUR_UNE_FICHE } from './profil-public';
 import { correspond } from './filtre-fil';
 import { relativeTime } from './formats';
@@ -27,7 +22,7 @@ import { photoActeur } from './notifications';
 /* En HAUT, jamais en `await import()` : la règle du 01/10 — Metro découpe
    alors le paquet et va chercher le morceau manquant auprès du serveur de
    développement, au moment où la ligne s'exécute. */
-import { envoyerFichier, lireLeLogo } from './storage';
+import { envoyerFichier, lireLeLogo, adresseTemporaire } from './storage';
 import { morceauDeChemin } from './types-fichiers';
 import { reduireImage, TAILLE_MAX_MO } from './media';
 /* Le SIRET (section 45). `siret.js` n'importe rien, `erreurs.js` non plus,
@@ -52,6 +47,7 @@ import {
   validerEmetteur, validerAssurance, validerTarifs, motifsEmetteur, lireMotifs,
   nettoyerLieuDepot, validerLieuDepot,
   nettoyerLabel, validerLabel, nettoyerSousTraitant, validerSousTraitant,
+  pourLaPresentation, fusionnerPresentation,
 } from './emetteur';
 import { fabriquerEmetteurDemo, PRO_DEMO_EMETTEUR } from '../data/emetteur-demo';
 /* Les tarifs réunis (section 47, lot T). `tarifs.js` n'importe que
@@ -64,7 +60,9 @@ import { SOS_ARTISANS, envoiSosDemo, sosDisponiblesDemo } from '../data/urgences
    fichiers n'importent que des fichiers purs — `devis.js` (`centimes.js`,
    `entreprise.js`), `file-ecriture.js` et `identifiant.js` rien du tout,
    `devis-demo.js` les deux premiers, `erreurs.js` et `demo.js` : aucun
-   cycle avec ce fichier, et `verifier-devis` peut les faire tourner. */
+   cycle avec ce fichier, et `verifier-devis` peut les faire tourner.
+   (`devis-demo.js` n'est plus importé ici : il se charge dans la branche
+   `__DEV__`, plus bas, avec `demo.js` — M2, Q4.) */
 import { creerFileEcriture, DELAI_ECRITURE } from './file-ecriture';
 import { nouvelIdentifiant } from './identifiant';
 import {
@@ -72,7 +70,6 @@ import {
   texteDUrgence, LIENS_DU_DEVIS, LIENS_DU_DEVIS_OUVERT, rowToDevis, totauxDepuisBase, ligneDepuisBase, colonnesDuRefus,
   motifsDeRemise, rowToMotifDeRemise, avecLesTotauxDeLigne,
 } from './devis';
-import { creerBaseDevisDemo, creerLienFermeDemo } from '../data/devis-demo';
 /* La base de postes (section 50, lot P). `postes.js` n'importe que quatre
    fichiers purs (`devis.js`, `centimes.js`, `entreprise.js`,
    `rapprochement.js`) : aucun cycle avec ce fichier. Seul le plafond en
@@ -80,6 +77,52 @@ import { creerBaseDevisDemo, creerLienFermeDemo } from '../data/devis-demo';
 import { POSTES_MAX } from './postes';
 
 export const mode = hasSupabase ? 'supabase' : 'demo';
+
+/* LE TEXTE INVENTÉ DE LA DÉMONSTRATION (`src/data/demo.js`, environ 45 Ko
+   de source) NE PART PAS DANS LA VERSION PUBLIÉE (M2, étape 4, décision Q4
+   du propriétaire, 02/12/2026 : « sortir ce qui sert aux essais » quand il
+   reste moins de 15 000 octets sous l'alarme du `.hbc` iOS — l'alarme
+   n'est pas relevée). La version publiée a TOUJOURS sa base (les variables
+   d'EAS, profil `preview`) : elle n'entre jamais dans une fonction de
+   démonstration. LA RÈGLE DE M0 : le `require` est écrit DANS la branche
+   « if (__DEV__) { … } » — Metro plie la condition et retire la branche
+   AVANT de relever les dépendances ; une sortie anticipée « if (!__DEV__)
+   return » ne retirerait rien. Sans `__DEV__`, les listes valent leurs
+   valeurs par défaut, VIDES (les fonctions de démonstration poussent et
+   retirent dans ces tableaux : ils doivent exister). `lire-exports` relève
+   une marque de ce fichier : absente du paquet publié, présente dans celui
+   d'Opus Dev. Ce qui sert AUSSI en vrai (la note d'un artisan, les dégradés
+   d'une publication) a quitté `demo.js` pour `notes-pro.js` et
+   `formats-publication.js`. */
+let DONNEES_DEMO = null;
+let DEVIS_DEMO = null;
+if (__DEV__) {
+  DONNEES_DEMO = require('../data/demo');
+  DEVIS_DEMO = require('../data/devis-demo');
+}
+const {
+  proProfiles: demoPros = {}, initialPosts = [], initialConversations = [], initialNotifications = [],
+  initialDemandes = [], initialAnnonces = [], initialDemandesRecues = [], initialChantiers = [],
+  initialClients = [], initialReponsesAnnonces = {}, REMONTEES_DEMO = [], particuliersDemo = {},
+} = DONNEES_DEMO || {};
+/* …et LES DEVIS DE DÉMONSTRATION (`devis-demo.js`, environ 67 Ko de source,
+   qui importe `demo.js`) : la même branche. Sans `__DEV__`, la base de devis
+   de démonstration n'existe pas — une version publiée a sa base, elle ne
+   l'appelle jamais ; si elle l'appelait, elle le DIRAIT, au lieu d'écrire
+   dans le vide. */
+const sansDemonstration = () => {
+  throw new Error('La démonstration n’existe pas dans cette version d’Opus : elle a besoin de sa base.');
+};
+const {
+  creerBaseDevisDemo = sansDemonstration,
+  creerLienFermeDemo = () => () => false,
+} = DEVIS_DEMO || {};
+/** La date de dépôt d'une demande de démonstration (`OpusApp`, « Faire un
+ *  devis » en démonstration), ou `null` — et toujours `null` sans `__DEV__`. */
+export function dateDeDemandeDemo(id) {
+  return DEVIS_DEMO ? DEVIS_DEMO.dateDeDemandeDemo(id) : null;
+}
+
 
 /* LES ABONNEMENTS DU MODE DÉMONSTRATION, À UN SEUL ENDROIT : le chargement
    initial les rend à l'écran, et le filtre « Abonnements » s'en sert. Deux
@@ -2310,6 +2353,91 @@ export function poserPresentationDemo(cle, adresse = null) {
   f.emetteur = { ...f.emetteur, presentation_devis: cle == null ? null : String(cle), logo_chemin: chemin };
   return true;
 }
+
+/* --------------------------------------------------------------------------
+   « PRÉSENTATION DE VOS DEVIS » : LE LOGO ET LA PRÉSENTATION (M2, étape 4,
+   cahier §4.3, §5.4).
+
+   L'ORDRE : le fichier d'abord (`envoyerLogo`, un chemin horodaté neuf,
+   POST, `upsert: false` — jamais un fichier remplacé), la colonne ensuite
+   (`enregistrerPresentation`). Le grand formulaire de « Mon entreprise »
+   (`enregistrerEmetteur`, `pourLaBase`) n'envoie JAMAIS ces deux colonnes.
+   -------------------------------------------------------------------------- */
+
+/* Le logo préparé (`preparerLogo`), dans l'espace PRIVÉ `logos`, sous
+   `<compte>/logo-<horodatage>.<png|jpg>` — exactement la forme qu'exige
+   `emetteur_logo_chemin_check`. `envoyerFichier` rend le CHEMIN, parce que
+   `logos` est dans `ESPACES_PRIVES` (une adresse publique serait morte). */
+async function envoyerLogoSupabase(prepare) {
+  if (!prepare || !prepare.uri) return null;
+  return envoyerFichier({
+    uri: prepare.uri, bucket: 'logos', nom: 'logo', userId: currentUserId,
+    nomOrigine: prepare.format === 'png' ? 'logo.png' : 'logo.jpg', typeMime: prepare.type || null,
+  });
+}
+
+/* En démonstration, `envoyerFichier` rendrait l'adresse LOCALE, que la
+   contrainte du chemin refuse : un chemin de la bonne forme, dans le dossier
+   de la fiche (`moiEnDemo()`, jamais « demo-user »), et l'adresse locale
+   GARDÉE à côté (`logosDemo`) — la carte et l'aperçu la lisent (ECT-12).
+   Il ATTEND comme un envoi de pièce (`attendreLieux`, la pause des lieux,
+   des signes et des sous-traitants) : sans elle, l'envoi serait instantané
+   en démonstration, et rien ne montrerait — ni ne permettrait de mesurer
+   au navigateur — que le mode est inactif pendant un envoi (S97). */
+async function envoyerLogoDemo(prepare) {
+  await attendreLieux(PAUSE_LIEUX_DEMO);
+  if (!prepare || !prepare.uri) return null;
+  const chemin = `${String(moiEnDemo())}/logo-${Date.now()}.${prepare.format === 'png' ? 'png' : 'jpg'}`;
+  logosDemo[chemin] = prepare.uri;
+  return chemin;
+}
+
+export const envoyerLogo = hasSupabase ? envoyerLogoSupabase : envoyerLogoDemo;
+
+/* UN UPSERT PARTIEL des seules colonnes données, suivi de `.select().single()`
+   : la LIGNE ENTIÈRE relue (ECT-6) — `recevoirEmetteur` relit le régime de
+   TVA dans la ligne reçue, et une ligne partielle ferait croire la saisie
+   d'un devis « régime non déclaré ». Il passe même sans ligne `emetteur`. */
+async function enregistrerPresentationSupabase(colonnes = {}) {
+  const { data, error } = await supabase.from('emetteur')
+    .upsert({ ...pourLaPresentation(colonnes), pro_id: currentUserId }, { onConflict: 'pro_id' })
+    .select().single();
+  if (error) throw error;
+  return data;
+}
+
+/* En démonstration : comme la base, d'abord la ligne PROPOSÉE, seule, puis
+   la ligne qui resterait ; la fiche gardée en mémoire FUSIONNÉE
+   (`fusionnerPresentation` : toutes les autres colonnes restent) et rendue
+   ENTIÈRE. `verifier-emetteur` fait tourner ce chemin (S101). */
+async function enregistrerPresentationDemo(colonnes = {}) {
+  const moi = moiEnDemo();
+  const f = ficheEmetteurDemo(moi);
+  const proposee = { ...pourLaPresentation(colonnes), pro_id: moi };
+  const fusion = { ...fusionnerPresentation(f.emetteur, colonnes), pro_id: moi };
+  const refusP = validerEmetteur(proposee);
+  const refus = refusP.ok ? validerEmetteur(fusion) : refusP;
+  if (!refus.ok) throw refusDeContrainte('emetteur', refus.contrainte);
+  f.emetteur = { ...nettoyerEmetteur(fusion, f.emetteur, new Date()), pro_id: moi };
+  return { ...f.emetteur };
+}
+
+export const enregistrerPresentation = hasSupabase ? enregistrerPresentationSupabase : enregistrerPresentationDemo;
+
+/* L'IMAGE DU LOGO pour la carte de « Mon entreprise » : une adresse SIGNÉE
+   d'UNE HEURE dans l'espace PRIVÉ `logos` (la règle des vignettes : elle
+   s'affiche dans Opus, ne part nulle part) ; en démonstration, l'adresse
+   locale gardée à côté du chemin, ou `null` (un logo sans adresse). */
+async function adresseDuLogoSupabase(chemin) {
+  if (!chemin) return null;
+  return adresseTemporaire(chemin, 3600, 'logos');
+}
+
+async function adresseDuLogoDemo(chemin) {
+  return (chemin && logosDemo[String(chemin)]) || null;
+}
+
+export const adresseDuLogo = hasSupabase ? adresseDuLogoSupabase : adresseDuLogoDemo;
 
 /* --------------------------------------------------------------------------
    ENREGISTRER MA FICHE ET MES FRAIS.

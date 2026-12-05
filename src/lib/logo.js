@@ -338,3 +338,70 @@ export function suiteDuPlan(plan, { passage, octets }) {
   if (passage === 1 && plan.secondPassage) return { repasser: { cote: plan.secondPassage.cote } };
   return { refus: 'R4' };
 }
+
+/* ------------------------------------------------------------------ */
+/*  LES PHRASES DES REFUS (étape 4, cahier §6.2 : R1 à R8)              */
+/* ------------------------------------------------------------------ */
+
+/** LES PHRASES DES REFUS DE LA PRÉPARATION, à côté du plan qui les choisit
+ *  (cahier §6, ECT-22) — lues par l'écran (`FichePresentation`, par
+ *  `phraseDuRefus`), comparées mot pour mot par `verifier-emetteur`. Les
+ *  nombres affichés viennent de la CONSTANTE qu'ils décrivent (ECT-16) :
+ *  « {limite} » est `CIBLE_DU_LOGO_OCTETS` mis en mégaoctets, « {poids} »
+ *  `AVANT_DECODAGE.octets` — jamais « 1 Mo » écrit en dur, qui mentirait le
+ *  jour où la cible changerait. R5 (le refus du STOCKAGE) vit dans
+ *  `erreurs.js`, R6 et R7 (les refus de la BASE) aussi. */
+export const PHRASES_DES_REFUS = Object.freeze({
+  R1: 'Ce fichier est un PDF. Opus lit un logo en image : demandez-le en PNG à qui l’a dessiné.',
+  R2: 'Ce fichier est un SVG, une image dessinée. Opus lit un logo en image : demandez-le en PNG à qui l’a dessiné.',
+  R3: 'Ce fichier n’a pas pu être lu comme une image. Opus lit un logo en PNG ou en JPEG.',
+  R4: 'Même réduit, ce logo pèse plus de {limite}, la limite d’Opus. Un logo aussi lourd est souvent une photo : '
+    + 'choisissez une version plus simple.',
+  /* R4 bis a DEUX formes (écart au cahier, qui n'en écrivait qu'une,
+     « ({largeur} × {hauteur} pixels, ou plus de 30 Mo) ») : un fichier
+     refusé pour son POIDS n'a pas toujours de dimensions lues (un HEIC venu
+     de Fichiers), et une image refusée pour ses PIXELS n'est pas forcément
+     lourde — la phrase dit ce qui a été mesuré, et rien d'autre. */
+  R4bis: 'Cette image est trop grande pour un logo ({largeur} × {hauteur} pixels) : choisissez une version plus petite.',
+  R4bisPoids: 'Cette image est trop grande pour un logo (plus de {poids}) : choisissez une version plus petite.',
+  R8: 'Ce fichier est un {format}. Opus lit un logo en image : enregistrez-le en PNG, puis choisissez-le de nouveau.',
+});
+
+const UN_MO = 1048576;
+/** DES OCTETS EN MÉGAOCTETS, en entiers seulement (ce fichier est « pur » :
+ *  ni arrondi flottant, ni `toFixed`) — « 1 Mo », « 30 Mo », ou un dixième
+ *  tronqué, « 1,5 Mo ». Une limite dite « plus de 1 Mo » ne doit jamais se
+ *  lire « 1 Mo, pour 1 Mo au plus » (ECT-16). */
+export function enMegaoctets(octets) {
+  if (!Number.isInteger(octets) || octets < 0) return '';
+  const dixiemes = (octets * 10 - ((octets * 10) % UN_MO)) / UN_MO;
+  const entier = (dixiemes - (dixiemes % 10)) / 10;
+  const reste = dixiemes % 10;
+  return reste === 0 ? `${entier} Mo` : `${entier},${reste} Mo`;
+}
+
+/* Un nombre de pixels lisible : « 1200 », jamais « 1 200 » (la phrase T16
+   l'écrit ainsi, et un espace insécable n'apporte rien à quatre chiffres). */
+const pixels = (n) => (Number.isInteger(n) && n > 0 ? String(n) : '?');
+
+/** LA PHRASE D'UN REFUS — `refus` (de `planDePreparation`, de `suiteDuPlan`,
+ *  ou `R3` quand la sortie ne se relit pas), `format` (R8), `largeur`,
+ *  `hauteur` (R4 bis, quand on les sait). Chaque « {…} » est rempli par une
+ *  FONCTION de remplacement (la règle de 2b-6, ÉCRAN-3) : un nom n'est
+ *  jamais lu comme un motif de `replace`. Un refus inconnu rend R3 : « ce
+ *  fichier n'a pas pu être lu », jamais une phrase vide. */
+export function phraseDuRefus({ refus, format = null, largeur = null, hauteur = null } = {}) {
+  const avec = (gabarit, valeurs) => Object.keys(valeurs).reduce(
+    (t, cle) => t.replace(`{${cle}}`, () => valeurs[cle]), gabarit,
+  );
+  if (refus === 'R4') return avec(PHRASES_DES_REFUS.R4, { limite: enMegaoctets(CIBLE_DU_LOGO_OCTETS) });
+  if (refus === 'R4bis') {
+    const connues = Number.isInteger(largeur) && Number.isInteger(hauteur) && largeur > 0 && hauteur > 0;
+    return connues
+      ? avec(PHRASES_DES_REFUS.R4bis, { largeur: pixels(largeur), hauteur: pixels(hauteur) })
+      : avec(PHRASES_DES_REFUS.R4bisPoids, { poids: enMegaoctets(AVANT_DECODAGE.octets) });
+  }
+  if (refus === 'R8') return avec(PHRASES_DES_REFUS.R8, { format: format === 'EPS' ? 'EPS' : 'PSD' });
+  if (refus === 'R1' || refus === 'R2' || refus === 'R3') return PHRASES_DES_REFUS[refus];
+  return PHRASES_DES_REFUS.R3;
+}

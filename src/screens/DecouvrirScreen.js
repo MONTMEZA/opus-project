@@ -10,7 +10,7 @@ import {
 import { BtnMain, BtnMini, EmptyState, TextArea, Field } from '../components/ui';
 import ArtisanRow from '../components/ArtisanRow';
 import { Sparkles, Search } from '../components/icons';
-import { avgReviews } from '../data/demo';
+import { avgReviews } from '../lib/notes-pro';
 import { ChampMetier } from '../components/SelecteurMetiers';
 import { exerce } from '../lib/metiers';
 import { correspond, texteDePro } from '../lib/recherche';

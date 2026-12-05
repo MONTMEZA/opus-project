@@ -29,7 +29,56 @@
  * « quelque chose », sans savoir quoi. À changer à chaque modification de
  * fond des textes ci-dessous.
  */
-export const VERSION = '2026-11-24';
+export const VERSION = '2026-12-05';
+/* 05/12/2026 — LA PRÉSENTATION DE VOS DEVIS ET VOTRE LOGO (étape « modèles
+   et logo », M2 ; sections 46.1 bis et 54 de `schema.sql`, cahier M2 §6.4 ;
+   décisions du propriétaire du 01/12 — trois présentations, le choix une
+   fois dans « Mon entreprise », le logo PRIVÉ, en PNG ou en JPEG, depuis la
+   Photothèque ou Fichiers — et du 02/12 : Q1 à Q4, les quatre
+   recommandations, dont Q3, les deux phrases des conditions). Ce qui a
+   changé DE FOND :
+     - DES DONNÉES NOUVELLES COLLECTÉES dans « Mon entreprise » : la
+       présentation choisie pour vos devis et votre logo si vous en envoyez
+       un — deux colonnes de la table privée `emetteur`, et le fichier dans
+       un espace de stockage PRIVÉ à part, `logos`, qu'aucune règle ne
+       laisse lire à l'administration. « Ce que nous collectons » les nomme
+       dans la phrase de « Mon entreprise », AVANT « Aucun écran d'Opus ne
+       les montre », dont la promesse les couvre (en M2 rien n'est remis :
+       elle reste vraie, et 2c-4 la reprendra), et dit, après la phrase des
+       pièces lisibles par l'administration, que l'espace du logo n'en est
+       PAS ; « Ce que les autres voient de vous » range le logo parmi les
+       espaces privés ;
+     - UN FICHIER RETIRÉ QUI RESTE : un logo retiré ou remplacé reste dans
+       l'espace privé jusqu'à la suppression du compte, comme une pièce
+       retirée d'une fiche (aucun client ne retire un fichier, lot S-a) —
+       « Combien de temps » le dit, et l'export ne le rend ni par son
+       contenu ni par son adresse (`EXCLUSIONS_DE_L_EXPORT`, qui le dit
+       désormais aussi pour une attestation et un certificat retirés) ;
+     - UNE BASE LÉGALE : garder la présentation et le logo, et imprimer ce
+       logo sur vos devis — exécution du contrat (« Pourquoi, et sur quelle
+       base ») ;
+     - LE TÉLÉPHONE : la copie d'un logo choisi va dans le dossier
+       temporaire de l'application, comme celle d'une photo ou d'une pièce
+       jointe ; le logo lu pour l'aperçu d'un devis n'est jamais écrit sur le
+       téléphone (« Cookies et traceurs ») ;
+     - UNE SECTION NOUVELLE DES CONDITIONS, « Votre logo », et UNE
+       INTERDICTION dans « Ce qui est interdit » : les deux phrases de la
+       décision Q3 du 02/12, MOT POUR MOT, à faire relire par un juriste
+       avant l'ouverture au public (J-M2-1 à J-M2-3) ;
+     - RIEN D'AUTRE : aucune décision automatique (choisir une présentation
+       n'est pas une décision sur quelqu'un) ; aucun texte ne dit qu'un logo
+       s'affiche sur la fiche publique, ni qu'il n'est « lisible que par
+       vous » (il s'imprime chez le client, le jour où un devis sera remis) ;
+       « Vos tarifs et vos prix » ne change pas ;
+     - LA MÊME LIMITE QUE LES VERSIONS PRÉCÉDENTES : aucun écran ne fait
+       ré-accepter les conditions à un compte existant, et le préavis de
+       quinze jours du règlement 2019/1150 (art. 3.2) s'appliquerait. Sans
+       effet tant que STATUT vaut 'essai' ; à organiser avant l'ouverture au
+       public (A-FAIRE ; la ré-acceptation reste reportée à 2c-3).
+   Cette version prend la date du commit des textes (05/12/2026) — jamais
+   plus loin que le lendemain du jour où l'on publie, sinon la base range la
+   trace d'acceptation à vide (`verifier-legal`). */
+/* VERSION PRÉCÉDENTE : '2026-11-24'. */
 /* 24/11/2026 — LE LABEL RGE ET LES SOUS-TRAITANTS (étape 2b-6 du module
    devis ; sections 46 et 49 de `schema.sql`, cahier 2b-6 §4 ; décisions du
    propriétaire du 23/11 — Q5 : deux questions par devis, P1 : une liste à
@@ -1042,7 +1091,9 @@ export const EXCLUSIONS_DE_L_EXPORT = 'Ce qui n’y figure pas forme une liste f
   + 'droit de lire : vous avez ce que vous avez écrit ; l’identité de l’administrateur qui a décidé, et la note qu’il écrit en traitant '
   + 'un signalement — c’est le travail de modération d’Opus, pas une donnée sur vous, et vous '
   + 'avez l’état du signalement et sa date ; vos fichiers eux-mêmes, que le fichier rend par '
-  + 'leur adresse pour rester lisible ; et ce qu’un artisan tient sur vous dans son carnet ou '
+  + 'leur adresse pour rester lisible — sauf un fichier retiré d’une fiche (une attestation, un '
+  + 'certificat, un logo), qui n’est rendu ni par son contenu ni par son adresse, mais reste '
+  + 'dans votre espace privé jusqu’à la suppression de votre compte ; et ce qu’un artisan tient sur vous dans son carnet ou '
   + 'ses devis, qui relève de lui : c’est à lui de vous le rendre.';
 
 /**
@@ -1484,6 +1535,22 @@ export const CGU = [
       + 'pourrait l’amener à les communiquer.',
   },
   {
+    /* LE LOGO DE L'ENTREPRISE (M2, décision Q3 du 02/12/2026 — la phrase
+       recommandée, MOT POUR MOT, avec la typographie du projet) : il reste
+       celui de l'artisan ; Opus le garde et le reproduit sur les devis qu'il
+       prépare avec Opus, le temps que ces devis sont conservés. À faire
+       relire par un juriste avant l'ouverture au public (J-M2-1 : faut-il
+       une autorisation, ou Opus n'est-il qu'un outil ; J-M2-2 : la durée,
+       pour un devis remis qui survivrait au compte). `verifier-legal`
+       (section « Étape M2 ») la garde mot pour mot. */
+    titre: 'Votre logo',
+    texte: 'Le logo que vous enregistrez dans « Mon entreprise » reste le vôtre. En '
+      + 'l’enregistrant, vous autorisez Opus à le conserver dans un espace privé et à le '
+      + 'reproduire sur les devis que vous préparez avec Opus — leur aperçu, et les documents '
+      + 'que vous remettrez à vos clients —, aussi longtemps que ces devis sont conservés. Vous '
+      + 'garantissez avoir le droit de l’utiliser.',
+  },
+  {
     titre: 'Ce qui est interdit',
     /* « Demandez une vérification à la main » est IMPOSSIBLE depuis un
        compte déjà professionnel (la base réserve la demande aux
@@ -1522,7 +1589,8 @@ export const CGU = [
       + 'de TVA qui n’est pas celui que l’administration fiscale a attribué à son '
       + 'entreprise : le compte peut être fermé. Déclarer dans « Mon entreprise » un signe '
       + 'de qualité que son entreprise ne détient pas, ou pour des travaux qu’il ne couvre '
-      + 'pas : le compte peut être fermé.',
+      + 'pas : le compte peut être fermé. Enregistrer comme logo celui d’une autre entreprise, '
+      + 'ou une marque, sans en avoir le droit : le compte peut être fermé.',
   },
   {
     titre: 'Modération',
@@ -1897,7 +1965,8 @@ export const CONFIDENTIALITE = [
       + 'd’installation), vos signes de qualité (label RGE : l’organisme, l’intitulé, le '
       + 'numéro, les travaux couverts, la date de fin et le certificat), vos sous-traitants (nom '
       + 'ou raison sociale, numéro SIRET, s’ils détiennent un label RGE, pour quels travaux, '
-      + 'jusqu’à quand, et leur justificatif), et vos tarifs (frais de déplacement, taux horaire et son décompte, '
+      + 'jusqu’à quand, et leur justificatif), la présentation choisie pour vos devis et votre logo si vous en '
+      + 'envoyez un, et vos tarifs (frais de déplacement, taux horaire et son décompte, '
       + 'majoration de nuit et de week-end, prix du devis) ; et vos devis en préparation '
       + 'eux-mêmes : leur objet, le lieu et le délai des travaux, une éventuelle retenue de '
       + 'garantie, leur réduction, leur acompte et sa nature, leur durée de validité, s’ils sont '
@@ -1926,7 +1995,8 @@ export const CONFIDENTIALITE = [
       + 'vérifie pas l’identité des particuliers, et quelqu’un qui ouvre un compte particulier, '
       + 'un artisan compris, peut les lire. Les attestations jointes, les certificats de vos '
       + 'signes de qualité et les justificatifs de vos sous-traitants, comme vos autres documents '
-      + 'professionnels, sont aussi lisibles par l’administration d’Opus. Si vous répondez ou '
+      + 'professionnels, sont aussi lisibles par l’administration d’Opus. Votre logo, lui, est rangé '
+      + 'dans un espace privé à part, que les outils de l’administration d’Opus ne lisent pas. Si vous répondez ou '
       + 'avez répondu aux urgences : votre métier d’urgence, votre rayon d’intervention et votre '
       + 'délai d’arrivée habituel, et si vous y répondez encore, lisibles par les utilisateurs '
       + 'connectés d’Opus — plus par un visiteur sans compte —, même après avoir cessé d’y '
@@ -2029,8 +2099,8 @@ export const CONFIDENTIALITE = [
       + 'tarifs et vos prix », dans les conditions d’utilisation).\n\n'
       + 'Les photos et les vidéos que vous publiez — photo de profil, bannière, publications, '
       + 'photos d’une demande ou d’une annonce — sont rangées à une adresse publique : '
-      + 'quiconque la connaît peut les ouvrir ; vos justificatifs et les pièces jointes des '
-      + 'messages, eux, sont rangés dans des espaces privés. L’administration d’Opus lit en '
+      + 'quiconque la connaît peut les ouvrir ; vos justificatifs, les pièces jointes des '
+      + 'messages et le logo de vos devis, eux, sont rangés dans des espaces privés. L’administration d’Opus lit en '
       + 'plus ce que ses outils lui montrent : les fiches à contrôler et leurs justificatifs ; '
       + 'les signalements, avec un court extrait du contenu signalé ; les demandes d’ouverture '
       + 'de compte professionnel, avec le nom, la ville et la date d’inscription de la personne '
@@ -2120,7 +2190,8 @@ export const CONFIDENTIALITE = [
       + 'la déclaration sur l’honneur après trois : exécution du contrat. Vous proposer, '
       + 'pendant que vous chiffrez, les phrases et les prix de '
       + 'référence de votre base de postes, et vous signaler un écart avec ce prix : '
-      + 'exécution du contrat. Remettre en avant vos publications et appliquer ses limites '
+      + 'exécution du contrat. Garder la présentation de vos devis et votre logo, et imprimer ce '
+      + 'logo sur vos devis : exécution du contrat. Remettre en avant vos publications et appliquer ses limites '
       + '— une fois tous les sept jours par publication, trois sur sept jours par '
       + 'professionnel — : exécution du contrat.',
   },
@@ -2451,7 +2522,8 @@ export const CONFIDENTIALITE = [
       + 'Une demande de partenariat refusée reste enregistrée tant que les deux '
       + 'comptes existent : c’est elle qui empêche de la renvoyer en boucle à celui qui '
       + 'l’a refusée — celui-ci peut l’effacer. Un certificat, un justificatif ou une attestation '
-      + 'retiré d’une fiche reste dans votre espace privé jusqu’à la suppression de votre compte. '
+      + 'retiré d’une fiche, et un logo retiré ou remplacé, restent dans votre espace privé jusqu’à '
+      + 'la suppression de votre compte. '
       + 'Les photos d’une publication supprimée, d’une demande refermée ou d’une '
       + 'annonce retirée, et vos anciennes photos de profil ou de bannière, restent en ligne, '
       + 'lisibles par qui connaît leur adresse, jusqu’à la suppression de votre compte. '
@@ -2507,9 +2579,11 @@ export const CONFIDENTIALITE = [
       + 'professionnel avant d’avoir confirmé votre adresse électronique, le message de cette '
       + 'demande, avec cette adresse, qui s’efface une fois joint à votre demande, à votre '
       + 'première connexion ; et les copies des photos et des documents que vous choisissez '
-      + 'd’envoyer — une photo réduite, une attestation, une pièce jointe —, que le téléphone '
+      + 'd’envoyer — une photo réduite, une attestation, une pièce jointe, un logo —, que le téléphone '
       + 'range dans un dossier temporaire de l’application : Opus ne les efface pas à la '
-      + 'déconnexion, le téléphone les vide de lui-même quand il manque de place. C’est pourquoi aucun '
+      + 'déconnexion, le téléphone les vide de lui-même quand il manque de place. Le logo téléchargé '
+      + 'pour l’aperçu d’un devis n’est jamais écrit sur le téléphone ; il reste en mémoire le temps '
+      + 'de l’aperçu. C’est pourquoi aucun '
       + 'bandeau de consentement ne vous est présenté : il n’y a rien à '
       + 'consentir. Si une version web d’Opus voit le jour, ce même jeton y '
       + 'sera rangé dans le stockage local du navigateur, avec le même statut.',

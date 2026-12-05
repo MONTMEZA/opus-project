@@ -11615,6 +11615,265 @@ await section('Pour le remettre passe au VERT quand rien ne manque — « Muret 
   }
 });
 
+/* ======================================================================== */
+/*  M2, ÉTAPE 4 — « Mon entreprise » → « Présentation de vos devis »         */
+/* ======================================================================== */
+/* LA DERNIÈRE SECTION (cahier M2 §7.9, EN DERNIER) : elle recharge une
+   démonstration neuve, et rend la fiche de démonstration sans présentation
+   ni logo en partant (`__opusPresentationDemo(null, null)`). Les phrases
+   sont écrites ICI en toutes lettres — une mesure qui les importerait du
+   code suivrait un texte fautif. Le logo d'essai est le dessin du logo de
+   l'écran de démarrage (`assets/splash-icon.png`, PNG transparent de
+   1024 × 1024) : rien d'inventé, rien de réel envoyé nulle part. */
+await section('M2 : « Mon entreprise » → « Présentation de vos devis » — la carte ; le mode qui n’écrit rien sans appui (« Épuré » touché n’est pas un changement) ; un logo choisi par la Photothèque, préparé, son cadre qui suit la présentation ; la bande sur une image préparée ; tout inactif pendant l’envoi ; enregistré ; retiré en deux appuis ; l’aperçu d’un brouillon s’ouvre dans la présentation enregistrée (cahier §5.1, §5.2, §7.9)', async () => {
+  const tailleAvant = page.viewportSize();
+  let etape = 'début';
+  const LOGO_ESSAI = 'assets/splash-icon.png';
+  const P = {
+    titre: 'Présentation de vos devis',
+    aucune: 'Aucune choisie : l’aperçu de vos devis s’ouvre en « Épuré ».',
+    aucunLogo: 'Aucun logo.',
+    aideCarte: 'Elle vaut pour tous vos devis. Pour voir un de vos devis dans chaque présentation : ouvrez-le, puis « Aperçu du devis » (sur iPhone).',
+    choisir: 'Choisir la présentation et le logo',
+    modifier: 'Modifier la présentation et le logo',
+    intro: 'Elle vaut pour tous vos devis : leur aperçu s’ouvre dans cette présentation, et vous pouvez y essayer les deux autres sans rien changer.',
+    parDefaut: 'C’est la présentation par défaut.',
+    aPeuPres: 'Votre logo s’imprimera à peu près ainsi. La vraie page se voit dans « Aperçu du devis » d’un de vos devis.',
+    preparation: 'Préparation de votre logo…',
+    envoi: 'Envoi du logo…',
+    enregistrer: 'Enregistrer la présentation',
+    nePasGarder: 'Ne pas garder cette image',
+    retirer: 'Retirer le logo de vos devis',
+    cout: 'Vos devis s’imprimeront sans logo. Le fichier reste dans votre espace privé jusqu’à la suppression de votre compte. Touchez de nouveau pour confirmer.',
+    enAttente: 'Le logo sera retiré à l’enregistrement.',
+    lesDeux: 'Logo et présentation enregistrés pour la démonstration : rien n’est écrit en base.',
+    retire: 'Logo retiré pour la démonstration : rien n’est écrit en base.',
+    logoSeul: 'Logo enregistré pour la démonstration : rien n’est écrit en base.',
+    classique: 'Présentation : Classique.',
+    imageMode: 'Votre logo, à peu près comme il s’imprimera',
+    imageCarte: 'Votre logo',
+  };
+  const FERMER_ME = 'Fermer « Mon entreprise »';
+  const enMode = async () => (await texteLu()).includes(P.intro);
+  const ouvrirMonEntreprise = async () => {
+    await toucher(page.getByRole('tab', { name: 'Profil' }));
+    await attendre(900);
+    await toucher(parLibelle('Mon entreprise : identité et informations de devis'));
+    await parLibelle(FERMER_ME).waitFor({ timeout: 6000 });
+    await jusqua(async () => (await texteLu()).includes(P.titre), 6000);
+    await attendre(500);
+  };
+  const ouvrirLeMode = async () => {
+    if (!(await parLibelle(FERMER_ME).count())) await ouvrirMonEntreprise();
+    await toucher(page.getByRole('button', { name: new RegExp(`^(${echapper(P.choisir)}|${echapper(P.modifier)})`) }).first());
+    await jusqua(enMode, 6000);
+    await attendre(400);
+  };
+  /* La place du cadre dans sa bande blanche : à gauche, au centre, à droite. */
+  const placeDuCadre = () => page.evaluate((alt) => {
+    const img = document.querySelector(`img[alt="${alt}"]`);
+    if (!img) return null;
+    const b = img.getBoundingClientRect();
+    let bande = img.parentElement;
+    while (bande && bande.getBoundingClientRect().width < b.width + 12) bande = bande.parentElement;
+    if (!bande) return null;
+    const p = bande.getBoundingClientRect();
+    const gauche = b.left - p.left;
+    const droite = p.right - b.right;
+    let cote = 'centre';
+    if (gauche < droite - 8) cote = 'gauche';
+    else if (droite < gauche - 8) cote = 'droite';
+    return { cote, gauche: Math.round(gauche), droite: Math.round(droite), largeur: Math.round(b.width) };
+  }, P.imageMode);
+  const radio = (nom) => page.getByRole('radio', { name: new RegExp(`^${nom}`) }).first();
+  const choisirFichier = async (porte) => {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser', { timeout: 12000 }),
+      toucher(page.getByRole('button', { name: new RegExp(`^${porte} : `) }).first()),
+    ]);
+    await chooser.setFiles(LOGO_ESSAI);
+  };
+  try {
+    /* UNE DÉMONSTRATION NEUVE, sur le compte pro (le geste de 2c-1). */
+    etape = 'une démonstration neuve, sur le compte pro';
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto(`http://localhost:${PORT}`, { waitUntil: 'domcontentloaded' });
+    await jusqua(async () => (await page.getByText('JE SUIS UN PROFESSIONNEL').count()) > 0
+      || (await page.getByRole('tab', { name: 'Profil' }).count()) > 0, 120000, 500);
+    if (await page.getByText('JE SUIS UN PROFESSIONNEL').count()) {
+      await toucher(page.getByText('JE SUIS UN PROFESSIONNEL').first());
+      await attendre(3000);
+    }
+    if (await page.getByText('Plus tard').first().count()) { await toucher(page.getByText('Plus tard').first()); await attendre(800); }
+    exiger(/MODE DÉMONSTRATION/.test(await texte()), 'la page rechargée est en démonstration, sur le compte pro');
+    exiger(await page.evaluate(() => typeof globalThis.__opusPresentationDemo === 'function'
+      && globalThis.__opusPresentationDemo(null, null) === true), 'la fiche de démonstration part sans présentation ni logo (le crochet de développement)');
+
+    /* 1. LA CARTE, en lecture. */
+    etape = 'la carte, en lecture';
+    await ouvrirMonEntreprise();
+    const t1 = await texteLu();
+    verifier(`la carte « ${P.titre} » : « ${P.aucune} », « ${P.aucunLogo} », son aide, et « ${P.choisir} »`,
+      t1.includes(P.aucune) && t1.includes(P.aucunLogo) && t1.includes(P.aideCarte)
+      && (await page.getByRole('button', { name: new RegExp(`^${echapper(P.choisir)}`) }).count()) === 1);
+    await amenerAuTexte(P.titre);
+    await capture('m2-carte-vide');
+
+    /* 2. LE MODE : rien d'écrit sans appui ; « Épuré » touché n'est pas un changement. */
+    etape = 'le mode, à l’ouverture';
+    await ouvrirLeMode();
+    const t2 = await texteLu();
+    verifier(`le mode : son intro, « ${P.parDefaut} », trois boutons radio et « Épuré » seul coché — aucune écriture`,
+      t2.includes(P.parDefaut) && (await page.locator('[role="radio"]').count()) === 3
+      && (await page.locator('[role="radio"][aria-checked="true"]').count()) === 1
+      && (await radio('Épuré').getAttribute('aria-checked')) === 'true');
+    await jugerCibles('le mode « Présentation de vos devis »', (c) => c.dansModale);
+    await toucher(parLibelle(FERMER_ME));
+    await attendre(500);
+    verifier('S51 — ouvert puis la croix, sans rien toucher : AUCUNE bande « Quitter sans enregistrer »', (await bouton('Quitter sans enregistrer').count()) === 0);
+    if (await bouton('Quitter sans enregistrer').count()) await toucher(bouton('Rester'));
+    await ouvrirLeMode();
+    await toucher(radio('Épuré'));
+    await toucher(parLibelle(FERMER_ME));
+    await attendre(500);
+    verifier('S59 — « Épuré » touché quand rien n’est enregistré, puis la croix : AUCUNE bande (ce n’est pas un changement)',
+      (await bouton('Quitter sans enregistrer').count()) === 0);
+    if (await bouton('Quitter sans enregistrer').count()) await toucher(bouton('Rester'));
+
+    /* 3. LE LOGO, par la Photothèque : préparé, son cadre suit la présentation. */
+    etape = 'le logo, par la Photothèque';
+    await ouvrirLeMode();
+    await toucher(radio('Classique'));
+    await page.evaluate((phrase) => {
+      window.__opusPreparationVue = false;
+      const o = new MutationObserver(() => { if (document.body.innerText.includes(phrase)) window.__opusPreparationVue = true; });
+      o.observe(document.body, { childList: true, subtree: true, characterData: true });
+      window.__opusObservateurPreparation = o;
+    }, P.preparation);
+    await choisirFichier('Photothèque');
+    const pret = await jusqua(async () => /\d+ × \d+ pixels/.test(await texteLu()), 20000);
+    await page.evaluate(() => { if (window.__opusObservateurPreparation) window.__opusObservateurPreparation.disconnect(); });
+    const t3 = await texteLu();
+    const dims = (t3.match(/(\d+) × (\d+) pixels/) || []);
+    verifier(`la Photothèque : « ${P.preparation} » le temps de la préparation, puis l’image prête — « ${dims[0] || '?'} », « ${P.aPeuPres.slice(0, 40)}… », « ${P.nePasGarder} »`,
+      !!pret && (await page.evaluate(() => window.__opusPreparationVue)) === true
+      && Number(dims[1]) > 0 && Number(dims[1]) <= 1024 && t3.includes(P.aPeuPres)
+      && (await bouton(P.nePasGarder).count()) === 1 && (await page.locator(`img[alt="${P.imageMode}"]`).count()) === 1);
+    const places = {};
+    for (const [nom, attendue] of [['Classique', 'centre'], ['Épuré', 'gauche'], ['Compact', 'droite'], ['Classique', 'centre']]) {
+      await toucher(radio(nom));
+      await attendre(300);
+      places[nom] = await placeDuCadre();
+      verifier(`…le cadre du logo suit la présentation : « ${nom} » → ${attendue} (${JSON.stringify(places[nom])})`,
+        !!places[nom] && places[nom].cote === attendue);
+    }
+    await amenerAuTexte(P.aPeuPres);
+    await capture('m2-mode-image-prete');
+    etape = 'la bande sur une image préparée';
+    await toucher(parLibelle(FERMER_ME));
+    await attendre(500);
+    verifier('une image préparée, puis la croix : la bande « Quitter sans enregistrer » s’offre (rien n’est écrit)',
+      (await bouton('Quitter sans enregistrer').count()) === 1);
+    await toucher(bouton('Rester'));
+    await attendre(400);
+
+    /* 4. ENREGISTRER : pendant l'envoi, rien n'est actif ; la croix attend. */
+    etape = 'l’envoi';
+    const envois0 = await page.evaluate(() => window.__opusEcrituresLieux);
+    await page.evaluate(() => { window.__opusPauseLieux = 3000; });
+    await toucher(bouton(P.enregistrer));
+    await jusqua(async () => (await texteLu()).includes(P.envoi), 2500, 50);
+    const pendant = await page.evaluate(() => {
+      const porte = (debut) => [...document.querySelectorAll('[role="button"],button')].find((b) => (b.getAttribute('aria-label') || '').startsWith(debut));
+      const groupe = document.querySelector('[role="radiogroup"]');
+      const parTexte = (t) => [...document.querySelectorAll('[role="button"],button')].find((b) => (b.innerText || '').trim() === t);
+      const inactif = (b) => !!b && (b.getAttribute('aria-disabled') === 'true' || b.disabled === true);
+      return {
+        photos: inactif(porte('Photothèque : ')),
+        fichiers: inactif(porte('Fichiers : ')),
+        groupe: !!groupe && getComputedStyle(groupe).pointerEvents === 'none',
+        enregistrer: inactif(parTexte('Envoi du logo…')),
+        annuler: inactif(parTexte('Annuler')),
+      };
+    });
+    verifier(`S97 — PENDANT l’envoi (« ${P.envoi} ») : les deux portes, le groupe des présentations, le bouton principal et « Annuler » sont inactifs (${JSON.stringify(pendant)})`,
+      Object.values(pendant).every((v) => v === true));
+    await toucher(parLibelle(FERMER_ME));
+    verifier(`…la croix PENDANT l’envoi : « Mon entreprise » reste ouverte et dit « ${ATTENDEZ_ME.slice(0, 40)}… » — pas de « Quitter sans enregistrer »`,
+      (await texteLu()).includes(ATTENDEZ_ME) && (await parLibelle(FERMER_ME).count()) === 1 && (await bouton('Quitter sans enregistrer').count()) === 0);
+    const fini = await jusqua(async () => (await texteLu()).includes(P.lesDeux), 10000);
+    await page.evaluate(() => { window.__opusPauseLieux = null; });
+    const t4 = await texteLu();
+    verifier(`enregistré : « ${P.lesDeux.slice(0, 45)}… », UN envoi (${(await page.evaluate(() => window.__opusEcrituresLieux)) - envois0}), la carte dit « ${P.classique} », montre le logo, et propose « ${P.modifier} »`,
+      !!fini && (await page.evaluate(() => window.__opusEcrituresLieux)) - envois0 === 1
+      && t4.includes(P.classique) && (await page.locator(`img[alt="${P.imageCarte}"]`).count()) === 1
+      && (await page.getByRole('button', { name: new RegExp(`^${echapper(P.modifier)}`) }).count()) === 1);
+    await amenerAuTexte(P.titre);
+    await capture('m2-carte-classique-logo');
+
+    /* 5. RETIRER : deux appuis, rien d'écrit avant « Enregistrer ». */
+    etape = 'retirer le logo';
+    await ouvrirLeMode();
+    const ecr0 = await page.evaluate(() => window.__opusEcrituresLieux);
+    await toucher(bouton(P.retirer));
+    const t5a = await texteLu();
+    verifier(`S53 — premier appui sur « ${P.retirer} » : la phrase du coût, « Confirmer le retrait », et rien d’autre`,
+      t5a.includes(P.cout) && (await page.getByText('Confirmer le retrait', { exact: true }).count()) === 1 && !t5a.includes(P.enAttente));
+    await toucher(page.getByText('Confirmer le retrait', { exact: true }).first());
+    const t5b = await texteLu();
+    verifier(`…second appui : « ${P.enAttente} » et « Annuler le retrait » — le retrait est EN ATTENTE, et la carte du logo s’est effacée`,
+      t5b.includes(P.enAttente) && (await bouton('Annuler le retrait').count()) === 1
+      && (await page.locator(`img[alt="${P.imageMode}"]`).count()) === 0);
+    await toucher(bouton(P.enregistrer));
+    const retire = await jusqua(async () => (await texteLu()).includes(P.retire), 8000);
+    verifier(`…« ${P.enregistrer} » : « ${P.retire.slice(0, 40)}… », la carte dit « ${P.aucunLogo} », et aucun envoi de fichier (${(await page.evaluate(() => window.__opusEcrituresLieux)) - ecr0})`,
+      !!retire && (await texteLu()).includes(P.aucunLogo) && (await page.locator(`img[alt="${P.imageCarte}"]`).count()) === 0
+      && (await page.evaluate(() => window.__opusEcrituresLieux)) - ecr0 === 0);
+
+    /* 6. UN LOGO SEUL, par Fichiers : la présentation n'est pas réécrite. */
+    etape = 'un logo seul, par Fichiers';
+    await ouvrirLeMode();
+    await choisirFichier('Fichiers');
+    await jusqua(async () => /\d+ × \d+ pixels/.test(await texteLu()), 20000);
+    await toucher(bouton(P.enregistrer));
+    const seul = await jusqua(async () => (await texteLu()).includes(P.logoSeul), 8000);
+    verifier(`S100 — un logo seul : « ${P.logoSeul.slice(0, 30)}… » (la présentation n’est PAS réécrite), la carte garde « ${P.classique} »`,
+      !!seul && (await texteLu()).includes(P.classique));
+    await toucher(parLibelle(FERMER_ME));
+    await jusqua(async () => (await parLibelle(FERMER_ME).count()) === 0, 4000);
+
+    /* 7. L'APERÇU D'UN BROUILLON s'ouvre dans la présentation ENREGISTRÉE. */
+    etape = 'l’aperçu de « Muret de clôture »';
+    await allerAMesDevis();
+    await ouvrirLeDevis('Muret de clôture');
+    const rangee = parLibelle(RANGEE_APERCU);
+    await rangee.scrollIntoViewIfNeeded().catch(() => {});
+    await toucher(rangee);
+    const ouvert = await jusqua(async () => (await page.locator('iframe').count()) === 1, 30000);
+    await attendre(1000);
+    const lu = await page.evaluate(() => {
+      const d = document.querySelector('[aria-label^="Présentation : "]');
+      return d ? d.getAttribute('aria-label') : null;
+    });
+    const doc = await page.locator('iframe').first().evaluate((f) => f.getAttribute('srcdoc') || '').catch(() => '');
+    verifier(`l’aperçu d’un brouillon s’ouvre dans la présentation ENREGISTRÉE (« ${lu} »), avec les titres de colonnes de « Classique » et UNE image : le logo`,
+      !!ouvert && lu === 'Présentation : Classique' && doc.includes('class="colonnes-entete"') && (doc.match(/<img /g) || []).length === 1);
+    await capture('m2-apercu-classique');
+    await toucher(parLibelle('Revenir au devis'));
+    await attendre(600);
+    await quitterLaSaisie();
+  } catch (e) {
+    throw new Error(`${etape} : ${e && e.message}`);
+  } finally {
+    await page.evaluate(() => {
+      window.__opusPauseLieux = null;
+      if (typeof globalThis.__opusPresentationDemo === 'function') globalThis.__opusPresentationDemo(null, null);
+    }).catch(() => {});
+    await page.setViewportSize(tailleAvant).catch(() => {});
+    await attendre(400);
+  }
+});
+
 /* LA PROPRIÉTÉ DES RANGÉES, en un chiffre : combien de propositions ont été
    jugées, dont combien à 320 points, et combien de détails la garde d'une
    ligne a coupés (l'historique ou l'origine, jamais le prix). */

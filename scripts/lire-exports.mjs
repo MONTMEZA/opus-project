@@ -189,6 +189,13 @@ const MARQUES_DE_DEVELOPPEMENT = [
      début ne prouverait rien. Absente du `.hbc` publié, présente dans le
      paquet de développement ; écrite dans ce seul fichier (S84). */
   { fichier: 'src/data/apercu-exemples.js', marque: 'A9KDHwf8Oct3jzDgPt8twoCbbsC7bsOAO303CANu9V0vDLjX' },
+  /* M2 (étape 4, 05/12/2026 ; décision Q4 du propriétaire, 02/12) : LE TEXTE
+     INVENTÉ DE LA DÉMONSTRATION (`src/data/demo.js`), chargé par `api.js`
+     dans la branche `__DEV__` seulement. Deux données de ce fichier : le
+     nom d'un artisan inventé, et un commentaire de démonstration. Absentes
+     du `.hbc` publié, présentes dans le paquet de développement. */
+  { fichier: 'src/data/demo.js', marque: 'Quintavel Serrurerie' },
+  { fichier: 'src/data/demo.js', marque: 'On attaque les murs la semaine prochaine' },
 ];
 /* LES RECETTES DES MENTIONS, SORTIES DE `src/` (étape 0 bis de M2,
    05/12/2026) : `commeImprime` et `PAIRES` ne servent qu'aux contrôles ;
