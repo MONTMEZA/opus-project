@@ -1741,6 +1741,43 @@ const morceau = (texte, debut, fin) => {
 const fonction = (nom) => morceau(SECTION_46, `create or replace function public.${nom}(`, '$$;');
 const contrainte = (nom) => morceau(SECTION_46 + SECTION_47, `add constraint ${nom}\n`, ';');
 const table = (nom) => morceau(SECTION_46, `create table if not exists public.${nom} (`, ');');
+/* LES COLONNES AJOUTÉES APRÈS COUP (étape 0 de M2, cahier M2 §7.1) : une
+   colonne née d'un `alter table … add` échappait à ce contrôle, qui ne
+   lisait que le `create table` — M2 ajoutera deux colonnes à `emetteur`
+   PAR CE CHEMIN. On lit donc AUSSI chaque `alter table` de la table,
+   PARTOUT dans `schema.sql` (sans commentaires), sous toutes ses formes :
+   `if exists`, `only`, `public.` et les guillemets facultatifs, la casse
+   ignorée, plusieurs clauses séparées par des virgules ; et dans chaque
+   clause `add [column] [if not exists] nom type` — `add constraint`, une clé
+   ou un `check` ne sont pas des colonnes. → `[{ nom, type }]`. */
+function clausesAuPremierNiveau(texte) {
+  const clauses = [];
+  let n = 0;
+  let chaine = false;
+  let debut = 0;
+  for (let i = 0; i < texte.length; i += 1) {
+    const c = texte[i];
+    if (c === '\'') chaine = !chaine;
+    if (chaine) continue;
+    if (c === '(') n += 1;
+    else if (c === ')') n -= 1;
+    else if (c === ',' && n === 0) { clauses.push(texte.slice(debut, i)); debut = i + 1; }
+  }
+  clauses.push(texte.slice(debut));
+  return clauses.map((x) => x.trim()).filter(Boolean);
+}
+const colonnesAjoutees = (nom) => {
+  const vues = [];
+  const re = new RegExp(`\\balter\\s+table\\s+(?:if\\s+exists\\s+)?(?:only\\s+)?(?:"?public"?\\s*\\.\\s*)?"?${nom}"?\\s+([^;]*);`, 'gi');
+  for (const m of SCHEMA.matchAll(re)) {
+    for (const clause of clausesAuPremierNiveau(m[1])) {
+      const c = /^add\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?"?(\w+)"?\s+(\w+)/i.exec(clause);
+      if (!c || /^(constraint|primary|unique|foreign|check|exclude)$/i.test(c[1])) continue;
+      vues.push({ nom: c[1].toLowerCase(), type: c[2].toLowerCase(), clause: clause.replace(/\s+/g, ' ') });
+    }
+  }
+  return vues;
+};
 const politiques = (t) => [...SCHEMA.matchAll(new RegExp(`create policy "([^"]+)" on public\\.${t}\\b[^;]*;`, 'g'))]
   .map((m) => m[0]);
 
@@ -1953,8 +1990,10 @@ if (!E) {
   /* --- 6.2-18 : les colonnes, dans les deux sens --- */
   {
     const POSEES_PAR_LA_BASE = ['pro_id', 'id', 'created_at', 'modifie_le', 'regime_tva_declare_le'];
-    const colonnes = (t) => [...table(t).matchAll(/^\s*(\w+)\s+(uuid|text|bigint|boolean|date|timestamptz)\b/gm)]
-      .map((m) => m[1]);
+    /* Celles du `create table`, ET celles d'un `alter table … add`, où
+       qu'il soit dans le fichier (étape 0 de M2). */
+    const colonnes = (t) => [...[...table(t).matchAll(/^\s*(\w+)\s+(uuid|text|bigint|boolean|date|timestamptz)\b/gm)]
+      .map((m) => m[1]), ...colonnesAjoutees(t).map((c) => c.nom)];
     /* `tarifs_pro` n'est plus comparée ICI : depuis le lot T, ses colonnes
        vivent aussi dans les `add column` de la section 47, et chacune
        devient lisible par les particuliers quand l'artisan affiche ses
@@ -1974,8 +2013,9 @@ if (!E) {
       return [...ecrites.filter((c) => !js.includes(c)).map((c) => `${t}.${c} n’est écrite par personne`),
         ...js.filter((c) => !ecrites.includes(c)).map((c) => `${t}.${c} est envoyée sans exister`)];
     });
-    verifier('`COLONNES_ECRITES` ↔ les `create table` d’`emetteur`, d’`emetteur_assurances`, d’`emetteur_lieux_depot`, '
-      + 'd’`emetteur_labels` et d’`emetteur_sous_traitants`, dans les deux sens',
+    verifier('`COLONNES_ECRITES` ↔ les colonnes d’`emetteur`, d’`emetteur_assurances`, d’`emetteur_lieux_depot`, '
+      + 'd’`emetteur_labels` et d’`emetteur_sous_traitants` — celles du `create table` ET celles d’un `alter table … add`, où qu’il '
+      + 'soit dans schema.sql et sous toutes ses formes —, dans les deux sens',
       TABLES_ICI.every((t) => colonnes(t).length > 0) && ecarts.length === 0, ecarts.join(' ; '));
     verifier('…et `tarifs_pro` a toujours son `create table` en section 46, avec sa clé',
       /^\s*pro_id\s+uuid primary key/m.test(table('tarifs_pro')),
@@ -2263,6 +2303,13 @@ if (!E) {
       if (/\bnot null\b/i.test(m[2])) nonNuls.push(`add column ${m[1]}`);
     }
     for (const m of (SECTION_46 + SECTION_47).matchAll(/alter column (\w+) set not null/gi)) nonNuls.push(`set not null ${m[1]}`);
+    /* …ni dans un `alter table … add` d'une de ces tables, où qu'il soit et
+       sous toutes ses formes (étape 0 de M2). */
+    for (const t of TABLES_46) {
+      for (const c of colonnesAjoutees(t)) {
+        if (/\bnot\s+null\b/i.test(c.clause) && !nonNuls.includes(`add column ${c.nom}`)) nonNuls.push(`add column ${c.nom}`);
+      }
+    }
     /* Deux tables FILLES depuis 2b-5 : leur `pro_id` est `not null`, leur
        clé est un `id`. Rien d'autre. QUATRE depuis 2b-6 : les signes de
        qualité et les sous-traitants, la même forme (cahier 2b-6, §2.8 n° 4). */
@@ -2355,7 +2402,10 @@ if (!E) {
       + 'ignorée, à la création comme à la mise à jour.');
     verifier('…et la date de modification aussi, par `clock_timestamp()`',
       /new\.modifie_le := clock_timestamp\(\);/.test(f) && !/\bnow\(\)/.test(f));
-    const colonnesTexte = [...table('emetteur').matchAll(/^\s*(\w+)\s+text\b/gm)].map((m) => m[1]);
+    /* Les colonnes texte du `create table`, ET celles d'un `alter table …
+       add` (étape 0 de M2) : une colonne ajoutée après coup se rogne aussi. */
+    const colonnesTexte = [...[...table('emetteur').matchAll(/^\s*(\w+)\s+text\b/gm)].map((m) => m[1]),
+      ...colonnesAjoutees('emetteur').filter((c) => c.type === 'text').map((c) => c.nom)];
     /* L'AFFECTATION entière, colonne par colonne : `new.x := nullif(btrim(
        coalesce(new.x, ''), E' \t\r\n'), '')`. Chercher seulement le
        morceau de droite laisserait passer une colonne rognée dans une
@@ -2365,7 +2415,7 @@ if (!E) {
     const rognee = (c) => new RegExp(`new\\.${c}\\s*:=\\s*${echapper(
       `nullif(btrim(coalesce(new.${c}, ''), E' \\t\\r\\n'), '');`)}`);
     const nonRognees = colonnesTexte.filter((c) => !rognee(c).test(f));
-    verifier('toutes les colonnes texte d’`emetteur` sont rognées — espaces, tabulations ET retours à la ligne',
+    verifier('toutes les colonnes texte d’`emetteur` (du `create table` et des `alter table … add`) sont rognées — espaces, tabulations ET retours à la ligne',
       colonnesTexte.length === 21 && nonRognees.length === 0,
       `${colonnesTexte.length} colonnes texte ; non rognées : ${nonRognees.join(', ') || 'aucune'}. Une `
       + 'garantie faite d’un seul retour à la ligne ne doit pas compter comme écrite, et le miroir de '

@@ -38,12 +38,23 @@
  * script n'est pas dans `npm run verifier`, et GitHub ne le lance pas.
  *
  *   npm run generer-pdf-apercu
+ *   npm run generer-pdf-apercu -- --seulement <nom>   (un seul PDF, nommé)
+ *
+ * `--seulement <nom>` (étape 0 de M2, critique PT-1) : n'écrit QUE ce PDF-là
+ * (un nom de `scripts/donnees/` que ce script fabrique ; répétable). Sans
+ * cette option, le script réécrit les trois — et deux fabrications ne
+ * rendant pas les mêmes octets, le témoin `apercu-chromium-1.pdf`, dont le
+ * code `tampon` a été VU sur l'iPhone le 30/11, changerait (MESURÉ par la
+ * critique PT de M2 : quatre ✘ dont H.6). Un nom inconnu est REFUSÉ avant
+ * toute fabrication, et rien n'est écrit. La variante XObject, demandée
+ * seule, se fait depuis le `apercu-chromium-1.pdf` DÉJÀ sur le disque —
+ * jamais depuis un premier PDF refait pour l'occasion, qu'on n'écrirait pas.
  *
  * Codes de sortie : 0 juste ; 1 un refus (la chaîne ne compose pas, un PDF
  * trop gros, sans police ou d'une seule page pour soixante lignes) ; 2 la
  * machine (ni Chromium, ni Playwright).
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -66,6 +77,27 @@ const PDFLib = exiger('@cantoo/pdf-lib');
 const machine = (m) => { console.error(`✘ La machine : ${m}`); process.exit(2); };
 const refus = (m) => { console.error(`✘ ${m}`); process.exit(1); };
 const sha256 = (o) => createHash('sha256').update(o).digest('hex');
+
+/* LES PDF QUE CE SCRIPT FABRIQUE, dans l'ordre ; et `--seulement`, lu ici,
+   AVANT toute fabrication : un nom inconnu est refusé sans rien écrire. */
+const LES_PDF = Object.freeze(['apercu-chromium-1.pdf', 'apercu-chromium-60.pdf', 'apercu-xobjet.pdf']);
+const SEULEMENT = (() => {
+  const noms = [];
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '--seulement') {
+      const nom = args[i + 1];
+      if (!nom || nom.startsWith('--')) refus('--seulement attend le nom d’un PDF : rien n’est fabriqué, rien n’est écrit.');
+      if (!LES_PDF.includes(nom)) {
+        refus(`--seulement « ${nom} » : ce script ne fabrique que ${LES_PDF.join(', ')} — rien n’est fabriqué, rien n’est écrit.`);
+      }
+      noms.push(nom);
+      i += 1;
+    } else refus(`argument inconnu « ${args[i]} » : rien n’est fabriqué, rien n’est écrit.`);
+  }
+  return noms.length ? new Set(noms) : null;
+})();
+const ECRITS = SEULEMENT ? LES_PDF.filter((n) => SEULEMENT.has(n)) : [...LES_PDF];
 
 /* Les polices engendrées : chargées ICI, au moment de s'en servir — jamais
    en haut d'un fichier (§4.9). */
@@ -242,7 +274,10 @@ const navigateur = await playwright.chromium.launch({ executablePath: CHROME });
 const pdfs = {};
 try {
   const version = navigateur.version();
-  for (const [nom, entrees] of [['apercu-chromium-1.pdf', UNE], ['apercu-chromium-60.pdf', ENTREES_60]]) {
+  /* Le premier n'est refait que s'il s'écrit ; la variante XObject demandée
+     seule part de celui qui est sur le disque. */
+  const aRefaire = [['apercu-chromium-1.pdf', UNE], ['apercu-chromium-60.pdf', ENTREES_60]].filter(([n]) => ECRITS.includes(n));
+  for (const [nom, entrees] of aRefaire) {
     const page = await navigateur.newPage();
     await page.setContent(pageDe(entrees, nom), { waitUntil: 'load' });
     await page.evaluate(() => document.fonts.ready);
@@ -258,8 +293,11 @@ try {
 
 /* LA VARIANTE XOBJECT : chaque page du premier, posée comme un XObject de
    forme sur une page de la même taille. */
-{
-  const src = await PDFLib.PDFDocument.load(pdfs['apercu-chromium-1.pdf'], { updateMetadata: false });
+if (ECRITS.includes('apercu-xobjet.pdf')) {
+  const premier = pdfs['apercu-chromium-1.pdf'] || (existsSync(path.join(DONNEES, 'apercu-chromium-1.pdf'))
+    ? readFileSync(path.join(DONNEES, 'apercu-chromium-1.pdf')) : null);
+  if (!premier) refus('la variante XObject part de apercu-chromium-1.pdf, absent du disque : rien n’est écrit.');
+  const src = await PDFLib.PDFDocument.load(premier, { updateMetadata: false });
   const d = await PDFLib.PDFDocument.create({ updateMetadata: false });
   d.setTitle(src.getTitle() || 'Aperçu du devis');
   d.setCreator('generer-pdf-apercu');
@@ -284,6 +322,9 @@ for (const [nom, octets] of Object.entries(pdfs)) {
   if (nom === 'apercu-chromium-60.pdf' && pages < 2) refus(`${nom} : une seule page pour soixante lignes.`);
   console.log(`  ${nom} : ${octets.length} octets, ${pages} page(s), polices ${polices.noms.join(', ')} — ${sha256(octets).slice(0, 16)}…`);
 }
+const aEcrire = Object.entries(pdfs).filter(([nom]) => ECRITS.includes(nom));
+if (aEcrire.length !== ECRITS.length) refus(`fabriqués ${aEcrire.map(([n]) => n).join(', ') || 'aucun'}, demandés ${ECRITS.join(', ')} : rien n’est écrit.`);
 mkdirSync(DONNEES, { recursive: true });
-for (const [nom, octets] of Object.entries(pdfs)) writeFileSync(path.join(DONNEES, nom), octets);
-console.log('✔ Les trois PDF sont écrits dans scripts/donnees/. Puis : npm run verifier-apercu -- --figer, et relisez le diff.');
+for (const [nom, octets] of aEcrire) writeFileSync(path.join(DONNEES, nom), octets);
+console.log(`✔ ${aEcrire.length === LES_PDF.length ? 'Les trois PDF sont écrits' : `${ECRITS.join(', ')} ${ECRITS.length > 1 ? 'sont écrits' : 'est écrit'}, et lui seul`} `
+  + 'dans scripts/donnees/. Puis : npm run verifier-apercu -- --figer, et relisez le diff.');

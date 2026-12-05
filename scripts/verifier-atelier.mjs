@@ -212,6 +212,31 @@ console.log('\nCe qui tourne tout seul');
     const oublies = ecrits.map((x) => x.replace('/tmp/', '')).filter((x) => !lecteur.includes(`'${x}'`));
     verifier(`…et \`scripts/lire-exports.mjs\` lit les ${ecrits.length} journaux et paquets que le job écrit`,
       !!lecteur && ecrits.length === 8 && oublies.length === 0, oublies.join(', ') || 'scripts/lire-exports.mjs absent');
+    /* LE PLAFOND ET LE SEUIL OÙ L'ON PRÉVIENT (décision du propriétaire du
+       02/12/2026, « Garder la limite » ; étape 0 de M2) : `lire-exports` ne
+       tourne que dans GitHub, après les exports — rien de cette commande ne
+       tenait ses deux nombres. Ils sont écrits ICI en dur : relever le
+       plafond (8 127 733 octets) ou toucher au seuil (15 000 octets de
+       marge) se DÉCIDE, dans les deux fichiers et le même commit. Et la
+       ligne « ⚠ » PRÉVIENT, elle ne refuse pas : elle est un `console.log`
+       sous un `if` qui compare la marge au seuil, jamais un `verifier(` ; le
+       seuil n'est nommé nulle part ailleurs. */
+    const lecteurSans = lecteur.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const declarations = (nom) => (lecteurSans.match(new RegExp(`\\b(?:const|let|var)\\s+${nom}\\b[^;]*;`, 'g')) || []);
+    const plafond = declarations('PLAFOND_HBC_IOS');
+    const seuil = declarations('SEUIL_POUR_PREVENIR');
+    verifier('…et `lire-exports` a son plafond du .hbc iOS en dur, une seule fois : 8 127 733 octets (le relever est une décision du propriétaire)',
+      plafond.length === 1 && plafond[0] === 'const PLAFOND_HBC_IOS = 8127733;', plafond.join(' | ') || 'aucune déclaration');
+    const usages = (lecteurSans.match(/\bSEUIL_POUR_PREVENIR\b/g) || []).length;
+    const iSi = lecteurSans.indexOf('if (PLAFOND_HBC_IOS - taille < SEUIL_POUR_PREVENIR) {');
+    const blocSi = iSi < 0 ? '' : lecteurSans.slice(iSi, lecteurSans.indexOf('\n  }', iSi) + 4);
+    verifier('…et son seuil où l’on PRÉVIENT, en dur, une seule fois : 15 000 octets de marge (décision du 02/12/2026) ; nommé à sa '
+      + 'déclaration, dans une seule comparaison « marge < seuil », et dans la phrase ; la ligne « ⚠ IL RESTE MOINS DE … OCTETS : '
+      + 'prévenir le propriétaire avant de continuer » est un console.log sous ce `if`, jamais un verifier( : elle ne rougit pas',
+    seuil.length === 1 && seuil[0] === 'const SEUIL_POUR_PREVENIR = 15000;' && usages === 3 && iSi >= 0
+      && /^if \(PLAFOND_HBC_IOS - taille < SEUIL_POUR_PREVENIR\) \{\n\s*console\.log\(`  ⚠ IL RESTE MOINS DE \$\{enOctets\(SEUIL_POUR_PREVENIR\)\} OCTETS : prévenir le propriétaire avant de continuer /.test(blocSi)
+      && !/\bverifier\(|\bprocess\.exit|\bthrow\b|echecs/.test(blocSi),
+    `${seuil.join(' | ') || 'aucune déclaration'} ; ${usages} usage(s) ; ${iSi < 0 ? 'pas de « if (PLAFOND_HBC_IOS - taille < SEUIL_POUR_PREVENIR) {»' : blocSi.slice(0, 200)}`);
   }
 }
 

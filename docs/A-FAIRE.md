@@ -6560,7 +6560,7 @@ PAGE-1 et TECHNIQUE-1 de M1, plus haut.
   forfaits » ; c'est la mesure de Chromium, crénage compris. La règle, elle,
   calcule 28,17 mm (19 238 unités, MESURÉ). Écrire les deux. Le palier de
   29 mm tient dans les deux cas.
-- [ ] **CONTROLES-1 de M1 bis — les lignes « fourniture non comprise » ou
+- [x] **CONTROLES-1 de M1 bis — les lignes « fourniture non comprise » ou
   « réparation urgente » ne sont dans aucun contrôle des largeurs.** Ni
   l'oracle (C.11.8 : ses porteurs sont le poste, le poste offert, l'option,
   l'option offerte) ni le balayage de `mesure-apercu` n'ont de ligne à
@@ -6573,7 +6573,23 @@ PAGE-1 et TECHNIQUE-1 de M1, plus haut.
   urgente », une option « fourniture non comprise ») ; sous ce sabotage,
   C.11.8 rougit (584 fautes), sans lui il reste vert. Et des lignes à
   précisions dans le balayage de `mesure-apercu`.
-- [ ] **CONTROLES-2 de M1 bis — les lignes rangées après une zone ou une
+  **Fait le 05/12/2026, à l'étape 0 de M2 (`b9d6933`).** L'oracle a les
+  trois porteurs (3 077 pages au lieu de 1 737) ; le TOTAL a aussi les
+  siens (un poste, un poste à précisions, un poste après une zone et une
+  pièce ; une option et une option à précisions), parce qu'une colonne
+  Total seule qui sautait les postes à précisions passait encore avec les
+  trois porteurs de la relecture (MESURÉ : code 0) ; « les porteurs vus »
+  lit le genre de chaque ligne dans le document et exige les sept. Le
+  balayage de `mesure-apercu` donne à chaque page une jumelle à précisions,
+  retenue à part (824 pages composées, 86 mesurées). Mesuré dans un clone,
+  avant puis après : la règle qui saute les postes à précisions —
+  `verifier-apercu` code 0, puis C.11.8 rouge (308 fautes) ; `mesure-apercu
+  --sans-application` 366 justes et 0 en échec, puis le balayage rouge ;
+  la colonne Total seule, code 0 puis C.11.8 rouge (16). (Le sabotage qui
+  saute TOUTES les lignes à précisions est vu depuis M1 bis par le cas
+  « deux options, fourniture non comprise » du corpus : la relecture ne
+  l'avait pas joué sous cette forme.) Aucune page ne change.
+- [x] **CONTROLES-2 de M1 bis — les lignes rangées après une zone ou une
   pièce ne sont vues que par Ec.** Une règle qui ne lit que les lignes
   d'avant la première zone fait rougir H.6 seul ; une fois Ec recopiée (le
   geste qu'une étape future fera), tout repasse au vert (MESURÉ). Effet :
@@ -6581,6 +6597,13 @@ PAGE-1 et TECHNIQUE-1 de M1, plus haut.
   mesurée : un porteur « poste après une zone et une pièce » (292 fautes
   sous ce sabotage). **À faire avant M2** : M2 recopiera Ec si la page
   « Classique » des exemples change (déduit).
+  **Fait le 05/12/2026, à l'étape 0 de M2 (`b9d6933`)**, avec CONTROLES-1.
+  Mesuré dans un clone : la règle qui ne lit que les lignes d'avant la
+  première zone — avant, H.6 seul, et `verifier-apercu` code 0 une fois Ec
+  recopiée (`c43441ca`) ; après, C.11.8 rouge dans les deux formes (292
+  fautes avec les trois porteurs de la relecture, comme mesuré par elle ;
+  308 avec ceux du total). La même règle sur la seule colonne Total : code
+  0, puis C.11.8 rouge (16).
 - [ ] **CONTROLES-3 de M1 bis — l'empreinte « colonnes » de B.15 couvre les
   DONNÉES de la règle (police, avances, paliers, marge), pas son CODE.** Le
   sabotage de CONTROLES-1 change les largeurs d'un vrai devis (le prix de
@@ -6772,6 +6795,7 @@ publie », appliquée à l'envoi : l'agent écrit, l'artisan envoie).
 
   **Avant de construire M2** : fermer CONTROLES-2 de M1 bis (voir (c bis)),
   pour que M2 ne puisse pas rendre la seule garde aveugle en recopiant Ec.
+  **Fait le 05/12/2026 (`b9d6933`)**, avec CONTROLES-1.
 - [ ] Puis 2c-3a, 2c-3b, 2c-4, 2c-5 (le numéro, la remise, l'envoi, la
   signature).
 

@@ -329,6 +329,13 @@ const AJOUTS_VIDES_DU_DEVIS = Object.freeze({
 /* LES ENTRÉES QUE L'INSTANTANÉ A GAGNÉES EN 2c-2 (les trois listes), et leur
    valeur vide : lues, et sans ligne. */
 const AJOUTS_VIDES_DES_ENTREES = Object.freeze({ lieux: [], labels: [], sousTraitants: [] });
+/* LE REGISTRE DES AJOUTS VIDES (étape 0 de M2, critique ECT-21 a) : chaque
+   `AJOUTS_VIDES_*` de ce fichier y est nommé, et B.15 exige, EN DUR, que
+   chacune de leurs valeurs soit `null` ou `[]`. Sans cela, déclarer
+   « vide » une valeur qui ne l'est pas — `presentation_devis: 'classique'`
+   — et l'ajouter aux cas anciens rendait leurs DONNÉES « inchangées », et
+   `--figer` sous une version montée l'aurait accepté. */
+const LES_AJOUTS_VIDES = Object.freeze({ AJOUTS_VIDES_DU_DEVIS, AJOUTS_VIDES_DES_ENTREES });
 /* LES DONNÉES D'UN CAS, SANS CE QUE 2c-2 A AJOUTÉ DE VIDE (cahier §3.17,
    critique CT1) : un cas ancien garde ses données AU CARACTÈRE PRÈS — sinon
    « données changées » le pardonnerait dans B.15, et effacerait la preuve
@@ -9309,8 +9316,10 @@ await sousGarde('H.5', async () => {
      relit ;
    - les DONNÉES d'un cas ancien ne changent pas (cahier 2c-2, §3.17) : un
      champ nouveau des données s'écrit seulement quand il n'est pas vide
-     (`sansLesAjoutsVides`) — sinon « données changées » pardonnerait le
-     cas, et effacerait la preuve ;
+     (`sansLesAjoutsVides`) ; et depuis l'étape 0 de M2, un cas ancien dont
+     les données ont changé est REFUSÉ, même par `--figer` (avant, il était
+     pardonné, et la preuve s'effaçait) — chaque valeur d'un ajout vide
+     déclaré est `null` ou `[]`, exigé en dur ;
    - sans `--figer`, toute différence rougit, et dit laquelle. */
 const FICHIER_EMPREINTES = 'scripts/donnees/apercu-empreintes.json';
 const EN_TETE_EMPREINTES = 'ENGENDRÉ par « npm run verifier-apercu -- --figer » : ne pas l’écrire à la main. '
@@ -9386,7 +9395,20 @@ function ecartsDesEmpreintes(ancien, actuel) {
     if (!a) { permis.push(`nouveau cas : ${nom}`); continue; }
     if (!b) { permis.push(`cas retiré : ${nom}`); continue; }
     if (egal(a, b)) continue;
-    if (a.donnees !== b.donnees) { permis.push(`données changées : ${nom}`); continue; }
+    /* DURCI à l'étape 0 de M2 (cahier M2 §7.1, §3.6) : les DONNÉES d'un cas
+       ANCIEN ne changent pas — au-delà des ajouts vides déclarés, que
+       `sansLesAjoutsVides` retire avant l'empreinte. Jusque-là, un tel cas
+       était pardonné sous `--figer` (« données changées », signalé
+       seulement) : un `logo_chemin` glissé dans un cas ancien serait passé,
+       avec la preuve qu'aucune de ses pages n'avait changé. Un cas dont les
+       données doivent changer est un cas NOUVEAU (un autre nom ; l'ancien
+       retiré, et C.11 a le voit) — ou une décision écrite ici, dans le même
+       commit (`cas-remise.json` régénéré, par exemple). */
+    if (a.donnees !== b.donnees) {
+      interdits.push(`${nom} : les DONNÉES d’un cas ancien ont changé (au-delà des ajouts vides déclarés) — un cas ancien garde ses `
+        + 'données ; un cas dont les données changent est un cas nouveau, sous un autre nom');
+      continue;
+    }
     const avant = interdits.length;
     /* L'instantané PORTE les versions de la composition et du gabarit
        (`versions`, §3.9) : il change aussi quand l'une d'elles monte. */
@@ -9613,6 +9635,20 @@ section(`B.15 Les empreintes (K8) : instantané, document, page, tampon — ${FI
 await sousGarde('B.15', async () => {
   const { actuel, doublons } = await empreintesActuelles();
   verifier('B.15 chaque cas a un nom à lui (sinon deux empreintes se recouvriraient)', doublons.length === 0, doublons.join(' | '));
+  /* LA GARDE DES AJOUTS VIDES (étape 0 de M2, ECT-21 a) : chaque
+     `AJOUTS_VIDES_*` déclaré dans ce fichier est au registre
+     (`LES_AJOUTS_VIDES`), et chacune de ses valeurs est `null` ou `[]` —
+     écrit EN DUR, jugé avant tout `--figer` : un « ajout vide » qui ne l'est
+     pas ne s'écrit jamais. */
+  const declares = [...new Set([...sansCommentaires(lire('scripts/verifier-apercu.mjs'))
+    .matchAll(/\b(?:const|let|var)\s+(AJOUTS_VIDES_[A-Z0-9_]+)\b/g)].map((m) => m[1]))].sort();
+  const auRegistre = Object.keys(LES_AJOUTS_VIDES).sort();
+  const pasVides = Object.entries(LES_AJOUTS_VIDES).flatMap(([n, o]) => Object.entries(o)
+    .filter(([, v]) => !(v === null || (Array.isArray(v) && v.length === 0))).map(([k, v]) => `${n}.${k} = ${JSON.stringify(v)}`));
+  const gardeDesAjouts = egal(declares, auRegistre) && declares.length >= 2 && pasVides.length === 0;
+  verifier(`B.15 les ajouts vides sont VIDES : chacun des ${declares.length} AJOUTS_VIDES_* déclarés est au registre (LES_AJOUTS_VIDES), `
+    + 'et chacune de leurs valeurs est null ou [] — sinon une valeur déclarée « vide » rendrait des données changées « inchangées »',
+  gardeDesAjouts, `déclarés : ${declares.join(', ')} ; au registre : ${auRegistre.join(', ')} ; pas vides : ${pasVides.join(' | ') || '—'}`);
   const nbCas = Object.keys(actuel.cas).length;
   const ancien = existsSync(FICHIER_EMPREINTES) ? JSON.parse(lire(FICHIER_EMPREINTES)) : null;
   if (FIGER) {
@@ -9620,17 +9656,12 @@ await sousGarde('B.15', async () => {
       verifier('B.15 --figer ne tourne jamais en CI : les empreintes se figent sur un poste, et leur diff se relit', false, 'CI');
       return;
     }
+    if (!gardeDesAjouts) return;
     const { permis, interdits } = ancien ? ecartsDesEmpreintes(ancien, actuel) : { permis: ['premier --figer'], interdits: [] };
-    verifier('B.15 --figer : aucune empreinte ne change sous la même version (sinon : montez VERSION_COMPOSITION, VERSION_GABARIT '
-      + 'ou VERSION_INSTANTANE, et relisez pourquoi)', interdits.length === 0, interdits.slice(0, 6).join(' | '));
+    verifier('B.15 --figer : aucune empreinte ne change sous la même version, et les données d’aucun cas ancien ne changent (sinon : '
+      + 'montez VERSION_COMPOSITION, VERSION_GABARIT ou VERSION_INSTANTANE, et relisez pourquoi ; un cas dont les données changent '
+      + 'prend un nom nouveau)', interdits.length === 0, interdits.slice(0, 6).join(' | '));
     if (interdits.length) return;
-    /* Les cas dont les DONNÉES ont changé sont pardonnés (ce n'est plus le
-       même cas) : ils se disent À PART, en entier, pour que le diff relu les
-       voie — 2c-2 a pour règle que les données des cas anciens ne changent
-       pas (§3.17, CT1). */
-    const donneesChangees = permis.filter((p) => p.startsWith('données changées : '));
-    console.log(`  ${donneesChangees.length ? '⚠' : '…'} ${donneesChangees.length} cas dont les DONNÉES ont changé`
-      + `${donneesChangees.length ? ` : ${donneesChangees.map((p) => p.slice('données changées : '.length)).join(' ; ')}` : ''}.`);
     writeFileSync(FICHIER_EMPREINTES, ecrireEmpreintes(actuel));
     console.log(`  ✎ ${FICHIER_EMPREINTES} écrit : ${nbCas} cas, ${Object.keys(actuel.tampons).length} tampons — `
       + `${permis.length ? `${permis.length} différence(s) : ${permis.slice(0, 5).join(' ; ')}${permis.length > 5 ? ' ; …' : ''}` : 'rien n’a changé'}.`);
@@ -9640,7 +9671,8 @@ await sousGarde('B.15', async () => {
   if (!ancien) return;
   verifier('B.15 son en-tête dit qu’il est engendré', ancien._ === EN_TETE_EMPREINTES, String(ancien._));
   const { permis, interdits } = ecartsDesEmpreintes(ancien, actuel);
-  verifier('B.15 aucune empreinte n’a changé sous la même version (instantané, document, page, tampon)', interdits.length === 0,
+  verifier('B.15 aucune empreinte n’a changé sous la même version (instantané, document, page, tampon), et les données d’aucun cas '
+    + 'ancien n’ont changé', interdits.length === 0,
     `${interdits.slice(0, 5).join(' | ')} — montez la version qui convient, puis --figer, et relisez le diff`);
   verifier(`B.15 les ${nbCas} cas et les ${Object.keys(actuel.tampons).length} tampons = le fichier, au caractère près`,
     egal(ancien.versions, actuel.versions) && egal(ancien.cas, actuel.cas) && egal(ancien.tampons, actuel.tampons),

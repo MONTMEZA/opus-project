@@ -76,8 +76,16 @@ create table if not exists storage.buckets (
   id   text primary key,
   name text,
   public boolean default false,
-  file_size_limit bigint
+  file_size_limit bigint,
+  allowed_mime_types text[]
 );
+/* `allowed_mime_types` (étape 0 de M2, cahier M2 §7.1) : la vraie
+   `storage.buckets` l'a, et l'espace `logos` de M2 s'y restreint aux images
+   PNG et JPEG. Sans elle, un essai qui crée cet espace échouerait ici sur une
+   colonne absente, et non sur la règle qu'il éprouve. L'`alter` suit pour
+   une grappe locale née avant elle (`create table if not exists` ne touche
+   pas une table qui existe déjà). */
+alter table storage.buckets add column if not exists allowed_mime_types text[];
 create table if not exists storage.objects (
   id        uuid primary key default gen_random_uuid(),
   bucket_id text references storage.buckets(id),

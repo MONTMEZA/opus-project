@@ -141,6 +141,15 @@ const MAGIE_HERMES = Buffer.from([0xc6, 0x1f, 0xbc, 0x03, 0xc1, 0x03, 0x19, 0x1f
    RELEVER EST UNE DÉCISION DU PROPRIÉTAIRE, PAS UN RÉGLAGE : on cherche
    d'abord ce qui a grossi. */
 const PLAFOND_HBC_IOS = 8127733;
+/* LE SEUIL OÙ L'ON PRÉVIENT, en octets de marge sous le plafond — la
+   décision du propriétaire du 02/12/2026 (« Garder la limite », TECHNIQUE-1
+   de M1) : plus de budget par étape ; le plafond reste la seule limite, et
+   dès qu'il reste MOINS de 15 000 octets sous lui, on PRÉVIENT le
+   propriétaire AVANT de continuer, en cherchant d'abord quoi alléger. Ce
+   n'est pas un refus : la ligne « ⚠ » ne fait rougir aucune vérification
+   (seul le dépassement du plafond rougit). `verifier-atelier` tient les deux
+   nombres en dur : changer l'un ou l'autre se décide. */
+const SEUIL_POUR_PREVENIR = 15000;
 const enOctets = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 /* LES DONNÉES DE DÉVELOPPEMENT, et leurs MARQUES (M0, mesurées le 30/11) :
@@ -290,6 +299,11 @@ if (paquets['paquet-ios']) {
   const taille = b.length;
   console.log(`  · taille du .hbc iOS : ${enOctets(taille)} octets · plafond : ${enOctets(PLAFOND_HBC_IOS)} · `
     + `marge : ${enOctets(PLAFOND_HBC_IOS - taille)}`);
+  /* L'AVERTISSEMENT (décision du 02/12/2026) : une ligne, jamais un refus. */
+  if (PLAFOND_HBC_IOS - taille < SEUIL_POUR_PREVENIR) {
+    console.log(`  ⚠ IL RESTE MOINS DE ${enOctets(SEUIL_POUR_PREVENIR)} OCTETS : prévenir le propriétaire avant de continuer `
+      + `(marge : ${enOctets(PLAFOND_HBC_IOS - taille)} octets ; chercher d’abord quoi alléger — l’alarme n’est pas relevée)`);
+  }
   verifier(`le .hbc iOS (${enOctets(taille)} octets) ne dépasse pas le plafond de ${enOctets(PLAFOND_HBC_IOS)} octets`,
     taille <= PLAFOND_HBC_IOS,
     `${enOctets(taille - PLAFOND_HBC_IOS)} octets de trop. Relever ce plafond est une DÉCISION du propriétaire, pas un réglage : `

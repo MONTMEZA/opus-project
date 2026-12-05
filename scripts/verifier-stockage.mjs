@@ -27,6 +27,11 @@
  *      `move` / `copy` ;
  *   C. un espace créé dans schema.sql que la fonction Edge `compte` ne vide
  *      pas ;
+ *   C bis. (étape 0 de M2) un espace PRIVÉ (`public = false`, posé par
+ *      l'`insert` ou par un `update` de storage.buckets) qui n'est pas dans
+ *      `ESPACES_PRIVES` de `src/lib/storage.js`, ou un nom de cette liste qui
+ *      n'est pas un espace privé ; un espace PUBLIC hors d'`ESPACES_PUBLICS`
+ *      (ce contrôle), ou l'inverse — ouvrir un espace au public se décide ;
  *   D. le badge suspendu : la règle de l'écran (`src/lib/verification.js`)
  *      tourne sur les MÊMES cas que `supabase/essais-section-51a.sql`, et la
  *      base tient les cinq points de la décision D4 ;
@@ -48,7 +53,11 @@ const RACINE = resolve(process.argv[2] || process.cwd());
 const importer = (f) => import(pathToFileURL(join(RACINE, f)).href);
 const lire = (f) => readFileSync(join(RACINE, f), 'utf8');
 const ESPACES_PUBLICS = ['avatars', 'bannieres', 'publications'];
-const ESPACES_FIGES = ['documents', 'pieces-jointes', 'devis'];
+/* Les espaces FIGÉS : aucune politique UPDATE ni DELETE ne les nomme.
+   `devis` (2c) et `logos` (M2, l'espace privé du logo de l'entreprise) y
+   sont AVANT d'exister : une politique qui les ouvrirait rougit dès le jour
+   où on l'écrit (étape 0 de M2, cahier M2 §7.1). */
+const ESPACES_FIGES = ['documents', 'pieces-jointes', 'devis', 'logos'];
 const PERMIS = {
   UPDATE: [],                 // option 1 : personne ne remplace un fichier
   DELETE: ESPACES_PUBLICS,    // option 1 : on retire SES photos publiques
@@ -226,6 +235,112 @@ for (const e of crees) {
   else ko(`${e} : créé dans schema.sql, mais la fonction compte ne le vide pas`);
 }
 
+
+console.log('— C bis. Public ou privé : chaque espace privé est dans ESPACES_PRIVES (storage.js), et chaque espace public dans ESPACES_PUBLICS');
+{
+  /* POURQUOI (étape 0 de M2, cahier M2 §7.1) : rien ne vérifiait qu'un
+     espace est PRIVÉ, ni que l'écran le sait. Un espace privé absent
+     d'`ESPACES_PRIVES` ferait ranger une adresse publique morte (le défaut
+     de `pieces-jointes`, le 04/10) ; un espace créé public par erreur
+     rendrait lisible, par son adresse, ce que l'écran croit privé. L'état
+     de chaque espace se lit dans schema.sql (sans commentaires), dans
+     l'ORDRE du fichier, comme une base neuve le verrait : l'`insert into
+     storage.buckets (colonnes) values (…)` (un `public` absent vaut
+     `false`, le défaut de la colonne), un `on conflict … do update set
+     public = …`, puis chaque `update storage.buckets set … public = …
+     where id = '…'` ou `where id in (…)`. Une valeur qui n'est ni `true` ni
+     `false`, ou un `where` illisible, rougit : ce contrôle ne devine pas. */
+  const auPremierNiveau = (t, sep = ',') => {
+    const parts = [];
+    let n = 0;
+    let chaine = false;
+    let debut = 0;
+    for (let i = 0; i < t.length; i += 1) {
+      const c = t[i];
+      if (c === "'") chaine = !chaine;
+      if (chaine) continue;
+      if (c === '(' || c === '[') n += 1;
+      else if (c === ')' || c === ']') n -= 1;
+      else if (c === sep && n === 0) { parts.push(t.slice(debut, i)); debut = i + 1; }
+    }
+    parts.push(t.slice(debut));
+    return parts.map((x) => x.trim());
+  };
+  const groupes = (t) => {
+    const g = [];
+    let i = 0;
+    while (i < t.length) {
+      while (i < t.length && /[\s,]/.test(t[i])) i += 1;
+      if (t[i] !== '(') break;
+      const p = parenthese(t, i);
+      if (!p) break;
+      g.push(p.dedans);
+      i = p.fin + 1;
+    }
+    return g;
+  };
+  const booleen = (v) => (/^true$/i.test(v) ? true : /^false$/i.test(v) ? false : null);
+  const etat = new Map();
+  const illisibles = [];
+  const ordres = [...schema.matchAll(/\b(insert\s+into|update)\s+storage\.buckets\b([\s\S]*?);/gi)];
+  for (const m of ordres) {
+    const corps = m[2];
+    if (/^insert/i.test(m[1])) {
+      const mc = /^\s*\(([^)]*)\)\s*values\s*([\s\S]*)$/i.exec(corps);
+      if (!mc) { illisibles.push(`insert sans liste de colonnes : « ${corps.trim().slice(0, 80)} »`); continue; }
+      const cols = mc[1].split(',').map((c) => c.trim().replace(/"/g, '').toLowerCase());
+      const iConflit = mc[2].search(/\bon\s+conflict\b/i);
+      const valeurs = iConflit < 0 ? mc[2] : mc[2].slice(0, iConflit);
+      const conflit = iConflit < 0 ? '' : mc[2].slice(iConflit);
+      const surConflit = /\bdo\s+update\s+set\b([\s\S]*)$/i.exec(conflit);
+      for (const g of groupes(valeurs)) {
+        const v = auPremierNiveau(g);
+        const id = (v[cols.indexOf('id')] || '').replace(/^'|'$/g, '');
+        if (!id) { illisibles.push(`un espace sans id : « ${g} »`); continue; }
+        let pub = cols.includes('public') ? booleen(v[cols.indexOf('public')]) : false;
+        if (surConflit) {
+          const a = auPremierNiveau(surConflit[1]).map((x) => /^"?public"?\s*=\s*(.+)$/i.exec(x)).find(Boolean);
+          if (a) pub = /^excluded\.public$/i.test(a[1].trim()) ? pub : booleen(a[1].trim());
+        }
+        if (pub === null) illisibles.push(`${id} : une valeur de « public » qui n’est ni true ni false`);
+        else etat.set(id, pub);
+      }
+    } else {
+      const mu = /^\s*set\s+([\s\S]*?)\s+where\s+([\s\S]*)$/i.exec(corps);
+      if (!mu) { illisibles.push(`update sans set … where : « ${corps.trim().slice(0, 80)} »`); continue; }
+      const a = auPremierNiveau(mu[1]).map((x) => /^"?public"?\s*=\s*(.+)$/i.exec(x)).find(Boolean);
+      if (!a) continue;
+      const pub = booleen(a[1].trim());
+      const w = mu[2].trim();
+      const un = /^id\s*=\s*'([^']+)'$/i.exec(w);
+      const plusieurs = /^id\s+in\s*\(([^()]*)\)$/i.exec(w);
+      const ids = un ? [un[1]] : plusieurs ? [...plusieurs[1].matchAll(/'([^']+)'/g)].map((x) => x[1]) : null;
+      if (pub === null || !ids) { illisibles.push(`update de « public » illisible : « ${corps.trim().slice(0, 120)} »`); continue; }
+      ids.forEach((id) => etat.set(id, pub));
+    }
+  }
+  const prives = [...etat].filter(([, p]) => p === false).map(([id]) => id).sort();
+  const publics = [...etat].filter(([, p]) => p === true).map(([id]) => id).sort();
+  const codeStockage = sansCommentaires(lire('src/lib/storage.js'));
+  const decls = [...codeStockage.matchAll(/\bexport\s+const\s+ESPACES_PRIVES\s*=\s*\[([^\]]*)\]\s*;/g)];
+  const liste = decls.length === 1 && /^\s*('[^']+'\s*,\s*)*('[^']+')?\s*,?\s*$/.test(decls[0][1])
+    ? [...decls[0][1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort() : null;
+  if (illisibles.length) ko(`storage.buckets illisible : ${illisibles.join(' | ')}`);
+  if (etat.size === 0) ko('aucun espace lu dans schema.sql : le contrôle ne lit rien');
+  if (!liste) ko(`ESPACES_PRIVES (src/lib/storage.js) : ${decls.length} déclaration(s) — une seule, faite de noms entre apostrophes, est attendue`);
+  else {
+    const manquent = prives.filter((e) => !liste.includes(e));
+    const enTrop = liste.filter((e) => !prives.includes(e));
+    if (manquent.length) ko(`espace(s) PRIVÉ(S) dans schema.sql, absent(s) d’ESPACES_PRIVES (src/lib/storage.js) : ${manquent.join(', ')} — l’écran y rangerait une adresse publique morte`);
+    if (enTrop.length) ko(`ESPACES_PRIVES nomme ce qui n’est pas un espace privé de schema.sql : ${enTrop.join(', ')}${enTrop.some((e) => publics.includes(e)) ? ' (créé PUBLIC)' : ''}`);
+    if (!manquent.length && !enTrop.length) ok(`les ${prives.length} espaces privés de schema.sql = ESPACES_PRIVES de storage.js : ${prives.join(', ')}`);
+  }
+  const pubManquent = publics.filter((e) => !ESPACES_PUBLICS.includes(e));
+  const pubEnTrop = ESPACES_PUBLICS.filter((e) => !publics.includes(e));
+  if (pubManquent.length) ko(`espace(s) PUBLIC(S) dans schema.sql hors d’ESPACES_PUBLICS (ce contrôle) : ${pubManquent.join(', ')} — ouvrir un espace au public se décide, ici`);
+  if (pubEnTrop.length) ko(`ESPACES_PUBLICS (ce contrôle) nomme ce qui n’est pas un espace public de schema.sql : ${pubEnTrop.join(', ')}`);
+  if (!pubManquent.length && !pubEnTrop.length) ok(`les ${publics.length} espaces publics de schema.sql = ESPACES_PUBLICS : ${publics.join(', ')}`);
+}
 
 console.log('— B bis. Le chemin HTTP direct du téléphone (storage.js)');
 {
