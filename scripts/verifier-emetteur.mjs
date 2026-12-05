@@ -2007,9 +2007,16 @@ if (!E) {
        colonnes écrites ↔ `COLONNES_ECRITES` (six chacune) ; `id`, `pro_id`
        et `created_at` posés par la base. */
     const TABLES_ICI = ['emetteur', 'emetteur_assurances', 'emetteur_lieux_depot', 'emetteur_labels', 'emetteur_sous_traitants'];
+    /* M2 (46.1 bis) : les deux colonnes de « Présentation de vos devis »
+       ont leur PROPRE liste, `COLONNES_DE_LA_PRESENTATION` — le grand
+       formulaire ne les envoie jamais. Les colonnes écrites d'`emetteur`
+       sont l'UNION des deux listes, et les deux sont DISJOINTES. */
+    const ecritesJs = (t) => (t === 'emetteur'
+      ? [...(E.COLONNES_ECRITES.emetteur || []), ...(E.COLONNES_DE_LA_PRESENTATION || [])]
+      : (E.COLONNES_ECRITES[t] || []));
     const ecarts = TABLES_ICI.flatMap((t) => {
       const ecrites = colonnes(t).filter((c) => !POSEES_PAR_LA_BASE.includes(c));
-      const js = E.COLONNES_ECRITES[t] || [];
+      const js = ecritesJs(t);
       return [...ecrites.filter((c) => !js.includes(c)).map((c) => `${t}.${c} n’est écrite par personne`),
         ...js.filter((c) => !ecrites.includes(c)).map((c) => `${t}.${c} est envoyée sans exister`)];
     });
@@ -2017,9 +2024,65 @@ if (!E) {
       + 'd’`emetteur_labels` et d’`emetteur_sous_traitants` — celles du `create table` ET celles d’un `alter table … add`, où qu’il '
       + 'soit dans schema.sql et sous toutes ses formes —, dans les deux sens',
       TABLES_ICI.every((t) => colonnes(t).length > 0) && ecarts.length === 0, ecarts.join(' ; '));
+    const presentation = E.COLONNES_DE_LA_PRESENTATION || [];
+    verifier('`COLONNES_DE_LA_PRESENTATION` vaut exactement `presentation_devis` et `logo_chemin`, disjointe de '
+      + '`COLONNES_ECRITES.emetteur` — et le grand formulaire (`pourLaBase(\'emetteur\', …)`) ne les envoie JAMAIS (M2)',
+      JSON.stringify(presentation) === JSON.stringify(['presentation_devis', 'logo_chemin'])
+      && presentation.every((c) => !E.COLONNES_ECRITES.emetteur.includes(c))
+      && JSON.stringify(Object.keys(E.pourLaBase('emetteur', {
+        telephone: '02 98 00 00 00', presentation_devis: 'classique', logo_chemin: 'u/logo-1764700000000.png',
+      }))) === JSON.stringify(['telephone']),
+      'Un formulaire ouvert sur une lecture ancienne renverrait sinon un logo ou un choix périmé, et l’effacerait.');
     verifier('…et `tarifs_pro` a toujours son `create table` en section 46, avec sa clé',
       /^\s*pro_id\s+uuid primary key/m.test(table('tarifs_pro')),
       'Ses colonnes de prix sont comparées par `verifier-tarifs`, la liste fermée des tarifs affichés.');
+  }
+
+  /* --- M2 (46.1 bis) : la présentation et le chemin du logo — les deux
+     contraintes, leurs miroirs, et la liste des présentations --- */
+  {
+    /* LA LISTE DES PRÉSENTATIONS EST LA MÊME EN TROIS ENDROITS : la
+       contrainte (ce que la base accepte), le miroir (ce que la
+       démonstration accepte) et `PRESENTATIONS` (`devis-html.js`, ce que le
+       gabarit sait rendre). Une présentation que la base accepte et que le
+       gabarit ne connaît pas ferait LEVER l'aperçu ; l'inverse rendrait
+       « Enregistrer » impossible pour une présentation qu'on peut essayer. */
+    const c = contrainte('emetteur_presentation_check');
+    const m = /check \(presentation_devis is null or presentation_devis in \(([^()]*)\)\)/.exec(c);
+    const duSql = m ? [...m[1].matchAll(/'([^']*)'/g)].map((x) => x[1]) : null;
+    let G = null;
+    try { G = await import('../src/lib/devis-html.js'); } catch (e) { G = null; }
+    const essais = ['epure', 'classique', 'compact', 'moderne', 'Classique', 'epure ', '', null];
+    const accepteMiroir = essais.filter((v) => E.CONTRAINTES.emetteur.emetteur_presentation_check({ presentation_devis: v }) === null);
+    verifier('`emetteur_presentation_check` = le miroir = `PRESENTATIONS` (`devis-html.js`) : epure, classique, compact — et rien d’autre',
+      JSON.stringify(duSql) === JSON.stringify(['epure', 'classique', 'compact'])
+      && G && JSON.stringify([...G.PRESENTATIONS]) === JSON.stringify(duSql)
+      && JSON.stringify(accepteMiroir) === JSON.stringify(['epure', 'classique', 'compact', null])
+      && E.validerEmetteur({ presentation_devis: ' classique\t' }).ok
+      && E.validerEmetteur({ presentation_devis: 'moderne' }).contrainte === 'emetteur_presentation_check',
+      `SQL : ${JSON.stringify(duSql)} ; PRESENTATIONS : ${G ? JSON.stringify([...G.PRESENTATIONS]) : 'illisible'} ; `
+      + `le miroir accepte : ${JSON.stringify(accepteMiroir)}.`);
+
+    /* LE CHEMIN DU LOGO : le miroir FAIT TOURNER sur les cas de
+       `essais-section-54.sql` (cas 7). La base lit `pro_id` sur la ligne :
+       sans lui, l'expression vaut `null` et laisse passer, le miroir aussi. */
+    const A = 'a5400000-0000-4000-8000-00000000000a';
+    const B = 'a5400000-0000-4000-8000-00000000000b';
+    const refuse = (chemin, proId = A) => E.CONTRAINTES.emetteur.emetteur_logo_chemin_check({ pro_id: proId, logo_chemin: chemin }) === 'logo_chemin';
+    const refus = [`${B}/logo-1764700000000.png`, `${A}/x/logo-1764700000000.png`, `${A}/../logo-1764700000000.png`,
+      `${A}/logo-1764700000000.svg`, `${A}/logo-1764700000000.jpeg`, `https://exemple.test/${A}/logo-1764700000000.png`,
+      `${A.toUpperCase()}/logo-1764700000000.png`, `${A}/logo-176470000000.png`, `${A}/logo-1764700000000.png.html`,
+      `${A}/page.html`, `${A}/logo-1764700000000.PNG`];
+    const bons = [`${A}/logo-1764700000000.png`, `${A}/logo-1764700000000.jpg`];
+    const sql = /add constraint emetteur_logo_chemin_check\s+check \(logo_chemin is null or logo_chemin ~ \('\^' \|\| pro_id::text \|\| '\/logo-\[0-9\]\{13\}\[\.\]\(png\|jpg\)\$'\)\);/.test(SCHEMA);
+    verifier('`emetteur_logo_chemin_check` : `<pro_id>/logo-<13 chiffres>.png|jpg`, un niveau — la base et le miroir, sur les cas de l’essai 54',
+      sql && bons.every((ch) => !refuse(ch)) && refus.every((ch) => refuse(ch))
+      && !refuse(`${A}/logo-1764700000000.png`, null)
+      && E.validerEmetteur({ pro_id: A, logo_chemin: ` ${A}/logo-1764700000000.png\n` }).ok
+      && E.validerEmetteur({ pro_id: A, logo_chemin: ' \t ' }).ok
+      && E.validerEmetteur({ pro_id: A, logo_chemin: `${B}/logo-1764700000000.png` }).contrainte === 'emetteur_logo_chemin_check',
+      `la forme SQL ${sql ? 'est' : 'n’est PAS'} celle attendue ; refus manqués : ${refus.filter((ch) => !refuse(ch)).join(', ') || 'aucun'} ; `
+      + `bons refusés : ${bons.filter((ch) => refuse(ch)).join(', ') || 'aucun'}.`);
   }
 
   /* --- 6.3-21 : qui lit, qui écrit --- */
@@ -2415,8 +2478,10 @@ if (!E) {
     const rognee = (c) => new RegExp(`new\\.${c}\\s*:=\\s*${echapper(
       `nullif(btrim(coalesce(new.${c}, ''), E' \\t\\r\\n'), '');`)}`);
     const nonRognees = colonnesTexte.filter((c) => !rognee(c).test(f));
+    /* 21 → 23 (M2, 46.1 bis) : `presentation_devis` et `logo_chemin`,
+       ajoutées par `alter table … add column`, se rognent aussi. */
     verifier('toutes les colonnes texte d’`emetteur` (du `create table` et des `alter table … add`) sont rognées — espaces, tabulations ET retours à la ligne',
-      colonnesTexte.length === 21 && nonRognees.length === 0,
+      colonnesTexte.length === 23 && nonRognees.length === 0,
       `${colonnesTexte.length} colonnes texte ; non rognées : ${nonRognees.join(', ') || 'aucune'}. Une `
       + 'garantie faite d’un seul retour à la ligne ne doit pas compter comme écrite, et le miroir de '
       + 'démonstration rogne le même jeu de caractères.');

@@ -1,0 +1,571 @@
+# Ce que doit rendre supabase/essais-section-54.sql, joué par `npm run essais-sql`
+# (scripts/jouer-essais-sql.mjs). ENGENDRÉ par
+# `npm run essais-sql -- --figer essais-section-54` : ne s'écrit pas à la main. Un changement
+# se relit dans le diff — [sortie] est la sortie de psql, normalisée, ligne à
+# ligne —, puis se commite avec sa raison. Le compte d’erreurs figé ici doit
+# rester celui que l’essai ANNONCE quand il en annonce un.
+oracle: 2
+essai: essais-section-54
+
+[partie essai]
+erreurs: 18
+valeurs-jugees: 48
+[erreurs]
+| @ --- 2 b. A envoie dans le dossier de B (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 c. P, particulier, envoie dans SON dossier (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 d. un visiteur envoie dans le dossier de A (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 bis a. A, dans son dossier, un sous-dossier (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 bis b. A, dans son dossier, un nom libre (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 bis c. A, dans son dossier, logo-….png.html (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 bis d. A, dans son dossier, un .jpeg (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 bis e. A, dans son dossier, un .svg (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 4 d. A remplace son logo par la sonde upsert de storage-api (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy (USING expression) for table "objects"
+| @ --- 4 bis d. B remplace le logo de A par la sonde upsert (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 6 a. une présentation inconnue (attendu : ERROR emetteur_presentation_check)
+|   23514 new row for relation "emetteur" violates check constraint "emetteur_presentation_check"
+| @ --- 7 b. le dossier de B (attendu : ERROR emetteur_logo_chemin_check)
+|   23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+| @ --- 7 c. un second niveau (attendu : ERROR emetteur_logo_chemin_check)
+|   23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+| @ --- 7 d. une remontée « .. » (attendu : ERROR emetteur_logo_chemin_check)
+|   23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+| @ --- 7 e. un .svg (attendu : ERROR emetteur_logo_chemin_check)
+|   23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+| @ --- 7 f. un .jpeg (attendu : ERROR emetteur_logo_chemin_check)
+|   23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+| @ --- 7 g. une adresse https (attendu : ERROR emetteur_logo_chemin_check)
+|   23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+| @ --- 7 h. l identifiant en majuscules (attendu : ERROR emetteur_logo_chemin_check)
+|   23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+[valeurs]
+| a_pro_attendu_t = t
+| b_pro_attendu_t = t
+| d_pro_attendu_t = t
+| p_pro_attendu_f = f
+| d_admin_attendu_t = t
+| fiches_a_attendu_1 = 1
+| presentation_attendu_null = ∅
+| logo_attendu_null = ∅
+| fichiers_attendu_5 = 5
+| public_attendu_f = f
+| limite_attendu_2097152 = 2097152
+| types_attendu_t = t
+| a_lit_attendu_1 = 1
+| b_lit_attendu_0 = 0
+| p_lit_attendu_0 = 0
+| visiteur_lit_attendu_0 = 0
+| admin_lit_logo_attendu_0 = 0
+| admin_lit_document_attendu_1 = 1
+| logo_en_place_attendu_1 = 1
+| politiques_attendu_2 = 2
+| envoi_avec_forme_attendu_1 = 1
+| lecture_attendu_1 = 1
+| update_delete_all_attendu_0 = 0
+| cle_attendu_epure = epure
+| cle_attendu_classique = classique
+| cle_attendu_compact = compact
+| vide_attendu_null = ∅
+| rognee_attendu_classique = classique
+| blancs_attendu_null = ∅
+| rogne_attendu_t = t
+| b_lit_la_fiche_attendu_0 = 0
+| presentation_attendu_classique = classique
+| logo_garde_attendu_t = t
+| export_presentation_attendu_compact = compact
+| export_logo_attendu_t = t
+| sa_fiche_attendu_t = t
+| son_choix_attendu_epure = epure
+| aucun_logo_de_a_attendu_t = t
+| prepare_attendu_t = t
+| fiche_attendu_0 = 0
+| fichier_attendu_1 = 1
+| anon_attendu_f = f
+| authentifie_attendu_f = f
+| appelables_attendu_0 = 0
+| p_lit_son_document_attendu_1 = 1
+| b_lit_la_piece_jointe_attendu_1 = 1
+| a_lit_document_et_logo_attendu_2 = 2
+| visiteur_lit_attendu_0 = 0
+[sortie]
+|
+| ##### 0. LA DONNÉE EXISTE #####
+| --- 0 a. A, B et D sont pros, P ne l est pas, D est administrateur (attendu : t | t | t | f | t)
+| a_pro_attendu_t | b_pro_attendu_t | d_pro_attendu_t | p_pro_attendu_f | d_admin_attendu_t
+| ----
+| t | t | t | f | t
+| (1 row)
+|
+| --- 0 b. la fiche de A existe, sans présentation ni logo (attendu : 1 | (vide) | (vide))
+| fiches_a_attendu_1 | presentation_attendu_null | logo_attendu_null
+| ----
+| 1 | ∅ | ∅
+| (1 row)
+|
+| --- 0 c. les cinq fichiers existent (attendu : 5)
+| fichiers_attendu_5
+| ----
+| 5
+| (1 row)
+|
+|
+| ##### 1. L ESPACE `logos` #####
+| --- 1. privé, 2 097 152 octets, PNG et JPEG (attendu : f | 2097152 | {image/png,image/jpeg})
+| public_attendu_f | limite_attendu_2097152 | types_attendu_t
+| ----
+| f | 2097152 | t
+| (1 row)
+|
+|
+| ##### 2. QUI ENVOIE UN LOGO #####
+| --- 2 a. A envoie dans SON dossier, au bon nom, avec returning comme la sonde (attendu : INSERT 0 1)
+| BEGIN
+| SET
+| SET
+| bucket_id | name
+| ----
+| logos | a5400000-0000-4000-8000-00000000000a/logo-1764700000001.png
+| (1 row)
+|
+| INSERT 0 1
+| ROLLBACK
+| --- 2 b. A envoie dans le dossier de B (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 c. P, particulier, envoie dans SON dossier (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 d. un visiteur envoie dans le dossier de A (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+|
+| ##### 2 bis. LA FORME DU NOM (critique BS1) #####
+| --- 2 bis a. A, dans son dossier, un sous-dossier (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 bis b. A, dans son dossier, un nom libre (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 bis c. A, dans son dossier, logo-….png.html (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 bis d. A, dans son dossier, un .jpeg (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 bis e. A, dans son dossier, un .svg (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+|
+| ##### 3. QUI LIT LE LOGO DE A #####
+| --- 3 a. A lit son logo (attendu : 1)
+| BEGIN
+| SET
+| SET
+| a_lit_attendu_1
+| ----
+| 1
+| (1 row)
+|
+| ROLLBACK
+| --- 3 b. B ne lit pas le logo de A (attendu : 0)
+| BEGIN
+| SET
+| SET
+| b_lit_attendu_0
+| ----
+| 0
+| (1 row)
+|
+| ROLLBACK
+| --- 3 c. P ne lit pas le logo de A (attendu : 0)
+| BEGIN
+| SET
+| SET
+| p_lit_attendu_0
+| ----
+| 0
+| (1 row)
+|
+| ROLLBACK
+| --- 3 d. un visiteur ne lit pas le logo de A, sans erreur (attendu : 0)
+| BEGIN
+| SET
+| visiteur_lit_attendu_0
+| ----
+| 0
+| (1 row)
+|
+| ROLLBACK
+| --- 3 e. D, administrateur, ne lit PAS le logo de A, et lit pourtant son document (attendu : 0 | 1)
+| BEGIN
+| SET
+| SET
+| admin_lit_logo_attendu_0 | admin_lit_document_attendu_1
+| ----
+| 0 | 1
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 4. PERSONNE NE DÉPLACE, NE RENOMME, NE RETIRE NI NE REMPLACE UN LOGO #####
+| --- 4 a. A déplace son logo vers un espace public (attendu : UPDATE 0)
+| BEGIN
+| SET
+| SET
+| UPDATE 0
+| ROLLBACK
+| --- 4 b. A renomme son logo (attendu : UPDATE 0)
+| BEGIN
+| SET
+| SET
+| UPDATE 0
+| ROLLBACK
+| --- 4 c. A retire son logo (attendu : DELETE 0)
+| BEGIN
+| SET
+| SET
+| DELETE 0
+| ROLLBACK
+| --- 4 d. A remplace son logo par la sonde upsert de storage-api (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy (USING expression) for table "objects"
+| ROLLBACK
+|
+| ##### 4 bis. NI B SUR LE LOGO DE A, NI UN DOCUMENT VERS `logos` (critique BS4) #####
+| --- 4 bis a. B déplace le logo de A (attendu : UPDATE 0)
+| BEGIN
+| SET
+| SET
+| UPDATE 0
+| ROLLBACK
+| --- 4 bis b. B renomme le logo de A (attendu : UPDATE 0)
+| BEGIN
+| SET
+| SET
+| UPDATE 0
+| ROLLBACK
+| --- 4 bis c. B supprime le logo de A (attendu : DELETE 0)
+| BEGIN
+| SET
+| SET
+| DELETE 0
+| ROLLBACK
+| --- 4 bis d. B remplace le logo de A par la sonde upsert (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 4 bis e. A déplace un de ses documents VERS `logos` (attendu : UPDATE 0)
+| BEGIN
+| SET
+| SET
+| UPDATE 0
+| ROLLBACK
+| --- 4 e. après tout cela, le logo de A est toujours là, à sa place (attendu : 1)
+| logo_en_place_attendu_1
+| ----
+| 1
+| (1 row)
+|
+|
+| ##### 5. LES POLITIQUES QUI NOMMENT `logos` #####
+| --- 5. exactement deux : l envoi (avec la forme du nom) et la lecture, to authenticated ; ni UPDATE, ni DELETE, ni ALL (attendu : 2 | 1 | 1 | 0)
+| politiques_attendu_2 | envoi_avec_forme_attendu_1 | lecture_attendu_1 | update_delete_all_attendu_0
+| ----
+| 2 | 1 | 1 | 0
+| (1 row)
+|
+|
+| ##### 6. `presentation_devis` #####
+| --- 6 a. une présentation inconnue (attendu : ERROR emetteur_presentation_check)
+| BEGIN
+| SET
+| SET
+| ERREUR 23514 new row for relation "emetteur" violates check constraint "emetteur_presentation_check"
+| ROLLBACK
+| --- 6 b. les trois clés, puis vide, puis « classique » entouré de blancs (attendu : epure | classique | compact | (vide) | classique)
+| BEGIN
+| SET
+| SET
+| cle_attendu_epure
+| ----
+| epure
+| (1 row)
+|
+| UPDATE 1
+| cle_attendu_classique
+| ----
+| classique
+| (1 row)
+|
+| UPDATE 1
+| cle_attendu_compact
+| ----
+| compact
+| (1 row)
+|
+| UPDATE 1
+| vide_attendu_null
+| ----
+| ∅
+| (1 row)
+|
+| UPDATE 1
+| rognee_attendu_classique
+| ----
+| classique
+| (1 row)
+|
+| UPDATE 1
+| ROLLBACK
+|
+| ##### 7. `logo_chemin` #####
+| --- 7 a. le bon chemin, dans le dossier de A (attendu : UPDATE 1)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| ROLLBACK
+| --- 7 b. le dossier de B (attendu : ERROR emetteur_logo_chemin_check)
+| BEGIN
+| SET
+| SET
+| ERREUR 23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+| ROLLBACK
+| --- 7 c. un second niveau (attendu : ERROR emetteur_logo_chemin_check)
+| BEGIN
+| SET
+| SET
+| ERREUR 23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+| ROLLBACK
+| --- 7 d. une remontée « .. » (attendu : ERROR emetteur_logo_chemin_check)
+| BEGIN
+| SET
+| SET
+| ERREUR 23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+| ROLLBACK
+| --- 7 e. un .svg (attendu : ERROR emetteur_logo_chemin_check)
+| BEGIN
+| SET
+| SET
+| ERREUR 23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+| ROLLBACK
+| --- 7 f. un .jpeg (attendu : ERROR emetteur_logo_chemin_check)
+| BEGIN
+| SET
+| SET
+| ERREUR 23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+| ROLLBACK
+| --- 7 g. une adresse https (attendu : ERROR emetteur_logo_chemin_check)
+| BEGIN
+| SET
+| SET
+| ERREUR 23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+| ROLLBACK
+| --- 7 h. l identifiant en majuscules (attendu : ERROR emetteur_logo_chemin_check)
+| BEGIN
+| SET
+| SET
+| ERREUR 23514 new row for relation "emetteur" violates check constraint "emetteur_logo_chemin_check"
+| ROLLBACK
+| --- 7 i. des blancs seuls deviennent vides ; un bon chemin entouré de blancs est rogné (attendu : (vide) | le chemin)
+| BEGIN
+| SET
+| SET
+| blancs_attendu_null
+| ----
+| ∅
+| (1 row)
+|
+| UPDATE 1
+| rogne_attendu_t
+| ----
+| t
+| (1 row)
+|
+| UPDATE 1
+| ROLLBACK
+|
+| ##### 8. B N ÉCRIT NI LE CHOIX NI LE LOGO DE A #####
+| --- 8 a. B lit la fiche de A (attendu : 0)
+| BEGIN
+| SET
+| SET
+| b_lit_la_fiche_attendu_0
+| ----
+| 0
+| (1 row)
+|
+| ROLLBACK
+| --- 8 b. B écrit la présentation de A (attendu : UPDATE 0)
+| BEGIN
+| SET
+| SET
+| UPDATE 0
+| ROLLBACK
+| --- 8 c. B écrit le logo de A (attendu : UPDATE 0)
+| BEGIN
+| SET
+| SET
+| UPDATE 0
+| ROLLBACK
+|
+| ##### 9. L ANCIENNE APPLICATION N EFFACE RIEN #####
+| --- 9. A choisit Classique et son logo, puis l ancienne application enregistre la fiche sans ces colonnes (attendu : classique | t | 02 98 11 11 11)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| INSERT 0 1
+| presentation_attendu_classique | logo_garde_attendu_t | telephone_change
+| ----
+| classique | t | 02 98 11 11 11
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 10. L EXPORT RGPD #####
+| --- 10 a. l export de A porte les deux colonnes (attendu : compact | t)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| export_presentation_attendu_compact | export_logo_attendu_t
+| ----
+| compact | t
+| (1 row)
+|
+| ROLLBACK
+| --- 10 b. A a choisi Compact et son logo ; B enregistre SA fiche : son export porte la sienne, et rien de A (attendu : t | epure | t)
+| BEGIN
+| UPDATE 1
+| SET
+| SET
+| INSERT 0 1
+| sa_fiche_attendu_t | son_choix_attendu_epure | aucun_logo_de_a_attendu_t
+| ----
+| t | epure | t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 11. A SUPPRIME SON COMPTE #####
+| --- 11. la fiche part, le FICHIER reste — le ménage est à la fonction Edge compte (attendu : t | 0 | 1)
+| BEGIN
+| SET
+| SET
+| prepare_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| fiche_attendu_0 | fichier_attendu_1
+| ----
+| 0 | 1
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 12. LES DROITS #####
+| --- 12 a. `tient_l_emetteur` : exécutable par postgres et service_role seuls (attendu : f | f)
+| anon_attendu_f | authentifie_attendu_f
+| ----
+| f | f
+| (1 row)
+|
+| --- 12 b. aucune fonction de déclencheur appelable par anon ou authenticated (attendu : 0)
+| appelables_attendu_0
+| ----
+| 0
+| (1 row)
+|
+|
+| ##### 13. NON-RÉGRESSION DES AUTRES ESPACES (critique BS5) #####
+| --- 13 a. P lit son document (attendu : 1)
+| BEGIN
+| SET
+| SET
+| p_lit_son_document_attendu_1
+| ----
+| 1
+| (1 row)
+|
+| ROLLBACK
+| --- 13 b. P envoie un avatar dans son dossier (attendu : INSERT 0 1)
+| BEGIN
+| SET
+| SET
+| bucket_id | name
+| ----
+| avatars | a5400000-0000-4000-8000-000000000001/avatar-2.jpg
+| (1 row)
+|
+| INSERT 0 1
+| ROLLBACK
+| --- 13 c. B lit la pièce jointe de sa conversation avec A (attendu : 1)
+| BEGIN
+| SET
+| SET
+| b_lit_la_piece_jointe_attendu_1
+| ----
+| 1
+| (1 row)
+|
+| ROLLBACK
+| --- 13 d. A lit son document et son logo dans la même requête (attendu : 2)
+| BEGIN
+| SET
+| SET
+| a_lit_document_et_logo_attendu_2
+| ----
+| 2
+| (1 row)
+|
+| ROLLBACK
+| --- 13 e. un visiteur lit storage.objects : aucune ligne, et SURTOUT aucune erreur (attendu : 0)
+| BEGIN
+| SET
+| visiteur_lit_attendu_0
+| ----
+| 0
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### FIN #####

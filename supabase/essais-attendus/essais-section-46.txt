@@ -239,7 +239,7 @@ valeurs-jugees: 203
 | mal_nommees_attendu_0 = 0
 | anonymes_attendu_0 = 0
 | paiement_attendu_0 = 0
-| contraintes_check_attendu_38 = 38
+| contraintes_check_attendu_40 = 40
 | raison_sociale_rognee_attendu_t = t
 | adresse_rognee_attendu_t = t
 | code_postal_rogne_attendu_t = t
@@ -1130,9 +1130,9 @@ valeurs-jugees: 203
 | ROLLBACK
 |
 | === 29. Les contraintes : toutes nommees en _check, aucune anonyme, pas de emetteur_paiement_check ===
-| mal_nommees_attendu_0 | anonymes_attendu_0 | paiement_attendu_0 | contraintes_check_attendu_38
+| mal_nommees_attendu_0 | anonymes_attendu_0 | paiement_attendu_0 | contraintes_check_attendu_40
 | ----
-| 0 | 0 | 0 | 38
+| 0 | 0 | 0 | 40
 | (1 row)
 |
 |

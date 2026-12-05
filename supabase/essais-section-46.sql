@@ -1147,12 +1147,16 @@ rollback;
 -- PUIS PAR 2b-5 : 29 — les quatre de `emetteur_lieux_depot` (code postal,
 -- complet, longueurs, type). PUIS PAR 2b-6 : 38 — les quatre de
 -- `emetteur_labels` (catégories, chemin, complet, longueurs) et les cinq de
--- `emetteur_sous_traitants` (les mêmes, et le SIRET).
+-- `emetteur_sous_traitants` (les mêmes, et le SIRET). PUIS PAR M2 (modèles
+-- et logo, 46.1 bis) : 40 — `emetteur_presentation_check` (les trois
+-- présentations) et `emetteur_logo_chemin_check` (le chemin du logo, un
+-- niveau, dans le dossier de l'entreprise). Leur comportement se juge dans
+-- `essais-section-54.sql`, cas 6 et 7.
 -- --------------------------------------------------------------------------
 select count(*) filter (where conname !~ '_check$') as mal_nommees_attendu_0,
        count(*) filter (where conname ~ '_check[0-9]+$') as anonymes_attendu_0,
        count(*) filter (where conname = 'emetteur_paiement_check') as paiement_attendu_0,
-       count(*) as contraintes_check_attendu_38
+       count(*) as contraintes_check_attendu_40
   from pg_constraint
  where contype = 'c'
    and conrelid in ('public.emetteur'::regclass, 'public.emetteur_assurances'::regclass,

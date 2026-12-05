@@ -263,8 +263,11 @@ console.log('\nLes essais SQL : une liste fermée, hors de cette commande (étap
      n'importe quelle raison et effacer son oracle faisait passer le total de
      38 à 37 sans un mot. Sortir — ou ajouter — un essai se DÉCIDE : on change
      ces nombres ici, dans le même commit, en disant pourquoi. Et la seule
-     entrée hors de la liste est nommée : l'outil de la famille D. */
-  const FIGES = { essais: 33, procedures: 4, parites: 1 };
+     entrée hors de la liste est nommée : l'outil de la famille D.
+     M2 (étape 1, cahier M2 §2.6) : 33 → 34, `essais-section-54` (le logo des
+     devis, l'espace privé `logos`, la présentation enregistrée) entre dans
+     la liste. */
+  const FIGES = { essais: 34, procedures: 4, parites: 1 };
   const HORS_LISTE_FIGEE = ['essais-section-49-temoin'];
   verifier(`${FIGES.essais} essais, ${FIGES.procedures} procédures à deux sessions, ${FIGES.parites} parité : `
     + `${FIGES.essais + FIGES.procedures + FIGES.parites} entrées, le nombre figé`,

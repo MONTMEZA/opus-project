@@ -42,8 +42,18 @@ const json = (body: unknown, status = 200) =>
     headers: { ...CORS, 'Content-Type': 'application/json' },
   });
 
-/** Les espaces de stockage où un compte peut avoir déposé des fichiers. */
-const ESPACES = ['avatars', 'bannieres', 'publications', 'documents', 'pieces-jointes'];
+/**
+ * Les espaces de stockage où un compte peut avoir déposé des fichiers.
+ *
+ * `logos` (M2, section 54 de `schema.sql`) : l'espace PRIVÉ du logo de
+ * l'entreprise. Aucune règle ne laisse son titulaire retirer un logo (le
+ * fichier d'un logo retiré ou remplacé reste jusqu'ici) : c'est cette
+ * fonction, avec la clé de service, qui le retire quand le compte part.
+ * Elle est redéployée APRÈS la migration qui crée l'espace : avant, `list()`
+ * sur un espace absent rendrait une erreur, désormais DITE (plus bas), à
+ * chaque suppression de compte.
+ */
+const ESPACES = ['avatars', 'bannieres', 'publications', 'documents', 'pieces-jointes', 'logos'];
 
 /**
  * Jusqu'où descendre dans les sous-dossiers.
@@ -77,8 +87,23 @@ const ESPACES = ['avatars', 'bannieres', 'publications', 'documents', 'pieces-jo
  */
 const PROFONDEUR_MAX = 3;
 
-/** Ce qu'une descente a trouvé, et si elle est allée au bout. */
-type Descente = { chemins: string[]; tronque: boolean };
+/**
+ * Combien d'entrées `list()` rend au plus, par dossier. Le stockage n'en
+ * rend pas davantage d'un coup : un dossier qui en a AUTANT peut en avoir
+ * plus, et la descente le DIT (`tronque`) au lieu de s'arrêter en silence
+ * (M2, critique BS2). Une pagination par `offset` ferait mieux ; l'alarme
+ * suffit pour des dossiers où un compte a quelques fichiers.
+ */
+const LIMITE_LISTE = 1000;
+
+/**
+ * Ce qu'une descente a trouvé, si elle est allée au bout, et l'erreur du
+ * stockage si une liste a été REFUSÉE. Avant M2, une liste refusée rendait
+ * « rien à retirer » : `{"retires":0}` sans erreur, alors que le dossier
+ * n'avait même pas été lu — un ménage incomplet qui ressemblait à un ménage
+ * fait (la leçon du 04/10/2026, ci-dessus, par une autre porte).
+ */
+type Descente = { chemins: string[]; tronque: boolean; erreur: string | null };
 
 /** Les chemins de FICHIERS sous un dossier, en descendant les sous-dossiers. */
 async function listerFichiers(
@@ -87,12 +112,19 @@ async function listerFichiers(
   prefixe: string,
   profondeur = 0,
 ): Promise<Descente> {
-  if (profondeur >= PROFONDEUR_MAX) return { chemins: [], tronque: true };
-  const { data, error } = await admin.storage.from(espace).list(prefixe, { limit: 1000 });
-  if (error || !data) return { chemins: [], tronque: false };
+  if (profondeur >= PROFONDEUR_MAX) return { chemins: [], tronque: true, erreur: null };
+  const { data, error } = await admin.storage.from(espace).list(prefixe, { limit: LIMITE_LISTE });
+  if (error || !data) {
+    return {
+      chemins: [],
+      tronque: true,
+      erreur: `La liste de « ${prefixe} » a été refusée par le stockage : ${error?.message ?? 'aucune réponse'}.`,
+    };
+  }
 
   const chemins: string[] = [];
-  let tronque = false;
+  let tronque = data.length >= LIMITE_LISTE;
+  let erreur: string | null = null;
   for (const entree of data) {
     const complet = `${prefixe}/${entree.name}`;
     /* Un DOSSIER se reconnaît à l'absence d'identifiant : Supabase le
@@ -102,8 +134,9 @@ async function listerFichiers(
     const dessous = await listerFichiers(admin, espace, complet, profondeur + 1);
     chemins.push(...dessous.chemins);
     if (dessous.tronque) tronque = true;
+    if (dessous.erreur && !erreur) erreur = dessous.erreur;
   }
-  return { chemins, tronque };
+  return { chemins, tronque, erreur };
 }
 
 /**
@@ -115,15 +148,19 @@ async function listerFichiers(
  * pour qu'on sache quoi nettoyer.
  */
 async function viderEspace(admin: ReturnType<typeof createClient>, espace: string, uid: string) {
-  const { chemins, tronque } = await listerFichiers(admin, espace, uid);
+  const { chemins, tronque, erreur: erreurListe } = await listerFichiers(admin, espace, uid);
 
-  /* L'ARBORESCENCE ÉTAIT PLUS PROFONDE QUE PRÉVU : on le dit, même si on
-     n'a rien trouvé à retirer. C'est exactement le cas qui, le 04/10/2026,
-     ressemblait à un ménage fait. */
-  const reste = tronque
-    ? `Des sous-dossiers de « ${uid} » dépassent ${PROFONDEUR_MAX} niveaux : `
-      + 'des fichiers peuvent rester. À retirer à la main dans Supabase → Storage.'
-    : null;
+  /* LE DOSSIER N'A PAS ÉTÉ LU EN ENTIER : une liste refusée, une
+     arborescence plus profonde que prévu, ou un dossier de 1 000 entrées ou
+     plus. On le dit, même si on n'a rien trouvé à retirer. C'est exactement
+     le cas qui, le 04/10/2026, ressemblait à un ménage fait. */
+  const reste = erreurListe
+    ? `${erreurListe} Des fichiers peuvent rester : à retirer à la main dans Supabase → Storage.`
+    : tronque
+      ? `Le dossier « ${uid} » n’a pas pu être lu en entier : des sous-dossiers dépassent ${PROFONDEUR_MAX} niveaux, `
+        + `ou un dossier compte ${LIMITE_LISTE} entrées ou plus. Des fichiers peuvent rester : `
+        + 'à retirer à la main dans Supabase → Storage.'
+      : null;
 
   if (chemins.length === 0) return { espace, retires: 0, erreur: reste };
 
@@ -166,7 +203,13 @@ Deno.serve(async (req) => {
 
   const fichiers = [];
   for (const espace of ESPACES) {
-    fichiers.push(await viderEspace(admin, espace, user.id));
+    const resultat = await viderEspace(admin, espace, user.id);
+    /* Un espace en échec se lit AUSSI dans les journaux de la fonction
+       (Supabase → Edge Functions → compte → Logs), pas seulement sur le
+       téléphone de celui qui part — qui n'a plus de compte pour le redire.
+       Ni nom ni adresse : l'identifiant du compte, l'espace et le motif. */
+    if (resultat.erreur) console.error(`Ménage incomplet, espace « ${espace} » :`, resultat.erreur);
+    fichiers.push(resultat);
   }
 
   const { error: erreurSuppression } = await admin.auth.admin.deleteUser(user.id);

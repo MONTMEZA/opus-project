@@ -90,6 +90,15 @@ export const MESSAGES_CONTRAINTE = Object.freeze({
   emetteur_mediateur_site_check: 'le site du médiateur doit être une adresse web, qui commence '
     + 'par « https:// » ou « www. ».',
   emetteur_longueurs_check: TEXTE_TROP_LONG,
+  /* M2 (46.1 bis, cahier M2 §6.2, R6 et R7). La présentation : seule une
+     BASE en retard sur l'application la refuse (les trois clés sont celles
+     de l'écran) — ce n'est pas l'artisan qui s'est trompé. Le chemin du
+     logo : c'est Opus qui l'écrit, jamais l'artisan ; renvoyer referait le
+     même chemin, donc la phrase ne dit pas « réessayez ». */
+  emetteur_presentation_check: 'cette présentation n’est pas encore acceptée par la base d’Opus : '
+    + 'choisissez-en une autre.',
+  emetteur_logo_chemin_check: 'le logo n’a pas été rangé où il faut : c’est un défaut d’Opus, pas le '
+    + 'vôtre, et votre logo n’est pas enregistré.',
   emetteur_assurance_nature_check: 'choisissez décennale, responsabilité civile professionnelle, '
     + 'ou autre.',
   emetteur_assurance_complete_check: 'une assurance s’écrit avec sa nature, le nom de l’assureur, '

@@ -11073,6 +11073,45 @@ create table if not exists public.emetteur (
   modifie_le                 timestamptz
 );
 
+-- --------------------------------------------------------------------------
+--  46.1 bis LA PRÉSENTATION DE MES DEVIS ET MON LOGO (M2, modèles et logo,
+--  décisions du propriétaire du 01/12/2026)
+--
+--  Deux colonnes AJOUTÉES (`add column if not exists`, la forme des sections
+--  47 et 49.4 bis à septies) : `schema.sql` se rejoue sur une base qui a déjà
+--  la table, et `create table if not exists` ne la toucherait pas.
+--
+--  `presentation_devis` : la présentation dans laquelle l'aperçu d'un devis
+--  s'ouvre — « Épuré », « Classique » ou « Compact » (les clés de
+--  `PRESENTATIONS`, `src/lib/devis-html.js`). Choisie UNE fois, dans
+--  « Mon entreprise » ; l'aperçu laisse essayer les deux autres sans rien
+--  écrire. VIDE veut dire « jamais choisie », et l'écran résout vide en
+--  « Épuré » (`PRESENTATION_PAR_DEFAUT`). SANS DÉFAUT, exprès : un défaut
+--  `'epure'` choisirait à la place de l'artisan (la leçon de 2b-4), et
+--  PostgreSQL n'écrit alors AUCUNE ligne existante.
+--
+--  `logo_chemin` : le CHEMIN du logo de l'entreprise dans l'espace PRIVÉ
+--  `logos` (section 54), jamais une adresse : `<pro_id>/logo-<13 chiffres>.png`
+--  ou `.jpg`, UN niveau, dans le dossier de l'entreprise — tenu ici par
+--  `emetteur_logo_chemin_check`, et à l'envoi par la politique « envoi de mes
+--  logos », qui exige la MÊME forme du nom. Vide : aucun logo.
+--
+--  Ni l'une ni l'autre n'est écrite par le grand formulaire de « Mon
+--  entreprise » (`COLONNES_ECRITES.emetteur`) : elles ont leur propre liste,
+--  `COLONNES_DE_LA_PRESENTATION` (`src/lib/emetteur.js`). Un formulaire
+--  ouvert sur une lecture ancienne renverrait sinon un logo ou un choix
+--  périmé. `mes_donnees()` les exporte sans changer (`to_jsonb` de la ligne).
+-- --------------------------------------------------------------------------
+alter table public.emetteur add column if not exists presentation_devis text;
+alter table public.emetteur add column if not exists logo_chemin text;
+
+comment on column public.emetteur.presentation_devis is
+  'La présentation de mes devis : epure, classique ou compact. Vide = jamais choisie, l’aperçu '
+  's’ouvre alors en « Épuré ». Sans défaut. Section 46.1 bis (M2).';
+comment on column public.emetteur.logo_chemin is
+  'Le chemin du logo de l’entreprise dans l’espace privé logos (<pro_id>/logo-<13 chiffres>.png '
+  'ou .jpg, un niveau), jamais une adresse. Vide = aucun logo. Section 46.1 bis (M2).';
+
 /* « EI », « EIRL » ou « entrepreneur individuel » — le dernier couvre
    aussi « entrepreneur individuel à responsabilité limitée ». `\m` et `\M`
    sont les bornes d'un mot : « DupontEI » et « Société EIffel » ne passent
@@ -11169,6 +11208,23 @@ alter table public.emetteur add constraint emetteur_longueurs_check
          and coalesce(char_length(modalites_paiement_texte), 0) <= 1000
          and coalesce(char_length(modalites_execution_texte), 0) <= 1000
          and coalesce(char_length(reclamations_texte), 0) <= 1000);
+/* M2 (46.1 bis) : les trois présentations, et RIEN d'autre — la liste de
+   `PRESENTATIONS` (`src/lib/devis-html.js`), que `verifier-emetteur`
+   compare à celle-ci. Vide passe : « jamais choisie ». */
+alter table public.emetteur drop constraint if exists emetteur_presentation_check;
+alter table public.emetteur add constraint emetteur_presentation_check
+  check (presentation_devis is null or presentation_devis in ('epure', 'classique', 'compact'));
+/* M2 (46.1 bis) : un CHEMIN dans le dossier de SON entreprise, à un seul
+   niveau, au nom que l'application écrit (`logo-` et les 13 chiffres de
+   `Date.now()`, jusqu'en 2286), en `.png` ou `.jpg` — l'extension que
+   `src/lib/types-fichiers.js` donne à un PNG ou à un JPEG. `[.]` plutôt
+   qu'une barre oblique inverse : aucune ne passe par le connecteur. Le
+   dossier est `pro_id::text`, en minuscules : un identifiant en majuscules
+   n'est pas le dossier de l'entreprise. Une adresse, `..`, un sous-dossier,
+   le dossier d'une autre entreprise, un `.svg`, un `.jpeg` : refusés. */
+alter table public.emetteur drop constraint if exists emetteur_logo_chemin_check;
+alter table public.emetteur add constraint emetteur_logo_chemin_check
+  check (logo_chemin is null or logo_chemin ~ ('^' || pro_id::text || '/logo-[0-9]{13}[.](png|jpg)$'));
 
 comment on table public.emetteur is
   'Ce qui rend un devis légal et que le répertoire Sirene ne dit pas : '
@@ -11934,6 +11990,9 @@ begin
   new.modalites_paiement_texte   := nullif(btrim(coalesce(new.modalites_paiement_texte, ''), E' \t\r\n'), '');
   new.modalites_execution_texte  := nullif(btrim(coalesce(new.modalites_execution_texte, ''), E' \t\r\n'), '');
   new.reclamations_texte         := nullif(btrim(coalesce(new.reclamations_texte, ''), E' \t\r\n'), '');
+  -- M2 (46.1 bis) : la présentation et le chemin du logo se rognent comme le reste.
+  new.presentation_devis         := nullif(btrim(coalesce(new.presentation_devis, ''), E' \t\r\n'), '');
+  new.logo_chemin                := nullif(btrim(coalesce(new.logo_chemin, ''), E' \t\r\n'), '');
 
   -- 2. L'e-mail en minuscules, comme `email_pro` et le carnet de clients.
   new.email := lower(new.email);
@@ -18883,6 +18942,95 @@ grant select (
   telephone, zone_km, specialites, rge_declare, rge_expire, rge_url,
   horaires, email_pro, agent_nom
 ) on public.professional_profiles to anon, authenticated;
+
+
+-- ==========================================================================
+--  54. LE LOGO DES DEVIS — un espace PRIVÉ, `logos` (M2, modèles et logo,
+--      décisions du propriétaire du 01/12/2026)
+--
+--  Le logo de l'entreprise s'imprime en tête de ses devis. Le FICHIER vit
+--  dans un espace de stockage PRIVÉ à lui, `logos` (décision du 01/12 : le
+--  plan disait « public ») ; la fiche `emetteur` n'en garde que le CHEMIN
+--  (46.1 bis).
+--
+--  POSÉE ICI, ET PAS EN SECTION 13 : une politique est analysée à sa
+--  création, et elle appelle `mes_entreprises()`, née en 49.7. Avant l'export
+--  RGPD (42) et le balayage des portes (43), qui restent les derniers blocs.
+-- ==========================================================================
+
+-- --------------------------------------------------------------------------
+--  54.1 L'espace — privé, borné en taille ET en types
+--
+--  2 Mio (2 097 152 octets), PNG et JPEG : le premier espace du projet à
+--  borner ses TYPES. C'est un FILET côté serveur : storage-api ne lit que le
+--  type DÉCLARÉ par l'envoi, pas les octets. La vraie garde des octets est
+--  dans l'application (la signature du fichier, lue avant l'envoi). On
+--  n'écrase rien (`on conflict do nothing`), puis on pose les bornes sur la
+--  ligne, qu'elle vienne de naître ou non : `schema.sql` se rejoue.
+-- --------------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('logos', 'logos', false, 2097152, array['image/png', 'image/jpeg'])
+on conflict (id) do nothing;
+update storage.buckets
+   set public = false,
+       file_size_limit = 2097152,
+       allowed_mime_types = array['image/png', 'image/jpeg']
+ where id = 'logos';
+
+-- --------------------------------------------------------------------------
+--  54.2 Qui envoie, qui lit — et pourquoi rien d'autre
+--
+--  PAR `mes_entreprises()`, et non par `= auth.uid()::text` comme les espaces
+--  d'avant : un logo est celui d'une ENTREPRISE, un particulier n'en envoie
+--  pas. Une sous-requête NON corrélée, calculée une fois par requête. Aucune
+--  conversion du NOM en `uuid` : un nom mal formé dans un autre espace ferait
+--  échouer la politique sur toutes les lignes (la leçon de la section 28).
+--
+--  `TO AUTHENTICATED` EST OBLIGATOIRE, PAS UNE PRÉCAUTION. Une politique est
+--  analysée pour TOUTES les requêtes de ses rôles, et le droit d'exécuter une
+--  fonction se vérifie quand le plan s'initialise : écrire `bucket_id =
+--  'logos'` en premier n'y change rien. Écrites `to public`, ces politiques
+--  feraient ÉCHOUER toute requête d'un visiteur sur le stockage
+--  (`mes_entreprises()` est retirée à `anon`, 49.7). Et le revers, à savoir :
+--  une panne du droit de `mes_entreprises()` pour `authenticated` ferait
+--  échouer tout le stockage d'un compte connecté, pas seulement les logos
+--  (`essais-section-54.sql`, cas 13).
+--
+--  L'ENVOI EXIGE AUSSI LA FORME DU NOM : `<uuid>/logo-<13 chiffres>.png` ou
+--  `.jpg`, UN niveau. Sans elle, un client modifié rangeait
+--  `<A>/a/b/c/d/x.png` (plus profond que ce que vide la fonction `compte`)
+--  ou `<A>/page.html` dans son dossier (mesuré par la critique du cahier,
+--  « base et sécurité », BS1). La même forme que `emetteur_logo_chemin_check`.
+--
+--  LA LECTURE EST INDISPENSABLE MÊME POUR ENVOYER : la sonde « upsert » de
+--  storage-api relit la ligne qu'elle vient d'écrire (RETURNING).
+--
+--  AUCUNE POLITIQUE D'UPDATE NI DE DELETE N'A SA PLACE ICI. « remplacement de
+--  mes fichiers » est fermée pour tous les espaces, « suppression de mes
+--  fichiers » n'ouvre que les trois espaces publics (section 13) : personne
+--  ne remplace, ne déplace ni ne retire un logo par l'application, et le
+--  fichier d'un logo retiré reste dans l'espace privé jusqu'à la suppression
+--  du compte, que fait la fonction Edge `compte` avec la clé de service
+--  (`verifier-stockage` tient `logos` parmi les espaces FIGÉS).
+--
+--  AUCUNE POLITIQUE POUR L'ADMINISTRATION : personne d'autre que l'artisan ne
+--  lit son logo par l'application (la règle de la section 25 ne vaut que pour
+--  `documents`).
+-- --------------------------------------------------------------------------
+drop policy if exists "envoi de mes logos" on storage.objects;
+create policy "envoi de mes logos" on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'logos'
+    and (storage.foldername(name))[1] in (select e::text from public.mes_entreprises() e)
+    and name ~ '^[0-9a-f-]{36}/logo-[0-9]{13}[.](png|jpg)$'
+  );
+
+drop policy if exists "lecture de mes logos" on storage.objects;
+create policy "lecture de mes logos" on storage.objects
+  for select to authenticated using (
+    bucket_id = 'logos'
+    and (storage.foldername(name))[1] in (select e::text from public.mes_entreprises() e)
+  );
 
 -- --------------------------------------------------------------------------
 --  42. L'EXPORT RGPD — et pourquoi il est le DERNIER

@@ -74,7 +74,7 @@ function tropLourd(octets) {
  * `onProgress` reçoit un nombre entre 0 et 1 (téléphone uniquement).
  */
 /** Les espaces qui ne rendent jamais d'adresse publique. */
-export const ESPACES_PRIVES = ['documents', 'pieces-jointes'];
+export const ESPACES_PRIVES = ['documents', 'pieces-jointes', 'logos'];
 
 export async function envoyerFichier({
   uri, bucket, nom, userId, onProgress, nomOrigine = null, typeMime = null,

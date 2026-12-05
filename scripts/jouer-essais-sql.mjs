@@ -170,6 +170,7 @@ export const ESSAIS = [
   { nom: 'essais-section-51b', raison: 'les demandes, le blocage, les partenariats, les réponses', audit: true },
   { nom: 'essais-section-51c', raison: 'les compteurs, les dates, la remise en avant', audit: true },
   { nom: 'essais-section-51d', raison: 'ce que chacun lit des autres, et l’export RGPD', audit: true },
+  { nom: 'essais-section-54', raison: 'le logo des devis : un espace privé, la forme du nom, la présentation enregistrée (M2)', audit: true },
   { nom: 'essais-suppression-compte', raison: 'le chemin de sortie, que 2c-3 fera passer par des devis figés' },
 ];
 

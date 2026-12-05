@@ -141,6 +141,19 @@ export const COLONNES_ECRITES = Object.freeze({
   ]),
 });
 
+/**
+ * LES DEUX COLONNES DE « PRÉSENTATION DE VOS DEVIS » (M2, 46.1 bis) — à
+ * part, et c'est le point. Le grand formulaire de « Mon entreprise »
+ * (`pourLaBase('emetteur', …)`, qui ne lit que `COLONNES_ECRITES.emetteur`)
+ * ne les envoie JAMAIS : ouvert sur une lecture ancienne, il renverrait un
+ * logo ou un choix périmé, et l'effacerait. Seul le mode « Présentation de
+ * vos devis » les écrit, et seulement celles qu'un appui a changées.
+ * `verifier-emetteur` exige : les colonnes d'`emetteur` (hors celles que
+ * pose la base) = `COLONNES_ECRITES.emetteur` + cette liste, les deux
+ * DISJOINTES.
+ */
+export const COLONNES_DE_LA_PRESENTATION = Object.freeze(['presentation_devis', 'logo_chemin']);
+
 /** Une chaîne vide ou faite de blancs ne dit rien : `null`. Il n'y a qu'UNE façon de dire « vide ». */
 function videEnNull(v) {
   return typeof v === 'string' && v.trim() === '' ? null : v;
@@ -652,6 +665,8 @@ const TEXTES_EMETTEUR = [
   'mediateur_nom', 'mediateur_adresse', 'mediateur_site',
   'garantie_legale_texte', 'garantie_commerciale_texte', 'sav_texte',
   'modalites_paiement_texte', 'modalites_execution_texte', 'reclamations_texte',
+  // M2 (46.1 bis) : `tient_l_emetteur()` les rogne aussi.
+  'presentation_devis', 'logo_chemin',
 ];
 const enIso = (d) => (d instanceof Date ? d : new Date(d)).toISOString();
 
@@ -903,6 +918,19 @@ export const CONTRAINTES = Object.freeze({
     },
     emetteur_longueurs_check: (e) => tropLong(e, Object.fromEntries(Object.entries(LONGUEUR_MAX.emetteur)
       .filter(([c]) => c !== 'telephone'))),
+    /* M2 (46.1 bis) : un chemin dans le dossier de SON entreprise, un
+       niveau, au nom que l'application écrit. La base lit `pro_id` sur la
+       LIGNE : sans `pro_id` (une ligne de formulaire), l'expression vaut
+       `null` en base et LAISSE PASSER — le miroir aussi. `startsWith` puis
+       une expression sur le reste : l'identifiant n'entre jamais dans une
+       expression régulière. */
+    emetteur_logo_chemin_check: (e) => {
+      if (e.logo_chemin == null || e.pro_id == null) return null;
+      const prefixe = `${String(e.pro_id)}/`;
+      const chemin = String(e.logo_chemin);
+      return chemin.startsWith(prefixe) && /^logo-[0-9]{13}[.](png|jpg)$/.test(chemin.slice(prefixe.length))
+        ? null : 'logo_chemin';
+    },
     emetteur_mediateur_check: (e) => {
       const champs = ['mediateur_nom', 'mediateur_adresse', 'mediateur_site'];
       const remplis = champs.filter((c) => e[c] != null).length;
@@ -910,6 +938,11 @@ export const CONTRAINTES = Object.freeze({
     },
     emetteur_mediateur_site_check: (e) => (e.mediateur_site == null || MOTIF_SITE.test(e.mediateur_site)
       ? null : 'mediateur_site'),
+    /* M2 (46.1 bis) : les trois présentations de `PRESENTATIONS`
+       (`devis-html.js`, que ce fichier n'importe pas : `verifier-emetteur`
+       compare les trois listes). */
+    emetteur_presentation_check: (e) => (e.presentation_devis == null
+      || ['epure', 'classique', 'compact'].includes(e.presentation_devis) ? null : 'presentation_devis'),
     emetteur_registre_check: (e) => (e.registre == null || ['rcs', 'rne', 'aucun'].includes(e.registre)
       ? null : 'registre'),
     emetteur_telephone_check: (e) => {

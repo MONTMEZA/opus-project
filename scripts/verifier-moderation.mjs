@@ -350,9 +350,13 @@ console.log('\nLot S-b — ce qu’un contrôle de texte doit pouvoir voir (rele
        gêne pas : on compare des NOMS. */
     conversations: ['creation conversation', 'mes conversations'],
     messages: ['envoi message', 'lecture mes messages'],
-    objects: ['envoi de mes fichiers', 'envoi piece jointe', 'lecture de mes documents',
-      'lecture des documents par l administration', 'lecture piece jointe', 'lecture publique des medias',
-      'remplacement de mes fichiers', 'suppression de mes fichiers'],
+    /* M2 (modèles et logo, section 54) : 8 → 10, « envoi de mes logos » et
+       « lecture de mes logos » — l'espace PRIVÉ du logo de l'entreprise,
+       INSERT et SELECT seulement, `to authenticated`, par `mes_entreprises()`.
+       Leur comportement se juge dans `essais-section-54.sql` (cas 2 à 5). */
+    objects: ['envoi de mes fichiers', 'envoi de mes logos', 'envoi piece jointe', 'lecture de mes documents',
+      'lecture de mes logos', 'lecture des documents par l administration', 'lecture piece jointe',
+      'lecture publique des medias', 'remplacement de mes fichiers', 'suppression de mes fichiers'],
   };
   const creations = [...sqlCode.matchAll(/create policy "([^"]+)"\s+on\s+(?:(\w+)\.)?(\w+)/g)]
     .map((m) => ({ nom: m[1], schema: m[2] || null, table: m[3] }));
@@ -537,7 +541,7 @@ console.log('\nLot S-b — une lecture TOLÉRANTE du même SQL (seconde relectur
     .map((m) => ({ nom: m[1] || m[2].toLowerCase(), table: m[3].toLowerCase() }));
   const ATT = { posts: 3, post_likes: 2, follows: 2, comments: 3, reviews: 3, demande_reponses: 3, annonce_reponses: 2,
     professional_partners: 5, quote_requests: 3, callback_requests: 3, sos_requests: 3, annonces_pro: 2, demandes: 2,
-    notifications: 1, blocages: 1, conversations: 2, messages: 2, objects: 8 };
+    notifications: 1, blocages: 1, conversations: 2, messages: 2, objects: 10 };
   for (const [table, k] of Object.entries(ATT)) {
     const vus = [...new Set(pols.filter((x) => x.table === table).map((x) => x.nom))];
     verifier(`(tolérant) \`${table}\` : ${k} nom(s) de politique, guillemets et schéma facultatifs`, vus.length === k, vus.join(', '));

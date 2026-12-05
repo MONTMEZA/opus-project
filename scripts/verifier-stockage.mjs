@@ -36,20 +36,36 @@
  *      tourne sur les MÊMES cas que `supabase/essais-section-51a.sql`, et la
  *      base tient les cinq points de la décision D4 ;
  *   E. la phrase du 409 (« ce fichier existe déjà ») vit AVANT la branche du
- *      23505 dans `erreurs.js` : la fonction est APPELÉE, pas lue.
+ *      23505 dans `erreurs.js` : la fonction est APPELÉE, pas lue ;
+ *   A bis. (M2, l'espace `logos`) exactement deux politiques nomment `logos`,
+ *      l'envoi et la lecture, `to authenticated`, par `mes_entreprises()` ;
+ *      l'envoi exige la FORME du nom (`<uuid>/logo-<13 chiffres>.png|jpg`,
+ *      critique BS1), la même que `emetteur_logo_chemin_check` ;
+ *   F. (M2) LE MÉNAGE DE COMPTE, FAIT TOURNER : la vraie fonction Edge
+ *      `compte`, transpilée et lancée dans un processus à part avec un faux
+ *      client Supabase et un faux `Deno` (le modèle de `verifier-tva
+ *      --banc`). Elle vide `logos`, descend les sous-dossiers, DIT une liste
+ *      refusée (jamais `retires: 0` seul) et un dossier de 1 000 entrées,
+ *      et l'écrit dans ses journaux (critique BS2). La partie « D » du
+ *      cahier M2 porte ici la lettre F : D existait déjà (le badge).
  *
  * LIMITE, et elle est écrite : A et D-base lisent du TEXTE. La preuve de
  * sécurité reste l'essai SQL, qui interroge pg_policies sur une base rejouée
  * (`essais-section-51a.sql`, cas B12 et B13).
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import ts from 'typescript';
 
 /* `resolve` et `pathToFileURL` (relecture « écran », E13) : avec un chemin
    RELATIF en argument, `import()` le lisait par rapport au script, et le
-   contrôle PLANTAIT au lieu de vérifier. */
-const RACINE = resolve(process.argv[2] || process.cwd());
+   contrôle PLANTAIT au lieu de vérifier. Les options (`--banc-compte`) ne
+   sont pas des chemins. */
+const ICI = fileURLToPath(import.meta.url);
+const RACINE = resolve(process.argv.slice(2).find((a) => !a.startsWith('--')) || process.cwd());
 const importer = (f) => import(pathToFileURL(join(RACINE, f)).href);
 const lire = (f) => readFileSync(join(RACINE, f), 'utf8');
 const ESPACES_PUBLICS = ['avatars', 'bannieres', 'publications'];
@@ -68,6 +84,15 @@ const PERMIS = {
    légale), et le dire. */
 const EXCLUS_DU_MENAGE = {};
 const METHODES_PERMISES = new Set(['from', 'upload', 'getPublicUrl', 'createSignedUrl', 'createSignedUrls']);
+
+/* LE BANC DE `compte` (partie F) tourne dans un processus À PART : il
+   remplace `Deno`, `console` et le client Supabase du processus, et ne doit
+   jamais toucher celui des autres vérifications. Le contrôle le relance
+   lui-même avec `--banc-compte`, puis relit sa dernière ligne. */
+if (process.argv.includes('--banc-compte')) {
+  await bancCompte();
+  process.exit(0);
+}
 
 let echecs = 0;
 const ok = (m) => console.log(`  ✔ ${m}`);
@@ -183,6 +208,52 @@ for (const p of liste) {
     else if (interdits.length) ko(`« ${p.nom} » (${p.cmd}) ouvre ${interdits.join(', ')}, hors de la liste permise`);
     else ok(`« ${p.nom} » (${p.cmd}) : ${espaces.length ? espaces.join(', ') : 'aucun espace (neutralisée)'}`);
   } else ok(`« ${p.nom} » (${p.cmd}) : ${espaces.join(', ')}`);
+}
+
+console.log('— A bis. L’espace `logos` (M2) : deux politiques, et la forme du nom à l’envoi');
+{
+  /* POURQUOI (cahier M2 §2.3, critique BS1) : sans la forme du nom DANS la
+     politique d'envoi, un client modifié rangeait `<A>/a/b/c/d/x.png` (plus
+     profond que ce que vide la fonction `compte`) ou `<A>/page.html` dans
+     son propre dossier. Et une troisième politique qui nommerait `logos` —
+     une lecture par l'administration, une suppression — s'ADDITIONNERAIT
+     aux deux autres : la liste est FERMÉE. La preuve du comportement est
+     l'essai SQL (`essais-section-54.sql`, cas 2 à 5) ; ici, le texte. */
+  const FORME_DU_NOM = "name ~ '^[0-9a-f-]{36}/logo-[0-9]{13}[.](png|jpg)$'";
+  const DOSSIER = '(storage.foldername(name))[1] in (select e::text from public.mes_entreprises() e)';
+  const reduire = (t) => (t || '').replace(/\s+/g, ' ').trim();
+  const nommentLogos = liste.filter((p) => /'logos'/.test(`${p.using || ''} ${p.check || ''}`)).map((p) => p.nom).sort();
+  if (JSON.stringify(nommentLogos) === JSON.stringify(['envoi de mes logos', 'lecture de mes logos'])) {
+    ok('exactement deux politiques nomment `logos` : « envoi de mes logos » et « lecture de mes logos »');
+  } else ko(`politiques qui nomment \`logos\` : ${nommentLogos.join(', ') || 'aucune'} — exactement « envoi de mes logos » et « lecture de mes logos » sont attendues`);
+  const envoi = liste.find((p) => p.nom === 'envoi de mes logos');
+  const lecture = liste.find((p) => p.nom === 'lecture de mes logos');
+  const termes = (x) => decouper(sansParenthesesExterieures(reduire(x)), 'and').map((t) => sansParenthesesExterieures(t));
+  if (envoi && envoi.cmd === 'INSERT' && envoi.using === null
+    && JSON.stringify(termes(envoi.check)) === JSON.stringify(["bucket_id = 'logos'", DOSSIER, FORME_DU_NOM])) {
+    ok('« envoi de mes logos » : INSERT, son dossier par `mes_entreprises()`, ET la forme du nom (trois termes, ni plus ni moins)');
+  } else ko(`« envoi de mes logos » n’a pas sa forme : ${envoi ? `${envoi.cmd} — ${reduire(envoi.check)}` : 'absente'}`);
+  if (lecture && lecture.cmd === 'SELECT' && lecture.check === null
+    && JSON.stringify(termes(lecture.using)) === JSON.stringify(["bucket_id = 'logos'", DOSSIER])) {
+    ok('« lecture de mes logos » : SELECT, son dossier par `mes_entreprises()`');
+  } else ko(`« lecture de mes logos » n’a pas sa forme : ${lecture ? `${lecture.cmd} — ${reduire(lecture.using)}` : 'absente'}`);
+  /* `to authenticated`, OBLIGATOIRE (cahier §2.3, BS5) : écrites `to
+     public`, ces politiques feraient ÉCHOUER toute requête d'un visiteur sur
+     le stockage, `mes_entreprises()` lui étant retirée. */
+  const tete = (nom) => (schema.match(new RegExp(`create\\s+policy\\s+"${nom}"\\s+on\\s+storage\\.objects\\s+for\\s+(\\w+)\\s+to\\s+(\\w+)\\s`, 'i')) || []);
+  const te = tete('envoi de mes logos');
+  const tl = tete('lecture de mes logos');
+  if (/^insert$/i.test(te[1] || '') && te[2] === 'authenticated' && /^select$/i.test(tl[1] || '') && tl[2] === 'authenticated') {
+    ok('les deux politiques sont `to authenticated` (un visiteur n’appelle jamais `mes_entreprises()`)');
+  } else ko(`les politiques de \`logos\` doivent être \`to authenticated\` : envoi « ${te[2] || '?'} », lecture « ${tl[2] || '?'} »`);
+  /* LA MÊME FORME QUE LA COLONNE : la politique et `emetteur_logo_chemin_check`
+     acceptent le même nom de fichier — sinon un logo envoyé ne pourrait pas
+     être enregistré, ou une colonne nommerait un fichier qu'aucun envoi ne
+     peut poser. */
+  const colonne = (schema.match(/add constraint emetteur_logo_chemin_check\s+check \(logo_chemin is null or logo_chemin ~ \('\^' \|\| pro_id::text \|\| '([^']+)'\)\);/) || [])[1];
+  if (colonne === '/logo-[0-9]{13}[.](png|jpg)$' && FORME_DU_NOM.endsWith(`${colonne}'`)) {
+    ok('la forme du nom de la politique d’envoi est celle de `emetteur_logo_chemin_check` (`/logo-<13 chiffres>.png|jpg`)');
+  } else ko(`\`emetteur_logo_chemin_check\` et la politique d’envoi ne disent pas la même forme : colonne « ${colonne || 'introuvable'} »`);
 }
 
 console.log('— B. Les appels au stockage dans src/');
@@ -527,5 +598,260 @@ console.log('— E. La phrase du 409 passe AVANT celle du 23505 (la fonction est
   else ko(`un 23505 a perdu sa phrase : « ${doublon} »`);
 }
 
+console.log('— F. Le ménage de compte, FAIT TOURNER (la fonction Edge `compte`, dans un processus à part)');
+{
+  /* Un banc qui PLANTE ne vérifie rien : il doit écrire sa dernière ligne,
+     `BANC <n> <échecs>`, et en avoir écrit assez. */
+  const lance = spawnSync(process.execPath, [ICI, RACINE, '--banc-compte'], {
+    cwd: RACINE, encoding: 'utf8', timeout: 60000,
+  });
+  const sortie = `${lance.stdout || ''}`;
+  process.stdout.write(sortie.split('\n').filter((l) => !/^BANC /.test(l)).join('\n'));
+  if (!sortie.endsWith('\n')) process.stdout.write('\n');
+  const fin = (sortie.match(/^BANC (\d+) (\d+)$/m) || []);
+  const nb = Number(fin[1] || 0);
+  echecs += Number(fin[2] || 0);
+  if (lance.status === 0 && fin.length === 3 && nb >= 25) ok(`le banc a tourné jusqu’au bout : ${nb} vérifications`);
+  else ko(`le banc de \`compte\` n’est pas allé au bout : code ${lance.status}, ${nb} vérifications${lance.stderr ? ` — ${lance.stderr.slice(0, 600)}` : ''}`);
+}
+
 console.log(echecs ? `\n${echecs} défaut(s).` : '\nAucun défaut.');
 process.exit(echecs ? 1 : 0);
+
+/* ==================================================================== */
+/*  LE BANC DE `compte` — la fonction Edge, transpilée et EXÉCUTÉE      */
+/* ==================================================================== */
+async function bancCompte() {
+  const ecrire = (ligne) => process.stdout.write(`${ligne}\n`);
+  let nb = 0;
+  let ko2 = 0;
+  const verifierB = (nom, cond, detail = '') => {
+    nb += 1;
+    if (cond) { ecrire(`  ✔ ${nom}`); return; }
+    ko2 += 1;
+    ecrire(`  ✘ ${nom}${detail ? `\n      ${String(detail).slice(0, 500)}` : ''}`);
+  };
+
+  /* --- la fonction, transpilée, son import du client remplacé --------- */
+  const source = lire('supabase/functions/compte/index.ts');
+  let js = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const avant = js;
+  js = js.replace(/import \{[^}]*\} from 'npm:@supabase\/supabase-js@[^']+';/, 'const { createClient } = globalThis.__banc;');
+  if (js === avant || js.includes('npm:@supabase')) {
+    verifierB('le banc a pu remplacer l’import du client Supabase', false);
+    ecrire(`BANC ${nb} ${ko2}`);
+    return;
+  }
+  const dossier = mkdtempSync(join(tmpdir(), 'opus-banc-compte-'));
+  const fichier = join(dossier, 'index.mjs');
+  writeFileSync(fichier, js);
+
+  /* --- le journal de la fonction : capturé, jamais affiché ------------- */
+  let journal = [];
+  console.log = (...a) => journal.push(['log', a.map(String).join(' ')]);
+  console.error = (...a) => journal.push(['error', a.map(String).join(' ')]);
+  console.warn = (...a) => journal.push(['warn', a.map(String).join(' ')]);
+
+  /* --- le stockage simulé ---------------------------------------------- */
+  const MOI = 'a5400000-0000-4000-8000-00000000000a';
+  /* E : l'état d'une scène — les fichiers de chaque espace (chemins
+     complets), les espaces dont `list()` échoue, les appels reçus. */
+  let E;
+  const nouvelleScene = (fichiers = {}, options = {}) => {
+    E = {
+      fichiers, listeEnErreur: options.listeEnErreur || [], suppressionEnErreur: options.suppressionEnErreur || [],
+      supprimerCompteEnErreur: !!options.supprimerCompteEnErreur,
+      listes: [], suppressions: [], comptesSupprimes: [], getUser: [],
+    };
+    journal = [];
+  };
+  const lister = (espace, prefixe, opts) => {
+    E.listes.push({ espace, prefixe, limite: opts && opts.limit });
+    if (E.listeEnErreur.includes(espace)) return { data: null, error: { message: `liste refusée (${espace})` } };
+    const tous = (E.fichiers[espace] || []).filter((c) => c.startsWith(`${prefixe}/`));
+    const entrees = new Map();
+    for (const c of tous) {
+      const reste = c.slice(prefixe.length + 1);
+      const i = reste.indexOf('/');
+      if (i < 0) entrees.set(reste, { name: reste, id: `id-${c}` });
+      else if (!entrees.has(reste.slice(0, i))) entrees.set(reste.slice(0, i), { name: reste.slice(0, i), id: null });
+    }
+    /* Comme le vrai stockage : au plus `limit` entrées par appel. */
+    const limite = opts && Number.isInteger(opts.limit) ? opts.limit : 100;
+    return { data: [...entrees.values()].slice(0, limite), error: null };
+  };
+  globalThis.__banc = {
+    createClient: () => ({
+      auth: {
+        getUser: async (jeton) => {
+          E.getUser.push(jeton);
+          return jeton === 'jeton-de-A'
+            ? { data: { user: { id: MOI } }, error: null }
+            : { data: { user: null }, error: { message: 'invalid JWT' } };
+        },
+        admin: {
+          deleteUser: async (id) => {
+            E.comptesSupprimes.push(id);
+            return { error: E.supprimerCompteEnErreur ? { message: 'refus du serveur' } : null };
+          },
+        },
+      },
+      storage: {
+        from: (espace) => ({
+          list: async (prefixe, opts) => lister(espace, prefixe, opts),
+          remove: async (chemins) => {
+            E.suppressions.push({ espace, chemins: [...chemins] });
+            if (E.suppressionEnErreur.includes(espace)) return { data: null, error: { message: `suppression refusée (${espace})` } };
+            E.fichiers[espace] = (E.fichiers[espace] || []).filter((c) => !chemins.includes(c));
+            return { data: chemins.map((c) => ({ name: c })), error: null };
+          },
+        }),
+      },
+    }),
+  };
+  let traiter = null;
+  globalThis.Deno = {
+    env: { get: (k) => ({ SUPABASE_URL: 'https://banc.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'CLE-DU-BANC' })[k] },
+    serve: (h) => { traiter = h; },
+  };
+  try {
+    await import(pathToFileURL(fichier).href);
+  } finally {
+    rmSync(dossier, { recursive: true, force: true });
+  }
+  if (typeof traiter !== 'function') {
+    verifierB('la fonction se charge et appelle Deno.serve', false);
+    ecrire(`BANC ${nb} ${ko2}`);
+    return;
+  }
+
+  const appeler = async ({ jeton = 'jeton-de-A', corps = { action: 'supprimer' }, methode = 'POST' } = {}) => {
+    const entetes = { 'Content-Type': 'application/json' };
+    if (jeton) entetes.Authorization = `Bearer ${jeton}`;
+    const req = new Request('https://banc.supabase.co/functions/v1/compte', {
+      method: methode, headers: entetes, body: methode === 'POST' ? JSON.stringify(corps) : undefined,
+    });
+    const rep = await traiter(req);
+    let json = null;
+    try { json = await rep.json(); } catch { json = null; }
+    return { statut: rep.status, json };
+  };
+  const ESPACES_ATTENDUS = ['avatars', 'bannieres', 'publications', 'documents', 'pieces-jointes', 'logos'];
+  const de = (r, espace) => (r.json && Array.isArray(r.json.fichiers) ? r.json.fichiers.find((f) => f.espace === espace) : null);
+
+  /* 1. Des dossiers vides partout. */
+  nouvelleScene({});
+  let r = await appeler();
+  verifierB('dossiers vides : 200, le compte supprimé, une ligne par espace, `logos` compris, dans l’ordre',
+    r.statut === 200 && r.json && r.json.supprime === true && E.comptesSupprimes.join() === MOI
+    && JSON.stringify(r.json.fichiers.map((f) => f.espace)) === JSON.stringify(ESPACES_ATTENDUS),
+    JSON.stringify(r.json));
+  verifierB('dossiers vides : chaque espace dit `retires: 0, erreur: null` (rien à retirer, et c’est vrai)',
+    r.json && r.json.fichiers.every((f) => f.retires === 0 && f.erreur === null), JSON.stringify(r.json && r.json.fichiers));
+  verifierB('chaque espace est listé sous le dossier du COMPTE (le jeton), jamais un autre',
+    E.listes.length === ESPACES_ATTENDUS.length && E.listes.every((l) => l.prefixe === MOI)
+    && JSON.stringify(E.listes.map((l) => l.espace)) === JSON.stringify(ESPACES_ATTENDUS), JSON.stringify(E.listes));
+  verifierB('`list()` est appelée avec `limit: 1000`', E.listes.every((l) => l.limite === 1000), JSON.stringify(E.listes));
+  verifierB('dossiers vides : la fonction n’écrit aucune erreur dans ses journaux', !journal.some(([n]) => n === 'error'),
+    JSON.stringify(journal));
+
+  /* 2. Deux logos. */
+  nouvelleScene({ logos: [`${MOI}/logo-1764700000000.png`, `${MOI}/logo-1764700000001.jpg`] });
+  r = await appeler();
+  verifierB('deux logos : `logos` dit `retires: 2, erreur: null`',
+    de(r, 'logos') && de(r, 'logos').retires === 2 && de(r, 'logos').erreur === null, JSON.stringify(de(r, 'logos')));
+  verifierB('…et les deux chemins exacts ont été retirés de `logos`, et seulement eux',
+    E.suppressions.length === 1 && E.suppressions[0].espace === 'logos'
+    && JSON.stringify([...E.suppressions[0].chemins].sort()) === JSON.stringify([`${MOI}/logo-1764700000000.png`, `${MOI}/logo-1764700000001.jpg`])
+    && (E.fichiers.logos || []).length === 0, JSON.stringify(E.suppressions));
+
+  /* 3. Une liste REFUSÉE (S92) : jamais `retires: 0` seul. */
+  nouvelleScene({ logos: [`${MOI}/logo-1764700000000.png`] }, { listeEnErreur: ['logos'] });
+  r = await appeler();
+  const l3 = de(r, 'logos');
+  verifierB('liste de `logos` refusée : `retires: 0` ET une erreur qui le dit (jamais « rien à retirer » en silence)',
+    l3 && l3.retires === 0 && typeof l3.erreur === 'string' && /refusée/.test(l3.erreur) && /liste refusée \(logos\)/.test(l3.erreur),
+    JSON.stringify(l3));
+  verifierB('…l’échec est écrit dans les journaux de la fonction (console.error, qui nomme l’espace)',
+    journal.some(([n, t]) => n === 'error' && /« logos »/.test(t) && /refusée/.test(t)), JSON.stringify(journal));
+  verifierB('…et le compte d’authentification est supprimé quand même (mieux vaut un fichier orphelin qu’un compte à moitié fermé)',
+    r.statut === 200 && E.comptesSupprimes.join() === MOI, `${r.statut} ${JSON.stringify(E.comptesSupprimes)}`);
+  verifierB('…les autres espaces sont vidés normalement', r.json && r.json.fichiers.filter((f) => f.espace !== 'logos')
+    .every((f) => f.erreur === null), JSON.stringify(r.json && r.json.fichiers));
+
+  /* 4. Un dossier de 1 000 entrées (S93). */
+  const mille = Array.from({ length: 1000 }, (_, i) => `${MOI}/media-${String(i).padStart(4, '0')}.jpg`);
+  nouvelleScene({ publications: [...mille, `${MOI}/media-9999.jpg`] });
+  r = await appeler();
+  const l4 = de(r, 'publications');
+  verifierB('un dossier de 1 000 entrées (1 001 fichiers) : les 1 000 lus sont retirés, ET une erreur dit que des fichiers peuvent rester',
+    l4 && l4.retires === 1000 && typeof l4.erreur === 'string' && /1000 entrées ou plus/.test(l4.erreur) && /peuvent rester/.test(l4.erreur),
+    JSON.stringify(l4));
+  verifierB('…et c’est écrit dans les journaux', journal.some(([n, t]) => n === 'error' && /« publications »/.test(t)), JSON.stringify(journal));
+  nouvelleScene({ publications: mille.slice(0, 999) });
+  r = await appeler();
+  verifierB('999 entrées : tout est lu, aucune erreur',
+    de(r, 'publications') && de(r, 'publications').retires === 999 && de(r, 'publications').erreur === null,
+    JSON.stringify(de(r, 'publications')));
+
+  /* 5. Un sous-dossier (les pièces jointes, `<uid>/<conversation>/…`). */
+  nouvelleScene({ 'pieces-jointes': [`${MOI}/c5400000-0000-4000-8000-000000000001/devis-1.pdf`] });
+  r = await appeler();
+  verifierB('un sous-dossier est DESCENDU : la pièce jointe est retirée, sans erreur',
+    de(r, 'pieces-jointes') && de(r, 'pieces-jointes').retires === 1 && de(r, 'pieces-jointes').erreur === null
+    && JSON.stringify(E.suppressions.map((x) => x.chemins).flat()) === JSON.stringify([`${MOI}/c5400000-0000-4000-8000-000000000001/devis-1.pdf`]),
+    JSON.stringify(E.suppressions));
+
+  /* 6. Une arborescence trop profonde : elle se dit (le 04/10/2026). */
+  nouvelleScene({ documents: [`${MOI}/a/b/c/x.pdf`] });
+  r = await appeler();
+  verifierB('plus de trois niveaux : `retires: 0` ET une erreur (la leçon du 04/10/2026)',
+    de(r, 'documents') && de(r, 'documents').retires === 0 && typeof de(r, 'documents').erreur === 'string'
+    && /n’a pas pu être lu en entier/.test(de(r, 'documents').erreur), JSON.stringify(de(r, 'documents')));
+
+  /* 7. Une suppression refusée par le stockage. */
+  nouvelleScene({ logos: [`${MOI}/logo-1764700000000.png`] }, { suppressionEnErreur: ['logos'] });
+  r = await appeler();
+  verifierB('suppression refusée : `retires: 0` et le motif du stockage',
+    de(r, 'logos') && de(r, 'logos').retires === 0 && /suppression refusée/.test(de(r, 'logos').erreur || ''),
+    JSON.stringify(de(r, 'logos')));
+
+  /* 8. Les portes : le jeton, l'action, la méthode. */
+  nouvelleScene({ logos: [`${MOI}/logo-1764700000000.png`] });
+  r = await appeler({ jeton: null });
+  verifierB('sans jeton : 401, rien listé, rien supprimé', r.statut === 401 && E.listes.length === 0 && E.comptesSupprimes.length === 0,
+    `${r.statut} ${JSON.stringify(E.listes)}`);
+  r = await appeler({ jeton: 'jeton-forge' });
+  verifierB('un jeton refusé : 401, rien listé, rien supprimé', r.statut === 401 && E.listes.length === 0 && E.comptesSupprimes.length === 0,
+    `${r.statut}`);
+  r = await appeler({ corps: { action: 'lister' } });
+  verifierB('une autre action : 400, rien listé, rien supprimé', r.statut === 400 && E.listes.length === 0 && E.comptesSupprimes.length === 0,
+    `${r.statut}`);
+  r = await appeler({ methode: 'GET' });
+  verifierB('une autre méthode : 405', r.statut === 405, `${r.statut}`);
+  verifierB('…et le fichier est toujours là après ces quatre refus', (E.fichiers.logos || []).length === 1,
+    JSON.stringify(E.fichiers));
+
+  /* 9. Le compte d'authentification qui ne se ferme pas. */
+  nouvelleScene({ logos: [`${MOI}/logo-1764700000000.png`] }, { supprimerCompteEnErreur: true });
+  r = await appeler();
+  verifierB('compte non fermé : 500, les fichiers retirés dits quand même',
+    r.statut === 500 && r.json && Array.isArray(r.json.fichiers) && de(r, 'logos') && de(r, 'logos').retires === 1,
+    JSON.stringify(r.json));
+
+  /* 10. Le texte : le nombre est UNE constante, et personne n'avale plus
+     l'erreur. Une lecture, en plus du comportement : un `if (error) return
+     { chemins: [], tronque: false }` remis passerait les scènes ci-dessus
+     s'il était écrit ailleurs (aucune ne le prendrait). */
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/^\s*\/\/.*$/gm, '');
+  verifierB('`list()` lit `LIMITE_LISTE`, qui vaut 1000, et `tronque` en dépend',
+    /const LIMITE_LISTE = 1000;/.test(code) && /list\(prefixe, \{ limit: LIMITE_LISTE \}\)/.test(code)
+    && /let tronque = data\.length >= LIMITE_LISTE;/.test(code) && !/limit:\s*\d/.test(code));
+  verifierB('aucune branche ne rend `tronque: false` avec une liste refusée',
+    !/if \(error \|\| !data\) return \{ chemins: \[\], tronque: false/.test(code));
+  verifierB('`logos` est dans `ESPACES`', /const ESPACES = \[[^\]]*'logos'[^\]]*\];/.test(code));
+
+  ecrire(`BANC ${nb} ${ko2}`);
+}
