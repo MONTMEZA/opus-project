@@ -274,7 +274,19 @@ const verifier = (nom, ok, detail = '') => {
   echecs += 1;
   console.error(`  ✘ ${nom}${detail ? `\n      ${String(detail).slice(0, 1500)}` : ''}`);
 };
-const section = (titre) => console.log(`\n${titre}`);
+/* LA SECTION EN COURS, et le FILET d'un contrôle qui s'arrête (banc de
+   l'étape 2a de M2) : une exception qui sort d'une section — hors de
+   `sousGarde` — arrêtait le contrôle sur une pile, sans nommer aucune
+   vérification. Elle se nomme désormais par la section où elle a eu lieu,
+   et le contrôle rend 1. */
+let sectionEnCours = '(avant la première section)';
+const section = (titre) => { sectionEnCours = titre; console.log(`\n${titre}`); };
+process.on('uncaughtException', (e) => {
+  const numero = (/^([A-I]\.\d+(?:\.\d+)?(?: \(\d+\))?)/.exec(sectionEnCours) || [null, sectionEnCours.slice(0, 40)])[1];
+  console.error(`  ✘ ${numero} le contrôle s’arrête dans cette section (« ${sectionEnCours.slice(0, 120)} ») : ${e && e.message}`);
+  console.error(e && e.stack ? String(e.stack).split('\n').slice(0, 4).join('\n') : '');
+  process.exit(1);
+});
 const lire = (f) => readFileSync(f, 'utf8');
 /* Un JSON aux clés TRIÉES : deux objets égaux s'écrivent pareil, quel que
    soit l'ordre de leurs clés. */
