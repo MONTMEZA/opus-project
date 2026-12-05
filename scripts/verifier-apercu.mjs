@@ -8020,9 +8020,13 @@ await sousGarde('E.5', async () => {
     const p = t.polices;
     if (issueDesPolices(p) !== 'opus' || !egal(p.noms, ['Inter-Bold', 'Inter-Regular', 'Oswald-SemiBold']) || p.images !== IMAGES_DES_PDF[n]
       || p.aucune !== false || !egal(p.autres, []) || !egal(p.standard, [])) fautes.push(`${n} : ${JSON.stringify(p)}`);
+    /* Et le PDF TAMPONNÉ garde ses images (M2, S89) : `t.polices` est lu
+       AVANT le tampon ; on relit ce qui sort. */
+    const apres = policesDuDocument(PDFLib, await PDFLib.PDFDocument.load(t.octets, { updateMetadata: false }));
+    if (apres.images !== IMAGES_DES_PDF[n]) fautes.push(`${n}, tamponné : ${apres.images} image(s) au lieu de ${IMAGES_DES_PDF[n]}`);
   }
   verifier('E.5 les quatre → « opus » : Inter-Bold, Inter-Regular, Oswald-SemiBold, aucune autre ; aucune image, sauf le PDF au logo '
-    + '(images: 2, le PNG et son masque) — la variante XObject comprise (lue dans TOUS les objets, pas dans les ressources des pages)',
+    + '(images: 2, le PNG et son masque), AVANT et APRÈS le tampon — la variante XObject comprise (lue dans TOUS les objets, pas dans les ressources des pages)',
   fautes.length === 0, fautes.join(' | '));
 });
 
