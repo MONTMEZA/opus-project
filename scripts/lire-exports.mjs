@@ -181,6 +181,14 @@ const MARQUES_DE_DEVELOPPEMENT = [
      chaîne chacune et découpées : une paire de chacune sert de marque. */
   { fichier: 'src/lib/empreintes-apercu.js', marque: 'E60:exempleSoixanteLignes' },
   { fichier: 'src/lib/empreintes-apercu.js', marque: 'Ec:classique Ek:compact' },
+  /* M2 (étape 3, 05/12/2026 ; cahier M2 §7.8, PT-15) : le LOGO DE
+     DÉMONSTRATION (`LOGO_DEMO`, `apercu-exemples.js`), une tranche du MILIEU
+     de son base64 (les caractères 400 à 448) — jamais son début : tout PNG
+     en base64 commence par `iVBORw0KGgo`, que le gabarit publié contient
+     (`devis-html.js` vérifie la signature d'un logo), et l'absence d'un
+     début ne prouverait rien. Absente du `.hbc` publié, présente dans le
+     paquet de développement ; écrite dans ce seul fichier (S84). */
+  { fichier: 'src/data/apercu-exemples.js', marque: 'A9KDHwf8Oct3jzDgPt8twoCbbsC7bsOAO303CANu9V0vDLjX' },
 ];
 /* LES RECETTES DES MENTIONS, SORTIES DE `src/` (étape 0 bis de M2,
    05/12/2026) : `commeImprime` et `PAIRES` ne servent qu'aux contrôles ;

@@ -156,6 +156,20 @@ const ETAPE_ENREGISTREMENT = 'Enregistrement de vos dernières modifications…'
 const ETAPE_MISE_EN_PAGE = 'Mise en page…';
 const ETAPE_MARQUE = 'Marque « APERÇU » sur chaque page…';
 const ANNONCE_FIN_WEB = 'Aperçu prêt.';
+/* M2 (cahier §6.3, §7.9) : la tête et la phrase ne sont plus UNES — elles
+   disent où vit le choix. Copies ÉCRITES ICI, une par texte, comparées
+   en toutes lettres à l'oracle par H.2 de `verifier-apercu` ; « {nom} »
+   et « {enregistree} » se remplissent par `avec`. */
+const PHRASE_DU_CHOIX_EXEMPLE = 'Cet aperçu est en présentation « {nom} » ; le contenu du devis est le même dans les trois présentations.';
+const TETE_DE_L_EXEMPLE = 'Choisissez une présentation pour voir cet exemple autrement. Rien n’est gardé : un exemple s’ouvre toujours en « Épuré ».';
+const TETE_DU_CHOIX = 'Choisissez une présentation pour voir ce devis autrement. Votre devis ne change pas, et ce choix n’est pas gardé : l’aperçu s’ouvre toujours en « Épuré », tant que vous n’en choisissez pas une autre dans « Mon entreprise ».';
+const TETE_ENREGISTREE = 'Choisissez une présentation pour voir ce devis autrement. Votre devis ne change pas, et ce choix n’est pas gardé : l’aperçu s’ouvre toujours dans la présentation de vos devis, « {nom} », choisie dans « Mon entreprise ».';
+const PHRASE_ENREGISTREE = 'Cet aperçu est dans la présentation de vos devis, « {nom} » ; le contenu du devis est le même dans les trois présentations.';
+const PHRASE_PAR_DEFAUT = 'Cet aperçu est en « Épuré », la présentation par défaut ; le contenu du devis est le même dans les trois présentations.';
+const PHRASE_DE_L_ESSAI = 'Cet aperçu essaie « {nom} » ; vos devis restent en « {enregistree} ». Le contenu du devis est le même dans les trois présentations.';
+const LOGO_ILLISIBLE = 'Votre logo n’a pas pu être lu : cet aperçu est fait sans lui. Fermez cet aperçu et rouvrez-le ; s’il manque encore, renvoyez-le dans « Mon entreprise ».';
+const avec = (t, nom, enregistree = '') => t.replace('{nom}', () => nom).replace('{enregistree}', () => enregistree);
+const PHRASE_DU_CHOIX = (nom) => avec(PHRASE_DU_CHOIX_EXEMPLE, nom);
 const REFUS_UNE_LIGNE = '[enregistrement] Il n’y a pas d’aperçu : 1 ligne n’est pas encore en base.';
 const REVENIR = 'Revenir au devis';
 const REESSAYER = 'Réessayer';
@@ -1109,6 +1123,18 @@ if (SANS_APPLICATION) {
   const cadre = () => page.locator('iframe').first().evaluate((f) => ({
     sandbox: f.getAttribute('sandbox'), doc: f.getAttribute('srcdoc') || '', titre: f.getAttribute('title'),
   })).catch(() => null);
+  /* LE LOGO EST-IL DESSINÉ DANS LE CADRE ? (M2, cahier §7.9) Le cadre est
+     fermé (`sandbox=""`) : la page parente ne lit pas son document. Le
+     protocole de Chrome, lui, l'atteint (`frameLocator`). « Dessiné » : une
+     image `.logo` chargée (`complete`), de largeur naturelle non nulle, et
+     une boîte non vide — pas seulement une balise dans le texte. */
+  const logoDuCadre = (pg) => pg.frameLocator('iframe').first().locator('img.logo').evaluateAll((es) => es.map((e) => {
+    const r = e.getBoundingClientRect();
+    return { complete: e.complete, naturelle: e.naturalWidth, hauteurNaturelle: e.naturalHeight, l: r.width, h: r.height,
+      src: (e.getAttribute('src') || '').slice(0, 22) };
+  })).catch((e) => ({ erreur: String(e && e.message).slice(0, 200) }));
+  const logoDessine = (l) => Array.isArray(l) && l.length === 1 && l[0].complete === true && l[0].naturelle > 0
+    && l[0].l > 0 && l[0].h > 0 && l[0].src === 'data:image/png;base64,';
   /* Les boutons visibles DANS la carte de l'aperçu (la carte est posée par
      dessus la saisie, qui reste montée dessous). */
   const boutonsDeLaCarte = () => page.evaluate((libelleRetour) => {
@@ -1195,17 +1221,17 @@ if (SANS_APPLICATION) {
     await attendre(500);
     verifier(`la ligne « ${TEXTES_DE_L_ECRAN.exemplesTitre} »`, (await texte()).includes(TEXTES_DE_L_ECRAN.exemplesTitre));
     const NOMS = [TEXTES_DE_L_ECRAN.exempleUneLigne, TEXTES_DE_L_ECRAN.exempleCinqPostes, TEXTES_DE_L_ECRAN.exempleSoixanteLignes,
-      TEXTES_DE_L_ECRAN.exempleToutUrgent, TEXTES_DE_L_ECRAN.exempleBatimentNeuf];
+      TEXTES_DE_L_ECRAN.exempleToutUrgent, TEXTES_DE_L_ECRAN.exempleBatimentNeuf, TEXTES_DE_L_ECRAN.exempleAvecUnLogo];
     const boites = [];
     for (const b of NOMS) boites.push(await bouton(b).boundingBox().catch(() => null));
-    verifier('…cinq boutons EN COLONNE (2c-2 : deux de plus), de 44 points au moins, à la même abscisse',
-      boites.length === 5 && boites.every((x) => x && x.height >= 43.5 && x.width >= 43.5)
+    verifier('…six boutons EN COLONNE (2c-2 : deux de plus ; M2 : « avec un logo »), de 44 points au moins, à la même abscisse',
+      boites.length === 6 && boites.every((x) => x && x.height >= 43.5 && x.width >= 43.5)
       && boites.every((x, k) => k === 0 || x.y > boites[k - 1].y) && boites.every((x) => Math.abs(x.x - boites[0].x) < 1), JSON.stringify(boites.map((x) => x && [Math.round(x.x), Math.round(x.y), Math.round(x.height)])));
     verifier('…et les cartes de brouillon sont toujours cinq (les exemples n’en sont pas)',
       (await page.locator('button[aria-label^="Ouvrir le brouillon "]').count()) === 5);
     await capture('mes-devis');
     const ATTENDUS = { [NOMS[0]]: 'Terrasse', [NOMS[1]]: 'Rénovation', [NOMS[2]]: 'Łukasz',
-      [NOMS[3]]: 'Étaiement d’urgence du mur de façade fissuré', [NOMS[4]]: 'Fondations et dalle de l’extension' };
+      [NOMS[3]]: 'Étaiement d’urgence du mur de façade fissuré', [NOMS[4]]: 'Fondations et dalle de l’extension', [NOMS[5]]: 'Rénovation' };
     for (const b of NOMS) {
       await appuyer(bouton(b));
       const vu = await jusqua(() => page.locator('iframe').count().then((k) => k > 0), 30000);
@@ -1240,6 +1266,18 @@ if (SANS_APPLICATION) {
             && !dn.includes(TEXTES_DE_L_ECRAN.numeroEtDate), dn.slice(0, 300));
           await appuyer(parLibelle(TEXTES_DE_L_ECRAN.depliant));
         } else verifier(`${b} : la rangée « ${TEXTES_DE_L_ECRAN.depliant} » existe sur l’écran d’un exemple`, false);
+      }
+      /* M2 (cahier §7.9) : seul « avec un logo » porte une image, et elle est
+         DESSINÉE dans le cadre ; les cinq autres n'en portent aucune (leurs
+         pages, et les codes vus sur l'iPhone, ne bougent pas). */
+      if (b === NOMS[5]) {
+        const l = await logoDuCadre(page);
+        verifier(`${b} : UNE image « logo », en PNG, DESSINÉE dans le cadre (chargée, largeur naturelle non nulle, boîte non vide)`,
+          !!f && (f.doc.match(/<img /g) || []).length === 1 && f.doc.includes('<img class="logo" alt="" src="data:image/png;base64,')
+          && logoDessine(l), JSON.stringify(l));
+        noter(`${b}, le logo dans le cadre`, Array.isArray(l) && l[0] ? `${l[0].naturelle} × ${l[0].hauteurNaturelle} pixels, boîte ${l[0].l.toFixed(1)} × ${l[0].h.toFixed(1)}` : JSON.stringify(l));
+      } else {
+        verifier(`${b} : aucune image dans la page (pas de logo)`, !!f && !/<img/i.test(f.doc));
       }
       await capture(`exemple-${NOMS.indexOf(b) + 1}`);
       await appuyer(parLibelle('Revenir en arrière'));
@@ -1297,7 +1335,10 @@ if (SANS_APPLICATION) {
       /* M1 (cahier §6.2) : la phrase de la présentation REGARDÉE — l'aperçu
          s'ouvre en Épuré. L'ancienne (« La présentation changera… ») est
          retirée. */
-      && deplie.includes('Cet aperçu est en présentation « Épuré » ; le contenu du devis est le même dans les trois présentations.')
+      /* M2 (cahier §6.3) : pour un DEVIS, la phrase dit où vit le choix —
+         rien d'enregistré dans la fiche de démonstration : A6. La phrase de
+         M1 ne se dit plus que d'un exemple. */
+      && deplie.includes(PHRASE_PAR_DEFAUT) && !deplie.includes(PHRASE_DU_CHOIX('Épuré'))
       && !deplie.includes('La présentation changera')
       && !deplie.includes('Ce n’est pas encore le document complet') && !deplie.includes('Cet exemple est inventé')
       && (await page.locator('iframe').count()) === 0);
@@ -1421,8 +1462,6 @@ if (SANS_APPLICATION) {
        `mesure-devis`. Les textes attendus sont ÉCRITS ICI (K11). */
     const NOMS_P = ['Épuré', 'Classique', 'Compact'];
     const ETAPE_DU_CHOIX = (nom) => `Présentation « ${nom} »…`;
-    const PHRASE_DU_CHOIX = (nom) => `Cet aperçu est en présentation « ${nom} » ; le contenu du devis est le même dans les trois présentations.`;
-    const TETE_DU_CHOIX = 'Choisissez une présentation pour voir ce devis autrement. Votre devis ne change pas, et ce choix n’est pas gardé : l’aperçu s’ouvre toujours en « Épuré ».';
     const LECTURE_DU_DEVIS = 'Lecture du devis…';
     const CLE_A_L_ECRAN = /«\s*(epure|classique|compact)\s*»|\b(epure|classique|compact)\b/;
     const ctxT = await n.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
@@ -1560,7 +1599,7 @@ if (SANS_APPLICATION) {
        un seul coché ; les trois s'atteignent à 320 × 568 ; un appui sur le
        nom → le CADRE revient (pas la liste : S27), dans la présentation, avec
        ses annonces et sans aucune étape d'enregistrement ni de lecture. */
-    const choisir = async (ou, depuis, vers, attenduCoche) => {
+    const choisir = async (ou, depuis, vers, attenduCoche, tete) => {
       await toucherT(parLibelleT(`Présentation : ${depuis}`));
       const rs = await radiosT();
       verifier(`${ou} : le dépliant — trois « bouton radio » dans l’ordre Épuré, Classique, Compact, « ${depuis} » seul coché, le document n’est plus monté`,
@@ -1568,7 +1607,7 @@ if (SANS_APPLICATION) {
         && (await pt.locator('iframe').count()) === 0, JSON.stringify(rs));
       const td = await texteT();
       verifier(`${ou} : la phrase de tête, et la cible dit qu’elle est OUVERTE`,
-        td.includes(TETE_DU_CHOIX) && (await rangeeT()).ouverte === 'true', td.slice(0, 300));
+        td.includes(tete) && (await rangeeT()).ouverte === 'true', td.slice(0, 300));
       verifier(`${ou} : aucune clé à l’écran dans le dépliant`, !CLE_A_L_ECRAN.test(td), (td.match(CLE_A_L_ECRAN) || [])[0]);
       await pt.evaluate(() => { window.__opusAnnonces.length = 0; window.__opusReleve = []; });
       await toucherT(pt.getByRole('radio', { name: new RegExp(`^${vers}\\.`) }).first());
@@ -1622,7 +1661,7 @@ if (SANS_APPLICATION) {
     await juger45(`L’exemple « ${EX} »`);
     const exEpure = await cadreT();
     await captureT('exemple-epure');
-    await choisir(`L’exemple « ${EX} »`, 'Épuré', 'Classique', 'true|false|false');
+    await choisir(`L’exemple « ${EX} »`, 'Épuré', 'Classique', 'true|false|false', TETE_DE_L_EXEMPLE);
     const exClassique = await cadreT();
     verifier(`L’exemple : la page de Classique porte les titres des colonnes et les cases, et n’est pas celle d’Épuré`,
       !!exClassique && exClassique.includes('class="colonnes-entete"') && exClassique.includes('class="col-quantite"') && exClassique !== exEpure);
@@ -1685,7 +1724,7 @@ if (SANS_APPLICATION) {
        route), puis comparés après trois changements. */
     const ecrituresAvant = await ecrituresT();
     const stockageAvant = await stockageT();
-    await choisir('La carte', 'Épuré', 'Classique', 'true|false|false');
+    await choisir('La carte', 'Épuré', 'Classique', 'true|false|false', TETE_DU_CHOIX);
     const carteClassique = await cadreT();
     verifier('La carte : Classique, le même devis (« Platelage de terrasse en pin traité » des deux côtés), les titres des colonnes',
       !!carteClassique && carteClassique.includes(TERRASSE) && carteEpure.includes(TERRASSE) && carteClassique.includes('class="colonnes-entete"'));
@@ -1697,7 +1736,7 @@ if (SANS_APPLICATION) {
     if (part) noter('la part de la feuille, Classique, à 320 × 568', `${Math.round((100 * part.document) / part.utile)} %`);
     await pt.setViewportSize({ width: 393, height: 852 });
     await attendre(600);
-    await choisir('La carte', 'Classique', 'Compact', 'false|true|false');
+    await choisir('La carte', 'Classique', 'Compact', 'false|true|false', TETE_DU_CHOIX);
     verifier('La carte : Compact', (await cadreT() || '').includes('.designation { display: inline; }') && (await cadreT() || '').includes(TERRASSE));
     if (await parLibelleT('Détails de la fabrication').count()) {
       await toucherT(parLibelleT('Détails de la fabrication'));
@@ -1708,10 +1747,11 @@ if (SANS_APPLICATION) {
     } else verifier('La carte : « Détails de la fabrication » existe (Opus Dev)', false);
     await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
     const carteMontre = await texteT();
-    verifier('La carte : « Ce que montre cet aperçu » dit « Compact », en toutes lettres, sans aucune clé',
-      carteMontre.includes(PHRASE_DU_CHOIX('Compact')) && !carteMontre.includes('La présentation changera') && !CLE_A_L_ECRAN.test(carteMontre));
+    verifier('La carte : « Ce que montre cet aperçu » dit qu’il ESSAIE « Compact » et que les devis restent en « Épuré » (M2, A7), sans aucune clé',
+      carteMontre.includes(avec(PHRASE_DE_L_ESSAI, 'Compact', 'Épuré')) && !carteMontre.includes(PHRASE_DU_CHOIX('Compact'))
+      && !carteMontre.includes('La présentation changera') && !CLE_A_L_ECRAN.test(carteMontre), carteMontre.slice(0, 400));
     await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
-    await choisir('La carte', 'Compact', 'Épuré', 'false|false|true');
+    await choisir('La carte', 'Compact', 'Épuré', 'false|false|true', TETE_DU_CHOIX);
     verifier('La carte : revenue en Épuré, la page d’Épuré du début, au caractère près', (await cadreT()) === carteEpure);
     const ecrituresApres = await ecrituresT();
     const stockageApres = await stockageT();
@@ -1719,9 +1759,80 @@ if (SANS_APPLICATION) {
       ecrituresAvant === ecrituresApres && stockageAvant === stockageApres, `${stockageAvant.length} → ${stockageApres.length}`);
     noter('les écritures de la démonstration comptées pendant l’essai', `${ecrituresApres} en tout : la ligne changée à la main ; l’ouverture et les trois changements n’en ajoutent aucune`);
     await captureT('carte-epure-revenue');
+    /* Revenue en Épuré, rien d'enregistré dans la fiche de démonstration :
+       « Ce que montre cet aperçu » dit la présentation par défaut (M2, A6). */
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
+    const carteRevenue = await texteT();
+    verifier('La carte, revenue en Épuré sans rien d’enregistré : « Ce que montre cet aperçu » dit « Épuré », la présentation par défaut (M2, A6)',
+      carteRevenue.includes(PHRASE_PAR_DEFAUT) && !carteRevenue.includes(LOGO_ILLISIBLE), carteRevenue.slice(0, 400));
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
     /* Fermer, rouvrir : l'aperçu repart d'Épuré. */
     await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.retourVoix));
     await parLibelleT(RANGEE_VOIX).waitFor({ timeout: 8000 });
+
+    titre('II.10 M2 (cahier §7.9) : la présentation ENREGISTRÉE et le logo, posés par le crochet de développement `__opusPresentationDemo`');
+    /* Le crochet n'existe qu'en `__DEV__` (H.4 le tient) : il pose, dans la
+       fiche de DÉMONSTRATION seulement, une présentation et un logo — ce que
+       « Mon entreprise » écrira, sans passer par son écran. */
+    const pose = await pt.evaluate(() => (typeof globalThis.__opusPresentationDemo === 'function'
+      ? globalThis.__opusPresentationDemo('classique', true) : 'absent'));
+    verifier('le crochet de développement existe, et pose « Classique » et le logo dans la fiche de démonstration', pose === true, String(pose));
+    const ecrituresM2 = await ecrituresT();
+    const stockageM2 = await stockageT();
+    await toucherT(parLibelleT(RANGEE_VOIX));
+    const ouvreM2 = await jusquaT(() => pt.locator('iframe').count().then((k) => k === 1), 30000);
+    await attendre(800);
+    const docM2 = (await cadreT()) || '';
+    const rM2 = await rangeeT();
+    verifier('un devis dont l’entreprise a « Classique » enregistrée s’ouvre EN CLASSIQUE, et la rangée le dit (« Présentation : Classique »)',
+      !!ouvreM2 && !!rM2 && rM2.libelle === 'Présentation : Classique' && docM2.includes('class="colonnes-entete"'), JSON.stringify(rM2));
+    const lM2 = await logoDuCadre(pt);
+    verifier('…et le logo est DESSINÉ dans le cadre (une seule image PNG, chargée, largeur naturelle non nulle, boîte non vide)',
+      logoDessine(lM2) && (docM2.match(/<img /g) || []).length === 1, JSON.stringify(lM2));
+    await captureT('m2-classique-logo');
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
+    const m2Montre = await texteT();
+    verifier('…« Ce que montre cet aperçu » dit la présentation de vos devis, « Classique » (A5), et rien du logo illisible',
+      m2Montre.includes(avec(PHRASE_ENREGISTREE, 'Classique')) && !m2Montre.includes(LOGO_ILLISIBLE), m2Montre.slice(0, 400));
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
+    await choisir('M2, la carte', 'Classique', 'Compact', 'false|true|false', avec(TETE_ENREGISTREE, 'Classique'));
+    verifier('M2 : l’essai « Compact » rend la page de Compact, le logo toujours dessiné',
+      logoDessine(await logoDuCadre(pt)) && ((await cadreT()) || '').includes('.designation { display: inline; }'));
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
+    const m2Essai = await texteT();
+    verifier('M2 : « Ce que montre cet aperçu » dit qu’il ESSAIE « Compact » et que vos devis restent en « Classique » (A7)',
+      m2Essai.includes(avec(PHRASE_DE_L_ESSAI, 'Compact', 'Classique')), m2Essai.slice(0, 400));
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
+    const ecrituresM2Apres = await ecrituresT();
+    verifier(`M2 : ouvrir en Classique et essayer Compact n’écrit RIEN (${ecrituresM2} → ${ecrituresM2Apres}), le stockage du navigateur identique`,
+      ecrituresM2Apres === ecrituresM2 && (await stockageT()) === stockageM2);
+    /* Fermer, poser un logo ILLISIBLE (un chemin sans adresse), rouvrir. */
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.retourVoix));
+    await parLibelleT(RANGEE_VOIX).waitFor({ timeout: 8000 });
+    const pose2 = await pt.evaluate(() => globalThis.__opusPresentationDemo(null, 'illisible'));
+    verifier('le crochet pose un logo illisible et retire la présentation enregistrée', pose2 === true, String(pose2));
+    await toucherT(parLibelleT(RANGEE_VOIX));
+    const ouvre2 = await jusquaT(() => pt.locator('iframe').count().then((k) => k === 1), 30000);
+    await attendre(800);
+    const doc2 = (await cadreT()) || '';
+    const r2 = await rangeeT();
+    const t2 = await texteT();
+    const bA9 = await pt.getByText(LOGO_ILLISIBLE, { exact: true }).first().boundingBox().catch(() => null);
+    const bCadre = await pt.locator('iframe').first().boundingBox().catch(() => null);
+    verifier('un logo illisible : l’aperçu s’ouvre quand même, en Épuré, et la page ne porte AUCUNE image',
+      !!ouvre2 && !!r2 && r2.libelle === 'Présentation : Épuré' && !!doc2 && !/<img/i.test(doc2), JSON.stringify(r2));
+    verifier('…la phrase A9 est à l’écran, une fois, AU-DESSUS du document (son bas avant le haut du cadre)',
+      t2.split(LOGO_ILLISIBLE).length === 2 && !!bA9 && !!bCadre && bA9.height > 0 && bA9.y + bA9.height <= bCadre.y + 0.5,
+      JSON.stringify({ bA9, bCadre }));
+    await captureT('m2-logo-illisible');
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
+    const m2Liste = await texteT();
+    verifier('…et « Ce que montre cet aperçu » la dit aussi, avec la présentation par défaut (A6)',
+      m2Liste.includes(LOGO_ILLISIBLE) && m2Liste.includes(PHRASE_PAR_DEFAUT), m2Liste.slice(0, 500));
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.retourVoix));
+    await parLibelleT(RANGEE_VOIX).waitFor({ timeout: 8000 });
+    verifier('le crochet remet la fiche de démonstration sans présentation ni logo', (await pt.evaluate(() => globalThis.__opusPresentationDemo(null, null))) === true);
     await ctxT.close();
 
     titre('II.8 La console');

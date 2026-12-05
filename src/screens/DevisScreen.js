@@ -57,7 +57,8 @@ import { dateFrancaise } from '../lib/entreprise';
 import { TEXTES_DE_L_ECRAN } from '../lib/etapes-apercu';
 import { STATUT } from '../data/legal';
 
-/* Les cinq exemples (trois depuis 2c-1, deux de plus en 2c-2), dans l'ordre
+/* Les six exemples (trois depuis 2c-1, deux de plus en 2c-2, le sixième,
+   avec un logo, en M2), dans l'ordre
    de l'écran et du protocole : la fonction d'`apercu-exemples.js` que l'appui
    demande, et son nom à l'écran. */
 const EXEMPLES_APERCU = Object.freeze([
@@ -66,6 +67,7 @@ const EXEMPLES_APERCU = Object.freeze([
   Object.freeze({ fonction: 'exempleSoixanteLignes', libelle: TEXTES_DE_L_ECRAN.exempleSoixanteLignes }),
   Object.freeze({ fonction: 'exempleToutUrgent', libelle: TEXTES_DE_L_ECRAN.exempleToutUrgent }),
   Object.freeze({ fonction: 'exempleBatimentNeuf', libelle: TEXTES_DE_L_ECRAN.exempleBatimentNeuf }),
+  Object.freeze({ fonction: 'exempleAvecUnLogo', libelle: TEXTES_DE_L_ECRAN.exempleAvecUnLogo }),
 ]);
 
 /* Le fond de la pastille « Brouillon » — son ENCRE se calcule (`surFond`) :

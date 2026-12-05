@@ -38,6 +38,18 @@
  * refus, rien aux étapes (une attente de 10 à 60 s est le moment où l'on
  * regarde ailleurs).
  *
+ * LA PRÉSENTATION ENREGISTRÉE ET LE LOGO (M2, cahier §4.4, §5.3, §6.3). Une
+ * séance née du geste ne demande AUCUNE présentation (`presentation: null`) :
+ * la composition prend celle de « Mon entreprise » (`presentation_devis`),
+ * « Épuré » quand rien n'est enregistré, « Épuré » aussi quand la valeur
+ * n'est pas connue de cette version — et elle DIT laquelle elle a montrée.
+ * L'état prêt porte la présentation MONTRÉE (celle que la composition rend),
+ * l'enregistrée et le drapeau « inconnue » ; un choix compare à la MONTRÉE.
+ * Le logo est lu une fois par la saisie, au geste, et gardé avec la lecture :
+ * changer de présentation ne le relit jamais. Un logo illisible ne refuse
+ * pas l'aperçu : la page est celle d'un devis sans logo, l'écran le DIT
+ * (A9), et l'annonce aussi (« …, sans votre logo »).
+ *
  * La forme rendue est celle que `useSyncExternalStore` lit : `abonner(rappel)`
  * et `lire()`, qui rend le MÊME objet tant que l'état ne change pas.
  *
@@ -127,8 +139,11 @@ export function nombreLocal(n, singulier, pluriel) {
   return `${String(n)} ${Number.isFinite(v) && Math.abs(v) >= 2 ? pluriel : singulier}`;
 }
 
-/** « Aperçu prêt, 3 pages ». */
-export const annoncePrete = (pages) => `Aperçu prêt, ${nombreLocal(pages, 'page', 'pages')}`;
+/** « Aperçu prêt, 3 pages » — et, quand le logo de « Mon entreprise » n'a
+ *  pas pu être lu (M2, A9 bis, ECT-9), « Aperçu prêt, 3 pages, sans votre
+ *  logo » : VoiceOver doit l'entendre, la phrase A9 ne s'annonce pas seule. */
+export const annoncePrete = (pages, sansLogo = false) => `Aperçu prêt, ${nombreLocal(pages, 'page', 'pages')}`
+  + `${sansLogo === true ? ', sans votre logo' : ''}`;
 
 /**
  * LES TEXTES DE L'ÉCRAN DE L'APERÇU (Annexe A.2) — jamais dans la page. Écrits
@@ -136,6 +151,11 @@ export const annoncePrete = (pages) => `Aperçu prêt, ${nombreLocal(pages, 'pag
  * l'écran des exemples disent la même chose, et que `verifier-apercu` (H.2)
  * les compare à ses oracles écrits en toutes lettres.
  */
+/* Le tronc commun des têtes A1 à A3 (M2, cahier §6.3) : écrit une fois, les
+   fins diffèrent. */
+const TRONC_DE_LA_TETE = 'Choisissez une présentation pour voir ce devis autrement. Votre devis ne change pas, et ce choix '
+  + 'n’est pas gardé : ';
+
 export const TEXTES_DE_L_ECRAN = Object.freeze({
   rangee: 'Aperçu du devis (page A4)',
   rangeeVoix: 'Voir l’aperçu du devis, en pages A4, sans numéro. Opus ne l’envoie nulle part.',
@@ -161,7 +181,8 @@ export const TEXTES_DE_L_ECRAN = Object.freeze({
      les trois modèles et votre logo ; le contenu, non. ») est retirée — les
      trois présentations existent. Celle-ci dit laquelle on regarde ;
      « {nom} » est rempli par une fonction (`phrasesDeLApercu`), et la
-     phrase est OMISE quand le nom n'est pas connu. */
+     phrase est OMISE quand le nom n'est pas connu. Depuis M2, elle ne se dit
+     plus que d'un EXEMPLE (cahier §6.3) : un devis dit A5 à A7 bis. */
   presentation: 'Cet aperçu est en présentation « {nom} » ; le contenu du devis est le même dans les trois présentations.',
   neuf: 'Ce devis porte sur un bâtiment neuf ou une transformation importante (« Le chantier ») : ces chantiers '
     + 'sortent des règles du code de la consommation sur les contrats signés hors de vos locaux ou à distance '
@@ -186,15 +207,46 @@ export const TEXTES_DE_L_ECRAN = Object.freeze({
   exempleBatimentNeuf: 'Exemple : bâtiment neuf',
   titreExemple: 'Exemple d’aperçu',
   /* LE CHOIX DE LA PRÉSENTATION (M1, cahier §6.2, §6.3, §6.4) : la cible de
-     la rangée, son indice pour VoiceOver (fermée, puis ouverte), la tête du
-     dépliant, et chaque présentation, son NOM et sa phrase. Ni « Mon
-     entreprise », ni « logo » : c'est M2 qui dira où vit le choix, le jour
-     où c'est vrai. */
+     la rangée, son indice pour VoiceOver (fermée, puis ouverte), et chaque
+     présentation, son NOM et sa phrase.
+     LA TÊTE DU DÉPLIANT (M2, cahier §6.3, A1 à A4) n'est plus UNE phrase :
+     M2 dit où vit le choix (« Mon entreprise »), le jour où c'est vrai. La
+     règle qui choisit la tête est `teteDuChoix` ; « l’aperçu s’ouvre
+     toujours en « Épuré » » n'est plus vrai d'un devis (S43). */
   presentationCible: 'Présentation',
   presentationIndice: 'Essayer une autre présentation de ce devis.',
   presentationIndiceOuvert: 'Touchez de nouveau pour revenir au document.',
-  presentationTete: 'Choisissez une présentation pour voir ce devis autrement. Votre devis ne change pas, et ce choix '
-    + 'n’est pas gardé : l’aperçu s’ouvre toujours en « Épuré ».',
+  /* A1 : une présentation enregistrée ; « {nom} » rempli par une fonction. */
+  teteEnregistree: `${TRONC_DE_LA_TETE}l’aperçu s’ouvre toujours dans la présentation de vos devis, « {nom} », choisie dans `
+    + '« Mon entreprise ».',
+  /* A2 : rien d'enregistré. */
+  teteParDefaut: `${TRONC_DE_LA_TETE}l’aperçu s’ouvre toujours en « Épuré », tant que vous n’en choisissez pas une autre dans `
+    + '« Mon entreprise ».',
+  /* A3 : une valeur enregistrée que cette version ne connaît pas. */
+  teteInconnue: `${TRONC_DE_LA_TETE}l’aperçu s’ouvre en « Épuré », car votre présentation enregistrée n’est pas connue de `
+    + 'cette version d’Opus. Mettez Opus à jour.',
+  /* A4 : les exemples d'Opus Dev, qui ne lisent pas « Mon entreprise ». */
+  teteExemple: 'Choisissez une présentation pour voir cet exemple autrement. Rien n’est gardé : un exemple s’ouvre toujours '
+    + 'en « Épuré ».',
+  /* « CE QUE MONTRE CET APERÇU », LA PRÉSENTATION (M2, A5 à A7 bis) : celle de
+     M1 (`presentation`, plus haut) ne se dit plus que d'un EXEMPLE. La règle
+     est `phraseDeLaPresentation`. */
+  presentationEnregistree: 'Cet aperçu est dans la présentation de vos devis, « {nom} » ; le contenu du devis est le même dans '
+    + 'les trois présentations.',
+  presentationParDefaut: 'Cet aperçu est en « Épuré », la présentation par défaut ; le contenu du devis est le même dans les '
+    + 'trois présentations.',
+  presentationEssai: 'Cet aperçu essaie « {nom} » ; vos devis restent en « {enregistree} ». Le contenu du devis est le même dans '
+    + 'les trois présentations.',
+  presentationEssaiInconnue: 'Cet aperçu essaie « {nom} » ; vos devis restent dans la présentation choisie dans « Mon entreprise ». '
+    + 'Le contenu du devis est le même dans les trois présentations.',
+  /* A9 (M2, ECT-9) : le logo de « Mon entreprise » n'a pas pu être lu — dans
+     « Ce que montre cet aperçu » ET au-dessus du document, sur l'iPhone ET
+     au navigateur. Jamais une phrase « le logo n'a pas pu s'imprimer »
+     (§3.7) : l'aperçu ne juge pas l'image imprimée. */
+  logoIllisible: 'Votre logo n’a pas pu être lu : cet aperçu est fait sans lui. Fermez cet aperçu et rouvrez-le ; s’il manque '
+    + 'encore, renvoyez-le dans « Mon entreprise ».',
+  /* A11 : le sixième exemple d'Opus Dev. */
+  exempleAvecUnLogo: 'Exemple : avec un logo',
   presentations: Object.freeze({
     epure: Object.freeze({ nom: 'Épuré', phrase: 'Chaque ligne avec son détail en dessous.' }),
     classique: Object.freeze({
@@ -222,6 +274,53 @@ export function nomDeLaPresentation(cle) {
    ÉCRAN-3) : un nom n'est jamais lu comme un motif de `replace`. */
 const avecLeNom = (gabarit, nom) => gabarit.replace('{nom}', () => nom);
 
+/* La présentation enregistrée, relue dans une forme fermée : une clé connue,
+   ou `null` (rien d'enregistré, ou une valeur que cette version ne connaît
+   pas — c'est alors `inconnue` qui le dit). */
+const enregistreeConnue = (cle) => (PRESENTATIONS_DE_L_ECRAN.includes(cle) ? cle : null);
+
+/**
+ * LA TÊTE DU DÉPLIANT DE LA PRÉSENTATION (M2, cahier §5.3, §6.3) — A4 pour un
+ * exemple (il ne lit pas « Mon entreprise ») ; A1 quand une présentation est
+ * enregistrée (son NOM) ; A3 quand la valeur enregistrée n'est pas connue de
+ * cette version ; A2 sinon. Aucune ne dit qu'un essai s'enregistre.
+ */
+export function teteDuChoix({ enregistree = null, inconnue = false, exemple = false } = {}) {
+  const T = TEXTES_DE_L_ECRAN;
+  if (exemple === true) return T.teteExemple;
+  const cle = enregistreeConnue(enregistree);
+  if (cle) return avecLeNom(T.teteEnregistree, nomDeLaPresentation(cle));
+  return inconnue === true ? T.teteInconnue : T.teteParDefaut;
+}
+
+/**
+ * LA PHRASE DE LA PRÉSENTATION REGARDÉE, dans « Ce que montre cet aperçu »
+ * (M2, cahier §6.3) — `null` quand le nom de la présentation montrée n'est
+ * pas connu (jamais « undefined », jamais la clé) :
+ *   - un exemple : la phrase de M1 ;
+ *   - la présentation d'ouverture (l'enregistrée, ou « Épuré » sans elle) :
+ *     A5 quand une présentation est enregistrée, A6 sinon — A6 aussi quand
+ *     la valeur enregistrée est inconnue et que l'aperçu s'est ouvert en
+ *     « Épuré » : « Épuré » est bien la présentation par défaut, et la tête
+ *     du dépliant (A3) dit pourquoi ;
+ *   - un ESSAI : A7, « vos devis restent en « {enregistree} » » (« Épuré »
+ *     quand rien n'est enregistré) ; A7 bis quand la valeur enregistrée est
+ *     inconnue — on ne nomme pas ce qu'on ne connaît pas.
+ */
+export function phraseDeLaPresentation({
+  presentation = null, enregistree = null, inconnue = false, exemple = false,
+} = {}) {
+  const T = TEXTES_DE_L_ECRAN;
+  const nom = nomDeLaPresentation(presentation);
+  if (!nom) return null;
+  if (exemple === true) return avecLeNom(T.presentation, nom);
+  const cle = enregistreeConnue(enregistree);
+  const ouverture = cle || 'epure';
+  if (presentation === ouverture) return cle ? avecLeNom(T.presentationEnregistree, nom) : T.presentationParDefaut;
+  if (!cle && inconnue === true) return avecLeNom(T.presentationEssaiInconnue, nom);
+  return avecLeNom(T.presentationEssai, nom).replace('{enregistree}', () => nomDeLaPresentation(ouverture));
+}
+
 /**
  * LES PIÈCES QUE LA PAGE DIT « À JOINDRE » OU « À ANNEXER » (2c-2, cahier
  * §6.1, DR8) — la phrase qui le dit à l'écran, selon ce que la page porte
@@ -248,6 +347,7 @@ export function phraseDesPiecesAJoindre(decennale, justificatifs) {
  * fermée — `null` s'ils manquent (une composition qui ne les donne pas :
  * l'écran ne dit alors que ce qui vaut toujours).
  */
+const LOGO_DE_LA_PAGE = Object.freeze(['present', 'absent', 'illisible']);
 export function faitsDeLaPage(f) {
   if (!f || typeof f !== 'object') return null;
   const n = Number(f.justificatifs);
@@ -256,8 +356,17 @@ export function faitsDeLaPage(f) {
     decennale: f.decennale === true,
     justificatifs: Number.isInteger(n) && n > 0 ? n : 0,
     neuf: f.neuf === true,
+    /* M2 (ECT-8, S103) : le logo — `'present'`, `'absent'`, `'illisible'`,
+       ou `null` quand la composition ne le dit pas. Sans lui, A9 ne se
+       dirait jamais : les faits rangés dans l'état passent par ici. */
+    logo: LOGO_DE_LA_PAGE.includes(f.logo) ? f.logo : null,
   });
 }
+
+/** Le logo de « Mon entreprise » n'a pas pu être lu (ou n'est pas
+ *  imprimable) : la page est celle d'un devis sans logo, et l'écran le dit
+ *  (A9), au-dessus du document comme dans la liste. */
+export const logoIllisible = (faits) => !!faits && typeof faits === 'object' && faits.logo === 'illisible';
 
 /**
  * « CE QUE MONTRE CET APERÇU » (2c-2, cahier §6.1) — les phrases, dans leur
@@ -265,8 +374,10 @@ export function faitsDeLaPage(f) {
  *   1. ce qu'il manque (`phraseDeCeQuiManque`, sur la liste LUE) ;
  *   2. le numéro et la date — un VRAI devis, jamais un exemple ;
  *   3. les pièces « à joindre » — un vrai devis dont la page en porte ;
- *   4. la présentation REGARDÉE (M1) — quand son nom est connu, sinon
- *      omise (jamais « undefined », jamais la clé) ;
+ *   4. la présentation REGARDÉE (M1 ; M2 : `phraseDeLaPresentation`, qui
+ *      distingue l'enregistrée, la présentation par défaut et un essai) —
+ *      quand son nom est connu, sinon omise (jamais « undefined », jamais
+ *      la clé) ; puis, quand le logo n'a pas pu être lu, A9 (M2, ECT-9) ;
  *   5. le bâtiment neuf — la page ne porte pas les blocs de rétractation
  *      PARCE QUE le devis est « Oui » au neuf (`faits.neuf`), et l'avis est
  *      sous « À vérifier » ;
@@ -279,6 +390,7 @@ export function faitsDeLaPage(f) {
  */
 export function phrasesDeLApercu({
   places = null, faits = null, avisEcran = [], pret = false, policesDuTelephone = false, presentation = null,
+  presentationEnregistree = null, presentationInconnue = false,
 } = {}) {
   const p = [];
   const manque = phraseDeCeQuiManque(places);
@@ -289,8 +401,11 @@ export function phrasesDeLApercu({
     const pieces = phraseDesPiecesAJoindre(f.decennale, f.justificatifs);
     if (pieces) p.push(pieces);
   }
-  const nom = nomDeLaPresentation(presentation);
-  if (nom) p.push(avecLeNom(TEXTES_DE_L_ECRAN.presentation, nom));
+  const laPresentation = phraseDeLaPresentation({
+    presentation, enregistree: presentationEnregistree, inconnue: presentationInconnue, exemple: !!(f && f.exemple),
+  });
+  if (laPresentation) p.push(laPresentation);
+  if (logoIllisible(f)) p.push(TEXTES_DE_L_ECRAN.logoIllisible);
   if (f && f.neuf) p.push(TEXTES_DE_L_ECRAN.neuf);
   if (f && f.exemple) p.push(TEXTES_DE_L_ECRAN.exemple);
   (Array.isArray(avisEcran) ? avisEcran : []).forEach((a) => {
@@ -415,34 +530,47 @@ const message = (e) => (e && e.message ? String(e.message) : String(e));
  * LA SÉANCE — ses outils, tous passés :
  *   - `attendreLaFile()` → le bilan de la saisie (`{ ok, … }`) : attendre que
  *     ses écritures soient parties, SANS fermer de carte (E-G1) ;
- *   - `lire()` → `{ ok: true, donnees }` ou `{ ok: false, phrase, bouton?,
- *     detail? }` (la saisie nomme sa lecture : « [lecture du devis] … ») ;
- *   - `composer(donnees, instant)` → `{ ok: true, html, document, places?, faits? }`
- *     ou `{ ok: false, raison: 'devis_absent' | 'regime_contradictoire' |
- *     'liste_non_lue', phrase?, liste? }` ;
+ *   - `lire()` → `{ ok: true, donnees, durees? }` ou `{ ok: false, phrase,
+ *     bouton?, detail? }` (la saisie nomme sa lecture : « [lecture du
+ *     devis] … ») ; `durees.logo` (M2) : le temps de la lecture du logo,
+ *     pour « Détails de la fabrication » ;
+ *   - `composer(donnees, instant, { presentation })` → `{ ok: true, html,
+ *     document, places?, faits?, presentation?, presentationEnregistree?,
+ *     presentationInconnue? }` ou `{ ok: false, raison: 'devis_absent' |
+ *     'regime_contradictoire' | 'liste_non_lue' | 'presentation_inconnue',
+ *     phrase?, liste? }` ;
  *   - `fabrique` : `creerFabrique()` (ou celle du web, `surLeWeb: true`) ;
  *   - `maintenant()`, `attendre(ms)` ; `annoncer(texte)`, `vibrer(nom)` ;
- *   - (M1, cahier §6.1) `presentation` : une clé de
- *     `PRESENTATIONS_DE_L_ECRAN`, Épuré par défaut — passée à `composer` en
- *     troisième argument (`{ presentation }`) et rangée dans l'état prêt ;
+ *   - (M1, cahier §6.1 ; M2, cahier §4.4) `presentation` : une clé de
+ *     `PRESENTATIONS_DE_L_ECRAN`, ou `null` (par défaut) — « celle de « Mon
+ *     entreprise » » : la composition la résout (`composerLApercu`) et DIT
+ *     laquelle elle a montrée. L'état prêt (et `web`) range la présentation
+ *     MONTRÉE (`presentation`), l'enregistrée (`presentationEnregistree`) et
+ *     `presentationInconnue` ;
  *   - (M1) `lecture` : `{ donnees, instant }`, la lecture d'une séance
  *     précédente. AVEC elle, la séance n'enregistre RIEN et ne relit RIEN :
  *     une étape « Présentation « … »… », puis la composition avec ces
  *     données et CET instant — le contenu est le même dans les trois
- *     présentations par construction, et le choix marche sans réseau.
+ *     présentations par construction, et le choix marche sans réseau. La
+ *     lecture porte aussi le LOGO lu (M2) : un successeur ne le relit jamais.
  *   → { demarrer, arreter, abonner, lire, echecAffichage, dansLaPresentation }
- * Un outil manquant, ou une présentation inconnue, LÈVE à la création :
- * c'est une faute de programmation.
+ * Un outil manquant, ou une présentation inconnue (non nulle), LÈVE à la
+ * création : c'est une faute de programmation.
  */
 export function creerSeance({
   attendreLaFile, lire: lireLesDonnees, composer, fabrique, maintenant, attendre, annoncer = null, vibrer = null,
-  presentation = 'epure', lecture = null,
+  presentation = null, lecture = null,
 } = {}) {
   const fonctions = { attendreLaFile, lire: lireLesDonnees, composer, maintenant, attendre };
   const absents = Object.keys(fonctions).filter((k) => typeof fonctions[k] !== 'function');
   if (!fabrique || typeof fabrique.fabriquer !== 'function' || typeof fabrique.effacer !== 'function') absents.push('fabrique');
   if (absents.length) throw new Error(`creerSeance : il manque ${absents.join(', ')}`);
-  if (!PRESENTATIONS_DE_L_ECRAN.includes(presentation)) throw new Error(`creerSeance : présentation inconnue (${String(presentation)})`);
+  if (presentation !== null && !PRESENTATIONS_DE_L_ECRAN.includes(presentation)) {
+    throw new Error(`creerSeance : présentation inconnue (${String(presentation)})`);
+  }
+  /* Née d'un choix : décidé UNE fois, à la création — `arreter()` relâche
+     ensuite la lecture (TECHNIQUE-3), sans changer ce que la séance est. */
+  const neeDUnChoix = !!lecture;
 
   let etat = Object.freeze({ etape: 'repos' });
   const abonnes = new Set();
@@ -451,9 +579,11 @@ export function creerSeance({
   let courante = null;
   let fichier = null;
   /* LA LECTURE GARDÉE (M1) : `{ donnees, instant }` — celle reçue à la
-     création, ou celle que cette séance a faite. Relâchée à l'arrêt. Et
-     `remplacee` : cette séance a déjà rendu un successeur (deux appuis dans
-     le même rendu n'en font qu'un). */
+     création, ou celle que cette séance a faite. Relâchée à l'arrêt, ET
+     celle reçue à la création (TECHNIQUE-3 de M1 : un successeur arrêté la
+     gardait ; elle porte désormais les octets du logo, jusqu'à 2,8 Mo de
+     base64). Et `remplacee` : cette séance a déjà rendu un successeur (deux
+     appuis dans le même rendu n'en font qu'un). */
   let gardee = lecture ? { donnees: lecture.donnees, instant: lecture.instant } : null;
   let remplacee = false;
 
@@ -505,8 +635,8 @@ export function creerSeance({
        lecture de la séance remplacée, et son instant. */
     let donnees;
     let quand;
-    if (lecture) {
-      if (!etape('presentation')) return;
+    if (neeDUnChoix) {
+      if (!etape('presentation') || !gardee) return;
       ({ donnees, instant: quand } = gardee);
     } else {
       /* L'ENREGISTREMENT : ce qui n'est pas en base n'a pas d'aperçu. */
@@ -534,6 +664,8 @@ export function creerSeance({
       }
       if (!vivant(n)) return;
       durees.lecture = instant() - t1;
+      /* M2 : le temps de la lecture du logo, mesuré par la saisie. */
+      if (lu && lu.durees && typeof lu.durees.logo === 'number' && Number.isFinite(lu.durees.logo)) durees.logo = lu.durees.logo;
       if (!lu || lu.ok !== true) {
         refuser(n, {
           phrase: lu && typeof lu.phrase === 'string' && lu.phrase ? lu.phrase : inattendue('lecture'),
@@ -574,10 +706,22 @@ export function creerSeance({
     }
     const doc = c.document || {};
     /* 2c-2 (cahier §6.1) : les FAITS de la page, calculés une fois par la
-       composition, passent à l'écran sous leur forme fermée. */
+       composition, passent à l'écran sous leur forme fermée — `logo`
+       compris (M2, ECT-8).
+       M2 (cahier §4.4) : la présentation MONTRÉE est celle que la
+       composition DIT avoir rendue ; à défaut (une composition qui ne le dit
+       pas), la demandée, puis « Épuré ». L'enregistrée et le drapeau
+       « inconnue » viennent de la même composition : un successeur, qui
+       compose sur la même lecture, garde les mêmes. `logoLu` : pour
+       « Détails de la fabrication » seulement (jamais les octets). */
+    const faits = faitsDeLaPage(c.faits);
+    const montree = PRESENTATIONS_DE_L_ECRAN.includes(c.presentation) ? c.presentation : (presentation || 'epure');
     const apercu = {
-      avisEcran: Array.isArray(doc.avisEcran) ? doc.avisEcran : [], places: c.places || null, faits: faitsDeLaPage(c.faits),
-      presentation,
+      avisEcran: Array.isArray(doc.avisEcran) ? doc.avisEcran : [], places: c.places || null, faits,
+      presentation: montree,
+      presentationEnregistree: enregistreeConnue(c.presentationEnregistree),
+      presentationInconnue: c.presentationInconnue === true,
+      logoLu: c.faits && c.faits.logoLu && typeof c.faits.logoLu === 'object' ? c.faits.logoLu : null,
     };
 
     /* AU NAVIGATEUR : la page dans le cadre web, sans mise en page ni marque
@@ -625,7 +769,7 @@ export function creerSeance({
       etape: 'pret', uri: r.uri, pages: r.pages, pagesTelephone: r.pagesTelephone, polices: r.polices, metadonnees: r.metadonnees,
       octets: r.octets, brutEncoreLa: r.brutEncoreLa, durees: { ...durees, ...r.durees }, ...apercu,
     });
-    dire(annoncePrete(r.pages));
+    dire(annoncePrete(r.pages, logoIllisible(faits)));
     sentir('reussite');
   }
 
@@ -649,18 +793,22 @@ export function creerSeance({
     if (arrete) return;
     arrete = true;
     gardee = null;
+    lecture = null;
     if (fichier) { effacer(fichier); fichier = null; }
   }
 
   /** UNE AUTRE PRÉSENTATION (M1, cahier §6.1) : une séance NEUVE, non
    *  démarrée, faite des mêmes outils, avec la lecture gardée — ou `null` si
    *  cette séance est arrêtée, a déjà rendu un successeur, n'est ni prête ni
-   *  au navigateur, ou si `p` est inconnue ou la sienne. En rendant un
-   *  successeur, elle S'ARRÊTE : son fichier est effacé tout de suite (le
-   *  choix se fait dans le dépliant, où l'afficheur n'est pas monté). */
+   *  au navigateur, ou si `p` est inconnue ou celle qu'elle MONTRE (M2 : la
+   *  présentation de l'état, jamais la demandée — une séance née du geste
+   *  n'en demande aucune, S45). En rendant un successeur, elle S'ARRÊTE :
+   *  son fichier est effacé tout de suite (le choix se fait dans le dépliant,
+   *  où l'afficheur n'est pas monté). Rien n'est écrit, rien n'est relu, le
+   *  logo non plus (S44, S47). */
   function dansLaPresentation(p) {
     if (arrete || remplacee || !gardee || (etat.etape !== 'pret' && etat.etape !== 'web')
-      || !PRESENTATIONS_DE_L_ECRAN.includes(p) || p === presentation) return null;
+      || !PRESENTATIONS_DE_L_ECRAN.includes(p) || p === etat.presentation) return null;
     remplacee = true;
     const neuve = creerSeance({
       attendreLaFile, lire: lireLesDonnees, composer, fabrique, maintenant, attendre, annoncer, vibrer, presentation: p, lecture: gardee,
@@ -720,8 +868,16 @@ export function detailsDeFabrication({ etat = null, plateforme = null, afficheur
   /* M1 (cahier §6.2) : la présentation, par son NOM — jamais sa clé. */
   const nom = nomDeLaPresentation(e.presentation);
   if (nom) lignes.push(`Présentation : ${nom}`);
+  /* M2 (cahier §5.3) : le logo lu (type, pixels, octets) ou la raison de son
+     échec — jamais ses octets, jamais son chemin. */
+  const l = e.logoLu;
+  if (l && typeof l === 'object') {
+    lignes.push(typeof l.echec === 'string' ? `Logo : non lu (${l.echec})`
+      : `Logo : ${String(l.type)} · ${String(l.largeur)} × ${String(l.hauteur)} pixels · ${String(l.octets)} octets`);
+  }
   const d = e.durees || {};
-  const NOMS = [['enregistrement', 'enregistrement'], ['lecture', 'lecture'], ['composition', 'composition'], ['purge', 'purge'],
+  const NOMS = [['enregistrement', 'enregistrement'], ['lecture', 'lecture'], ['logo', 'lecture du logo'],
+    ['composition', 'composition'], ['purge', 'purge'],
     ['miseEnPage', 'mise en page'], ['relecture', 'relecture du PDF'], ['marque', 'marque'], ['ecriture', 'écriture'],
     ['total', 'fabrication']];
   lignes.push(`Durées : ${NOMS.filter(([k]) => d[k] != null).map(([k, nom]) => `${nom} ${ms(d[k])}`).join(' · ') || '—'}`);

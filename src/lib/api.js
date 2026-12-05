@@ -27,7 +27,7 @@ import { photoActeur } from './notifications';
 /* En HAUT, jamais en `await import()` : la règle du 01/10 — Metro découpe
    alors le paquet et va chercher le morceau manquant auprès du serveur de
    développement, au moment où la ligne s'exécute. */
-import { envoyerFichier } from './storage';
+import { envoyerFichier, lireLeLogo } from './storage';
 import { morceauDeChemin } from './types-fichiers';
 import { reduireImage, TAILLE_MAX_MO } from './media';
 /* Le SIRET (section 45). `siret.js` n'importe rien, `erreurs.js` non plus,
@@ -133,6 +133,14 @@ let demandeProDemo = null;
    les fiches de démonstration portent des nombres — le défaut des trois
    `===` du lot E. */
 const emetteursDemo = {};
+
+/* LES LOGOS DE DÉMONSTRATION (M2, cahier §5.4) : chemin → adresse LOCALE.
+   Sans `.env`, il n'y a pas d'espace `logos` : la fiche de démonstration
+   garde un CHEMIN de la bonne forme, et l'adresse où lire ses octets vit
+   ICI, à côté — `lireMonLogo` la passe à `lireLeLogo`, qui la lit par le
+   même `fetch` → `Blob` qu'une adresse signée. Un chemin sans adresse est
+   un logo ILLISIBLE (l'aperçu le dit, A9). */
+const logosDemo = {};
 
 /* LE CHIFFRAGE D'UN DEVIS, EN DÉMONSTRATION (section 49, lot 1). Déclaré
    ICI, en haut, pour la même raison que les blocs du dessus. La base de
@@ -2268,6 +2276,40 @@ async function monEmetteurDemo() {
 }
 
 export const monEmetteur = hasSupabase ? monEmetteurSupabase : monEmetteurDemo;
+
+/**
+ * LIRE LES OCTETS DE MON LOGO, au moment de l'aperçu (M2, cahier §4.1) — le
+ * chemin vient de la fiche LUE (`emetteur.logo_chemin`). Sur la vraie base,
+ * une adresse signée de 60 s dans l'espace privé `logos` ; en
+ * démonstration, l'adresse locale gardée à côté du chemin (`logosDemo`).
+ * Rend `{ chemin, base64 }` ou `{ chemin, echec }`, jamais une erreur : un
+ * logo illisible ne refuse pas l'aperçu.
+ */
+export function lireMonLogo(chemin) {
+  return lireLeLogo(chemin, { adresse: hasSupabase ? null : (logosDemo[String(chemin)] || null) });
+}
+
+/**
+ * POSER UNE PRÉSENTATION ET UN LOGO DANS LA FICHE DE DÉMONSTRATION, sans
+ * passer par l'écran (M2, cahier §5.4, ECT-12) — pour les mesures au
+ * navigateur (`mesure-apercu`), par le crochet de DÉVELOPPEMENT
+ * `__opusPresentationDemo` d'`OpusApp` (sous `__DEV__`). En démonstration
+ * SEULEMENT : sur la vraie base, rien. `cle` : une présentation, ou `null` ;
+ * `adresse` : l'adresse où lire le logo (une adresse `data:` pour le logo de
+ * démonstration), `'illisible'` pour un chemin sans adresse, ou `null` pour
+ * aucun logo. Rend `true` quand la fiche a changé.
+ */
+export function poserPresentationDemo(cle, adresse = null) {
+  if (hasSupabase) return false;
+  const moi = moiEnDemo();
+  const f = ficheEmetteurDemo(moi);
+  if (!f.emetteur) return false;
+  const chemin = adresse ? `${String(moi)}/logo-1764547200000.png` : null;
+  Object.keys(logosDemo).forEach((k) => { delete logosDemo[k]; });
+  if (chemin && adresse !== 'illisible') logosDemo[chemin] = adresse;
+  f.emetteur = { ...f.emetteur, presentation_devis: cle == null ? null : String(cle), logo_chemin: chemin };
+  return true;
+}
 
 /* --------------------------------------------------------------------------
    ENREGISTRER MA FICHE ET MES FRAIS.

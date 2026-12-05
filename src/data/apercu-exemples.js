@@ -1,7 +1,8 @@
 /**
- * LES EXEMPLES DE L'APERÇU — cinq devis INVENTÉS, pour essayer l'aperçu sur
+ * LES EXEMPLES DE L'APERÇU — six devis INVENTÉS, pour essayer l'aperçu sur
  * l'iPhone sans toucher un vrai devis (étape 2c-1, cahier §6.4, §7 ; deux de
- * plus à l'étape 2c-2, cahier §7).
+ * plus à l'étape 2c-2, cahier §7 ; le sixième, avec un logo, à l'étape M2,
+ * cahier M2 §5.5).
  *
  * DANS OPUS DEV SEULEMENT (`__DEV__ && STATUT === 'essai'`, décidé par
  * l'écran « Mes devis ») : une version publiée ne les montre jamais.
@@ -11,7 +12,7 @@
  * est `require`d au geste, par l'écran des exemples. Et il n'exporte que des
  * FONCTIONS : rien n'est fabriqué à son chargement.
  *
- * LES CINQ, nommés comme à l'écran et dans le protocole de l'essai :
+ * LES SIX, nommés comme à l'écran et dans le protocole de l'essai :
  *   - « Exemple : 1 ligne » — le devis « Terrasse en bois » de la
  *     démonstration : un poste, un devis payant de 30,00 €, sans validité ni
  *     nature d'acompte (deux marqueurs « [à compléter : …] ») ; Mme Martin
@@ -42,7 +43,14 @@
  *     « Oui » à la question TVA, une ligne à 10 % : son marqueur
  *     (`devis_taux_reduit_neuf`), aucune certification du taux réduit, aucun
  *     bloc de rétractation (réponse Q2 du propriétaire, le 29/11 : aucune
- *     place non plus) ; les pièces remplacées restent.
+ *     place non plus) ; les pièces remplacées restent ;
+ *   - « Exemple : avec un logo » (M2) — les données de « 5 postes », et le
+ *     LOGO DE DÉMONSTRATION (`LOGO_DEMO`, plus bas) : un toit, trois barres,
+ *     quatre traits, aucune lettre ni aucun nom. La fiche n'a pas de
+ *     présentation enregistrée : il s'ouvre en « Épuré », et s'essaie dans
+ *     les deux autres. Les cinq autres passent `logo: null` : leurs pages, et
+ *     les codes vus sur l'iPhone, ne changent pas (E5 ne bouge pas : le
+ *     sixième fabrique ses données à part, sur des COPIES).
  *
  * L'ÉMETTEUR, L'IDENTITÉ ET LE CLIENT SONT CEUX DE LA DÉMONSTRATION
  * (« Maçonnerie Ferlane », un SIREN fictif ; Mme Martin), avec leurs cinq
@@ -188,6 +196,40 @@ export function exempleUneLigne(maintenant) {
 /** « Exemple : 5 postes (9 lignes) ». */
 export function exempleCinqPostes(maintenant) {
   return devisDeLaDemonstration(DEVIS_DEMO_IDS.renovation, maintenant);
+}
+
+/* LE LOGO DE DÉMONSTRATION (M2, cahier §5.5) : un PNG à palette, 480 × 180,
+   un toit, trois barres, quatre traits — aucune lettre, aucun nom, aucune
+   police, deux couleurs hors de la palette d'Opus. Un LITTÉRAL FIGÉ, écrit
+   UNE fois par `scripts/generer-logo-demo.mjs` : refabriqué au passage par
+   le `deflate` de la machine, ses octets pourraient changer avec la version
+   de `node`, et la page de l'exemple avec eux (PT-14). `verifier-apercu`
+   (H.4) DÉCODE ce littéral et compare ses PIXELS au dessin du script. Il ne
+   vit QUE dans ce fichier, qui ne part jamais dans la version publiée
+   (`lire-exports` en prend une tranche du milieu comme marque). */
+/* <logo-demo> écrit par scripts/generer-logo-demo.mjs : ne pas modifier à la main. */
+export const LOGO_DEMO = 'iVBORw0KGgoAAAANSUhEUgAAAeAAAAC0CAMAAAB7Yg/yAAAACVBMVEX///8ua088PDwfj9qgAAAAA3RSTlMA//9EUNYhAAACNUlEQVR42u3aUXKDMAxFUcj+F50ldFJkS36c+5tOxfhMTcC9LkmSJEmSJEmSJEmSJEmSJEmSJEmSJOmn7tsaZPsSTvclnO5LON2XcLov4XRfwum+hAHraN9Nwvdra/fdcwmAr8Y/JMApwH0XAbh3nwScANx5GYC7d0nApwP3XghgwIAXrzDgk4G7LwXwhB0S8KnA/RcDeMb+CPhE4AmXA3jK7gj4NODZx1sCrOK90Zpl+xJO9yWc7ks43ZdwgO+fH+twX8LpvoRzgX/5GZ3rSzjdl3C6L+F0313Cn6SO8t0kDHjvA9KDHwf8Oct3jzDgPt8twoCbbsC7bsOAO303CANu9V0vDLjXd7kw4Gbf1cKAu30XCwPueUDa9rAEuN13rTDgft+lwoCbb8Crb8OAJ/guFAY8wtf5f8IJP+E3+xJO9yWc7kv4JN97xC/UKF/C2Ru0TTrfl3C6L+F0X8LpvoTTfQmn+xJO9y2d4ARw4tuIwhGAR26ggLN9C6cAHvoFqGoO4KlfcIsmAR77AFMzC/DcB9SSaYAHv4ComAd48gumgomAJ73gWDAS8Og3xICzfQumAh5+wvN0LuDpJ3gPJwMe7vt0NuDpvs7/81eYcPr6Ek5fXcKSJEmSJEmSjs7/sgMG/N+lrPoUMGDAgAEDBgwYMGDAgAEDBgwYMGDAgAEDBgwYMGCHqoAFWIAFWIABAwYMGLAAC7AACzBgwIABAwYMWIAFWIAFGDBgSZIkSZIkSZJe0xe6+WspOtGPfQAAAABJRU5ErkJggg==';
+/* </logo-demo> */
+
+/* Le chemin de ce logo, de la forme que la base exige
+   (`<uid>/logo-<13 chiffres>.png`) : un instant inventé, fixe — la page de
+   l'exemple ne doit pas dépendre de l'heure. Il n'est jamais lu : l'exemple
+   passe ses OCTETS, comme la saisie passe ceux qu'elle a lus. */
+const CHEMIN_DU_LOGO_DEMO = `${PRO_DEMO_EMETTEUR}/logo-1764547200000.png`;
+
+/** « Exemple : avec un logo » (M2) — « 5 postes », sur des COPIES de sa
+ *  fiche, avec le logo de démonstration. */
+export async function exempleAvecUnLogo(maintenant) {
+  const lu = await devisDeLaDemonstration(DEVIS_DEMO_IDS.renovation, maintenant);
+  if (!lu || !lu.ok || !lu.donnees.emetteur) return PAS_FABRIQUE;
+  return {
+    ok: true,
+    donnees: {
+      ...lu.donnees,
+      emetteur: { ...lu.donnees.emetteur, logo_chemin: CHEMIN_DU_LOGO_DEMO },
+      logo: { chemin: CHEMIN_DU_LOGO_DEMO, base64: LOGO_DEMO },
+    },
+  };
 }
 
 /* LES SOIXANTE LIGNES — sans hasard. Les désignations sont génériques et

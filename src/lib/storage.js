@@ -1,9 +1,12 @@
 /**
  * Envoi de fichiers vers Supabase Storage.
  *
- * Quatre espaces, avec des règles différentes (voir schema.sql) :
+ * Plusieurs espaces, avec des règles différentes (voir schema.sql) :
  *   avatars, bannieres, publications -> publics
  *   documents                        -> privés (Kbis, assurance)
+ *   pieces-jointes                   -> privés (messagerie)
+ *   logos                            -> privé (le logo de « Mon entreprise »,
+ *                                       qui ne s'imprime que sur les devis : M2)
  *
  * Chaque fichier est rangé dans un dossier portant l'identifiant de son
  * propriétaire : <uid>/<nom>. C'est ce qui permet à la base de savoir à qui
@@ -56,6 +59,7 @@ import { TAILLE_MAX_MO } from './media';
    `blob:` n'en contient aucune, et l'extension devenait l'adresse
    entière. Toute l'histoire est dans `types-fichiers.js`. */
 import { typeDeFichier } from './types-fichiers';
+import { LIMITE_DU_LOGO_OCTETS } from './logo';
 
 function tropLourd(octets) {
   const mo = octets / (1024 * 1024);
@@ -215,15 +219,81 @@ async function envoiTelephone({ uri, bucket, chemin, type, onProgress, onTaille 
 }
 
 /**
- * Adresse temporaire pour consulter un document privé (1 heure).
- * Utilisée pour que l'artisan puisse relire le justificatif qu'il a envoyé.
+ * Adresse temporaire pour consulter un fichier privé (1 heure par défaut).
+ * Utilisée pour que l'artisan puisse relire le justificatif qu'il a envoyé —
+ * et, depuis M2, son logo (`espace` = `'logos'`). L'espace est NOMMÉ par
+ * l'appelant, parmi les espaces privés : une adresse signée dans le mauvais
+ * espace rendrait « Object not found », jamais le fichier d'un autre.
  */
-export async function adresseTemporaire(chemin, secondes = 3600) {
+export async function adresseTemporaire(chemin, secondes = 3600, espace = 'documents') {
   if (!hasSupabase || !chemin) return null;
+  if (!ESPACES_PRIVES.includes(espace)) throw new Error(`adresseTemporaire : espace non privé (${String(espace)})`);
   const { data, error } = await supabase.storage
-    .from('documents').createSignedUrl(chemin, secondes);
+    .from(espace).createSignedUrl(chemin, secondes);
   if (error) throw error;
   return data.signedUrl;
+}
+
+/**
+ * LIRE LES OCTETS DU LOGO, au moment de l'aperçu (M2, cahier §4.1) — un seul
+ * chemin pour l'iPhone et le navigateur, AUCUN fichier dans le cache :
+ *   1. une adresse signée de 60 s dans l'espace privé `logos` (elle ne quitte
+ *      jamais l'application) ; en démonstration, l'adresse LOCALE gardée à
+ *      côté du chemin (`adresse`, cahier §5.4) ;
+ *   2. `fetch` puis `blob()` ; un statut hors 2xx → `echec: 'telechargement'` ;
+ *   3. LA TAILLE AVANT TOUT ENCODAGE (BS6) : au-delà de la limite de l'espace
+ *      (`LIMITE_DU_LOGO_OCTETS`, 2 Mio) → `echec: 'taille'`, sans rien
+ *      encoder — un fichier plus lourd entré par un client modifié ne fait
+ *      pas encoder 3 Mo sous Hermes ;
+ *   4. `FileReader.readAsDataURL` (natif dans React Native 0.86), puis la
+ *      partie après la première virgule.
+ * Rend `{ chemin, base64 }`, ou `{ chemin, echec }` — JAMAIS une erreur :
+ * un logo qui n'a pas pu être lu ne refuse pas l'aperçu (la page est celle
+ * d'un devis sans logo, l'écran le dit, A9). Le TYPE se décide ensuite par
+ * les octets (`faitsDuLogo`), jamais par l'extension du chemin.
+ */
+export async function lireLeLogo(chemin, { adresse = null } = {}) {
+  if (typeof chemin !== 'string' || !chemin) return { chemin: chemin ?? null, echec: 'sans_chemin' };
+  let url = typeof adresse === 'string' && adresse ? adresse : null;
+  if (!url) {
+    if (!hasSupabase) return { chemin, echec: 'demonstration' };
+    try {
+      const { data, error } = await supabase.storage.from('logos').createSignedUrl(chemin, 60);
+      if (error || !data || !data.signedUrl) return { chemin, echec: 'adresse' };
+      url = data.signedUrl;
+    } catch (e) {
+      return { chemin, echec: 'adresse' };
+    }
+  }
+  let blob;
+  try {
+    const reponse = await fetch(url);
+    if (!reponse.ok) return { chemin, echec: 'telechargement' };
+    blob = await reponse.blob();
+  } catch (e) {
+    return { chemin, echec: 'telechargement' };
+  }
+  /* La taille, D'ABORD : rien n'est encodé au-delà de la limite (BS6). */
+  const taille = blob && typeof blob.size === 'number' ? blob.size : -1;
+  if (!(taille > 0) || taille > LIMITE_DU_LOGO_OCTETS) return { chemin, echec: 'taille' };
+  try {
+    const enDataUrl = await lireEnDataUrl(blob);
+    const virgule = enDataUrl.indexOf(',');
+    if (virgule < 0) return { chemin, echec: 'lecture' };
+    return { chemin, base64: enDataUrl.slice(virgule + 1) };
+  } catch (e) {
+    return { chemin, echec: 'lecture' };
+  }
+}
+
+/* `FileReader.readAsDataURL`, en promesse. */
+function lireEnDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const lecteur = new FileReader();
+    lecteur.onload = () => resolve(typeof lecteur.result === 'string' ? lecteur.result : '');
+    lecteur.onerror = () => reject(lecteur.error || new Error('lecture du logo'));
+    lecteur.readAsDataURL(blob);
+  });
 }
 
 /** Vrai si l'adresse pointe encore vers un fichier local, pas encore envoyé. */

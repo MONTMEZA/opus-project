@@ -38,6 +38,14 @@
  * n'existe pas. Pendant l'attente et un refus, elle n'existe pas non plus :
  * on ne change pas de présentation au milieu d'une fabrication.
  *
+ * M2 (cahier §5.3) : l'aperçu s'ouvre dans la présentation de « Mon
+ * entreprise » — le nom est celui de la présentation MONTRÉE. La tête du
+ * dépliant (`teteDuChoix`) dit où vit le choix ; « Ce que montre cet
+ * aperçu » distingue l'enregistrée, la présentation par défaut et un essai.
+ * UN LOGO ILLISIBLE : la phrase A9 AU-DESSUS du document, sur l'iPhone ET
+ * au navigateur (ECT-9 : la phrase des polices, son modèle, ne vit que sur
+ * l'iPhone ; recopiée ainsi, A9 n'existerait pas au navigateur).
+ *
  * AUCUN BOUTON D'OPUS QUI ENVOIE, PARTAGE OU IMPRIME.
  */
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
@@ -52,7 +60,7 @@ import { ChevronRight, ChevronDown } from './icons';
 import AfficheurPdf from './AfficheurPdf';
 import {
   TEXTES_DE_L_ECRAN, BOUTONS, PHRASE_POLICES_DU_TELEPHONE, resumeDuDocument, ligneAvantLeDocument, phrasesDeLApercu,
-  detailsDeFabrication, PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation,
+  detailsDeFabrication, PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation, teteDuChoix, logoIllisible,
 } from '../lib/etapes-apercu';
 import { issueDesPolices } from '../lib/tampon-apercu';
 import { empreintesDuTelephone } from '../lib/devis-pdf';
@@ -73,6 +81,8 @@ const phrasesDeLEtat = (etat) => phrasesDeLApercu({
   pret: etat.etape === 'pret',
   policesDuTelephone: etat.etape === 'pret' && issueDesPolices(etat.polices) === 'telephone',
   presentation: etat.presentation,
+  presentationEnregistree: etat.presentationEnregistree,
+  presentationInconnue: etat.presentationInconnue,
 });
 
 /**
@@ -173,10 +183,17 @@ export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresent
       {/* LE CHOIX DE LA PRÉSENTATION, à la place du document : trois rangées
           « bouton radio ». Toucher celle qui est déjà choisie rend le
           document, sans rien refaire ; une autre, c'est le parent qui la
-          fabrique. Rien n'est gardé : l'aperçu s'ouvre toujours en Épuré. */}
+          fabrique. Rien n'est gardé : un essai n'écrit rien (M2 : la tête dit
+          où vit le choix, `teteDuChoix`). */}
       {choix && (
         <ScrollView style={s.place} contentContainerStyle={s.phrases}>
-          <Text style={s.phraseListe}>{TEXTES_DE_L_ECRAN.presentationTete}</Text>
+          <Text style={s.phraseListe}>
+            {teteDuChoix({
+              enregistree: etat.presentationEnregistree,
+              inconnue: etat.presentationInconnue,
+              exemple: !!(etat.faits && etat.faits.exemple),
+            })}
+          </Text>
           <View accessibilityRole="radiogroup" style={s.options}>
             {PRESENTATIONS_DE_L_ECRAN.map((p) => (
               <Option
@@ -212,6 +229,7 @@ export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresent
 
       {vue === null && (
         <View style={s.place}>
+          {logoIllisible(etat.faits) && <Text style={s.phrase}>{TEXTES_DE_L_ECRAN.logoIllisible}</Text>}
           {surLeTelephone && issueDesPolices(etat.polices) === 'telephone' && (
             <Text style={s.phrase}>{PHRASE_POLICES_DU_TELEPHONE}</Text>
           )}

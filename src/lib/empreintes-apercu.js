@@ -1,8 +1,8 @@
 /**
  * LES EMPREINTES DE CONTRÔLE D'OPUS DEV (K9, cahier 2c-1 §6.2) — de quoi
  * prouver, sur l'iPhone, que Hermes compose et tamponne comme `node` :
- * l'empreinte FNV-1a (huit caractères) de la page HTML des cinq exemples
- * composés à un instant FIXÉ, et celle du tampon posé sur le PDF témoin
+ * l'empreinte FNV-1a (huit caractères) de la page HTML des exemples
+ * composés à un instant FIXÉ (le sixième, avec un logo, depuis M2 : El), et celle du tampon posé sur le PDF témoin
  * (`scripts/donnees/apercu-chromium-1.pdf`, recopié dans `pdf-temoin.js`)
  * avec les marques d'essai. `verifier-apercu` (H.6) imprime les valeurs
  * attendues ; les Détails de la fabrication (`__DEV__`) montrent celles du
@@ -70,6 +70,19 @@ export async function empreintesDeControle({ exemples, temoin, pdfLib, polices }
     });
     e[nom] = suite.every(Boolean) ? empreinteFnv1a(suite.join('')) : 'refus';
   }
+  /* M2 (cahier §3.6, §5.3, §5.5) : El, le sixième exemple (« avec un
+     logo ») rendu dans les TROIS présentations, Épuré, Classique, Compact —
+     l'empreinte de leurs trois empreintes mises bout à bout. Une page qui
+     n'imprimerait pas le logo, ou un refus, rend « refus » : El ne prouve que
+     ce qu'elle annonce, que le téléphone compose la page AVEC le logo comme
+     `node`. Le logo de démonstration est un littéral figé : El ne dépend pas
+     de la version de zlib. */
+  const luLogo = typeof exemples.exempleAvecUnLogo === 'function' ? await exemples.exempleAvecUnLogo(MAINTENANT_DES_EMPREINTES) : null;
+  const suiteLogo = ['epure', 'classique', 'compact'].map((presentation) => {
+    const c = luLogo && luLogo.ok ? composerLApercu(luLogo.donnees, MAINTENANT_DES_EMPREINTES, polices, { presentation }) : null;
+    return c && c.ok && c.document.logo ? empreinteFnv1a(c.html) : null;
+  });
+  e.El = suiteLogo.every(Boolean) ? empreinteFnv1a(suiteLogo.join('')) : 'refus';
   if (!pdfLib || pdfLib.absent || !temoin) e.tampon = 'pdf-lib absent';
   else {
     const t = await tamponner(pdfLib, temoin, { textes: MARQUES_DU_TEMOIN, numeroAffiche: `DEV-2026-${RANG_EN_ATTENTE}`, a4: A4 });

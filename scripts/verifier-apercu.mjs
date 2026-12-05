@@ -162,6 +162,7 @@ import {
   annoncePrete, nombreLocal, phraseDeLEnregistrement, empreinteFnv1a, detailsDeFabrication, ANNONCE_WEB,
   PHRASE_POLICES_DU_TELEPHONE, TEXTES_DE_L_ECRAN, resumeDuDocument, ligneAvantLeDocument, phraseDeCeQuiManque, LISTES_NON_LUES,
   phrasesDeLApercu, phraseDesPiecesAJoindre, faitsDeLaPage, PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation,
+  teteDuChoix, phraseDeLaPresentation, logoIllisible,
 } from '../src/lib/etapes-apercu.js';
 import { PROPS_AFFICHEUR, adresseAutorisee, DELAI_AFFICHAGE } from '../src/lib/reglages-afficheur.js';
 import { composerLApercu, faitsDeLApercu, A_JOINDRE, A_ANNEXER } from '../src/lib/composition-apercu.js';
@@ -238,15 +239,20 @@ const ICI = fileURLToPath(import.meta.url);
    colonnes ajustées au devis (décision du propriétaire du 02/12/2026).
    L'ancienne, `80c2204b`, n'avait jamais été vue sur l'iPhone ; la
    nouvelle, `8d46d808`, ne l'est pas encore. E1, E5, E60, Eu, En, Ek et le
-   tampon ne bougent pas. */
+   tampon ne bougent pas.
+   M2 (étape 3, 05/12/2026 ; cahier M2 §7.2) : El s'ajoute, AVANT le tampon —
+   le sixième exemple (« avec un logo ») rendu dans les trois présentations.
+   Elle n'est PAS dans `EMPREINTES_VUES_LE_30_11` : elle n'a jamais été vue
+   sur l'iPhone. Les huit autres ne bougent pas. */
 const EMPREINTES_VUES_SUR_L_IPHONE = Object.freeze({
   E1: 'eca09b1c', E5: '329616fc', E60: '3c820a3c', Eu: '57b90ad1', En: 'eb09f397',
   Ec: '8d46d808', /* recalculée le 02/12/2026 (M1 bis : les colonnes ajustées au devis), PAS ENCORE vue sur l'iPhone */
   Ek: 'b93f90c3', /* calculée le 01/12/2026 (M1, étape 2), PAS ENCORE vue sur l'iPhone */
+  El: '8421e301', /* calculée le 05/12/2026 (M2, étape 3 : l'exemple avec un logo), PAS ENCORE vue sur l'iPhone */
   tampon: '04bea5c4',
 });
-/* Les six codes vus sur l'iPhone le 30/11/2026 (2c-2) ; Ec et Ek ne le sont
-   pas encore. */
+/* Les six codes vus sur l'iPhone le 30/11/2026 (2c-2) ; Ec, Ek et El ne le
+   sont pas encore. */
 const EMPREINTES_VUES_LE_30_11 = Object.freeze(['E1', 'E5', 'E60', 'Eu', 'En', 'tampon']);
 const EMPREINTE_DES_PAGES_SANS_LOGO = '4bfa2e82dc7371b87e9105692788d7fbdfd7bc2b465ac4109f384faacc59b060';
 /* LA SECONDE RÉFÉRENCE, « AVEC LOGO » (M2, étape 2a ; cahier §3.6, ECT-21 b) :
@@ -8633,12 +8639,23 @@ await sousGarde('G.4', async () => {
    va au gabarit — sans elle, la page d'Épuré (le défaut de `devisHtml`). */
 /* M2 (étape 2a) : le logo des données va à la composition (jamais à
    l'instantané), comme dans `composerLApercu`. */
+/* M2 (étape 3) : une séance née du geste ne demande AUCUNE présentation
+   (`null`) ; ce double la résout comme `composerLApercu` (la demandée, sinon
+   l'enregistrée, sinon « Épuré ») et DIT laquelle il a montrée. G.5 juge la
+   VRAIE résolution avec `composerLApercu` lui-même. */
 const composerEssai = (donnees, maintenant, options = {}) => {
   const { logo = null, ...entrees } = donnees || {};
   const r = instantaneDuDevis({ ...entrees, maintenant });
   if (!r.ok) return r;
   const document = documentDuDevis(r.instantane, { logo });
-  return { ok: true, html: devisHtml(document, POLICES_ESSAI, options && options.presentation), document, places: null };
+  const brute = r.instantane.emetteur ? r.instantane.emetteur.presentation_devis : null;
+  const enregistree = PRESENTATIONS.includes(brute) ? brute : null;
+  const demandee = options && options.presentation != null ? options.presentation : null;
+  const presentation = demandee || enregistree || PRESENTATION_PAR_DEFAUT;
+  return {
+    ok: true, html: devisHtml(document, POLICES_ESSAI, presentation), document, places: null, presentation,
+    presentationEnregistree: enregistree, presentationInconnue: brute != null && brute !== '' && !enregistree,
+  };
 };
 /* Les données d'un cas telles que la séance les lit : ses entrées, et son
    logo (`null` pour un cas qui n'en porte pas — la clé est obligatoire pour
@@ -9016,8 +9033,12 @@ await sousGarde('G.5', async () => {
   await s.seance.demarrer();
   const e0 = s.seance.lire();
   const [donnees0, instant0, options0] = s.journal.appels[0] || [];
-  dit(e0.etape === 'pret' && e0.presentation === 'epure' && egal(options0, { presentation: 'epure' }),
-    `la première séance : ${e0.etape}, ${e0.presentation}, ${JSON.stringify(options0)}`);
+  /* M2 (cahier §4.4, S46) : une séance née du geste ne demande AUCUNE
+     présentation — `{ presentation: null }` à la composition, qui montre
+     « Épuré » quand rien n'est enregistré, et le DIT. */
+  dit(e0.etape === 'pret' && e0.presentation === 'epure' && egal(options0, { presentation: null })
+    && e0.presentationEnregistree === null && e0.presentationInconnue === false,
+  `la première séance : ${e0.etape}, ${e0.presentation}, ${JSON.stringify(options0)}, ${e0.presentationEnregistree}, ${e0.presentationInconnue}`);
   s.horloge.avancer(60000);
   const avant = { files: s.journal.files, lectures: s.journal.lectures, annonces: s.journal.annonces.length };
   const neuve = s.seance.dansLaPresentation('classique');
@@ -9119,17 +9140,18 @@ await sousGarde('G.5', async () => {
   if (!(ex.etape === 'refus' && ex.bouton === 'revenir' && ex.phrase === '[composition] Une erreur inattendue a arrêté l’aperçu.'
     && ex.detail === 'presentation_inconnue')) fautes.push(`presentation_inconnue : ${JSON.stringify(ex)}`);
   /* Une présentation inconnue à la CRÉATION lève (une faute de
-     programmation) ; les trois clés passent. */
+     programmation) ; les trois clés passent — et `null` aussi depuis M2
+     (« celle de « Mon entreprise » », cahier §4.4 ; S46). */
   const leve = (o) => { try { creerSeanceEssai(o); return false; } catch (e) { return /présentation inconnue/.test(e.message); } };
-  if (!leve({ presentation: 'inconnue' }) || !leve({ presentation: null }) || !leve({ presentation: 'Épuré' })) fautes.push('une présentation inconnue ne lève pas');
-  if (['epure', 'classique', 'compact'].some((p) => leve({ presentation: p }))) fautes.push('une présentation connue lève');
+  if (!leve({ presentation: 'inconnue' }) || !leve({ presentation: '' }) || !leve({ presentation: 'Épuré' })) fautes.push('une présentation inconnue ne lève pas');
+  if (['epure', 'classique', 'compact', null].some((p) => leve({ presentation: p }))) fautes.push('une présentation connue (ou `null`) lève');
   const cl = creerSeanceEssai({ presentation: 'classique' });
   await cl.seance.demarrer();
   if (!(cl.seance.lire().presentation === 'classique' && egal(cl.journal.appels[0][2], { presentation: 'classique' })
     && cl.journal.annonces[0] === 'Enregistrement de vos dernières modifications…')) fautes.push('une séance créée en Classique, sans lecture');
   verifier('G.5 un successeur refusé repart, sur « Réessayer », de l’étape « présentation » sans relire ; `presentation_inconnue` → '
-    + '« Revenir au devis » ; une présentation inconnue LÈVE à la création ; sans `lecture`, une séance en Classique enregistre et lit',
-  fautes.length === 0, fautes.join(' | '));
+    + '« Revenir au devis » ; une présentation inconnue LÈVE à la création (`null` non : M2) ; sans `lecture`, une séance en Classique '
+    + 'enregistre et lit', fautes.length === 0, fautes.join(' | '));
   /* LES DEUX LISTES, ÉCRITES DEUX FOIS (C.1 : aucun des deux fichiers
      n'importe l'autre) — et les noms, par la seule porte. */
   verifier('G.5 `PRESENTATIONS_DE_L_ECRAN` = `PRESENTATIONS` du gabarit, dans le même ordre (« epure », « classique », « compact ») ; '
@@ -9139,6 +9161,93 @@ await sousGarde('G.5', async () => {
     && nomDeLaPresentation('epure') === 'Épuré' && nomDeLaPresentation('classique') === 'Classique' && nomDeLaPresentation('compact') === 'Compact'
     && [undefined, null, '', 'Épuré', 'EPURE', 'toString', '__proto__', 'constructor', 0].every((k) => nomDeLaPresentation(k) === null),
   JSON.stringify(PRESENTATIONS_DE_L_ECRAN));
+});
+
+/* M2 (cahier §4.4, §7.2 ; S44 à S48, S103) : LA PRÉSENTATION ENREGISTRÉE ET
+   LE LOGO, joués avec la VRAIE composition (`composerLApercu`) — le double
+   `composerEssai` ne prouve pas la résolution. */
+await sousGarde('G.5', async () => {
+  const fautes = [];
+  const dit = (ok, quoi) => { if (!ok) fautes.push(quoi); };
+  const vraie = (d, m, opt) => composerLApercu(d, m, POLICES_ESSAI, opt);
+  const web = () => ({ surLeWeb: true, fabriquer: async () => { throw new Error('jamais'); }, effacer: () => {}, enCours: () => null });
+  const avecPresentation = (nom, valeur) => cas(nom, { emetteur: { ...EM, presentation_devis: valeur } });
+  /* SANS PRÉSENTATION ENREGISTRÉE : « Épuré », la présentation par défaut. */
+  const s0 = creerSeanceEssai({ composer: vraie });
+  await s0.seance.demarrer();
+  const e0 = s0.seance.lire();
+  dit(e0.etape === 'pret' && e0.presentation === 'epure' && e0.presentationEnregistree === null && e0.presentationInconnue === false
+    && egal(s0.journal.appels[0][2], { presentation: null }), `sans présentation enregistrée : ${e0.presentation}, ${e0.presentationEnregistree}`);
+  /* « CLASSIQUE » ENREGISTRÉE : la séance née du geste s'ouvre en Classique,
+     et sa page EST celle de Classique (au navigateur, l'état porte la page). */
+  const cCl = avecPresentation('G.5 M2 : « classique » enregistrée', 'classique');
+  const s1 = creerSeanceEssai({ cas: cCl, composer: vraie, fabrique: web() });
+  await s1.seance.demarrer();
+  const e1 = s1.seance.lire();
+  const [d1, i1] = s1.journal.appels[0] || [];
+  dit(e1.etape === 'web' && e1.presentation === 'classique' && e1.presentationEnregistree === 'classique' && e1.presentationInconnue === false
+    && egal(s1.journal.appels[0][2], { presentation: null }) && e1.html === vraie(d1, i1, { presentation: 'classique' }).html
+    && e1.html !== vraie(d1, i1, { presentation: 'epure' }).html, `« classique » enregistrée : ${e1.etape}, ${e1.presentation} (S37)`);
+  /* LE CHOIX COMPARE À LA PRÉSENTATION MONTRÉE (S45) : « Classique » n'est
+     pas un choix, « Épuré » en est un. */
+  dit(s1.seance.dansLaPresentation('classique') === null, 'sur la présentation montrée (« classique ») : `null` (S45)');
+  const avantDonnees = JSON.stringify(d1);
+  const n1 = s1.seance.dansLaPresentation('epure');
+  dit(!!n1, 'essayer « Épuré » quand « Classique » est montrée : une séance neuve (S45)');
+  if (n1) {
+    await n1.demarrer();
+    const en = n1.lire();
+    dit(en.presentation === 'epure' && en.presentationEnregistree === 'classique' && en.presentationInconnue === false
+      && egal(s1.journal.appels[1][2], { presentation: 'epure' }) && s1.journal.appels[1][0] === d1,
+    `le successeur montre « epure » et garde l’enregistrée « classique » : ${en.presentation}, ${en.presentationEnregistree}`);
+    /* ESSAYER N'ÉCRIT RIEN (S44) : ni la file, ni une lecture, ni les données
+       gardées (la présentation enregistrée reste « classique »). */
+    const n2 = n1.dansLaPresentation('compact');
+    if (n2) await n2.demarrer();
+    dit(!!n2 && n2.lire().presentation === 'compact' && n2.lire().presentationEnregistree === 'classique'
+      && JSON.stringify(d1) === avantDonnees && d1.emetteur.presentation_devis === 'classique'
+      && s1.journal.files === 1 && s1.journal.lectures === 1,
+    `essayer « Compact » n’écrit rien : files ${s1.journal.files}, lectures ${s1.journal.lectures}, données ${JSON.stringify(d1) === avantDonnees ? 'intactes' : 'CHANGÉES'} (S44)`);
+  }
+  /* UNE VALEUR ENREGISTRÉE INCONNUE (une version plus récente) : « Épuré »,
+     JAMAIS un refus (S38), et l'état le dit. */
+  const s2 = creerSeanceEssai({ cas: avecPresentation('G.5 M2 : une présentation enregistrée inconnue', 'futuriste'), composer: vraie });
+  await s2.seance.demarrer();
+  const e2 = s2.seance.lire();
+  dit(e2.etape === 'pret' && e2.presentation === 'epure' && e2.presentationEnregistree === null && e2.presentationInconnue === true,
+    `une présentation enregistrée inconnue : ${e2.etape}, ${e2.presentation}, ${e2.presentationInconnue} (S38)`);
+  const n4 = s2.seance.dansLaPresentation('compact');
+  if (n4) await n4.demarrer();
+  dit(!!n4 && n4.lire().presentationInconnue === true && n4.lire().presentationEnregistree === null,
+    'son successeur garde « inconnue » (la même lecture)');
+  /* LE LOGO LU (S103, S47) : les faits rangés dans l'état GARDENT `logo`,
+     `logoLu` dit ses pixels, le temps de la lecture passe aux durées ; un
+     successeur ne relit rien, et reçoit le MÊME objet de données. */
+  const cLogo = CAS_A.find((c) => c.nom === 'M2 : un logo PNG opaque');
+  const s3 = creerSeanceEssai({ cas: cLogo, composer: vraie, lire: () => ({ ok: true, donnees: donneesDe(cLogo), durees: { logo: 42 } }) });
+  await s3.seance.demarrer();
+  const e3 = s3.seance.lire();
+  dit(!!cLogo && e3.etape === 'pret' && !!e3.faits && e3.faits.logo === 'present' && !!e3.logoLu && e3.logoLu.type === 'image/png'
+    && e3.durees.logo === 42 && s3.journal.annonces[s3.journal.annonces.length - 1] === annoncePrete(e3.pages),
+  `un logo lu : faits ${JSON.stringify(e3.faits)}, logoLu ${JSON.stringify(e3.logoLu)}, durée ${e3.durees && e3.durees.logo} (S103)`);
+  const n3 = s3.seance.dansLaPresentation('classique');
+  if (n3) await n3.demarrer();
+  dit(!!n3 && n3.lire().faits.logo === 'present' && s3.journal.lectures === 1 && s3.journal.appels[1][0] === s3.journal.appels[0][0]
+    && s3.journal.appels[1][0].logo === s3.journal.appels[0][0].logo, `le logo n’est pas relu par un successeur : lectures ${s3.journal.lectures} (S47)`);
+  /* UN LOGO ILLISIBLE NE REFUSE PAS L'APERÇU (S48) : l'état est prêt, les
+     faits disent « illisible », l'annonce dit « sans votre logo ». */
+  const cIll = CAS_A.find((c) => c.nom === 'M2 : le logo n’a pas pu être lu (téléchargement)');
+  const s4 = creerSeanceEssai({ cas: cIll, composer: vraie });
+  await s4.seance.demarrer();
+  const e4 = s4.seance.lire();
+  dit(!!cIll && e4.etape === 'pret' && !!e4.faits && e4.faits.logo === 'illisible' && !!e4.logoLu && e4.logoLu.echec === 'telechargement'
+    && s4.journal.annonces[s4.journal.annonces.length - 1] === `${annoncePrete(e4.pages)}, sans votre logo`
+    && annoncePrete(2, true) === 'Aperçu prêt, 2 pages, sans votre logo' && annoncePrete(1, true) === 'Aperçu prêt, 1 page, sans votre logo',
+  `un logo illisible : ${e4.etape}, ${JSON.stringify(e4.faits)}, ${JSON.stringify(s4.journal.annonces)} (S48)`);
+  verifier('G.5 M2 : sans présentation enregistrée → Épuré ; « classique » enregistrée → Classique (sa page) ; le choix compare à la '
+    + 'présentation MONTRÉE ; essayer n’écrit rien et le successeur garde l’enregistrée ; une valeur inconnue → Épuré, jamais un refus ; '
+    + 'le logo lu reste dans les faits de l’état, n’est pas relu ; un logo illisible ne refuse pas l’aperçu et l’annonce le dit',
+  fautes.length === 0, fautes.join(' | '));
 });
 
 section('G.6 L’écran du choix (M1), lu dans le code : deux cibles sœurs, des `Option` dans un groupe, le nom lu dans l’état, rien n’écrit');
@@ -9384,8 +9493,31 @@ await sousGarde('H.2', async () => {
     presentationCible: 'Présentation',
     presentationIndice: 'Essayer une autre présentation de ce devis.',
     presentationIndiceOuvert: 'Touchez de nouveau pour revenir au document.',
-    presentationTete: 'Choisissez une présentation pour voir ce devis autrement. Votre devis ne change pas, et ce choix n’est pas gardé : '
-      + 'l’aperçu s’ouvre toujours en « Épuré ».',
+    /* M2 (cahier M2 §6.3, A1 à A4) : la tête du dépliant n'est plus UNE
+       phrase — « l’aperçu s’ouvre toujours en « Épuré » » n'est plus vrai
+       d'un devis (S43) : elle dit où vit le choix. Mot pour mot. */
+    teteEnregistree: 'Choisissez une présentation pour voir ce devis autrement. Votre devis ne change pas, et ce choix n’est pas gardé : '
+      + 'l’aperçu s’ouvre toujours dans la présentation de vos devis, « {nom} », choisie dans « Mon entreprise ».',
+    teteParDefaut: 'Choisissez une présentation pour voir ce devis autrement. Votre devis ne change pas, et ce choix n’est pas gardé : '
+      + 'l’aperçu s’ouvre toujours en « Épuré », tant que vous n’en choisissez pas une autre dans « Mon entreprise ».',
+    teteInconnue: 'Choisissez une présentation pour voir ce devis autrement. Votre devis ne change pas, et ce choix n’est pas gardé : '
+      + 'l’aperçu s’ouvre en « Épuré », car votre présentation enregistrée n’est pas connue de cette version d’Opus. Mettez Opus à jour.',
+    teteExemple: 'Choisissez une présentation pour voir cet exemple autrement. Rien n’est gardé : un exemple s’ouvre toujours en « Épuré ».',
+    /* A5 à A7 bis : la présentation regardée, pour un devis (la phrase de M1
+       ne se dit plus que d'un exemple). */
+    presentationEnregistree: 'Cet aperçu est dans la présentation de vos devis, « {nom} » ; le contenu du devis est le même dans les trois '
+      + 'présentations.',
+    presentationParDefaut: 'Cet aperçu est en « Épuré », la présentation par défaut ; le contenu du devis est le même dans les trois '
+      + 'présentations.',
+    presentationEssai: 'Cet aperçu essaie « {nom} » ; vos devis restent en « {enregistree} ». Le contenu du devis est le même dans les trois '
+      + 'présentations.',
+    presentationEssaiInconnue: 'Cet aperçu essaie « {nom} » ; vos devis restent dans la présentation choisie dans « Mon entreprise ». Le '
+      + 'contenu du devis est le même dans les trois présentations.',
+    /* A9 : le logo illisible — dans la liste ET au-dessus du document. */
+    logoIllisible: 'Votre logo n’a pas pu être lu : cet aperçu est fait sans lui. Fermez cet aperçu et rouvrez-le ; s’il manque encore, '
+      + 'renvoyez-le dans « Mon entreprise ».',
+    /* A11 : le sixième exemple. */
+    exempleAvecUnLogo: 'Exemple : avec un logo',
     presentations: {
       epure: { nom: 'Épuré', phrase: 'Chaque ligne avec son détail en dessous.' },
       classique: {
@@ -9398,17 +9530,87 @@ await sousGarde('H.2', async () => {
   };
   verifier('H.2 les textes de l’écran (`TEXTES_DE_L_ECRAN`) = l’Annexe A.2, mot pour mot, dans les deux sens',
     egal(TEXTES_DE_L_ECRAN, ORACLE_ECRAN), JSON.stringify(Object.keys(TEXTES_DE_L_ECRAN).filter((k) => !egal(TEXTES_DE_L_ECRAN[k], ORACLE_ECRAN[k]))));
-  /* AUCUNE PROMESSE DE M2 (cahier M1 §6.2) : ni « Mon entreprise », ni
-     « logo » dans les textes du choix de la présentation — c'est M2 qui dira
-     où vit le choix, le jour où c'est vrai (S59). Les noms et phrases sont
-     gelés, jusque dans leurs objets. */
-  const textesDuChoix = [TEXTES_DE_L_ECRAN.presentationCible, TEXTES_DE_L_ECRAN.presentationIndice,
-    TEXTES_DE_L_ECRAN.presentationIndiceOuvert, TEXTES_DE_L_ECRAN.presentationTete, TEXTES_DE_L_ECRAN.presentation,
-    TEXTES_DES_ETAPES.presentation, ...Object.values(TEXTES_DE_L_ECRAN.presentations || {}).flatMap((x) => [x.nom, x.phrase])];
-  verifier('H.2 ni « Mon entreprise » ni « logo » dans les textes du choix de la présentation (M2 le dira) ; ses objets sont gelés',
-    textesDuChoix.length === 12 && textesDuChoix.every((x) => typeof x === 'string' && x && !/mon entreprise|logo/i.test(x))
-    && Object.isFrozen(TEXTES_DE_L_ECRAN.presentations) && Object.values(TEXTES_DE_L_ECRAN.presentations).every(Object.isFrozen)
-    && egal(Object.keys(TEXTES_DE_L_ECRAN.presentations), PRESENTATIONS_DE_L_ECRAN), textesDuChoix.join(' | '));
+  /* LES COPIES DE `mesure-apercu` (M2, cahier §7.9) : la mesure au navigateur
+     écrit ses textes attendus EN TOUTES LETTRES (K11) — sinon elle ne
+     verrait pas un texte changé dans `etapes-apercu.js`. Mais une copie qui
+     diverge de l'oracle ferait rougir la mesure… ou passer une mesure qui
+     ne cherche plus le bon texte. Chaque copie = sa ligne de l'oracle, mot
+     pour mot, et chacune écrite UNE fois. */
+  {
+    const m = lire('scripts/mesure-apercu.mjs');
+    const COPIES = {
+      PHRASE_DU_CHOIX_EXEMPLE: 'presentation', TETE_DE_L_EXEMPLE: 'teteExemple', TETE_DU_CHOIX: 'teteParDefaut',
+      TETE_ENREGISTREE: 'teteEnregistree', PHRASE_ENREGISTREE: 'presentationEnregistree', PHRASE_PAR_DEFAUT: 'presentationParDefaut',
+      PHRASE_DE_L_ESSAI: 'presentationEssai', LOGO_ILLISIBLE: 'logoIllisible',
+    };
+    const ecarts = Object.entries(COPIES).filter(([nom, cle]) => {
+      const vus = [...m.matchAll(new RegExp(`\\bconst ${nom} = '([^'\\n]*)';`, 'g'))];
+      return vus.length !== 1 || vus[0][1] !== ORACLE_ECRAN[cle];
+    }).map(([nom]) => nom);
+    verifier('H.2 les huit copies de `mesure-apercu` (têtes A1, A2, A4 ; phrases A5 à A7 et de M1 ; A9) = l’oracle, mot pour mot, une fois chacune',
+      ecarts.length === 0, ecarts.join(', '));
+    verifier('H.2 …et la mesure ne garde plus la tête de M1 (« l’aperçu s’ouvre toujours en « Épuré ». », fin de phrase), fausse pour un devis depuis M2',
+      !m.includes('l’aperçu s’ouvre toujours en « Épuré ».'), '');
+  }
+  /* LA RÈGLE DES TEXTES DU CHOIX, CHANGÉE EN LE DISANT (M2, cahier M2 §6.3).
+     Jusqu'à M1, ils ne disaient ni « Mon entreprise » ni « logo » : c'était
+     M2 qui dirait où vit le choix, le jour où ce serait vrai. C'est vrai
+     depuis M2 : ils le disent, comparés MOT POUR MOT à l'oracle ci-dessus
+     (A1 à A11). La règle qui reste : AUCUN ne dit qu'un essai s'enregistre
+     (une tête dit « ce choix n’est pas gardé » ou « Rien n’est gardé », un
+     essai dit que « vos devis restent » où ils sont) ; AUCUNE phrase de
+     REFUS n'écrit « Épuré » en dur (elle nommerait une présentation qui
+     n'est peut-être pas celle de départ, ECT-3 de M1). Le compte fermé des
+     textes du choix passe de 12 à 20 : les quatre têtes, les quatre phrases
+     d'un devis, A9, et ceux de M1 (la tête unique en moins). Les noms et
+     phrases sont gelés, jusque dans leurs objets. */
+  const T_ = TEXTES_DE_L_ECRAN;
+  const textesDuChoix = [T_.presentationCible, T_.presentationIndice, T_.presentationIndiceOuvert, T_.teteEnregistree, T_.teteParDefaut,
+    T_.teteInconnue, T_.teteExemple, T_.presentation, T_.presentationEnregistree, T_.presentationParDefaut, T_.presentationEssai,
+    T_.presentationEssaiInconnue, T_.logoIllisible, TEXTES_DES_ETAPES.presentation,
+    ...Object.values(T_.presentations || {}).flatMap((x) => [x.nom, x.phrase])];
+  const TETES = [T_.teteEnregistree, T_.teteParDefaut, T_.teteInconnue, T_.teteExemple];
+  const ENREGISTRE_UN_ESSAI = /\b(est|sera|sont|seront) (gardée?s?|enregistrée?s?)\b|s’enregistre|enregistr(é|e)(e|s)? (dans|par) l’aperçu/i;
+  verifier('H.2 les textes du choix de la présentation (20, M2) : aucun ne dit qu’un essai s’enregistre — chaque tête dit que le choix '
+    + 'n’est pas gardé, chaque essai que « vos devis restent » ; aucune phrase de refus n’écrit « Épuré » en dur ; ses objets sont gelés',
+  textesDuChoix.length === 20 && textesDuChoix.every((x) => typeof x === 'string' && x && !ENREGISTRE_UN_ESSAI.test(x))
+    && TETES.every((x) => /ce choix n’est pas gardé|Rien n’est gardé/.test(x))
+    && [T_.presentationEssai, T_.presentationEssaiInconnue].every((x) => x.includes('vos devis restent'))
+    && Object.values(PHRASES_DE_LA_SEANCE).every((x) => !x.includes('Épuré'))
+    && Object.isFrozen(T_.presentations) && Object.values(T_.presentations).every(Object.isFrozen)
+    && egal(Object.keys(T_.presentations), PRESENTATIONS_DE_L_ECRAN), textesDuChoix.join(' | '));
+  /* LA TÊTE ET LA PHRASE DE LA PRÉSENTATION, JOUÉES (M2, §6.3) : chaque
+     cas, en toutes lettres — pas par l'oracle des textes, par la RÈGLE
+     (`teteDuChoix`, `phraseDeLaPresentation`). */
+  const O = ORACLE_ECRAN;
+  const nomme = (t, nom, enr) => t.replace('{nom}', nom).replace('{enregistree}', enr || '');
+  const JEU_TETE = [
+    ['rien d’enregistré : A2', teteDuChoix({}), O.teteParDefaut],
+    ['« classique » enregistrée : A1, son nom', teteDuChoix({ enregistree: 'classique' }), nomme(O.teteEnregistree, 'Classique')],
+    ['« epure » enregistrée : A1, son nom', teteDuChoix({ enregistree: 'epure' }), nomme(O.teteEnregistree, 'Épuré')],
+    ['une valeur inconnue : A3', teteDuChoix({ inconnue: true }), O.teteInconnue],
+    ['une clé enregistrée qui n’est pas une présentation : A2', teteDuChoix({ enregistree: 'futuriste' }), O.teteParDefaut],
+    ['un exemple : A4, même avec une présentation enregistrée', teteDuChoix({ exemple: true, enregistree: 'classique' }), O.teteExemple],
+    ['ouvert en Épuré, rien d’enregistré : A6', phraseDeLaPresentation({ presentation: 'epure' }), O.presentationParDefaut],
+    ['ouvert en Classique enregistrée : A5', phraseDeLaPresentation({ presentation: 'classique', enregistree: 'classique' }),
+      nomme(O.presentationEnregistree, 'Classique')],
+    ['ouvert en Épuré enregistrée : A5', phraseDeLaPresentation({ presentation: 'epure', enregistree: 'epure' }),
+      nomme(O.presentationEnregistree, 'Épuré')],
+    ['essai de Compact, rien d’enregistré : A7, « Épuré »', phraseDeLaPresentation({ presentation: 'compact' }),
+      nomme(O.presentationEssai, 'Compact', 'Épuré')],
+    ['essai d’Épuré, Classique enregistrée : A7, « Classique »', phraseDeLaPresentation({ presentation: 'epure', enregistree: 'classique' }),
+      nomme(O.presentationEssai, 'Épuré', 'Classique')],
+    ['ouvert en Épuré, valeur inconnue : A6', phraseDeLaPresentation({ presentation: 'epure', inconnue: true }), O.presentationParDefaut],
+    ['essai de Compact, valeur inconnue : A7 bis', phraseDeLaPresentation({ presentation: 'compact', inconnue: true }),
+      nomme(O.presentationEssaiInconnue, 'Compact')],
+    ['un exemple : la phrase de M1', phraseDeLaPresentation({ presentation: 'classique', exemple: true, enregistree: 'compact' }),
+      nomme(O.presentation, 'Classique')],
+    ['une présentation montrée inconnue : rien', phraseDeLaPresentation({ presentation: 'futuriste', enregistree: 'classique' }), null],
+    ['une présentation montrée absente : rien', phraseDeLaPresentation({}), null],
+  ];
+  const fauxTete = JEU_TETE.filter(([, a, b]) => a !== b).map(([n, a]) => `${n} : ${a}`);
+  verifier(`H.2 M2 : la tête du dépliant (A1 à A4) et la phrase de la présentation (A5 à A7 bis), jouées (${JEU_TETE.length} cas, en toutes lettres)`,
+    fauxTete.length === 0, fauxTete.join(' | '));
   const JEU = [
     [resumeDuDocument(3), '3 pages · « APERÇU » sur chaque page'], [resumeDuDocument(1), '1 page · « APERÇU » sur chaque page'],
     [ligneAvantLeDocument(3), 'Aperçu du devis, 3 pages'], [ligneAvantLeDocument(1), 'Aperçu du devis, 1 page'],
@@ -9444,8 +9646,13 @@ await sousGarde('H.2', async () => {
      demande pas dirait faux. */
   const N = 'Le numéro et la date du devis se poseront quand vous le remettrez.';
   /* M1 : la phrase de la présentation REGARDÉE — les cas ci-dessous la
-     jouent en Épuré, et le dernier jeu joue les autres. */
-  const P = 'Cet aperçu est en présentation « Épuré » ; le contenu du devis est le même dans les trois présentations.';
+     jouent en Épuré, et le dernier jeu joue les autres. M2 (§6.3) : pour un
+     DEVIS ouvert en Épuré sans présentation enregistrée, c'est A6 ; la
+     phrase de M1 ne se dit plus que d'un EXEMPLE (`PX`). */
+  const P = 'Cet aperçu est en « Épuré », la présentation par défaut ; le contenu du devis est le même dans les trois présentations.';
+  const PX = 'Cet aperçu est en présentation « Épuré » ; le contenu du devis est le même dans les trois présentations.';
+  const A9 = 'Votre logo n’a pas pu être lu : cet aperçu est fait sans lui. Fermez cet aperçu et rouvrez-le ; s’il manque encore, '
+    + 'renvoyez-le dans « Mon entreprise ».';
   const X = 'Cet exemple est inventé : il ne se remet jamais.';
   const DEC = 'L’attestation décennale n’est pas encore jointe : elle partira avec le devis quand vous l’enverrez.';
   const J1 = 'Le justificatif de label n’est pas encore joint : il partira avec le devis quand vous l’enverrez.';
@@ -9466,10 +9673,27 @@ await sousGarde('H.2', async () => {
     ['présentation `null` : omise', PH({ faits: vrai(), presentation: null }), [N]],
     ['présentation inconnue : omise', PH({ faits: vrai(), presentation: 'inconnue' }), [N]],
     ['une clé qui ressemble à un motif de `replace` : omise', PH({ faits: vrai(), presentation: '$&' }), [N]],
-    ['en Classique', PH({ faits: vrai(), presentation: 'classique' }),
-      [N, 'Cet aperçu est en présentation « Classique » ; le contenu du devis est le même dans les trois présentations.']],
-    ['en Compact', PH({ faits: vrai(), presentation: 'compact' }),
-      [N, 'Cet aperçu est en présentation « Compact » ; le contenu du devis est le même dans les trois présentations.']],
+    ['en Classique (un essai : rien d’enregistré)', PH({ faits: vrai(), presentation: 'classique' }),
+      [N, 'Cet aperçu essaie « Classique » ; vos devis restent en « Épuré ». Le contenu du devis est le même dans les trois présentations.']],
+    ['en Compact (un essai : rien d’enregistré)', PH({ faits: vrai(), presentation: 'compact' }),
+      [N, 'Cet aperçu essaie « Compact » ; vos devis restent en « Épuré ». Le contenu du devis est le même dans les trois présentations.']],
+    /* M2 (§6.3) : la présentation ENREGISTRÉE, et l'essai qui la nomme. */
+    ['en Classique enregistrée', PH({ faits: vrai(), presentation: 'classique', presentationEnregistree: 'classique' }),
+      [N, 'Cet aperçu est dans la présentation de vos devis, « Classique » ; le contenu du devis est le même dans les trois présentations.']],
+    ['un essai d’Épuré, Classique enregistrée', PH({ faits: vrai(), presentationEnregistree: 'classique' }),
+      [N, 'Cet aperçu essaie « Épuré » ; vos devis restent en « Classique ». Le contenu du devis est le même dans les trois présentations.']],
+    ['un essai de Compact, valeur enregistrée inconnue', PH({ faits: vrai(), presentation: 'compact', presentationInconnue: true }),
+      [N, 'Cet aperçu essaie « Compact » ; vos devis restent dans la présentation choisie dans « Mon entreprise ». Le contenu du devis est le '
+        + 'même dans les trois présentations.']],
+    /* M2 (ECT-8, S103) : `faits.logo` ∈ { present, absent, illisible } — A9
+       juste après la présentation, pour un logo illisible SEULEMENT. */
+    ['un logo présent : rien de plus', PH({ faits: vrai({ logo: 'present' }) }), [N, P]],
+    ['sans logo : rien de plus', PH({ faits: vrai({ logo: 'absent' }) }), [N, P]],
+    ['un logo illisible : A9, après la présentation', PH({ faits: vrai({ logo: 'illisible' }) }), [N, P, A9]],
+    ['un logo illisible, la décennale, le neuf, prêt', PH({ faits: vrai({ logo: 'illisible', decennale: true, neuf: true }), pret: true }),
+      [N, DEC, P, A9, NEUF, FICHIER]],
+    ['un exemple au logo illisible', PH({ faits: vrai({ logo: 'illisible', exemple: true }) }), [PX, A9, X]],
+    ['un logo mal formé ne dit rien', PH({ faits: vrai({ logo: 'oui' }) }), [N, P]],
     ['un vrai devis sans pièce', PH({ faits: vrai() }), [N, P]],
     ['…la décennale à joindre', PH({ faits: vrai({ decennale: true }) }), [N, DEC, P]],
     ['…un justificatif', PH({ faits: vrai({ justificatifs: 1 }) }), [N, J1, P]],
@@ -9478,8 +9702,8 @@ await sousGarde('H.2', async () => {
     ['…la décennale et trois justificatifs', PH({ faits: vrai({ decennale: true, justificatifs: 3 }) }), [N, DJ2, P]],
     ['…le bâtiment neuf', PH({ faits: vrai({ neuf: true }) }), [N, P, NEUF]],
     ['un exemple (ni numéro, ni pièces, même à joindre)', PH({ faits: vrai({ exemple: true, decennale: true, justificatifs: 2 }) }),
-      [P, X]],
-    ['un exemple au bâtiment neuf', PH({ faits: vrai({ exemple: true, neuf: true }) }), [P, NEUF, X]],
+      [PX, X]],
+    ['un exemple au bâtiment neuf', PH({ faits: vrai({ exemple: true, neuf: true }) }), [PX, NEUF, X]],
     ['ce qu’il manque d’abord, les avis ensuite, puis le fichier (iPhone)', PH({ places: { page: 1, horsPage: 0, pasEncore: 0 },
       faits: vrai(), avisEcran: ['Un avis.', { texte: 'Un autre.' }, '', null], pret: true }),
     ['1 point se voit dans la page, entre crochets.', N, P, 'Un avis.', 'Un autre.', FICHIER]],
@@ -9492,11 +9716,14 @@ await sousGarde('H.2', async () => {
   const fauxFaits = JEU_FAITS.filter(([, a, b]) => !egal(a, b)).map(([n, a]) => `${n} : ${JSON.stringify(a)}`);
   verifier(`H.2 « Ce que montre cet aperçu » : un fait par phrase, chacune AVEC et SANS son fait (${JEU_FAITS.length} cas, en toutes lettres)`,
     fauxFaits.length === 0, fauxFaits.join(' | '));
-  verifier('H.2 les faits passent à l’écran dans une forme FERMÉE (`faitsDeLaPage`) : quatre clés, des booléens et un entier ; '
-    + '`null` sans faits ; et les pièces se disent en trois états (`phraseDesPiecesAJoindre`)',
+  verifier('H.2 les faits passent à l’écran dans une forme FERMÉE (`faitsDeLaPage`) : cinq clés (M2 : `logo`, S103), des booléens, un '
+    + 'entier et le logo parmi trois valeurs ; `null` sans faits ; et les pièces se disent en trois états (`phraseDesPiecesAJoindre`)',
   faitsDeLaPage(null) === null && faitsDeLaPage('x') === null
-    && egal(faitsDeLaPage({ justificatifs: '2', exemple: true }), { exemple: true, decennale: false, justificatifs: 2, neuf: false })
-    && egal(Object.keys(faitsDeLaPage({})), ['exemple', 'decennale', 'justificatifs', 'neuf']) && Object.isFrozen(faitsDeLaPage({}))
+    && egal(faitsDeLaPage({ justificatifs: '2', exemple: true }), { exemple: true, decennale: false, justificatifs: 2, neuf: false, logo: null })
+    && egal(Object.keys(faitsDeLaPage({})), ['exemple', 'decennale', 'justificatifs', 'neuf', 'logo']) && Object.isFrozen(faitsDeLaPage({}))
+    && ['present', 'absent', 'illisible'].every((l) => faitsDeLaPage({ logo: l }).logo === l)
+    && [undefined, null, '', 'oui', 'Present', true].every((l) => faitsDeLaPage({ logo: l }).logo === null)
+    && logoIllisible({ logo: 'illisible' }) === true && [null, {}, { logo: 'present' }, { logo: 'absent' }].every((f) => logoIllisible(f) === false)
     && phraseDesPiecesAJoindre(false, 0) === null && phraseDesPiecesAJoindre(true, 0) === DEC && phraseDesPiecesAJoindre(false, 1) === J1
     && phraseDesPiecesAJoindre(true, 2) === DJ2 && phraseDesPiecesAJoindre('oui', 1.5) === null, '');
   /* LES FAITS SONT CEUX DE LA PAGE (`faitsDeLApercu`, calculés une fois par
@@ -9650,19 +9877,48 @@ await sousGarde('H.2', async () => {
   const sansFaits = creerSeanceEssai();
   await sansFaits.seance.demarrer();
   const ef = avecFaits.seance.lire();
-  verifier('H.2 la séance passe les faits à l’état prêt, dans leur forme fermée ; une composition qui n’en donne pas laisse `null`',
-    ef.etape === 'pret' && !!ef.faits && Object.isFrozen(ef.faits) && egal(Object.keys(ef.faits), ['exemple', 'decennale', 'justificatifs', 'neuf'])
+  verifier('H.2 la séance passe les faits à l’état prêt, dans leur forme fermée (M2 : `logo` compris, S103) ; une composition qui n’en '
+    + 'donne pas laisse `null`',
+  ef.etape === 'pret' && !!ef.faits && Object.isFrozen(ef.faits)
+    && egal(Object.keys(ef.faits), ['exemple', 'decennale', 'justificatifs', 'neuf', 'logo']) && ef.faits.logo === 'absent'
     && sansFaits.seance.lire().etape === 'pret' && sansFaits.seance.lire().faits === null, JSON.stringify(ef.faits));
   avecFaits.seance.arreter();
   sansFaits.seance.arreter();
   /* L'ÉCRAN ne recompose pas la règle : il appelle `phrasesDeLApercu` avec
      l'état de la séance, et `pasComplet` n'est plus nommé nulle part. */
   const corpsAp = sansCommentaires(lire('src/components/ApercuDevis.js'));
-  verifier('H.2 l’écran appelle `phrasesDeLApercu` (etapes-apercu.js) avec les places, les FAITS, les avis, `pret`, les polices et '
-    + '(M1) la présentation de l’ÉTAT — et rien dans `src/` ne nomme plus `pasComplet`',
+  verifier('H.2 l’écran appelle `phrasesDeLApercu` (etapes-apercu.js) avec les places, les FAITS, les avis, `pret`, les polices, (M1) la '
+    + 'présentation de l’ÉTAT et (M2) l’enregistrée et le drapeau « inconnue » de l’ÉTAT — et rien dans `src/` ne nomme plus `pasComplet`',
   /phrasesDeLApercu\(\{\s*places: etat\.places,\s*faits: etat\.faits,\s*avisEcran: etat\.avisEcran,\s*pret: etat\.etape === 'pret',/.test(corpsAp)
-    && /policesDuTelephone: etat\.etape === 'pret' && issueDesPolices\(etat\.polices\) === 'telephone',\s*presentation: etat\.presentation,\s*\}\);/.test(corpsAp)
+    && /policesDuTelephone: etat\.etape === 'pret' && issueDesPolices\(etat\.polices\) === 'telephone',\s*presentation: etat\.presentation,\s*presentationEnregistree: etat\.presentationEnregistree,\s*presentationInconnue: etat\.presentationInconnue,\s*\}\);/.test(corpsAp)
     && !/pasComplet/.test(corpsAp) && !/pasComplet/.test(sansCommentaires(lire('src/lib/etapes-apercu.js'))), '');
+  /* M2 (cahier §5.3) : LA TÊTE DU DÉPLIANT est la RÈGLE (`teteDuChoix`),
+     avec l'état de la séance — jamais un texte fixe. Et A9 AU-DESSUS DU
+     DOCUMENT, SUR L'IPHONE ET AU NAVIGATEUR (ECT-9, S114) : par l'arbre, la
+     première expression de la vue du document est `logoIllisible(etat.faits)
+     && <Text …>{TEXTES_DE_L_ECRAN.logoIllisible}</Text>`, sans
+     `surLeTelephone` ni rien d'autre devant ; et elle vient AVANT les deux
+     afficheurs. */
+  verifier('H.2 M2 : la tête du dépliant est `teteDuChoix` avec l’enregistrée, « inconnue » et l’exemple de l’ÉTAT ; plus aucun '
+    + '`presentationTete` dans `src/`',
+  reduit(corpsAp).includes(reduit(['{teteDuChoix({',
+    '  enregistree: etat.presentationEnregistree,',
+    '  inconnue: etat.presentationInconnue,',
+    '  exemple: !!(etat.faits && etat.faits.exemple),',
+    '})}'].join('\n')))
+    && spawnSync('git', ['grep', '-l', 'presentationTete', '--', 'src'], { encoding: 'utf8' }).stdout.trim() === '', '');
+  const afficheurs = balisesJsx(corps, 'AfficheurPdf');
+  const dedans = (v) => afficheurs.filter((b) => b.getStart(corps) >= v.getStart(corps) && b.end <= v.end);
+  const vueDoc = noeudsDe(corps, (n) => ts.isJsxElement(n) && n.openingElement.tagName.getText(corps) === 'View'
+    && /style=\{s\.place\}/.test(n.openingElement.getText(corps)) && dedans(n).length > 0);
+  const premiers = vueDoc.length === 1 ? vueDoc[0].children.filter((c) => ts.isJsxExpression(c)) : [];
+  const a9 = premiers[0] ? reduit(premiers[0].getText(corps)) : '';
+  const posA9 = premiers[0] ? premiers[0].getStart(corps) : Infinity;
+  const posAff = vueDoc.length === 1 ? Math.min(...dedans(vueDoc[0]).map((b) => b.getStart(corps))) : -1;
+  verifier('H.2 M2 : A9 est AU-DESSUS du document, sur l’iPhone ET au navigateur — la première expression de la vue du document, sans '
+    + '`surLeTelephone` (ECT-9, S114)',
+  vueDoc.length === 1 && a9 === reduit('{logoIllisible(etat.faits) && <Text style={s.phrase}>{TEXTES_DE_L_ECRAN.logoIllisible}</Text>}')
+    && posA9 < posAff, `${vueDoc.length} vue(s) du document ; première expression : ${a9.slice(0, 160)}`);
   /* L'ANCIENNE PHRASE a quitté tout `src/` (S32). */
   const anciennes = spawnSync('git', ['grep', '-l', 'La présentation changera avec les trois modèles', '--', 'src'], { encoding: 'utf8' }).stdout.trim();
   verifier('H.2 l’ancienne phrase « La présentation changera avec les trois modèles et votre logo ; le contenu, non. » n’est plus dans `src/`',
@@ -9813,6 +10069,54 @@ await sousGarde('H.3', async () => {
     + 'ils ne sont pas lus (jamais `[]`)', !!lecture
     && ['lieux', 'labels', 'sousTraitants'].every((k) => new RegExp(`\\b${k}: Array\\.isArray\\(me\\.${k}\\) \\? me\\.${k} : null,`).test(lecture)),
   '');
+  /* M2 (cahier §4.1, §7.2 ; S48) : LE LOGO EST LU APRÈS L'ÉMETTEUR (c'est
+     lui qui en donne le chemin), par `api.lireMonLogo`, borné à 15 s par
+     `avecDelai` ; un délai dépassé, ou une réponse mal formée, devient
+     `{ chemin, echec }` — JAMAIS un `ok: false` : un logo illisible ne
+     refuse pas l'aperçu. Le bloc, figé ENTIER ; il vient APRÈS la dernière
+     sortie en refus, et la clé `logo` des données est ce qu'il a lu. */
+  const BLOC_LOGO = reduit([
+    'const chemin = me.emetteur && me.emetteur.logo_chemin ? me.emetteur.logo_chemin : null;',
+    'let logo = null;',
+    'const durees = {};',
+    'if (chemin) {',
+    '  const t0 = Date.now();',
+    '  try {',
+    '    logo = await avecDelai(api.lireMonLogo(chemin), 15000, \'La lecture de votre logo\');',
+    '  } catch (e) {',
+    '    logo = { chemin, echec: \'delai\' };',
+    '  }',
+    '  if (!logo || logo.chemin !== chemin || (typeof logo.base64 !== \'string\') === (typeof logo.echec !== \'string\')) {',
+    '    logo = { chemin, echec: \'lecture\' };',
+    '  }',
+    '  durees.logo = Date.now() - t0;',
+    '}',
+  ].join('\n'));
+  const lectureReduite = lecture ? reduit(lecture) : '';
+  const posBloc = lectureReduite.indexOf(BLOC_LOGO);
+  const dernierRefus = lectureReduite.lastIndexOf('ok: false');
+  verifier('H.3 M2 : `lireLApercu` lit le logo APRÈS l’émetteur et APRÈS toute sortie en refus, par `api.lireMonLogo` borné à 15 s ; '
+    + 'un échec (délai, réponse mal formée) devient `{ chemin, echec }`, jamais un `ok: false` ; `logo` et `durees` passent (S48)',
+  posBloc > 0 && dernierRefus >= 0 && posBloc > dernierRefus && (lectureReduite.match(/lireMonLogo/g) || []).length === 1
+    && /return \{ ok: true, durees, donnees: \{/.test(lectureReduite) && /\blogo, \},? \};? \};?$/.test(lectureReduite.replace(/\s+$/, '')),
+  `${posBloc} > ${dernierRefus} ; ${lectureReduite.slice(-120)}`);
+  /* `lireLeLogo` (storage.js) : la TAILLE avant tout encodage (BS6, S115).
+     Par l'arbre : le `return { chemin, echec: 'taille' }` vient AVANT le
+     seul appel de `lireEnDataUrl`, et `lireEnDataUrl` est le seul endroit
+     qui appelle `readAsDataURL`. Et aucune exception ne sort : chaque
+     `await` est dans un `try`. */
+  const stockage = sansCommentaires(lire('src/lib/storage.js'));
+  const corpsLogo = (/export async function lireLeLogo\(chemin, \{ adresse = null \} = \{\}\) \{[\s\S]*?\n\}\n/.exec(stockage) || [''])[0];
+  const posTaille = corpsLogo.indexOf("if (!(taille > 0) || taille > LIMITE_DU_LOGO_OCTETS) return { chemin, echec: 'taille' };");
+  const posEncodage = corpsLogo.indexOf('await lireEnDataUrl(blob)');
+  verifier('H.3 M2 : `lireLeLogo` lit la TAILLE du blob AVANT de l’encoder (BS6, S115), dans l’espace privé `logos`, pour 60 s ; le '
+    + 'seul `readAsDataURL` est dans `lireEnDataUrl` ; chaque `await` est dans un `try` (jamais une exception)',
+  posTaille > 0 && posEncodage > posTaille && (corpsLogo.match(/await lireEnDataUrl\(/g) || []).length === 1
+    && (stockage.match(/readAsDataURL\(/g) || []).length === 1 && /function lireEnDataUrl\(blob\) \{[\s\S]{0,420}readAsDataURL\(blob\)/.test(stockage)
+    && corpsLogo.includes(".from('logos').createSignedUrl(chemin, 60)")
+    && corpsLogo.includes('const taille = blob && typeof blob.size === \'number\' ? blob.size : -1;')
+    && (corpsLogo.match(/\bawait\b/g) || []).length === 4 && (corpsLogo.match(/\btry \{/g) || []).length === 3,
+  `taille ${posTaille}, encodage ${posEncodage}`);
   /* « STATUT » NE SE DÉCLARE QU'UNE FOIS, par l'import nommé, sans alias,
      des textes légaux (relecture « contrôles » du 27/11) : un
      `import { STATUT as STATUT_LEGAL }` suivi d'un `const STATUT = …` retirait
@@ -9991,8 +10295,10 @@ await sousGarde('H.4', async () => {
   /* 2c-2 (cahier §7) : deux exemples de plus, « tout urgent » (2 lignes) et
      « bâtiment neuf » (3 lignes) — CINQ, fabriqués et composés comme les
      trois de 2c-1. */
+  /* M2 (cahier §5.5) : le sixième, « avec un logo » — les neuf lignes de
+     « 5 postes ». */
   const ATTENDUS = [['exempleUneLigne', 1], ['exempleCinqPostes', 9], ['exempleSoixanteLignes', 60], ['exempleToutUrgent', 2],
-    ['exempleBatimentNeuf', 3]];
+    ['exempleBatimentNeuf', 3], ['exempleAvecUnLogo', 9]];
   const fauxEx = [];
   for (const [nom, n] of ATTENDUS) {
     if (typeof EX[nom] !== 'function') { fauxEx.push(`${nom} : n’est pas exporté`); continue; }
@@ -10005,8 +10311,71 @@ await sousGarde('H.4', async () => {
       fauxEx.push(`${nom} : ${a && a.ok ? `${a.donnees.devisLu.lignes.length} lignes, ${a.donnees.mode}` : 'refus'} ${c && c.ok ? '' : `composition ${c && c.raison}`}`);
     }
   }
-  verifier('H.4 les cinq exemples, fabriqués à la demande : 1, 9, 60, 2 et 3 lignes, mode « exemple », statut « essai », la même page '
+  verifier('H.4 les six exemples, fabriqués à la demande : 1, 9, 60, 2, 3 et 9 lignes, mode « exemple », statut « essai », la même page '
     + 'deux fois', fauxEx.length === 0, fauxEx.join(' | '));
+  /* LE SIXIÈME ET LE LOGO DE DÉMONSTRATION (M2, cahier §5.5 ; S82, S33).
+     Les cinq passent `logo: null` et leur fiche n'a pas de `logo_chemin` ;
+     le sixième a les MÊMES données que « 5 postes » (le devis, ses lignes,
+     son client), une fiche sans présentation enregistrée, et le logo de
+     démonstration : `LOGO_DEMO`, sous le chemin de sa fiche. Sa page porte
+     le logo dans les trois présentations, et il s'ouvre en « Épuré ». */
+  const logos = [];
+  const cinq = await EX.exempleCinqPostes(MAINTENANT);
+  for (const [nom] of ATTENDUS.filter(([n]) => n !== 'exempleAvecUnLogo')) {
+    const a = typeof EX[nom] === 'function' ? await EX[nom](MAINTENANT) : null;
+    if (!(a && a.ok && a.donnees.logo === null && Object.prototype.hasOwnProperty.call(a.donnees, 'logo')
+      && !(a.donnees.emetteur && a.donnees.emetteur.logo_chemin))) logos.push(`${nom} : ${a && a.ok ? JSON.stringify(a.donnees.logo) : 'refus'}`);
+  }
+  const six = typeof EX.exempleAvecUnLogo === 'function' ? await EX.exempleAvecUnLogo(MAINTENANT) : null;
+  const sixD = six && six.ok ? six.donnees : null;
+  if (!(sixD && sixD.logo && sixD.logo.base64 === EX.LOGO_DEMO && sixD.logo.chemin === sixD.emetteur.logo_chemin
+    && /^1\/logo-\d{13}\.png$/.test(sixD.logo.chemin) && sixD.emetteur.presentation_devis == null
+    && egal(sixD.devisLu, cinq.donnees.devisLu) && egal(sixD.client, cinq.donnees.client)
+    && egal({ ...sixD.emetteur, logo_chemin: null }, { ...cinq.donnees.emetteur, logo_chemin: null }))) {
+    logos.push(`le sixième : ${sixD ? JSON.stringify({ chemin: sixD.logo && sixD.logo.chemin, p: sixD.emetteur.presentation_devis }) : 'refus'}`);
+  }
+  for (const p of [null, ...PRESENTATIONS]) {
+    const c = sixD ? composerLApercu(sixD, MAINTENANT, P.POLICES_DEVIS, { presentation: p }) : null;
+    if (!(c && c.ok && c.document.logo && c.document.logo.type === 'image/png' && c.document.logo.base64 === EX.LOGO_DEMO
+      && c.faits.logo === 'present' && c.presentation === (p || 'epure') && (c.html.match(/<img\b/g) || []).length === 1)) {
+      logos.push(`le sixième en ${p} : ${c && c.ok ? `${c.presentation}, ${c.faits.logo}` : 'refus'}`);
+    }
+  }
+  verifier('H.4 M2 : les cinq exemples passent `logo: null` (leur fiche sans `logo_chemin`) ; le sixième a les données de « 5 postes », une '
+    + 'fiche sans présentation et le logo de démonstration, imprimé dans les trois présentations (il s’ouvre en « Épuré »)',
+  logos.length === 0, logos.join(' | '));
+  /* LE LOGO DE DÉMONSTRATION EST LE DESSIN DU SCRIPT (PT-14, S82, S113) :
+     le littéral est DÉCODÉ (`inflate`, déterministe) et ses PIXELS, sa
+     palette et sa transparence comparés au dessin que
+     `scripts/generer-logo-demo.mjs` calcule — jamais une nouvelle sortie de
+     `deflate`. Le littéral est celui des repères du fichier, et il vit
+     dans CE fichier seul de `src/`. */
+  const GEN = await import(pathToFileURL(path.resolve('scripts/generer-logo-demo.mjs')).href);
+  const texteEx = lire(GEN.FICHIER_DES_EXEMPLES);
+  const litteral = GEN.litteralDuFichier(texteEx);
+  const ailleurs = fichiers.filter((x) => x !== GEN.FICHIER_DES_EXEMPLES && !!EX.LOGO_DEMO
+    && lire(x).includes(EX.LOGO_DEMO.slice(400, 440)));
+  const pixels = litteral ? GEN.pixelsDuLogoDemo(Buffer.from(litteral, 'base64')) : null;
+  verifier('H.4 M2 : le logo de démonstration est le DESSIN du script (les pixels du littéral décodé, sa palette, sa transparence, '
+    + `${GEN.LARGEUR} × ${GEN.HAUTEUR}) ; le littéral est entre ses repères, dans \`apercu-exemples.js\` seul (S82)`,
+  !!litteral && litteral === EX.LOGO_DEMO && GEN.estLeDessin(litteral) && !!pixels && pixels.indices.some((v) => v === 1)
+    && pixels.indices.some((v) => v === 2) && pixels.indices.some((v) => v === 0) && ailleurs.length === 0
+    && LOGO.faitsDuLogo(litteral).ok === true && LOGO.faitsDuLogo(litteral).type === 'image/png',
+  `${litteral ? litteral.length : 'aucun'} caractères ; ailleurs : ${ailleurs.join(', ')}`);
+  /* LE CROCHET DE DÉVELOPPEMENT (M2, cahier §5.4) : `__opusPresentationDemo`
+     n'est posé QUE dans `OpusApp.js`, DANS la branche « if (__DEV__) » — la
+     version publiée ne l'a pas, ni le logo de démonstration qu'il charge. */
+  const poses = [];
+  for (const x of fichiers) {
+    const texte = lire(x);
+    if (!texte.includes('__opusPresentationDemo')) continue;
+    const a = ts.createSourceFile(x, texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    noeudsDe(a, (n) => ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      && /__opusPresentationDemo$/.test(n.left.getText(a)))
+      .forEach((n) => poses.push(`${x}:${sousLaGardeDev(n) ? 'garde' : 'HORS DE LA GARDE'}`));
+  }
+  verifier('H.4 M2 : le crochet `__opusPresentationDemo` n’est posé que dans `OpusApp.js`, DANS la branche « if (__DEV__) »',
+    egal(poses, ['src/OpusApp.js:garde']), poses.join(' | ') || 'introuvable');
 
   /* CE QUE CHAQUE EXEMPLE EST LÀ POUR MONTRER (2c-2, cahier §7), lu dans le
      document COMPOSÉ et écrit ici en toutes lettres : un exemple qui ne
@@ -10066,11 +10435,12 @@ await sousGarde('H.4', async () => {
      fabriqué, dans l'ordre écrit ici, chacun avec SON nom de l'écran — un
      exemple sans bouton ne s'essaierait jamais sur l'iPhone, et un bouton
      sans exemple finirait sur un refus. */
-  const ORDRE_DES_EXEMPLES = ['exempleUneLigne', 'exempleCinqPostes', 'exempleSoixanteLignes', 'exempleToutUrgent', 'exempleBatimentNeuf'];
+  const ORDRE_DES_EXEMPLES = ['exempleUneLigne', 'exempleCinqPostes', 'exempleSoixanteLignes', 'exempleToutUrgent', 'exempleBatimentNeuf',
+    'exempleAvecUnLogo'];
   const boutons = [...sansCommentaires(ecranDevis).matchAll(/Object\.freeze\(\{ fonction: '(\w+)', libelle: TEXTES_DE_L_ECRAN\.(\w+) \}\)/g)]
     .map((x) => [x[1], x[2]]);
   const exportes = Object.keys(EX).filter((k) => k.startsWith('exemple')).sort();
-  verifier('H.4 « Mes devis » a un bouton par exemple fabriqué, dans l’ordre, chacun avec son nom de l’écran (cinq)',
+  verifier('H.4 « Mes devis » a un bouton par exemple fabriqué, dans l’ordre, chacun avec son nom de l’écran (six, M2)',
     egal(boutons.map(([f]) => f), ORDRE_DES_EXEMPLES) && boutons.every(([f, l]) => f === l && typeof TEXTES_DE_L_ECRAN[l] === 'string')
     && egal(exportes, [...ORDRE_DES_EXEMPLES].sort()), JSON.stringify({ boutons, exportes }));
 });
@@ -10107,6 +10477,17 @@ await sousGarde('H.5', async () => {
     enClassique.includes('Présentation : Classique') && enClassique.filter((l) => l.startsWith('Présentation')).length === 1
     && sansNom.every((ls) => !ls.some((l) => l.startsWith('Présentation'))) && !enClassique.join('\n').includes('classique'),
   JSON.stringify(enClassique.filter((l) => l.startsWith('Présentation'))));
+  /* M2 (cahier §5.3) : le logo lu — son type, ses pixels, ses octets — ou
+     la raison de son échec, et le TEMPS de sa lecture ; jamais son chemin
+     ni ses octets ; rien sans logo. */
+  const avecLogoLu = detailsDeFabrication({ etat: { ...e, logoLu: { type: 'image/png', largeur: 480, hauteur: 180, octets: 658 },
+    durees: { ...e.durees, logo: 37 } } });
+  const logoEchec = detailsDeFabrication({ etat: { ...e, logoLu: { echec: 'telechargement' } } });
+  verifier('H.5 M2 : « Logo : image/png · 480 × 180 pixels · 658 octets », « Logo : non lu (telechargement) », la durée « lecture du logo » ; '
+    + 'aucune ligne « Logo » sans logo',
+  avecLogoLu.includes('Logo : image/png · 480 × 180 pixels · 658 octets') && avecLogoLu.some((l) => /^Durées : .*lecture du logo 37 ms/.test(l))
+    && logoEchec.includes('Logo : non lu (telechargement)') && !lignes.some((l) => l.startsWith('Logo')),
+  JSON.stringify([avecLogoLu.filter((l) => /Logo|Durées/.test(l)), logoEchec.filter((l) => /Logo/.test(l))]));
   verifier('H.5 la phrase des polices du téléphone existe (l’écran la montre quand l’issue est « telephone »)',
     typeof PHRASE_POLICES_DU_TELEPHONE === 'string' && PHRASE_POLICES_DU_TELEPHONE.length > 20, String(PHRASE_POLICES_DU_TELEPHONE));
 });
@@ -10333,8 +10714,9 @@ await sousGarde('H.6', async () => {
   /* 2c-2 (cahier §7) : six empreintes — Eu (« tout urgent ») et En
      (« bâtiment neuf ») s'ajoutent, dans l'ordre de l'écran. M1, étape 2
      (cahier M1 §7.8) : Ec et Ek, avant le tampon — huit en tout. */
-  verifier('H.6 les empreintes de contrôle : huit fois huit caractères (E1, E5, E60, Eu, En, Ec, Ek, tampon), les mêmes deux fois ; le '
-    + 'tampon du témoin (base64) = celui de ses octets (E)', egal(Object.keys(e), ['E1', 'E5', 'E60', 'Eu', 'En', 'Ec', 'Ek', 'tampon'])
+  /* M2 (étape 3) : El, avant le tampon — neuf en tout. */
+  verifier('H.6 les empreintes de contrôle : neuf fois huit caractères (E1, E5, E60, Eu, En, Ec, Ek, El, tampon), les mêmes deux fois ; le '
+    + 'tampon du témoin (base64) = celui de ses octets (E)', egal(Object.keys(e), ['E1', 'E5', 'E60', 'Eu', 'En', 'Ec', 'Ek', 'El', 'tampon'])
     && Object.values(e).every(huit) && egal(e, encore) && e.tampon === depuisLesOctets,
   JSON.stringify({ ...e, depuisLesOctets }));
   /* LA GARDE EN DUR (M1, étape 0, cahier M1 §7.1) : les codes calculés ici
@@ -10345,7 +10727,7 @@ await sousGarde('H.6', async () => {
      d’Épuré » même quand seules Ec ou Ek (Classique, Compact) changeaient. */
   const ceQuiAChange = (cles) => {
     const noms = [...new Set(cles.map((k) => ({ Ec: 'la page de Classique (Ec)', Ek: 'la page de Compact (Ek)',
-      tampon: 'le tampon' }[k] || 'la page d’Épuré')))];
+      El: 'les pages de l’exemple avec un logo (El)', tampon: 'le tampon' }[k] || 'la page d’Épuré')))];
     return noms.length ? `ce qui a changé dans les exemples : ${noms.join(', ')}` : 'ce qui a changé : l’ordre ou les clés des empreintes';
   };
   const ecartsIphone = vues.filter((k) => e[k] !== EMPREINTES_VUES_SUR_L_IPHONE[k])
@@ -10353,9 +10735,10 @@ await sousGarde('H.6', async () => {
   verifier(`H.6 les empreintes calculées = celles écrites en dur (EMPREINTES_VUES_SUR_L_IPHONE : `
     + `${vues.map((k) => `${k} ${EMPREINTES_VUES_SUR_L_IPHONE[k]}`).join(' · ')}), dans le même ordre — les six de `
     + `${EMPREINTES_VUES_LE_30_11.join(', ')} VUES sur l’iPhone le 30/11/2026 ; Ek calculée le 01/12/2026, Ec recalculée le 02/12/2026 (M1 bis), `
-    + 'pas encore vues',
+    + 'El calculée le 05/12/2026 (M2), pas encore vues',
   egal(Object.keys(e), vues) && ecartsIphone.length === 0
-    && egal(vues.filter((k) => !['Ec', 'Ek'].includes(k)), [...EMPREINTES_VUES_LE_30_11]),
+    && egal(vues.filter((k) => !['Ec', 'Ek', 'El'].includes(k)), [...EMPREINTES_VUES_LE_30_11])
+    && !EMPREINTES_VUES_LE_30_11.includes('El'),
   `${ceQuiAChange(vues.filter((k) => e[k] !== EMPREINTES_VUES_SUR_L_IPHONE[k]))} ; changer cette constante est une `
     + `DÉCISION, et l’iPhone doit les revoir — ${ecartsIphone.join(' | ') || `clés : ${Object.keys(e).join(', ')}`}`);
   const e1 = composerLApercu((await EX.exempleUneLigne(MAINTENANT_DES_EMPREINTES)).donnees, MAINTENANT_DES_EMPREINTES, P.POLICES_DEVIS);
@@ -10385,8 +10768,28 @@ await sousGarde('H.6', async () => {
   verifier(`H.6 Ec et Ek prouvent quelque chose : pour les ${avecUneLigne} exemples qui ont une ligne, la page Classique diffère d’Épuré et `
     + 'porte les titres des colonnes et la colonne des quantités ; la page Compact diffère d’Épuré',
   fautesI9.length === 0 && avecUneLigne === 5, fautesI9.join(' | '));
+  /* EL PROUVE QUELQUE CHOSE (M2) : dans chaque présentation, la page de
+     l'exemple avec un logo porte UN `<img>` et diffère de celle de « 5
+     postes » (les mêmes données, sans logo), et ces deux pages diffèrent
+     d'une présentation à l'autre. Une El « nouvelle » figée sur une page
+     sans logo ne prouverait rien. */
+  const fautesEl = [];
+  const avecLeLogo = await EX.exempleAvecUnLogo(MAINTENANT_DES_EMPREINTES);
+  const sansLeLogo = await EX.exempleCinqPostes(MAINTENANT_DES_EMPREINTES);
+  const vuesEl = new Set();
+  for (const presentation of ['epure', 'classique', 'compact']) {
+    const a = composerLApercu(avecLeLogo.donnees, MAINTENANT_DES_EMPREINTES, P.POLICES_DEVIS, { presentation });
+    const b = composerLApercu(sansLeLogo.donnees, MAINTENANT_DES_EMPREINTES, P.POLICES_DEVIS, { presentation });
+    if (!a.ok || !b.ok) { fautesEl.push(`${presentation} : refus`); continue; }
+    if ((a.html.match(/<img\b/g) || []).length !== 1 || !a.document.logo) fautesEl.push(`${presentation} : pas de logo`);
+    if ((b.html.match(/<img\b/g) || []).length !== 0) fautesEl.push(`${presentation} : un logo sur « 5 postes »`);
+    if (a.html === b.html) fautesEl.push(`${presentation} : la même page que « 5 postes »`);
+    vuesEl.add(a.html);
+  }
+  verifier('H.6 El prouve quelque chose : dans chaque présentation, la page de l’exemple avec un logo porte UN `<img>` et diffère de celle de '
+    + '« 5 postes », et ses trois pages diffèrent entre elles', fautesEl.length === 0 && vuesEl.size === 3, fautesEl.join(' | '));
   console.log(`  … ce que « Détails de la fabrication » doit afficher sur l’iPhone (K9) : E1 ${e.E1} · E5 ${e.E5} · E60 ${e.E60} `
-    + `· Eu ${e.Eu} · En ${e.En} · Ec ${e.Ec} · Ek ${e.Ek} · tampon ${e.tampon}`);
+    + `· Eu ${e.Eu} · En ${e.En} · Ec ${e.Ec} · Ek ${e.Ek} · El ${e.El} · tampon ${e.tampon}`);
 });
 
 section('I.1 La liste des fichiers de l’aperçu, DÉRIVÉE (K-m4) : la fermeture des imports, comparée à git et aux listes des contrôles');

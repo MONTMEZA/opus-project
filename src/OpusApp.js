@@ -166,6 +166,22 @@ function instantPresent() {
   return new Date().toISOString();
 }
 
+/* LE CROCHET DE DÉVELOPPEMENT DE LA PRÉSENTATION ET DU LOGO (M2, cahier
+   §5.4, ECT-12) — pour les mesures au navigateur (`mesure-apercu`) : poser
+   une présentation et un logo dans la fiche de DÉMONSTRATION sans passer par
+   l'écran. `globalThis.__opusPresentationDemo(cle, logo)` : `cle` une
+   présentation ou `null` ; `logo` `true` (le logo de démonstration),
+   `'illisible'` (un chemin sans octets à lire), ou rien. Sous `__DEV__` SEUL
+   (la branche disparaît de la version publiée, et le logo de démonstration
+   avec elle : il ne se charge qu'à l'appel, depuis `apercu-exemples.js`),
+   et inerte sur la vraie base (`poserPresentationDemo` ne fait rien avec un
+   fichier `.env`). */
+if (__DEV__) {
+  globalThis.__opusPresentationDemo = (cle = null, logo = null) => api.poserPresentationDemo(cle, logo === true
+    ? `data:image/png;base64,${require('./data/apercu-exemples').LOGO_DEMO}`
+    : (logo === 'illisible' ? 'illisible' : null));
+}
+
 export default function OpusApp({ onSortie, messageInitial = null }) {
   const [userType, setUserType] = useState(null);
   const [loading, setLoading] = useState(false);

@@ -2306,8 +2306,31 @@ export default function SaisieDevisScreen({
       };
     }
     const me = rEmetteur.value || {};
+    /* LE LOGO (M2, cahier §4.1) : APRÈS l'émetteur — c'est lui qui en donne
+       le chemin (`logo_chemin`) —, une lecture À ELLE, bornée à 15 s (1 Mo
+       sur un réseau de chantier, PT-9). SON ÉCHEC NE REFUSE PAS L'APERÇU
+       (S48) : `{ chemin, echec }` donne la page d'un devis sans logo, et
+       l'écran le dit (A9). Lu UNE fois par séance : un changement de
+       présentation reprend cette lecture, logo compris, sans rien relire. Le
+       temps de la lecture va dans « Détails de la fabrication ». */
+    const chemin = me.emetteur && me.emetteur.logo_chemin ? me.emetteur.logo_chemin : null;
+    let logo = null;
+    const durees = {};
+    if (chemin) {
+      const t0 = Date.now();
+      try {
+        logo = await avecDelai(api.lireMonLogo(chemin), 15000, 'La lecture de votre logo');
+      } catch (e) {
+        logo = { chemin, echec: 'delai' };
+      }
+      if (!logo || logo.chemin !== chemin || (typeof logo.base64 !== 'string') === (typeof logo.echec !== 'string')) {
+        logo = { chemin, echec: 'lecture' };
+      }
+      durees.logo = Date.now() - t0;
+    }
     return {
       ok: true,
+      durees,
       donnees: {
         devisLu: rDevis.value || null,
         entreprise: rEntreprise.value || null,
@@ -2328,12 +2351,10 @@ export default function SaisieDevisScreen({
         statut: STATUT,
         mode: 'apercu',
         motifs: rMotifs.status === 'fulfilled' && Array.isArray(rMotifs.value) ? rMotifs.value : null,
-        /* M2 (cahier §3.4) : la clé est OBLIGATOIRE pour `composerLApercu`.
-           Le logo n'est pas encore lu ici (étape 3 : après l'émetteur, avec
-           son délai) : `null` dit « rien de passé », et une fiche qui aurait
-           déjà un `logo_chemin` donnerait une page sans logo, que les faits
-           disent « illisible » — jamais une page qui prétend l'avoir. */
-        logo: null,
+        /* M2 (cahier §3.4) : la clé est OBLIGATOIRE pour `composerLApercu` :
+           `null` sans logo, `{ chemin, base64 }` lu, `{ chemin, echec }` pas
+           pu être lu. */
+        logo,
       },
     };
   };
