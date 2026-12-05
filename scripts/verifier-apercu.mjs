@@ -382,25 +382,44 @@ const AJOUTS_VIDES_DU_DEVIS = Object.freeze({
 /* LES ENTRÉES QUE L'INSTANTANÉ A GAGNÉES EN 2c-2 (les trois listes), et leur
    valeur vide : lues, et sans ligne. */
 const AJOUTS_VIDES_DES_ENTREES = Object.freeze({ lieux: [], labels: [], sousTraitants: [] });
+/* LES CLÉS QUE `rowToDevis` APPRENDRA, et leur valeur vide — pour les cas de
+   `supabase/cas-remise.json` (CTL-1, relecture du 05/12). Ce fichier porte la
+   SORTIE de `rowToDevis` (en camelCase) : le jour où `rowToDevis` lit une
+   colonne de plus (le numéro et la date de remise, en 2c-3a), `generer-cas-
+   remise` la range dans les 237 cas, et B.15 les déclarait TOUS « données
+   changées » — sans échappatoire, puisque monter une version n'y fait rien.
+   La sortie que le message conseillait (un cas renommé) fait refuser
+   `--figer-reference` tant que la référence existe, donc pousse à la
+   SUPPRIMER : la preuve qu'aucune page ancienne n'a changé serait partie au
+   pire moment, juste avant le figeage. On écrit ICI la clé apprise et sa
+   valeur vide (`numero: null`, par exemple) : retirée avant l'empreinte des
+   données, sous la même garde « null ou [] » que les deux autres. VIDE
+   aujourd'hui : `rowToDevis` n'a rien appris depuis 2b-6. */
+const AJOUTS_VIDES_DES_CAS_REMISE = Object.freeze({});
 /* LE REGISTRE DES AJOUTS VIDES (étape 0 de M2, critique ECT-21 a) : chaque
    `AJOUTS_VIDES_*` de ce fichier y est nommé, et B.15 exige, EN DUR, que
    chacune de leurs valeurs soit `null` ou `[]`. Sans cela, déclarer
    « vide » une valeur qui ne l'est pas — `presentation_devis: 'classique'`
    — et l'ajouter aux cas anciens rendait leurs DONNÉES « inchangées », et
    `--figer` sous une version montée l'aurait accepté. */
-const LES_AJOUTS_VIDES = Object.freeze({ AJOUTS_VIDES_DU_DEVIS, AJOUTS_VIDES_DES_ENTREES });
+const LES_AJOUTS_VIDES = Object.freeze({ AJOUTS_VIDES_DU_DEVIS, AJOUTS_VIDES_DES_ENTREES, AJOUTS_VIDES_DES_CAS_REMISE });
 /* LES DONNÉES D'UN CAS, SANS CE QUE 2c-2 A AJOUTÉ DE VIDE (cahier §3.17,
    critique CT1) : un cas ancien garde ses données AU CARACTÈRE PRÈS — sinon
    « données changées » le pardonnerait dans B.15, et effacerait la preuve
    qu'aucun document n'a changé. Un champ nouveau qui n'est PAS vide reste :
    ce sont les données d'un cas nouveau. */
+const sansLesClesVides = (o, ajouts) => Object.fromEntries(Object.entries(o)
+  .filter(([k, v]) => !(Object.prototype.hasOwnProperty.call(ajouts, k) && canon(v) === canon(ajouts[k]))));
 function sansLesAjoutsVides(donnees) {
-  const vide = (v, valeurVide) => canon(v) === canon(valeurVide);
-  const garder = (o, ajouts) => Object.fromEntries(Object.entries(o)
-    .filter(([k, v]) => !(Object.prototype.hasOwnProperty.call(ajouts, k) && vide(v, ajouts[k]))));
-  const d = garder(donnees, AJOUTS_VIDES_DES_ENTREES);
-  if (d.brut && d.brut.devis) d.brut = { ...d.brut, devis: garder(d.brut.devis, AJOUTS_VIDES_DU_DEVIS) };
+  const d = sansLesClesVides(donnees, AJOUTS_VIDES_DES_ENTREES);
+  if (d.brut && d.brut.devis) d.brut = { ...d.brut, devis: sansLesClesVides(d.brut.devis, AJOUTS_VIDES_DU_DEVIS) };
   return d;
+}
+/* …et celles d'un cas de `cas-remise.json` (CTL-1) : son `devis`, à la forme
+   de `rowToDevis`, sans les clés apprises et vides. La COMPOSITION, elle,
+   reçoit le cas tel quel. */
+function sansLesAjoutsVidesDuCasRemise(k) {
+  return k && k.devis ? { ...k, devis: sansLesClesVides(k.devis, AJOUTS_VIDES_DES_CAS_REMISE) } : k;
 }
 
 /* Un devis tel que la BASE le range (noms de colonnes) — `rowToDevis` en
@@ -5621,7 +5640,8 @@ function lesCasDeB15() {
   }
   for (const k of JSON.parse(lire('supabase/cas-remise.json')).cas) {
     const { attendu, ...sansAttendu } = k;
-    liste.push({ nom: `cas-remise ${k.n}`, donnees: { k: sansAttendu, ENT, EM, TARIFS_35, MAINTENANT }, r: docDuCasRemise(k), logo: null });
+    liste.push({ nom: `cas-remise ${k.n}`, donnees: { k: sansLesAjoutsVidesDuCasRemise(sansAttendu), ENT, EM, TARIFS_35, MAINTENANT },
+      r: docDuCasRemise(k), logo: null });
   }
   return liste;
 }
@@ -7355,12 +7375,30 @@ await sousGarde('C.13', async () => {
   verifier(`C.13 (2) les règles du logo sont dans la feuille SI ET SEULEMENT SI la page porte l’image (à la fin, une fois chacune) — `
     + `${PAGES.length} pages`, fautes2.length === 0, fautes2.slice(0, 4).join(' | '));
 
-  /* (3) LA PLACE : jugée en C.5 (« la place du logo »), ici rappelée par
-     l'oracle des côtés — la règle d'un côté est bien celle de sa place. */
-  verifier('C.13 (3) la place : « Classique » centré (margin: 0 auto), « Compact » à droite (margin: 0 0 0 auto), « Épuré » sans marge '
-    + 'automatique (à gauche) — et C.5 juge l’endroit dans la page',
-  REGLES_ECRITES.classique[1].includes('margin: 0 auto;') && REGLES_ECRITES.compact[1].includes('margin: 0 0 0 auto;')
-    && !/margin/.test(REGLES_ECRITES.epure[1]), '');
+  /* (3) LE CÔTÉ, ACCORDÉ ENTRE LES DEUX OBJETS DU CODE (CTL-4, relecture du
+     05/12) : la première rédaction ne lisait que REGLES_ECRITES, la
+     constante de ce contrôle — vraie quoi que fasse le gabarit. Désormais,
+     présentation par présentation, le côté que DIT la règle de la page
+     (`REGLES_DU_LOGO` : « margin: 0 auto » centre, « margin: 0 0 0 auto »
+     pousse à droite, aucune marge laisse à gauche) est celui que porte
+     `PLACE_DU_LOGO.cote` — que lit le cadre de « Mon entreprise ». Deux
+     objets du gabarit, et rien de ce contrôle. C.5, lui, ne juge que
+     l'élément HÔTE du logo (où il est dans l'arbre), pas son côté. */
+  const coteDeLaRegle = (regle) => {
+    const m = /margin:\s*([^;]*);/.exec(regle || '');
+    if (!m) return 'gauche';
+    const v = m[1].trim().replace(/\s+/g, ' ');
+    if (v === '0 auto') return 'centre';
+    if (v === '0 0 0 auto') return 'droite';
+    return `inconnu (${v})`;
+  };
+  const cotes3 = Object.fromEntries(Object.keys(PLACE_DU_LOGO).map((pr) => [pr, coteDeLaRegle((REGLES_DU_LOGO[pr] || [])[1])]));
+  verifier('C.13 (3) le côté : pour chaque présentation, la règle `.logo` du gabarit (REGLES_DU_LOGO) et PLACE_DU_LOGO.cote (que lit le '
+    + 'cadre de « Mon entreprise ») disent le MÊME côté — « Épuré » à gauche, « Classique » au centre, « Compact » à droite (C.5 ne juge que '
+    + 'l’élément hôte)',
+  Object.keys(PLACE_DU_LOGO).length === 3 && Object.keys(PLACE_DU_LOGO).every((pr) => cotes3[pr] === PLACE_DU_LOGO[pr].cote)
+    && cotes3.epure === 'gauche' && cotes3.classique === 'centre' && cotes3.compact === 'droite',
+  JSON.stringify(cotes3));
 
   /* (4) LE GABARIT LÈVE sur un logo faux — jamais une page avec une
      adresse qu'il n'aurait pas jugée. */
@@ -7470,6 +7508,59 @@ await sousGarde('C.13', async () => {
   }).filter(Boolean);
   verifier('C.13 (8) l’adresse de l’image = EXACTEMENT « data:<document.logo.type>;base64,<document.logo.base64> », sur chaque page qui la porte',
     fautes8.length === 0, fautes8.join(', '));
+
+  /* (10) CE QUE `faitsDuLogo` ACCEPTE, LE GABARIT NE LE REFUSE JAMAIS
+     (PAGE-M2-1, relecture du 05/12). Les deux gardes du logo — les faits
+     (logo.js), le début attendu du base64 (devis-html.js, `logoDe`) — ne
+     regardent pas les mêmes octets : un PNG dont l'octet 8 valait 0x40 ou
+     plus passait la première et faisait LEVER la seconde, dans les trois
+     présentations, et l'aperçu de TOUS les devis refusait au lieu de rendre
+     la page sans logo. La propriété, jouée sur le vrai chemin
+     (`documentDuDevis` → `devisHtml`) : pour chaque littéral de
+     logos-essai.mjs que `faitsDuLogo` accepte, pour le logo du sixième
+     exemple (LOGO_DEMO), et pour CHACUNE de leurs variantes d'un octet sur
+     les 32 premiers (chaque position, chaque valeur), si `faitsDuLogo`
+     accepte la variante, le document porte le logo et `devisHtml` ne lève
+     dans AUCUNE présentation. Le document est le plus petit des exemples
+     (« 1 ligne »), et les polices sont celles d'essai : la propriété porte
+     sur le logo, pas sur la page. */
+  const EXL = await import(pathToFileURL(path.resolve('src/data/apercu-exemples.js')).href);
+  const luUne = await EXL.exempleUneLigne(MAINTENANT);
+  const { motifs: _m10, ...entrees10 } = luUne.donnees;
+  const inst10 = structuredClone(instantaneDuDevis({ ...entrees10, maintenant: MAINTENANT }).instantane);
+  inst10.emetteur.logo_chemin = CHEMIN_PNG;
+  const sources10 = { ...LITTERAUX_DES_LOGOS, LOGO_DEMO: EXL.LOGO_DEMO };
+  const acceptees10 = Object.keys(sources10).filter((n) => LOGO.faitsDuLogo(sources10[n]).ok);
+  const fautes10 = [];
+  let variantes10 = 0;
+  for (const n of acceptees10) {
+    const o = Buffer.from(sources10[n], 'base64');
+    for (let pos = 0; pos < 32; pos += 1) {
+      for (let v = 0; v < 256; v += 1) {
+        const b = Buffer.from(o);
+        b[pos] = v;
+        const b64 = b.toString('base64');
+        if (!LOGO.faitsDuLogo(b64).ok) continue;
+        variantes10 += 1;
+        let d10 = null;
+        try { d10 = documentDuDevis(inst10, { logo: { chemin: CHEMIN_PNG, base64: b64 } }); } catch (e) {
+          if (fautes10.length < 8) fautes10.push(`${n} octet ${pos} = ${v} : documentDuDevis lève (${e.message})`);
+          continue;
+        }
+        if (!d10.logo) { if (fautes10.length < 8) fautes10.push(`${n} octet ${pos} = ${v} : accepté par faitsDuLogo, absent du document`); continue; }
+        for (const presentation of PRESENTATIONS_DU_CONTROLE) {
+          try { devisHtml(d10, POLICES_ESSAI, presentation); } catch (e) {
+            if (fautes10.length < 8) fautes10.push(`${n} octet ${pos} = ${v} [${presentation}] : devisHtml lève (${e.message})`);
+          }
+        }
+      }
+    }
+  }
+  verifier(`C.13 (10) ce que faitsDuLogo accepte, le gabarit ne le refuse jamais : ${acceptees10.length} logos acceptés `
+    + `(${acceptees10.join(', ')}) et leurs ${variantes10} variantes d’un octet acceptées (32 premiers octets × 256 valeurs) — le document porte `
+    + 'le logo, et devisHtml ne lève dans aucune des trois présentations (PAGE-M2-1)',
+  fautes10.length === 0 && acceptees10.length === 6 && acceptees10.includes('LOGO_DEMO') && variantes10 > 20000,
+  fautes10.join(' | '));
 });
 
 /* (9) LA SECONDE RÉFÉRENCE, « avec logo », et sa constante — la même
@@ -10117,6 +10208,16 @@ await sousGarde('H.3', async () => {
     && corpsLogo.includes('const taille = blob && typeof blob.size === \'number\' ? blob.size : -1;')
     && (corpsLogo.match(/\bawait\b/g) || []).length === 4 && (corpsLogo.match(/\btry \{/g) || []).length === 3,
   `taille ${posTaille}, encodage ${posEncodage}`);
+  /* …et une RÉPONSE EN ÉCHEC n'est pas un logo (épreuve du banc M2, V38) :
+     sans ce test, une adresse expirée (400) ou un fichier absent (404) rend
+     un corps JSON de quelques dizaines d'octets, qui passe la borne de
+     taille, s'encode, et devient un refus « signature » : l'artisan lirait
+     que son logo n'est ni un PNG ni un JPEG, quand c'est le téléchargement
+     qui a échoué. Le test vient AVANT la lecture du corps. */
+  const posOk = corpsLogo.indexOf("if (!reponse.ok) return { chemin, echec: 'telechargement' };");
+  verifier('H.3 M2 : `lireLeLogo` refuse une réponse en échec (`!reponse.ok` → `echec: \'telechargement\'`) AVANT d’en lire le corps : une page d’erreur n’est jamais encodée comme un logo (V38 du banc M2)',
+    posOk > 0 && posOk < corpsLogo.indexOf('await reponse.blob()') && posOk > corpsLogo.indexOf('await fetch(url)'),
+    `ok ${posOk}, blob ${corpsLogo.indexOf('await reponse.blob()')}`);
   /* « STATUT » NE SE DÉCLARE QU'UNE FOIS, par l'import nommé, sans alias,
      des textes légaux (relecture « contrôles » du 27/11) : un
      `import { STATUT as STATUT_LEGAL }` suivi d'un `const STATUT = …` retirait
@@ -10240,11 +10341,19 @@ await sousGarde('H.4', async () => {
     && !!n.name && ts.isIdentifier(n.name) && n.name.text === '__DEV__');
   const gardes = [];
   const horsGarde = [];
+  /* M2, relecture du 05/12 (CTL-2) : les DONNÉES DE DÉMONSTRATION
+     (`demo.js`, `devis-demo.js`, décision Q4 du 02/12) entrent dans la règle.
+     Leur garde n'était tenue que par `lire-exports`, qui ne tourne que dans
+     le job GitHub : un `require` sorti de la branche `__DEV__` d'`api.js`
+     passait `npm run verifier`, et n'était vu qu'après l'envoi. La règle 1,
+     plus haut (aucun `require` au niveau du module), ne les vise PAS : la
+     branche d'`api.js` est au niveau du module, et c'est voulu. */
+  const DONNEES_DE_DEMO = /(^|\/)(demo|devis-demo)(\.js)?$/;
   for (const x of fichiers) {
     const texte = lire(x);
-    if (!/apercu-exemples|pdf-temoin|empreintes-apercu/.test(texte)) continue;
+    if (!/apercu-exemples|pdf-temoin|empreintes-apercu|demo/.test(texte)) continue;
     const a = ts.createSourceFile(x, texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    const cibles = requiresDe(a).filter((n) => /(^|\/)(apercu-exemples|pdf-temoin|empreintes-apercu)(\.js)?$/.test(premierArgument(n)));
+    const cibles = requiresDe(a).filter((n) => /(^|\/)(apercu-exemples|pdf-temoin|empreintes-apercu|demo|devis-demo)(\.js)?$/.test(premierArgument(n)));
     for (const n of cibles) {
       const ligneDe = a.getLineAndCharacterOfPosition(n.getStart(a)).line + 1;
       (sousLaGardeDev(n) ? gardes : horsGarde).push(`${x}:${ligneDe} → ${premierArgument(n)}`);
@@ -10255,13 +10364,41 @@ await sousGarde('H.4', async () => {
      (`empreintes-apercu.js`) entre dans la règle — il partait dans la
      version publiée tant qu'il vivait dans `composition-apercu.js`. */
   const ATTENDUS_SOUS_GARDE = [['src/lib/devis-pdf.js', '../data/apercu-exemples'], ['src/lib/devis-pdf.js', '../data/pdf-temoin'],
-    ['src/lib/devis-pdf.js', './empreintes-apercu'], ['src/OpusApp.js', './data/apercu-exemples']];
+    ['src/lib/devis-pdf.js', './empreintes-apercu'], ['src/OpusApp.js', './data/apercu-exemples'],
+    ['src/lib/api.js', '../data/demo'], ['src/lib/api.js', '../data/devis-demo']];
   const manquants = ATTENDUS_SOUS_GARDE.filter(([f, m]) => !gardes.some((g) => g.startsWith(`${f}:`) && g.endsWith(`→ ${m}`)));
-  verifier(`H.4 sur ${fichiers.length} fichiers : chaque \`require\` d’apercu-exemples, de pdf-temoin et d’empreintes-apercu est DANS une branche `
+  verifier(`H.4 sur ${fichiers.length} fichiers : chaque \`require\` d’apercu-exemples, de pdf-temoin, d’empreintes-apercu, de demo et de devis-demo (CTL-2) est DANS une branche `
     + '« if (__DEV__) » ou un ternaire « __DEV__ ? » (une sortie anticipée « if (!__DEV__) return » ne les retire pas du paquet publié)',
   horsGarde.length === 0 && manquants.length === 0 && gardes.length >= ATTENDUS_SOUS_GARDE.length,
   [...horsGarde.map((t) => `hors de la branche __DEV__ : ${t}`), ...manquants.map(([f, m]) => `introuvable sous la garde : ${f} → ${m}`)]
     .join(' | ') || `${gardes.length} sous la garde`);
+  /* …et AUCUN IMPORT STATIQUE des données de démonstration (CTL-2) : un
+     `import … from '../data/demo'` en haut d'un fichier les ferait entrer
+     dans le paquet publié, branche `__DEV__` ou non. Seuls les deux fichiers
+     qui ne servent qu'à Opus Dev — `apercu-exemples.js` (chargé au geste,
+     sous la garde) et `devis-demo.js` (chargé sous la garde d'`api.js`) —
+     les importent, à bon droit. */
+  const PERMIS_DEMO = ['src/data/apercu-exemples.js', 'src/data/devis-demo.js'];
+  const importsDemo = [];
+  const importsDemoPermis = [];
+  for (const x of fichiers) {
+    const texte = lire(x);
+    if (!/demo/.test(texte)) continue;
+    const a = ts.createSourceFile(x, texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    for (const m of importsStatiquesDe(a).filter((y) => DONNEES_DE_DEMO.test(y))) {
+      (PERMIS_DEMO.includes(x) ? importsDemoPermis : importsDemo).push(`${x} : import ${m}`);
+    }
+    noeudsDe(a, (n) => n.kind === ts.SyntaxKind.ImportKeyword && ts.isCallExpression(n.parent)
+      && n.parent.arguments.length > 0 && ts.isStringLiteral(n.parent.arguments[0]) && DONNEES_DE_DEMO.test(n.parent.arguments[0].text))
+      .forEach(() => importsDemo.push(`${x} : import()`));
+  }
+  verifier(`H.4 sur ${fichiers.length} fichiers : demo.js et devis-demo.js ne sont importés en haut d’aucun fichier, sauf apercu-exemples.js et `
+    + 'devis-demo.js, qui ne servent qu’à Opus Dev (CTL-2) — et ces deux-là les importent bien (la vérification n’est pas aveugle)',
+  importsDemo.length === 0 && importsDemoPermis.length === 3
+    && importsDemoPermis.includes('src/data/apercu-exemples.js : import ./demo.js')
+    && importsDemoPermis.includes('src/data/apercu-exemples.js : import ./devis-demo.js')
+    && importsDemoPermis.includes('src/data/devis-demo.js : import ./demo.js'),
+  [...importsDemo, ...importsDemoPermis.map((t) => `(permis) ${t}`)].join(' | '));
   /* LE CALCUL DES EMPREINTES N'EST DÉFINI QU'À UN ENDROIT (étape 0 bis de
      M2) : `empreintes-apercu.js`. Le recopier dans un fichier chargé au
      démarrage (`composition-apercu.js`, d'où il vient) le renverrait dans la
@@ -10614,10 +10751,18 @@ function ecartsDesEmpreintes(ancien, actuel) {
        avec la preuve qu'aucune de ses pages n'avait changé. Un cas dont les
        données doivent changer est un cas NOUVEAU (un autre nom ; l'ancien
        retiré, et C.11 a le voit) — ou une décision écrite ici, dans le même
-       commit (`cas-remise.json` régénéré, par exemple). */
+       commit (`cas-remise.json` régénéré, par exemple).
+       La relecture du 05/12 (CTL-1) : MONTER UNE VERSION N'Y FAIT RIEN — la
+       règle s'arrête ici, avant de regarder les versions. Une colonne vide
+       apprise par `rowToDevis` (ou par `devisBrut`) s'écrit dans le
+       registre des ajouts vides (`AJOUTS_VIDES_DES_CAS_REMISE`,
+       `AJOUTS_VIDES_DU_DEVIS`) ; des données qui changent pour de bon font un
+       cas NOUVEAU. Et jamais on ne supprime la référence des pages pour en
+       sortir : c'est la preuve qu'aucune page ancienne n'a changé. */
     if (a.donnees !== b.donnees) {
-      interdits.push(`${nom} : les DONNÉES d’un cas ancien ont changé (au-delà des ajouts vides déclarés) — un cas ancien garde ses `
-        + 'données ; un cas dont les données changent est un cas nouveau, sous un autre nom');
+      interdits.push(`${nom} : les DONNÉES d’un cas ancien ont changé (au-delà des ajouts vides déclarés) — monter une version n’y fait `
+        + 'rien : une colonne vide apprise s’écrit au registre des ajouts vides (AJOUTS_VIDES_*), des données qui changent pour de bon font '
+        + 'un cas nouveau ; ne supprimez jamais la référence des pages pour en sortir');
       continue;
     }
     const avant = interdits.length;
@@ -10897,9 +11042,11 @@ await sousGarde('B.15', async () => {
     }
     if (!gardeDesAjouts) return;
     const { permis, interdits } = ancien ? ecartsDesEmpreintes(ancien, actuel) : { permis: ['premier --figer'], interdits: [] };
-    verifier('B.15 --figer : aucune empreinte ne change sous la même version, et les données d’aucun cas ancien ne changent (sinon : '
-      + 'montez VERSION_COMPOSITION, VERSION_GABARIT ou VERSION_INSTANTANE, et relisez pourquoi ; un cas dont les données changent '
-      + 'prend un nom nouveau)', interdits.length === 0, interdits.slice(0, 6).join(' | '));
+    verifier('B.15 --figer : aucune empreinte ne change sous la même version, et les données d’aucun cas ancien ne changent (une '
+      + 'EMPREINTE qui change : montez VERSION_COMPOSITION, VERSION_GABARIT ou VERSION_INSTANTANE, et relisez pourquoi ; des DONNÉES qui '
+      + 'changent : monter une version n’y fait rien — une colonne vide apprise s’écrit au registre des ajouts vides (AJOUTS_VIDES_*), '
+      + 'des données qui changent pour de bon font un cas nouveau ; ne supprimez jamais la référence des pages pour en sortir)',
+    interdits.length === 0, interdits.slice(0, 6).join(' | '));
     if (interdits.length) return;
     writeFileSync(FICHIER_EMPREINTES, ecrireEmpreintes(actuel));
     console.log(`  ✎ ${FICHIER_EMPREINTES} écrit : ${nbCas} cas, ${Object.keys(actuel.tampons).length} tampons — `
@@ -10912,7 +11059,9 @@ await sousGarde('B.15', async () => {
   const { permis, interdits } = ecartsDesEmpreintes(ancien, actuel);
   verifier('B.15 aucune empreinte n’a changé sous la même version (instantané, document, page, tampon), et les données d’aucun cas '
     + 'ancien n’ont changé', interdits.length === 0,
-    `${interdits.slice(0, 5).join(' | ')} — montez la version qui convient, puis --figer, et relisez le diff`);
+    `${interdits.slice(0, 5).join(' | ')} — une EMPREINTE qui change : montez la version qui convient, puis --figer, et relisez le diff ; `
+    + 'des DONNÉES qui changent : monter une version n’y fait rien — le registre des ajouts vides (AJOUTS_VIDES_*), ou un cas nouveau ; '
+    + 'jamais la référence des pages supprimée');
   verifier(`B.15 les ${nbCas} cas et les ${Object.keys(actuel.tampons).length} tampons = le fichier, au caractère près`,
     egal(ancien.versions, actuel.versions) && egal(ancien.cas, actuel.cas) && egal(ancien.tampons, actuel.tampons),
     `${permis.slice(0, 5).join(' | ')} — si c’est voulu : npm run verifier-apercu -- --figer, et relisez le diff`);

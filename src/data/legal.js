@@ -48,7 +48,8 @@ export const VERSION = '2026-12-05';
        pièces lisibles par l'administration, que l'espace du logo n'en est
        PAS ; « Ce que les autres voient de vous » range le logo parmi les
        espaces privés ;
-     - UN FICHIER RETIRÉ QUI RESTE : un logo retiré ou remplacé reste dans
+     - UN FICHIER QUI NE SERT PLUS RESTE : un logo retiré, remplacé, ou
+       envoyé sans être enregistré (ECR-5, relecture du 05/12) reste dans
        l'espace privé jusqu'à la suppression du compte, comme une pièce
        retirée d'une fiche (aucun client ne retire un fichier, lot S-a) —
        « Combien de temps » le dit, et l'export ne le rend ni par son
@@ -59,8 +60,12 @@ export const VERSION = '2026-12-05';
        base ») ;
      - LE TÉLÉPHONE : la copie d'un logo choisi va dans le dossier
        temporaire de l'application, comme celle d'une photo ou d'une pièce
-       jointe ; le logo lu pour l'aperçu d'un devis n'est jamais écrit sur le
-       téléphone (« Cookies et traceurs ») ;
+       jointe ; l'aperçu d'un devis, logo compris, est fabriqué dans ce même
+       dossier temporaire, effacé à la fermeture de l'aperçu, et le suivant
+       efface ceux qu'une fermeture forcée aurait laissés (« Cookies et
+       traceurs »). La première rédaction disait le logo « jamais écrit sur le
+       téléphone » : FAUX, le PDF de l'aperçu le porte (ECR-2, relecture du
+       05/12) ;
      - UNE SECTION NOUVELLE DES CONDITIONS, « Votre logo », et UNE
        INTERDICTION dans « Ce qui est interdit » : les deux phrases de la
        décision Q3 du 02/12, MOT POUR MOT, à faire relire par un juriste
@@ -2521,9 +2526,9 @@ export const CONFIDENTIALITE = [
       + 'existe, y compris pour une publication supprimée depuis, et part avec votre compte. '
       + 'Une demande de partenariat refusée reste enregistrée tant que les deux '
       + 'comptes existent : c’est elle qui empêche de la renvoyer en boucle à celui qui '
-      + 'l’a refusée — celui-ci peut l’effacer. Un certificat, un justificatif ou une attestation '
-      + 'retiré d’une fiche, et un logo retiré ou remplacé, restent dans votre espace privé jusqu’à '
-      + 'la suppression de votre compte. '
+      + 'l’a refusée — celui-ci peut l’effacer. Un certificat, un justificatif, une attestation ou '
+      + 'un logo qui ne sert plus — retiré d’une fiche, remplacé, ou envoyé sans être enregistré — '
+      + 'reste dans votre espace privé jusqu’à la suppression de votre compte. '
       + 'Les photos d’une publication supprimée, d’une demande refermée ou d’une '
       + 'annonce retirée, et vos anciennes photos de profil ou de bannière, restent en ligne, '
       + 'lisibles par qui connaît leur adresse, jusqu’à la suppression de votre compte. '
@@ -2581,9 +2586,10 @@ export const CONFIDENTIALITE = [
       + 'première connexion ; et les copies des photos et des documents que vous choisissez '
       + 'd’envoyer — une photo réduite, une attestation, une pièce jointe, un logo —, que le téléphone '
       + 'range dans un dossier temporaire de l’application : Opus ne les efface pas à la '
-      + 'déconnexion, le téléphone les vide de lui-même quand il manque de place. Le logo téléchargé '
-      + 'pour l’aperçu d’un devis n’est jamais écrit sur le téléphone ; il reste en mémoire le temps '
-      + 'de l’aperçu. C’est pourquoi aucun '
+      + 'déconnexion, le téléphone les vide de lui-même quand il manque de place. L’aperçu d’un '
+      + 'devis, avec votre logo, est fabriqué dans le dossier temporaire de l’application : Opus '
+      + 'l’efface quand vous fermez l’aperçu, et le prochain aperçu efface ceux qu’une fermeture '
+      + 'forcée aurait laissés. C’est pourquoi aucun '
       + 'bandeau de consentement ne vous est présenté : il n’y a rien à '
       + 'consentir. Si une version web d’Opus voit le jour, ce même jeton y '
       + 'sera rangé dans le stockage local du navigateur, avec le même statut.',

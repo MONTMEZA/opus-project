@@ -99,6 +99,22 @@ console.log(`\nAucun import dynamique — ${fichiers.length} fichiers relus`);
     coupables.length === 0,
     `${coupables.join('\n      ')}\n      → remonte l'import en haut du fichier`);
 }
+{
+  /* …ni `import(...)` SANS `await` (épreuve du banc M2, V36) : un
+     `import('./logo').then(…)` fait entrer la même machinerie de découpage
+     dans le paquet (`asyncRequire`), et rien ne l'attendait. Le garde du
+     paquet de développement (lire-exports, « zéro asyncRequire ») ne tourne
+     que dans le job GitHub ; celui-ci tourne dans `npm run verifier`. */
+  const dynamiques = [];
+  fichiers.forEach((f) => {
+    sansCommentaires(readFileSync(f, 'utf8')).split('\n').forEach((ligne, i) => {
+      if (/(^|[^.\w$])import\s*\(/.test(ligne)) dynamiques.push(`${f}:${i + 1}`);
+    });
+  });
+  verifier('aucun `import(...)` dynamique dans src/, même sans `await` (V36 du banc M2)',
+    dynamiques.length === 0,
+    `${dynamiques.join('\n      ')}\n      → remonte l'import en haut du fichier`);
+}
 
 console.log('\nLes modules dont dépend un envoi sont chargés en haut');
 {

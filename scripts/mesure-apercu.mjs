@@ -277,6 +277,11 @@ const E60 = (await EXEMPLES.exempleSoixanteLignes(MAINTENANT)).donnees;
 /* 2c-2 (cahier §7, §8.1) : les deux exemples nouveaux. */
 const ET = (await EXEMPLES.exempleToutUrgent(MAINTENANT)).donnees;
 const EN = (await EXEMPLES.exempleBatimentNeuf(MAINTENANT)).donnees;
+/* M2 (cahier §5.5, §7.9) : le sixième exemple, « 5 postes » avec le logo de
+   démonstration. La section I bis le compose aussi dans les trois
+   présentations (relecture du 05/12 : seul un script hors du dépôt avait
+   compté ses pages). */
+const EL = (await EXEMPLES.exempleAvecUnLogo(MAINTENANT)).donnees;
 
 const LONGUE = (k) => `Poste ${k} : reprise soignée du support existant, ponçage, dépoussiérage, application d’une sous-couche `
   + 'adaptée puis de deux couches de finition, protection des sols et des menuiseries, nettoyage du chantier en fin de journée';
@@ -592,6 +597,11 @@ const CAS_TROIS = [
   { nom: 'E60 — Exemple : 60 lignes', donnees: E60 },
   { nom: 'ET — Exemple : tout urgent', donnees: ET },
   { nom: 'EN — Exemple : bâtiment neuf', donnees: EN },
+  /* Les pages attendues : celles que la mesure du 05/12 a relevées sous
+     Chromium, à l'échelle d'iOS (« 5 postes » sans logo : 5 / 5 / 4 ; le
+     logo, au-dessus de l'en-tête, n'ajoute aucune page ici). Indicatif :
+     l'iPhone découpe autrement. */
+  { nom: 'EL — Exemple : avec un logo', donnees: EL, logo: true, pagesAttendues: { epure: 5, classique: 5, compact: 4 } },
   { nom: 'E60, désignations de 116 caractères', donnees: designationsDe(E60, DESIGNATION_LONGUE) },
   { nom: 'E5 en franchise de TVA', donnees: FRANCHISE && FRANCHISE.donnees, franchise: true },
   {
@@ -732,6 +742,10 @@ for (const [rang, c] of CAS_TROIS.entries()) {
         html.includes('class="colonnes-entete"') && html.includes('class="col-quantite"') && html.includes('class="col-prix"'));
     }
     if (p === 'compact') verifier('Compact : la désignation se met en ligne', html.includes('.designation { display: inline; }'));
+    if (c.logo) {
+      verifier(`${NOM_DE[p]} : la page porte le logo — UNE image, PNG, celle du sixième exemple`,
+        (html.match(/<img\b/g) || []).length === 1 && html.includes(`src="data:image/png;base64,${EL.logo.base64}"`));
+    }
     const fichier = path.join(DOSSIER, `trois-${String(rang + 1).padStart(2, '0')}-${p}`);
     writeFileSync(`${fichier}.html`, html);
     let lu;
@@ -781,6 +795,10 @@ for (const [rang, c] of CAS_TROIS.entries()) {
       ligneDuTableau[`${p}Coupee`] = coupee;
     }
     ligneDuTableau[p] = lu.N;
+    if (c.pagesAttendues) {
+      verifier(`${NOM_DE[p]} : ${c.pagesAttendues[p]} pages, comme relevé le 05/12 sous Chromium à l’échelle d’iOS (${lu.N})`,
+        lu.N === c.pagesAttendues[p]);
+    }
     ligneDuTableau[`${p}DeuxLignes`] = m.deuxLignes.length;
     if (m.deuxLignes.length && !c.extremes) noter(`${NOM_DE[p]}, sur deux lignes`, m.deuxLignes.slice(0, 4).join(' | '));
   }

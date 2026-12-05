@@ -4302,6 +4302,7 @@ console.log('\n6. M2 — « Présentation de vos devis » et le logo (étape 4) 
     fichiers: { libelle: 'Fichiers', aide: 'Une image reçue par e-mail, par exemple' },
     retirer: 'Retirer le logo de vos devis',
     coutDuRetrait: 'Vos devis s’imprimeront sans logo. Le fichier reste dans votre espace privé jusqu’à la suppression de votre compte. Touchez de nouveau pour confirmer.',
+    coutDuRetraitDemo: 'Vos devis s’imprimeront sans logo. Touchez de nouveau pour confirmer.',
     nePasGarder: 'Ne pas garder cette image',
     enregistrer: 'Enregistrer la présentation',
     envoi: 'Envoi du logo…',
@@ -4316,6 +4317,7 @@ console.log('\n6. M2 — « Présentation de vos devis » et le logo (étape 4) 
     preparation: 'Préparation de votre logo…',
     logoPret: 'Logo prêt, {largeur} × {hauteur} pixels : touchez « Enregistrer » pour le garder.',
     envoiImpossible: 'Votre logo n’a pas pu être envoyé, et rien n’est enregistré : {motif}',
+    choixImpossible: 'Le fichier n’a pas pu être ouvert : réessayez, ou choisissez-en un autre.',
     imageDuLogo: 'Votre logo',
     imageDuLogoMode: 'Votre logo, à peu près comme il s’imprimera',
     annuler: 'Annuler',
@@ -4445,6 +4447,29 @@ console.log('\n6. M2 — « Présentation de vos devis » et le logo (étape 4) 
       && ch(envoi, { type: 'option', cle: 'compact' }) === envoi
       && ch(envoi, { type: 'nePasGarder' }) === envoi
       && ch(envoi, { type: 'preparation', generation: 9 }) === envoi);
+
+    /* ECR-1 (relecture du 05/12) : un choix qui échoue AVANT toute
+       préparation (accès aux photos refusé, erreur du sélecteur) range sa
+       phrase pour qu'elle S'AFFICHE — au repos seulement ; une phrase vide
+       ou absente ne pose rien ; pendant une préparation ou un envoi, le même
+       objet est rendu. */
+    const PHRASE_PHOTOS = 'Accès aux photos refusé. Autorisez-le dans les réglages du téléphone.';
+    const alerteRepos = ch(vide, { type: 'alerte', phrase: PHRASE_PHOTOS });
+    const alerteConfirme = ch(ch(avecLogo, { type: 'retirer' }), { type: 'alerte', phrase: 'x' });
+    verifier('6b. ECR-1 — l’événement `alerte` (un choix qui a échoué) range sa phrase AU REPOS seulement : elle s’affiche ; une phrase vide est refusée ; en préparation ou pendant l’envoi, le même objet est rendu ; il ne change ni le choix, ni l’image, ni ce qui partirait',
+      alerteRepos.alerte === PHRASE_PHOTOS && alerteRepos.phase === 'repos' && alerteRepos.image === null && alerteRepos.choisie === null
+      && JSON.stringify(E.colonnesAEnvoyer({ lue: alerteRepos.lue, choisie: alerteRepos.choisie })) === '{}'
+      && E.aDesChangementsDeLaPresentation(alerteRepos) === false
+      && alerteConfirme.confirmeRetrait === false && alerteConfirme.alerte === 'x'
+      && ch(vide, { type: 'alerte', phrase: '' }) === vide && ch(vide, { type: 'alerte' }) === vide
+      && ch(prep1, { type: 'alerte', phrase: 'x' }) === prep1 && ch(envoi, { type: 'alerte', phrase: 'x' }) === envoi
+      && ch(alerteRepos, { type: 'option', cle: 'classique' }).alerte === null);
+    verifier('…`phraseDuChoixDuLogo` : la phrase CONNUE d’Opus telle quelle (« Accès aux photos refusé… ») ; toute autre exception — native, en anglais, ou sans message — rend `choixImpossible`, jamais son message',
+      E.phraseDuChoixDuLogo(new Error(PHRASE_PHOTOS)) === PHRASE_PHOTOS
+      && E.phraseDuChoixDuLogo(new Error('Different document picking in progress. Await other document picking first')) === TEXTES_ATTENDUS.choixImpossible
+      && E.phraseDuChoixDuLogo(new Error('choisirLogo : source inconnue (x)')) === TEXTES_ATTENDUS.choixImpossible
+      && E.phraseDuChoixDuLogo(null) === TEXTES_ATTENDUS.choixImpossible && E.phraseDuChoixDuLogo({}) === TEXTES_ATTENDUS.choixImpossible
+      && JSON.stringify(E.PHRASES_CONNUES_DU_CHOIX) === JSON.stringify([PHRASE_PHOTOS]));
   }
 
   /* --- 6c. CE QUI PART (S100) et la phrase d'après (T26, T27, T29) --- */
@@ -4532,6 +4557,29 @@ console.log('\n6. M2 — « Présentation de vos devis » et le logo (étape 4) 
     && !/allowsEditing/.test(choisirLogo)
     && /SOURCES_DU_LOGO\.map\(/.test(fp) && !/launchCamera|choisirImage|prendrePhoto|camera/i.test(fp));
 
+  /* ECR-1 côté écran (relecture du 05/12) : chaque phrase connue est bien
+     celle que `choisirLogo` lève ; le `catch` de `choisir` ENVOIE l'alerte
+     (affichée) et ne montre jamais `e.message` lui-même ; un garde par
+     référence, posé AVANT `await choisirLogo` et relâché dans un `finally`,
+     empêche deux sélecteurs ouverts ensemble. */
+  const choisirEcran = corps(fp, 'const choisir = async (depuis) =>');
+  const PCC = (E && E.PHRASES_CONNUES_DU_CHOIX) || [];
+  const iGarde = choisirEcran.indexOf('choixEnCours.current = true;');
+  const iAttente = choisirEcran.indexOf('await choisirLogo(depuis)');
+  verifier('6f. ECR-1 — un choix qui échoue S’AFFICHE : chaque phrase connue est levée telle quelle par `choisirLogo` ; le `catch` envoie `{ type: \'alerte\', phrase }` avec `phraseDuChoixDuLogo(e)`, jamais `e.message` ; un garde `choixEnCours` (une référence) est posé AVANT `await choisirLogo` et relâché dans un `finally`',
+    PCC.length >= 1 && PCC.every((p) => choisirLogo.includes(`throw new Error('${p}')`))
+    && /if \(!repos \|\| enCours\.current \|\| choixEnCours\.current\) return;/.test(choisirEcran)
+    && iGarde > 0 && iAttente > iGarde
+    && /\} catch \(e\) \{\s*const phrase = phraseDuChoixDuLogo\(e\);\s*if \(monte\.current\) envoyer\(\{ type: 'alerte', phrase \}\);\s*alerter\(phrase\);\s*return;\s*\} finally \{\s*choixEnCours\.current = false;\s*\}/.test(choisirEcran)
+    && !/e\.message/.test(choisirEcran)
+    && /const choixEnCours = useRef\(false\);/.test(fp),
+    choisirEcran.slice(0, 160).replace(/\s+/g, ' '));
+  verifier('6f. ECR-4 — en démonstration, T21 se dit SANS la phrase du fichier (`coutDuRetraitDemo`), affiché et annoncé ; hors démonstration, T21 entier',
+    /const coutDuRetrait = api\.mode === 'demo' \? TX\.coutDuRetraitDemo : TX\.coutDuRetrait;/.test(fp)
+    && /\{etat\.confirmeRetrait && <Text style=\{s\.aide\}>\{coutDuRetrait\}<\/Text>\}/.test(fp)
+    && /`Confirmer le retrait du logo\. \$\{coutDuRetrait\}`/.test(fp)
+    && (fp.match(/TX\.coutDuRetrait\b/g) || []).length === 1);
+
   /* S55, S107, S106 : le plan avant le manipulateur, la sortie et elle seule. */
   const prep = corps(md, 'export async function preparerLogo(choisi)');
   const iSig = prep.indexOf('signatureDuLogo(');
@@ -4576,6 +4624,30 @@ console.log('\n6. M2 — « Présentation de vos devis » et le logo (étape 4) 
     && minis.some((b) => /label=\{TX\.annuler\}/.test(b.texte) && /onPress=\{onAnnuler\}/.test(b.texte)));
   verifier('…et la croix de « Mon entreprise » attend : le mode prévient par `onOccupe(true)` AVANT d’écrire, et `onOccupe(false)` dans le `finally`',
     /enCours\.current = true;\s*onOccupe\(true\);/.test(enr) && /finally \{\s*enCours\.current = false;\s*onOccupe\(false\);\s*\}/.test(enr));
+
+  /* S51 côté ÉCRAN (épreuve du banc M2, V25) : le réducteur n'est pas la
+     seule porte. Un `useEffect` du mode qui enverrait un événement choisirait
+     à la place de l'artisan, dès l'ouverture : sur une fiche en « Classique »,
+     ouvrir le mode cocherait « Épuré », et « Enregistrer » l'écrirait. La
+     famille de S8b (2b-4, `ConditionsDevis`). Le mode n'a que DEUX effets —
+     la copie de l'image courante, le ménage au démontage —, et aucun
+     n'envoie, ne choisit, n'enregistre. Lu par les parenthèses du code. */
+  const effetsDuMode = [];
+  for (const m of fp.matchAll(/\buse(?:Layout|Insertion)?Effect\s*\(/g)) {
+    const i = m.index;
+    let prof = 0;
+    let j = i + m[0].length - 1;
+    for (; j < fp.length; j += 1) {
+      if (fp[j] === '(') prof += 1;
+      else if (fp[j] === ')') { prof -= 1; if (prof === 0) break; }
+    }
+    effetsDuMode.push(fp.slice(i, j + 1));
+  }
+  verifier('6f. S51 — le mode n’a que ses DEUX effets (la copie de l’image courante, le ménage au démontage), et aucun `useEffect` n’envoie un événement, ne choisit, n’enregistre (V25 du banc M2)',
+    effetsDuMode.length === 2
+    && /^useEffect\(\(\) => \{ imageCourante\.current = etat\.image; \}, \[etat\.image\]\)$/.test(effetsDuMode[0])
+    && effetsDuMode.every((t) => !/\b(envoyer|choisir|enregistrer|nePasGarder|onEnregistrer|onOccupe|choisirLogo|preparerLogo)\s*\(/.test(t)),
+    effetsDuMode.map((t) => t.replace(/\s+/g, ' ').slice(0, 90)).join(' | '));
 
   /* S53 côté écran : le bouton ne fait qu'envoyer l'événement. */
   verifier('6f. S53 — le bouton « Retirer » ne fait QU’envoyer l’événement `retirer` au réducteur (deux appuis) ; le mode n’écrit jamais `logo_chemin: null` lui-même',

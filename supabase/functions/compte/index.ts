@@ -58,11 +58,11 @@ const ESPACES = ['avatars', 'bannieres', 'publications', 'documents', 'pieces-jo
 /**
  * Jusqu'où descendre dans les sous-dossiers.
  *
- * Quatre espaces sur cinq sont PLATS : « <uid>/fichier.jpg ». Le cinquième
- * ne l'est pas — une pièce jointe est rangée sous
- * « <uid>/<conversation>/fichier.pdf » (section 28 de `schema.sql`), parce
- * qu'il faut que DEUX personnes puissent la lire et que la politique de
- * sécurité doive retrouver la conversation.
+ * Cinq espaces sur six sont PLATS : « <uid>/fichier.jpg » (`logos` compris,
+ * depuis M2). Le sixième, `pieces-jointes`, ne l'est pas — une pièce jointe
+ * est rangée sous « <uid>/<conversation>/fichier.pdf » (section 28 de
+ * `schema.sql`), parce qu'il faut que DEUX personnes puissent la lire et que
+ * la politique de sécurité doive retrouver la conversation.
  *
  * Et `list()` ne descend PAS tout seul : il rend les sous-dossiers comme
  * des entrées sans `id`. Sans cette récursion, les pièces jointes

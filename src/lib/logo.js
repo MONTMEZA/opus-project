@@ -203,8 +203,14 @@ const SANS_LONGUEUR = Object.freeze([0x01, 0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0
 function enTete(lire) {
   const debut = lire(0, 12);
   if (commencePar(debut, 0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
+    /* Les octets 8 à 11 sont la LONGUEUR de l'IHDR, toujours 13
+       (00 00 00 0D) : sans ce test, un PNG malformé à cet endroit passait ici
+       et faisait LEVER le gabarit, dont le début attendu (« iVBORw0KGgo »)
+       porte les deux bits hauts de l'octet 8 — l'aperçu de tous les devis
+       refusait au lieu de rendre la page sans logo (PAGE-M2-1, relecture
+       du 05/12). */
     const h = lire(8, 25);
-    if (h.length < 25 || !commencePar(h, 4, ascii('IHDR'))) return null;
+    if (h.length < 25 || !commencePar(h, 0, [0x00, 0x00, 0x00, 0x0d]) || !commencePar(h, 4, ascii('IHDR'))) return null;
     const largeur = (h[8] * 16777216) + (h[9] * 65536) + (h[10] * 256) + h[11];
     const hauteur = (h[12] * 16777216) + (h[13] * 65536) + (h[14] * 256) + h[15];
     return largeur > 0 && hauteur > 0 ? { largeur, hauteur } : null;

@@ -2323,9 +2323,15 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
        attestation retiré d’une fiche, et un logo retiré ou remplacé,
        restent dans votre espace privé jusqu’à la suppression de votre
        compte. » Rien d'autre (empreinte d'avant : 2dcfa381…, celle de
-       2b-6). Gardée en toutes lettres par la section « Étape M2 ». */
+       2b-6). Gardée en toutes lettres par la section « Étape M2 ».
+       Relecture du 05/12 (ECR-5, sous la même VERSION, jamais publiée) : la
+       phrase dit aussi le logo « envoyé sans être enregistré » — « Un
+       certificat, un justificatif, une attestation ou un logo qui ne sert
+       plus — retiré d’une fiche, remplacé, ou envoyé sans être enregistré —
+       reste dans votre espace privé jusqu’à la suppression de votre
+       compte. » Rien d'autre (empreinte d'avant : 6b124ea3…). */
     'CONFIDENTIALITE:Combien de temps': [section(CONFIDENTIALITE, 'Combien de temps').split(CE_QUI_RESTE_EN_LIGNE).join('[CE_QUI_RESTE_EN_LIGNE]'),
-      '6b124ea35579fea0c6c2b4cb8a380ef54b877196c5471168f92f05fc20a32f88'],
+      '539a2591078b61c8c64744f5f0211ee78b169f6dfdab066f8c596ceadbc48ef6'],
     /* Étape M2 (05/12/2026) : « Vos droits » sert `EXCLUSIONS_DE_L_EXPORT`
        telle quelle, qui gagne l'exception d'un fichier retiré (plus bas) ;
        rien d'autre (empreinte d'avant : 5601e935…). */
@@ -2334,9 +2340,17 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
     /* Étape M2 (05/12/2026, ECT-15) : « un logo » dans la liste des copies
        du dossier temporaire, et UNE phrase de plus — le logo lu pour
        l'aperçu n'est jamais écrit sur le téléphone. Rien d'autre (empreinte
-       d'avant : e54cdc32…). Gardées en toutes lettres par « Étape M2 ». */
+       d'avant : e54cdc32…). Gardées en toutes lettres par « Étape M2 ».
+       Relecture du 05/12 (ECR-2, sous la même VERSION, jamais publiée) :
+       « jamais écrit sur le téléphone » était FAUX — le PDF de l'aperçu,
+       logo compris, est écrit dans `Paths.cache/apercu-devis/` le temps de
+       l'aperçu (fabrication-apercu.js, devis-pdf.js). La phrase devient :
+       « L’aperçu d’un devis, avec votre logo, est fabriqué dans le dossier
+       temporaire de l’application : Opus l’efface quand vous fermez
+       l’aperçu, et le prochain aperçu efface ceux qu’une fermeture forcée
+       aurait laissés. » Rien d'autre (empreinte d'avant : 136f2723…). */
     'CONFIDENTIALITE:Cookies et traceurs': [section(CONFIDENTIALITE, 'Cookies et traceurs'),
-      '136f2723ca7d4593969f9e408d75de375e9d7bf8d5bd067ac7765b15952323bb'],
+      '460ab26740ae32be26ea78daca1b63d92e15c37036115109255d881409174e82'],
     'CONFIDENTIALITE:À qui vos données sont transmises': [section(CONFIDENTIALITE, 'À qui vos données sont transmises'),
       'b67871c0b4533494aa7dea5bf6073f67e8355e63138882c0d24c1af2d2000ebf'],
     'CGU:Qui peut s’inscrire': [section(CGU, 'Qui peut s’inscrire'),
@@ -3745,9 +3759,12 @@ console.log('\nÉtape 2b-6 — le label RGE et les sous-traitants : les textes e
      attestations, que les textes taisaient. */
   /* M2 (05/12/2026, cahier M2 §6.4, 3) : la phrase est élargie au logo,
      EN LE DISANT — « et un logo retiré ou remplacé, restent » ; la section
-     « Étape M2 » la garde aussi. */
-  const PIECE_RETIREE = 'Un certificat, un justificatif ou une attestation retiré d’une fiche, et un logo retiré ou remplacé, restent dans votre espace privé jusqu’à la suppression de votre compte.';
-  verifier('« Combien de temps » dit, mot pour mot, qu’un certificat, un justificatif ou une attestation retiré d’une fiche (et, depuis M2, un logo retiré ou remplacé) reste dans l’espace privé jusqu’à la suppression du compte',
+     « Étape M2 » la garde aussi. Puis récrite par la relecture du 05/12
+     (ECR-5) : un logo ENVOYÉ SANS ÊTRE ENREGISTRÉ (l'envoi parti, la colonne
+     non ; « Ne pas garder » ensuite) reste lui aussi, et la phrase ne le
+     disait pas. */
+  const PIECE_RETIREE = 'Un certificat, un justificatif, une attestation ou un logo qui ne sert plus — retiré d’une fiche, remplacé, ou envoyé sans être enregistré — reste dans votre espace privé jusqu’à la suppression de votre compte.';
+  verifier('« Combien de temps » dit, mot pour mot, qu’un certificat, un justificatif, une attestation ou un logo qui ne sert plus — retiré d’une fiche, remplacé, ou envoyé sans être enregistré (ECR-5) — reste dans l’espace privé jusqu’à la suppression du compte',
     combien.includes(PIECE_RETIREE), `attendu : « ${PIECE_RETIREE} »`);
 
   /* « LES CLIENTS QUE VOUS ENREGISTREZ » : la phrase des sous-traitants
@@ -4050,10 +4067,10 @@ console.log('\nÉtape M2 — la présentation de vos devis et votre logo : les t
   const iHistM2 = sourceLegalM2.indexOf('LA PRÉSENTATION DE VOS DEVIS ET VOTRE LOGO (étape « modèles');
   const finHistM2 = iHistM2 < 0 ? -1 : sourceLegalM2.indexOf('*/', iHistM2);
   const histoireM2 = finHistM2 < 0 ? '' : plat(sourceLegalM2.slice(iHistM2, finHistM2));
-  const ATTENDUS_HISTOIRE_M2 = ['la présentation choisie pour vos devis et votre logo', '`logos`', 'UN FICHIER RETIRÉ QUI RESTE',
+  const ATTENDUS_HISTOIRE_M2 = ['la présentation choisie pour vos devis et votre logo', '`logos`', 'UN FICHIER QUI NE SERT PLUS RESTE',
     '« Combien de temps »', '`EXCLUSIONS_DE_L_EXPORT`', 'UNE BASE LÉGALE', '« Cookies et traceurs »', '« Votre logo »',
     '« Ce qui est interdit »', 'Q3', "RIEN D'AUTRE", '« Vos tarifs et vos prix » ne change pas', 'LA MÊME LIMITE', 'ré-accepter', '2019/1150'];
-  verifier('le bloc d’historique de M2 nomme les faits (la présentation et le logo, l’espace privé `logos`, le fichier retiré qui reste, la base légale, le téléphone, la section « Votre logo » et l’interdiction de Q3), « RIEN D’AUTRE » et la limite connue',
+  verifier('le bloc d’historique de M2 nomme les faits (la présentation et le logo, l’espace privé `logos`, le fichier qui ne sert plus et qui reste (ECR-5), la base légale, le téléphone, la section « Votre logo » et l’interdiction de Q3), « RIEN D’AUTRE » et la limite connue',
     ATTENDUS_HISTOIRE_M2.every((x) => histoireM2.includes(x)),
     histoireM2 ? ATTENDUS_HISTOIRE_M2.filter((x) => !histoireM2.includes(x)).map((x) => `« ${x} » manque`).join(' · ')
       : 'bloc introuvable (« LA PRÉSENTATION DE VOS DEVIS ET VOTRE LOGO (étape « modèles »)');
@@ -4078,10 +4095,10 @@ console.log('\nÉtape M2 — la présentation de vos devis et votre logo : les t
 
   const PHRASES_M2 = [
     ['Ce que les autres voient de vous', autres, 'vos justificatifs, les pièces jointes des messages et le logo de vos devis, eux, sont rangés dans des espaces privés.'],
-    ['Combien de temps (S79)', combien, 'Un certificat, un justificatif ou une attestation retiré d’une fiche, et un logo retiré ou remplacé, restent dans votre espace privé jusqu’à la suppression de votre compte.'],
+    ['Combien de temps (S79)', combien, 'Un certificat, un justificatif, une attestation ou un logo qui ne sert plus — retiré d’une fiche, remplacé, ou envoyé sans être enregistré — reste dans votre espace privé jusqu’à la suppression de votre compte.'],
     ['Pourquoi, et sur quelle base', pourquoi, 'Garder la présentation de vos devis et votre logo, et imprimer ce logo sur vos devis : exécution du contrat. Remettre en avant vos publications'],
     ['Cookies et traceurs (S119)', cookies, '— une photo réduite, une attestation, une pièce jointe, un logo —'],
-    ['Cookies et traceurs (S119)', cookies, 'Le logo téléchargé pour l’aperçu d’un devis n’est jamais écrit sur le téléphone ; il reste en mémoire le temps de l’aperçu.'],
+    ['Cookies et traceurs (S119)', cookies, 'L’aperçu d’un devis, avec votre logo, est fabriqué dans le dossier temporaire de l’application : Opus l’efface quand vous fermez l’aperçu, et le prochain aperçu efface ceux qu’une fermeture forcée aurait laissés.'],
     ['EXCLUSIONS_DE_L_EXPORT', EXCLUSIONS_DE_L_EXPORT, 'vos fichiers eux-mêmes, que le fichier rend par leur adresse pour rester lisible — sauf un fichier retiré d’une fiche (une attestation, un certificat, un logo), qui n’est rendu ni par son contenu ni par son adresse, mais reste dans votre espace privé jusqu’à la suppression de votre compte ;'],
   ];
   for (const [nom, texte, phrase] of PHRASES_M2) {

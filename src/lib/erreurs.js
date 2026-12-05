@@ -1184,6 +1184,24 @@ export function messageClair(e, quoi = '', { rienAffiche = false } = {}) {
     || (m.includes('mime type') && (m.includes('not supported') || m.includes('not allowed')))) {
     return phrase(sujet, 'le stockage d’Opus a refusé ce fichier : ce n’est pas un PNG ou un JPEG.');
   }
+  /* UN ESPACE DE STOCKAGE QUI N'EXISTE PAS (« Bucket not found ») — l'espace
+     `logos` avant la migration de M2, par exemple : la phrase anglaise
+     s'affichait telle quelle (BASE-M2-1, relecture du 05/12). Reconnu sous
+     les deux formes, comme le 409 : « Envoi refusé par Supabase : … » sur
+     le téléphone, le message seul (avec `statusCode: '404'`) au
+     navigateur. Jamais par le 404 SEUL : « Object not found » en est un
+     autre. */
+  if (m.includes('bucket not found')) {
+    return phrase(sujet, 'l’espace de stockage n’existe pas encore dans la base d’Opus : ce n’est pas de votre fait.');
+  }
+  /* UN FICHIER PLUS LOURD QUE CE QUE L'ESPACE ACCEPTE (statut 413, « The
+     object exceeded the maximum allowed size ») — inatteignable par le logo
+     (la préparation vise 1 Mio, l'espace en accepte 2), mais atteignable
+     pour `documents` (20 Mio, quand l'application en permet 45) : en
+     anglais jusque-là (BASE-M2-1). Les deux formes. */
+  if (statut === '413' || m.includes('exceeded the maximum allowed size')) {
+    return phrase(sujet, 'le fichier dépasse la taille que le stockage d’Opus accepte.');
+  }
   /* 23505 — « cela existe déjà » ne disait ni quoi, ni quoi faire. Une
      contrainte d'unicité qui garde une saisie aura sa phrase dans
      `MESSAGES_CONTRAINTE` ; sinon, le cas le plus fréquent : la même ligne

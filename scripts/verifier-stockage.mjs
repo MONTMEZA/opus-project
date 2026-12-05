@@ -658,6 +658,26 @@ console.log('— E. La phrase du 409 passe AVANT celle du 23505 (la fonction est
   else ko(`un 409 du stockage est mal traduit : « ${telephone} » / « ${navigateur} »`);
   if (/depuis un autre appareil/.test(doublon) && !/fichier/.test(doublon)) ok('un 23505 garde sa propre phrase');
   else ko(`un 23505 a perdu sa phrase : « ${doublon} »`);
+  /* BASE-M2-1 (relecture du 05/12) : « Bucket not found » et le 413 du
+     stockage, sous les DEUX formes (le téléphone enveloppe, le navigateur
+     rend le message et `statusCode`) — jamais l'anglais à l'écran, et un
+     « Object not found » (un autre 404) ne prend pas la phrase de l'espace. */
+  const navBucket = new Error('Bucket not found'); navBucket.statusCode = '404';
+  const nav413 = new Error('The object exceeded the maximum allowed size'); nav413.statusCode = '413';
+  const formes = [
+    E.messageClair(new Error('Envoi refusé par Supabase : Bucket not found'), 'L’envoi du logo'),
+    E.messageClair(navBucket, 'L’envoi du logo'),
+    E.messageClair(new Error('Envoi refusé par Supabase : The object exceeded the maximum allowed size'), 'Votre pièce'),
+    E.messageClair(nav413, 'Votre pièce'),
+    E.messageClair(Object.assign(new Error('Payload too large'), { statusCode: '413' }), 'Votre pièce'),
+  ];
+  const objetAbsent = E.messageClair(Object.assign(new Error('Object not found'), { statusCode: '404' }), 'Votre pièce');
+  if (/l’espace de stockage n’existe pas encore dans la base d’Opus/.test(formes[0]) && /l’espace de stockage n’existe pas encore/.test(formes[1])
+    && formes.slice(2, 5).every((t) => /dépasse la taille que le stockage d’Opus accepte/.test(t))
+    && formes.every((t) => !/bucket|exceeded|payload/i.test(t))
+    && !/espace de stockage/.test(objetAbsent))
+    ok('« Bucket not found » et le 413 du stockage sont traduits sous les deux formes (téléphone, navigateur), et un autre 404 garde sa phrase');
+  else ko(`« Bucket not found » ou le 413 mal traduits : ${formes.map((t) => `« ${t} »`).join(' / ')} ; 404 objet : « ${objetAbsent} »`);
 }
 
 console.log('— F. Le ménage de compte, FAIT TOURNER (la fonction Edge `compte`, dans un processus à part)');

@@ -2453,6 +2453,9 @@ export const TEXTES_DE_LA_PRESENTATION = Object.freeze({
   retirer: 'Retirer le logo de vos devis',
   coutDuRetrait: 'Vos devis s’imprimeront sans logo. Le fichier reste dans votre espace privé jusqu’à la suppression de '
     + 'votre compte. Touchez de nouveau pour confirmer.',
+  /* T21 en démonstration : sans la phrase du fichier — il n'y a pas
+     d'espace privé, comme T29 (ECT-12 ; ECR-4, relecture du 05/12). */
+  coutDuRetraitDemo: 'Vos devis s’imprimeront sans logo. Touchez de nouveau pour confirmer.',
   nePasGarder: 'Ne pas garder cette image',
   /* T23 à T25 */
   enregistrer: 'Enregistrer la présentation',
@@ -2472,6 +2475,11 @@ export const TEXTES_DE_LA_PRESENTATION = Object.freeze({
   preparation: 'Préparation de votre logo…',
   logoPret: 'Logo prêt, {largeur} × {hauteur} pixels : touchez « Enregistrer » pour le garder.',
   envoiImpossible: 'Votre logo n’a pas pu être envoyé, et rien n’est enregistré : {motif}',
+  /* Le sélecteur n'a rien rendu (ECR-1, relecture du 05/12) : un refus
+     d'accès aux photos a sa phrase à lui (`PHRASES_CONNUES_DU_CHOIX`) ;
+     tout le reste — une exception native, en anglais, d'expo-document-picker
+     ou d'expo-image-picker — dit CELLE-CI, affichée sous les portes. */
+  choixImpossible: 'Le fichier n’a pas pu être ouvert : réessayez, ou choisissez-en un autre.',
   /* VoiceOver (§5.6), et les deux derniers boutons. */
   imageDuLogo: 'Votre logo',
   imageDuLogoMode: 'Votre logo, à peu près comme il s’imprimera',
@@ -2484,6 +2492,22 @@ export const TEXTES_DE_LA_PRESENTATION = Object.freeze({
      démonstration de la fenêtre. */
   demo: '{quoi} pour la démonstration : rien n’est écrit en base.',
 });
+
+/** LES PHRASES QUE `choisirLogo` (media.js) PEUT LEVER ET QUI S'AFFICHENT
+ *  TELLES QUELLES : celles qu'Opus écrit lui-même, en français, et qui disent
+ *  quoi faire. `verifier-emetteur` exige que chacune soit écrite, au
+ *  caractère près, dans le corps de `choisirLogo`. */
+export const PHRASES_CONNUES_DU_CHOIX = Object.freeze([
+  'Accès aux photos refusé. Autorisez-le dans les réglages du téléphone.',
+]);
+
+/** LA PHRASE D'UN CHOIX QUI A ÉCHOUÉ (ECR-1) : une phrase connue
+ *  (`PHRASES_CONNUES_DU_CHOIX`), sinon `choixImpossible` — jamais le message
+ *  d'une exception native, qui serait en anglais. */
+export function phraseDuChoixDuLogo(erreur) {
+  const m = erreur && typeof erreur.message === 'string' ? erreur.message : null;
+  return m && PHRASES_CONNUES_DU_CHOIX.includes(m) ? m : TEXTES_DE_LA_PRESENTATION.choixImpossible;
+}
 
 /** Remplit chaque « {cle} » sans jamais lire un nom comme un motif de
  *  `replace` : ni « $& », ni « $' » (ÉCRAN-3 de 2b-6). */
@@ -2588,6 +2612,13 @@ export function changementsDeLaPresentation(etat, evenement) {
     case 'echec':
       if (e.phase !== 'envoi' && e.phase !== 'ecriture') return e;
       return avec({ phase: 'repos', alerte: ev.phrase || null });
+    /* Une phrase À AFFICHER, au repos seulement : un choix qui a échoué
+       avant toute préparation (un accès aux photos refusé, une erreur du
+       sélecteur). Sans elle, ce refus n'était qu'une vibration et une
+       annonce VoiceOver (ECR-1, relecture du 05/12). */
+    case 'alerte':
+      if (!auRepos || typeof ev.phrase !== 'string' || !ev.phrase) return e;
+      return avec({ alerte: ev.phrase, confirmeRetrait: false });
     default:
       return e;
   }

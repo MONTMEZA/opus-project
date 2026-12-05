@@ -47,7 +47,7 @@ import {
 } from '../lib/media';
 import {
   TEXTES_DE_LA_PRESENTATION as TX, textePresentation, etatInitialDeLaPresentation,
-  changementsDeLaPresentation, optionCochee, aDesChangementsDeLaPresentation, colonnesAEnvoyer,
+  changementsDeLaPresentation, optionCochee, aDesChangementsDeLaPresentation, colonnesAEnvoyer, phraseDuChoixDuLogo,
 } from '../lib/emetteur';
 import { PRESENTATIONS_DE_L_ECRAN, TEXTES_DE_L_ECRAN, nomDeLaPresentation } from '../lib/etapes-apercu';
 import { PLACE_DU_LOGO, PRESENTATION_PAR_DEFAUT } from '../lib/devis-html';
@@ -106,6 +106,11 @@ const FichePresentation = forwardRef(function FichePresentation({
   /* Le garde d'un enregistrement EN COURS, dans une référence : deux appuis
      arrivés dans la même image n'envoient qu'une fois. */
   const enCours = useRef(false);
+  /* Le garde d'un SÉLECTEUR ouvert, dans une référence : `repos` reste vrai
+     pendant `await choisirLogo`, et deux appuis rapprochés ouvraient deux
+     sélecteurs — le second levait une exception native, en anglais (ECR-1,
+     relecture du 05/12). Posé avant l'appel, relâché dans un `finally`. */
+  const choixEnCours = useRef(false);
   /* L'image préparée du moment, et si « Mon entreprise » l'a GARDÉE (elle
      s'affiche alors dans la carte) : une image qu'on quitte sans
      l'enregistrer est effacée du cache au démontage. */
@@ -127,6 +132,9 @@ const FichePresentation = forwardRef(function FichePresentation({
   const occupe = !repos;
   const cochee = optionCochee(etat);
   const lueInconnue = etat.lue.presentation_devis != null && optionCochee({ lue: etat.lue }) == null;
+  /* T21 : en démonstration, sans la phrase du fichier — il n'y a pas
+     d'espace privé (ECR-4, relecture du 05/12 ; comme T29, ECT-12). */
+  const coutDuRetrait = api.mode === 'demo' ? TX.coutDuRetraitDemo : TX.coutDuRetrait;
 
   const alerter = (phrase) => {
     retour.echec();
@@ -136,13 +144,21 @@ const FichePresentation = forwardRef(function FichePresentation({
   /* CHOISIR, PUIS PRÉPARER : le plan d'abord, le manipulateur ensuite
      (`preparerLogo`). Rien ne s'écrit : l'image attend « Enregistrer ». */
   const choisir = async (depuis) => {
-    if (!repos || enCours.current) return;
+    if (!repos || enCours.current || choixEnCours.current) return;
+    choixEnCours.current = true;
     let choisi;
     try {
       choisi = await choisirLogo(depuis);
     } catch (e) {
-      alerter((e && e.message) || 'Le fichier n’a pas pu être ouvert.');
+      /* AFFICHÉE, pas seulement annoncée (ECR-1) : la phrase connue d'Opus
+         (« Accès aux photos refusé… »), sinon une phrase française —
+         jamais le message d'une exception native. */
+      const phrase = phraseDuChoixDuLogo(e);
+      if (monte.current) envoyer({ type: 'alerte', phrase });
+      alerter(phrase);
       return;
+    } finally {
+      choixEnCours.current = false;
     }
     if (!choisi || !monte.current) return;
     const g = generation.current + 1;
@@ -329,7 +345,7 @@ const FichePresentation = forwardRef(function FichePresentation({
             onPress={() => envoyer({ type: 'retirer' })}
             disabled={occupe}
             accessibilityRole="button"
-            accessibilityLabel={etat.confirmeRetrait ? `Confirmer le retrait du logo. ${TX.coutDuRetrait}` : TX.retirer}
+            accessibilityLabel={etat.confirmeRetrait ? `Confirmer le retrait du logo. ${coutDuRetrait}` : TX.retirer}
             style={({ pressed }) => [s.retirer, etat.confirmeRetrait && s.retirerConfirme, pressed && APPUI.plein]}
           >
             <Trash size={15} color={etat.confirmeRetrait ? surFond(C.bad) : C.bad} />
@@ -337,7 +353,7 @@ const FichePresentation = forwardRef(function FichePresentation({
               {etat.confirmeRetrait ? 'Confirmer le retrait' : TX.retirer}
             </Text>
           </Pressable>
-          {etat.confirmeRetrait && <Text style={s.aide}>{TX.coutDuRetrait}</Text>}
+          {etat.confirmeRetrait && <Text style={s.aide}>{coutDuRetrait}</Text>}
         </>
       )}
       {etat.retrait && (
