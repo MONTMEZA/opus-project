@@ -10216,7 +10216,12 @@ await sousGarde('H.3', async () => {
      qui a échoué. Le test vient AVANT la lecture du corps. */
   const posOk = corpsLogo.indexOf("if (!reponse.ok) return { chemin, echec: 'telechargement' };");
   verifier('H.3 M2 : `lireLeLogo` refuse une réponse en échec (`!reponse.ok` → `echec: \'telechargement\'`) AVANT d’en lire le corps : une page d’erreur n’est jamais encodée comme un logo (V38 du banc M2)',
-    posOk > 0 && posOk < corpsLogo.indexOf('await reponse.blob()') && posOk > corpsLogo.indexOf('await fetch(url)'),
+    posOk > 0 && posOk < corpsLogo.indexOf('await reponse.blob()') && posOk > corpsLogo.indexOf('await fetch(url)')
+    /* …et c'est le geste qui SUIT le fetch, au même niveau (épreuve des
+       corrections, 06/12) : la ligne gardée dans une branche morte
+       (`if (reponse === null) { … }`) restait « présente », et une page
+       d'erreur s'encodait de nouveau. Les trois instructions se suivent. */
+    && /const reponse = await fetch\(url\);\s*if \(!reponse\.ok\) return \{ chemin, echec: 'telechargement' \};\s*blob = await reponse\.blob\(\);/.test(corpsLogo),
     `ok ${posOk}, blob ${corpsLogo.indexOf('await reponse.blob()')}`);
   /* « STATUT » NE SE DÉCLARE QU'UNE FOIS, par l'import nommé, sans alias,
      des textes légaux (relecture « contrôles » du 27/11) : un
@@ -11029,10 +11034,26 @@ await sousGarde('B.15', async () => {
   const auRegistre = Object.keys(LES_AJOUTS_VIDES).sort();
   const pasVides = Object.entries(LES_AJOUTS_VIDES).flatMap(([n, o]) => Object.entries(o)
     .filter(([, v]) => !(v === null || (Array.isArray(v) && v.length === 0))).map(([k, v]) => `${n}.${k} = ${JSON.stringify(v)}`));
-  const gardeDesAjouts = egal(declares, auRegistre) && declares.length >= 2 && pasVides.length === 0;
+  /* …et le registre ne se CONTOURNE pas (épreuve des corrections, 06/12) :
+     un objet écrit en place — `sansLesClesVides(k.devis, { ...AJOUTS_VIDES_DES_CAS_REMISE,
+     numero: 'DEV-2026-0001' })` — retirait une valeur NON vide sans passer
+     par le registre, donc sans sa garde « null ou [] », et B.15 restait vert.
+     Chaque appel passe une constante DU registre, nommée seule ; il y en a
+     exactement trois (les entrées et le devis brut d'un cas A, le devis d'un
+     cas de cas-remise.json). Et chaque `sansLesClesVides(` écrit compte,
+     même un appel aux parenthèses imbriquées, que la lecture des arguments
+     ne voit pas : il ne peut pas s'ajouter sans changer le compte. */
+  const sourceDuRegistre = sansCommentaires(lire('scripts/verifier-apercu.mjs'));
+  const appelsEcrits = (sourceDuRegistre.match(/\bsansLesClesVides\(/g) || []).length;
+  const appelsDuRegistre = [...sourceDuRegistre
+    .matchAll(/\bsansLesClesVides\(([^()]*)\)/g)].map((m) => m[1].split(',').slice(1).join(',').trim());
+  const appelsHorsRegistre = appelsDuRegistre.filter((a) => !Object.keys(LES_AJOUTS_VIDES).includes(a));
+  const gardeDesAjouts = egal(declares, auRegistre) && declares.length >= 2 && pasVides.length === 0
+    && appelsEcrits === 3 && appelsDuRegistre.length === 3 && appelsHorsRegistre.length === 0;
   verifier(`B.15 les ajouts vides sont VIDES : chacun des ${declares.length} AJOUTS_VIDES_* déclarés est au registre (LES_AJOUTS_VIDES), `
-    + 'et chacune de leurs valeurs est null ou [] — sinon une valeur déclarée « vide » rendrait des données changées « inchangées »',
-  gardeDesAjouts, `déclarés : ${declares.join(', ')} ; au registre : ${auRegistre.join(', ')} ; pas vides : ${pasVides.join(' | ') || '—'}`);
+    + 'et chacune de leurs valeurs est null ou [] — sinon une valeur déclarée « vide » rendrait des données changées « inchangées » ; '
+    + 'et chaque appel de sansLesClesVides passe une constante du registre, jamais un objet écrit en place',
+  gardeDesAjouts, `déclarés : ${declares.join(', ')} ; au registre : ${auRegistre.join(', ')} ; pas vides : ${pasVides.join(' | ') || '—'} ; appels de sansLesClesVides : ${appelsEcrits} écrits, ${appelsDuRegistre.length} lus, hors registre : ${appelsHorsRegistre.join(' | ') || '—'}`);
   const nbCas = Object.keys(actuel.cas).length;
   const ancien = existsSync(FICHIER_EMPREINTES) ? JSON.parse(lire(FICHIER_EMPREINTES)) : null;
   if (FIGER) {

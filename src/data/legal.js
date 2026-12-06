@@ -54,7 +54,9 @@ export const VERSION = '2026-12-05';
        retirée d'une fiche (aucun client ne retire un fichier, lot S-a) —
        « Combien de temps » le dit, et l'export ne le rend ni par son
        contenu ni par son adresse (`EXCLUSIONS_DE_L_EXPORT`, qui le dit
-       désormais aussi pour une attestation et un certificat retirés) ;
+       désormais pour tout fichier qui ne sert plus — une attestation, un
+       certificat, un logo — retiré, remplacé, ou envoyé sans être
+       enregistré : épreuve des corrections du 06/12) ;
      - UNE BASE LÉGALE : garder la présentation et le logo, et imprimer ce
        logo sur vos devis — exécution du contrat (« Pourquoi, et sur quelle
        base ») ;
@@ -1096,8 +1098,9 @@ export const EXCLUSIONS_DE_L_EXPORT = 'Ce qui n’y figure pas forme une liste f
   + 'droit de lire : vous avez ce que vous avez écrit ; l’identité de l’administrateur qui a décidé, et la note qu’il écrit en traitant '
   + 'un signalement — c’est le travail de modération d’Opus, pas une donnée sur vous, et vous '
   + 'avez l’état du signalement et sa date ; vos fichiers eux-mêmes, que le fichier rend par '
-  + 'leur adresse pour rester lisible — sauf un fichier retiré d’une fiche (une attestation, un '
-  + 'certificat, un logo), qui n’est rendu ni par son contenu ni par son adresse, mais reste '
+  + 'leur adresse pour rester lisible — sauf un fichier qui ne sert plus (une attestation, un '
+  + 'certificat, un logo — retiré d’une fiche, remplacé, ou envoyé sans être enregistré), qui '
+  + 'n’est rendu ni par son contenu ni par son adresse, mais reste '
   + 'dans votre espace privé jusqu’à la suppression de votre compte ; et ce qu’un artisan tient sur vous dans son carnet ou '
   + 'ses devis, qui relève de lui : c’est à lui de vous le rendre.';
 

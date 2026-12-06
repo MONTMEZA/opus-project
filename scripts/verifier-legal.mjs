@@ -2334,9 +2334,13 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
       '539a2591078b61c8c64744f5f0211ee78b169f6dfdab066f8c596ceadbc48ef6'],
     /* Étape M2 (05/12/2026) : « Vos droits » sert `EXCLUSIONS_DE_L_EXPORT`
        telle quelle, qui gagne l'exception d'un fichier retiré (plus bas) ;
-       rien d'autre (empreinte d'avant : 5601e935…). */
+       rien d'autre (empreinte d'avant : 5601e935…).
+       Épreuve des corrections du 06/12 (suite d'ECR-5, sous la même
+       VERSION, jamais publiée) : la liste fermée nomme aussi le fichier
+       « remplacé, ou envoyé sans être enregistré » (empreinte d'avant :
+       9f3d2a66…). */
     'CONFIDENTIALITE:Vos droits, et comment les exercer ICI': [section(CONFIDENTIALITE, 'Vos droits, et comment les exercer ICI').split('Opposition et limitation')[0],
-      '9f3d2a660ee3e2dca62e7d3d551b047a83fc7756ae71778d9373e4e7899d8a18'],
+      '636f998a4bb0cdb435d152c8230a176b46e53a866fc4c714855312e9f28b1dc3'],
     /* Étape M2 (05/12/2026, ECT-15) : « un logo » dans la liste des copies
        du dossier temporaire, et UNE phrase de plus — le logo lu pour
        l'aperçu n'est jamais écrit sur le téléphone. Rien d'autre (empreinte
@@ -2358,8 +2362,14 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
     /* Étape M2 (05/12/2026, BS7) : « vos fichiers eux-mêmes » dit son
        exception — un fichier retiré d'une fiche (une attestation, un
        certificat, un logo) n'est rendu ni par son contenu ni par son
-       adresse. Rien d'autre (empreinte d'avant : ffff7c4a…). */
-    EXCLUSIONS_DE_L_EXPORT: [EXCLUSIONS_DE_L_EXPORT, '56b75f87a99b1dd6020d3a5c4130f286ba4ae429d84c866835a1cc118511711b'],
+       adresse. Rien d'autre (empreinte d'avant : ffff7c4a…).
+       Épreuve des corrections du 06/12 : « Combien de temps » disait déjà
+       le logo « envoyé sans être enregistré » (ECR-5) ; la LISTE FERMÉE de
+       l'export, non — un tel fichier n'y figure pas, et n'était dans
+       aucune exception. Elle dit désormais « un fichier qui ne sert plus
+       (… — retiré d’une fiche, remplacé, ou envoyé sans être
+       enregistré) » (empreinte d'avant : 56b75f87…). */
+    EXCLUSIONS_DE_L_EXPORT: [EXCLUSIONS_DE_L_EXPORT, '95ddf60cfe80eaead1879ce0e5a951f744ad623ecca9553ea05f0e70f4eb6e73'],
     BORNES_DE_L_EXPORT: [BORNES_DE_L_EXPORT, '4f4390b9444521024b15b0a74608e379218a03218e925375d389b234d28fccff'],
     CE_QUI_EST_GARDE: [CE_QUI_EST_GARDE, '1df85a6fb5f6ab369a2201506a32d7e9cdc6ed63dd4a70e0506505ae059e42c8'],
     /* Et la copie d'inscription corrigée (seconde relecture du 31/10,
@@ -4099,7 +4109,7 @@ console.log('\nÉtape M2 — la présentation de vos devis et votre logo : les t
     ['Pourquoi, et sur quelle base', pourquoi, 'Garder la présentation de vos devis et votre logo, et imprimer ce logo sur vos devis : exécution du contrat. Remettre en avant vos publications'],
     ['Cookies et traceurs (S119)', cookies, '— une photo réduite, une attestation, une pièce jointe, un logo —'],
     ['Cookies et traceurs (S119)', cookies, 'L’aperçu d’un devis, avec votre logo, est fabriqué dans le dossier temporaire de l’application : Opus l’efface quand vous fermez l’aperçu, et le prochain aperçu efface ceux qu’une fermeture forcée aurait laissés.'],
-    ['EXCLUSIONS_DE_L_EXPORT', EXCLUSIONS_DE_L_EXPORT, 'vos fichiers eux-mêmes, que le fichier rend par leur adresse pour rester lisible — sauf un fichier retiré d’une fiche (une attestation, un certificat, un logo), qui n’est rendu ni par son contenu ni par son adresse, mais reste dans votre espace privé jusqu’à la suppression de votre compte ;'],
+    ['EXCLUSIONS_DE_L_EXPORT', EXCLUSIONS_DE_L_EXPORT, 'vos fichiers eux-mêmes, que le fichier rend par leur adresse pour rester lisible — sauf un fichier qui ne sert plus (une attestation, un certificat, un logo — retiré d’une fiche, remplacé, ou envoyé sans être enregistré), qui n’est rendu ni par son contenu ni par son adresse, mais reste dans votre espace privé jusqu’à la suppression de votre compte ;'],
   ];
   for (const [nom, texte, phrase] of PHRASES_M2) {
     verifier(`« ${nom} » porte, mot pour mot, la phrase du cahier M2 §6.4 : « ${phrase.slice(0, 70)}… »`, texte.includes(phrase),

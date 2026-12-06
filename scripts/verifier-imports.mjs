@@ -333,6 +333,7 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
      RIEN. */
   const versScripts = [];
   const chargesDesMentions = [];
+  const importsDynamiques = [];
   for (const f of lus) {
     const texte = readFileSync(f, 'utf8');
     const sf = ts.createSourceFile(f, texte, ts.ScriptTarget.Latest, true,
@@ -374,6 +375,7 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
         const estRequire = (ts.isIdentifier(appel) && appel.text === 'require')
           || (ts.isPropertyAccessExpression(appel) && ts.isIdentifier(appel.expression)
             && appel.expression.text === 'require');
+        if (estImport) importsDynamiques.push(`${f}:${ligne(n)}`);
         if (estImport || estRequire) {
           const forme = estImport ? 'import(…)' : `${appel.getText(sf)}(…)`;
           const arg = n.arguments[0];
@@ -386,6 +388,13 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
     visiter(sf);
   }
 
+  /* V36, lu par l'ARBRE (épreuve des corrections, 06/12) : la lecture ligne
+     par ligne, plus haut, ne voyait ni `import` seul sur sa ligne et la
+     parenthèse à la suivante, ni App.js et index.js,
+     qui sont dans le paquet. L'arbre voit toutes les formes. */
+  verifier('aucun `import(…)` dynamique, sous aucune forme (lu par l’arbre syntaxique), dans src/, App.js et index.js (V36)',
+    importsDynamiques.length === 0,
+    `${importsDynamiques.join('\n      ')}\n      → remonte l'import en haut du fichier`);
   verifier(`les ${lus.length} fichiers du paquet se lisent`, illisibles.length === 0,
     `${illisibles.join('\n      ')}\n      → un fichier illisible passerait pour vide`);
   verifier('aucun chargement dont le nom ne se lit pas', noms.length === 0,

@@ -4469,6 +4469,15 @@ console.log('\n6. M2 — « Présentation de vos devis » et le logo (étape 4) 
       && E.phraseDuChoixDuLogo(new Error('Different document picking in progress. Await other document picking first')) === TEXTES_ATTENDUS.choixImpossible
       && E.phraseDuChoixDuLogo(new Error('choisirLogo : source inconnue (x)')) === TEXTES_ATTENDUS.choixImpossible
       && E.phraseDuChoixDuLogo(null) === TEXTES_ATTENDUS.choixImpossible && E.phraseDuChoixDuLogo({}) === TEXTES_ATTENDUS.choixImpossible
+      /* Épreuve des corrections (06/12) : un message natif LOCALISÉ en français
+         (iOS traduit ses erreurs : accentué, et pourtant inconnu d'Opus), la
+         phrase connue précédée d'un préfixe, ou suivie d'un détail — l'ÉGALITÉ
+         stricte, jamais la ressemblance (« contient », « commence par »,
+         « a des accents »). */
+      && E.phraseDuChoixDuLogo(new Error('L’opération n’a pas pu s’achever. (erreur PHPhotosErrorDomain 3164)')) === TEXTES_ATTENDUS.choixImpossible
+      && E.phraseDuChoixDuLogo(new Error(`Error: ${PHRASE_PHOTOS}`)) === TEXTES_ATTENDUS.choixImpossible
+      && E.phraseDuChoixDuLogo(new Error(`${PHRASE_PHOTOS} (code 3)`)) === TEXTES_ATTENDUS.choixImpossible
+      && E.phraseDuChoixDuLogo(new Error('Accès refusé au fichier « logo.png » : The file couldn’t be opened.')) === TEXTES_ATTENDUS.choixImpossible
       && JSON.stringify(E.PHRASES_CONNUES_DU_CHOIX) === JSON.stringify([PHRASE_PHOTOS]));
   }
 
@@ -4580,6 +4589,57 @@ console.log('\n6. M2 — « Présentation de vos devis » et le logo (étape 4) 
     && /`Confirmer le retrait du logo\. \$\{coutDuRetrait\}`/.test(fp)
     && (fp.match(/TX\.coutDuRetrait\b/g) || []).length === 1);
 
+  /* ECR-1, LA LIGNE QUI AFFICHE (épreuve des corrections, 06/12) : le
+     réducteur range la phrase (6b) et le `catch` l'envoie (plus haut), mais
+     RIEN ne tenait la ligne qui la MONTRE. Une condition de plus (« hors du
+     repos seulement ») ou la ligne retirée, et un refus redevenait une
+     vibration muette — T28 et T34 aussi, qui passent par la même ligne —,
+     `npm run verifier` vert. Elle s'écrit UNE fois, sans autre condition que
+     la phrase elle-même. */
+  verifier('6f. ECR-1 — la phrase rangée S’AFFICHE : `{!!etat.alerte && <Text style={s.erreur} accessibilityLiveRegion="polite">{etat.alerte}</Text>}`, une seule fois, et `etat.alerte` n’est lu nulle part ailleurs (aucune condition de plus)',
+    (fp.match(/\{!!etat\.alerte && <Text style=\{s\.erreur\} accessibilityLiveRegion="polite">\{etat\.alerte\}<\/Text>\}/g) || []).length === 1
+    && (fp.match(/\betat\.alerte\b/g) || []).length === 2,
+    `${(fp.match(/\betat\.alerte\b/g) || []).length} lectures de etat.alerte`);
+
+  /* BASE-M2-1 PAR L'ÉCRAN (épreuve des corrections, 06/12) : `messageClair`
+     traduit désormais « Bucket not found » et le 413, mais rien ne tenait que
+     « Enregistrer » s'en serve — `const motif = (e && e.message) ||
+     messageClair(e)` remettait l'anglais du stockage dans T34, `npm run
+     verifier` vert. Dans `enregistrer`, le message brut n'est lu QU'UNE fois,
+     pour reconnaître une contrainte ; tout ce qui s'affiche passe par
+     `messageClair`. */
+  const enregistrerEcran = corps(fp, 'const enregistrer = async () =>');
+  verifier('6f. BASE-M2-1 — « Enregistrer » affiche les refus par `messageClair` : T34 compose `messageClair(e)`, l’échec de l’écriture `messageClair(e, TX.titre)`, et le message brut n’est lu qu’une fois (la contrainte)',
+    /const motif = messageClair\(e\);\s*const phrase = textePresentation\(TX\.envoiImpossible, \{ motif: motif\.charAt\(0\)\.toLowerCase\(\) \+ motif\.slice\(1\) \}\);/.test(enregistrerEcran)
+    && /: messageClair\(e, TX\.titre\);/.test(enregistrerEcran)
+    && (enregistrerEcran.match(/\be\.message\b/g) || []).length === 1
+    && /const brut = String\(\(e && e\.message\) \|\| ''\);/.test(enregistrerEcran),
+    enregistrerEcran.slice(0, 120).replace(/\s+/g, ' '));
+
+  /* LE CÔTÉ DU CADRE (épreuve des corrections, 06/12) : C.13 (3)
+     (verifier-apercu) accorde la règle `.logo` de la page et
+     `PLACE_DU_LOGO.cote`, « que lit le cadre de « Mon entreprise » » — mais
+     rien ne lisait COMMENT le cadre le lit. « droite » traduit en
+     `flex-start`, ou la place d'« Épuré » prise pour toutes, et l'écran
+     montrait le logo d'un côté quand la page l'imprime de l'autre,
+     `npm run verifier` vert. */
+  const cadre = corps(fp, 'export function CadreDuLogo(');
+  verifier('6f. CTL-4 — le cadre de « Mon entreprise » prend la place de LA présentation montrée (`PLACE_DU_LOGO[presentation]`) et traduit son côté comme la page : gauche → flex-start, centre → center, droite → flex-end',
+    /const place = PLACE_DU_LOGO\[presentation\] \|\| PLACE_DU_LOGO\[PRESENTATION_PAR_DEFAUT\];/.test(cadre)
+    && /\{ gauche: 'flex-start', centre: 'center', droite: 'flex-end' \}\[place\.cote\]/.test(cadre)
+    && /alignSelf: alignement,/.test(cadre),
+    cadre.slice(0, 160).replace(/\s+/g, ' '));
+
+  /* V25 PAR L'ÉTAT INITIAL (épreuve des corrections, 06/12) : aucun effet ne
+     coche, mais `useReducer(…, lue, (l) => ({ ...etatInitialDeLaPresentation(l),
+     choisie: 'epure' }))` cochait « Épuré » à l'ouverture sans un appui — les
+     deux effets et le réducteur restaient justes. Le mode prend l'état
+     initial du réducteur TEL QUEL, une seule fois. */
+  verifier('6f. V25 — le mode naît de `etatInitialDeLaPresentation` tel quel : `useReducer(changementsDeLaPresentation, lue, etatInitialDeLaPresentation)`, un seul `useReducer`, rien de choisi d’office',
+    (fp.match(/\buseReducer\(/g) || []).length === 1
+    && (fp.match(/useReducer\(changementsDeLaPresentation, lue, etatInitialDeLaPresentation\);/g) || []).length === 1,
+    `${(fp.match(/\buseReducer\(/g) || []).length} occurrences de useReducer(`);
+
   /* S55, S107, S106 : le plan avant le manipulateur, la sortie et elle seule. */
   const prep = corps(md, 'export async function preparerLogo(choisi)');
   const iSig = prep.indexOf('signatureDuLogo(');
@@ -4643,11 +4703,22 @@ console.log('\n6. M2 — « Présentation de vos devis » et le logo (étape 4) 
     }
     effetsDuMode.push(fp.slice(i, j + 1));
   }
-  verifier('6f. S51 — le mode n’a que ses DEUX effets (la copie de l’image courante, le ménage au démontage), et aucun `useEffect` n’envoie un événement, ne choisit, n’enregistre (V25 du banc M2)',
+  /* …ni par un ALIAS (épreuve des corrections, 06/12) : `const cocher =
+     (cle) => envoyer(…)` appelé dans l'effet du ménage passait la liste des
+     noms. Un effet n'appelle donc AUCUNE fonction déclarée dans ce fichier
+     (`const x = (…) =>`, `function x(`) : le ménage n'appelle qu'`effacerCopie`,
+     importée. */
+  const localesDuMode = new Set([
+    ...[...fp.matchAll(/\bconst (\w+) = (?:async )?(?:\([^)]*\)|\w+) =>/g)].map((m) => m[1]),
+    ...[...fp.matchAll(/\bfunction (\w+)\s*\(/g)].map((m) => m[1]),
+  ]);
+  const appelsLocaux = effetsDuMode.flatMap((t) => [...t.matchAll(/\b(\w+)\s*\(/g)].map((m) => m[1]).filter((n) => localesDuMode.has(n)));
+  verifier('6f. S51 — le mode n’a que ses DEUX effets (la copie de l’image courante, le ménage au démontage), et aucun `useEffect` n’envoie un événement, ne choisit, n’enregistre (V25 du banc M2) — ni par un alias : aucun effet n’appelle une fonction déclarée dans le mode',
     effetsDuMode.length === 2
     && /^useEffect\(\(\) => \{ imageCourante\.current = etat\.image; \}, \[etat\.image\]\)$/.test(effetsDuMode[0])
-    && effetsDuMode.every((t) => !/\b(envoyer|choisir|enregistrer|nePasGarder|onEnregistrer|onOccupe|choisirLogo|preparerLogo)\s*\(/.test(t)),
-    effetsDuMode.map((t) => t.replace(/\s+/g, ' ').slice(0, 90)).join(' | '));
+    && effetsDuMode.every((t) => !/\b(envoyer|choisir|enregistrer|nePasGarder|onEnregistrer|onOccupe|choisirLogo|preparerLogo)\s*\(/.test(t))
+    && localesDuMode.size >= 4 && appelsLocaux.length === 0,
+    `${effetsDuMode.map((t) => t.replace(/\s+/g, ' ').slice(0, 90)).join(' | ')} ; appels locaux : ${appelsLocaux.join(', ') || '—'}`);
 
   /* S53 côté écran : le bouton ne fait qu'envoyer l'événement. */
   verifier('6f. S53 — le bouton « Retirer » ne fait QU’envoyer l’événement `retirer` au réducteur (deux appuis) ; le mode n’écrit jamais `logo_chemin: null` lui-même',
