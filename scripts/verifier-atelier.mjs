@@ -36,8 +36,12 @@
  *
  *   npm run verifier-atelier
  */
-import { readFileSync, existsSync } from 'node:fs';
+import {
+  readFileSync, existsSync, mkdtempSync, readdirSync, rmdirSync,
+} from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 /* La liste fermée des essais SQL, lue sans rien lancer : le module ne fait
    rien d'autre que se déclarer quand on l'importe. */
 import {
@@ -238,6 +242,81 @@ console.log('\nCe qui tourne tout seul');
       && !/\bverifier\(|\bprocess\.exit|\bthrow\b|echecs/.test(blocSi),
     `${seuil.join(' | ') || 'aucune déclaration'} ; ${usages} usage(s) ; ${iSi < 0 ? 'pas de « if (PLAFOND_HBC_IOS - taille < SEUIL_POUR_PREVENIR) {»' : blocSi.slice(0, 200)}`);
   }
+}
+
+console.log('\nLe lecteur des paquets rougit quand il ne voit rien (2c-3a, étape 0, commit 0b)');
+{
+  /* POURQUOI UNE ÉPREUVE DE COMPORTEMENT, ET PAS UNE LIGNE FIGÉE. Le plafond
+     du `.hbc` iOS n'est tenu que par `scripts/lire-exports.mjs`, qui ne
+     tourne que dans GitHub, après les exports ; ses deux nombres sont figés
+     plus haut, son CODE DE SORTIE ne l'était par rien. MESURÉ le 07/12/2026
+     sur d759079 : sa dernière ligne remplacée par `process.exit(0);`, il
+     écrivait ses « ✘ » et rendait 0, et `verifier-atelier` restait à 0 —
+     dans GitHub, l'étape « Lire les paquets » serait passée au vert avec un
+     paquet trop lourd. Figer cette ligne seule laisserait passer
+     `echecs += 0` dans son aide `verifier` (la famille exacte du
+     `rouges += 0` des essais SQL, commit 0a). On le FAIT DONC TOURNER sur un
+     dossier temporaire VIDE : aucun des quatre journaux d'export n'y est,
+     chacun doit être un échec, et le tout doit rendre 1.
+
+     Relevé avant d'écrire ces lignes, sur l'arbre réel (70af836) : code 1,
+     « ✘ 4 vérification(s) en échec : un paquet ne se lit pas comme il
+     faut. », les quatre « ✘ le journal de l’export est là » (les marques des
+     données de développement, lues dans les SOURCES, passent : elles ne
+     dépendent pas du dossier).
+
+     Ce qui est exigé, et pourquoi chaque morceau :
+       - le code 1, exactement : 0 est le défaut gardé ; 2 voudrait dire
+         « la machine » (le dossier donné n'existe pas), donc que le dossier
+         n'a pas été lu ; un code vide, qu'il a été tué (le délai) ;
+       - « ✘ N vérification(s) en échec », et N égal au nombre de lignes
+         « ✘ » écrites par l'aide `verifier` : le compteur dit ce que l'écran
+         montre ;
+       - le chemin de CHACUN des journaux que le job `verifier` de GitHub
+         écrit (lus dans le workflow, que la forme figée plus haut tient),
+         dans CE dossier : la preuve que `--dans` est lu, et que les quatre
+         exports sont cherchés ;
+       - le dossier encore vide après le passage : un lecteur n'écrit rien.
+     Le dossier vient de `mkdtempSync` dans le dossier temporaire de la
+     machine, et il est retiré dans le `finally` — par `rmdirSync`, qui ne
+     retire qu'un dossier VIDE : s'il ne l'était pas, on le dit et on le
+     laisse, on n'efface rien de ce qu'on n'a pas créé. */
+  const ci = existsSync('.github/workflows/verifier.yml') ? lire('.github/workflows/verifier.yml') : '';
+  const journaux = [...new Set((ci.match(/\/tmp\/export-[a-z-]+\.log/g) || []).map((x) => x.replace('/tmp/', '')))];
+  const dossier = mkdtempSync(path.join(tmpdir(), 'atelier-lire-exports-'));
+  let r = null;
+  let reste = null;
+  let retire = false;
+  try {
+    r = spawnSync(process.execPath, [path.join('scripts', 'lire-exports.mjs'), '--dans', dossier],
+      { encoding: 'utf8', timeout: 120000, maxBuffer: 16 * 1024 * 1024 });
+  } finally {
+    try { reste = readdirSync(dossier); } catch { reste = null; }
+    try { rmdirSync(dossier); retire = true; } catch { retire = false; }
+  }
+  const sortie = `${r.stdout || ''}\n${r.stderr || ''}`;
+  const bilan = /^✘ (\d+) vérification\(s\) en échec/m.exec(sortie);
+  const annonce = bilan ? Number(bilan[1]) : null;
+  const croix = (sortie.match(/^ {2}✘ /gm) || []).length;
+  const absents = journaux.filter((j) => !sortie.includes(path.join(dossier, j)));
+  verifier(`\`node scripts/lire-exports.mjs --dans <dossier vide>\` rend le code 1 et « ✘ N vérification(s) en échec », N égal à ses `
+    + `lignes « ✘ » (${annonce ?? '?'} annoncées, ${croix} écrites) — un paquet qu’il ne voit pas fait rougir GitHub`,
+  r.status === 1 && annonce !== null && annonce >= 1 && annonce === croix,
+  `code ${r.status === null ? `vide (${r.signal || r.error?.code || 'tué'})` : r.status} ; `
+    + `${bilan ? bilan[0] : 'aucune ligne « ✘ N vérification(s) en échec »'} ; ${croix} ligne(s) « ✘ » — `
+    + 'le code de sortie de scripts/lire-exports.mjs (sa dernière ligne, ou le compteur `echecs` de son aide `verifier`) ne dit plus '
+    + 'ses échecs : l’étape « Lire les paquets » de GitHub passerait au vert avec un paquet trop lourd ou absent\n      '
+    + `${sortie.trim().split('\n').slice(-4).join('\n      ')}`);
+  verifier(`…et il a cherché, dans CE dossier, chacun des ${journaux.length} journaux que le job \`verifier\` écrit `
+    + `(${journaux.join(', ') || 'aucun lu dans le workflow'})`,
+  journaux.length === 4 && absents.length === 0,
+  journaux.length === 4
+    ? `non nommés dans sa sortie : ${absents.map((j) => path.join(dossier, j)).join(', ')} — \`--dans\` n’est plus lu ?`
+    : `${journaux.length} journal(aux) « /tmp/export-….log » lus dans .github/workflows/verifier.yml, 4 attendus`);
+  verifier('…et il n’a rien écrit dans le dossier, retiré ensuite (`rmdirSync`, qui ne retire qu’un dossier vide)',
+    Array.isArray(reste) && reste.length === 0 && retire,
+    `${Array.isArray(reste) ? `${reste.length} entrée(s) : ${reste.slice(0, 5).join(', ')}` : 'dossier illisible'} ; `
+      + `${retire ? 'retiré' : `laissé en place : ${dossier}`}`);
 }
 
 console.log('\nLes essais SQL : une liste fermée, hors de cette commande (étape 2c-E)');
