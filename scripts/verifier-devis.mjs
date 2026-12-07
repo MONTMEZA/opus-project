@@ -4803,6 +4803,13 @@ console.log('\n  21 ter. dans TOUT le fichier : les déclencheurs des trois tabl
        lecture (`est_mon_entreprise`) qui choisit le devis. */
     'revoke all on function public.motifs_refus_remise(uuid) from public, anon',
     'grant execute on function public.motifs_refus_remise(uuid) to authenticated',
+    /* LOT 2c-3a (section 49.10, décidé au commit 1) : l'instantané d'un
+       devis, calculé par la base. Retiré à PUBLIC et à `anon` (le piège de la
+       section 38), rendu à `authenticated` seul : comme la liste de
+       2b-1, c'est la garde DANS sa lecture (`est_mon_entreprise`, OP027) qui
+       choisit le devis. Un visiteur n'a pas de devis. */
+    'revoke all on function public.instantane_du_devis(uuid) from public, anon',
+    'grant execute on function public.instantane_du_devis(uuid) to authenticated',
     'revoke all on public.devis, public.devis_lignes, public.devis_tva from anon, authenticated',
     'grant select, delete on public.devis, public.devis_lignes to authenticated',
     `grant insert (${DROITS_DE_COLONNE['insert devis'].join(', ')}) on public.devis to authenticated`,
@@ -4879,7 +4886,15 @@ console.log('\n  22. qui nomme les tables du devis — une liste FERMÉE');
      de ce contrôle : une liste fermée dit QUI peut lire ces tables, la forme
      dit CE QU'elle en lit. Même liste dans `essais-section-49.sql` (cas 27a)
      et dans `verifier-legal` (liste « devis »). */
-  const FERMEE = ['mes_donnees', 'motifs_refus_remise', 'recalcule_devis', 'tient_le_devis'];
+  /* …ET `instantane_du_devis` DEPUIS LE LOT 2c-3a (section 49.10, décidé au
+     commit 1) : elle LIT `public.devis`, `public.devis_lignes` et
+     `public.devis_tva` pour rendre les faits qu'un aperçu imprime — en
+     `security invoker`, sous la garde `est_mon_entreprise` écrite dans sa
+     lecture (OP027), sans en écrire une ligne. Elle n'entre donc dans aucune
+     des deux listes `security definer` de l'essai 49 (cas 27b, 27c). Sa
+     FORME ENTIÈRE est comparée par la section 27 de ce contrôle. Même liste
+     dans `essais-section-49.sql` (cas 27a) et dans `verifier-legal`. */
+  const FERMEE = ['instantane_du_devis', 'mes_donnees', 'motifs_refus_remise', 'recalcule_devis', 'tient_le_devis'];
   const nomment = [...new Set(FONCTIONS.filter((f) => /\bpublic\s*\.\s*devis(_lignes|_tva)?\b/i.test(f.corps)).map((f) => f.nom))].sort();
   const enTrop = nomment.filter((n) => !FERMEE.includes(n));
   const enMoins = FERMEE.filter((n) => !nomment.includes(n));
@@ -5721,26 +5736,96 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
      liste fermée ouvre la TABLE, seule la forme la restreint au régime
      (critique B4). L'appel par l'application est UN seul, et sa forme est
      celle-ci : `supabase.rpc('motifs_refus_remise', { p_devis: devisId })`. */
+  /* LA TROISIÈME EXCEPTION, NOMMÉE (lot 2c-3a, section 49.10, décidée au
+     commit 1 ; cahier 2c-3a §3.8) : `instantane_du_devis`, qui rend les
+     FAITS qu'un aperçu imprime — elle lit donc « Mon entreprise »
+     (`emetteur`, ses assurances, ses lieux, ses signes, ses sous-traitants)
+     et les tarifs (`tarifs_pro`). Une PORTE VOULUE, rouverte en le disant :
+     elle ne lit que pour le SEUL titulaire du devis — `security invoker`
+     (la RLS joue), la garde `est_mon_entreprise` écrite dans sa lecture
+     (OP027), et un filtre `pro_id = v_pro` sur chaque table, que l'essai
+     `essais-section-49-instantane.sql` (cas 9) éprouve par une enveloppe
+     `security definer`. Sa FORME ENTIÈRE, commentaires retirés et blancs
+     réduits, est comparée plus bas à une copie écrite ici : changer son SQL
+     se DÉCIDE (la base, l'essai, cette copie, dans le même lot), et c'est la
+     SEULE garde de ses mutations équivalentes (une sous-requête `limit 1`
+     ajoutée, un `coalesce` retiré sur une liste toujours remplie, le filtre
+     du client — S18, S25, S7 septies du banc). Côté application, UN seul
+     appel est permis, sous la forme `supabase.rpc('instantane_du_devis', {
+     p_devis: <nom> })`, dans `instantaneDuDevisDeLaBaseSupabase` (cahier
+     §4.2) : il n'existe pas encore (commit 3), et zéro appel est vert. */
   const blocDevis = decls.map((d) => corpsDeFonction(API, d.nom) || '').join('\n')
     .replace(/supabase\.rpc\(\s*'peut_faire_un_devis'\s*,/g, '')
-    .replace(/supabase\.rpc\(\s*'motifs_refus_remise'\s*,\s*\{\s*p_devis:\s*devisId\s*\}\s*\)/g, '');
+    .replace(/supabase\.rpc\(\s*'motifs_refus_remise'\s*,\s*\{\s*p_devis:\s*devisId\s*\}\s*\)/g, '')
+    .replace(/supabase\.rpc\(\s*'instantane_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g, '');
   const corpsMRR = corpsDe('motifs_refus_remise');
-  const s49SansMRR = corpsMRR ? S49.split(corpsMRR).join('') : S49;
+  const corpsInstantane = corpsDe('instantane_du_devis');
+  const s49SansMRR = [corpsMRR, corpsInstantane].reduce((s, c) => (c ? s.split(c).join('') : s), S49);
   const mrrCode = sansChaines(corpsMRR || '');
   const LECTURE_DU_REGIME = 'select e.regime_tva into v_regime from public.emetteur e where e.pro_id = v_pro;';
   verifier('aucune fonction SQL nouvelle ne lit l’émetteur ni les tarifs : pas de `.rpc(` dans les fonctions du devis (sauf '
-    + '`peut_faire_un_devis`, qui ne lit que les blocages, et `motifs_refus_remise` sous sa seule forme), le régime passe par '
+    + '`peut_faire_un_devis`, qui ne lit que les blocages, `motifs_refus_remise` et `instantane_du_devis` sous leur seule forme), le régime passe par '
     + '`monEmetteur…`, et la section 49 ne nomme ni `emetteur` ni `tarifs_pro` — HORS `motifs_refus_remise`, qui lit de l’émetteur le seul régime, '
-    + 'une fois (et, depuis 2b-3, la décennale par `emetteur_assurances`, sous la porte étroite que tient `verifier-emetteur`)',
+    + 'une fois (et, depuis 2b-3, la décennale par `emetteur_assurances`, sous la porte étroite que tient `verifier-emetteur`), '
+    + 'et HORS `instantane_du_devis` (2c-3a), dont la forme entière est comparée ci-dessous',
   !/\.rpc\(/.test(blocDevis) && /monEmetteurSupabase\(\)/.test(corpsDeFonction(API, 'monRegimeSupabase') || '')
     && /monEmetteurDemo\(\)/.test(corpsDeFonction(API, 'monRegimeDemo') || '')
-    && !!corpsMRR && s49SansMRR.length < S49.length
+    && !!corpsMRR && !!corpsInstantane && s49SansMRR.length < S49.length
     && !/\bpublic\s*\.\s*(emetteur|tarifs_pro)\b/.test(s49SansMRR) && !/\b(from|join)\s+(public\s*\.\s*)?(emetteur|tarifs_pro)\b/.test(s49SansMRR)
     && !/\btarifs_pro\b/.test(corpsMRR)
     && (mrrCode.match(/\bemetteur\b/gi) || []).length === 1
     && (sansEspaces(corpsMRR).match(new RegExp(LECTURE_DU_REGIME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length === 1,
   `${(mrrCode.match(/\bemetteur\b/gi) || []).length} mention(s) d’\`emetteur\` dans la fonction ; `
     + `${/\.rpc\(/.test(blocDevis) ? 'un `.rpc(` de trop dans les fonctions du devis' : ''}`);
+
+  /* LA FORME ENTIÈRE D'`instantane_du_devis` (cahier 2c-3a §3.1 et §3.8) :
+     une seule définition ; signature, `returns jsonb`, `plpgsql stable
+     security invoker`, ses deux réglages (`search_path`, `timezone`) et son
+     corps, commentaires retirés et blancs réduits. Relue et éprouvée par
+     l'essai `essais-section-49-instantane.sql`. Elle ne contient AUCUNE
+     barre oblique inverse : le transport du connecteur Supabase change une
+     séquence `\u…` (CLAUDE.md, lot 0a). */
+  const FORME_INSTANTANE_DU_DEVIS = String.raw`p_devis uuid) returns jsonb language plpgsql stable security invoker set search_path = public set timezone = 'UTC' $$ declare d record; v_pro uuid; v_jour date := (now() at time zone 'Europe/Paris')::date; v_coches text[]; v_valable text; v_resultat jsonb; begin select x.id, x.pro_id, x.objet, x.lieu_adresse, x.lieu_code_postal, x.lieu_ville, x.delai_execution, x.validite_jours, x.cout_devis_centimes, x.retenue_garantie_centiemes, x.remise_centiemes, x.remise_centimes, x.remise_ht_centimes, x.acompte_centiemes, x.acompte_centimes, x.acompte_nature, x.acompte_ttc_centimes, x.total_ht_centimes, x.total_tva_centimes, x.total_ttc_centimes, x.total_ttc_options_centimes, x.client_id, x.pour_qui, x.pour_qui_client, x.dechets_concerne, x.energie_travaux, x.engage_decennale, x.acompte_a_la_signature, x.chantier_neuf_conso, x.chantier_neuf_conso_le, x.chantier_neuf_tva, x.dechets_quantite_milliemes, x.dechets_unite, x.dechets_flux, x.dechets_sur_place, x.dechets_lieux, x.dechets_sans_depot, x.dechets_cout_centimes, x.energie_sans_label, x.energie_sous_traitance, x.energie_sous_traitants into d from public.devis x where x.id = p_devis and public.est_mon_entreprise(x.pro_id); if not found then raise exception 'Ce devis n’existe pas, ou il n’est pas le vôtre.' using errcode = 'OP027'; end if; v_pro := d.pro_id; v_valable := case when d.client_id is not null and d.pour_qui_client = d.client_id then d.pour_qui end; v_coches := case when d.energie_travaux is null or d.energie_travaux = array['aucun']::text[] then '{}'::text[] else d.energie_travaux end; select jsonb_build_object( 'version', 3, 'devis', jsonb_build_object( 'id', d.id, 'objet', d.objet, 'lieu_adresse', d.lieu_adresse, 'lieu_code_postal', d.lieu_code_postal, 'lieu_ville', d.lieu_ville, 'delai_execution', d.delai_execution, 'validite_jours', d.validite_jours, 'cout_devis_centimes', d.cout_devis_centimes, 'retenue_garantie_centiemes', d.retenue_garantie_centiemes, 'remise_centiemes', d.remise_centiemes, 'remise_centimes', d.remise_centimes, 'remise_ht_centimes', d.remise_ht_centimes, 'acompte_centiemes', d.acompte_centiemes, 'acompte_centimes', d.acompte_centimes, 'acompte_nature', d.acompte_nature, 'acompte_ttc_centimes', d.acompte_ttc_centimes, 'total_ht_centimes', d.total_ht_centimes, 'total_tva_centimes', d.total_tva_centimes, 'total_ttc_centimes', d.total_ttc_centimes, 'total_ttc_options_centimes', d.total_ttc_options_centimes, 'client_id', d.client_id, 'dechets_concerne', d.dechets_concerne, 'energie_travaux', d.energie_travaux, 'engage_decennale', d.engage_decennale) || jsonb_build_object( 'acompte_a_la_signature', d.acompte_a_la_signature, 'chantier_neuf_conso', d.chantier_neuf_conso, 'chantier_neuf_conso_le', d.chantier_neuf_conso_le, 'chantier_neuf_tva', d.chantier_neuf_tva, 'dechets_quantite_milliemes', d.dechets_quantite_milliemes, 'dechets_unite', d.dechets_unite, 'dechets_flux', d.dechets_flux, 'dechets_sur_place', d.dechets_sur_place, 'dechets_lieux', d.dechets_lieux, 'dechets_sans_depot', d.dechets_sans_depot, 'dechets_cout_centimes', d.dechets_cout_centimes, 'energie_sans_label', d.energie_sans_label, 'energie_sous_traitance', d.energie_sous_traitance, 'energie_sous_traitants', d.energie_sous_traitants, 'pour_qui_valable', v_valable, 'ventilation', ( select coalesce(jsonb_agg(jsonb_build_object( 'taux_tva_centiemes', t.taux_tva_centiemes, 'base_centimes', t.base_centimes, 'remise_centimes', coalesce(t.remise_centimes, 0), 'tva_centimes', t.tva_centimes, 'nb_lignes', t.nb_lignes) order by t.taux_tva_centiemes desc), '[]'::jsonb) from public.devis_tva t where t.devis_id = d.id and t.nb_lignes > 0)), 'lignes', ( select coalesce(jsonb_agg(jsonb_build_object( 'id', l.id, 'ordre', l.ordre, 'type', l.type, 'designation', l.designation, 'quantite_milliemes', l.quantite_milliemes, 'unite', l.unite, 'prix_unitaire_centimes', l.prix_unitaire_centimes, 'taux_tva_centiemes', l.taux_tva_centiemes, 'total_centimes', l.total_centimes, 'offert', l.offert is true, 'fourniture_non_comprise', l.fourniture_non_comprise is true, 'urgence', l.urgence is true) order by l.ordre, l.id), '[]'::jsonb) from public.devis_lignes l where l.devis_id = d.id), 'entreprise', ( select jsonb_build_object( 'siren', r.siren, 'siret', r.siret, 'denomination', r.denomination, 'nom_commercial', r.nom_commercial, 'est_ei', r.est_ei, 'forme_juridique', r.forme_juridique, 'tva', r.tva, 'est_siege', r.est_siege, 'adresse', r.adresse, 'code_postal', r.code_postal, 'commune', r.commune, 'maj_insee', r.maj_insee, 'verifie_le', (r.verifie_le at time zone 'Europe/Paris')::date, 'source', r.source) from public.entreprise_registre r where r.pro_id = v_pro and r.retiree_le is null), 'emetteur', ( select jsonb_build_object( 'denomination_ei', e.denomination_ei, 'registre', e.registre, 'greffe_ville', e.greffe_ville, 'capital_centimes', e.capital_centimes, 'capital_variable', e.capital_variable, 'en_liquidation', e.en_liquidation, 'locataire_gerant', e.locataire_gerant, 'etablissement_adresse', e.etablissement_adresse, 'etablissement_code_postal', e.etablissement_code_postal, 'etablissement_ville', e.etablissement_ville, 'siege_adresse', e.siege_adresse, 'siege_code_postal', e.siege_code_postal, 'siege_ville', e.siege_ville, 'telephone', e.telephone, 'email', e.email, 'regime_tva', e.regime_tva, 'mediateur_nom', e.mediateur_nom, 'mediateur_adresse', e.mediateur_adresse, 'mediateur_site', e.mediateur_site, 'garantie_legale_texte', e.garantie_legale_texte, 'garantie_commerciale_texte', e.garantie_commerciale_texte, 'sav_texte', e.sav_texte, 'modalites_paiement_texte', e.modalites_paiement_texte, 'modalites_execution_texte', e.modalites_execution_texte, 'reclamations_texte', e.reclamations_texte, 'presentation_devis', e.presentation_devis, 'logo_chemin', e.logo_chemin) from public.emetteur e where e.pro_id = v_pro), 'assurances', ( select coalesce(jsonb_agg(jsonb_build_object( 'nature', a.nature, 'libelle', a.libelle, 'assureur_nom', a.assureur_nom, 'assureur_coordonnees', a.assureur_coordonnees, 'couverture', a.couverture, 'numero_contrat', a.numero_contrat, 'valide_jusquau', a.valide_jusquau, 'created_at', a.created_at, 'attestation_chemin', a.attestation_chemin) order by a.created_at nulls first, a.id), '[]'::jsonb) from public.emetteur_assurances a where a.pro_id = v_pro), 'tarifs', ( select jsonb_build_object( 'frais_deplacement_centimes', t.frais_deplacement_centimes, 'frais_deplacement_texte', t.frais_deplacement_texte) from public.tarifs_pro t where t.pro_id = v_pro), 'preuve_tva', ( select jsonb_build_object( 'numero', v.numero, 'siren', v.siren, 'source', v.source, 'reconnu_le', v.reconnu_le, 'declare_le', v.declare_le, 'declaration_texte', v.declaration_texte) from public.preuves_tva v where v.pro_id = v_pro), 'lieux', case when d.dechets_concerne is false then '[]'::jsonb else ( select coalesce(jsonb_agg(jsonb_build_object( 'id', l.id, 'raison_sociale', l.raison_sociale, 'adresse', l.adresse, 'code_postal', l.code_postal, 'ville', l.ville, 'type_installation', l.type_installation, 'libelle', l.libelle) order by u.n), '[]'::jsonb) from unnest(d.dechets_lieux) with ordinality as u(id, n) join public.emetteur_lieux_depot l on l.id = u.id and l.pro_id = v_pro where not exists (select 1 from unnest(d.dechets_lieux) with ordinality as p(id, n) where p.id = u.id and p.n < u.n)) end, 'labels', ( select coalesce(jsonb_agg(jsonb_build_object( 'id', g.id, 'organisme', g.organisme, 'intitule', g.intitule, 'reference', g.reference, 'categories', g.categories, 'valide_jusquau', g.valide_jusquau, 'justificatif_chemin', g.justificatif_chemin) order by g.created_at nulls first, g.id), '[]'::jsonb) from public.emetteur_labels g where g.pro_id = v_pro and g.categories && v_coches), 'sous_traitants', case when d.energie_sous_traitance is not true then '[]'::jsonb else ( select coalesce(jsonb_agg(jsonb_build_object( 'id', s.id, 'raison_sociale', s.raison_sociale, 'siret', s.siret, 'label_detient', s.label_detient, 'label_categories', s.label_categories, 'label_valide_jusquau', s.label_valide_jusquau, 'label_justificatif_chemin', s.label_justificatif_chemin) order by u.n), '[]'::jsonb) from unnest(d.energie_sous_traitants) with ordinality as u(id, n) join public.emetteur_sous_traitants s on s.id = u.id and s.pro_id = v_pro where not exists (select 1 from unnest(d.energie_sous_traitants) with ordinality as p(id, n) where p.id = u.id and p.n < u.n)) end, 'client', ( select jsonb_build_object( 'nom', c.nom, 'type', coalesce(nullif(c.type, ''), 'particulier'), 'siret', nullif(c.siret, ''), 'adresse', nullif(c.adresse, ''), 'code_postal', nullif(c.code_postal, ''), 'ville', nullif(c.ville, '')) from public.clients c where c.id = d.client_id and c.pro_id = v_pro), 'jour', v_jour, 'annee', extract(year from v_jour)::int) into v_resultat; return v_resultat; end; $$`;
+  const ecartForme = (vu, attendu) => {
+    let i = 0;
+    while (i < vu.length && i < attendu.length && vu[i] === attendu[i]) i += 1;
+    return `diffère au caractère ${i} : reçu « …${vu.slice(Math.max(0, i - 40), i + 80)}… », attendu « …${attendu.slice(Math.max(0, i - 40), i + 80)}… »`;
+  };
+  const defsInst = FONCTIONS.filter((f) => f.nom === 'instantane_du_devis');
+  const vuInst = defsInst.length === 1 ? `${sansEspaces(defsInst[0].attributs)} $$ ${sansEspaces(defsInst[0].corps)} $$`
+    : `(${defsInst.length} définition(s) dans le fichier)`;
+  verifier('`instantane_du_devis` a EXACTEMENT la forme décidée au lot 2c-3a — une seule définition, signature, `returns jsonb`, '
+    + '`plpgsql stable security invoker`, `search_path` et `timezone`, corps compris (commentaires retirés, blancs réduits) : '
+    + 'changer son SQL se décide, et c’est la seule garde de ses mutations équivalentes',
+  vuInst === FORME_INSTANTANE_DU_DEVIS, vuInst.startsWith('(') ? vuInst : ecartForme(vuInst, FORME_INSTANTANE_DU_DEVIS));
+  verifier('…posée dans la section 49 (49.10), après `motifs_refus_remise`, jamais retouchée par un `alter function`, et son corps '
+    + 'ne contient aucune barre oblique inverse',
+  NOMS49.includes('instantane_du_devis')
+    && SQL.search(/create\s+or\s+replace\s+function\s+public\.instantane_du_devis\s*\(/i)
+      > SQL.search(/create\s+or\s+replace\s+function\s+public\.motifs_refus_remise\s*\(/i)
+    && !/\balter\s+(?:function|routine)\s+(?:public\s*\.\s*)?instantane_du_devis\b/i.test(SQL)
+    && defsInst.length === 1 && !defsInst[0].corps.includes(String.fromCharCode(92)));
+
+  /* L'APPEL PAR L'APPLICATION : dans tout `src/` (fichiers suivis ou non,
+     commentaires retirés), AU PLUS UN `.rpc('instantane_du_devis'…`, sous la
+     seule forme `supabase.rpc('instantane_du_devis', { p_devis: <nom> })`, et
+     dans `instantaneDuDevisDeLaBaseSupabase` (cahier §4.2). Aujourd'hui
+     (commit 1) aucun : vert ; un second appel, une autre forme, ou un appel
+     ailleurs rougira dès le commit 3. */
+  const lsInst = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], { cwd: RACINE, encoding: 'utf8' });
+  const appelsInst = [];
+  for (const f of String(lsInst.stdout || '').split(String.fromCharCode(10)).filter((x) => /\.(js|jsx|ts|tsx|mjs)$/.test(x))) {
+    const s = sansCommentairesJs(lire(f));
+    for (const m of s.matchAll(/\.\s*rpc\s*\(\s*(['"`])instantane_du_devis\1[^)]*\)?/g)) appelsInst.push({ f, texte: sansEspaces(m[0]) });
+  }
+  const FORME_APPEL_INST = /^\.rpc\('instantane_du_devis', \{ p_devis: [A-Za-z_$][\w$]* \}\)$/;
+  const dansSaFonction = (corpsDeFonction(API, 'instantaneDuDevisDeLaBaseSupabase') || '')
+    .match(/supabase\.rpc\(\s*'instantane_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g) || [];
+  verifier('l’application appelle `instantane_du_devis` AU PLUS UNE FOIS, sous la forme `supabase.rpc(\'instantane_du_devis\', { p_devis: … })`, '
+    + 'dans `instantaneDuDevisDeLaBaseSupabase` (aucun appel au commit 1 : vert)',
+  appelsInst.length <= 1 && appelsInst.every((a) => a.f === 'src/lib/api.js' && FORME_APPEL_INST.test(a.texte))
+    && dansSaFonction.length === appelsInst.length,
+  `${appelsInst.length} appel(s) : ${appelsInst.map((a) => `${a.f} « ${a.texte} »`).join(' | ') || '—'} ; dans sa fonction : ${dansSaFonction.length}`);
 
   verifier('la démonstration écrit dans la base de démonstration (`creerBaseDevisDemo`), par la MÊME file — et la déconnexion '
     + 'oublie les files du compte qui s’en va',
@@ -9863,10 +9948,19 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
   /* ---------------- OP027 — le même refus, des deux côtés ---------------- */
   const op027 = [...SQL.matchAll(/raise\s+exception\s+'((?:[^']|'')*)'\s+using\s+errcode\s*=\s*'OP027'/gi)].map((m) => m[1].replace(/''/g, "'"));
   const op027Partout = (SQL.match(/'OP027'/g) || []).length;
-  verifier('OP027 : levé UNE fois dans tout le schéma (par `motifs_refus_remise`), avec la phrase de `REFUS_REMISE.OP027` (erreurs.js), '
-    + 'octet pour octet — « n’existe pas » et « pas le vôtre » dans la MÊME phrase',
-  op027.length === 1 && op027Partout === 1 && op027[0] === ERR.REFUS_REMISE.OP027
-    && ERR.REFUS_REMISE.OP027 === 'Ce devis n’existe pas, ou il n’est pas le vôtre.' && /\bif not found then raise exception 'Ce devis/.test(sansEspaces(corpsMRRbrut)),
+  /* DEPUIS LE LOT 2c-3a (section 49.10, décidé au commit 1) : DEUX levées,
+     une par fonction — `motifs_refus_remise` et `instantane_du_devis` —, la
+     MÊME phrase octet pour octet : l'aperçu et la liste refusent le devis
+     d'un autre comme un devis inventé, sans rien apprendre de plus. */
+  const levees027 = (nom) => [...sansEspaces(corpsDe(nom)).matchAll(/raise exception '((?:[^']|'')*)' using errcode = 'OP027'/gi)]
+    .map((m) => m[1].replace(/''/g, "'"));
+  verifier('OP027 : levé DEUX fois dans tout le schéma, une par `motifs_refus_remise` et une par `instantane_du_devis` (2c-3a), avec la '
+    + 'phrase de `REFUS_REMISE.OP027` (erreurs.js), octet pour octet — « n’existe pas » et « pas le vôtre » dans la MÊME phrase',
+  op027.length === 2 && op027Partout === 2 && op027.every((p) => p === ERR.REFUS_REMISE.OP027)
+    && json(levees027('motifs_refus_remise')) === json([ERR.REFUS_REMISE.OP027])
+    && json(levees027('instantane_du_devis')) === json([ERR.REFUS_REMISE.OP027])
+    && ERR.REFUS_REMISE.OP027 === 'Ce devis n’existe pas, ou il n’est pas le vôtre.' && /\bif not found then raise exception 'Ce devis/.test(sansEspaces(corpsMRRbrut))
+    && /\bif not found then raise exception 'Ce devis/.test(sansEspaces(corpsDe('instantane_du_devis'))),
   json(op027));
   const msgOp027 = ERR.messageClair(new ERR.ErreurDeLaBase('OP027', ERR.REFUS_REMISE.OP027), 'La liste de ce qu’il manque pour remettre ce devis');
   const msgAbsente = ERR.messageClair({ code: '42883', message: 'function public.motifs_refus_remise(uuid) does not exist' }, 'La liste');

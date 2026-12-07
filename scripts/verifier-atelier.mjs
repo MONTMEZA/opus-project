@@ -345,8 +345,13 @@ console.log('\nLes essais SQL : une liste fermée, hors de cette commande (étap
      entrée hors de la liste est nommée : l'outil de la famille D.
      M2 (étape 1, cahier M2 §2.6) : 33 → 34, `essais-section-54` (le logo des
      devis, l'espace privé `logos`, la présentation enregistrée) entre dans
-     la liste. */
-  const FIGES = { essais: 34, procedures: 4, parites: 1 };
+     la liste.
+     2c-3a (commit 1, cahier 2c-3a §3.7) : 34 → 35,
+     `essais-section-49-instantane` (l'instantané d'un devis calculé par la
+     base : la garde OP027, les filtres éprouvés par une enveloppe definer, le
+     jour de Paris, les droits, les chemins de champs-instantane.json) entre
+     dans la liste. */
+  const FIGES = { essais: 35, procedures: 4, parites: 1 };
   const HORS_LISTE_FIGEE = ['essais-section-49-temoin'];
   verifier(`${FIGES.essais} essais, ${FIGES.procedures} procédures à deux sessions, ${FIGES.parites} parité : `
     + `${FIGES.essais + FIGES.procedures + FIGES.parites} entrées, le nombre figé`,

@@ -1067,7 +1067,7 @@ valeurs-jugees: 203
 |
 | definer_attendu_0 | les_nomment | liste_attendu_t
 | ----
-| 0 | artisans_urgence, emetteur_incomplet, mes_donnees, motifs_refus_remise, tient_l_urgence | t
+| 0 | artisans_urgence, emetteur_incomplet, instantane_du_devis, mes_donnees, motifs_refus_remise, tient_l_urgence | t
 | (1 row)
 |
 | vues_attendu_0
@@ -1077,17 +1077,17 @@ valeurs-jugees: 203
 |
 | nomment_les_lieux | lieux_liste_fermee_attendu_t
 | ----
-| mes_donnees, motifs_refus_remise | t
+| instantane_du_devis, mes_donnees, motifs_refus_remise | t
 | (1 row)
 |
 | nomment_les_labels | labels_liste_fermee_attendu_t
 | ----
-| mes_donnees, motifs_refus_remise | t
+| instantane_du_devis, mes_donnees, motifs_refus_remise | t
 | (1 row)
 |
 | nomment_les_sous_traitants | sous_traitants_liste_fermee_attendu_t
 | ----
-| mes_donnees, motifs_refus_remise | t
+| instantane_du_devis, mes_donnees, motifs_refus_remise | t
 | (1 row)
 |
 |

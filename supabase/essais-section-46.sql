@@ -1047,6 +1047,17 @@ select has_table_privilege('authenticated', 'public.emetteur_sous_traitants', 'r
 -- « porte étroite ») et l'essai 49-remise (cas 14 c, et cas 22 par une
 -- enveloppe `security definer`) la tiennent. La liste ci-dessous ne change
 -- pas : elle l'admettait déjà parmi les lectrices de `emetteur_assurances`.
+--
+-- ET PAR 2c-3a (section 49.10, décidé au commit 1 ; cahier 2c-3a §3.8) :
+-- `instantane_du_devis()` rend les FAITS qu'un aperçu de devis imprime, donc
+-- lit les SIX tables — la fiche « Mon entreprise », ses assurances, les
+-- tarifs, et les lieux, les signes et les sous-traitants que le devis
+-- CHOISIT. Elle entre dans les cinq listes ci-dessous. Elle reste `security
+-- invoker` (`definer_attendu_0` ne bouge pas) et ne lit que pour le SEUL
+-- titulaire du devis : la garde `est_mon_entreprise` (OP027) et un filtre
+-- `pro_id = v_pro` sur chaque table, que l'essai 49-instantane (cas 9)
+-- éprouve par une enveloppe `security definer`, et dont `verifier-devis`
+-- compare la forme ENTIÈRE.
 -- --------------------------------------------------------------------------
 select coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)')
          as hors_liste_attendu_aucune
@@ -1055,12 +1066,12 @@ select coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)')
    and p.prosrc ~ '\m(emetteur_lieux_depot|emetteur_labels|emetteur_sous_traitants|tarifs_pro|emetteur_assurances|emetteur)\M'
    and p.proname <> all (array['tient_l_emetteur', 'tient_l_assurance', 'tient_les_tarifs',
                                'emetteur_incomplet', 'mes_donnees', 'artisans_urgence', 'tient_l_urgence',
-                               'motifs_refus_remise', 'tient_le_lieu_de_depot']);
+                               'motifs_refus_remise', 'tient_le_lieu_de_depot', 'instantane_du_devis']);
 select count(*) filter (where p.prosecdef) as definer_attendu_0,
        string_agg(p.proname, ', ' order by p.proname)
          as les_nomment,
        string_agg(p.proname, ', ' order by p.proname)
-         = 'artisans_urgence, emetteur_incomplet, mes_donnees, motifs_refus_remise, tient_l_urgence' as liste_attendu_t
+         = 'artisans_urgence, emetteur_incomplet, instantane_du_devis, mes_donnees, motifs_refus_remise, tient_l_urgence' as liste_attendu_t
   from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
  where ns.nspname = 'public' and p.prosrc ~ '\m(emetteur_lieux_depot|emetteur_labels|emetteur_sous_traitants|tarifs_pro|emetteur_assurances|emetteur)\M';
 select (select count(*) from pg_views
@@ -1074,7 +1085,7 @@ select (select count(*) from pg_views
 -- ferait rougir.
 select coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)') as nomment_les_lieux,
        coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)')
-         = 'mes_donnees, motifs_refus_remise' as lieux_liste_fermee_attendu_t
+         = 'instantane_du_devis, mes_donnees, motifs_refus_remise' as lieux_liste_fermee_attendu_t
   from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
  where ns.nspname = 'public' and p.prosrc ~ '\memetteur_lieux_depot\M';
 -- ET DEPUIS 2b-6 (24/11/2026) : `emetteur_labels` (46.2 ter) et
@@ -1086,12 +1097,12 @@ select coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)') as n
 -- mot, et `emetteur` cherché entier ne les voyait pas.
 select coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)') as nomment_les_labels,
        coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)')
-         = 'mes_donnees, motifs_refus_remise' as labels_liste_fermee_attendu_t
+         = 'instantane_du_devis, mes_donnees, motifs_refus_remise' as labels_liste_fermee_attendu_t
   from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
  where ns.nspname = 'public' and p.prosrc ~ '\memetteur_labels\M';
 select coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)') as nomment_les_sous_traitants,
        coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)')
-         = 'mes_donnees, motifs_refus_remise' as sous_traitants_liste_fermee_attendu_t
+         = 'instantane_du_devis, mes_donnees, motifs_refus_remise' as sous_traitants_liste_fermee_attendu_t
   from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
  where ns.nspname = 'public' and p.prosrc ~ '\memetteur_sous_traitants\M';
 

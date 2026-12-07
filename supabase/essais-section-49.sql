@@ -1245,6 +1245,13 @@ select t as table_,
 -- (`est_mon_entreprise`) est écrite dans sa lecture, elle n'écrit RIEN, et
 -- elle n'entre dans aucune des deux listes `definer` (27b, 27c : inchangées).
 -- Son essai est `essais-section-49-remise.sql`.
+--
+-- ET À 2c-3a (section 49.10, décidé au commit 1 ; cahier 2c-3a §3.8) :
+-- `instantane_du_devis()` lit le devis, ses lignes et sa ventilation pour
+-- rendre les faits qu'un aperçu imprime. `security invoker`, sa garde
+-- (`est_mon_entreprise`, OP027) écrite dans sa lecture, elle n'écrit RIEN,
+-- et n'entre dans aucune des deux listes `definer` (27b, 27c : inchangées).
+-- Son essai est `essais-section-49-instantane.sql`.
 \echo '--- 27a. le motif : qui nomme les tables (prosrc + prosqlbody, guillemets dépliés, commentaires et chaînes retirés, AUCUN regard en avant)'
 with corps as (
   select n.nspname, p.proname, p.prosecdef,
@@ -1260,7 +1267,7 @@ with corps as (
    where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and p.prokind in ('f', 'p')
 )
 select string_agg(nspname || '.' || proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M')
-         = 'public.mes_donnees, public.motifs_refus_remise, public.recalcule_devis, public.tient_le_devis' as liste_fermee_attendu_t,
+         = 'public.instantane_du_devis, public.mes_donnees, public.motifs_refus_remise, public.recalcule_devis, public.tient_le_devis' as liste_fermee_attendu_t,
        string_agg(nspname || '.' || proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M') as qui_les_nomme,
        string_agg(proname, ', ') filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and prosecdef) as definer_attendu_recalcule_devis,
        count(*) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and proname ~ '^admin_') as admin_attendu_0

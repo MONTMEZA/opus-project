@@ -873,17 +873,30 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
      valable n'est à joindre (rang 11). Sa porte étroite, réécrite en le
      décidant, est tenue par `verifier-emetteur` ; elle ne rend toujours
      aucun montant, ni rien de l'assureur. */
+  /* …ET `instantane_du_devis` DEPUIS 2c-3a (section 49.10, décidé au commit
+     1 ; cahier 2c-3a §3.8), dans les listes « émetteur », « tarifs »,
+     « devis », « lieux », « signes » et « sous-traitants » — pas dans celle
+     de la base de postes, qu'elle ne lit pas. Elle rend les faits qu'un
+     aperçu de devis imprime : elle lit donc les prix (le devis, ses lignes,
+     les tarifs) et « Mon entreprise », mais pour le SEUL titulaire du
+     devis — `security invoker`, la garde `est_mon_entreprise` dans sa
+     lecture (OP027 pour le devis d'un autre comme pour un devis inventé),
+     un filtre `pro_id = v_pro` sur chaque table, éprouvé par l'essai
+     `essais-section-49-instantane.sql` (cas 9, une enveloppe `security
+     definer`). « Vos tarifs et vos prix » reste vrai : aucun écran ne montre
+     à un artisan les prix d'un autre, et elle ne rend que les siens. Sa
+     forme entière est comparée par `verifier-devis` (section 27). */
   const LISTES = [
     { tables: /\b(emetteur_assurances|emetteur)\b/,
-      permises: ['tient_l_emetteur', 'tient_l_assurance', 'emetteur_incomplet', 'mes_donnees', 'motifs_refus_remise'] },
+      permises: ['tient_l_emetteur', 'tient_l_assurance', 'emetteur_incomplet', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
     { tables: /\btarifs_pro\b/,
-      permises: ['tient_les_tarifs', 'emetteur_incomplet', 'mes_donnees', 'artisans_urgence', 'tient_l_urgence'] },
+      permises: ['tient_les_tarifs', 'emetteur_incomplet', 'mes_donnees', 'artisans_urgence', 'tient_l_urgence', 'instantane_du_devis'] },
     /* LA TROISIÈME, au lot 1 du devis : les prix des lignes. Le cahier y
        mettait aussi `tient_la_ligne_de_devis` ; elle n'en nomme plus depuis
        que le plafond de lignes compte sous le verrou de `recalcule_devis`
        (étape 3, 21/10/2026 — `verifier-devis` B-22 tient la liste EXACTE). */
     { tables: DEVIS_NOMME,
-      permises: ['tient_le_devis', 'recalcule_devis', 'mes_donnees', 'motifs_refus_remise'] },
+      permises: ['tient_le_devis', 'recalcule_devis', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
     /* LA QUATRIÈME, au lot P (section 50) : les phrases et les prix de
        référence de la base de postes. Son déclencheur et l'export, rien
        d'autre — ni une fonction `admin_*`, ni une fonction de la section 49.
@@ -899,7 +912,7 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
        Ni `tient_l_emetteur`, ni une fonction `admin_*` : la première entrée
        ne les couvre PAS (mot entier), et c'est voulu. */
     { tables: /\bemetteur_lieux_depot\b/,
-      permises: ['tient_le_lieu_de_depot', 'mes_donnees', 'motifs_refus_remise'] },
+      permises: ['tient_le_lieu_de_depot', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
     /* LA SIXIÈME ET LA SEPTIÈME, à l'étape 2b-6 (sections 46.2 ter et 46.2
        quater) : les signes de qualité et les sous-traitants. Leur
        déclencheur (qui ne nomme aucune table : une permission, pas une
@@ -911,9 +924,9 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
        `admin_*` : aucune n'a à les lire, et la première entrée ne les
        couvre PAS (mot entier), c'est voulu. */
     { tables: /\bemetteur_labels\b/,
-      permises: ['tient_le_label', 'mes_donnees', 'motifs_refus_remise'] },
+      permises: ['tient_le_label', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
     { tables: /\bemetteur_sous_traitants\b/,
-      permises: ['tient_le_sous_traitant', 'mes_donnees', 'motifs_refus_remise'] },
+      permises: ['tient_le_sous_traitant', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
   ];
   const sansCommentairesSql = (t) => {
     let sortie = '';

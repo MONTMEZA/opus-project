@@ -2244,18 +2244,28 @@ if (!E) {
        ont le droit de nommer chacune : son déclencheur (qui n'en lit rien),
        l'export RGPD (les siens), et `motifs_refus_remise` (le rang 14 — sa
        porte étroite est ci-dessous). */
+    /* …ET `instantane_du_devis` DANS LES CINQ LISTES DEPUIS 2c-3a (section
+       49.10, décidé au commit 1 ; cahier 2c-3a §3.8) : elle rend les FAITS
+       qu'un aperçu imprime, donc lit « Mon entreprise », ses assurances, les
+       lieux, les signes et les sous-traitants qu'un devis CHOISIT, et les
+       tarifs — pour le SEUL titulaire du devis : `security invoker` (la
+       règle « aucune `definer` » ci-dessous reste), la garde
+       `est_mon_entreprise` (OP027), un filtre `pro_id = v_pro` sur chaque
+       table, éprouvé par l'essai `essais-section-49-instantane.sql` (cas 9,
+       une enveloppe `security definer`). Sa forme ENTIÈRE est comparée par
+       `verifier-devis` (section 27). */
     const PRIVEES = /\b(tarifs_pro|emetteur_assurances|emetteur_lieux_depot|emetteur_labels|emetteur_sous_traitants|emetteur)\b/;
     const LISTES = [
       { tables: /\b(emetteur_assurances|emetteur)\b/,
-        permises: ['tient_l_emetteur', 'tient_l_assurance', 'emetteur_incomplet', 'mes_donnees', 'motifs_refus_remise'] },
+        permises: ['tient_l_emetteur', 'tient_l_assurance', 'emetteur_incomplet', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
       { tables: /\btarifs_pro\b/,
-        permises: ['tient_les_tarifs', 'emetteur_incomplet', 'mes_donnees', 'artisans_urgence', 'tient_l_urgence'] },
+        permises: ['tient_les_tarifs', 'emetteur_incomplet', 'mes_donnees', 'artisans_urgence', 'tient_l_urgence', 'instantane_du_devis'] },
       { tables: /\bemetteur_lieux_depot\b/,
-        permises: ['tient_le_lieu_de_depot', 'mes_donnees', 'motifs_refus_remise'] },
+        permises: ['tient_le_lieu_de_depot', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
       { tables: /\bemetteur_labels\b/,
-        permises: ['tient_le_label', 'mes_donnees', 'motifs_refus_remise'] },
+        permises: ['tient_le_label', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
       { tables: /\bemetteur_sous_traitants\b/,
-        permises: ['tient_le_sous_traitant', 'mes_donnees', 'motifs_refus_remise'] },
+        permises: ['tient_le_sous_traitant', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
     ];
     const fonctions = [...SCHEMA.matchAll(
       /create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?(\w+)\s*\(([\s\S]*?)\bas\s+(\$\w*\$)([\s\S]*?)\3/gi,

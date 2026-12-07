@@ -748,10 +748,17 @@ select has_table_privilege('anon', 'public.sos_availability', 'select')   as sos
 -- --------------------------------------------------------------------------
 \echo ''
 \echo '=== 14. Qui lit ces tables : une liste fermee, aucune security definer, aucune vue ==='
+-- ET PAR 2c-3a (section 49.10, décidé au commit 1 ; cahier 2c-3a §3.8) :
+-- `instantane_du_devis` rend les faits qu'un aperçu de devis imprime — elle
+-- lit donc `tarifs_pro` (les frais de déplacement) et « Mon entreprise » —,
+-- pour le SEUL titulaire du devis : `security invoker` (`definer_attendu_0`
+-- ne bouge pas), la garde `est_mon_entreprise` (OP027) et un filtre
+-- `pro_id = v_pro` par table, éprouvé par l'essai 49-instantane (cas 9).
+-- Elle entre dans les deux listes.
 -- --------------------------------------------------------------------------
 select string_agg(p.proname, ', ' order by p.proname) as nomment_tarifs_pro,
        string_agg(p.proname, ', ' order by p.proname)
-         = 'artisans_urgence, emetteur_incomplet, mes_donnees, tient_l_urgence' as liste_fermee_attendu_t
+         = 'artisans_urgence, emetteur_incomplet, instantane_du_devis, mes_donnees, tient_l_urgence' as liste_fermee_attendu_t
   from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
  where ns.nspname = 'public' and p.prosrc ~ '\mtarifs_pro\M';
 -- `motifs_refus_remise` depuis le lot 2b (05/11/2026) : elle lit le régime
@@ -771,7 +778,7 @@ select string_agg(p.proname, ', ' order by p.proname) as nomment_tarifs_pro,
 -- `s.pro_id = v_pro`, rang 14), qui y étaient déjà : la liste ne change pas.
 select string_agg(p.proname, ', ' order by p.proname) as nomment_emetteur,
        string_agg(p.proname, ', ' order by p.proname)
-         = 'emetteur_incomplet, mes_donnees, motifs_refus_remise' as liste_fermee_attendu_t
+         = 'emetteur_incomplet, instantane_du_devis, mes_donnees, motifs_refus_remise' as liste_fermee_attendu_t
   from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
  where ns.nspname = 'public' and p.prosrc ~ '\m(emetteur_lieux_depot|emetteur_labels|emetteur_sous_traitants|emetteur_assurances|emetteur)\M';
 select count(*) filter (where p.prosecdef) as definer_attendu_0

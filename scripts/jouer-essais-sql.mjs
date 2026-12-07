@@ -163,6 +163,13 @@ export const ESSAIS = [
   },
   { nom: 'essais-section-49-remise', raison: 'ce qui empêche la remise d’un devis : le cœur de 2c' },
   {
+    nom: 'essais-section-49-instantane',
+    raison: 'l’instantané d’un devis calculé par la base (2c-3a) : la garde, les filtres éprouvés par une enveloppe '
+      + 'definer, le jour de Paris, les droits, les chemins de champs-instantane.json',
+    annonce: { motif: /FIN — (\d+) refus attendus/ },
+    audit: true,
+  },
+  {
     nom: 'essais-section-50',
     raison: 'la base de postes, et la parité de la clé de rapprochement',
     annonce: { motif: /FIN — (\d+) refus attendus/ },

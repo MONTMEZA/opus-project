@@ -943,12 +943,12 @@ valeurs-jugees: 126
 | === 14. Qui lit ces tables : une liste fermee, aucune security definer, aucune vue ===
 | nomment_tarifs_pro | liste_fermee_attendu_t
 | ----
-| artisans_urgence, emetteur_incomplet, mes_donnees, tient_l_urgence | t
+| artisans_urgence, emetteur_incomplet, instantane_du_devis, mes_donnees, tient_l_urgence | t
 | (1 row)
 |
 | nomment_emetteur | liste_fermee_attendu_t
 | ----
-| emetteur_incomplet, mes_donnees, motifs_refus_remise | t
+| emetteur_incomplet, instantane_du_devis, mes_donnees, motifs_refus_remise | t
 | (1 row)
 |
 | definer_attendu_0

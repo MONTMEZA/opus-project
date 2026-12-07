@@ -1412,7 +1412,7 @@ valeurs-jugees: 201
 | --- 27a. le motif : qui nomme les tables (prosrc + prosqlbody, guillemets dépliés, commentaires et chaînes retirés, AUCUN regard en avant)
 | liste_fermee_attendu_t | qui_les_nomme | definer_attendu_recalcule_devis | admin_attendu_0
 | ----
-| t | public.mes_donnees, public.motifs_refus_remise, public.recalcule_devis, public.tient_le_devis | recalcule_devis | 0
+| t | public.instantane_du_devis, public.mes_donnees, public.motifs_refus_remise, public.recalcule_devis, public.tient_le_devis | recalcule_devis | 0
 |
 | --- 27b. sans texte : les fonctions security definer EXÉCUTABLES SANS COMPTE (par anon) — il n y en a aucune, et une seule suffit à rougir
 | definer_anon_attendu_aucune

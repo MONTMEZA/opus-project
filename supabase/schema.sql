@@ -16612,6 +16612,252 @@ comment on function public.motifs_refus_remise(uuid) is
   'refus pour un devis d''un autre et pour un devis qui n''existe pas). Ne lit jamais l''origine '
   'du devis (D4-c). Phrases identiques à MOTIFS_DEVIS (src/lib/devis.js). Section 49.9.';
 
+-- --------------------------------------------------------------------------
+--  49.10 L'INSTANTANÉ D'UN DEVIS, CALCULÉ PAR LA BASE (lot 2c, étape 2c-3a)
+-- --------------------------------------------------------------------------
+--  `instantane_du_devis(p_devis)` rend les FAITS qu'un aperçu imprime — la
+--  forme de `instantaneDuDevis` (src/lib/instantane-devis.js, version 3),
+--  MOINS ce que la base ne sait pas encore : `statut` (STATUT,
+--  src/data/legal.js), `mode` et `versions` (les numéros du code qui
+--  compose). L'application les ajoute pour l'APERÇU. Elle LIT, et rien
+--  d'autre : aucune écriture, aucun numéro, aucun figeage (2c-3b). La remise
+--  de 2c-3b figera ce calcul — avec un statut et des versions que la BASE
+--  tiendra, jamais ceux qu'un téléphone enverrait.
+--
+--  - `plpgsql`, corps en texte : aucune dépendance enregistrée (cas 27d de
+--    l'essai 49) ; `stable` : une seule photo de la base, et `now()` est
+--    l'instant du début de la transaction ;
+--  - `security invoker` : elle lit À TRAVERS les politiques, comme le
+--    téléphone ; ET chaque table de « Mon entreprise », l'entreprise et le
+--    client sont lus avec `pro_id = v_pro`, les lignes et la ventilation
+--    avec `devis_id = d.id` (elles n'existent que par le devis gardé) :
+--    appelée demain par la remise (une `security definer`), la RLS ne
+--    filtrera plus ;
+--  - `set timezone = 'UTC'` : un horodatage rendu tel quel (quatre chemins)
+--    ne dépend pas du fuseau de la session ;
+--  - le devis est lu par colonnes NOMMÉES, jamais `select *` : une colonne
+--    fermée un jour à `authenticated`, même une qu'elle ne rend pas, la
+--    ferait échouer EN ENTIER ;
+--  - la garde est DANS la lecture du devis (le modèle de
+--    `motifs_refus_remise`) : OP027, la même phrase pour le devis d'un autre
+--    et pour un devis qui n'existe pas ;
+--  - le jour est celui de PARIS, posé par la base, jamais un paramètre ; il
+--    vient de la même HORLOGE que la remise de 2c-3b, pas forcément du même
+--    jour (un aperçu se fait un jour, la remise un autre).
+-- --------------------------------------------------------------------------
+create or replace function public.instantane_du_devis(p_devis uuid)
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = public
+set timezone = 'UTC'
+as $$
+declare
+  d          record;
+  v_pro      uuid;
+  v_jour     date := (now() at time zone 'Europe/Paris')::date;
+  v_coches   text[];
+  v_valable  text;
+  v_resultat jsonb;
+begin
+  -- 1. Le devis, s'il est à l'entreprise de l'appelant : la garde est DANS
+  --    la lecture, et les colonnes sont NOMMÉES une à une.
+  select x.id, x.pro_id, x.objet, x.lieu_adresse, x.lieu_code_postal, x.lieu_ville,
+         x.delai_execution, x.validite_jours, x.cout_devis_centimes, x.retenue_garantie_centiemes,
+         x.remise_centiemes, x.remise_centimes, x.remise_ht_centimes,
+         x.acompte_centiemes, x.acompte_centimes, x.acompte_nature, x.acompte_ttc_centimes,
+         x.total_ht_centimes, x.total_tva_centimes, x.total_ttc_centimes, x.total_ttc_options_centimes,
+         x.client_id, x.pour_qui, x.pour_qui_client,
+         x.dechets_concerne, x.energie_travaux, x.engage_decennale,
+         x.acompte_a_la_signature, x.chantier_neuf_conso, x.chantier_neuf_conso_le, x.chantier_neuf_tva,
+         x.dechets_quantite_milliemes, x.dechets_unite, x.dechets_flux, x.dechets_sur_place,
+         x.dechets_lieux, x.dechets_sans_depot, x.dechets_cout_centimes,
+         x.energie_sans_label, x.energie_sous_traitance, x.energie_sous_traitants
+    into d
+    from public.devis x
+   where x.id = p_devis
+     and public.est_mon_entreprise(x.pro_id);
+  if not found then
+    raise exception 'Ce devis n’existe pas, ou il n’est pas le vôtre.'
+      using errcode = 'OP027';
+  end if;
+  v_pro := d.pro_id;
+
+  -- 2. La réponse « à quel titre » VALABLE (la règle de `v_valable`, 49.9,
+  --    et de `pourQuiValable`, devis.js) et les travaux COCHÉS
+  --    (`travauxCoches` : « Aucun de ces travaux » exactement ne coche rien).
+  v_valable := case when d.client_id is not null and d.pour_qui_client = d.client_id
+                    then d.pour_qui end;
+  v_coches := case when d.energie_travaux is null or d.energie_travaux = array['aucun']::text[]
+                   then '{}'::text[] else d.energie_travaux end;
+
+  -- 3. L'instantané. L'objet `devis` est fait de DEUX appels : une fonction
+  --    ne prend pas plus de 100 arguments, et 2c-3b ajoutera des colonnes.
+  select jsonb_build_object(
+    'version', 3,
+    'devis',
+      jsonb_build_object(
+        'id', d.id, 'objet', d.objet, 'lieu_adresse', d.lieu_adresse,
+        'lieu_code_postal', d.lieu_code_postal, 'lieu_ville', d.lieu_ville,
+        'delai_execution', d.delai_execution, 'validite_jours', d.validite_jours,
+        'cout_devis_centimes', d.cout_devis_centimes,
+        'retenue_garantie_centiemes', d.retenue_garantie_centiemes,
+        'remise_centiemes', d.remise_centiemes, 'remise_centimes', d.remise_centimes,
+        'remise_ht_centimes', d.remise_ht_centimes,
+        'acompte_centiemes', d.acompte_centiemes, 'acompte_centimes', d.acompte_centimes,
+        'acompte_nature', d.acompte_nature, 'acompte_ttc_centimes', d.acompte_ttc_centimes,
+        'total_ht_centimes', d.total_ht_centimes, 'total_tva_centimes', d.total_tva_centimes,
+        'total_ttc_centimes', d.total_ttc_centimes,
+        'total_ttc_options_centimes', d.total_ttc_options_centimes,
+        'client_id', d.client_id, 'dechets_concerne', d.dechets_concerne,
+        'energie_travaux', d.energie_travaux, 'engage_decennale', d.engage_decennale)
+      || jsonb_build_object(
+        'acompte_a_la_signature', d.acompte_a_la_signature,
+        'chantier_neuf_conso', d.chantier_neuf_conso,
+        'chantier_neuf_conso_le', d.chantier_neuf_conso_le,
+        'chantier_neuf_tva', d.chantier_neuf_tva,
+        'dechets_quantite_milliemes', d.dechets_quantite_milliemes, 'dechets_unite', d.dechets_unite,
+        'dechets_flux', d.dechets_flux, 'dechets_sur_place', d.dechets_sur_place,
+        'dechets_lieux', d.dechets_lieux, 'dechets_sans_depot', d.dechets_sans_depot,
+        'dechets_cout_centimes', d.dechets_cout_centimes,
+        'energie_sans_label', d.energie_sans_label,
+        'energie_sous_traitance', d.energie_sous_traitance,
+        'energie_sous_traitants', d.energie_sous_traitants,
+        'pour_qui_valable', v_valable,
+        'ventilation', (
+          select coalesce(jsonb_agg(jsonb_build_object(
+                   'taux_tva_centiemes', t.taux_tva_centiemes, 'base_centimes', t.base_centimes,
+                   'remise_centimes', coalesce(t.remise_centimes, 0), 'tva_centimes', t.tva_centimes,
+                   'nb_lignes', t.nb_lignes)
+                 order by t.taux_tva_centiemes desc), '[]'::jsonb)
+            from public.devis_tva t
+           where t.devis_id = d.id and t.nb_lignes > 0)),
+    'lignes', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'id', l.id, 'ordre', l.ordre, 'type', l.type, 'designation', l.designation,
+               'quantite_milliemes', l.quantite_milliemes, 'unite', l.unite,
+               'prix_unitaire_centimes', l.prix_unitaire_centimes,
+               'taux_tva_centiemes', l.taux_tva_centiemes, 'total_centimes', l.total_centimes,
+               'offert', l.offert is true,
+               'fourniture_non_comprise', l.fourniture_non_comprise is true,
+               'urgence', l.urgence is true)
+             order by l.ordre, l.id), '[]'::jsonb)
+        from public.devis_lignes l
+       where l.devis_id = d.id),
+    'entreprise', (
+      select jsonb_build_object(
+               'siren', r.siren, 'siret', r.siret, 'denomination', r.denomination,
+               'nom_commercial', r.nom_commercial, 'est_ei', r.est_ei,
+               'forme_juridique', r.forme_juridique, 'tva', r.tva, 'est_siege', r.est_siege,
+               'adresse', r.adresse, 'code_postal', r.code_postal, 'commune', r.commune,
+               'maj_insee', r.maj_insee,
+               'verifie_le', (r.verifie_le at time zone 'Europe/Paris')::date,
+               'source', r.source)
+        from public.entreprise_registre r
+       where r.pro_id = v_pro and r.retiree_le is null),
+    'emetteur', (
+      select jsonb_build_object(
+               'denomination_ei', e.denomination_ei, 'registre', e.registre,
+               'greffe_ville', e.greffe_ville, 'capital_centimes', e.capital_centimes,
+               'capital_variable', e.capital_variable, 'en_liquidation', e.en_liquidation,
+               'locataire_gerant', e.locataire_gerant,
+               'etablissement_adresse', e.etablissement_adresse,
+               'etablissement_code_postal', e.etablissement_code_postal,
+               'etablissement_ville', e.etablissement_ville,
+               'siege_adresse', e.siege_adresse, 'siege_code_postal', e.siege_code_postal,
+               'siege_ville', e.siege_ville, 'telephone', e.telephone, 'email', e.email,
+               'regime_tva', e.regime_tva, 'mediateur_nom', e.mediateur_nom,
+               'mediateur_adresse', e.mediateur_adresse, 'mediateur_site', e.mediateur_site,
+               'garantie_legale_texte', e.garantie_legale_texte,
+               'garantie_commerciale_texte', e.garantie_commerciale_texte,
+               'sav_texte', e.sav_texte,
+               'modalites_paiement_texte', e.modalites_paiement_texte,
+               'modalites_execution_texte', e.modalites_execution_texte,
+               'reclamations_texte', e.reclamations_texte,
+               'presentation_devis', e.presentation_devis, 'logo_chemin', e.logo_chemin)
+        from public.emetteur e
+       where e.pro_id = v_pro),
+    'assurances', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'nature', a.nature, 'libelle', a.libelle, 'assureur_nom', a.assureur_nom,
+               'assureur_coordonnees', a.assureur_coordonnees, 'couverture', a.couverture,
+               'numero_contrat', a.numero_contrat, 'valide_jusquau', a.valide_jusquau,
+               'created_at', a.created_at, 'attestation_chemin', a.attestation_chemin)
+             order by a.created_at nulls first, a.id), '[]'::jsonb)
+        from public.emetteur_assurances a
+       where a.pro_id = v_pro),
+    'tarifs', (
+      select jsonb_build_object(
+               'frais_deplacement_centimes', t.frais_deplacement_centimes,
+               'frais_deplacement_texte', t.frais_deplacement_texte)
+        from public.tarifs_pro t
+       where t.pro_id = v_pro),
+    'preuve_tva', (
+      select jsonb_build_object(
+               'numero', v.numero, 'siren', v.siren, 'source', v.source,
+               'reconnu_le', v.reconnu_le, 'declare_le', v.declare_le,
+               'declaration_texte', v.declaration_texte)
+        from public.preuves_tva v
+       where v.pro_id = v_pro),
+    'lieux', case when d.dechets_concerne is false then '[]'::jsonb else (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'id', l.id, 'raison_sociale', l.raison_sociale, 'adresse', l.adresse,
+               'code_postal', l.code_postal, 'ville', l.ville,
+               'type_installation', l.type_installation, 'libelle', l.libelle)
+             order by u.n), '[]'::jsonb)
+        from unnest(d.dechets_lieux) with ordinality as u(id, n)
+        join public.emetteur_lieux_depot l on l.id = u.id and l.pro_id = v_pro
+       where not exists (select 1 from unnest(d.dechets_lieux) with ordinality as p(id, n)
+                          where p.id = u.id and p.n < u.n)) end,
+    'labels', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'id', g.id, 'organisme', g.organisme, 'intitule', g.intitule,
+               'reference', g.reference, 'categories', g.categories,
+               'valide_jusquau', g.valide_jusquau, 'justificatif_chemin', g.justificatif_chemin)
+             order by g.created_at nulls first, g.id), '[]'::jsonb)
+        from public.emetteur_labels g
+       where g.pro_id = v_pro and g.categories && v_coches),
+    'sous_traitants', case when d.energie_sous_traitance is not true then '[]'::jsonb else (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'id', s.id, 'raison_sociale', s.raison_sociale, 'siret', s.siret,
+               'label_detient', s.label_detient, 'label_categories', s.label_categories,
+               'label_valide_jusquau', s.label_valide_jusquau,
+               'label_justificatif_chemin', s.label_justificatif_chemin)
+             order by u.n), '[]'::jsonb)
+        from unnest(d.energie_sous_traitants) with ordinality as u(id, n)
+        join public.emetteur_sous_traitants s on s.id = u.id and s.pro_id = v_pro
+       where not exists (select 1 from unnest(d.energie_sous_traitants) with ordinality as p(id, n)
+                          where p.id = u.id and p.n < u.n)) end,
+    'client', (
+      select jsonb_build_object(
+               'nom', c.nom, 'type', coalesce(nullif(c.type, ''), 'particulier'),
+               'siret', nullif(c.siret, ''), 'adresse', nullif(c.adresse, ''),
+               'code_postal', nullif(c.code_postal, ''), 'ville', nullif(c.ville, ''))
+        from public.clients c
+       where c.id = d.client_id and c.pro_id = v_pro),
+    'jour', v_jour,
+    'annee', extract(year from v_jour)::int)
+  into v_resultat;
+  return v_resultat;
+end;
+$$;
+
+/* Retirée à PUBLIC ET à `anon` : PostgreSQL accorde `execute` à PUBLIC sur
+   toute fonction neuve, et Supabase l'accorde aussi à `anon` (le piège de la
+   section 38). Un visiteur n'a pas de devis. */
+revoke all on function public.instantane_du_devis(uuid) from public, anon;
+grant execute on function public.instantane_du_devis(uuid) to authenticated;
+
+comment on function public.instantane_du_devis(uuid) is
+  'L''instantané du devis p_devis : les faits qu''un aperçu imprime, dans la forme de '
+  'instantaneDuDevis (src/lib/instantane-devis.js, version 3), sans statut, mode ni versions '
+  '(l''application les ajoute pour l''aperçu). Lecture seule, security invoker ; les tables de '
+  '« Mon entreprise », l''entreprise et le client filtrés par l''entreprise du devis, les lignes et la '
+  'ventilation par le devis gardé ; le jour est celui de Paris, posé par la base. Réservée au '
+  'titulaire (OP027, la même phrase pour un devis d''un autre et pour un devis qui n''existe pas). '
+  'Section 49.10 (lot 2c, étape 2c-3a).';
+
 -- ==========================================================================
 --  50. LA BASE DE POSTES — ce que l'artisan FIXE lui-même (lot P)
 --      (23/10/2026)
