@@ -1265,11 +1265,26 @@ select string_agg(nspname || '.' || proname, ', ' order by proname) filter (wher
        string_agg(proname, ', ') filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and prosecdef) as definer_attendu_recalcule_devis,
        count(*) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and proname ~ '^admin_') as admin_attendu_0
   from corps;
-\echo '--- 27b. sans texte : les fonctions security definer EXÉCUTABLES par un client (anon ou authenticated), comparées à la liste relevée le 21/10/2026, plus admin_valider_pieces (lot S-a, 25/10/2026 : valider la pièce que l administration a vue) et peut_faire_un_devis (lot S-b, 26/10/2026 : dire AVANT la saisie si un nouveau devis peut se rattacher à une demande, sans rien dire d une demande qui n est pas à l appelant) et remonter_publication (lot S-c, 30/10/2026 : la seule écriture de la remise en avant, et de son historique, que le client ne peut pas écrire), et quatre du lot S-d (30/10/2026) : profil_public (la fiche publique d un particulier, ville aux seuls pros), ma_fiche_pro (SA fiche pro entière, colonnes privées comprises), admin_etat_des_fiches (la suspension, pour l administration seule) et mes_donnees_sans_masquage (ce que la RLS cacherait à tort dans l export, et seulement ce qui concerne l appelant) — une NOUVELLE, quelle qu elle soit, rougit'
+-- 27b EN DEUX LISTES (étape 0 de 2c-3a, C6 de son cahier) : la
+-- liste unique « anon OU authenticated » ne bougeait pas quand un `revoke …
+-- from anon` disparaissait — les 31 fonctions sont déjà ouvertes aux comptes
+-- connectés. Mesuré sur `d759079` : `schema.sql` rejoué sans sa ligne 60
+-- (`revoke execute on function public.mon_compte() from anon`), `mon_compte`
+-- devenait appelable SANS COMPTE et cet essai rendait la même sortie. Une
+-- fonction `security definer` ouverte à `anon` se lit maintenant à part : il
+-- n'y en a AUCUNE. (L'essai 50, cas 13, garde sa liste en union, exprès : la
+-- propriété « aucune `definer` appelable sans compte » est tenue ici, à UN
+-- endroit ; la doubler doublerait la maintenance sans rien voir de plus.)
+\echo '--- 27b. sans texte : les fonctions security definer EXÉCUTABLES SANS COMPTE (par anon) — il n y en a aucune, et une seule suffit à rougir'
+select coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)') as definer_anon_attendu_aucune
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+ where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and p.prosecdef
+   and has_function_privilege('anon', p.oid, 'execute');
+\echo '--- 27b bis. sans texte : les fonctions security definer EXÉCUTABLES par un compte connecté (authenticated), comparées à la liste relevée le 21/10/2026, plus admin_valider_pieces (lot S-a, 25/10/2026 : valider la pièce que l administration a vue) et peut_faire_un_devis (lot S-b, 26/10/2026 : dire AVANT la saisie si un nouveau devis peut se rattacher à une demande, sans rien dire d une demande qui n est pas à l appelant) et remonter_publication (lot S-c, 30/10/2026 : la seule écriture de la remise en avant, et de son historique, que le client ne peut pas écrire), et quatre du lot S-d (30/10/2026) : profil_public (la fiche publique d un particulier, ville aux seuls pros), ma_fiche_pro (SA fiche pro entière, colonnes privées comprises), admin_etat_des_fiches (la suspension, pour l administration seule) et mes_donnees_sans_masquage (ce que la RLS cacherait à tort dans l export, et seulement ce qui concerne l appelant) — une NOUVELLE, quelle qu elle soit, rougit'
 with ouvertes as (
   select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and p.prosecdef
-     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))
+     and has_function_privilege('authenticated', p.oid, 'execute')
 )
 select count(*) as definer_ouvertes_attendu_31,
        coalesce(string_agg(proname, ', ' order by proname) filter (where proname not in (

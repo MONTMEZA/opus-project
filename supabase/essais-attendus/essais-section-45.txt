@@ -9,7 +9,7 @@ essai: essais-section-45
 
 [partie essai]
 erreurs: 43
-valeurs-jugees: 0
+valeurs-jugees: 1
 [erreurs]
 | @ --- B1. inscription pro SANS preuve (attendu : ERROR OP006, et aucun compte)
 |   OP006 Inscription professionnelle impossible : votre SIRET n'a pas été retrouvé au répertoire Sirene depuis moins de 24 heures. Revenez à l'étape « Votre entreprise » et touchez « Vérifier ».
@@ -97,6 +97,7 @@ valeurs-jugees: 0
 | @ --- C13. …et le squatteur ne peut pas la REPRENDRE (attendu : ERROR OP007)
 |   OP007 Cette entreprise est déjà rattachée à un compte Opus, ou réservée par l'administration d'Opus : elle ne peut pas être rattachée automatiquement.
 [valeurs]
+| horodatages_distincts_attendu_t = t
 [sortie]
 |
 | ##### A. LA DONNÉE EXISTE, ET LA LECTURE MARCHE #####
@@ -771,7 +772,7 @@ valeurs-jugees: 0
 | (1 row)
 |
 | ROLLBACK
-| --- C12. LE SQUAT : T récupère son entreprise par un TRANSFERT (attendu : S retirée avec la note, T pro et titulaire, S prévenu, deux lignes au journal)
+| --- C12. LE SQUAT : T récupère son entreprise par un TRANSFERT (attendu : S retirée avec la note, T pro et titulaire, S prévenu, deux lignes au journal, à deux horodatages distincts)
 | BEGIN
 | SET
 | SET
@@ -802,6 +803,11 @@ valeurs-jugees: 0
 | entreprise_transferee | entreprise | {siren,statut}
 | demande_pro_acceptee | demande_pro | {motif,siren,statut}
 | (2 rows)
+|
+| horodatages_distincts_attendu_t
+| ----
+| t
+| (1 row)
 |
 | ROLLBACK
 | --- C13. …et le squatteur ne peut pas la REPRENDRE (attendu : ERROR OP007)

@@ -24,6 +24,19 @@
  * cinq fois, sans base (une option inconnue, un nom sous CI, `--comme-github`
  * avec un nom, un lancement par un LIEN, une liste qui ne correspond plus).
  *
+ * ET IL FIGE CE QUI DÉCIDE D'UN ROUGE (étape 0 de 2c-3a, 07/12/2026). Faire
+ * tourner les fonctions pures ne suffisait pas : ce qui NOURRIT le compteur
+ * `rouges` de `principal()` n'était tenu par rien. Mesuré sur `d759079` :
+ * `if (pbs.length) rouges += 1;` changé en `rouges += 0;` laissait ce
+ * contrôle et `verifier-atelier` à 0 — l'essai imprimait ✘, le bilan ✔, le
+ * code 0 ; même chose en retirant `comparer(…)`, seul juge de dix-huit
+ * essais ; et un `--verifier` de générateur muet (`if (false && …)`)
+ * laissait un fichier de parité faux sans un rouge. Les sections 4 à 6 de
+ * `principal()`, le corps de `jouerParite` et le bloc `--verifier` de chaque
+ * générateur de `PARITES` sont donc comparés ENTIERS à leur copie figée
+ * ci-dessous, comme la colle du bilan : les changer se DÉCIDE, dans le même
+ * diff que la copie.
+ *
  * Il ne demande pas PostgreSQL : son nom commence par `verifier-`, il tourne
  * dans `npm run verifier`, partout. (Ce n'est PAS `verifier-essais-sql`, que
  * verifier-atelier refuse à dessein : un contrôle qui LANCERAIT les essais
@@ -39,7 +52,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ESSAIS, HORS_LISTE, PARITES, ORACLE, DOSSIER_ATTENDUS,
   analyser, auditer, casDeLaSortie, codeDuBilan, comparer, ecartsDeLaListe, essaiVersTexte, gardesDeFiger,
-  juger, lireAttendus, lireSource, normaliseur, verdictPropre,
+  juger, lireAttendus, lireSource, normaliseur, pariteVersTexte, verdictPropre,
 } from './jouer-essais-sql.mjs';
 
 const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -297,6 +310,235 @@ console.log('\nLe code de sortie (le bilan)');
     + 'console.log(`\\n${bilan.phrase}\\n`); return bilan.code;';
   verifier('la fin de `principal()` rend le code de `codeDuBilan`, et rien d’autre (forme figée)', colle === COLLE,
     `reçu : ${colle.slice(0, 300)}…`);
+}
+
+/* ==========================================================================
+   CE QUI DÉCIDE D'UN ROUGE, FIGÉ — étape 0 de 2c-3a (07/12/2026 : V1, CT-2,
+   CT-1, CT-6 du cahier de 2c-3a)
+   ==========================================================================
+   Les copies ci-dessous sont la FORME de ces lignes : les commentaires
+   barre-étoile retirés, chaque ligne réduite à ses blancs simples (la
+   comparaison réduit aussi les blancs entre les lignes). Une ligne changée
+   ici est une DÉCISION, prise dans le même diff que le code. Ce qu'elles
+   tiennent :
+   - SECTIONS_4_A_6 : dans `principal()`, le texte entre les marques
+     « /* 4. LES ESSAIS » et « /* 7. --figer » — les essais, le rattrapage,
+     la famille D et les parités : leurs neuf `rouges += …` (dont trois dans
+     les branches `--figer` ; la colle du bilan est figée plus haut) et
+     chaque `comparer(…)`, seul juge des essais qui n'ont aucune valeur
+     jugée ;
+   - JOUER_PARITE : le corps de `jouerParite` — sans son `pb.push(…)`, une
+     parité qui « ne correspond plus » était verte ;
+   - GENERATEURS_FIGES : pour CHAQUE générateur de `PARITES` (la liste est
+     fermée dans les deux sens), ses déclarations de `SORTIE`, `VERIFIER` et
+     `texte`, et son bloc `if (VERIFIER) { … } else { … }`, jusqu'à la fin du
+     fichier : c'est lui qui compare le fichier commité à ce que la base rend.
+     Une parité ajoutée (le commit 2 de 2c-3a) ajoute SON générateur ici. */
+const SECTIONS_4_A_6 = [
+  "for (const entree of ESSAIS) {",
+  "if (!veut(entree.nom)) continue;",
+  "joues += 1;",
+  "if (entree.procedure === 'rattrapage-lot-t') {",
+  "const r = jouerRattrapage(g, entree, sorties, jour);",
+  "let pbs = [...r.problemes];",
+  "const a = lire(entree.nom);",
+  "if (opts.figer) {",
+  "const r2 = jouerRattrapage(g, entree, sorties, jour, '_bis');",
+  "const pareil = MOITIES.every(([n]) => r.parties[n] && r2.parties[n] && r.parties[n].projection.join('\\n') === r2.parties[n].projection.join('\\n'));",
+  "if (!pareil) pbs.push('deux passages de la procédure ne rendent pas la même sortie : rien à figer.');",
+  "for (const [n] of MOITIES) {",
+  "if (!r.parties[n]) continue;",
+  "pbs.push(...gardesDeFiger(r.parties[n], r.source, a?.parties[n], { accepterLaPerte: opts.accepterLaPerte })",
+  ".map((p) => `moitié « ${n} » : ${p}`));",
+  "}",
+  "if (pbs.length) refus.push([entree.nom, pbs]);",
+  "else aEcrire.push([entree.nom, rattrapageVersTexte(entree.nom, r), a, r]);",
+  "ligne(!pbs.length, entree.nom, s1(r.duree), pbs.length ? 'NON FIGÉ' : 'à figer', pbs);",
+  "if (pbs.length) rouges += 1;",
+  "continue;",
+  "}",
+  "if (a) {",
+  "if (a.entete['notice-premier-rejeu'] !== r.notice) pbs.push(`la notice du rattrapage a changé : attendu « ${a.entete['notice-premier-rejeu']} », reçu « ${r.notice} ».`);",
+  "for (const [n] of MOITIES) {",
+  "if (!r.parties[n]) continue;",
+  "if (!a.parties[n]) { pbs.push(`moitié « ${n} » absente de l’oracle.`); continue; }",
+  "pbs.push(...comparer(entree.nom, r.parties[n], a.parties[n]).map((p) => `moitié « ${n} » : ${p}`));",
+  "}",
+  "}",
+  "const nbc = MOITIES.map(([n]) => r.parties[n]?.cellules.length ?? 0).join(' / ');",
+  "ligne(!pbs.length, entree.nom, s1(r.duree), `12 étapes · valeurs jugées ${nbc}`, pbs);",
+  "if (pbs.length) rouges += 1;",
+  "continue;",
+  "}",
+  "const source = lireSource(readFileSync(join(RACINE, `supabase/${entree.nom}.sql`), 'utf8'));",
+  "const kf = verifierFichiersLus(source, entree.nom);",
+  "if (kf.length) { ligne(false, entree.nom, '—', 'pas joué', kf); rouges += 1; continue; }",
+  "const { run, r, propres, source: lue } = jouerEssai(g, modele, entree, sorties, jour);",
+  "writeFileSync(join(sorties, `${entree.nom}.projection`), `${r.projection.join('\\n')}\\n`);",
+  "const detail = `${String(r.erreurs.length).padStart(3)} erreurs attendues · ${String(r.cellules.length).padStart(3)} valeurs jugées`;",
+  "if (opts.figer) {",
+  "const pbs = [...propres];",
+  "const bis = jouerEssai(g, modeleBis, entree, sorties, jour, '_bis');",
+  "if (bis.r.projection.join('\\n') !== r.projection.join('\\n')) {",
+  "const k = r.projection.findIndex((p, i) => p !== bis.r.projection[i]);",
+  "pbs.push(`deux modèles construits l’un après l’autre ne rendent pas la même sortie (ligne ${k + 1} : « ${r.projection[k]} » / « ${bis.r.projection[k]} ») : rien à figer.`);",
+  "}",
+  "const ancien = lire(entree.nom);",
+  "pbs.push(...gardesDeFiger(r, lue, ancien?.parties.essai, { accepterLaPerte: opts.accepterLaPerte }));",
+  "if (pbs.length) { refus.push([entree.nom, pbs]); rouges += 1; } else aEcrire.push([entree.nom, essaiVersTexte(entree.nom, r), ancien, { parties: { essai: r } }]);",
+  "ligne(!pbs.length, entree.nom, s1(run.duree), `${detail} · ${pbs.length ? 'NON FIGÉ' : 'à figer'}`, pbs);",
+  "continue;",
+  "}",
+  "const a = lire(entree.nom);",
+  "const pbs = [...propres, ...(a?.parties.essai ? comparer(entree.nom, r, a.parties.essai)",
+  ": [`l’oracle ${DOSSIER_ATTENDUS}/${entree.nom}.txt n’a pas de partie « essai » : refigez-le.`])];",
+  "ligne(!pbs.length, entree.nom, s1(run.duree), detail, pbs);",
+  "if (pbs.length) rouges += 1;",
+  "}",
+  "const procedures = PROCEDURES_A_DEUX.filter((p) => veut(p.nom));",
+  "if (opts.figer && procedures.length) console.log('\\n (la famille D ne se fige pas : son oracle est écrit dans le script)');",
+  "if (procedures.length && !opts.figer) {",
+  "const decor = `decor_${process.pid}`;",
+  "g.creerBase(decor, modele);",
+  "const d = g.jouer(decor, 'supabase/essais-section-49.sql', join(sorties, 'decor-famille-d.sortie'));",
+  "if (d.code !== 0) {",
+  "procedures.forEach((p) => ligne(false, p.nom, '—', 'pas joué', [`le décor (l’essai 49) a rendu le code ${d.code}`]));",
+  "rouges += procedures.length;",
+  "} else {",
+  "console.log('');",
+  "for (const p of procedures) {",
+  "joues += 1;",
+  "const r = await jouerProcedure(g, decor, p, sorties);",
+  "ligne(!r.problemes.length, p.nom, s1(r.duree), p.titre, r.problemes);",
+  "if (r.problemes.length) rouges += 1;",
+  "}",
+  "}",
+  "g.supprimerBase(decor);",
+  "}",
+  "for (const p of PARITES) {",
+  "if (!veut(p.nom)) continue;",
+  "joues += 1;",
+  "console.log('');",
+  "const r = jouerParite(g, p, sorties);",
+  "const a = lire(p.nom);",
+  "const pbs = [...r.problemes];",
+  "if (opts.figer) {",
+  "if (pbs.length) { refus.push([p.nom, pbs]); rouges += 1; } else aEcrire.push([p.nom, pariteVersTexte(p, r.cas), a, null]);",
+  "} else if (a && r.cas !== null && Number(a.entete.cas) !== r.cas) {",
+  "pbs.push(`${r.cas} cas au lieu de ${a.entete.cas} : des situations ont été retirées (ou ajoutées) du générateur. Si c’est voulu : \\`npm run essais-sql -- --figer ${p.nom}\\`.`);",
+  "}",
+  "ligne(!pbs.length, p.nom, s1(r.duree), `${r.cas ?? '?'} cas`, pbs);",
+  "if (pbs.length && !opts.figer) rouges += 1;",
+  "}",
+];
+const JOUER_PARITE = [
+  "function jouerParite(g, p, sorties) {",
+  "const t0 = Date.now();",
+  "const r = spawnSync(process.execPath, [join(RACINE, p.script), '--verifier'], {",
+  "cwd: RACINE, env: g.env, encoding: 'utf8', timeout: DELAI_ESSAI_S * 1000, killSignal: 'SIGKILL', maxBuffer: 1 << 26,",
+  "});",
+  "const texte = `${r.stdout || ''}${r.stderr || ''}`;",
+  "writeFileSync(join(sorties, `${p.nom}.sortie`), texte);",
+  "const m = texte.match(/✔ .*\\((\\d+) cas\\)/);",
+  "const pb = [];",
+  "if (r.status === 1 && /ne correspond plus/.test(texte)) pb.push(`${p.fichier} ne correspond plus à ce que la base rend : relancer le générateur, relire le diff.`);",
+  "else if (r.status !== 0 || !m) pb.push(`le générateur n’a pas pu se lancer (code ${r.status}) : « ${texte.trim().split('\\n').slice(-2).join(' / ').slice(0, 300)} »`);",
+  "return { cas: m ? Number(m[1]) : null, problemes: pb, duree: Date.now() - t0 };",
+  "}",
+];
+const GENERATEURS_FIGES = {
+  'scripts/generer-cas-remise.mjs': {
+    declarations: [
+      "const SORTIE = join(RACINE, 'supabase', 'cas-remise.json');",
+      "const VERIFIER = process.argv.includes('--verifier');",
+      "const texte = `{\"_lisez_moi\": ${JSON.stringify(LISEZ_MOI)},\\n\"cas\": [\\n${cas.map((c) => JSON.stringify(c)).join(',\\n')}\\n]}\\n`;",
+    ],
+    bloc: [
+      "if (VERIFIER) {",
+      "let actuel = '';",
+      "try { actuel = readFileSync(SORTIE, 'utf8'); } catch { }",
+      "if (actuel !== texte) {",
+      "console.error('✘ supabase/cas-remise.json ne correspond plus à ce que la base rend : relancez '",
+      "+ '`node scripts/generer-cas-remise.mjs`, relisez le diff, et commitez-le.');",
+      "process.exit(1);",
+      "}",
+      "console.log(`✔ supabase/cas-remise.json correspond à ce que la base rend (${cas.length} cas)`);",
+      "} else {",
+      "writeFileSync(SORTIE, texte);",
+      "const motifs = cas.reduce((t, c) => t + c.attendu.length, 0);",
+      "console.log(`${cas.length} cas écrits dans supabase/cas-remise.json (${motifs} motifs, `",
+      "+ `${cas.filter((c) => c.attendu.length === 0).length} cas où rien ne manque)`);",
+      "}",
+    ],
+  },
+};
+
+console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
+{
+  const forme = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').trim();
+  const fige = (lignes) => lignes.join(' ').replace(/\s+/g, ' ').trim();
+  /* Le premier écart, avec ce qui l'entoure : le diff doit pouvoir se lire. */
+  const ecart = (recu, attendu) => {
+    if (recu === attendu) return '';
+    let k = 0;
+    while (k < recu.length && k < attendu.length && recu[k] === attendu[k]) k += 1;
+    return `premier écart au caractère ${k} — attendu « …${attendu.slice(Math.max(0, k - 60), k + 60)}… », `
+      + `reçu « …${recu.slice(Math.max(0, k - 60), k + 60)}… »`;
+  };
+  /* Une marque doit être là UNE fois : deux « /* 4. LES ESSAIS » rendraient
+     la tranche ambiguë. */
+  const unique = (texte, marque) => {
+    const i = texte.indexOf(marque);
+    return i >= 0 && i === texte.lastIndexOf(marque) ? i : -1;
+  };
+  const jouer = readFileSync(SCRIPT, 'utf8');
+
+  const d4 = unique(jouer, '    /* 4. LES ESSAIS');
+  const d7 = unique(jouer, '    /* 7. --figer');
+  const sections = d4 < 0 || d7 < d4 ? '' : forme(jouer.slice(d4, d7));
+  verifier('les sections 4 à 6 de `principal()` — les essais, le rattrapage, la famille D, les parités : leurs `rouges += …` '
+    + 'et leurs `comparer(…)` — : forme figée', sections !== '' && sections === fige(SECTIONS_4_A_6),
+  sections === '' ? 'les marques « /* 4. LES ESSAIS » et « /* 7. --figer » ne sont plus là, une fois chacune, dans cet ordre'
+    : ecart(sections, fige(SECTIONS_4_A_6)));
+
+  const dp = unique(jouer, 'function jouerParite(');
+  const fp = dp < 0 ? -1 : jouer.indexOf('\n}\n', dp);
+  const parite = dp < 0 || fp < 0 ? '' : forme(jouer.slice(dp, fp + 2));
+  verifier('le corps de `jouerParite` — ce qui fait d’une parité un rouge — : forme figée',
+    parite !== '' && parite === fige(JOUER_PARITE), parite === '' ? '`function jouerParite(` introuvable, ou là deux fois' : ecart(parite, fige(JOUER_PARITE)));
+
+  const scripts = PARITES.map((p) => p.script);
+  verifier('chaque générateur de `PARITES` a sa forme figée ici, et aucune forme figée n’est orpheline (une parité ajoutée fige SON générateur)',
+    scripts.length === Object.keys(GENERATEURS_FIGES).length && scripts.every((s) => Object.hasOwn(GENERATEURS_FIGES, s)),
+    `PARITES : ${scripts.join(', ')} ; formes figées : ${Object.keys(GENERATEURS_FIGES).join(', ')}`);
+  for (const p of PARITES) {
+    const f = GENERATEURS_FIGES[p.script];
+    if (!f) continue;
+    let src = '';
+    try { src = readFileSync(join(RACINE, p.script), 'utf8'); } catch { src = ''; }
+    const sans = src.replace(/\/\*[\s\S]*?\*\//g, '');
+    const decl = ['SORTIE', 'VERIFIER', 'texte'].map((n) => sans.match(new RegExp(`^const ${n} = .*$`, 'gm')) || []);
+    const declarations = decl.every((m) => m.length === 1) ? fige(decl.map((m) => m[0])) : '';
+    verifier(`${p.script} : ses déclarations de \`SORTIE\`, \`VERIFIER\` et \`texte\` (le fichier comparé, l’option, ce qu’on compare) : forme figée`,
+      declarations !== '' && declarations === fige(f.declarations),
+      declarations === '' ? 'chacune doit être déclarée UNE fois, en tête de ligne (`const NOM = …`)' : ecart(declarations, fige(f.declarations)));
+    const db = unique(src, '\nif (VERIFIER) {');
+    const bloc = db < 0 ? '' : forme(src.slice(db + 1));
+    verifier(`${p.script} : son bloc \`if (VERIFIER) { … } else { … }\`, jusqu’à la fin du fichier — un \`--verifier\` muet laissait un fichier faux — : forme figée`,
+      bloc !== '' && bloc === fige(f.bloc), bloc === '' ? '`if (VERIFIER) {` introuvable en tête de ligne, ou là deux fois' : ecart(bloc, fige(f.bloc)));
+  }
+
+  /* CT-6 : la plomberie ne nomme aucun générateur en dur. L'oracle d'une
+     parité est exactement ce que `pariteVersTexte` écrit pour SON entrée —
+     l'oracle de `cas-remise` n'a pas changé d'un octet en le vérifiant. */
+  for (const p of PARITES) {
+    let o = '';
+    try { o = readFileSync(join(RACINE, DOSSIER_ATTENDUS, `${p.nom}.txt`), 'utf8'); } catch { o = ''; }
+    const cas = Number(lireAttendus(o).entete.cas);
+    verifier(`l’oracle de « ${p.nom} » s’écrit exactement comme \`pariteVersTexte\` l’écrit, en nommant SON script (${p.script})`,
+      o !== '' && Number.isInteger(cas) && pariteVersTexte(p, cas) === o,
+      o === '' ? 'oracle absent' : `attendu :\n${pariteVersTexte(p, cas)}`);
+  }
 }
 
 console.log('\nLa liste fermée, sur un dossier temporaire (C8)');

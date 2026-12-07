@@ -92,6 +92,20 @@ console.log('\nLe journal');
   verifier('l’horodatage est `clock_timestamp()`, pas `now()`',
     /created_at\s+timestamptz not null default clock_timestamp\(\)/.test(section25),
     '`now()` donne l’heure de début de transaction : deux actes y seraient indiscernables');
+  /* …et l'`alter … set default` qui SUIT le `create table` : c'est la valeur
+     d'une base déjà en place, où `create table if not exists` ne rejoue
+     rien. Ce contrôle ne lisait que le `create table` : l'`alter` remis à
+     `now()`, il affichait ✔ (mesuré sur d759079, étape 0 de 2c-3a, C5 du
+     cahier). Il exige maintenant UN seul `alter … created_at set default` du
+     journal, à `clock_timestamp()`, et aucun `drop default` ; l'essai 45
+     (cas C12) compte les horodatages distincts de deux actes d'une même
+     transaction. */
+  const defautsDuJournal = [...sansCommentaires(sql).matchAll(
+    /alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:public\s*\.\s*)?"?journal_admin"?\s+alter\s+(?:column\s+)?"?created_at"?\s+(set\s+default\s+[^;]*|drop\s+default)\s*;/gi,
+  )].map((m) => m[1].replace(/\s+/g, ' ').trim());
+  verifier('…et l’`alter … set default` qui le suit (la valeur d’une base déjà en place) aussi : une seule fois, sans `drop default`',
+    defautsDuJournal.length === 1 && /^set default clock_timestamp\(\)$/i.test(defautsDuJournal[0]),
+    `relevé : ${defautsDuJournal.join(' | ') || '(aucun)'}`);
 
   verifier('un acte s’ANONYMISE quand son auteur part',
     /create or replace function public\.anonymise_actes_admin/.test(section25)

@@ -841,7 +841,7 @@ select u.type, e.source, e.siret, e.denomination
   from public.users u join public.entreprise_registre e on e.pro_id = u.id where u.id = :D;
 rollback;
 
-\echo '--- C12. LE SQUAT : T récupère son entreprise par un TRANSFERT (attendu : S retirée avec la note, T pro et titulaire, S prévenu, deux lignes au journal)'
+\echo '--- C12. LE SQUAT : T récupère son entreprise par un TRANSFERT (attendu : S retirée avec la note, T pro et titulaire, S prévenu, deux lignes au journal, à deux horodatages distincts)'
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :ADMIN;
@@ -859,6 +859,15 @@ select action, cible_type,
        (select array_agg(k order by k) from jsonb_object_keys(apres) k) as cles_apres
   from public.journal_admin
  where action in ('entreprise_transferee', 'demande_pro_acceptee') order by created_at;
+-- Les deux actes sont écrits DANS LA MÊME TRANSACTION : leurs horodatages
+-- ne diffèrent que si le journal les date par `clock_timestamp()`. Avec
+-- `now()` (l'heure de DÉBUT de transaction), ils seraient égaux, et l'ordre
+-- du journal illisible. Ajouté à l'étape 0 de 2c-3a (C5 de son
+-- cahier) : `set default now()` remis à la place de `clock_timestamp()`
+-- (schema.sql, section 25) laissait cet essai identique, mesuré sur d759079.
+select count(distinct created_at) = 2 as horodatages_distincts_attendu_t
+  from public.journal_admin
+ where action in ('entreprise_transferee', 'demande_pro_acceptee');
 rollback;
 
 \echo '--- C13. …et le squatteur ne peut pas la REPRENDRE (attendu : ERROR OP007)'

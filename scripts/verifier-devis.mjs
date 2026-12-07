@@ -5098,10 +5098,51 @@ console.log('\n  26. l’essai et le témoin');
   const c26 = (/===\s+26\.[\s\S]*?===\s+27\./.exec(essai) || [''])[0];
   const c4q = (/===\s+4\s+quater\.[\s\S]*?===\s+5\./.exec(essai) || [''])[0];
   const unites = D.UNITES.map((u) => u.cle);
+  /* 27b EN DEUX LISTES (étape 0 de 2c-3a, 07/12/2026, C6 du cahier). La
+     liste unique « anon OU authenticated » ne bougeait pas quand un `revoke
+     … from anon` disparaissait : les 31 fonctions sont déjà ouvertes aux
+     comptes connectés (mesuré sur d759079 : `schema.sql` sans sa ligne 60,
+     `mon_compte` appelable SANS COMPTE, et l'essai rendait la même sortie).
+     Cette épingle exigeait la forme en union ; elle exige maintenant deux
+     requêtes, chacune au prédicat SEUL — aucun `or`, et l'autre rôle jamais
+     nommé dans sa requête : remise en union, l'une ou l'autre rougit ici.
+     (L'essai 50, cas 13, garde sa liste en union, exprès : la propriété est
+     tenue à UN endroit, cette liste `anon` de l'essai 49.) */
+  const tranche = (debut, fin) => {
+    const i = c27.indexOf(debut);
+    const j = i < 0 ? -1 : c27.indexOf(fin, i + debut.length);
+    if (i < 0 || j < 0 || c27.indexOf(debut, i + 1) >= 0) return '';
+    return c27.slice(i, j).split('\n').slice(1).join('\n').trim();
+  };
+  const anon27b = (() => {
+    const q = tranche("\\echo '--- 27b. ", "\\echo '--- 27b bis. ");
+    const pourquoi = [
+      [q !== '', 'les titres « --- 27b. » puis « --- 27b bis. » (une fois chacun)'],
+      [(q.match(/;/g) || []).length === 1, 'UNE requête'],
+      [/\bp\.prosecdef\s+and\s+has_function_privilege\(\s*'anon'\s*,\s*p\.oid\s*,\s*'execute'\s*\)\s*;$/i.test(q), 'la clause finit par `p.prosecdef and has_function_privilege(\'anon\', p.oid, \'execute\')`'],
+      [!/authenticated/i.test(q) && !/\bor\b/i.test(q), 'ni `authenticated`, ni `or`'],
+      [/coalesce\(\s*string_agg\([\s\S]*?\)\s*,\s*'\(aucune\)'\s*\)\s+as\s+definer_anon_attendu_aucune\b/i.test(q), '`coalesce(string_agg(…), \'(aucune)\') as definer_anon_attendu_aucune`'],
+    ].filter(([ok]) => !ok).map(([, quoi]) => quoi);
+    return { ok: pourquoi.length === 0, pourquoi: pourquoi.length ? `manque : ${pourquoi.join(' ; ')}` : 'tenu' };
+  })();
+  const auth27b = (() => {
+    const q = tranche("\\echo '--- 27b bis. ", "\\echo '--- 27c. ");
+    const liste = (q.match(/\bproname\s+not\s+in\s+\(([\s\S]*?)\)\)/i) || [])[1] || '';
+    const noms = liste.match(/'[a-z0-9_]+'/g) || [];
+    const pourquoi = [
+      [q !== '', 'les titres « --- 27b bis. » puis « --- 27c. » (une fois chacun)'],
+      [(q.match(/;/g) || []).length === 1, 'UNE requête'],
+      [/\bp\.prosecdef\s+and\s+has_function_privilege\(\s*'authenticated'\s*,\s*p\.oid\s*,\s*'execute'\s*\)\s*\)/i.test(q), 'la clause `p.prosecdef and has_function_privilege(\'authenticated\', p.oid, \'execute\')` seule'],
+      [!/\banon\b/i.test(q) && !/\bor\b/i.test(q), 'ni `anon`, ni `or`'],
+      [/\bas\s+definer_ouvertes_attendu_31\b/i.test(q) && noms.length === 31 && new Set(noms).size === 31, `\`definer_ouvertes_attendu_31\` et 31 noms distincts (${noms.length} lus)`],
+    ].filter(([ok]) => !ok).map(([, quoi]) => quoi);
+    return { ok: pourquoi.length === 0, pourquoi: pourquoi.length ? `manque : ${pourquoi.join(' ; ')}` : 'tenu' };
+  })();
   const preuves = [
     [/pg_get_function_sqlbody\s*\(\s*p\.oid\s*\)/i.test(c27) && /\bp\.prosrc\b/i.test(c27), '27a : le corps lu dans `prosrc` ET `prosqlbody`'],
     [c27.length > 0 && !/\(\?!\\s\*\\\(\)/.test(c27), '27a : AUCUN regard en avant `(?!\\s*\\()` dans le motif (il cachait N9)'],
-    [/definer_ouvertes_attendu_\d+/.test(c27) && /p\.prosecdef\s+and\s+\(has_function_privilege\('anon'/i.test(c27), '27b : les `definer` appelables, en liste fermée'],
+    [anon27b.ok, `27b : les \`definer\` appelables SANS COMPTE (par anon), au prédicat SEUL, en liste fermée VIDE (\`definer_anon_attendu_aucune\`) — ${anon27b.pourquoi}`],
+    [auth27b.ok, `27b bis : les \`definer\` appelables par un compte connecté (authenticated), au prédicat SEUL, en liste fermée de 31 noms — ${auth27b.pourquoi}`],
     [/definer_fermees_attendu_\d+/.test(c27) && /p\.prosecdef\s+and\s+not\s+\(has_function_privilege\('anon'/i.test(c27), '27c : les `definer` NON appelables (déclencheurs compris), en liste fermée'],
     [/\bpg_rewrite\b/i.test(c27) && /\bpg_depend\b/i.test(c27), '27d-e : dépendances, vues et règles'],
     [/\bpg_trigger\b[\s\S]*?not\s+t\.tgisinternal/i.test(c27), '27f : les déclencheurs posés sur les trois tables'],

@@ -47,7 +47,8 @@
  *  5. le rattrapage du lot T, sur la base que la vraie base avait reçue ;
  *  6. la famille D, « deux sessions » (la concurrence, la requête tardive, le
  *     plafond par demande), que l'en-tête de l'essai 49 décrit ;
- *  7. la parité de `cas-remise.json` (`generer-cas-remise --verifier`).
+ *  7. les PARITÉS (la liste `PARITES`) : le `--verifier` de chaque générateur
+ *     (aujourd'hui `generer-cas-remise`, qui juge `cas-remise.json`).
  *
  * CE QUE VEUT DIRE SON CODE DE SORTIE
  * -----------------------------------
@@ -189,10 +190,19 @@ export const HORS_LISTE = [
   },
 ];
 
+/* Les PARITÉS : un générateur qui fait parler une VRAIE fonction de la base
+   et range sa sortie dans un fichier commité, dont un contrôle fait tourner
+   le miroir JavaScript. Chaque entrée porte son `script` (lancé ici avec
+   `--verifier`) ET son `fichier` (ce que le générateur compare) : la
+   plomberie — `jouerParite`, `pariteVersTexte`, `ceQuiNEstPasCommite` — ne
+   nomme aucun générateur en dur (étape 0 de 2c-3a, CT-6 : elle était écrite
+   pour UNE parité, et une seconde aurait nommé le mauvais fichier dans son
+   message et le mauvais script dans l'en-tête de son oracle). */
 export const PARITES = [
   {
     nom: 'parite-cas-remise',
     script: 'scripts/generer-cas-remise.mjs',
+    fichier: 'supabase/cas-remise.json',
     raison: 'la moitié « base » de la parité du point de remise : la vraie fonction rejouée sur les '
       + 'situations de supabase/cas-remise.json, dont `verifier-devis` fait tourner le miroir',
   },
@@ -277,6 +287,13 @@ export function ecartsDeLaListe(racine = RACINE) {
     if (!e.raison) ecarts.push(`L’entrée « ${e.nom} » n’a pas de raison.`);
   }
   for (const nom of [...dedans].filter((n) => dehors.has(n))) ecarts.push(`« ${nom} » est à la fois dans la liste et hors de la liste.`);
+  /* Une parité sans son script ou sans son fichier ferait nommer « undefined »
+     au message et à l'en-tête de l'oracle (CT-6). */
+  for (const p of PARITES) {
+    for (const champ of ['nom', 'script', 'fichier', 'raison']) {
+      if (typeof p[champ] !== 'string' || !p[champ]) ecarts.push(`La parité « ${p.nom ?? '(sans nom)'} » n’a pas de \`${champ}\`.`);
+    }
+  }
   const attendus = existsSync(join(racine, DOSSIER_ATTENDUS))
     ? readdirSync(join(racine, DOSSIER_ATTENDUS)).filter((f) => f.endsWith('.txt')).map((f) => f.replace(/\.txt$/, ''))
     : [];
@@ -1159,7 +1176,7 @@ async function jouerProcedure(g, decor, p, sorties) {
 }
 
 /* ==========================================================================
-   LA PARITÉ DE cas-remise.json
+   LES PARITÉS — le `--verifier` de chaque générateur de `PARITES`
    ========================================================================== */
 function jouerParite(g, p, sorties) {
   const t0 = Date.now();
@@ -1170,7 +1187,7 @@ function jouerParite(g, p, sorties) {
   writeFileSync(join(sorties, `${p.nom}.sortie`), texte);
   const m = texte.match(/✔ .*\((\d+) cas\)/);
   const pb = [];
-  if (r.status === 1 && /ne correspond plus/.test(texte)) pb.push('supabase/cas-remise.json ne correspond plus à ce que la base rend : relancer le générateur, relire le diff.');
+  if (r.status === 1 && /ne correspond plus/.test(texte)) pb.push(`${p.fichier} ne correspond plus à ce que la base rend : relancer le générateur, relire le diff.`);
   else if (r.status !== 0 || !m) pb.push(`le générateur n’a pas pu se lancer (code ${r.status}) : « ${texte.trim().split('\n').slice(-2).join(' / ').slice(0, 300)} »`);
   return { cas: m ? Number(m[1]) : null, problemes: pb, duree: Date.now() - t0 };
 }
@@ -1186,7 +1203,7 @@ const lire = (nom) => {
 
 function ceQuiNEstPasCommite() {
   const r = spawnSync('git', ['-C', RACINE, 'status', '--porcelain', '--', 'supabase', 'scripts/jouer-essais-sql.mjs',
-    'scripts/generer-cas-remise.mjs', 'src/lib', 'src/data', 'package.json', '.github/workflows/verifier.yml'], { encoding: 'utf8' });
+    ...PARITES.map((p) => p.script), 'src/lib', 'src/data', 'package.json', '.github/workflows/verifier.yml'], { encoding: 'utf8' });
   if (r.status !== 0) return null;
   return r.stdout.split('\n').filter(Boolean);
 }
@@ -1510,7 +1527,7 @@ async function principal(argv) {
       const a = lire(p.nom);
       const pbs = [...r.problemes];
       if (opts.figer) {
-        if (pbs.length) { refus.push([p.nom, pbs]); rouges += 1; } else aEcrire.push([p.nom, pariteVersTexte(p.nom, r.cas), a, null]);
+        if (pbs.length) { refus.push([p.nom, pbs]); rouges += 1; } else aEcrire.push([p.nom, pariteVersTexte(p, r.cas), a, null]);
       } else if (a && r.cas !== null && Number(a.entete.cas) !== r.cas) {
         /* Le NOMBRE est figé exprès : retirer des situations du générateur
            PUIS régénérer le fichier laisse `--verifier` vert (« une parité ne
@@ -1599,8 +1616,8 @@ function rattrapageVersTexte(nom, r) {
   return o.join('\n');
 }
 
-function pariteVersTexte(nom, cas) {
-  return [...ENTETE_ATTENDUS(nom, '`node scripts/generer-cas-remise.mjs --verifier`'), `oracle: ${ORACLE}`, `parite: ${nom}`, `cas: ${cas}`, ''].join('\n');
+export function pariteVersTexte(p, cas) {
+  return [...ENTETE_ATTENDUS(p.nom, `\`node ${p.script} --verifier\``), `oracle: ${ORACLE}`, `parite: ${p.nom}`, `cas: ${cas}`, ''].join('\n');
 }
 
 /* --comme-github (critique M6) : ce qui est joué ici doit être ce que GitHub
