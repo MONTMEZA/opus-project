@@ -6863,9 +6863,17 @@ du gabarit avec certains PNG, une erreur du sélecteur de photos qui ne
 s'affichait pas, deux phrases des textes légaux, des trous de contrôle).
 Ce qui suit n'est PAS corrigé, chacun avec sa mesure.
 
+> **Depuis le 06/12/2026 au soir, la vraie base a sa migration**, et la
+> fonction `compte` sa version 6, dans l'ordre de (a). L'essai avec des
+> comptes jetables est fait (06-07/12 : 178 vérifications justes) ; la base
+> est revenue à son état d'avant. **Vous pouvez faire `git pull`, puis
+> `npx expo start -c`** : aucune reconstruction. Ce que l'essai a trouvé
+> est ajouté plus bas, en (b) et (d) ; les questions pour votre iPhone sont
+> en (g).
+
 **(a) Avant de livrer : l'ordre, et il compte (BASE-M2-2)**
 
-- [ ] **D'abord la migration M2 sur la vraie base, puis la fonction
+- [x] **D'abord la migration M2 sur la vraie base, puis la fonction
   `compte` redéployée et RELUE par son empreinte SHA-256 (`7c82ea19…83ad7`
   depuis le 05/12 : un commentaire y a changé), et SEULEMENT ENSUITE votre
   `git pull`.** Les messages des commits ne nomment que la migration
@@ -6875,6 +6883,12 @@ Ce qui suit n'est PAS corrigé, chacun avec sa mesure.
   pour toujours, sans un mot (LU : le cahier v2 le dit lui-même, §2.7). Le
   feu vert ne se donne qu'après la relecture de la fonction. **À écrire
   aussi dans la section M2 de CLAUDE.md**, quand elle sera écrite.
+  > **FAIT le 06/12/2026, dans cet ordre** : la migration
+  > `m2_logo_et_presentation_des_devis` à 22 h 53 (heure de Paris), relevée
+  > avant et après ; la fonction `compte` en version 6, relue identique au
+  > dépôt par son SHA-256 ; l'essai avec des comptes jetables ; puis
+  > seulement votre `git pull`. CLAUDE.md le dit (« La présentation
+  > enregistrée et le logo de l'entreprise — M2 »).
 
 **(b) La base et la fonction `compte`**
 
@@ -6895,17 +6909,37 @@ Ce qui suit n'est PAS corrigé, chacun avec sa mesure.
   traiter avec un quota par compte des espaces privés. Au-delà de 1 000
   fichiers dans un dossier, `compte` le DIT (« n’a pas pu être lu en
   entier ») au lieu de se taire.
+- [ ] **La copie du stockage n'applique ni les types ni la taille de
+  l'espace `logos`** (trouvé par l'essai réel, le 07/12). MESURÉ sur la
+  vraie base : un compte copie un fichier de SON dossier `documents` vers
+  SON dossier `logos` (`POST /storage/v1/object/copy`) ; le PDF y reste
+  `application/pdf` (605 octets), et une image de 2 281 168 octets y entre,
+  alors qu'un envoi direct de l'un et de l'autre est refusé (415, 413). Ce
+  qui tient quand même : l'application n'appelle jamais la copie ; un compte
+  ne peut pas copier le fichier d'un AUTRE (404, mesuré) ; la lecture du
+  logo juge la taille et la signature, et l'aperçu se fait alors sans logo
+  (A9, mesuré) ; la fonction `compte` emporte ces copies (mesuré : 6
+  fichiers retirés, les deux copies comprises). C'est donc une règle de
+  l'espace qu'un client modifié contourne, pas une fuite. **Avant 2c-3,
+  qui figera un devis avec son logo** : décider s'il faut fermer la copie
+  vers `logos` (une règle du stockage, donc une migration), ou relire le
+  type et la taille du fichier au moment de figer. Même famille que
+  BASE-M2-5 (aucune borne au nombre de fichiers).
 - [ ] **La phrase du refus de type (R5) dit « ce n’est pas un PNG ou un
   JPEG », alors que le stockage ne juge que le type ANNONCÉ** (BASE-M2-6).
   Aujourd'hui l'application annonce toujours le bon type : le cas est
   hypothétique (LU). À relire avec le texte EXACT de ce refus (le 415), à
   relever pendant l'essai sur la vraie base ; proposée : « le stockage
   d’Opus a refusé le type annoncé pour ce fichier (il n’accepte que PNG et
-  JPEG) ».
+  JPEG) ». **Relevé le 06/12** : la réponse est HTTP 400, avec pour corps
+  `{"statusCode":"415","error":"invalid_mime_type","message":"mime type
+  application/pdf is not supported"}` — le type ANNONCÉ, nommé tel quel ; et
+  un PDF annoncé `image/png` est ACCEPTÉ. La phrase proposée est donc la
+  juste.
 
 **(c) La page du devis**
 
-- [ ] **Sur le papier de l'iPhone, le logo sort à 26,7 / 23,5 / 16 mm de
+- [x] **Sur le papier de l'iPhone, le logo sort à 26,7 / 23,5 / 16 mm de
   haut, pas à 25 / 22 / 15 mm** (PAGE-M2-2, CTL-3). Les tailles décidées le
   02/12 sont écrites en millimètres du gabarit, et l'iPhone imprime tout,
   texte compris, 6,7 % plus grand (D30 de 2c-1). MESURÉ sur un PDF fait par
@@ -6916,6 +6950,8 @@ Ce qui suit n'est PAS corrigé, chacun avec sa mesure.
   dire, et à vous de décider** : garder, ou écrire 23,4 / 20,6 / 14,1 mm
   pour obtenir 25 / 22 / 15 mm sur le papier (une décision visible : la
   seconde référence des pages changerait).
+  > **Décidé le 06/12/2026 : « Garder ainsi (Recommandé) ».** Rien ne
+  > change : le logo grandit comme tout le reste de la page.
 - [ ] **En « Épuré », le logo pousse vos coordonnées de 26,7 mm vers le
   bas, et « DEVIS » reste en haut à droite** : l'en-tête est nettement
   déséquilibré (MESURÉ au navigateur ; le bas de l'en-tête passe de
@@ -6971,6 +7007,11 @@ Ce qui suit n'est PAS corrigé, chacun avec sa mesure.
   une majuscule après deux-points dans l'étiquette VoiceOver des portes
   (« Photothèque : Une image… »). Le refus anglais du stockage au-delà de
   2 Mio, lui, est traduit depuis le 05/12 (BASE-M2-1).
+- [ ] **La phrase du refus de la RLS peut commencer par une minuscule**
+  (vu par le contrôle de l'essai réel, le 07/12) : « la base a refusé
+  l’enregistrement : vous n’avez pas le … » quand rien ne la précède
+  (`messageClair`, `src/lib/erreurs.js`, le `${sujet}` vide). Vieux de
+  bien avant M2 ; trois caractères à changer, avec son contrôle.
 - [ ] **Un logo envoyé mais jamais enregistré** (ECR-5, suite). Les textes
   légaux le disent depuis le 05/12 (« ou envoyé sans être enregistré »),
   mais l'écran, non : après « Ne pas garder cette image », ou après une
@@ -7033,6 +7074,48 @@ Ce qui suit n'est PAS corrigé, chacun avec sa mesure.
   Au second passage, neuf restent vertes : D1, D9, S110, S39, S112, V20,
   S45, D6, et S89b (qu'une autre vérification voit). Rien à corriger tant qu'on ne touche pas ces vérifications ;
   les doubler une à une est un travail à part.
+
+**(g) Sur votre iPhone, quand vous voudrez**
+
+Dans Opus Dev, après `git pull` et `npx expo start -c` (aucune
+reconstruction). Rien de M2 n'a encore été vu sur un téléphone :
+
+- [ ] 1. « Mon entreprise » → « Présentation de vos devis » : la carte
+  apparaît-elle juste sous « Votre en-tête de devis » ?
+- [ ] 2. Touchez « Choisir la présentation et le logo », puis
+  « Classique » : le cadre du logo change-t-il de forme ? Choisissez un
+  logo dans la Photothèque (un PNG à fond transparent si vous en avez un) :
+  voyez-vous « Préparation de votre logo… » ? Combien de temps avant de le
+  voir ?
+- [ ] 3. Pendant « Envoi du logo… », touchez « Annuler » : que se
+  passe-t-il ?
+- [ ] 4. Touchez « Enregistrer la présentation » : quel message ? La carte
+  montre-t-elle votre logo ?
+- [ ] 5. Ouvrez l'aperçu d'un de vos brouillons : s'ouvre-t-il directement
+  en « Classique » ? Le logo est-il au centre, NET, sans fond gris autour ?
+- [ ] 6. Essayez « Épuré » puis « Compact » : où est le logo ? La phrase du
+  haut du dépliant est-elle claire ?
+- [ ] 7. Combien de pages pour votre brouillon dans chacune ?
+- [ ] 8. Fichiers : choisissez un PDF : quelle phrase ? Et une photo de
+  votre iPhone (HEIC) dans la Photothèque : acceptée ?
+- [ ] 9. Touchez une autre présentation, puis « Retirer le logo de vos
+  devis » deux fois : le choix de présentation est-il toujours là ? Après
+  « Enregistrer », l'aperçu est-il sans logo ?
+- [ ] 10. « Exemple : 1 ligne » → « Détails de la fabrication » : combien
+  d'images ? Puis « Exemple : avec un logo » → « Détails » : El vaut-il
+  `8421e301` ? Combien d'images (1 ou 2) ? Combien de temps pour lire le
+  logo ?
+- [ ] 11. Avec un GROS logo (près de 2 Mo, une photo) : l'aperçu
+  s'ouvre-t-il ? Combien de temps (« Détails ») ?
+- [ ] 12. Fermez Opus, rouvrez, rouvrez l'aperçu : toujours « Classique » ?
+- [ ] 13. Facultatif, avec VoiceOver : qu'entendez-vous sur l'image du logo
+  dans « Mon entreprise », et quand un logo est prêt ?
+- [ ] 14. Facultatif : « Exemple : 60 lignes » : toujours les mêmes codes
+  qu'avant (E1 `eca09b1c`, E5 `329616fc`, E60 `3c820a3c`, Eu `57b90ad1`,
+  En `eb09f397`, Ec `8d46d808`, Ek `b93f90c3`, tampon `04bea5c4`) ?
+
+Le logo que vous enregistrerez est le premier VRAI de la base : un fichier
+privé, dans votre dossier de `logos`, que seul votre compte lit.
 
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 

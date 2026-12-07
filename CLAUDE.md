@@ -16059,6 +16059,389 @@ enregistré et le logo —, dont le cahier (dans le dossier de travail) prévoit
 déjà de partir du gabarit de M1 bis : `VERSION_GABARIT` 4 → 5, A.6 change
 encore, et Ec aussi si la page « Classique » des exemples bouge.
 
+> **M2 est faite, migrée et essayée sur la vraie base depuis le
+> 06-07/12/2026** : la section suivante.
+
+### La présentation enregistrée et le logo de l'entreprise — M2 (05-06/12/2026)
+
+La base : `supabase/schema.sql` 46.1 bis (deux colonnes d'`emetteur`) et
+section 54 (l'espace privé `logos`), `supabase/essais-section-54.sql`. La
+fonction Edge `compte`, qui vide aussi `logos`. Ce qui DÉCIDE, dans des
+fichiers que `node` fait tourner : `src/lib/logo.js` (nouveau, n'importe
+rien : ce qu'Opus accepte comme logo et le plan de sa préparation),
+`src/lib/emetteur.js` (`TEXTES_DE_LA_PRESENTATION`, le réducteur du mode,
+`colonnesAEnvoyer`, `messageApresPresentation`), le gabarit
+(`devis-html.js`), la composition (`document-devis.js`), l'instantané
+(`instantane-devis.js`, version 3, 148 chemins). Ce qui branche le
+téléphone : `src/lib/media.js` (`choisirLogo`, `preparerLogo`),
+`src/lib/storage.js` (`lireLeLogo`), `src/lib/api.js` (`envoyerLogo`,
+`enregistrerPresentation`). L'écran : `src/components/FichePresentation.js`
+(nouveau), `MonEntreprise.js`, `ApercuDevis.js`, `etapes-apercu.js`. Et,
+déménagés pour le poids : `src/lib/empreintes-apercu.js`,
+`src/lib/notes-pro.js`, `scripts/donnees/mentions-recettes.mjs`. Les
+contrôles : `verifier-apercu` (C.13, une seconde référence des pages « avec
+logo », H.6), `verifier-emetteur` (section 6), `verifier-stockage`
+(B ter, et la fonction `compte` FAITE TOURNER dans un banc),
+`verifier-moderation`, `verifier-legal`, `verifier-imports`,
+`lire-exports`, `mesure-apercu` et `mesure-devis`. Commits `b9d6933`,
+`e8861f3` (étape 0), `70cde89` (0 bis, le poids), `5c00091` (1, la base et
+la fonction `compte`), `ae5f531`, `68f5ded`, `b37e8dd`, `e2a8dc9` (2a),
+`6cd0489` (2b), `56a2109` (3), `8f7c55c` (4), `3e04c0f` et `424c704` (la
+relecture), `2799a30` (l'épreuve des corrections), du 05/12 à 14 h 56 au
+06/12 à 1 h 36, heure de Paris. Le cahier, ses critiques et les bancs sont
+dans le dossier de travail de la session, pas dans le dépôt. Une seule
+relecture (« Accélérer »).
+
+**Aucun module natif, aucun paquet nouveau, aucune reconstruction** :
+`expo-image-picker`, `expo-document-picker` et `expo-image-manipulator`
+(`SaveFormat.PNG`) sont dans Opus Dev depuis le 26/11. **Rien n'est
+numéroté, remis ni envoyé** : le logo ne sort pas du téléphone, il n'apparaît
+que dans l'aperçu ; « Document d’essai — sans valeur » reste sur chaque page.
+
+#### Ce qui est construit
+
+- **Dans « Mon entreprise »**, une carte « Présentation de vos devis », juste
+  sous « Votre en-tête de devis » : la présentation enregistrée (« Aucune
+  choisie : l’aperçu de vos devis s’ouvre en « Épuré ». » tant que rien n'est
+  écrit), le logo, et « Choisir la présentation et le logo ». Elle ouvre un
+  mode plein écran (`FichePresentation.js`) : les trois présentations en
+  boutons radio ; le logo choisi depuis la **Photothèque** ou **Fichiers**
+  (jamais l'Appareil photo : décision du 01/12), préparé sur le téléphone,
+  puis montré dans un cadre qui suit la présentation (« Votre logo
+  s’imprimera à peu près ainsi ») ; « Retirer le logo de vos devis » en deux
+  appuis. **Rien n'est écrit sans « Enregistrer la présentation »**, et
+  toucher la présentation déjà choisie n'est pas un changement.
+- **La base** (46.1 bis et 54) : `emetteur.presentation_devis` (`epure`,
+  `classique`, `compact`, ou vide) et `emetteur.logo_chemin`
+  (`<pro_id>/logo-<13 chiffres>.png` ou `.jpg`, un seul niveau, dans SON
+  dossier), nullables et SANS défaut — vide veut dire « jamais choisi » :
+  l'aperçu s'ouvre en « Épuré », et les fiches existantes ne changent pas ;
+  deux contraintes en `_check` (`emetteur_presentation_check`,
+  `emetteur_logo_chemin_check`) ; `tient_l_emetteur()` les rogne comme le
+  reste ; un espace **PRIVÉ** `logos` (2 097 152 octets, PNG et JPEG
+  seulement), deux règles `to authenticated` (« envoi de mes logos » : son
+  dossier ET la forme exacte du nom ; « lecture de mes logos » : son dossier),
+  **aucune règle de remplacement ni de suppression** (la règle D5 du lot
+  S-a), aucune table, aucune fonction `security definer`, aucun `grant`,
+  aucune règle pour l'administration.
+- **La fonction `compte`** vide aussi `logos`, **et dit ses échecs** : une
+  liste refusée par le stockage, une arborescence trop profonde ou un dossier
+  de 1 000 entrées ou plus rendent une phrase et une ligne de journal
+  (« Ménage incomplet »), jamais « 0 retiré » sans erreur.
+- **La préparation** (`planDePreparation` dans `logo.js`, exécuté par
+  `preparerLogo`) : décidée par les OCTETS, jamais par l'extension ; un PDF,
+  un SVG, un fichier Photoshop ou Illustrator refusés avec une phrase qui
+  nomme le format (R1, R2, R8) ; une photo de l'iPhone (HEIC), un AVIF →
+  JPEG ; un TIFF, un BMP, un GIF, un WebP → PNG ; un fichier de plus de 30 Mo
+  ou de plus de 12 000 pixels de côté refusé AVANT tout décodage (R4 bis) ;
+  puis **toujours redessiné** (plus grand côté 1 200 pixels au plus, jamais
+  agrandi, la transparence d'un PNG gardée, l'orientation appliquée), et sous
+  1 048 576 octets (un second passage à 800 pixels, sinon R4). Un logo de
+  moins de 600 pixels de large est dit « petit ».
+- **L'envoi** : le FICHIER d'abord (un POST dans `logos`, jamais un
+  remplacement), la COLONNE ensuite ; un fichier envoyé dont la colonne a
+  échoué est GARDÉ, et l'appui suivant n'écrit que la colonne (T28 :
+  « Votre logo est envoyé, mais pas enregistré : touchez de nouveau
+  « Enregistrer », il ne sera pas renvoyé. »). Seules les colonnes
+  changées par un appui partent (`colonnesAEnvoyer`) ; le grand formulaire
+  de « Mon entreprise » ne les envoie JAMAIS. L'upsert partiel rend la ligne
+  ENTIÈRE relue (`.select().single()`). Pendant une préparation ou un envoi,
+  rien d'autre n'est actif, et les sorties de « Mon entreprise » l'attendent.
+- **La page** : le logo **une fois, en haut de la première page** — centré
+  en « Classique » (25 mm de haut au plus), en haut à gauche en « Épuré »
+  (22 mm), **en haut à droite en « Compact »** (15 mm) —, **jamais agrandi**.
+  L'élément et ses règles n'entrent dans la page que quand le document porte
+  un logo : **une page sans logo est identique au caractère près** à celle de
+  M1 bis.
+- **L'aperçu d'un devis s'ouvre dans la présentation ENREGISTRÉE** ; les deux
+  autres s'essaient toujours sans rien écrire, ni relire. Le logo est lu au
+  moment de l'aperçu (une adresse signée de 60 s, sa taille jugée AVANT de
+  l'encoder, 15 s au plus) ; **un logo illisible ne refuse pas l'aperçu** :
+  la page SANS logo, et une phrase au-dessus du document (A9). Une
+  présentation inconnue de cette version ouvre « Épuré » sans refuser.
+- **Un sixième exemple d'Opus Dev**, « Exemple : avec un logo » (un PNG de
+  480 × 180 dessiné par `scripts/generer-logo-demo.mjs`, sans lettre ni nom,
+  jamais dans la version publiée), et une empreinte de plus dans « Détails
+  de la fabrication », **El `8421e301`**. Les huit autres n'ont pas bougé :
+  E1 `eca09b1c`, E5 `329616fc`, E60 `3c820a3c`, Eu `57b90ad1`, En
+  `eb09f397`, Ec `8d46d808`, Ek `b93f90c3`, tampon `04bea5c4`.
+- **Les versions** : l'instantané monte SEUL à 3 (étape 2a :
+  `presentation_devis` et `logo_chemin` entrent dans l'émetteur, 148
+  chemins ; les octets du logo, eux, sont un paramètre de la composition),
+  puis la composition et le gabarit montent ENSEMBLE à 5 (étape 2b) ;
+  `VERSIONS_DU_RENDU` `{ composition: 5, gabarit: 5 }`.
+- **Les textes légaux** (`VERSION = '2026-12-05'`, jamais publiée) : la
+  présentation, le logo privé, ce qui reste après un retrait, et les deux
+  phrases des CGU (Q3, plus bas) ; « Combien de temps » : « Un certificat, un
+  justificatif, une attestation ou un logo qui ne sert plus — retiré d’une
+  fiche, remplacé, ou envoyé sans être enregistré — reste dans votre espace
+  privé jusqu’à la suppression de votre compte. » ; « Cookies et traceurs » :
+  l'aperçu d'un devis est fabriqué dans le dossier temporaire de
+  l'application, et effacé.
+- **Le poids** : avec la carte, le `.hbc` iOS PASSAIT le plafond de
+  8 127 733 octets (de 16 545). D'abord l'invisible (`70cde89`, −8 038
+  octets : le calcul des empreintes d'Opus Dev, les styles d'`Option`, les
+  recettes des textes officiels sortis du paquet) ; puis Q4 : **les données
+  de la démonstration** (`demo.js`, `devis-demo.js`) **ne se chargent plus
+  que dans la branche `if (__DEV__)` d'`api.js`**, donc quittent le paquet
+  publié — ce qui sert aussi en vrai en est sorti avant (`notes-pro.js`,
+  `formats-publication.js`). Mesuré par GitHub sur `2799a30` : **8 078 085
+  octets, 49 648 sous le plafond**, qui n'a pas été relevé.
+
+#### Les décisions du propriétaire
+
+Les six du 01/12 sont dans « Les trois modèles et le logo — décisions du
+01/12, et M0 » (dont : le choix une fois, dans « Mon entreprise » ; le fichier
+du logo PRIVÉ ; PNG ou JPEG depuis la Photothèque ou Fichiers). Puis :
+
+| date | question | sa réponse | ce qu'elle a construit |
+|---|---|---|---|
+| 02/12 | Q1 — le logo en « Compact » | **« À droite (Recommandé) »**, confirmée après l'essai « au milieu » qu'il avait demandé | en haut à droite, au-dessus de « DEVIS » : la seule place mesurée qui n'ajoute aucune page (à gauche ou au milieu, « 5 postes » passe de 4 à 5 pages) |
+| 02/12 | Q2 — où, et quelle taille | **« 1re page, taille fixe (Recommandé) »** | une fois, en haut de la page 1 ; 25 / 22 / 15 mm au plus ; jamais agrandi |
+| 02/12 | Q3 — les conditions d'utilisation | **« Oui, ces deux phrases (Recommandé) »**, à faire relire par un juriste avant l'ouverture | « Votre logo » : « Le logo que vous enregistrez dans « Mon entreprise » reste le vôtre. En l’enregistrant, vous autorisez Opus à le conserver dans un espace privé et à le reproduire sur les devis que vous préparez avec Opus — leur aperçu, et les documents que vous remettrez à vos clients —, aussi longtemps que ces devis sont conservés. Vous garantissez avoir le droit de l’utiliser. » ; « Ce qui est interdit » : « Enregistrer comme logo celui d’une autre entreprise, ou une marque, sans en avoir le droit : le compte peut être fermé. » |
+| 02/12 | Q4 — le poids | **« Sortir ce qui sert aux essais (Recommandé) »** | l'invisible d'abord, puis les données de la démonstration hors du paquet publié ; l'alarme n'est PAS relevée |
+| 06/12 | la migration | **« Oui, Opus est fermé »** (son iPhone et celui de son frère) | la migration, la fonction `compte`, et l'essai avec des comptes jetables |
+| 06/12 | la taille du logo sur le papier de l'iPhone | **« Garder ainsi (Recommandé) »** | rien ne change : le logo sort à 26,7 / 23,5 / 16 mm, comme tout le texte, 6,7 % plus grand (plus bas) |
+
+#### Ce qu'il ne faut pas redécouvrir
+
+> **L'ordre de livraison de M2 : la migration, puis la fonction `compte`
+> redéployée et RELUE par son empreinte, puis seulement le `git pull`**
+> (BASE-M2-2). Les messages des commits ne nomment que la migration
+> (« NE PAS FAIRE git pull AVANT LA MIGRATION M2 ») : la fonction n'y est pas.
+> Or si l'application nouvelle tourne avant la fonction nouvelle, un logo
+> envoyé puis le compte supprimé laisse le fichier dans l'espace privé pour
+> toujours, sans un mot. Et la fonction se redéploie APRÈS la migration :
+> avant, `list()` sur un espace absent rendrait une erreur — désormais DITE —
+> à chaque suppression de compte.
+
+> **Une préparation REDESSINE toujours, même sans réduire.** La Photothèque,
+> à `quality: 1`, rend les octets BRUTS de l'original, métadonnées et
+> position GPS comprises (lu dans `expo-image-picker`). Seule la sortie du
+> redessin est envoyée. Le banc a montré que la vérification qui le tient
+> est la SEULE garde de ce défaut (S106, « neutralisée ») : la toucher se
+> décide.
+
+> **Le fichier d'abord, la colonne ensuite, et le chemin envoyé GARDÉ.**
+> Sinon chaque essai sur un réseau qui coupe laisserait dans l'espace privé
+> un fichier que personne ne peut retirer (aucune règle de suppression). Et
+> **seules les colonnes changées par un appui partent** : un formulaire
+> ouvert sur une lecture ancienne renverrait un logo ou un choix périmé, et
+> un logo seul ne doit pas écrire `'epure'`.
+
+> **Un upsert partiel doit rendre la ligne ENTIÈRE.** `recevoirEmetteur`
+> relit le régime de TVA dans la ligne reçue : une ligne partielle aurait
+> fait croire à la saisie « régime non déclaré » (ECT-6).
+
+> **Une lecture d'en-tête PNG vérifie aussi sa LONGUEUR** (PAGE-M2-1, trouvé
+> par la relecture) : un PNG que la lecture du logo acceptait faisait LEVER
+> le gabarit. `enTete` exige désormais que la longueur de l'IHDR vaille 13
+> (octets 8 à 11), et C.13 (10) le prouve octet par octet.
+
+> **Deux versions montées ensemble rendent B.15 aveugle aux documents, pour
+> ce seul commit.** D'où l'instantané monté SEUL (2a), avec la preuve
+> qu'aucun document ni aucune page ancienne ne changeait, puis la
+> composition et le gabarit ensemble (2b), tenus par un script de
+> comparaison (chaque document recomposé sous les anciens numéros égale
+> l'ancien) et par les deux références des pages et H.6.
+
+> **Sur le papier de l'iPhone, le logo sort 6,7 % plus grand que ses
+> millimètres** : 26,7 / 23,5 / 16 mm au lieu de 25 / 22 / 15 (MESURÉ sur un
+> PDF de Chromium à l'échelle de l'iPhone). Ce n'est pas un défaut du logo :
+> l'iPhone imprime TOUTE la page ainsi (D30 de 2c-1). Décision du 06/12 :
+> garder.
+
+> **Un logo retiré ou remplacé reste dans l'espace privé jusqu'à la
+> suppression du compte**, et l'export ne le liste pas (la liste FERMÉE de
+> ce que l'export ne rend pas le dit : « un fichier qui ne sert plus »).
+> C'est la règle D5 ; les textes le disent, l'écran le dit avant le second
+> appui de « Retirer le logo de vos devis ».
+
+> **Aucun `import()` dynamique dans `src/`, `App.js` ni `index.js`, sous
+> aucune forme** : `verifier-imports` les relève désormais par l'arbre
+> syntaxique (un `import('./logo').then(…)` sans `await`, ou un `import`
+> seul sur sa ligne, échappaient à la lecture ligne par ligne — V36).
+
+> **Les messages anglais du stockage passent par `messageClair`** :
+> « Bucket not found » et le refus de taille (413) sont traduits ; l'écran
+> ne lit le message brut qu'une fois, pour reconnaître une contrainte.
+
+> **La copie du stockage n'applique NI les types NI la taille de l'espace
+> d'arrivée.** Mesuré sur la vraie base le 07/12 : un compte copie un
+> fichier de SON dossier `documents` vers SON dossier `logos`
+> (`POST /storage/v1/object/copy`), et le PDF y reste `application/pdf`,
+> une image de 2 281 168 octets y entre — là où un envoi direct est refusé
+> (415, 413). L'application n'appelle jamais la copie ; un compte ne peut
+> pas copier le fichier d'un AUTRE (404) ; la lecture du logo juge la taille
+> et la signature, et l'aperçu se fait alors sans logo (A9) ; la fonction
+> `compte` emporte ces copies. Ce n'est pas une fuite, c'est une règle de
+> l'espace qu'un client modifié contourne : `docs/A-FAIRE.md`, « Après M2 »,
+> (b).
+
+> **Un essai arrêté en route se reprend par un script NEUF qui repart du
+> journal, jamais en relançant le même** : relancé, il aurait recréé les
+> comptes jetables (déjà inscrits), avec des preuves SIRET qui avaient
+> expiré entre-temps. Le relevé manquant de la première phase a été refait à
+> la main, puis la suite jouée à part.
+
+Et, plus brièvement :
+
+- **le cadre de « Mon entreprise » agrandit un petit logo**, que la page
+  n'agrandit jamais (PAGE-M2-3) : l'aperçu du devis montre la vraie taille ;
+- **en « Épuré », le logo pousse les coordonnées de 26,7 mm** et coûte une
+  page à « 60 lignes » (7 → 8 pages, Chromium à l'échelle de l'iPhone) ;
+  « Classique » et « Compact » n'en prennent aucune ;
+- **63 sabotages « neutralisés » du banc restent verts** : pour chacun, la
+  vérification retirée en même temps que le défaut est la SEULE garde de ce
+  défaut (S106 et S57 ont un vrai effet) ; la liste est dans
+  `docs/A-FAIRE.md`, « Après M2 » (f).
+
+#### Vérifié, et comment
+
+| | relevé |
+|---|---|
+| `npm run verifier` | 60 sur 60, code 0, à chaque commit |
+| le linter | 32, le cliquet |
+| `npm run essais-sql` | 39 sur 39 (l'essai 54 nouveau : cas 0 à 13, l'administration, la non-régression) |
+| les pages | sans logo : 294 cas × 3 présentations, identiques au caractère près ; avec logo : une seconde référence, 9 cas × 3, au SHA-256 écrit en dur |
+| `mesure-apercu`, au navigateur | 525 justes, 0 en échec (après les corrections) |
+| `mesure-devis`, passage complet | 1 268 justes, 1 en échec (l'oracle attendait cinq exemples) ; corrigé, sa section rejouée : verte |
+| le banc des sabotages | 397 sabotages distincts (148 du cahier, 144 neutralisations, 99 variantes, 6 de Q4) ; les trous du cahier et des variantes fermés ; puis l'épreuve des corrections : dix trous de plus, fermés par `2799a30` |
+| la relecture unique | quatre angles, un contradicteur par constat : aucun grave ; les moyens corrigés (`3e04c0f`) ; le reste dans `docs/A-FAIRE.md`, « Après M2 — ce qui reste » |
+| le paquet iOS | 8 078 085 octets sur `2799a30`, 49 648 sous le plafond |
+| GitHub | « Vérifier » vert sur `2799a30`, les deux jobs |
+
+#### La migration, et la fonction `compte`
+
+Construite par un script qui PREND chaque morceau dans `schema.sql`, sans un
+ordre qui commence par `drop`, `delete` ou `truncate`, `set local
+lock_timeout = '5s'` en tête, les contraintes et les politiques posées SOUS
+CONDITION dans des blocs `do`, gardée par le md5 de son texte
+(`3a0ed76b…`), simulée deux fois sur une imitation de la vraie base.
+
+**Appliquée le 06/12/2026 à 22 h 53 (heure de Paris)** — migration
+`m2_logo_et_presentation_des_devis`, version `20261206215337` en UTC —, avec
+l'accord du propriétaire, Opus fermé. Relevé AVANT, par la forme : aucune
+requête active, `emetteur` à 28 colonnes, aucun espace `logos`. Relevé
+APRÈS, identique à la simulation : `emetteur` à 30 colonnes, les deux
+contraintes validées, `tient_l_emetteur` au corps attendu, dix règles sur
+`storage.objects`, l'espace `logos` privé, `STANDARD`, sans versions
+(`versioning_status = 'DISABLED'` : un espace versionné garderait les
+anciennes versions après le `remove()` de `compte`) ; aucune fonction de
+déclencheur appelable par `anon` ou `authenticated` ; **aucune ligne
+d'`emetteur` réécrite** (empreinte `id:xmin`, `relfilenode`, date de
+modification inchangés) ; les 96 objets du stockage intacts ; les
+conseillers de sécurité de Supabase sans alerte nouvelle. Puis la fonction
+`compte` redéployée en **version 6** (`verify_jwt` inchangé), et RELUE :
+identique au dépôt par son SHA-256 (`7c82ea19…83ad7`).
+
+**Les avertissements des commits de M2 (« NE PAS FAIRE git pull AVANT LA
+MIGRATION M2 », de `5c00091` à `2799a30`) ne valent plus** depuis ce
+soir-là, la fonction `compte` comprise : `git pull`, puis `npx expo start
+-c` ; aucun module natif, aucune reconstruction. Un message de commit ne se
+récrit pas ; c'est ici qu'on le dit.
+
+**Ce que le propriétaire verra** : rien de changé sur ses devis tant qu'il
+ne touche à rien — sa fiche n'a ni présentation ni logo, et l'aperçu s'ouvre
+en « Épuré », comme avant. La carte « Présentation de vos devis » l'attend
+dans « Mon entreprise ».
+
+#### Essayé sur la vraie base
+
+En deux phases, par le chemin de l'application (curl, la clé publiable et le
+jeton de chaque compte, puis un navigateur sur la vraie base) : la première
+dans la nuit du 06 au 07/12, la seconde le 07/12 de 10 h 30 à 11 h 15
+environ (heure de Paris), après un redémarrage du conteneur qui avait
+arrêté la première juste avant son dernier relevé. Trois comptes jetables
+**à Brest**, un artisan A, un concurrent B et un particulier P, A et B
+inscrits sur les deux preuves SIRET d'essai déjà en base (SIRET fictifs,
+réécrites pour eux avec l'accord du propriétaire), le régime réel déclaré
+avant tout ; `enregistrer_vues` neutralisé au navigateur ; aucun jeton ni
+mot de passe dans les journaux. **178 vérifications justes, 1 en échec
+(une faute de mesure : le texte comparé portait le glyphe d'une icône ;
+refaite, juste), 273 requêtes, aucune reprise par curl** :
+
+| | résultat |
+|---|---|
+| les deux colonnes lues juste après la migration | 200, vides ×2 : le cache de PostgREST les avait apprises |
+| A envoie un PNG inventé dans son dossier de `logos` | 200 ; le même chemin une seconde fois : **400**, `{"statusCode":"409","error":…,"KeyAlreadyExists"}` — rien n'est remplacé |
+| dans le dossier de B, de P, un sous-dossier, un nom en `.html` | **400** `{"statusCode":"403",…"AccessDenied"}` ×4 |
+| un SVG, un PDF, déclarés comme tels | **400** `{"statusCode":"415","error":"invalid_mime_type","message":"mime type application/pdf is not supported"}` (le texte exact relevé pour BASE-M2-6) |
+| un PDF déclaré `image/png` | **accepté** : le stockage croit le type ANNONCÉ ; c'est la lecture du logo qui juge la signature (plus bas, A9) |
+| 2 281 168 octets | **400** `{"statusCode":"413",…"EntityTooLarge"}` |
+| adresse signée : A · B · un visiteur · l'adresse publique | 200, octets égaux à ceux envoyés (empreinte) · **400** 404 ×2 · **400** « Bucket not found » |
+| la fiche de A : « Classique » et le chemin | 204 ; la date de modification posée par la base ; un upsert partiel rend la ligne entière (30 colonnes) |
+| `moderne`, le chemin de B, `.svg`, une adresse `https`, un sous-dossier, `.jpeg`, des majuscules | **400 · 23514**, chacun sous sa contrainte ; la fiche relue inchangée |
+| « epure » entouré de blancs | rangé `epure` |
+| B lit · modifie · crée la fiche de A ; un visiteur | `[]` · 0 ligne · **403 42501** ; **401 42501** |
+| l'export de A · de B | les deux colonnes · rien de A |
+| les refus du stockage passés par `messageClair` | 409, 415, 413, le refus de la RLS et « Bucket not found » rendus en français |
+| B copie un fichier de A (`documents` → `logos`, `logos` → `logos`) | **400** `{"statusCode":"404",…"NoSuchKey"}` ×2 ; rien chez B |
+| **A copie un fichier de SON dossier `documents` vers SON dossier `logos`** | **accepté, sans les règles de l'espace** : le PDF y reste `application/pdf`, et une image de 2 281 168 octets y entre (plus bas) |
+| A9 : `logo_chemin` vers le PDF déguisé en `.png` | l'aperçu sans aucune image, et « Votre logo n’a pas pu être lu : cet aperçu est fait sans lui… » au-dessus du cadre |
+| **au navigateur**, la carte « Présentation de vos devis » | « Présentation : Classique. », le logo lu par une adresse signée |
+| « Compact », un PNG nouveau, « Enregistrer la présentation » | « Préparation de votre logo… », **un seul** envoi du fichier, puis une écriture des deux colonnes et de rien d'autre ; « Logo et présentation enregistrés : l’aperçu de vos devis s’ouvrira en « Compact », avec votre logo. » |
+| T28 : l'écriture de la fiche coupée | « Votre logo est envoyé, mais pas enregistré : touchez de nouveau « Enregistrer », il ne sera pas renvoyé. » ; au second appui, l'écriture part, **sans second envoi du fichier** |
+| l'aperçu d'un brouillon | en « Compact », la présentation enregistrée ; le logo calé à droite, 43,8 × 15,0 mm, ses octets égaux à l'objet rangé ; ouvrir l'aperçu n'écrit rien |
+| « Classique » essayé dans le dépliant | le logo centré, 70 × 23,9 mm, le tableau à colonnes ; **aucune requête** |
+| « Retirer le logo de vos devis », deux appuis, puis « Enregistrer » | rien d'écrit avant « Enregistrer », puis une écriture `logo_chemin` vide, la présentation gardée, aucun envoi ; « Logo retiré de vos devis… » ; l'aperçu rouvert sans logo |
+| la suppression de A | `/functions/v1/compte` : `logos` **6 retirés**, `documents` 2, aucune erreur ; 0 objet restant sous son dossier, les deux copies comprises ; aucune ligne « Ménage incomplet » dans les journaux de la fonction |
+
+Les trois comptes supprimés par le chemin de l'application, reconnexion
+refusée. **Relevé ensuite par sa forme, deux fois** (par l'agent de l'essai,
+puis par l'orchestrateur, le 07/12) : base revenue à 14 comptes / 8 fiches /
+23 publications / 3 devis / 11 lignes / 1 fiche émetteur, sans présentation
+ni logo / 3 entreprises / 3 clients / 20 notifications / 96 objets du
+stockage, **0 dans `logos`** ; aucun compte `@exemple-opus.test` ; les
+empreintes `id:xmin` des devis, d'`emetteur` et des fiches pro, identiques à
+l'avant : rien de ce qui appartient au propriétaire n'a été touché. Les deux
+preuves SIRET d'essai restent (expirées depuis le 07/12 à 1 h 56) : le
+connecteur refuse un `delete`.
+
+Le journal a été contrôlé par un second agent, sans faire confiance à
+l'auteur : **fidèle, avec réserves**. La réponse entière de la fonction
+`compte` est reconstituée (le journal la porte condensée) ; la position du
+logo dans la carte n'est portée que par deux captures ; le corps de
+l'écriture coupée de T28 n'est pas versé au journal ; trois comparaisons
+n'ont qu'un booléen au lieu de leurs deux côtés ; et l'aperçu a été joué
+dans l'ordre inverse du cahier (« Compact » enregistré, « Classique »
+essayé) sans que le rapport le dise. « Logo prêt, … pixels » n'est pas
+affiché : il n'est qu'annoncé à VoiceOver (lu dans `FichePresentation.js`),
+et l'essai ne pouvait pas l'entendre.
+
+#### PAS ENCORE ESSAYÉ SUR L'IPHONE
+
+Rien de M2 n'a été vu sur un téléphone : ni la préparation d'une photo HEIC,
+ni le redessin réel d'`expo-image-manipulator` sur l'iPhone (la transparence,
+les métadonnées retirées : DÉDUIT du code), ni la lecture d'un logo par
+`FileReader` sous Hermes, ni `pdf-lib` avec une image, ni la page imprimée
+par WebKit avec un logo, ni El `8421e301`, ni VoiceOver. Les quatorze
+questions sont dans `docs/A-FAIRE.md`, « Après M2 » (g).
+
+#### Ce qui n'a PAS été vérifié
+
+- **rien sur l'iPhone** (ci-dessus) ;
+- **au navigateur, l'aperçu est la page HTML dans un cadre**, sans pages ni
+  tampon ; et la préparation d'une image y passe par un `canvas`, pas par
+  `expo-image-manipulator` : éprouvée sur de petits PNG seulement (ni JPEG,
+  ni HEIC, ni transparence, ni métadonnées) ;
+- **la copie du stockage vers son propre dossier `logos`** : mesurée, pas
+  fermée (ci-dessus et `docs/A-FAIRE.md`, « Après M2 », (b)) ;
+- **aucune borne au nombre de fichiers dans `logos`** (BASE-M2-5) ;
+- un `PATCH /rest/v1/professional_profiles` (204) vu en ouvrant le profil de
+  A au navigateur, probablement la date de visite des Demandes ou le
+  compteur de la fenêtre de l'agent : pas identifié ;
+- les 63 sabotages « neutralisés » dont la vérification est la seule garde
+  (`docs/A-FAIRE.md`, « Après M2 », (f)) ;
+- Android : exporté seulement ;
+- la lecture qu'un juriste ferait des deux phrases des conditions
+  d'utilisation (« Votre logo », « Ce qui est interdit »).
+
+La suite : `docs/A-FAIRE.md`, « Après M2 — ce qui reste » ;
+`docs/PLAN-DEVIS.md` 10.32. L'étape suivante est **2c-3a** — la base qui
+calcule l'instantané d'un devis remis —, puis 2c-3b, 2c-4 et 2c-5 (l'ordre
+décidé le 29/11).
+
 ## L'icône d'Opus — le logo du propriétaire (02/11/2026)
 
 Remise par lui le 02/11 : le casque de chantier et le mot « OPUS », en encre

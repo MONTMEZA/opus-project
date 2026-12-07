@@ -4859,3 +4859,53 @@ Ce que la suite doit savoir :
   dans aucun contrôle des largeurs (CONTROLES-1) ; l'empreinte de la règle
   des colonnes couvre ses données, pas son code (CONTROLES-3, **avant
   2c-3**, où un devis remis sera figé).
+
+### 10.32 La présentation enregistrée et le logo — M2, FAIT le 06/12/2026, essayé sur la vraie base le 07/12
+
+**Ce qui est fait** (de `b9d6933` à `2799a30`, du 05 au 06/12) : dans
+« Mon entreprise », une carte « Présentation de vos devis » où l'artisan
+choisit UNE fois sa présentation (« Classique », « Épuré » ou « Compact »)
+et son logo, PNG ou JPEG, depuis la Photothèque ou Fichiers. Le logo est
+préparé sur le téléphone (toujours REDESSINÉ : les métadonnées et la
+position GPS d'une photo ne partent jamais), rangé dans l'espace PRIVÉ
+`logos`, lu par une adresse signée, et posé une fois, en haut de la page 1
+(25 / 22 / 15 mm au plus selon la présentation, jamais agrandi). L'aperçu
+s'ouvre dans la présentation enregistrée ; les deux autres s'essaient sans
+rien écrire. La base : deux colonnes d'`emetteur` (`presentation_devis`,
+`logo_chemin`), l'espace `logos` sans règle de remplacement ni de
+suppression (D5) ; la fonction `compte` vide aussi `logos`. Les versions :
+instantané 3 (148 chemins), composition 5, gabarit 5 ; El `8421e301`, les
+huit autres empreintes inchangées. Les deux phrases des conditions
+d'utilisation (« Votre logo », « Ce qui est interdit ») décidées le 02/12.
+
+**Livré dans l'ordre** : la migration `m2_logo_et_presentation_des_devis`
+le 06/12 à 22 h 53 (heure de Paris), relevée avant et après, identique à
+la simulation ; la fonction `compte` en version 6, relue identique au dépôt
+par son SHA-256 ; puis l'essai avec trois comptes jetables (178
+vérifications justes, une faute de mesure refaite, 273 requêtes), la base
+revenue à son état d'avant. **Sans module natif ni reconstruction** :
+`git pull`, puis `npx expo start -c`.
+
+**Vérifié** : `npm run verifier` (60 contrôles) à chaque commit ; les
+essais SQL (39) ; les pages sans logo identiques au caractère près (294 × 3)
+et une seconde référence avec logo (9 × 3) ; `mesure-apercu` 525 justes ;
+`mesure-devis` 1 268 ; un banc de 397 sabotages et l'épreuve des
+corrections ; une relecture unique, aucun défaut grave ; le `.hbc` iOS à
+8 078 085 octets, 49 648 sous le plafond. Le détail : CLAUDE.md, « La
+présentation enregistrée et le logo de l'entreprise — M2 » ; ce qui reste :
+`docs/A-FAIRE.md`, « Après M2 — ce qui reste ». **Rien de M2 n'a été vu
+sur l'iPhone** (quatorze questions en (g)).
+
+Ce que la suite doit savoir :
+
+- **2c-3 figera un devis avec son logo** : avant, décider si la copie du
+  stockage vers `logos` se ferme (elle n'applique ni les types ni la
+  taille de l'espace, mesuré le 07/12), et vérifier qu'un logo se DÉCODE
+  avant de le figer (un en-tête valable sur un corps cassé est compté
+  « présent », PAGE-M2-5) ;
+- **le chemin de 2c-3a monte encore les versions** : une colonne apprise
+  par `rowToDevis`, ou un motif ajouté à `emetteur_incomplet()`, entre dans
+  B.15 par le registre `AJOUTS_VIDES_DES_CAS_REMISE` ou par un cas nouveau,
+  jamais en renommant la référence des pages ;
+- **le plafond du paquet** : il reste 49 648 octets ; dès qu'il en reste
+  moins de 15 000, on prévient le propriétaire avant de continuer.
