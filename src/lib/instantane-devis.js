@@ -36,6 +36,7 @@
 
 import {
   coherenceRegime, pourQuiValable, trierLignes, lieuxDuDevis, signesDuDevis, sousTraitantsDuDevis, listesNecessaires,
+  ligneDepuisBase,
 } from './devis.js';
 import { jourAParis } from './formats.js';
 
@@ -266,10 +267,138 @@ const ENTREES = Object.freeze([
   'devisLu', 'entreprise', 'emetteur', 'assurances', 'tarifs', 'preuveTva', 'lieux', 'labels', 'sousTraitants', 'client',
   'maintenant', 'statut', 'mode',
 ]);
+/* Les entrées des FAITS (2c-3a, cahier §4.3) : les mêmes, sans `statut` ni
+   `mode` — ce que la base ne sait pas, et que l'application ajoute pour
+   l'aperçu. */
+const ENTREES_DES_FAITS = Object.freeze(ENTREES.filter((c) => c !== 'statut' && c !== 'mode'));
 
 /** Les listes qu'un aperçu peut refuser de deviner (`liste_non_lue`), sous
  *  le nom que l'instantané leur donne. */
 export const LISTES_DE_L_INSTANTANE = Object.freeze(['lieux', 'labels', 'sous_traitants']);
+
+/* Les entrées absentes, dans l'ordre de la liste : une clé oubliée LÈVE. */
+const entreesAbsentes = (e, liste) => liste.filter((c) => !Object.prototype.hasOwnProperty.call(e, c) || e[c] === undefined);
+
+/* LES FAITS, CALCULÉS UNE FOIS (2c-3a) : ce qu'`instantaneDuDevis` faisait
+   après le contrôle D13 — les trois listes filtrées par le devis, la fiche
+   du client, l'entreprise, les assurances, le jour —, sans `statut`, `mode`
+   ni `versions`. `nom` ne sert qu'au message d'une faute de l'appelant. Les
+   clés sont posées dans l'ordre de l'instantané : `instantaneDuDevis` y
+   ajoute les trois siennes, et rend exactement ce qu'il rendait. */
+function calculerLesFaits(e, nom) {
+  const lu = e.devisLu;
+  const d = lu && lu.devis;
+  if (!d) return { ok: false, raison: 'devis_absent' };
+  const lignesLues = Array.isArray(lu.lignes) ? lu.lignes : [];
+
+  /* LES TROIS LISTES, FILTRÉES PAR LE DEVIS (2c-2, cahier §3.16, BA7) : les
+     lieux qu'il choisit, les signes qui portent un travail coché, les
+     sous-traitants qu'il nomme — par les règles de `devis.js`, celles de la
+     composition et du miroir de la liste « Pour le remettre ». `null` : le
+     devis y cherche quelque chose, et la liste n'a pas été lue. */
+  const choisis = {
+    lieux: lieuxDuDevis(d, e.lieux),
+    labels: signesDuDevis(d, e.labels),
+    sous_traitants: sousTraitantsDuDevis(d, e.sousTraitants),
+  };
+  const necessaires = listesNecessaires(d, pourQuiValable(d));
+  const besoin = { lieux: necessaires.lieux, labels: necessaires.labels, sous_traitants: necessaires.sousTraitants };
+  const nonLue = LISTES_DE_L_INSTANTANE.find((l) => besoin[l] && choisis[l] === null);
+  if (nonLue) return { ok: false, raison: 'liste_non_lue', liste: nonLue };
+
+  /* La fiche du client ne vaut que pour le client du DEVIS. Sans client au
+     devis, aucune fiche ; une fiche d'un AUTRE client est une faute de
+     l'appelant. La comparaison ignore la casse, comme deux `uuid`. */
+  let client = null;
+  if (d.clientId != null && e.client) {
+    if (String(e.client.id).toLowerCase() !== String(d.clientId).toLowerCase()) {
+      throw new Error(`${nom} : la fiche passée n’est pas celle du client du devis`);
+    }
+    client = depuisLApplication(e.client, CLIENT);
+  }
+
+  const entreprise = e.entreprise ? depuisLaBase(e.entreprise, ENTREPRISE) : null;
+  if (entreprise) {
+    for (const c of JOURS_DE_L_ENTREPRISE) entreprise[c] = entreprise[c] == null ? null : jourAParis(entreprise[c]);
+  }
+
+  /* Les assurances, DANS L'ORDRE D'IMPRESSION (§3.6) — par la date de
+     création comparée par points de code, puis par l'identifiant —, et
+     sans l'identifiant, qui ne s'imprime pas : l'ordre suffit. Une date
+     VIDE vaut la chaîne vide, donc vient d'abord : la base range de même
+     (`created_at nulls first`, prouvé par la parité, situation 8). */
+  const assurances = [...(Array.isArray(e.assurances) ? e.assurances : [])]
+    .sort((x, y) => parPointsDeCode(String(valeur(x, 'created_at') ?? ''), String(valeur(y, 'created_at') ?? ''))
+      || parPointsDeCode(String(valeur(x, 'id') ?? ''), String(valeur(y, 'id') ?? '')))
+    .map((a) => depuisLaBase(a, ASSURANCES));
+
+  const jour = jourAParis(e.maintenant);
+  const faits = {
+    version: VERSION_INSTANTANE,
+    devis: {
+      ...depuisLApplication(d, DEVIS),
+      /* La ventilation telle que la BASE l'a calculée : les taux qui ont des
+         lignes, du plus fort au plus faible. */
+      ventilation: (Array.isArray(lu.ventilation) ? lu.ventilation : [])
+        .filter((v) => Number(v && v.nbLignes) > 0)
+        .map((v) => depuisLApplication(v, VENTILATION))
+        .sort((a, b) => Number(b.taux_tva_centiemes) - Number(a.taux_tva_centiemes)),
+      /* LA RÉPONSE « À QUEL TITRE » VALABLE, jamais imprimée (J9) : elle
+         choisit les mentions (D7) et les places de 2c-2 (D24). */
+      pour_qui_valable: pourQuiValable(d),
+    },
+    /* Les lignes, par `ordre` puis `id` (`trierLignes`) : la même règle que
+       la base et que l'écran. */
+    lignes: trierLignes(lignesLues).map((l) => depuisLApplication(l, LIGNES)),
+    entreprise,
+    emetteur: e.emetteur ? depuisLaBase(e.emetteur, EMETTEUR) : null,
+    assurances,
+    tarifs: e.tarifs ? depuisLaBase(e.tarifs, TARIFS) : null,
+    preuve_tva: e.preuveTva ? depuisLaBase(e.preuveTva, PREUVE_TVA) : null,
+    lieux: listeDeLInstantane(choisis.lieux, LIEUX),
+    labels: listeDeLInstantane(choisis.labels, LABELS),
+    sous_traitants: listeDeLInstantane(choisis.sous_traitants, SOUS_TRAITANTS),
+    client,
+    jour,
+    annee: Number(jour.slice(0, 4)),
+  };
+  return { ok: true, faits };
+}
+
+/* Les trois clés que l'APPLICATION ajoute aux faits, pour l'aperçu
+   seulement (2c-3a, cahier §0.3) : la base ne les sait pas encore. */
+const cleDeLApplication = (statut, mode) => ({
+  statut,
+  mode,
+  versions: { composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit },
+});
+
+/**
+ * LES FAITS D'UN DEVIS (2c-3a, cahier §4.3) — le MIROIR de la fonction de la
+ * base `instantane_du_devis` (section 49.10 de `schema.sql`), comme
+ * `motifsDeRemise` l'est de `motifs_refus_remise` : la base fait autorité,
+ * et ce miroir se PROUVE sur sa sortie (`supabase/cas-instantane.json`,
+ * `verifier-apercu` J.1).
+ *
+ * Les entrées de `instantaneDuDevis`, SANS `statut` ni `mode` (passés, ils
+ * sont ignorés) ; toutes les autres obligatoires, `null` explicite pour une
+ * absence. Rend `{ ok: true, faits }` (les 14 clés de la base : `version`,
+ * `devis`, `lignes`, `entreprise`, `emetteur`, `assurances`, `tarifs`,
+ * `preuve_tva`, `lieux`, `labels`, `sous_traitants`, `client`, `jour`,
+ * `annee`), ou `{ ok: false, raison: 'devis_absent' }`, ou `{ ok: false,
+ * raison: 'liste_non_lue', liste }`. AUCUN contrôle D13 : la base rend les
+ * faits d'un devis contradictoire, et c'est l'application qui refuse
+ * l'aperçu (`instantaneDeLaBase`, `instantaneDuDevis`).
+ * LÈVE sur une entrée absente, un `maintenant` illisible, ou une fiche de
+ * client qui n'est pas celle du devis.
+ */
+export function faitsDuDevis(entrees) {
+  const e = entrees && typeof entrees === 'object' ? entrees : {};
+  const manquantes = entreesAbsentes(e, ENTREES_DES_FAITS);
+  if (manquantes.length) throw new Error(`faitsDuDevis : entrée absente (${manquantes.join(', ')}) — passez null`);
+  if (!instantValable(e.maintenant)) throw new Error('faitsDuDevis : « maintenant » absent ou illisible');
+  return calculerLesFaits(e, 'faitsDuDevis');
+}
 
 /**
  * L'INSTANTANÉ D'UN DEVIS (§3.10).
@@ -308,10 +437,14 @@ export const LISTES_DE_L_INSTANTANE = Object.freeze(['lieux', 'labels', 'sous_tr
  * LÈVE sur un mode hors liste, un `maintenant` absent ou illisible, un statut
  * inconnu, une clé d'entrée manquante, ou une fiche de client qui n'est pas
  * celle du devis : des fautes de programmation, pas des états de l'écran.
+ *
+ * DEPUIS 2c-3a : les FAITS sont calculés par `calculerLesFaits` (le corps de
+ * `faitsDuDevis`), et la sortie est la même, au caractère près (B.15, H.6 et
+ * les deux références des pages le tiennent).
  */
 export function instantaneDuDevis(entrees) {
   const e = entrees && typeof entrees === 'object' ? entrees : {};
-  const manquantes = ENTREES.filter((c) => !Object.prototype.hasOwnProperty.call(e, c) || e[c] === undefined);
+  const manquantes = entreesAbsentes(e, ENTREES);
   if (manquantes.length) throw new Error(`instantaneDuDevis : entrée absente (${manquantes.join(', ')}) — passez null`);
   if (!MODES.includes(e.mode)) throw new Error(`instantaneDuDevis : mode inconnu « ${String(e.mode)} »`);
   if (!instantValable(e.maintenant)) throw new Error('instantaneDuDevis : « maintenant » absent ou illisible');
@@ -322,88 +455,76 @@ export function instantaneDuDevis(entrees) {
   if (!d) return { ok: false, raison: 'devis_absent' };
   const lignesLues = Array.isArray(lu.lignes) ? lu.lignes : [];
 
-  const emetteur = e.emetteur ? depuisLaBase(e.emetteur, EMETTEUR) : null;
   /* D13 : deux cas seulement. `coherenceRegime` écrit aussi une phrase pour
      le régime réel (une ligne à 0) : là, pas de refus. */
-  const regime = emetteur ? emetteur.regime_tva : null;
+  const regime = e.emetteur ? depuisLaBase(e.emetteur, EMETTEUR).regime_tva : null;
   if (regime !== 'reel') {
     const phrase = coherenceRegime(lignesLues, regime === 'franchise' ? 'franchise' : null);
     if (phrase) return { ok: false, raison: 'regime_contradictoire', phrase };
   }
 
-  /* LES TROIS LISTES, FILTRÉES PAR LE DEVIS (2c-2, cahier §3.16, BA7) : les
-     lieux qu'il choisit, les signes qui portent un travail coché, les
-     sous-traitants qu'il nomme — par les règles de `devis.js`, celles de la
-     composition et du miroir de la liste « Pour le remettre ». `null` : le
-     devis y cherche quelque chose, et la liste n'a pas été lue. */
-  const choisis = {
-    lieux: lieuxDuDevis(d, e.lieux),
-    labels: signesDuDevis(d, e.labels),
-    sous_traitants: sousTraitantsDuDevis(d, e.sousTraitants),
-  };
-  const necessaires = listesNecessaires(d, pourQuiValable(d));
-  const besoin = { lieux: necessaires.lieux, labels: necessaires.labels, sous_traitants: necessaires.sousTraitants };
-  const nonLue = LISTES_DE_L_INSTANTANE.find((l) => besoin[l] && choisis[l] === null);
-  if (nonLue) return { ok: false, raison: 'liste_non_lue', liste: nonLue };
+  const r = calculerLesFaits(e, 'instantaneDuDevis');
+  if (!r.ok) return r;
+  return { ok: true, instantane: { ...r.faits, ...cleDeLApplication(e.statut, e.mode) } };
+}
 
-  /* La fiche du client ne vaut que pour le client du DEVIS. Sans client au
-     devis, aucune fiche ; une fiche d'un AUTRE client est une faute de
-     l'appelant. La comparaison ignore la casse, comme deux `uuid`. */
-  let client = null;
-  if (d.clientId != null && e.client) {
-    if (String(e.client.id).toLowerCase() !== String(d.clientId).toLowerCase()) {
-      throw new Error('instantaneDuDevis : la fiche passée n’est pas celle du client du devis');
-    }
-    client = depuisLApplication(e.client, CLIENT);
+/* LES 14 CLÉS DE LA BASE (cahier §3.2), dans l'ordre où elle les pose. */
+const CLES_DE_LA_BASE = Object.freeze([
+  'version', 'devis', 'lignes', 'entreprise', 'emetteur', 'assurances', 'tarifs', 'preuve_tva',
+  'lieux', 'labels', 'sous_traitants', 'client', 'jour', 'annee',
+]);
+const LISTES_DE_LA_BASE = Object.freeze(['lignes', 'assurances', 'lieux', 'labels', 'sous_traitants']);
+const OBJETS_OU_RIEN = Object.freeze(['entreprise', 'emetteur', 'tarifs', 'preuve_tva', 'client']);
+const estObjet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+/* « AAAA-MM-JJ », lu caractère par caractère (aucune horloge, aucun moteur
+   de dates). */
+const CHIFFRES = '0123456789';
+const estUnJour = (j) => typeof j === 'string' && j.length === 10 && j[4] === '-' && j[7] === '-'
+  && [0, 1, 2, 3, 5, 6, 8, 9].every((i) => CHIFFRES.includes(j[i]));
+
+/* La FORME des faits rendus par la base (PT-10) : les 14 clés, ni plus ni
+   moins, et leurs genres. */
+function formeDeLaBase(f) {
+  const cles = Object.keys(f);
+  if (cles.length !== CLES_DE_LA_BASE.length || !CLES_DE_LA_BASE.every((c) => Object.prototype.hasOwnProperty.call(f, c))) return false;
+  if (!estObjet(f.devis) || !Array.isArray(f.devis.ventilation)) return false;
+  if (!LISTES_DE_LA_BASE.every((c) => Array.isArray(f[c]) && f[c].every(estObjet))) return false;
+  if (!OBJETS_OU_RIEN.every((c) => f[c] === null || estObjet(f[c]))) return false;
+  if (!estUnJour(f.jour)) return false;
+  return Number.isInteger(f.annee) && f.annee === Number(f.jour.slice(0, 4));
+}
+
+/**
+ * L'INSTANTANÉ À PARTIR DES FAITS DE LA BASE (2c-3a, cahier §4.3) — ce que
+ * rend `instantane_du_devis` (une ligne de la base), complété de ce que
+ * l'application ajoute pour l'aperçu : `statut`, `mode`, `versions`.
+ *
+ * Rend `{ ok: true, instantane }` — la forme de `instantaneDuDevis` —, ou :
+ *   - `{ ok: false, raison: 'base_en_retard', version }` : la base rend une
+ *     forme PLUS ANCIENNE que celle que cette application compose (la
+ *     migration n'est pas passée) ;
+ *   - `{ ok: false, raison: 'version_base', version }` : une forme PLUS
+ *     RÉCENTE (l'application est en retard) ;
+ *   - `{ ok: false, raison: 'forme_base' }` : une version illisible, ou pas
+ *     exactement les 14 clés de leurs genres — jamais une exception plus
+ *     loin, qui ferait proposer « Réessayer » sur le même échec ;
+ *   - `{ ok: false, raison: 'regime_contradictoire', phrase }` : D13, refait
+ *     sur les lignes de la base, avec la phrase de `coherenceRegime`.
+ * LÈVE sur un statut ou un mode inconnus : des fautes de programmation.
+ */
+export function instantaneDeLaBase(faits, { statut, mode } = {}) {
+  if (!MODES.includes(mode)) throw new Error(`instantaneDeLaBase : mode inconnu « ${String(mode)} »`);
+  if (!STATUTS_EDITEUR.includes(statut)) throw new Error(`instantaneDeLaBase : statut inconnu « ${String(statut)} »`);
+  if (!estObjet(faits) || !Number.isInteger(faits.version)) return { ok: false, raison: 'forme_base' };
+  if (faits.version < VERSION_INSTANTANE) return { ok: false, raison: 'base_en_retard', version: faits.version };
+  if (faits.version > VERSION_INSTANTANE) return { ok: false, raison: 'version_base', version: faits.version };
+  if (!formeDeLaBase(faits)) return { ok: false, raison: 'forme_base' };
+  const regime = faits.emetteur ? faits.emetteur.regime_tva : null;
+  if (regime !== 'reel') {
+    const phrase = coherenceRegime(faits.lignes.map(ligneDepuisBase), regime === 'franchise' ? 'franchise' : null);
+    if (phrase) return { ok: false, raison: 'regime_contradictoire', phrase };
   }
-
-  const entreprise = e.entreprise ? depuisLaBase(e.entreprise, ENTREPRISE) : null;
-  if (entreprise) {
-    for (const c of JOURS_DE_L_ENTREPRISE) entreprise[c] = entreprise[c] == null ? null : jourAParis(entreprise[c]);
-  }
-
-  /* Les assurances, DANS L'ORDRE D'IMPRESSION (§3.6) — par la date de
-     création comparée par points de code, puis par l'identifiant —, et
-     sans l'identifiant, qui ne s'imprime pas : l'ordre suffit. */
-  const assurances = [...(Array.isArray(e.assurances) ? e.assurances : [])]
-    .sort((x, y) => parPointsDeCode(String(valeur(x, 'created_at') ?? ''), String(valeur(y, 'created_at') ?? ''))
-      || parPointsDeCode(String(valeur(x, 'id') ?? ''), String(valeur(y, 'id') ?? '')))
-    .map((a) => depuisLaBase(a, ASSURANCES));
-
-  const jour = jourAParis(e.maintenant);
-  const instantane = {
-    version: VERSION_INSTANTANE,
-    devis: {
-      ...depuisLApplication(d, DEVIS),
-      /* La ventilation telle que la BASE l'a calculée : les taux qui ont des
-         lignes, du plus fort au plus faible. */
-      ventilation: (Array.isArray(lu.ventilation) ? lu.ventilation : [])
-        .filter((v) => Number(v && v.nbLignes) > 0)
-        .map((v) => depuisLApplication(v, VENTILATION))
-        .sort((a, b) => Number(b.taux_tva_centiemes) - Number(a.taux_tva_centiemes)),
-      /* LA RÉPONSE « À QUEL TITRE » VALABLE, jamais imprimée (J9) : elle
-         choisit les mentions (D7) et les places de 2c-2 (D24). */
-      pour_qui_valable: pourQuiValable(d),
-    },
-    /* Les lignes, par `ordre` puis `id` (`trierLignes`) : la même règle que
-       la base et que l'écran. */
-    lignes: trierLignes(lignesLues).map((l) => depuisLApplication(l, LIGNES)),
-    entreprise,
-    emetteur,
-    assurances,
-    tarifs: e.tarifs ? depuisLaBase(e.tarifs, TARIFS) : null,
-    preuve_tva: e.preuveTva ? depuisLaBase(e.preuveTva, PREUVE_TVA) : null,
-    lieux: listeDeLInstantane(choisis.lieux, LIEUX),
-    labels: listeDeLInstantane(choisis.labels, LABELS),
-    sous_traitants: listeDeLInstantane(choisis.sous_traitants, SOUS_TRAITANTS),
-    client,
-    jour,
-    annee: Number(jour.slice(0, 4)),
-    statut: e.statut,
-    mode: e.mode,
-    versions: { composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit },
-  };
-  return { ok: true, instantane };
+  return { ok: true, instantane: { ...faits, ...cleDeLApplication(statut, mode) } };
 }
 
 /**
@@ -435,4 +556,52 @@ export function cheminsDeLInstantane(instantane) {
   };
   parcourir(instantane, '');
   return chemins;
+}
+
+/**
+ * LES CHEMINS OÙ DEUX OBJETS JSON DIFFÈRENT (2c-3a, cahier §4.3) — la liste
+ * TRIÉE (par points de code) des chemins de FEUILLES, avec l'indice des
+ * listes (`lignes[3].designation`) : une valeur ou un type différents, une
+ * clé en trop ou en moins, une longueur de liste différente (le chemin de la
+ * liste). `sauf` : des chemins exceptés, eux et tout ce qu'ils contiennent
+ * (`jour`, `annee`). Deux racines différentes qui ne sont pas des objets :
+ * `(racine)`. Elle sert la comparaison d'Opus Dev, qui ne dit jamais une
+ * valeur : seulement OÙ la base et le téléphone ne s'accordent pas.
+ */
+export function cheminsQuiDifferent(a, b, { sauf = [] } = {}) {
+  const exceptes = new Set(Array.isArray(sauf) ? sauf : []);
+  const trouves = [];
+  const genre = (x) => {
+    if (x === null) return 'null';
+    if (Array.isArray(x)) return 'liste';
+    return typeof x;
+  };
+  const parcourir = (x, y, chemin) => {
+    if (chemin && exceptes.has(chemin)) return;
+    const gx = genre(x);
+    const gy = genre(y);
+    if (gx !== gy) { trouves.push(chemin || '(racine)'); return; }
+    if (gx === 'liste') {
+      if (x.length !== y.length) { trouves.push(chemin || '(racine)'); return; }
+      x.forEach((v, i) => parcourir(v, y[i], `${chemin}[${i}]`));
+      return;
+    }
+    if (gx === 'object') {
+      const cles = [...new Set([...Object.keys(x), ...Object.keys(y)])];
+      cles.forEach((k) => {
+        const ici = chemin ? `${chemin}.${k}` : k;
+        const dansX = Object.prototype.hasOwnProperty.call(x, k);
+        const dansY = Object.prototype.hasOwnProperty.call(y, k);
+        if (dansX !== dansY) {
+          if (!exceptes.has(ici)) trouves.push(ici);
+          return;
+        }
+        parcourir(x[k], y[k], ici);
+      });
+      return;
+    }
+    if (!Object.is(x, y)) trouves.push(chemin || '(racine)');
+  };
+  parcourir(a, b, '');
+  return [...new Set(trouves)].sort(parPointsDeCode);
 }

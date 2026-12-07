@@ -213,6 +213,15 @@ export const PARITES = [
     raison: 'la moitié « base » de la parité du point de remise : la vraie fonction rejouée sur les '
       + 'situations de supabase/cas-remise.json, dont `verifier-devis` fait tourner le miroir',
   },
+  /* 2c-3a (commit 2, cahier 2c-3a §5.1) : la seconde parité — la fonction de
+     la base `instantane_du_devis` contre son miroir `faitsDuDevis`. */
+  {
+    nom: 'parite-cas-instantane',
+    script: 'scripts/generer-cas-instantane.mjs',
+    fichier: 'supabase/cas-instantane.json',
+    raison: 'la moitié « base » de la parité de l’instantané : la vraie fonction rejouée sur les situations de '
+      + 'supabase/cas-instantane.json, dont verifier-apercu fait tourner le miroir',
+  },
 ];
 
 /* La famille D (critique M1) : les procédures à DEUX sessions de l'en-tête

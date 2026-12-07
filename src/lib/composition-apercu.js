@@ -14,7 +14,9 @@
  * `verifier-apercu` (H) fait tourner CE fichier avec des polices d'essai.
  *
  * `donnees` = les entrées de `instantaneDuDevis` (sans `maintenant`, que la
- * séance donne), plus `motifs` : la liste « Pour le remettre » LUE, ou `null`
+ * séance donne) — OU, depuis 2c-3a, `{ faitsDeLaBase, statut, mode }` (ce
+ * que la base a calculé : `instantaneDeLaBase`) —, plus `motifs` : la liste
+ * « Pour le remettre » LUE, ou `null`
  * quand elle n'a pas pu l'être — l'écran tait alors le compte des points
  * (A.2). Une liste lue et vide n'est pas une liste illisible.
  *
@@ -28,7 +30,7 @@
  *
  * CE FICHIER N'IMPORTE QUE DES FICHIERS PURS : `node` le fait tourner.
  */
-import { instantaneDuDevis } from './instantane-devis.js';
+import { instantaneDuDevis, instantaneDeLaBase } from './instantane-devis.js';
 import { documentDuDevis, LIGNE_DECENNALE } from './document-devis.js';
 import { OPUS } from '../data/mentions-devis.js';
 import { devisHtml, PRESENTATIONS, PRESENTATION_PAR_DEFAUT } from './devis-html.js';
@@ -138,7 +140,17 @@ export function composerLApercu(donnees, maintenant, polices, options = {}) {
     throw new Error('composerLApercu : la clé « logo » manque dans les données — passez le logo lu, ou null');
   }
   const { motifs = null, logo, ...entrees } = lu;
-  const r = instantaneDuDevis({ ...entrees, maintenant });
+  /* DEUX CHEMINS VERS L'INSTANTANÉ (2c-3a, cahier §4.4), choisis par une
+     clé : `faitsDeLaBase` — ce que rend la fonction de la base
+     `instantane_du_devis`, avec `statut` et `mode` à côté (le jour vient
+     alors de la BASE, et `maintenant` n'est pas lu) —, ou les lectures du
+     téléphone, que le MIROIR compose (`instantaneDuDevis` : les exemples
+     d'Opus Dev, le corpus des contrôles). Les deux rendent la même page :
+     `verifier-apercu` (J.3) compose chaque cas de `cas-instantane.json` par
+     les deux chemins, et compare les résultats entiers. */
+  const r = Object.prototype.hasOwnProperty.call(lu, 'faitsDeLaBase')
+    ? instantaneDeLaBase(lu.faitsDeLaBase, { statut: lu.statut, mode: lu.mode })
+    : instantaneDuDevis({ ...entrees, maintenant });
   if (!r.ok) return r;
   const brute = r.instantane.emetteur ? r.instantane.emetteur.presentation_devis : null;
   const ecrite = brute != null && brute !== '';

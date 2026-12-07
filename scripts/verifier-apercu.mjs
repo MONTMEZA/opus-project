@@ -120,7 +120,7 @@ import { createHash } from 'node:crypto';
 
 import {
   instantaneDuDevis, cheminsDeLInstantane, COLONNES_DE_L_INSTANTANE, VERSIONS_DU_RENDU, MODES, STATUTS_EDITEUR,
-  VERSION_INSTANTANE, LISTES_DE_L_INSTANTANE,
+  VERSION_INSTANTANE, LISTES_DE_L_INSTANTANE, faitsDuDevis, instantaneDeLaBase, cheminsQuiDifferent,
 } from '../src/lib/instantane-devis.js';
 import {
   documentDuDevis, VERSION_COMPOSITION, MARQUES, MARQUEURS, RANG_EN_ATTENTE,
@@ -288,7 +288,7 @@ const verifier = (nom, ok, detail = '') => {
 let sectionEnCours = '(avant la première section)';
 const section = (titre) => { sectionEnCours = titre; console.log(`\n${titre}`); };
 process.on('uncaughtException', (e) => {
-  const numero = (/^([A-I]\.\d+(?:\.\d+)?(?: \(\d+\))?)/.exec(sectionEnCours) || [null, sectionEnCours.slice(0, 40)])[1];
+  const numero = (/^([A-J]\.\d+(?:\.\d+)?(?: \(\d+\))?)/.exec(sectionEnCours) || [null, sectionEnCours.slice(0, 40)])[1];
   console.error(`  ✘ ${numero} le contrôle s’arrête dans cette section (« ${sectionEnCours.slice(0, 120)} ») : ${e && e.message}`);
   console.error(e && e.stack ? String(e.stack).split('\n').slice(0, 4).join('\n') : '');
   process.exit(1);
@@ -962,12 +962,53 @@ const BORDS_DE_JOUR = [
 const pageOuLevee = (document) => {
   try { return devisHtml(document, POLICES_ESSAI); } catch (e) { return `LÈVE : ${e && e.message}`; }
 };
+/* LES CAS DE LA PARITÉ DE L'INSTANTANÉ (2c-3a, commit 2, cahier §5.3) :
+   `supabase/cas-instantane.json`, engendré par la VRAIE fonction de la base
+   (`scripts/generer-cas-instantane.mjs`). Lu ICI, avant `deterministe` : A.6
+   fait entrer les faits du miroir sur ces cas dans ce qu'il compare entre
+   ses trois fuseaux et ses deux horloges fausses (PT-15) ; la section J les
+   juge. Un fichier illisible rend une liste vide, que J.1 fait rougir. */
+let ERREUR_CAS_INSTANTANE = '';
+const LES_CAS_INSTANTANE = (() => {
+  try {
+    const f = JSON.parse(lire('supabase/cas-instantane.json'));
+    return Array.isArray(f && f.cas) ? f.cas : [];
+  } catch (e) {
+    ERREUR_CAS_INSTANTANE = String(e && e.message);
+    return [];
+  }
+})();
+/* LES ENTRÉES DU MIROIR, à partir des LECTURES d'un cas (aux noms de la
+   base) : les conversions qu'`api.js` applique aujourd'hui — `rowToDevis`,
+   `ligneDepuisBase`, `totauxDepuisBase`, `clientDepuisBase`. */
+function entreesDuMiroir(c) {
+  const L = c.lectures;
+  const data = { ...L.devis, devis_tva: L.devis_tva };
+  return {
+    devisLu: { devis: rowToDevis(data), lignes: L.lignes.map(ligneDepuisBase), ventilation: totauxDepuisBase(data).ventilation },
+    entreprise: L.entreprise,
+    emetteur: L.emetteur,
+    assurances: L.assurances,
+    tarifs: L.tarifs,
+    preuveTva: L.preuve_tva,
+    lieux: L.lieux,
+    labels: L.labels,
+    sousTraitants: L.sous_traitants,
+    client: L.client ? clientDepuisBase(L.client) : null,
+  };
+}
+const faitsDuMiroir = (c) => {
+  try { return faitsDuDevis({ ...entreesDuMiroir(c), maintenant: c.maintenant }); } catch (e) { return { leve: String(e && e.message) }; }
+};
 const deterministe = () => ({
   cas: CAS_A.map((c) => {
     const r = resultat(c);
     return { nom: c.nom, ...r, html: r.document ? pageOuLevee(r.document) : null };
   }),
   jours: BORDS_DE_JOUR.map(([e]) => jourAParis(e)),
+  /* 2c-3a (A.6 étendue, PT-15) : les faits du miroir sur les cas de la
+     parité — le jour aux dix bords de Paris compris. */
+  instantane: LES_CAS_INSTANTANE.map((c) => ({ n: c.n, r: faitsDuMiroir(c) })),
 });
 
 /* Le sous-processus écrit dans un FICHIER (`--sortie <chemin>`) : écrite sur
@@ -1368,10 +1409,17 @@ section('A.6 Le déterminisme (K7) : trois fuseaux, deux horloges fausses');
     const horlogeVue = run.t == null || (vu && vu.maintenant === run.t);
     verifier(`A.6 ${run.nom} : le sous-processus a VU ce fuseau${run.t != null ? ' et cette horloge' : ''}`,
       p.status === 0 && vu && vu.decalage === run.decalage && horlogeVue, `${p.status} ${JSON.stringify(vu)} ${(p.stderr || '').slice(0, 300)}`);
-    verifier(`A.6 ${run.nom} : instantanés, documents, pages HTML et jours IDENTIQUES`, !!sortie && canon(sortie.resultat) === ici,
+    verifier(`A.6 ${run.nom} : instantanés, documents, pages HTML, jours et faits du miroir sur cas-instantane.json IDENTIQUES`,
+      !!sortie && canon(sortie.resultat) === ici,
       sortie ? 'une différence' : (p.stderr || '').slice(0, 300));
   }
   rmSync(dossier, { recursive: true, force: true });
+  /* 2c-3a : ce qu'A.6 compare porte VRAIMENT les faits du miroir sur les cas
+     de la parité (une liste vide rendrait la comparaison aveugle). */
+  const dIci = deterministe();
+  verifier(`A.6 la comparaison porte les faits du miroir sur les ${LES_CAS_INSTANTANE.length} cas de supabase/cas-instantane.json (2c-3a)`,
+    LES_CAS_INSTANTANE.length > 0 && dIci.instantane.length === LES_CAS_INSTANTANE.length && dIci.instantane.every((x) => x.r && x.r.ok === true),
+    ERREUR_CAS_INSTANTANE || JSON.stringify(dIci.instantane.filter((x) => !(x.r && x.r.ok)).slice(0, 3)));
   const jours = BORDS_DE_JOUR.map(([e, attendu]) => ({ e: String(e), vu: jourAParis(e), attendu })).filter((x) => x.vu !== x.attendu);
   verifier(`A.6 jourAParis sur ${BORDS_DE_JOUR.length} bords : minuit, les deux changements d’heure, les dates seules, l’illisible`,
     jours.length === 0, JSON.stringify(jours));
@@ -11020,6 +11068,328 @@ await sousGarde('I.1', async () => {
     propresHorsFermeture.length === 0, propresHorsFermeture.join(', '));
 });
 
+/* ================================================================== */
+/*  J. LA PARITÉ DE L'INSTANTANÉ (2c-3a, commit 2, cahier §5.3)          */
+/* ================================================================== */
+/* La base fait AUTORITÉ (`instantane_du_devis`, section 49.10 de
+   `schema.sql`) ; le téléphone garde un MIROIR (`faitsDuDevis`). Le fichier
+   `supabase/cas-instantane.json` est ENGENDRÉ par la vraie fonction
+   (`scripts/generer-cas-instantane.mjs`, rejoué à chaque `npm run
+   essais-sql` par son entrée dans `PARITES`) : ici, sans base, le miroir est
+   nourri des LECTURES de chaque cas et doit rendre EXACTEMENT ses faits, et
+   les deux chemins de `composerLApercu` doivent rendre les mêmes pages.
+   Chaque vérification porte sa CONTRE-ÉPREUVE : un cas fabriqué qui doit la
+   faire rougir. */
+
+/* Les identifiants que le GÉNÉRATEUR écrit en dur, recopiés ici pour juger
+   la couverture (J.4) : un lieu et un sous-traitant de B, et les deux
+   orphelins (ni A ni B ne les a). Les lectures du cas étant celles de A,
+   elles ne les montrent jamais. */
+const PARITE_LIEU_DE_B = '1c000000-0000-4000-8000-0000000000b1';
+const PARITE_LIEU_ORPHELIN = '1c000000-0000-4000-8000-0000000000ff';
+const PARITE_SOUS_TRAITANT_DE_B = '3c000000-0000-4000-8000-0000000000b1';
+const PARITE_SOUS_TRAITANT_ORPHELIN = '3c000000-0000-4000-8000-0000000000ff';
+/* LES DIX BORDS DU JOUR DE PARIS (cahier §5.2) — et le jour que chacun doit
+   donner, écrit ici en toutes lettres. Le changement d'année est celui du
+   31/12/2025 (écart au cahier, dit dans le générateur : un bord du
+   31/12/2026 aurait fait refuser l'écriture autour du jour de l'an). */
+const PARITE_BORDS = Object.freeze([
+  ['2026-03-28T22:59:59Z', '2026-03-28'], ['2026-03-28T23:00:00Z', '2026-03-29'],
+  ['2026-03-29T21:59:59Z', '2026-03-29'], ['2026-03-29T22:00:00Z', '2026-03-30'],
+  ['2026-10-24T21:59:59Z', '2026-10-24'], ['2026-10-24T22:00:00Z', '2026-10-25'],
+  ['2026-10-25T22:59:59Z', '2026-10-25'], ['2026-10-25T23:00:00Z', '2026-10-26'],
+  ['2025-12-31T22:59:59Z', '2025-12-31'], ['2025-12-31T23:00:00Z', '2026-01-01'],
+]);
+/* LA LISTE FERMÉE DES SITUATIONS (cahier §5.2), par leur NOM exact — et ce
+   que chacune doit montrer. Changer une situation se DÉCIDE : le
+   générateur, le fichier et cette liste changent ensemble. */
+const ids = (liste) => (Array.isArray(liste) ? liste.map((x) => x && x.id) : []);
+const doublon = (liste) => Array.isArray(liste) && new Set(liste).size < liste.length;
+const SITUATIONS_DE_LA_PARITE = Object.freeze([
+  ['le devis complet : toutes les sources, deux lignes au même ordre, une option, une réduction, des arrhes, une retenue, '
+    + 'de l’Unicode ; une déclaration de TVA sur l’honneur ; les lieux et les sous-traitants avec doublon, orphelin et autre entreprise',
+  (c) => {
+    const d = c.lectures.devis;
+    const lieuxDeA = ids(c.lectures.lieux);
+    const ordres = c.base.lignes.map((l) => l.ordre);
+    return doublon(d.dechets_lieux) && d.dechets_lieux.includes(PARITE_LIEU_DE_B) && d.dechets_lieux.includes(PARITE_LIEU_ORPHELIN)
+      && c.base.lieux.length === new Set(d.dechets_lieux.filter((x) => lieuxDeA.includes(x))).size
+      && doublon(d.energie_sous_traitants) && d.energie_sous_traitants.includes(PARITE_SOUS_TRAITANT_DE_B)
+      && d.energie_sous_traitants.includes(PARITE_SOUS_TRAITANT_ORPHELIN) && c.base.sous_traitants.length === 2
+      && new Set(ordres).size < ordres.length && c.base.lignes.some((l) => l.type === 'option') && c.base.lignes.some((l) => l.type === 'reserve')
+      && c.base.devis.ventilation.length === 3 && c.base.devis.remise_ht_centimes > 0 && c.base.devis.acompte_nature === 'arrhes'
+      && c.base.devis.retenue_garantie_centiemes > 0 && c.base.preuve_tva && c.base.preuve_tva.source === 'declaration'
+      && [...c.base.devis.objet].some((x) => x.codePointAt(0) > 0xFFFF) && c.base.devis.objet.includes(String.fromCodePoint(0x301))
+      && c.base.devis.lieu_adresse.includes(String.fromCodePoint(0xA0)) && c.base.labels.length >= 3
+      && c.base.emetteur.presentation_devis === null;
+  }],
+  ['la réponse « à quel titre » donnée pour un AUTRE client', (c) => c.lectures.devis.pour_qui !== null
+    && c.lectures.devis.pour_qui_client !== c.lectures.devis.client_id && c.base.devis.pour_qui_valable === null],
+  ['sans client', (c) => c.lectures.devis.client_id === null && c.base.client === null],
+  ['déchets « Non », des lieux choisis', (c) => c.lectures.devis.dechets_concerne === false && c.lectures.devis.dechets_lieux.length > 0
+    && c.base.lieux.length === 0],
+  ['déchets sans réponse, des lieux choisis', (c) => c.lectures.devis.dechets_concerne === null && c.base.lieux.length > 0],
+  ['énergie « Aucun de ces travaux »', (c) => egal(c.lectures.devis.energie_travaux, ['aucun']) && c.base.labels.length === 0],
+  ['énergie sans réponse', (c) => c.lectures.devis.energie_travaux === null && c.base.labels.length === 0],
+  ['un travail que seul un signe de B porte (le photovoltaïque)', (c) => egal(c.lectures.devis.energie_travaux, ['photovoltaique'])
+    && !c.lectures.labels.some((g) => g.categories.includes('photovoltaique')) && c.base.labels.length === 0],
+  ['sous-traitance « Non », des identifiants choisis', (c) => c.lectures.devis.energie_sous_traitance === false
+    && c.lectures.devis.energie_sous_traitants.length > 0 && c.base.sous_traitants.length === 0],
+  ['sous-traitance sans réponse, des identifiants choisis', (c) => c.lectures.devis.energie_sous_traitance === null
+    && c.lectures.devis.energie_sous_traitants.length > 0 && c.base.sous_traitants.length === 0],
+  ['un signe et une assurance au created_at VIDE (rangés en tête), et les égalités départagées par l’identifiant', (c) => {
+    const vide = c.lectures.labels.find((g) => g.created_at === null);
+    const egaux = c.lectures.assurances.filter((a, i, t) => a.created_at !== null && t.some((b, j) => j !== i && b.created_at === a.created_at));
+    return !!vide && c.base.labels[0].id === vide.id && c.base.assurances[0].created_at === null && egaux.length === 2
+      && c.lectures.assurances[c.lectures.assurances.length - 1].created_at === null;
+  }],
+  ['sans lignes', (c) => c.lectures.lignes.length === 0 && c.base.lignes.length === 0 && c.base.devis.ventilation.length === 0],
+  ['un taux tombé à zéro ligne (la ventilation le garde à 0)', (c) => c.lectures.devis_tva.some((t) => t.nb_lignes === 0)
+    && c.base.devis.ventilation.every((v) => v.nb_lignes > 0) && c.base.devis.ventilation.length === c.lectures.devis_tva.length - 1],
+  ['le devis d’un troisième artisan, sans « Mon entreprise », qui cite les lieux, signes et sous-traitants des autres', (c) => c.base.emetteur === null
+    && c.base.tarifs === null && c.base.preuve_tva === null && c.base.assurances.length === 0 && c.base.lieux.length === 0
+    && c.base.labels.length === 0 && c.base.sous_traitants.length === 0 && c.base.entreprise !== null
+    && c.lectures.devis.dechets_lieux.length > 0 && c.lectures.devis.energie_sous_traitants.length > 0
+    && c.lectures.devis.energie_travaux.length > 0 && c.lectures.devis.energie_sous_traitance === true],
+  ['une entreprise retirée', (c) => c.lectures.entreprise === null && c.base.entreprise === null],
+  ['une preuve de TVA reconnue par VIES', (c) => c.base.preuve_tva && c.base.preuve_tva.source === 'vies' && c.base.preuve_tva.reconnu_le !== null],
+  ['aucune preuve de TVA', (c) => c.lectures.preuve_tva === null && c.base.preuve_tva === null],
+  ['« Oui » au bâtiment neuf (la date du « Oui » posée par la base, puis fixée)', (c) => c.base.devis.chantier_neuf_conso === true
+    && typeof c.base.devis.chantier_neuf_conso_le === 'string'],
+  ['la franchise avec des lignes taxées (D13 : les faits sont rendus, l’aperçu refusé)', (c) => c.base.emetteur.regime_tva === 'franchise'
+    && instantaneDeLaBase(c.base, { statut: 'essai', mode: 'apercu' }).raison === 'regime_contradictoire'],
+  ['une présentation enregistrée (« Compact ») et un logo PNG', (c) => c.base.emetteur.presentation_devis === 'compact'
+    && String(c.base.emetteur.logo_chemin).endsWith('.png')],
+  ['une présentation enregistrée (« Classique ») et un logo JPEG illisible', (c) => c.base.emetteur.presentation_devis === 'classique'
+    && String(c.base.emetteur.logo_chemin).endsWith('.jpg')],
+  ['un client « entreprise » avec SIRET, pour son entreprise', (c) => c.base.client && c.base.client.type === 'entreprise'
+    && /^[0-9]{14}$/.test(String(c.base.client.siret)) && c.base.devis.pour_qui_valable === 'professionnel'],
+  ['la réponse « pour son entreprise »', (c) => c.base.devis.pour_qui_valable === 'professionnel'],
+  ['la réponse « association, copropriété ou société civile »', (c) => c.base.devis.pour_qui_valable === 'non_professionnel'],
+  ['la réponse « petite entreprise hors de son activité principale »', (c) => c.base.devis.pour_qui_valable === 'professionnel_hors_activite'],
+  ['la réponse « à quel titre » vide', (c) => c.lectures.devis.pour_qui === null && c.base.devis.pour_qui_valable === null],
+  ...PARITE_BORDS.map(([instant, jour]) => [
+    `bord du jour de Paris : ${instant} (`,
+    (c) => c.maintenant === Date.parse(instant) && c.base.jour === jour && c.base.annee === Number(jour.slice(0, 4))
+      && c.base.entreprise && c.base.entreprise.verifie_le === jour,
+    true,
+  ]),
+]);
+/* LE JUGE DE LA COUVERTURE (J.4) : ce qui manque à un fichier — une
+   situation absente, en trop, ou dont la propriété ne tient pas. Un bord se
+   reconnaît au DÉBUT de son nom (la fin dit le bord en mots). */
+function couvertureDeLaParite(lesCas) {
+  const manques = [];
+  const pris = new Set();
+  for (const [nom, propriete, parDebut] of SITUATIONS_DE_LA_PARITE) {
+    const trouves = lesCas.filter((c) => (parDebut ? String(c.nom).startsWith(nom) : c.nom === nom));
+    if (trouves.length !== 1) { manques.push(`${trouves.length} cas pour « ${nom.slice(0, 70)} »`); continue; }
+    pris.add(trouves[0]);
+    let ok = false;
+    try { ok = propriete(trouves[0]) === true; } catch (e) { ok = false; }
+    if (!ok) manques.push(`« ${nom.slice(0, 70)} » ne montre plus ce qu’elle doit montrer`);
+  }
+  const enTrop = lesCas.filter((c) => !pris.has(c));
+  if (enTrop.length) manques.push(`situations hors de la liste fermée : ${enTrop.map((c) => c.nom.slice(0, 50)).join(' ; ')}`);
+  return manques;
+}
+
+section('J.1 La parité de l’instantané (2c-3a, cahier §5.3) : le miroir, nourri des lectures de chaque cas, rend EXACTEMENT les faits de la base');
+await sousGarde('J.1', async () => {
+  verifier('J.1 supabase/cas-instantane.json se lit, et porte des cas', LES_CAS_INSTANTANE.length > 0, ERREUR_CAS_INSTANTANE);
+  const ecarts = [];
+  for (const c of LES_CAS_INSTANTANE) {
+    const r = faitsDuMiroir(c);
+    if (!r.ok) { ecarts.push(`cas ${c.n} : ${r.leve || r.raison}`); continue; }
+    if (canon(r.faits) !== canon(c.base)) ecarts.push(`cas ${c.n} (${String(c.nom).slice(0, 50)}) : ${cheminsQuiDifferent(r.faits, c.base).slice(0, 5).join(', ')}`);
+  }
+  verifier(`J.1 les ${LES_CAS_INSTANTANE.length} cas : faitsDuDevis (rowToDevis, ligneDepuisBase, totauxDepuisBase, clientDepuisBase, `
+    + 'le maintenant du cas) = la sortie de la base, JSON aux clés triées', LES_CAS_INSTANTANE.length > 0 && ecarts.length === 0,
+  ecarts.slice(0, 5).join(' | '));
+  /* La contre-épreuve : une copie d'un cas dont UNE valeur de `base` est
+     changée est vue différente — et à ce chemin-là. */
+  const faux = JSON.parse(JSON.stringify(LES_CAS_INSTANTANE[0] || { lectures: {}, base: {} }));
+  if (faux.base && faux.base.devis) faux.base.devis.objet = `${faux.base.devis.objet} (changé)`;
+  const r0 = LES_CAS_INSTANTANE.length ? faitsDuMiroir(faux) : { ok: false };
+  verifier('J.1 contre-épreuve : une copie dont UNE valeur de base est changée est vue différente, à ce chemin-là',
+    r0.ok && canon(r0.faits) !== canon(faux.base) && egal(cheminsQuiDifferent(r0.faits, faux.base), ['devis.objet']),
+    r0.ok ? JSON.stringify(cheminsQuiDifferent(r0.faits, faux.base)) : JSON.stringify(r0));
+});
+
+section('J.2 instantaneDeLaBase : le même instantané (ou le même refus) que le miroir ; la version dans les deux sens, la forme, le statut');
+await sousGarde('J.2', async () => {
+  const ecarts = [];
+  let refus = 0;
+  for (const c of LES_CAS_INSTANTANE) {
+    const a = instantaneDeLaBase(c.base, { statut: 'essai', mode: 'apercu' });
+    const b = instantaneDuDevis({ ...entreesDuMiroir(c), maintenant: c.maintenant, statut: 'essai', mode: 'apercu' });
+    if (!a.ok) refus += 1;
+    if (canon(a) !== canon(b)) ecarts.push(`cas ${c.n} : ${a.ok && b.ok ? cheminsQuiDifferent(a.instantane, b.instantane).slice(0, 4).join(', ') : `${a.raison} / ${b.raison}`}`);
+  }
+  verifier('J.2 pour chaque cas, instantaneDeLaBase(base) et instantaneDuDevis(les lectures) rendent le même résultat, refus compris '
+    + '(D13 : la même phrase)', LES_CAS_INSTANTANE.length > 0 && ecarts.length === 0 && refus >= 1, `${ecarts.slice(0, 4).join(' | ')} — refus : ${refus}`);
+  const c0 = LES_CAS_INSTANTANE[0];
+  const base = c0 ? c0.base : {};
+  const avec = (f) => { const x = JSON.parse(JSON.stringify(base)); f(x); return x; };
+  const juge = (faits, statut = 'essai', mode = 'apercu') => {
+    try { return instantaneDeLaBase(faits, { statut, mode }); } catch (e) { return { leve: String(e && e.message) }; }
+  };
+  const fabriques = [
+    ['version 2 → base_en_retard (la migration n’est pas passée)', avec((x) => { x.version = 2; }), (r) => r.ok === false && r.raison === 'base_en_retard' && r.version === 2],
+    ['version 4 → version_base (l’application est en retard)', avec((x) => { x.version = 4; }), (r) => r.ok === false && r.raison === 'version_base' && r.version === 4],
+    ['version « 3 » en texte → forme_base', avec((x) => { x.version = '3'; }), (r) => r.ok === false && r.raison === 'forme_base'],
+    ['version 3,5 → forme_base', avec((x) => { x.version = 3.5; }), (r) => r.ok === false && r.raison === 'forme_base'],
+    ['`lignes` absent → forme_base', avec((x) => { delete x.lignes; }), (r) => r.ok === false && r.raison === 'forme_base'],
+    ['une clé en trop → forme_base', avec((x) => { x.statut = 'essai'; }), (r) => r.ok === false && r.raison === 'forme_base'],
+    ['`annee` en texte → forme_base', avec((x) => { x.annee = String(x.annee); }), (r) => r.ok === false && r.raison === 'forme_base'],
+    ['`annee` d’une autre année que `jour` → forme_base', avec((x) => { x.annee += 1; }), (r) => r.ok === false && r.raison === 'forme_base'],
+    ['`jour` sans tirets → forme_base', avec((x) => { x.jour = x.jour.split('-').join(''); }), (r) => r.ok === false && r.raison === 'forme_base'],
+    ['`devis.ventilation` absente → forme_base', avec((x) => { delete x.devis.ventilation; }), (r) => r.ok === false && r.raison === 'forme_base'],
+    ['`lieux` à null → forme_base', avec((x) => { x.lieux = null; }), (r) => r.ok === false && r.raison === 'forme_base'],
+    ['`client` en liste → forme_base', avec((x) => { x.client = []; }), (r) => r.ok === false && r.raison === 'forme_base'],
+    ['une ligne qui n’est pas un objet → forme_base', avec((x) => { x.lignes.push('ligne'); }), (r) => r.ok === false && r.raison === 'forme_base'],
+    ['des faits à null → forme_base', null, (r) => r.ok === false && r.raison === 'forme_base'],
+  ];
+  for (const [quoi, faits, ok] of fabriques) {
+    const r = juge(faits);
+    verifier(`J.2 fabriqué : ${quoi}`, ok(r), JSON.stringify(r).slice(0, 200));
+  }
+  const micro = juge(base, 'micro');
+  verifier('J.2 un statut « micro » est rendu tel quel (jamais remplacé par « essai »), et le mode « exemple » aussi',
+    micro.ok && micro.instantane.statut === 'micro' && juge(base, 'essai', 'exemple').instantane.mode === 'exemple', JSON.stringify(micro).slice(0, 200));
+  const versions = juge(base);
+  verifier('J.2 les versions ajoutées sont VERSIONS_DU_RENDU, et rien d’autre n’est ajouté que statut, mode, versions',
+    versions.ok && egal(versions.instantane.versions, { composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit })
+      && Object.keys(versions.instantane).length === Object.keys(base).length + 3, JSON.stringify(versions).slice(0, 200));
+  const leveStatut = juge(base, 'inconnu');
+  const leveMode = juge(base, 'essai', 'remis');
+  verifier('J.2 un statut ou un mode inconnus LÈVENT (des fautes de programmation)', typeof leveStatut.leve === 'string'
+    && typeof leveMode.leve === 'string', JSON.stringify([leveStatut, leveMode]).slice(0, 200));
+});
+
+section('J.3 Les deux chemins de composerLApercu (faitsDeLaBase, ou les lectures du miroir) rendent les MÊMES résultats, dans les trois présentations et sans présentation demandée');
+await sousGarde('J.3', async () => {
+  const logoDuCas = (c) => {
+    const chemin = c.base && c.base.emetteur ? c.base.emetteur.logo_chemin : null;
+    if (!chemin) return null;
+    return String(chemin).endsWith('.png') ? { chemin, base64: LOGOS.PNG_OPAQUE } : { chemin, echec: 'telechargement' };
+  };
+  const composer = (donnees, maintenant, presentation) => {
+    try { return composerLApercu(donnees, maintenant, POLICES_ESSAI, presentation ? { presentation } : {}); } catch (e) { return { leve: String(e && e.message) }; }
+  };
+  const parLaBase = (c, presentation, base = c.base, maintenant = c.maintenant) => composer({
+    faitsDeLaBase: base, statut: 'essai', mode: 'apercu', motifs: null, logo: logoDuCas(c),
+  }, maintenant, presentation);
+  const parLeMiroir = (c, presentation) => composer({
+    ...entreesDuMiroir(c), statut: 'essai', mode: 'apercu', motifs: null, logo: logoDuCas(c),
+  }, c.maintenant, presentation);
+  const ecarts = [];
+  const vus = { logo: 0, enregistree: 0, sansEnregistree: 0, echec: 0, refus: 0, leves: 0 };
+  for (const c of LES_CAS_INSTANTANE) {
+    for (const presentation of [null, ...PRESENTATIONS]) {
+      const a = parLaBase(c, presentation);
+      const b = parLeMiroir(c, presentation);
+      if (a.leve || b.leve) vus.leves += 1;
+      if (canon(a) !== canon(b)) ecarts.push(`cas ${c.n}, ${presentation || 'sans présentation demandée'}`);
+      if (presentation === null && a.ok) {
+        if (a.html.includes('<img')) vus.logo += 1;
+        if (a.presentationEnregistree) vus.enregistree += 1; else vus.sansEnregistree += 1;
+        if (a.faits.logo === 'illisible') vus.echec += 1;
+      }
+      if (presentation === null && a.ok === false) vus.refus += 1;
+    }
+  }
+  verifier(`J.3 les ${LES_CAS_INSTANTANE.length} cas, composés par les deux chemins dans les trois présentations ET sans présentation demandée : `
+    + 'les résultats ENTIERS sont égaux (html, document, places, faits, présentation)', LES_CAS_INSTANTANE.length > 0 && ecarts.length === 0
+    && vus.leves === 0, `${ecarts.slice(0, 5).join(' | ')} — levés : ${vus.leves}`);
+  verifier('J.3 parmi eux : une page avec un logo et une présentation enregistrée, une page sans présentation enregistrée, un logo illisible, '
+    + 'et un refus (D13)', vus.logo >= 1 && vus.enregistree >= 1 && vus.sansEnregistree >= 1 && vus.echec >= 1 && vus.refus >= 1, JSON.stringify(vus));
+  /* Les contre-épreuves : le chemin de la base LIT faitsDeLaBase (une valeur
+     changée se voit dans la page), et ne lit pas `maintenant` (le jour vient
+     de la base). */
+  const c0 = LES_CAS_INSTANTANE[0];
+  if (c0) {
+    const change = JSON.parse(JSON.stringify(c0.base));
+    change.devis.objet = 'Un objet que seule la contre-épreuve écrit';
+    const a = parLaBase(c0, 'epure', change);
+    const b = parLaBase(c0, 'epure');
+    verifier('J.3 contre-épreuve : une valeur changée dans faitsDeLaBase change la page (le chemin de la base lit bien la base)',
+      a.ok && b.ok && a.html.includes('Un objet que seule la contre-épreuve écrit') && a.html !== b.html, a.leve || '');
+    const loin = parLaBase(c0, 'epure', c0.base, Date.UTC(2031, 0, 1));
+    verifier('J.3 sur le chemin de la base, `maintenant` n’est pas lu : un autre instant rend la même page', loin.ok && canon(loin) === canon(b),
+      loin.leve || '');
+  }
+});
+
+section('J.4 La couverture de la parité : la liste FERMÉE des situations, chacune présente une fois et montrant ce qu’elle doit montrer');
+await sousGarde('J.4', async () => {
+  const manques = couvertureDeLaParite(LES_CAS_INSTANTANE);
+  verifier(`J.4 les ${SITUATIONS_DE_LA_PARITE.length} situations (dont les ${PARITE_BORDS.length} bords du jour de Paris) : présentes une fois, `
+    + 'leurs propriétés tiennent (un lieu de B et un orphelin écartés, le created_at vide en tête, chaque bord…), aucune en trop',
+  manques.length === 0 && LES_CAS_INSTANTANE.length === SITUATIONS_DE_LA_PARITE.length, manques.slice(0, 5).join(' | '));
+  const sans = LES_CAS_INSTANTANE.filter((c) => !String(c.nom).startsWith('sans client'));
+  const deplace = JSON.parse(JSON.stringify(LES_CAS_INSTANTANE));
+  const neuf = deplace.find((c) => String(c.nom).startsWith('« Oui » au bâtiment neuf'));
+  if (neuf) neuf.base.devis.chantier_neuf_conso = false;
+  verifier('J.4 contre-épreuve : un fichier sans une situation, ou dont une situation ne montre plus ce qu’elle doit, fait rougir le juge',
+    couvertureDeLaParite(sans).some((m) => m.includes('sans client')) && couvertureDeLaParite(deplace).some((m) => m.includes('bâtiment neuf')),
+    JSON.stringify([couvertureDeLaParite(sans), couvertureDeLaParite(deplace)]).slice(0, 300));
+});
+
+section('J.5 La version écrite dans la fonction de la base = VERSION_INSTANTANE');
+await sousGarde('J.5', async () => {
+  const versionDeLaFonction = (schema) => {
+    const debut = schema.indexOf('create or replace function public.instantane_du_devis(');
+    const fin = debut < 0 ? -1 : schema.indexOf('$$;', debut);
+    if (debut < 0 || fin < 0 || schema.indexOf('create or replace function public.instantane_du_devis(', debut + 1) >= 0) return { erreur: 'la fonction introuvable, ou là deux fois' };
+    const corps = schema.slice(debut, fin);
+    const trouves = [...corps.matchAll(/'version'\s*,\s*([0-9]+)/g)].map((m) => Number(m[1]));
+    return trouves.length === 1 ? { version: trouves[0] } : { erreur: `${trouves.length} « 'version', N » dans la fonction` };
+  };
+  const schema = lire('supabase/schema.sql');
+  const v = versionDeLaFonction(schema);
+  verifier(`J.5 la fonction instantane_du_devis écrit « 'version', ${VERSION_INSTANTANE} » une seule fois (VERSION_INSTANTANE)`,
+    v.version === VERSION_INSTANTANE, JSON.stringify(v));
+  const autre = schema.replace(`'version', ${VERSION_INSTANTANE}`, `'version', ${VERSION_INSTANTANE + 1}`);
+  verifier('J.5 contre-épreuve : la fonction qui écrirait une autre version est vue', autre !== schema
+    && versionDeLaFonction(autre).version === VERSION_INSTANTANE + 1, JSON.stringify(versionDeLaFonction(autre)));
+});
+
+section('J.6 Les chemins : ceux de la base sur le cas complet, plus les quatre du téléphone = les 148 de champs-instantane.json');
+await sousGarde('J.6', async () => {
+  const complet = LES_CAS_INSTANTANE.find((c) => String(c.nom).startsWith('le devis complet'));
+  const r = complet ? instantaneDeLaBase(complet.base, { statut: 'essai', mode: 'apercu' }) : { ok: false };
+  const deLaBase = complet ? [...cheminsDeLInstantane(complet.base)].sort() : [];
+  const tous = r.ok ? [...cheminsDeLInstantane(r.instantane)].sort() : [];
+  const DU_TELEPHONE = ['mode', 'statut', 'versions.composition', 'versions.gabarit'];
+  const attendus = [...CHEMINS_DU_FICHIER].sort();
+  verifier(`J.6 les chemins de la base (${deLaBase.length}) et du téléphone (4) = les ${attendus.length} chemins du fichier`,
+    r.ok && egal(tous, attendus) && egal([...new Set([...deLaBase, ...DU_TELEPHONE])].sort(), attendus) && deLaBase.length === attendus.length - 4,
+    JSON.stringify({ enTrop: tous.filter((x) => !attendus.includes(x)), manquants: attendus.filter((x) => !tous.includes(x)) }).slice(0, 400));
+});
+
+section('J.7 cheminsQuiDifferent : les feuilles, l’indice des listes, les clés en trop ou en moins, les longueurs, sauf');
+await sousGarde('J.7', async () => {
+  const cas = [
+    ['deux objets égaux', { a: 1, l: [{ x: 'y' }] }, { a: 1, l: [{ x: 'y' }] }, {}, []],
+    ['une valeur changée dans une liste : son chemin, avec l’indice', { lignes: [{ d: 'a' }, { d: 'b' }] }, { lignes: [{ d: 'a' }, { d: 'c' }] }, {},
+      ['lignes[1].d']],
+    ['une clé en trop, une clé en moins', { a: 1, b: 2 }, { a: 1, c: 3 }, {}, ['b', 'c']],
+    ['une liste plus longue : le chemin de la liste', { l: [1, 2] }, { l: [1, 2, 3] }, {}, ['l']],
+    ['un type différent (null et un objet)', { e: null }, { e: {} }, {}, ['e']],
+    ['un nombre et une chaîne', { n: 1 }, { n: '1' }, {}, ['n']],
+    ['deux racines différentes qui ne sont pas des objets', 1, 2, {}, ['(racine)']],
+    ['trié par points de code', { b: 1, a: 1, Z: 1 }, { b: 2, a: 2, Z: 2 }, {}, ['Z', 'a', 'b']],
+    ['sauf jour et annee', { jour: '2026-01-01', annee: 2026, v: 1 }, { jour: '2026-01-02', annee: 2027, v: 1 }, { sauf: ['jour', 'annee'] }, []],
+    ['sauf un sous-arbre entier', { devis: { x: 1, y: [1] } }, { devis: { x: 2, y: [] }, autre: 1 }, { sauf: ['devis'] }, ['autre']],
+    ['sauf une clé en trop', { a: 1 }, { a: 1, b: 2 }, { sauf: ['b'] }, []],
+  ];
+  for (const [quoi, a, b, options, attendu] of cas) {
+    const vu = cheminsQuiDifferent(a, b, options);
+    verifier(`J.7 ${quoi}`, egal(vu, attendu), JSON.stringify(vu));
+  }
+});
+
 section(`B.15 Les empreintes (K8) : instantané, document, page, tampon — ${FIGER ? 'FIGÉES (--figer)' : 'comparées à scripts/donnees/apercu-empreintes.json'}`);
 await sousGarde('B.15', async () => {
   const { actuel, doublons } = await empreintesActuelles();
@@ -11094,5 +11464,5 @@ if (echecs) {
   console.error(`\n✘ ${echecs} vérification(s) en échec.\n`);
   process.exit(1);
 }
-console.log('\n✔ L’aperçu : l’instantané, la composition, le gabarit, les polices, le tampon, la fabrication, l’afficheur, la séance '
-  + 'et les empreintes (A, B, C, D, E, F, G, H, I) tiennent leurs règles.\n');
+console.log('\n✔ L’aperçu : l’instantané, la composition, le gabarit, les polices, le tampon, la fabrication, l’afficheur, la séance, '
+  + 'les empreintes et la parité de l’instantané (A, B, C, D, E, F, G, H, I, J) tiennent leurs règles.\n');

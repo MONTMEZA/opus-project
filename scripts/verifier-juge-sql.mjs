@@ -471,6 +471,46 @@ const GENERATEURS_FIGES = {
       "}",
     ],
   },
+  /* 2c-3a (commit 2, cahier 2c-3a §5.1 ; S41) : le générateur de la seconde
+     parité — ses déclarations, son bloc, ET sa conversion du jour : remplacée
+     par `jourAParis`, le fichier ne changerait pas d'un octet aujourd'hui
+     (les deux règles s'accordent sur les dix bords), donc seule cette forme
+     figée garde la confrontation de la règle de la base à celle du
+     téléphone. Et il n'importe RIEN de `src/` (un `jourAParis` importé ne
+     pourrait pas s'y glisser). */
+  'scripts/generer-cas-instantane.mjs': {
+    declarations: [
+      "const SORTIE = join(RACINE, 'supabase', 'cas-instantane.json');",
+      "const VERIFIER = process.argv.includes('--verifier');",
+      "const texte = `{\"_lisez_moi\": ${JSON.stringify(LISEZ_MOI)},\\n\"cas\": [\\n${cas.map((c) => JSON.stringify(c)).join(',\\n')}\\n]}\\n`;",
+    ],
+    bloc: [
+      "if (VERIFIER) {",
+      "let actuel = '';",
+      "try { actuel = readFileSync(SORTIE, 'utf8'); } catch { }",
+      "if (actuel !== texte) {",
+      "console.error('✘ supabase/cas-instantane.json ne correspond plus à ce que la base rend : relancez '",
+      "+ '`node scripts/generer-cas-instantane.mjs`, relisez le diff, et commitez-le.');",
+      "process.exit(1);",
+      "}",
+      "console.log(`✔ supabase/cas-instantane.json correspond à ce que la base rend (${cas.length} cas)`);",
+      "} else {",
+      "writeFileSync(SORTIE, texte);",
+      "console.log(`${cas.length} cas écrits dans supabase/cas-instantane.json`);",
+      "}",
+    ],
+    fonctions: {
+      jourParLaBase: [
+        "function jourParLaBase(client, maintenant) {",
+        "if (!Number.isInteger(maintenant)) throw new Error(`jourParLaBase : un instant en millisecondes entières, pas « ${maintenant} »`);",
+        "const jour = client(`select to_char((to_timestamp(${maintenant} / 1000.0) at time zone 'Europe/Paris')::date, 'YYYY-MM-DD');`).trim();",
+        "if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(jour)) throw new Error(`jourParLaBase : la base a rendu « ${jour} »`);",
+        "return { jour, annee: Number(jour.slice(0, 4)) };",
+        "}",
+      ],
+    },
+    sansSrc: true,
+  },
 };
 
 console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
@@ -526,6 +566,22 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
     const bloc = db < 0 ? '' : forme(src.slice(db + 1));
     verifier(`${p.script} : son bloc \`if (VERIFIER) { … } else { … }\`, jusqu’à la fin du fichier — un \`--verifier\` muet laissait un fichier faux — : forme figée`,
       bloc !== '' && bloc === fige(f.bloc), bloc === '' ? '`if (VERIFIER) {` introuvable en tête de ligne, ou là deux fois' : ecart(bloc, fige(f.bloc)));
+    /* 2c-3a (commit 2) : les FONCTIONS figées d'un générateur (`jourParLaBase`),
+       de `function NOM(` en tête de ligne jusqu'à la première accolade
+       fermante en tête de ligne. */
+    for (const [nom, lignes] of Object.entries(f.fonctions || {})) {
+      const df = unique(src, `\nfunction ${nom}(`);
+      const ff = df < 0 ? -1 : src.indexOf('\n}\n', df + 1);
+      const corps = df < 0 || ff < 0 ? '' : forme(src.slice(df + 1, ff + 2));
+      verifier(`${p.script} : sa fonction \`${nom}\` : forme figée`, corps !== '' && corps === fige(lignes),
+        corps === '' ? `\`function ${nom}(\` introuvable en tête de ligne, ou là deux fois` : ecart(corps, fige(lignes)));
+    }
+    if (f.sansSrc) {
+      const importeSrc = /^\s*import\b[^;]*from\s+['"][^'"]*\/src\//m.test(sans) || /\bimport\s*\(\s*['"`][^'"`]*\/src\//.test(sans)
+        || /\brequire\s*\(\s*['"`][^'"`]*\/src\//.test(sans);
+      verifier(`${p.script} n’importe RIEN de \`src/\` (la règle du jour vient de la base, jamais de \`jourAParis\`)`, !importeSrc,
+        'un import de src/ trouvé');
+    }
   }
 
   /* CT-6 : la plomberie ne nomme aucun générateur en dur. L'oracle d'une

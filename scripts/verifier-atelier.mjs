@@ -350,8 +350,13 @@ console.log('\nLes essais SQL : une liste fermée, hors de cette commande (étap
      `essais-section-49-instantane` (l'instantané d'un devis calculé par la
      base : la garde OP027, les filtres éprouvés par une enveloppe definer, le
      jour de Paris, les droits, les chemins de champs-instantane.json) entre
-     dans la liste. */
-  const FIGES = { essais: 35, procedures: 4, parites: 1 };
+     dans la liste.
+     2c-3a (commit 2, cahier 2c-3a §5.1) : les parités 1 → 2,
+     `parite-cas-instantane` (la fonction `instantane_du_devis` rejouée sur
+     les situations de supabase/cas-instantane.json, dont verifier-apercu,
+     section J, fait tourner le miroir `faitsDuDevis`) entre dans la liste :
+     41 entrées. */
+  const FIGES = { essais: 35, procedures: 4, parites: 2 };
   const HORS_LISTE_FIGEE = ['essais-section-49-temoin'];
   verifier(`${FIGES.essais} essais, ${FIGES.procedures} procédures à deux sessions, ${FIGES.parites} parité : `
     + `${FIGES.essais + FIGES.procedures + FIGES.parites} entrées, le nombre figé`,
