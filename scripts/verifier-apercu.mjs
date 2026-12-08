@@ -162,7 +162,7 @@ import {
   annoncePrete, nombreLocal, phraseDeLEnregistrement, empreinteFnv1a, detailsDeFabrication, ANNONCE_WEB,
   PHRASE_POLICES_DU_TELEPHONE, TEXTES_DE_L_ECRAN, resumeDuDocument, ligneAvantLeDocument, phraseDeCeQuiManque, LISTES_NON_LUES,
   phrasesDeLApercu, phraseDesPiecesAJoindre, faitsDeLaPage, PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation,
-  teteDuChoix, phraseDeLaPresentation, logoIllisible,
+  teteDuChoix, phraseDeLaPresentation, logoIllisible, RAISONS_DE_LA_BASE, controleDe,
 } from '../src/lib/etapes-apercu.js';
 import { PROPS_AFFICHEUR, adresseAutorisee, DELAI_AFFICHAGE } from '../src/lib/reglages-afficheur.js';
 import { composerLApercu, faitsDeLApercu, A_JOINDRE, A_ANNEXER } from '../src/lib/composition-apercu.js';
@@ -9003,7 +9003,99 @@ await sousGarde('H.1', async () => {
       + 'L’aperçu ne peut pas dire si vous détenez un label RGE pour ces travaux.',
     sousTraitantsNonLus: '[lecture de « Mon entreprise »] Opus ne connaît pas encore vos sous-traitants : la base n’est pas à jour. '
       + 'L’aperçu ne peut pas dire quelles entreprises feront ces travaux.',
+    /* 2c-3a, commit 3 (cahier §6) : les trois refus de la lecture par la
+       base — écrits ici en toutes lettres, EN LE DISANT (la liste grandit). */
+    baseEnRetard: '[lecture du devis] La base d’Opus n’est pas encore à jour pour l’aperçu des devis : '
+      + 'ce n’est pas que ce devis ait un problème.',
+    versionBase: '[lecture du devis] La base d’Opus est plus récente que cette version de l’application : '
+      + 'mettez Opus à jour pour voir l’aperçu.',
+    formeBase: '[lecture du devis] La base d’Opus a répondu sous une forme que cette version de l’application ne sait pas lire : '
+      + 'ce n’est pas que ce devis ait un problème.',
   }), '');
+});
+await sousGarde('H.1', async () => {
+  /* 2c-3a, commit 3 (cahier §4.5) : les trois refus de la lecture par la
+     base, joués avec la VRAIE composition sur une réponse de la base
+     abîmée — la phrase, « Revenir au devis » (relire rendrait la même
+     réponse), l'origine « lecture », le détail (la raison, et la version
+     quand il y en a une), RIEN d'imprimé, une vibration d'échec. */
+  const fautes = [];
+  const c0 = LES_CAS_INSTANTANE.find((c) => instantaneDeLaBase(c.base, { statut: 'essai', mode: 'apercu' }).ok);
+  const vraie = (d, m, opt) => composerLApercu(d, m, POLICES_ESSAI, opt);
+  const parLaBase = (faits) => ({ faitsDeLaBase: faits, statut: 'essai', mode: 'apercu', motifs: null, logo: null });
+  const abimee = (f) => { const x = JSON.parse(JSON.stringify(c0.base)); f(x); return x; };
+  const sansCle = abimee((x) => { delete x.lieux; });
+  const essais = [
+    ['base_en_retard', abimee((x) => { x.version = VERSION_INSTANTANE - 1; }), PHRASES_DE_LA_SEANCE.baseEnRetard, `base_en_retard ${VERSION_INSTANTANE - 1}`],
+    ['version_base', abimee((x) => { x.version = VERSION_INSTANTANE + 1; }), PHRASES_DE_LA_SEANCE.versionBase, `version_base ${VERSION_INSTANTANE + 1}`],
+    ['forme_base (version illisible)', abimee((x) => { x.version = '3'; }), PHRASES_DE_LA_SEANCE.formeBase, 'forme_base'],
+    ['forme_base (une clé manque)', sansCle, PHRASES_DE_LA_SEANCE.formeBase, 'forme_base'],
+  ];
+  for (const [nom, faits, phrase, detail] of essais) {
+    const s = creerSeanceEssai({ lire: () => ({ ok: true, donnees: parLaBase(faits) }), composer: vraie });
+    await s.seance.demarrer();
+    const x = s.seance.lire();
+    if (!(x.etape === 'refus' && x.phrase === phrase && x.bouton === 'revenir' && x.origine === 'lecture' && x.detail === detail
+      && !s.f.appels.some(([n]) => n === 'imprimer') && egal(s.journal.vibrations, ['echec']))) fautes.push(`${nom} : ${JSON.stringify(x)}`);
+  }
+  /* La contre-épreuve : la même réponse, intacte, compose (le refus vient
+     bien de l'abîme, pas du chemin). */
+  const intacte = creerSeanceEssai({ lire: () => ({ ok: true, donnees: parLaBase(c0.base) }), composer: vraie });
+  await intacte.seance.demarrer();
+  if (intacte.seance.lire().etape !== 'pret') fautes.push(`la réponse intacte : ${JSON.stringify(intacte.seance.lire()).slice(0, 200)}`);
+  /* Les raisons que la séance connaît sont EXACTEMENT celles que
+     `instantaneDeLaBase` rend pour une réponse de la base (hors D13, qui a
+     déjà sa phrase) : une raison ajoutée d'un côté seulement rougit. */
+  const rendues = new Set(essais.map(([, faits]) => instantaneDeLaBase(faits, { statut: 'essai', mode: 'apercu' }).raison));
+  verifier('H.1 2c-3a : les trois refus de la lecture par la base (base en retard, base plus récente, forme illisible) — leur phrase, '
+    + '« Revenir au devis », l’origine « lecture », le détail, rien d’imprimé ; la réponse intacte compose ; RAISONS_DE_LA_BASE = les raisons '
+    + 'que rend instantaneDeLaBase', !!c0 && fautes.length === 0
+    && egal(RAISONS_DE_LA_BASE, ['base_en_retard', 'version_base', 'forme_base']) && egal([...rendues].sort(), [...RAISONS_DE_LA_BASE].sort()),
+  `${fautes.join(' | ')} — ${JSON.stringify([...rendues])}`);
+  /* Le contrôle d'Opus Dev (cahier §4.4) : `controleDe` ne garde que les
+     trois formes permises, figées, jamais une valeur ; la séance le
+     RECOPIE dans l'état prêt, dans un refus de composition, et dans la
+     séance d'une autre présentation ; sans contrôle, aucune clé. */
+  const formes = [
+    [{ egal: true }, { egal: true }], [{ egal: false, chemins: ['devis.objet', 'lignes[0].prix_unitaire_centimes'] }, { egal: false, chemins: ['devis.objet', 'lignes[0].prix_unitaire_centimes'] }],
+    [{ echec: 'lecture du client' }, { echec: 'lecture du client' }], [{ egal: false, chemins: [] }, null], [{ egal: false, chemins: [3] }, null],
+    [{ egal: 'oui' }, null], [null, null], [[], null], ['egal', null], [{ echec: '' }, null], [{ egal: true, valeur: 'Mme Martin' }, { egal: true }],
+  ];
+  const fControle = [];
+  for (const [entree, attendu] of formes) {
+    const r = controleDe(entree);
+    if (canon(r) !== canon(attendu)) fControle.push(`${JSON.stringify(entree)} → ${JSON.stringify(r)}`);
+    if (r && !Object.isFrozen(r)) fControle.push(`${JSON.stringify(entree)} : pas figé`);
+  }
+  const avecControle = creerSeanceEssai({ lire: () => ({ ok: true, controle: { egal: false, chemins: ['devis.objet'] }, donnees: parLaBase(c0.base) }),
+    composer: vraie });
+  await avecControle.seance.demarrer();
+  const pret = avecControle.seance.lire();
+  if (!(pret.etape === 'pret' && pret.controle && egal(pret.controle, { egal: false, chemins: ['devis.objet'] }))) fControle.push(`prêt : ${JSON.stringify(pret.controle)}`);
+  const autre = avecControle.seance.dansLaPresentation('classique');
+  if (autre) {
+    await autre.demarrer();
+    const pa = autre.lire();
+    if (!(pa.etape === 'pret' && pa.controle && egal(pa.controle, { egal: false, chemins: ['devis.objet'] }))) fControle.push(`autre présentation : ${JSON.stringify(pa.controle)}`);
+    autre.arreter();
+  } else fControle.push('dansLaPresentation a rendu null');
+  avecControle.seance.arreter();
+  const refusControle = creerSeanceEssai({ lire: () => ({ ok: true, controle: { echec: 'calcul du téléphone' }, donnees: parLaBase(abimee((x) => { x.version = VERSION_INSTANTANE + 1; })) }),
+    composer: vraie });
+  await refusControle.seance.demarrer();
+  const rc = refusControle.seance.lire();
+  if (!(rc.etape === 'refus' && rc.controle && egal(rc.controle, { echec: 'calcul du téléphone' }))) fControle.push(`refus : ${JSON.stringify(rc)}`);
+  const sansControle = creerSeanceEssai({ lire: () => ({ ok: true, donnees: parLaBase(c0.base) }), composer: vraie });
+  await sansControle.seance.demarrer();
+  if ('controle' in sansControle.seance.lire()) fControle.push('sans contrôle : une clé « controle »');
+  sansControle.seance.arreter();
+  const malForme = creerSeanceEssai({ lire: () => ({ ok: true, controle: { egal: false, chemins: [], valeur: 'x' }, donnees: parLaBase(c0.base) }), composer: vraie });
+  await malForme.seance.demarrer();
+  if ('controle' in malForme.seance.lire()) fControle.push('un contrôle mal formé est recopié');
+  malForme.seance.arreter();
+  verifier('H.1 2c-3a : `controleDe` ne garde que trois formes ({ egal: true }, { egal: false, chemins }, { echec }), figées, sans aucune '
+    + 'valeur ; la séance le recopie dans l’état prêt, dans la séance d’une autre présentation et dans un refus ; sans contrôle ou mal formé, '
+    + 'aucune clé', fControle.length === 0, fControle.join(' | '));
 });
 await sousGarde('H.1', async () => {
   /* L'ARRÊT, à chaque étape : plus rien ne suit, rien ne reste. */
@@ -10196,49 +10288,163 @@ await sousGarde('H.3', async () => {
     + 'la variante de la plateforme (K12)', imports.includes('../lib/devis-pdf') && imports.includes('../components/CarteApercu')
     && !imports.some((m) => /devis-pdf\.|AfficheurPdf|CarteApercu\./.test(m)), imports.filter((m) => /apercu|pdf/i.test(m)).join(', '));
   const lecture = constanteDe(code, 'lireLApercu');
-  verifier('H.3 les lectures de l’aperçu nomment chacune leur échec (« [lecture du devis] », « [lecture de « Mon entreprise »] », '
-    + '« [lecture du client] ») ; la liste « Pour le remettre » ne bloque rien', !!lecture
-    && ['[lecture du devis] ', '[lecture de « Mon entreprise »] ', '[lecture du client] '].every((t) => lecture.includes(t))
-    && /motifs: rMotifs\.status === 'fulfilled' && Array\.isArray\(rMotifs\.value\) \? rMotifs\.value : null/.test(lecture)
-    && /statut: STATUT,\s+mode: 'apercu',/.test(lecture), '');
-  /* 2c-2 (cahier §3.16) : les trois listes de « Mon entreprise » passent à
-     l'aperçu ENTIÈRES, et une liste que la lecture n'a pas rendue reste
-     `null` — jamais `[]`, qui ferait d'une liste non lue une liste vide. */
-  verifier('H.3 la lecture de l’aperçu passe les lieux, les signes de qualité et les sous-traitants de « Mon entreprise », `null` quand '
-    + 'ils ne sont pas lus (jamais `[]`)', !!lecture
-    && ['lieux', 'labels', 'sousTraitants'].every((k) => new RegExp(`\\b${k}: Array\\.isArray\\(me\\.${k}\\) \\? me\\.${k} : null,`).test(lecture)),
-  '');
-  /* M2 (cahier §4.1, §7.2 ; S48) : LE LOGO EST LU APRÈS L'ÉMETTEUR (c'est
-     lui qui en donne le chemin), par `api.lireMonLogo`, borné à 15 s par
-     `avecDelai` ; un délai dépassé, ou une réponse mal formée, devient
-     `{ chemin, echec }` — JAMAIS un `ok: false` : un logo illisible ne
-     refuse pas l'aperçu. Le bloc, figé ENTIER ; il vient APRÈS la dernière
-     sortie en refus, et la clé `logo` des données est ce qu'il a lu. */
-  const BLOC_LOGO = reduit([
-    'const chemin = me.emetteur && me.emetteur.logo_chemin ? me.emetteur.logo_chemin : null;',
-    'let logo = null;',
-    'const durees = {};',
-    'if (chemin) {',
-    '  const t0 = Date.now();',
-    '  try {',
-    '    logo = await avecDelai(api.lireMonLogo(chemin), 15000, \'La lecture de votre logo\');',
-    '  } catch (e) {',
-    '    logo = { chemin, echec: \'delai\' };',
-    '  }',
-    '  if (!logo || logo.chemin !== chemin || (typeof logo.base64 !== \'string\') === (typeof logo.echec !== \'string\')) {',
-    '    logo = { chemin, echec: \'lecture\' };',
-    '  }',
-    '  durees.logo = Date.now() - t0;',
-    '}',
+  /* 2c-3a, commit 3 (cahier §4.1, §4.6) — CES VÉRIFICATIONS SONT RÉCRITES,
+     EN LE DISANT. Jusqu'au commit 2, `lireLApercu` refaisait trois lectures
+     (le devis, « Mon entreprise », le client), chacune avec son échec
+     nommé, passait les trois listes de « Mon entreprise » (`null` quand
+     elles n'étaient pas lues, jamais `[]`) et lisait le logo dans
+     `me.emetteur`. Depuis, l'aperçu d'un devis LIT LA BASE : un appel à
+     `api.instantaneDuDevisDeLaBase`, en même temps que la liste « Pour le
+     remettre » (qui ne bloque toujours rien) ; les listes viennent de la
+     base, filtrées par le devis (`instantane_du_devis` ne rend jamais
+     « non lu ») ; le chemin du logo vient de `faitsDeLaBase.emetteur`. Le
+     miroir (`faitsDuDevis`) ne tourne plus dans la saisie que dans la
+     comparaison d'Opus Dev, sous `if (__DEV__) { … }` — H.4 le tient par
+     l'arbre. Les anciennes formes sont REFUSÉES ci-dessous : les revoir
+     revenir dans `lireLApercu` serait refaire au téléphone ce que la base
+     fait désormais. */
+  const DEBUT_LECTURE = reduit([
+    "const lireLApercu = async () => {",
+    "  const f = fileRef.current;",
+    "  const id = f ? f.devisId() : null;",
+    "  if (!id) return { ok: false, phrase: PHRASES_LECTURE.devisAbsent, bouton: 'revenir' };",
+    "  const [rInstantane, rMotifs] = await Promise.allSettled([",
+    "    api.instantaneDuDevisDeLaBase(id),",
+    "    api.motifsRefusRemise(id),",
+    "  ]);",
+    "  if (rInstantane.status === 'rejected') {",
+    "    const e = rInstantane.reason;",
+    "    const code = String((e && e.code) || '');",
+    "    if (code === 'OP027') return { ok: false, phrase: PHRASES_LECTURE.devisAbsent, bouton: 'revenir', detail: String(e) };",
+    "    if (e && e.baseEnRetard) return { ok: false, phrase: PHRASES_LECTURE.baseEnRetard, bouton: 'revenir', detail: String(e) };",
+    "    const definitif = code === '42501' || estUneRequeteArreteeParLaBase(e);",
+    "    return {",
+    "      ok: false, phrase: `[lecture du devis] ${messageClair(e)}`, bouton: definitif ? 'revenir' : 'reessayer', detail: String(e),",
+    "    };",
+    "  }",
+    "  const faitsDeLaBase = rInstantane.value;",
   ].join('\n'));
   const lectureReduite = lecture ? reduit(lecture) : '';
+  verifier('H.3 2c-3a : `lireLApercu` lit l’instantané de la BASE et la liste « Pour le remettre » EN MÊME TEMPS (`Promise.allSettled`, '
+    + 'un appel chacun) ; ses refus figés ENTIERS (cahier §4.1) : ce devis absent (OP027), la base en retard, un droit refusé (42501) ou '
+    + 'une requête arrêtée par la base (57014) → « Revenir au devis » ; le reste → « Réessayer » ; sans repli sur les lectures d’avant',
+  !!lecture && lectureReduite.startsWith(DEBUT_LECTURE)
+    && (lectureReduite.match(/api\.instantaneDuDevisDeLaBase\(/g) || []).length === 1
+    && (lectureReduite.match(/api\.motifsRefusRemise\(/g) || []).length === 1
+    && (lectureReduite.match(/ok: false/g) || []).length === 4
+    && !['[lecture de « Mon entreprise »] ', '[lecture du client] ', 'me.lieux', 'me.labels', 'me.sousTraitants', 'me.emetteur']
+      .some((t) => lecture.includes(t)), lectureReduite.slice(0, 160));
+  /* La comparaison d'Opus Dev (cahier §4.4, PT-6), figée ENTIÈRE : les
+     lectures d'aujourd'hui refaites, le miroir, la comparaison PAR CHEMINS
+     (le jour et l'année exceptés), et trois sorties seulement — jamais une
+     valeur, jamais un message. Elle ne tourne que sous `if (__DEV__)`, sur la
+     vraie base (`api.mode === 'supabase'`) : en démonstration le miroir se
+     comparerait à lui-même. */
+  const COMPARAISON = reduit([
+    "  let comparaison = null;",
+    "  if (__DEV__) {",
+    "    if (api.mode === 'supabase') {",
+    "      comparaison = (async () => {",
+    "        let lecture = 'lecture du devis';",
+    "        try {",
+    "          const devisLu = await api.unDevis(id);",
+    "          lecture = 'lecture de « Mon entreprise »';",
+    "          const [me, entreprise] = await Promise.all([",
+    "            avecDelai(api.monEmetteur(), 8000, 'La lecture de « Mon entreprise »'),",
+    "            avecDelai(api.monEntreprise(), 8000, 'La lecture de « Mon entreprise »'),",
+    "          ]);",
+    "          lecture = 'lecture du client';",
+    "          const client = devisLu && devisLu.devis && devisLu.devis.clientId ? await api.ficheDuCarnet(devisLu.devis.clientId) : null;",
+    "          lecture = 'calcul du téléphone';",
+    "          const m = me || {};",
+    "          const r = faitsDuDevis({",
+    "            devisLu: devisLu || null,",
+    "            entreprise: entreprise || null,",
+    "            emetteur: m.emetteur || null,",
+    "            assurances: Array.isArray(m.assurances) ? m.assurances : [],",
+    "            tarifs: m.tarifs || null,",
+    "            preuveTva: m.preuveTva || null,",
+    "            lieux: Array.isArray(m.lieux) ? m.lieux : null,",
+    "            labels: Array.isArray(m.labels) ? m.labels : null,",
+    "            sousTraitants: Array.isArray(m.sousTraitants) ? m.sousTraitants : null,",
+    "            client: client || null,",
+    "            maintenant: Date.now(),",
+    "          });",
+    "          if (!r.ok) return { echec: lecture };",
+    "          const chemins = cheminsQuiDifferent(faitsDeLaBase, r.faits, { sauf: ['jour', 'annee'] });",
+    "          return chemins.length ? { egal: false, chemins } : { egal: true };",
+    "        } catch (x) {",
+    "          return { echec: lecture };",
+    "        }",
+    "      })();",
+    "    }",
+    "  }",
+  ].join('\n'));
+  verifier('H.3 2c-3a : la comparaison base / téléphone d’Opus Dev figée ENTIÈRE — dans la branche « if (__DEV__) », sur la vraie base '
+    + 'seulement, le miroir sur les lectures d’aujourd’hui, des CHEMINS (jour et année exceptés), `{ egal }` ou `{ echec: <la lecture> }`, '
+    + 'jamais une valeur ; elle ne refuse rien',
+  lectureReduite.includes(COMPARAISON) && (lectureReduite.match(/faitsDuDevis\(/g) || []).length === 1
+    && (lectureReduite.match(/cheminsQuiDifferent\(/g) || []).length === 1, '');
+  /* M2 (cahier §4.1, §7.2 ; S48), suivi en 2c-3a : LE LOGO est lu APRÈS
+     l'instantané (le chemin vient de `faitsDeLaBase.emetteur`), par
+     `api.lireMonLogo`, borné à 15 s par `avecDelai` ; un délai dépassé, ou
+     une réponse mal formée, devient `{ chemin, echec }` — JAMAIS un
+     `ok: false` : un logo illisible ne refuse pas l'aperçu. Le bloc, figé
+     ENTIER ; il vient APRÈS la dernière sortie en refus. */
+  const BLOC_LOGO = reduit([
+    "  const chemin = faitsDeLaBase.emetteur && faitsDeLaBase.emetteur.logo_chemin ? faitsDeLaBase.emetteur.logo_chemin : null;",
+    "  let logo = null;",
+    "  const durees = {};",
+    "  if (chemin) {",
+    "    const t0 = Date.now();",
+    "    try {",
+    "      logo = await avecDelai(api.lireMonLogo(chemin), 15000, 'La lecture de votre logo');",
+    "    } catch (e) {",
+    "      logo = { chemin, echec: 'delai' };",
+    "    }",
+    "    if (!logo || logo.chemin !== chemin || (typeof logo.base64 !== 'string') === (typeof logo.echec !== 'string')) {",
+    "      logo = { chemin, echec: 'lecture' };",
+    "    }",
+    "    durees.logo = Date.now() - t0;",
+    "  }",
+  ].join('\n'));
   const posBloc = lectureReduite.indexOf(BLOC_LOGO);
   const dernierRefus = lectureReduite.lastIndexOf('ok: false');
-  verifier('H.3 M2 : `lireLApercu` lit le logo APRÈS l’émetteur et APRÈS toute sortie en refus, par `api.lireMonLogo` borné à 15 s ; '
-    + 'un échec (délai, réponse mal formée) devient `{ chemin, echec }`, jamais un `ok: false` ; `logo` et `durees` passent (S48)',
-  posBloc > 0 && dernierRefus >= 0 && posBloc > dernierRefus && (lectureReduite.match(/lireMonLogo/g) || []).length === 1
-    && /return \{ ok: true, durees, donnees: \{/.test(lectureReduite) && /\blogo, \},? \};? \};?$/.test(lectureReduite.replace(/\s+$/, '')),
-  `${posBloc} > ${dernierRefus} ; ${lectureReduite.slice(-120)}`);
+  verifier('H.3 M2 : `lireLApercu` lit le logo APRÈS l’instantané de la base (2c-3a) et APRÈS toute sortie en refus, par `api.lireMonLogo` '
+    + 'borné à 15 s ; un échec (délai, réponse mal formée) devient `{ chemin, echec }`, jamais un `ok: false` (S48)',
+  posBloc > 0 && dernierRefus >= 0 && posBloc > dernierRefus && (lectureReduite.match(/lireMonLogo/g) || []).length === 1,
+  `${posBloc} > ${dernierRefus}`);
+  /* La sortie, figée ENTIÈRE : le contrôle d'Opus Dev attendu APRÈS le
+     logo (les deux tournent ensemble) et passé à côté des données, jamais
+     dedans ; les faits de la base passés TELS QUELS (`composerLApercu` les
+     éprouve), le statut, le mode, la liste (`null` si elle n'a pas été lue :
+     elle ne bloque rien), et le logo. */
+  const FIN_LECTURE = reduit([
+    "  const controle = comparaison ? await comparaison : null;",
+    "  return {",
+    "    ok: true,",
+    "    durees,",
+    "    ...(controle ? { controle } : {}),",
+    "    donnees: {",
+    "      faitsDeLaBase,",
+    "      statut: STATUT,",
+    "      mode: 'apercu',",
+    "      motifs: rMotifs.status === 'fulfilled' && Array.isArray(rMotifs.value) ? rMotifs.value : null,",
+    "      logo,",
+    "    },",
+    "  };",
+    "};",
+  ].join('\n'));
+  verifier('H.3 2c-3a : la sortie de `lireLApercu` figée ENTIÈRE — `faitsDeLaBase` tel quel, `statut`, `mode`, `motifs` (non bloquant), '
+    + '`logo`, `durees`, et le contrôle d’Opus Dev À CÔTÉ des données, attendu après le logo',
+  !!lecture && lectureReduite.endsWith(FIN_LECTURE) && posBloc >= 0 && lectureReduite.indexOf(FIN_LECTURE) > posBloc,
+  lectureReduite.slice(-200));
+  /* …et la fonction ENTIÈRE n'est QUE ces quatre morceaux, bout à bout :
+     une lecture glissée ENTRE eux (le devis relu hors de la branche
+     `__DEV__`, S26 ; un repli sur le miroir) ne passe pas par un morceau
+     resté intact. Changer `lireLApercu` se décide ici. */
+  verifier('H.3 2c-3a : `lireLApercu` ENTIÈRE = le début, la comparaison d’Opus Dev, le logo, la sortie — rien d’autre entre eux (S26)',
+    lectureReduite === reduit([DEBUT_LECTURE, COMPARAISON, BLOC_LOGO, FIN_LECTURE].join(' ')), '');
   /* `lireLeLogo` (storage.js) : la TAILLE avant tout encodage (BS6, S115).
      Par l'arbre : le `return { chemin, echec: 'taille' }` vient AVANT le
      seul appel de `lireEnDataUrl`, et `lireEnDataUrl` est le seul endroit
@@ -10425,6 +10631,30 @@ await sousGarde('H.4', async () => {
   horsGarde.length === 0 && manquants.length === 0 && gardes.length >= ATTENDUS_SOUS_GARDE.length,
   [...horsGarde.map((t) => `hors de la branche __DEV__ : ${t}`), ...manquants.map(([f, m]) => `introuvable sous la garde : ${f} → ${m}`)]
     .join(' | ') || `${gardes.length} sous la garde`);
+  /* 2c-3a, commit 3 (cahier §4.1, §4.6) : dans `lireLApercu`, les lectures
+     d'AVANT (le devis, « Mon entreprise », le client) et le MIROIR
+     (`faitsDuDevis`, `cheminsQuiDifferent`) ne vivent plus que dans la
+     comparaison d'Opus Dev — DANS la branche « if (__DEV__) { … } », que
+     Metro retire du paquet publié. Hors d'elle, l'aperçu d'un devis n'a
+     qu'une source : `api.instantaneDuDevisDeLaBase`, qui, lui, n'est JAMAIS
+     sous la garde (sinon la version publiée n'aurait plus de lecture). Par
+     l'arbre : un appel glissé hors de la branche, ou la lecture de la base
+     glissée dedans, se voit. */
+  const saisieArbre = arbreDe('src/screens/SaisieDevisScreen.js');
+  const declLecture = noeudsDe(saisieArbre, (n) => ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'lireLApercu');
+  const corpsLecture = declLecture.length === 1 ? declLecture[0].initializer : null;
+  const appelsDe = (nom) => (corpsLecture ? noeudsDe(corpsLecture, (n) => ts.isCallExpression(n) && (
+    (ts.isIdentifier(n.expression) && n.expression.text === nom)
+    || (ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === nom))) : []);
+  const DU_MIROIR = ['unDevis', 'monEmetteur', 'monEntreprise', 'ficheDuCarnet', 'faitsDuDevis', 'cheminsQuiDifferent'];
+  const horsDev = DU_MIROIR.flatMap((nom) => appelsDe(nom).filter((n) => !sousLaGardeDev(n)).map(() => nom));
+  const vusDev = DU_MIROIR.filter((nom) => appelsDe(nom).some((n) => sousLaGardeDev(n)));
+  const lectureBase = appelsDe('instantaneDuDevisDeLaBase');
+  verifier('H.4 2c-3a : dans `lireLApercu`, les lectures d’avant (unDevis, monEmetteur, monEntreprise, ficheDuCarnet) et le miroir '
+    + '(faitsDuDevis, cheminsQuiDifferent) ne sont appelés QUE dans la branche « if (__DEV__) » de la comparaison ; '
+    + '`api.instantaneDuDevisDeLaBase` y est appelé une fois, HORS de la garde',
+  !!corpsLecture && horsDev.length === 0 && egal(vusDev, DU_MIROIR) && lectureBase.length === 1 && !sousLaGardeDev(lectureBase[0]),
+  `${declLecture.length} déclaration(s) ; hors de la branche : ${horsDev.join(', ') || 'aucun'} ; sous la garde : ${vusDev.join(', ')}`);
   /* …et AUCUN IMPORT STATIQUE des données de démonstration (CTL-2) : un
      `import … from '../data/demo'` en haut d'un fichier les ferait entrer
      dans le paquet publié, branche `__DEV__` ou non. Seuls les deux fichiers
@@ -10678,6 +10908,29 @@ await sousGarde('H.5', async () => {
   avecLogoLu.includes('Logo : image/png · 480 × 180 pixels · 658 octets') && avecLogoLu.some((l) => /^Durées : .*lecture du logo 37 ms/.test(l))
     && logoEchec.includes('Logo : non lu (telechargement)') && !lignes.some((l) => l.startsWith('Logo')),
   JSON.stringify([avecLogoLu.filter((l) => /Logo|Durées/.test(l)), logoEchec.filter((l) => /Logo/.test(l))]));
+  /* 2c-3a, commit 3 (cahier §4.4) : la ligne « Base et téléphone » d'Opus
+     Dev — identiques ; ou le NOMBRE de chemins qui diffèrent et les cinq
+     premiers (jamais une valeur) ; ou la lecture qui a empêché de comparer ;
+     rien sans contrôle (la démonstration, la version publiée, les
+     exemples). Le contrôle passe par `controleDe` : une valeur glissée dans
+     l'objet n'atteint jamais l'écran. */
+  const ligneBT = (controle) => detailsDeFabrication({ etat: { ...e, ...(controle === undefined ? {} : { controle }) } })
+    .filter((l) => l.startsWith('Base et téléphone'));
+  const sept = ['devis.objet', 'devis.lieu', 'lignes[0].prix_unitaire_centimes', 'lignes[3].designation', 'client.nom', 'emetteur.rcs_ville',
+    'assurances[0].assureur'];
+  const casBT = [
+    [{ egal: true }, ['Base et téléphone : identiques']],
+    [{ egal: false, chemins: ['devis.objet'] }, ['Base et téléphone : 1 chemin diffère — devis.objet']],
+    [{ egal: false, chemins: sept.slice(0, 5) }, [`Base et téléphone : 5 chemins diffèrent — ${sept.slice(0, 5).join(', ')}`]],
+    [{ egal: false, chemins: sept }, [`Base et téléphone : 7 chemins diffèrent — ${sept.slice(0, 5).join(', ')} et 2 autres`]],
+    [{ echec: 'lecture du client' }, ['Base et téléphone : comparaison impossible (lecture du client)']],
+    [undefined, []], [null, []], [{ egal: false, chemins: [] }, []],
+    [{ egal: true, valeur: 'NOM-TÉMOIN' }, ['Base et téléphone : identiques']],
+  ];
+  const fautesBT = casBT.filter(([c, attendu]) => !egal(ligneBT(c), attendu)).map(([c]) => `${JSON.stringify(c)} → ${JSON.stringify(ligneBT(c))}`);
+  verifier('H.5 2c-3a : « Base et téléphone : identiques », « 1 chemin diffère — … », au plus cinq chemins puis « et N autres », '
+    + '« comparaison impossible (<la lecture>) » ; aucune ligne sans contrôle ou mal formé ; jamais une valeur',
+  fautesBT.length === 0 && !texte.includes('Base et téléphone'), fautesBT.join(' | '));
   verifier('H.5 la phrase des polices du téléphone existe (l’écran la montre quand l’issue est « telephone »)',
     typeof PHRASE_POLICES_DU_TELEPHONE === 'string' && PHRASE_POLICES_DU_TELEPHONE.length > 20, String(PHRASE_POLICES_DU_TELEPHONE));
 });

@@ -5809,9 +5809,10 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
   /* L'APPEL PAR L'APPLICATION : dans tout `src/` (fichiers suivis ou non,
      commentaires retirés), AU PLUS UN `.rpc('instantane_du_devis'…`, sous la
      seule forme `supabase.rpc('instantane_du_devis', { p_devis: <nom> })`, et
-     dans `instantaneDuDevisDeLaBaseSupabase` (cahier §4.2). Aujourd'hui
-     (commit 1) aucun : vert ; un second appel, une autre forme, ou un appel
-     ailleurs rougira dès le commit 3. */
+     dans `instantaneDuDevisDeLaBaseSupabase` (cahier §4.2). Au commit 1,
+     aucun ; DEPUIS LE COMMIT 3 (l'aperçu lit la base), EXACTEMENT UN —
+     resserré ici, en le disant : zéro appel voudrait dire que l'aperçu ne
+     lit plus la base, deux qu'un second chemin la lit autrement. */
   const lsInst = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], { cwd: RACINE, encoding: 'utf8' });
   const appelsInst = [];
   for (const f of String(lsInst.stdout || '').split(String.fromCharCode(10)).filter((x) => /\.(js|jsx|ts|tsx|mjs)$/.test(x))) {
@@ -5821,9 +5822,9 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
   const FORME_APPEL_INST = /^\.rpc\('instantane_du_devis', \{ p_devis: [A-Za-z_$][\w$]* \}\)$/;
   const dansSaFonction = (corpsDeFonction(API, 'instantaneDuDevisDeLaBaseSupabase') || '')
     .match(/supabase\.rpc\(\s*'instantane_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g) || [];
-  verifier('l’application appelle `instantane_du_devis` AU PLUS UNE FOIS, sous la forme `supabase.rpc(\'instantane_du_devis\', { p_devis: … })`, '
-    + 'dans `instantaneDuDevisDeLaBaseSupabase` (aucun appel au commit 1 : vert)',
-  appelsInst.length <= 1 && appelsInst.every((a) => a.f === 'src/lib/api.js' && FORME_APPEL_INST.test(a.texte))
+  verifier('l’application appelle `instantane_du_devis` EXACTEMENT UNE FOIS (depuis le commit 3 de 2c-3a), sous la forme '
+    + '`supabase.rpc(\'instantane_du_devis\', { p_devis: … })`, dans `instantaneDuDevisDeLaBaseSupabase`',
+  appelsInst.length === 1 && appelsInst.every((a) => a.f === 'src/lib/api.js' && FORME_APPEL_INST.test(a.texte))
     && dansSaFonction.length === appelsInst.length,
   `${appelsInst.length} appel(s) : ${appelsInst.map((a) => `${a.f} « ${a.texte} »`).join(' | ') || '—'} ; dans sa fonction : ${dansSaFonction.length}`);
 
@@ -10453,15 +10454,25 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
     + '(`lectureDevis`) ; une erreur LÈVE (`leverLecture`) — une fonction absente le dit (`baseEnRetard`) — et une réponse qui n’est pas '
     + 'une liste LÈVE aussi : JAMAIS une liste vide, qui voudrait dire « rien ne manque »',
   /lectureDevis\('La liste de ce qu’il manque pour remettre ce devis', \(signal\) => avecSignal\( supabase\.rpc\('motifs_refus_remise', \{ p_devis: devisId \}\), signal\)\)/.test(sup)
-    && /if \(fonctionAbsente\(error\)\) error\.baseEnRetard = true; leverLecture\(error\);/.test(sup)
+    && /if \(fonctionAbsente\(error, 'motifs_refus_remise'\)\) error\.baseEnRetard = true; leverLecture\(error\);/.test(sup)
     && /if \(!Array\.isArray\(data\)\) \{ throw new Error\(/.test(sup) && /return data\.map\(rowToMotifDeRemise\);/.test(sup)
     && !/return \[\]/.test(sup) && !/catch\s*\(/.test(sup)
     /* « Cette fonction n'existe pas » : PGRST202, ou 42883 QUAND c'est
-       `motifs_refus_remise` (relecture de 2b-1, TXT-8) — jamais un
+       LA fonction appelée (relecture de 2b-1, TXT-8) — jamais un
        opérateur ni une fonction appelée avec de mauvais types, qui ne sont
-       pas une base en retard. */
+       pas une base en retard. DEPUIS 2c-3a (cahier §4.2, CT-7, décidé ici,
+       au commit 3 qui ajoute le second appel), `fonctionAbsente` prend le
+       NOM de la fonction : deux fonctions de la base se lisent désormais
+       d'`api.js`, et un 42883 ne vaut « base en retard » que s'il nomme
+       CELLE qu'on a appelée (S33 : un `fonctionAbsente` qui ne regarde plus
+       le nom rougit ici). Le corps, ENTIER, et chaque appel avec SON nom. */
     && sansEspaces(corpsDeFonction(API40, 'fonctionAbsente') || '') === "{ if (!erreur) return false; if (erreur.code === 'PGRST202') return true; "
-      + "return erreur.code === '42883' && /function (public\\.)?motifs_refus_remise\\(/.test(String(erreur.message || '')); }",
+      + "const message = String(erreur.message || ''); return erreur.code === '42883' && typeof nom === 'string' && nom !== '' "
+      + "&& (message.includes(`function ${nom}(`) || message.includes(`function public.${nom}(`)); }"
+    && /\bfunction fonctionAbsente\(erreur, nom\) \{/.test(API40)
+    && (API40.match(/\bfonctionAbsente\(/g) || []).length === 3
+    && (API40.match(/\bfonctionAbsente\(error, 'motifs_refus_remise'\)/g) || []).length === 1
+    && (API40.match(/\bfonctionAbsente\(error, 'instantane_du_devis'\)/g) || []).length === 1,
   sup.slice(0, 200));
   verifier('…la démonstration fait tourner le MIROIR sur sa propre base, avec la MÊME lecture de l’entreprise que « Mon entreprise » '
     + '(`entreeDesMotifsEmetteurDemo`) ET le RÉGIME de la fiche de démonstration ; un devis inconnu y rend OP027, avec la phrase de la base',
@@ -10477,6 +10488,44 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
        compterait toujours « aucun lieu », et le rang 13 y mentirait. */
     && /lieux: lieuxDe\(copieEmetteur\(ficheEmetteurDemo\(moi\)\)\),/.test(demo)
     && /motifsEmetteur\(entreeDesMotifsEmetteurDemo\(moiEnDemo\(\)\)\)/.test(sansEspaces(corpsDeFonction(API40, 'emetteurIncompletDemo') || '')));
+  /* 2c-3a (cahier §4.2) : L'INSTANTANÉ DE LA BASE, lu par `api.js` — le
+     corps de la lecture ENTIER (un délai et une annulation, « La lecture du
+     devis », l'erreur TELLE QUELLE, son code compris, pour que l'écran
+     choisisse son bouton ; la fonction absente dite par SON nom ; une
+     réponse qui n'est pas un objet LÈVE) ; la démonstration HORS de la
+     branche `__DEV__` (comme `motifsRefusRemiseDemo` : seules les DONNÉES
+     de démonstration y sont chargées), qui fait tourner le MIROIR sur les
+     lectures de démonstration — ses listes à `[]`, comme la base qui lit ses
+     propres tables — et rend OP027 avec la phrase de la base. */
+  const supInst = sansEspaces(corpsDeFonction(API40, 'instantaneDuDevisDeLaBaseSupabase') || '');
+  const demoInst = sansEspaces(corpsDeFonction(API40, 'instantaneDuDevisDeLaBaseDemo') || '');
+  const SUP_INST = sansEspaces(['{',
+    'const { data, error } = await lectureDevis(\'La lecture du devis\', (signal) => avecSignal(',
+    '  supabase.rpc(\'instantane_du_devis\', { p_devis: devisId }), signal));',
+    'if (error) {',
+    '  if (fonctionAbsente(error, \'instantane_du_devis\')) error.baseEnRetard = true;',
+    '  leverLecture(error);',
+    '}',
+    'if (!data || typeof data !== \'object\' || Array.isArray(data)) {',
+    '  throw new Error(\'La base d’Opus n’a pas rendu de devis lisible : réessayez.\');',
+    '}',
+    'return data;',
+    '}'].join(' '));
+  verifier('e. 2c-3a : `instantaneDuDevisDeLaBase` (api.js) — la base par `supabase.rpc(\'instantane_du_devis\', { p_devis })`, sous un délai '
+    + '(`lectureDevis`) ; une erreur LÈVE telle quelle (`leverLecture`), la fonction absente le dit (`baseEnRetard`, par SON nom), une '
+    + 'réponse qui n’est pas un objet LÈVE — le corps figé ENTIER ; la démonstration, hors de la branche `__DEV__`, fait tourner le MIROIR '
+    + '(`faitsDuDevis`) sur les lectures de démonstration, ses listes à `[]`, et rend OP027 avec la phrase de la base',
+  supInst === SUP_INST
+    && /^async function instantaneDuDevisDeLaBaseDemo\(devisId\) \{$/m.test(lire('src/lib/api.js'))
+    && /^const devisLu = await unDevisDemo\(devisId\); if \(!devisLu \|\| !devisLu\.devis\) throw new ErreurDeLaBase\('OP027', REFUS_REMISE\.OP027\);/.test(demoInst.slice(2))
+    && /const me = await monEmetteurDemo\(\); const entreprise = await monEntrepriseDemo\(\);/.test(demoInst)
+    && /const client = devisLu\.devis\.clientId \? await ficheDuCarnetDemo\(devisLu\.devis\.clientId\) : null;/.test(demoInst)
+    && /const r = faitsDuDevis\(\{ devisLu, entreprise: entreprise \|\| null, emetteur: me\.emetteur \|\| null,/.test(demoInst)
+    && ['lieux', 'labels', 'sousTraitants'].every((k) => demoInst.includes(`${k}: Array.isArray(me.${k}) ? me.${k} : [],`))
+    && /maintenant: Date\.now\(\), \}\); if \(!r\.ok\) throw new ErreurDeLaBase\('OP027', REFUS_REMISE\.OP027\); return r\.faits; \}$/.test(demoInst)
+    && /export const instantaneDuDevisDeLaBase = hasSupabase \? instantaneDuDevisDeLaBaseSupabase : instantaneDuDevisDeLaBaseDemo;/.test(API40)
+    && /^import \{ faitsDuDevis \} from '\.\/instantane-devis';$/m.test(API40),
+  `${supInst.slice(0, 160)} | ${demoInst.slice(0, 160)}`);
   /* LES DEUX BROUILLONS DE LA DÉMONSTRATION (cahier §3.4) : l'un où « Ce
      devis » est complet, l'autre où manquent la validité et la nature de
      l'acompte — avec le régime de la fiche de démonstration. */

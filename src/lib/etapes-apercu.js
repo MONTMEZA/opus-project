@@ -110,7 +110,53 @@ export const PHRASES_DE_LA_SEANCE = Object.freeze({
     + 'L’aperçu ne peut pas dire si vous détenez un label RGE pour ces travaux.',
   sousTraitantsNonLus: '[lecture de « Mon entreprise »] Opus ne connaît pas encore vos sous-traitants : la base n’est pas à jour. '
     + 'L’aperçu ne peut pas dire quelles entreprises feront ces travaux.',
+  /* 2c-3a (cahier §6) : L'INSTANTANÉ VIENT DE LA BASE (`instantane_du_devis`).
+     Trois refus quand l'application et la base ne sont pas à la même
+     version — jamais la faute du devis, d'où le subjonctif (DR-11) et
+     « Revenir au devis » : relire tout de suite rendrait la même réponse.
+       - `baseEnRetard` : la fonction n'existe pas encore (la migration n'est
+         pas passée), ou elle rend une forme PLUS ANCIENNE que celle que
+         cette application compose (`base_en_retard`) ;
+       - `versionBase` : une forme PLUS RÉCENTE (`version_base`) — c'est
+         l'application qui est en retard ; « mettez Opus à jour », comme
+         OP016, sans délai ni lien ;
+       - `formeBase` : une forme inattendue (`forme_base`). */
+  baseEnRetard: '[lecture du devis] La base d’Opus n’est pas encore à jour pour l’aperçu des devis : '
+    + 'ce n’est pas que ce devis ait un problème.',
+  versionBase: '[lecture du devis] La base d’Opus est plus récente que cette version de l’application : '
+    + 'mettez Opus à jour pour voir l’aperçu.',
+  formeBase: '[lecture du devis] La base d’Opus a répondu sous une forme que cette version de l’application ne sait pas lire : '
+    + 'ce n’est pas que ce devis ait un problème.',
 });
+
+/* La phrase de chaque refus de l'instantané de la BASE (2c-3a, cahier §4.5)
+   — les raisons que rend `instantaneDeLaBase` (`instantane-devis.js` : ce
+   fichier n'importe rien, `verifier-apercu` compare les deux listes). */
+const PHRASE_DE_LA_BASE = Object.freeze({
+  base_en_retard: PHRASES_DE_LA_SEANCE.baseEnRetard,
+  version_base: PHRASES_DE_LA_SEANCE.versionBase,
+  forme_base: PHRASES_DE_LA_SEANCE.formeBase,
+});
+export const RAISONS_DE_LA_BASE = Object.freeze(Object.keys(PHRASE_DE_LA_BASE));
+
+/**
+ * LA COMPARAISON DE LA BASE ET DU TÉLÉPHONE (2c-3a, cahier §4.1, §6 ; Opus
+ * Dev seulement) — ce que la saisie rend dans `controle`, gardé sous sa
+ * forme FERMÉE : `{ egal: true }`, `{ egal: false, chemins }` (au moins un
+ * chemin, des chaînes seulement : des noms de clés et des indices, jamais
+ * une valeur) ou `{ echec }` (le NOM de la lecture qui a échoué, jamais son
+ * message). Toute autre forme est oubliée (`null`) : la ligne de « Détails
+ * de la fabrication » se tait plutôt que de dire n'importe quoi.
+ */
+export function controleDe(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+  if (c.egal === true) return Object.freeze({ egal: true });
+  if (c.egal === false && Array.isArray(c.chemins) && c.chemins.length > 0 && c.chemins.every((x) => typeof x === 'string')) {
+    return Object.freeze({ egal: false, chemins: Object.freeze([...c.chemins]) });
+  }
+  if (typeof c.echec === 'string' && c.echec) return Object.freeze({ echec: c.echec });
+  return null;
+}
 
 /* La phrase de chaque liste que l'instantané peut refuser de deviner
    (`LISTES_DE_L_INSTANTANE`, `instantane-devis.js` : ce fichier n'importe
@@ -533,12 +579,16 @@ const message = (e) => (e && e.message ? String(e.message) : String(e));
  *   - `lire()` → `{ ok: true, donnees, durees? }` ou `{ ok: false, phrase,
  *     bouton?, detail? }` (la saisie nomme sa lecture : « [lecture du
  *     devis] … ») ; `durees.logo` (M2) : le temps de la lecture du logo,
- *     pour « Détails de la fabrication » ;
+ *     pour « Détails de la fabrication » ; `controle` (2c-3a, Opus Dev) : la
+ *     comparaison de la base et du téléphone (`controleDe`), recopiée dans
+ *     l'état — pour « Détails de la fabrication » seulement, elle ne refuse
+ *     jamais rien ;
  *   - `composer(donnees, instant, { presentation })` → `{ ok: true, html,
  *     document, places?, faits?, presentation?, presentationEnregistree?,
  *     presentationInconnue? }` ou `{ ok: false, raison: 'devis_absent' |
- *     'regime_contradictoire' | 'liste_non_lue' | 'presentation_inconnue',
- *     phrase?, liste? }` ;
+ *     'regime_contradictoire' | 'liste_non_lue' | 'presentation_inconnue' |
+ *     'base_en_retard' | 'version_base' | 'forme_base', phrase?, liste?,
+ *     version? }` ;
  *   - `fabrique` : `creerFabrique()` (ou celle du web, `surLeWeb: true`) ;
  *   - `maintenant()`, `attendre(ms)` ; `annoncer(texte)`, `vibrer(nom)` ;
  *   - (M1, cahier §6.1 ; M2, cahier §4.4) `presentation` : une clé de
@@ -584,7 +634,7 @@ export function creerSeance({
      gardait ; elle porte désormais les octets du logo, jusqu'à 2,8 Mo de
      base64). Et `remplacee` : cette séance a déjà rendu un successeur (deux
      appuis dans le même rendu n'en font qu'un). */
-  let gardee = lecture ? { donnees: lecture.donnees, instant: lecture.instant } : null;
+  let gardee = lecture ? { donnees: lecture.donnees, instant: lecture.instant, controle: controleDe(lecture.controle) } : null;
   let remplacee = false;
 
   const vivant = (n) => !arrete && n === tour;
@@ -599,9 +649,13 @@ export function creerSeance({
   const sentir = (nom) => { if (typeof vibrer === 'function') { try { vibrer(nom); } catch { /* rien */ } } };
   const effacer = (uri) => { try { fabrique.effacer(uri); } catch { /* ne lève jamais */ } };
 
-  const refuser = (n, { phrase, bouton = 'reessayer', origine, detail = null, durees = null }) => {
+  const refuser = (n, { phrase, bouton = 'reessayer', origine, detail = null, durees = null, controle = null }) => {
     if (poser(n, {
       etape: 'refus', phrase, bouton: bouton === 'revenir' ? 'revenir' : 'reessayer', origine, detail: detail == null ? null : String(detail), durees,
+      /* 2c-3a : la comparaison d'Opus Dev, quand la lecture l'a faite —
+         c'est sur un refus de la base qu'elle dit le plus (les CHEMINS qui
+         diffèrent). Absente, la clé n'existe pas. */
+      ...(controle ? { controle } : {}),
     })) {
       dire(phrase);
       sentir('echec');
@@ -635,9 +689,13 @@ export function creerSeance({
        lecture de la séance remplacée, et son instant. */
     let donnees;
     let quand;
+    /* 2c-3a (Opus Dev) : la comparaison de la base et du téléphone faite
+       par la lecture — gardée avec elle, comme le logo : un successeur la
+       montre aussi, sans rien relire. */
+    let controle = null;
     if (neeDUnChoix) {
       if (!etape('presentation') || !gardee) return;
-      ({ donnees, instant: quand } = gardee);
+      ({ donnees, instant: quand, controle } = gardee);
     } else {
       /* L'ENREGISTREMENT : ce qui n'est pas en base n'a pas d'aperçu. */
       if (!etape('enregistrement')) return;
@@ -666,6 +724,10 @@ export function creerSeance({
       durees.lecture = instant() - t1;
       /* M2 : le temps de la lecture du logo, mesuré par la saisie. */
       if (lu && lu.durees && typeof lu.durees.logo === 'number' && Number.isFinite(lu.durees.logo)) durees.logo = lu.durees.logo;
+      /* 2c-3a : la comparaison d'Opus Dev, sous sa forme fermée — le SEUL
+         champ nouveau que la séance recopie de la lecture (aucune durée
+         nouvelle : `durees.lecture` mesure déjà toute la lecture). */
+      controle = lu ? controleDe(lu.controle) : null;
       if (!lu || lu.ok !== true) {
         refuser(n, {
           phrase: lu && typeof lu.phrase === 'string' && lu.phrase ? lu.phrase : inattendue('lecture'),
@@ -679,7 +741,7 @@ export function creerSeance({
          données : un successeur composera au même instant. */
       donnees = lu.donnees;
       quand = maintenant();
-      gardee = { donnees, instant: quand };
+      gardee = { donnees, instant: quand, controle };
     }
 
     /* LA COMPOSITION : l'instantané, le document, la page. */
@@ -693,15 +755,23 @@ export function creerSeance({
     durees.composition = instant() - t2;
     if (!c || c.ok !== true) {
       if (c && c.raison === 'devis_absent') {
-        refuser(n, { phrase: PHRASES_DE_LA_SEANCE.devisAbsent, bouton: 'revenir', origine: 'lecture' });
+        refuser(n, { phrase: PHRASES_DE_LA_SEANCE.devisAbsent, bouton: 'revenir', origine: 'lecture', controle });
       } else if (c && c.raison === 'regime_contradictoire' && typeof c.phrase === 'string') {
-        refuser(n, { phrase: `${PHRASES_DE_LA_SEANCE.prefixeRegime}${c.phrase}`, bouton: 'revenir', origine: 'composition' });
+        refuser(n, { phrase: `${PHRASES_DE_LA_SEANCE.prefixeRegime}${c.phrase}`, bouton: 'revenir', origine: 'composition', controle });
       } else if (c && c.raison === 'liste_non_lue' && Object.prototype.hasOwnProperty.call(PHRASE_DE_LA_LISTE, c.liste)) {
-        refuser(n, { phrase: PHRASE_DE_LA_LISTE[c.liste], bouton: 'revenir', origine: 'lecture', detail: `liste_non_lue ${c.liste}` });
+        refuser(n, { phrase: PHRASE_DE_LA_LISTE[c.liste], bouton: 'revenir', origine: 'lecture', detail: `liste_non_lue ${c.liste}`, controle });
+      } else if (c && typeof c.raison === 'string' && Object.prototype.hasOwnProperty.call(PHRASE_DE_LA_BASE, c.raison)) {
+        /* 2c-3a (cahier §4.5) : l'application et la base ne sont pas à la
+           même version — sa phrase, « Revenir au devis », et la version que
+           la base a rendue dans les Détails. */
+        refuser(n, {
+          phrase: PHRASE_DE_LA_BASE[c.raison], bouton: 'revenir', origine: 'lecture',
+          detail: Number.isInteger(c.version) ? `${c.raison} ${c.version}` : c.raison, controle,
+        });
       } else if (c && c.raison === 'presentation_inconnue') {
         /* M1 (E11) : réessayer rendrait le même refus. */
-        refuser(n, { phrase: inattendue('composition'), bouton: 'revenir', origine: 'composition', detail: c.raison });
-      } else refuser(n, { phrase: inattendue('composition'), origine: 'composition', detail: c ? c.raison : null });
+        refuser(n, { phrase: inattendue('composition'), bouton: 'revenir', origine: 'composition', detail: c.raison, controle });
+      } else refuser(n, { phrase: inattendue('composition'), origine: 'composition', detail: c ? c.raison : null, controle });
       return;
     }
     const doc = c.document || {};
@@ -722,6 +792,11 @@ export function creerSeance({
       presentationEnregistree: enregistreeConnue(c.presentationEnregistree),
       presentationInconnue: c.presentationInconnue === true,
       logoLu: c.faits && c.faits.logoLu && typeof c.faits.logoLu === 'object' ? c.faits.logoLu : null,
+      /* 2c-3a (Opus Dev) : la comparaison de la base et du téléphone, pour
+         « Détails de la fabrication » seulement. Absente, la clé n'existe
+         pas : un exemple, la démonstration et la version publiée n'en ont
+         aucune. */
+      ...(controle ? { controle } : {}),
     };
 
     /* AU NAVIGATEUR : la page dans le cadre web, sans mise en page ni marque
@@ -875,6 +950,18 @@ export function detailsDeFabrication({ etat = null, plateforme = null, afficheur
     lignes.push(typeof l.echec === 'string' ? `Logo : non lu (${l.echec})`
       : `Logo : ${String(l.type)} · ${String(l.largeur)} × ${String(l.hauteur)} pixels · ${String(l.octets)} octets`);
   }
+  /* 2c-3a (cahier §6) : LA BASE ET LE TÉLÉPHONE — ce que la fonction de la
+     base a rendu, comparé à ce que le miroir aurait calculé sur les lectures
+     d'aujourd'hui. Des CHEMINS (cinq au plus), jamais une valeur ; le NOM de
+     la lecture qui a échoué, jamais son message ; rien quand la séance n'a
+     pas de comparaison (un exemple, la démonstration). */
+  const c = controleDe(e.controle);
+  if (c && c.egal === true) lignes.push('Base et téléphone : identiques');
+  else if (c && c.egal === false) {
+    const n = c.chemins.length;
+    const reste = n > 5 ? ` et ${nombreLocal(n - 5, 'autre', 'autres')}` : '';
+    lignes.push(`Base et téléphone : ${nombreLocal(n, 'chemin diffère', 'chemins diffèrent')} — ${c.chemins.slice(0, 5).join(', ')}${reste}`);
+  } else if (c && typeof c.echec === 'string') lignes.push(`Base et téléphone : comparaison impossible (${c.echec})`);
   const d = e.durees || {};
   const NOMS = [['enregistrement', 'enregistrement'], ['lecture', 'lecture'], ['logo', 'lecture du logo'],
     ['composition', 'composition'], ['purge', 'purge'],

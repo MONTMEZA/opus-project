@@ -70,6 +70,11 @@ import {
   texteDUrgence, LIENS_DU_DEVIS, LIENS_DU_DEVIS_OUVERT, rowToDevis, totauxDepuisBase, ligneDepuisBase, colonnesDuRefus,
   motifsDeRemise, rowToMotifDeRemise, avecLesTotauxDeLigne,
 } from './devis';
+/* L'instantané d'un devis (lot 2c, étape 2c-3a). `instantane-devis.js`
+   n'importe que deux fichiers purs (`devis.js`, `formats.js`) : aucun cycle
+   avec ce fichier. La démonstration y prend le MIROIR de la fonction de la
+   base (`faitsDuDevis`). */
+import { faitsDuDevis } from './instantane-devis';
 /* La base de postes (section 50, lot P). `postes.js` n'importe que quatre
    fichiers purs (`devis.js`, `centimes.js`, `entreprise.js`,
    `rapprochement.js`) : aucun cycle avec ce fichier. Seul le plafond en
@@ -3881,18 +3886,25 @@ export const unDevis = hasSupabase ? unDevisSupabase : unDevisDemo;
  *  — « operator does not exist », « function lower(integer) does not
  *  exist » : une faute de programmation, pas une base en retard (relecture
  *  de 2b-1, TXT-8). */
-function fonctionAbsente(erreur) {
+function fonctionAbsente(erreur, nom) {
   if (!erreur) return false;
   if (erreur.code === 'PGRST202') return true;
-  return erreur.code === '42883'
-    && /function (public\.)?motifs_refus_remise\(/.test(String(erreur.message || ''));
+  /* Le NOM de la fonction appelée (2c-3a, cahier §4.2) : deux fonctions de
+     la base se lisent désormais d'ici, et un 42883 ne vaut « base en
+     retard » que s'il nomme CELLE qu'on a appelée (« function
+     public.instantane_du_devis(uuid) does not exist »). Lu par
+     `String.includes`, jamais par une expression régulière fabriquée avec
+     le nom. */
+  const message = String(erreur.message || '');
+  return erreur.code === '42883' && typeof nom === 'string' && nom !== ''
+    && (message.includes(`function ${nom}(`) || message.includes(`function public.${nom}(`));
 }
 
 async function motifsRefusRemiseSupabase(devisId) {
   const { data, error } = await lectureDevis('La liste de ce qu’il manque pour remettre ce devis', (signal) => avecSignal(
     supabase.rpc('motifs_refus_remise', { p_devis: devisId }), signal));
   if (error) {
-    if (fonctionAbsente(error)) error.baseEnRetard = true;
+    if (fonctionAbsente(error, 'motifs_refus_remise')) error.baseEnRetard = true;
     leverLecture(error);
   }
   /* Une réponse qui n'est pas une liste n'est pas « rien ne manque ». La
@@ -3930,6 +3942,71 @@ async function motifsRefusRemiseDemo(devisId) {
   });
 }
 export const motifsRefusRemise = hasSupabase ? motifsRefusRemiseSupabase : motifsRefusRemiseDemo;
+
+/* --------------------------------------------------------------------------
+   L'INSTANTANÉ D'UN DEVIS, CALCULÉ PAR LA BASE — `instantane_du_devis(p_devis)`,
+   section 49.10 de `schema.sql` (lot 2c, étape 2c-3a).
+
+   POURQUOI : en 2c-3b, la remise FIGERA ce que la page imprime ; ce qu'on
+   fige doit venir de la base, jamais d'un téléphone (un téléphone modifié
+   figerait un autre total, une autre entreprise, un autre client). Dès 2c-3a,
+   l'aperçu d'un devis lit donc ses FAITS ici, en UN appel, au lieu de cinq
+   lectures : les 14 clés de la base (`version`, `devis`, `lignes`,
+   `entreprise`, `emetteur`, `assurances`, `tarifs`, `preuve_tva`, `lieux`,
+   `labels`, `sous_traitants`, `client`, `jour`, `annee`), que
+   `instantaneDeLaBase` (`instantane-devis.js`) éprouve avant la composition.
+
+   LA MÊME FORME D'ERREUR QUE `motifsRefusRemise` : un délai et une
+   annulation (`lectureDevis`), et une lecture ratée LÈVE, telle quelle, son
+   code compris — OP027 (le devis d'un autre, ou disparu : la même phrase
+   pour les deux), 42501, 57014 —, pour que l'écran choisisse son bouton.
+   Une base où la section 49.10 n'est pas encore posée le DIT
+   (`baseEnRetard`) : PGRST202, ou un 42883 qui nomme CETTE fonction. Une
+   réponse qui n'est pas un objet n'est pas un devis : elle LÈVE aussi.
+
+   LA DÉMONSTRATION fait tourner le MIROIR (`faitsDuDevis`) sur ce que lisent
+   déjà les démonstrations du devis, de « Mon entreprise », de l'entreprise
+   et du carnet — comme la base, qui lit ses propres tables : une liste de
+   « Mon entreprise » sans ligne rend `[]`, jamais `null`. Elle vit HORS de
+   la branche `__DEV__`, comme `motifsRefusRemiseDemo` : seules les DONNÉES
+   de démonstration y sont chargées. Le devis d'un autre, ou un devis
+   inconnu, y rend OP027 avec la phrase de la base.
+   -------------------------------------------------------------------------- */
+async function instantaneDuDevisDeLaBaseSupabase(devisId) {
+  const { data, error } = await lectureDevis('La lecture du devis', (signal) => avecSignal(
+    supabase.rpc('instantane_du_devis', { p_devis: devisId }), signal));
+  if (error) {
+    if (fonctionAbsente(error, 'instantane_du_devis')) error.baseEnRetard = true;
+    leverLecture(error);
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('La base d’Opus n’a pas rendu de devis lisible : réessayez.');
+  }
+  return data;
+}
+async function instantaneDuDevisDeLaBaseDemo(devisId) {
+  const devisLu = await unDevisDemo(devisId);
+  if (!devisLu || !devisLu.devis) throw new ErreurDeLaBase('OP027', REFUS_REMISE.OP027);
+  const me = await monEmetteurDemo();
+  const entreprise = await monEntrepriseDemo();
+  const client = devisLu.devis.clientId ? await ficheDuCarnetDemo(devisLu.devis.clientId) : null;
+  const r = faitsDuDevis({
+    devisLu,
+    entreprise: entreprise || null,
+    emetteur: me.emetteur || null,
+    assurances: Array.isArray(me.assurances) ? me.assurances : [],
+    tarifs: me.tarifs || null,
+    preuveTva: me.preuveTva || null,
+    lieux: Array.isArray(me.lieux) ? me.lieux : [],
+    labels: Array.isArray(me.labels) ? me.labels : [],
+    sousTraitants: Array.isArray(me.sousTraitants) ? me.sousTraitants : [],
+    client: client || null,
+    maintenant: Date.now(),
+  });
+  if (!r.ok) throw new ErreurDeLaBase('OP027', REFUS_REMISE.OP027);
+  return r.faits;
+}
+export const instantaneDuDevisDeLaBase = hasSupabase ? instantaneDuDevisDeLaBaseSupabase : instantaneDuDevisDeLaBaseDemo;
 
 /** Les devis d'une fiche du carnet — 21 au plus : la fiche en montre 20, et
  *  dit qu'il y en a d'autres. */

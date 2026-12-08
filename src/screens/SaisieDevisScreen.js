@@ -118,7 +118,7 @@ import * as api from '../lib/api';
 import * as retour from '../lib/retour';
 import { CLAVIER } from '../lib/clavier';
 import {
-  messageClair, messageDeContrainte, estUnRefusDefinitif, messageDEcritureDuDevis, avecDelai,
+  messageClair, messageDeContrainte, estUnRefusDefinitif, messageDEcritureDuDevis, avecDelai, estUneRequeteArreteeParLaBase,
 } from '../lib/erreurs';
 import { DELAI_ECRITURE } from '../lib/file-ecriture';
 import { nouvelIdentifiant, IDENTIFIANT_IMPOSSIBLE } from '../lib/identifiant';
@@ -168,6 +168,11 @@ import CarteApercu from '../components/CarteApercu';
 import { creerSeance, TEXTES_DE_L_ECRAN, PHRASES_DE_LA_SEANCE as PHRASES_LECTURE } from '../lib/etapes-apercu';
 import { fabriqueDuTelephone, composerPourLApercu } from '../lib/devis-pdf';
 import { STATUT } from '../data/legal';
+/* 2c-3a : le MIROIR de l'instantané et le diagnostic par chemins — appelés
+   SEULEMENT dans la branche « if (__DEV__) { … } » de `lireLApercu` (la
+   comparaison d'Opus Dev). `instantane-devis.js` est déjà dans le paquet
+   (la composition l'importe) : cet import n'y ajoute rien. */
+import { faitsDuDevis, cheminsQuiDifferent } from '../lib/instantane-devis';
 import { posteDepuisLaLigne, postesLus, phraseSuppressionDuBrouillon } from '../lib/postes';
 
 /* Ce que nomme la bande de la garde quand un champ de l'en-tête a été REFUSÉ
@@ -2264,56 +2269,99 @@ export default function SaisieDevisScreen({
     return bilan();
   };
 
-  /* LES LECTURES DE L'APERÇU, au moment du geste : le devis, « Mon
-     entreprise » (l'émetteur et l'entreprise), le client du devis, et la
-     liste « Pour le remettre ». Chacune a SON délai et SON nom : un refus dit
-     LAQUELLE n'a pas pu se faire — sur un défaut qu'on ne reproduit pas, le
-     message de l'utilisateur est la seule donnée dont on dispose. Le client
-     se lit APRÈS le devis (c'est lui qui le nomme) ; tout le reste en
-     parallèle. La liste ne bloque rien : sans elle, l'aperçu tait le compte
-     des points. */
+  /* LA LECTURE DE L'APERÇU, au moment du geste (2c-3a, cahier §4.1) : les
+     FAITS du devis, calculés par la BASE (`instantane_du_devis` : le devis,
+     ses lignes, « Mon entreprise », l'entreprise, le client, le jour de
+     Paris — en UN appel, une seule photo), et la liste « Pour le remettre »,
+     en parallèle ; puis le logo. La liste ne bloque rien : sans elle,
+     l'aperçu tait le compte des points. AUCUN REPLI vers les anciennes
+     lectures (Q3 de la v1, tranchée sans être posée) : un repli cacherait
+     une divergence derrière une page qui a l'air juste.
+
+     LES REFUS, et leur bouton : OP027 (le devis d'un autre, ou disparu),
+     une base pas encore à jour (`baseEnRetard`), un droit qui manque
+     (42501) et une requête que la base a arrêtée (57014) — « Revenir au
+     devis » : réessayer tout de suite rendrait la même réponse ; tout le
+     reste (le réseau, le délai du téléphone) — « Réessayer ». Une seule
+     lecture ne peut pas échouer à moitié : un seul préfixe, « [lecture du
+     devis] ». Sur un défaut qu'on ne reproduit pas, le message rapporté par
+     l'artisan est la seule donnée dont on dispose. */
   const lireLApercu = async () => {
     const f = fileRef.current;
     const id = f ? f.devisId() : null;
     if (!id) return { ok: false, phrase: PHRASES_LECTURE.devisAbsent, bouton: 'revenir' };
-    const pDevis = api.unDevis(id);
-    const pClient = pDevis.then((lu) => (lu && lu.devis && lu.devis.clientId
-      ? api.ficheDuCarnet(lu.devis.clientId) : null));
-    const [rDevis, rEmetteur, rEntreprise, rClient, rMotifs] = await Promise.allSettled([
-      pDevis,
-      avecDelai(api.monEmetteur(), 8000, 'La lecture de « Mon entreprise »'),
-      avecDelai(api.monEntreprise(), 8000, 'La lecture de « Mon entreprise »'),
-      pClient,
+    const [rInstantane, rMotifs] = await Promise.allSettled([
+      api.instantaneDuDevisDeLaBase(id),
       api.motifsRefusRemise(id),
     ]);
-    if (rDevis.status === 'rejected') {
+    if (rInstantane.status === 'rejected') {
+      const e = rInstantane.reason;
+      const code = String((e && e.code) || '');
+      if (code === 'OP027') return { ok: false, phrase: PHRASES_LECTURE.devisAbsent, bouton: 'revenir', detail: String(e) };
+      if (e && e.baseEnRetard) return { ok: false, phrase: PHRASES_LECTURE.baseEnRetard, bouton: 'revenir', detail: String(e) };
+      const definitif = code === '42501' || estUneRequeteArreteeParLaBase(e);
       return {
-        ok: false, phrase: `[lecture du devis] ${messageClair(rDevis.reason)}`, bouton: 'reessayer', detail: String(rDevis.reason),
+        ok: false, phrase: `[lecture du devis] ${messageClair(e)}`, bouton: definitif ? 'revenir' : 'reessayer', detail: String(e),
       };
     }
-    const echecEntreprise = [rEmetteur, rEntreprise].find((r) => r.status === 'rejected');
-    if (echecEntreprise) {
-      return {
-        ok: false,
-        phrase: `[lecture de « Mon entreprise »] ${messageClair(echecEntreprise.reason)}`,
-        bouton: 'reessayer',
-        detail: String(echecEntreprise.reason),
-      };
+    const faitsDeLaBase = rInstantane.value;
+    /* OPUS DEV SEULEMENT (cahier §4.1, PT-6) : la seule mesure de Hermes, de
+       PostgREST, de PostgreSQL 17 et des VRAIES données ensemble. Les
+       lectures d'aujourd'hui refaites (avec leurs délais), le MIROIR
+       (`faitsDuDevis`) passé dessus, et la sortie de la base comparée par
+       CHEMINS — le jour et l'année exceptés (le miroir prend l'heure du
+       téléphone). `{ egal: true }`, `{ egal: false, chemins }` ou
+       `{ echec: <la lecture> }` : jamais une valeur, jamais un message. Elle
+       ne refuse JAMAIS l'aperçu et ne change rien à la page ; elle tourne
+       pendant la lecture du logo. Écrite DANS la branche « if (__DEV__) »,
+       la seule forme que Metro retire du paquet publié (M0) ; rien en
+       démonstration (le miroir s'y comparerait à lui-même). */
+    let comparaison = null;
+    if (__DEV__) {
+      if (api.mode === 'supabase') {
+        comparaison = (async () => {
+          let lecture = 'lecture du devis';
+          try {
+            const devisLu = await api.unDevis(id);
+            lecture = 'lecture de « Mon entreprise »';
+            const [me, entreprise] = await Promise.all([
+              avecDelai(api.monEmetteur(), 8000, 'La lecture de « Mon entreprise »'),
+              avecDelai(api.monEntreprise(), 8000, 'La lecture de « Mon entreprise »'),
+            ]);
+            lecture = 'lecture du client';
+            const client = devisLu && devisLu.devis && devisLu.devis.clientId ? await api.ficheDuCarnet(devisLu.devis.clientId) : null;
+            lecture = 'calcul du téléphone';
+            const m = me || {};
+            const r = faitsDuDevis({
+              devisLu: devisLu || null,
+              entreprise: entreprise || null,
+              emetteur: m.emetteur || null,
+              assurances: Array.isArray(m.assurances) ? m.assurances : [],
+              tarifs: m.tarifs || null,
+              preuveTva: m.preuveTva || null,
+              lieux: Array.isArray(m.lieux) ? m.lieux : null,
+              labels: Array.isArray(m.labels) ? m.labels : null,
+              sousTraitants: Array.isArray(m.sousTraitants) ? m.sousTraitants : null,
+              client: client || null,
+              maintenant: Date.now(),
+            });
+            if (!r.ok) return { echec: lecture };
+            const chemins = cheminsQuiDifferent(faitsDeLaBase, r.faits, { sauf: ['jour', 'annee'] });
+            return chemins.length ? { egal: false, chemins } : { egal: true };
+          } catch (x) {
+            return { echec: lecture };
+          }
+        })();
+      }
     }
-    if (rClient.status === 'rejected') {
-      return {
-        ok: false, phrase: `[lecture du client] ${messageClair(rClient.reason)}`, bouton: 'reessayer', detail: String(rClient.reason),
-      };
-    }
-    const me = rEmetteur.value || {};
-    /* LE LOGO (M2, cahier §4.1) : APRÈS l'émetteur — c'est lui qui en donne
-       le chemin (`logo_chemin`) —, une lecture À ELLE, bornée à 15 s (1 Mo
-       sur un réseau de chantier, PT-9). SON ÉCHEC NE REFUSE PAS L'APERÇU
-       (S48) : `{ chemin, echec }` donne la page d'un devis sans logo, et
-       l'écran le dit (A9). Lu UNE fois par séance : un changement de
-       présentation reprend cette lecture, logo compris, sans rien relire. Le
-       temps de la lecture va dans « Détails de la fabrication ». */
-    const chemin = me.emetteur && me.emetteur.logo_chemin ? me.emetteur.logo_chemin : null;
+    /* LE LOGO (M2, cahier §4.1) : APRÈS l'instantané — c'est lui qui en
+       donne le chemin (`emetteur.logo_chemin`) —, une lecture À ELLE, bornée
+       à 15 s (1 Mo sur un réseau de chantier, PT-9). SON ÉCHEC NE REFUSE PAS
+       L'APERÇU (S48) : `{ chemin, echec }` donne la page d'un devis sans
+       logo, et l'écran le dit (A9). Lu UNE fois par séance : un changement
+       de présentation reprend cette lecture, logo compris, sans rien relire.
+       Le temps de la lecture va dans « Détails de la fabrication ». */
+    const chemin = faitsDeLaBase.emetteur && faitsDeLaBase.emetteur.logo_chemin ? faitsDeLaBase.emetteur.logo_chemin : null;
     let logo = null;
     const durees = {};
     if (chemin) {
@@ -2328,26 +2376,17 @@ export default function SaisieDevisScreen({
       }
       durees.logo = Date.now() - t0;
     }
+    const controle = comparaison ? await comparaison : null;
     return {
       ok: true,
       durees,
+      ...(controle ? { controle } : {}),
       donnees: {
-        devisLu: rDevis.value || null,
-        entreprise: rEntreprise.value || null,
-        emetteur: me.emetteur || null,
-        assurances: Array.isArray(me.assurances) ? me.assurances : [],
-        tarifs: me.tarifs || null,
-        preuveTva: me.preuveTva || null,
-        /* 2c-2 (cahier §3.16) : les trois listes de « Mon entreprise »,
-           ENTIÈRES — l'instantané ne garde que les lignes que le devis
-           choisit. `null` (une table que la base ne connaît pas encore)
-           reste `null` : jamais `[]`, qui dirait « aucun » à un artisan qui
-           en a. Une liste dont le devis a besoin et qui n'est pas lue
-           arrête l'aperçu (`liste_non_lue`). */
-        lieux: Array.isArray(me.lieux) ? me.lieux : null,
-        labels: Array.isArray(me.labels) ? me.labels : null,
-        sousTraitants: Array.isArray(me.sousTraitants) ? me.sousTraitants : null,
-        client: rClient.value || null,
+        /* Les FAITS de la base, TELS QUELS : `composerLApercu` les éprouve
+           (`instantaneDeLaBase` : la version dans les deux sens, la forme,
+           le régime) et y ajoute le statut, le mode et les versions — que la
+           base ne sait pas encore (2c-3b). */
+        faitsDeLaBase,
         statut: STATUT,
         mode: 'apercu',
         motifs: rMotifs.status === 'fulfilled' && Array.isArray(rMotifs.value) ? rMotifs.value : null,

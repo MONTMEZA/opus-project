@@ -1,5 +1,5 @@
 {
- "_lisez_moi": "La liste FERMÉE des champs de l’instantané d’un devis (étape 2c-1, cahier §3 ; instantané 2 depuis 2c-2, cahier §3.16 : 146 chemins ; instantané 3 depuis M2, cahier M2 §3.4 : 148 chemins, la présentation enregistrée et le chemin du logo) : chaque clé que instantaneDuDevis (src/lib/instantane-devis.js) produit, et rien d’autre — verifier-apercu compare les deux, dans les deux sens. « chemin » : la table d’origine puis la colonne, aux noms de la base (« [] » pour une liste) ; « source » : la LECTURE du téléphone, puis « ; » et la COLONNE de la base (table.colonne) ; « imprime » : « oui », « non », « oui (…) » ou « non (…) », une forme fermée — les champs ajoutés en 2c-2 disent ce que la composition 2 imprimera : la composition 1 ne les lit pas ; « en2c3 » : ce que l’étape 2c-3 fera de la valeur à la remise — en_place (figée avec la ligne devis ou devis_lignes), copie, pose (posée par la base), aucun (paramètre d’aperçu). L’essai SQL de 2c-3a la relira. Jamais dans l’instantané : le téléphone, l’e-mail et les notes d’un client ; la source du devis, quote_request_id, sos_request_id, le texte d’une demande ou d’une urgence ; created_at, modifie_le et generation du devis ; le badge ; un prix de référence ; les avis de « Pour le remettre » ; les lignes de « Mon entreprise » que le devis ne nomme pas, et le pro_id et le created_at de celles qu’il nomme.",
+ "_lisez_moi": "La liste FERMÉE des champs de l’instantané d’un devis (étape 2c-1, cahier §3 ; instantané 2 depuis 2c-2, cahier §3.16 : 146 chemins ; instantané 3 depuis M2, cahier M2 §3.4 : 148 chemins, la présentation enregistrée et le chemin du logo) : chaque clé que instantaneDuDevis (src/lib/instantane-devis.js) produit, et rien d’autre — verifier-apercu compare les deux, dans les deux sens. Depuis 2c-3a, la BASE les calcule aussi : la fonction instantane_du_devis (section 49.10 de schema.sql) rend les 144 chemins qui ne sont ni statut, ni mode, ni versions.composition, ni versions.gabarit (ceux-là, l’application les ajoute pour l’aperçu), et c’est elle que lit l’aperçu d’un devis ; faitsDuDevis (le miroir) se prouve sur sa sortie (supabase/cas-instantane.json, verifier-apercu J.1) — jour et annee ont donc deux sources, dites à leur place. « chemin » : la table d’origine puis la colonne, aux noms de la base (« [] » pour une liste) ; « source » : la LECTURE du téléphone, puis « ; » et la COLONNE de la base (table.colonne) ; « imprime » : « oui », « non », « oui (…) » ou « non (…) », une forme fermée — les champs ajoutés en 2c-2 disent ce que la composition 2 imprimera : la composition 1 ne les lit pas ; « en2c3 » : ce que l’étape 2c-3 fera de la valeur à la remise — en_place (figée avec la ligne devis ou devis_lignes), copie, pose (posée par la base), aucun (paramètre d’aperçu). L’essai SQL de 2c-3a la relira. Jamais dans l’instantané : le téléphone, l’e-mail et les notes d’un client ; la source du devis, quote_request_id, sos_request_id, le texte d’une demande ou d’une urgence ; created_at, modifie_le et generation du devis ; le badge ; un prix de référence ; les avis de « Pour le remettre » ; les lignes de « Mon entreprise » que le devis ne nomme pas, et le pro_id et le created_at de celles qu’il nomme.",
  "champs": [
   {
    "chemin": "version",
@@ -998,14 +998,14 @@
   {
    "chemin": "jour",
    "type": "AAAA-MM-JJ",
-   "source": "jourAParis(maintenant), maintenant donné par l’appelant ; jamais un défaut",
+   "source": "deux chemins (2c-3a) : l’aperçu d’un devis le reçoit de la BASE — (now() at time zone « Europe/Paris »)::date dans instantane_du_devis, section 49.10 de schema.sql, l’instant du début de sa transaction ; le miroir faitsDuDevis (les exemples d’Opus Dev, la démonstration, la comparaison d’Opus Dev) le calcule au téléphone, jourAParis(maintenant), maintenant donné par l’appelant ; jamais un défaut",
    "imprime": "non",
    "en2c3": "aucun"
   },
   {
    "chemin": "annee",
    "type": "entier",
-   "source": "l’année de jour",
+   "source": "l’année de jour, par le même chemin : extract(year from …) dans instantane_du_devis pour l’aperçu d’un devis, l’année de jourAParis(maintenant) dans le miroir",
    "imprime": "oui (le numéro en attente « DEV-2026-···· »)",
    "en2c3": "aucun"
   },

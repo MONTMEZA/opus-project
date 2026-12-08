@@ -143,11 +143,14 @@ export function composerLApercu(donnees, maintenant, polices, options = {}) {
   /* DEUX CHEMINS VERS L'INSTANTANÉ (2c-3a, cahier §4.4), choisis par une
      clé : `faitsDeLaBase` — ce que rend la fonction de la base
      `instantane_du_devis`, avec `statut` et `mode` à côté (le jour vient
-     alors de la BASE, et `maintenant` n'est pas lu) —, ou les lectures du
-     téléphone, que le MIROIR compose (`instantaneDuDevis` : les exemples
-     d'Opus Dev, le corpus des contrôles). Les deux rendent la même page :
-     `verifier-apercu` (J.3) compose chaque cas de `cas-instantane.json` par
-     les deux chemins, et compare les résultats entiers. */
+     alors de la BASE, et `maintenant` n'est pas lu) : c'est le chemin de
+     l'aperçu d'un devis, depuis la saisie (`lireLApercu`), sur la vraie base
+     comme en démonstration (où le miroir tient lieu de base) —, ou les
+     lectures du téléphone, que le MIROIR compose (`instantaneDuDevis` : les
+     exemples d'Opus Dev, le corpus des contrôles). Les deux rendent la même
+     page : `verifier-apercu` (J.3) compose chaque cas de
+     `cas-instantane.json` par les deux chemins, et compare les résultats
+     entiers. */
   const r = Object.prototype.hasOwnProperty.call(lu, 'faitsDeLaBase')
     ? instantaneDeLaBase(lu.faitsDeLaBase, { statut: lu.statut, mode: lu.mode })
     : instantaneDuDevis({ ...entrees, maintenant });
