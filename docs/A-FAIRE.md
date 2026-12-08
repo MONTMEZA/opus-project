@@ -6843,6 +6843,10 @@ publie », appliquée à l'envoi : l'agent écrit, l'artisan envoie).
   **Fait le 05/12/2026 (`b9d6933`)**, avec CONTROLES-1.
 - [ ] Puis 2c-3a, 2c-3b, 2c-4, 2c-5 (le numéro, la remise, l'envoi, la
   signature).
+  > **Fait le 08/12/2026 pour 2c-3a** : la base calcule l'instantané d'un
+  > devis, et l'aperçu le lit ; migration appliquée le 08/12 à 19 h 06
+  > (heure de Paris). Voir « Après l'étape 2c-3a — ce qui reste
+  > (08/12/2026) », plus bas. Restent 2c-3b, 2c-4 et 2c-5.
 
 **Pas vérifié, à savoir** : M1 a été essayé en bloc sur votre iPhone le
 02/12, mais rien en détail — ni la rangée au pouce, ni le dépliant, ni
@@ -7041,6 +7045,11 @@ Ce qui suit n'est PAS corrigé, chacun avec sa mesure.
   changent pour de bon font un cas NOUVEAU. **On ne renomme ni ne supprime
   jamais la référence des pages pour en sortir**, et monter une version n'y
   fait rien.
+  > **Fait le 08/12/2026 (2c-3a)** : la porte n'a pas servi — `rowToDevis`
+  > n'a appris aucune colonne, `schema.sql` n'a gagné qu'une fonction
+  > (`instantane_du_devis`), et B.15 comme les deux références des pages
+  > n'ont pas bougé (« Après l'étape 2c-3a — ce qui reste (08/12/2026) »).
+  > La règle vaut toujours pour 2c-3b.
 - [ ] **La garde « jamais public près de logo » est un filtre de MOTS**
   (CTL-5). MESURÉ avec l'expression telle qu'écrite : « Votre logo n’est
   jamais rendu public » est refusée (alors qu'elle est juste), « Votre logo
@@ -7116,6 +7125,455 @@ reconstruction). Rien de M2 n'a encore été vu sur un téléphone :
 
 Le logo que vous enregistrerez est le premier VRAI de la base : un fichier
 privé, dans votre dossier de `logos`, que seul votre compte lit.
+
+### Après l'étape 2c-3a — ce qui reste (08/12/2026)
+
+> **La base calcule maintenant ce que la page d'un devis imprime** (son
+> « instantané » : le devis, ses lignes, votre entreprise, le client), et
+> l'aperçu d'un devis le lui demande au lieu de le recalculer sur le
+> téléphone. **La page ne change pas d'un caractère** ; rien n'est
+> numéroté, remis, figé ni envoyé (c'est 2c-3b). Quatre commits : `57ac7b7`
+> (la base), `4a341d2` (la preuve que le téléphone calcule la même chose que
+> la base), `bd0d294` (le téléphone) et `d28aa0a` (les corrections de la
+> relecture), après les deux de l'étape 0 (`70af836` et `651b940`, qui
+> ferment deux trous des contrôles avant la première ligne) ; GitHub
+> « Vérifier » vert sur `d28aa0a`, les deux jobs.
+> **La migration est appliquée sur la vraie base depuis le 08/12/2026 à
+> 19 h 06 (heure de Paris)**, avec votre accord ; l'essai avec trois
+> comptes jetables est fait (103 vérifications justes, voir (e)) et la base
+> est revenue à son état d'avant. **Vous pouvez faire `git pull`, puis
+> `npx expo start -c`** : aucune reconstruction, aucun module natif, aucun
+> paquet nouveau. Les avertissements « NE PAS FAIRE git pull AVANT LA
+> MIGRATION 2c-3a » des commits `bd0d294` et `d28aa0a` ne valent plus.
+> **Rien n'a encore été vu sur l'iPhone** : les questions sont en (a).
+> BASE-…, TEL-…, ECR-…, CTL-… renvoient au relevé de la relecture ; N-…,
+> S…, X…, T…, E…, B…, D… au banc et à l'épreuve de ses corrections : tout
+> cela est dans le dossier de travail de la session, pas dans le dépôt.
+> J-V1, DR-…, BS-…, PT-…, CT-… et les « § » renvoient au cahier de l'étape
+> (sa v2, archivée dans `docs/CAHIER-LOT-2C-3A.md`). Le détail technique
+> est dans CLAUDE.md, « L'instantané d'un devis, calculé par la base —
+> étape 2c-3a ».
+
+**Vos réponses**
+
+- [x] **07/12, J-V1** (« un devis de fourniture et pose est-il une vente ou
+  un service ? ») : « Pas encore ». Ce que cela entraîne : en (b).
+- [x] **08/12, la migration** : « Oui, Opus est fermé (Recommandé) ».
+
+**Ce qui change pour vous** (cahier §4.8, complété par la relecture, ECR-9)
+
+- La page de l'aperçu ne change pas : mêmes informations, même mise en
+  page, mêmes codes dans « Détails de la fabrication ».
+- Le jour que l'aperçu prend en compte (l'année du numéro en attente, la
+  validité de vos attestations et de vos labels sur la page) vient de la
+  base, à l'heure de Paris. Le téléphone le calculait déjà à l'heure de
+  Paris : **seul un téléphone dont l'horloge est fausse verra une
+  différence**. Les avis « À vérifier » de la saisie, eux, restent calculés
+  au jour du téléphone.
+- Les messages d'échec de l'aperçu changent :
+  - « [lecture de « Mon entreprise »] » et « [lecture du client] »
+    disparaissent ;
+  - trois refus nouveaux peuvent apparaître quand l'application et la base
+    ne sont pas à la même version : « [lecture du devis] La base d’Opus
+    n’est pas encore à jour pour l’aperçu des devis : ce n’est pas que ce
+    devis ait un problème. », « … est plus récente que cette version de
+    l’application : mettez Opus à jour pour voir l’aperçu. », « … a répondu
+    sous une forme que cette version de l’application ne sait pas lire : ce
+    n’est pas que ce devis ait un problème. » — tous avec « Revenir au
+    devis » ;
+  - un droit refusé (42501) et une requête arrêtée par la base (57014)
+    passent de « Réessayer » à « Revenir au devis » : réessayer tout de
+    suite rendrait la même réponse ;
+  - une session perdue dit « [lecture du devis] Votre session a peut-être
+    expiré : fermez Opus, rouvrez-le et reconnectez-vous, puis
+    réessayez. » ;
+  - une coupure du réseau garde « Réessayer » (vu sur la vraie base :
+    « [lecture du devis] Pas de connexion. Vérifiez votre réseau, puis
+    réessayez. », puis l'aperçu s'ouvre après « Réessayer »).
+- **Dans Opus Dev seulement** : l'aperçu d'un devis de la vraie base lit le
+  devis DEUX fois — la base, puis les anciennes lectures du téléphone, pour
+  comparer les deux. Il est donc plus lent que la version publiée.
+  « Détails de la fabrication » donne le temps de la base à part (« lecture
+  de la base », TEL-1), et une ligne « Base et téléphone : identiques », ou
+  les rubriques qui diffèrent. Sous un refus, une ligne technique, souvent
+  en anglais, s'affiche sous le bouton : c'est un diagnostic, absent de la
+  version publiée.
+
+**(a) À vous : l'essai sur l'iPhone**
+
+Dans Opus Dev, après `git pull` puis `npx expo start -c` (aucune
+reconstruction). La question 6 est la seule mesure de l'iPhone, de
+PostgREST, de PostgreSQL 17 et de vos vraies données ENSEMBLE : la
+comparaison ne tourne que dans Opus Dev, sur la vraie base, et aucun essai
+ne lit vos brouillons. Les sept questions du cahier (§10.2) :
+
+- [ ] 1. Ouvrez l'aperçu d'un de vos brouillons : la page est-elle la même
+  qu'avant — mêmes informations, même mise en page ? (Après le 01/01/2027,
+  la page portera les repères de l'attestation décennale qui a pris fin,
+  sans que cette étape y soit pour rien : voir « L'attestation décennale du
+  compte principal finit vers le 01/01/2027 », plus bas dans ce fichier.)
+- [ ] 2. Le numéro en attente, en haut à droite : « DEV-2026-···· » ? (Le
+  1er janvier 2027 à Paris, il deviendra « DEV-2027-···· » : c'est voulu.)
+- [ ] 3. Les trois présentations (Épuré, Classique, Compact), et votre logo
+  s'il y en a un : rien n'a bougé ?
+- [ ] 4. Le mode avion, Opus Dev resté OUVERT : ouvrez un aperçu → un
+  message « [lecture du devis] … » et « Réessayer » ? Retirez le mode
+  avion, touchez « Réessayer » → l'aperçu s'ouvre ? (Une bande
+  « Disconnected » ou une fenêtre « Could not connect to development
+  server » vient des outils de développement, pas d'Opus : relancez
+  `npx expo start -c` sur le PC, même Wi-Fi.)
+- [ ] 5. « Exemple : 60 lignes » → « Détails de la fabrication » : les neuf
+  codes, inchangés — E1 `eca09b1c`, E5 `329616fc`, E60 `3c820a3c`, Eu
+  `57b90ad1`, En `eb09f397`, Ec `8d46d808`, Ek `b93f90c3`, El `8421e301`,
+  tampon `04bea5c4` ?
+- [ ] 6. Sur CHACUN de vos brouillons → « Détails de la fabrication » : la
+  ligne dit-elle « Base et téléphone : identiques » ? Si elle nomme des
+  chemins, recopiez-les (ce ne sont que des noms de rubriques, aucune de vos
+  données) : c'est un écart entre la base et le téléphone, à corriger avant
+  2c-3b.
+- [ ] 7. Le temps : l'aperçu s'ouvre-t-il aussi vite qu'avant ? (La ligne
+  « Durées » de « Détails » dit le temps de la lecture.) **Depuis la
+  relecture (TEL-1, ECR-2), lisez « lecture de la base »** : dans Opus Dev,
+  « lecture » compte aussi la comparaison. Un aperçu plus lent qu'avant dans
+  Opus Dev ne veut donc pas dire que la base est lente : sur un modèle à
+  200 ms par aller-retour, avec un client et sans logo, 201 ms dans la
+  version publiée, 401 ms avant 2c-3a, 803 ms dans Opus Dev avant la
+  correction TEL-1 (603 ms après, selon le message de `d28aa0a`).
+
+**(b) Au juriste — J-V1**
+
+- [ ] **J-V1 : « un devis de fourniture et pose est-il une vente ou un
+  service ? »** La réponse change ce que le devis doit dire du délai de
+  rétractation (la page imprime aujourd'hui le délai d'un SERVICE ; J-V1
+  est rangée dans « Après l'étape 2c-2 », (c) Au juriste). Votre réponse
+  du 07/12 : « Pas encore ». Ce que cela entraîne :
+  - Opus construit quand même 2c-3b et la suite, EN ESSAI ;
+  - la question n'est pas préparée maintenant : elle le sera plus tard ;
+  - **aucun vrai devis ne pourra être remis avant la réponse d'un
+    juriste.**
+
+  Si la réponse est « oui, parfois », il faudra sans doute un fait de plus
+  par devis (« ce devis vend-il du matériel ? ») : une colonne, une question
+  à l'écran, un chemin de plus dans l'instantané — peu cher tant que rien
+  n'est figé, cher après la première remise (cahier §2.2).
+
+**(c) Au début de 2c-3b**
+
+*Les questions préparées (cahier §11.3) — posées ensemble au début de
+2c-3b, pas maintenant, et leurs mots seront revus alors*
+
+- [ ] 1. **La forme du devis remis** : chaque mention de la loi dans une
+  case à elle (la base peut alors REFUSER un devis remis auquel il en manque
+  une ; la recommandation du plan, à confirmer par une mesure du nombre de
+  cases), ou tout le calcul d'aujourd'hui gardé d'un bloc (plus simple, mais
+  une mention manquante ne lève rien). Dans les deux cas, ce qui est figé ne
+  se lit que par vous.
+- [ ] 2. **L'aperçu du 31 décembre** : un devis préparé le 31/12 et remis le
+  2 janvier aura le numéro de la nouvelle année. Faut-il que l'aperçu du
+  31 décembre le dise ? (A : rien, recommandé ; B : une phrase dans « Ce que
+  montre cet aperçu » ; C : l'aperçu montre l'année de la remise prévue — ce
+  qui change les codes de l'iPhone.)
+- [ ] 3. **La copie d'un fichier vers l'espace des logos** : la fermer par
+  une règle de l'espace, ou relire le fichier au moment de figer (« Après
+  M2 », (b)).
+- [ ] 4. **Les conditions d'utilisation** : leur ré-acceptation, et la
+  phrase des déclarations de l'artisan, en 2c-3b ou en 2c-4 (la première
+  étape où un texte part chez quelqu'un).
+- [ ] 5. **Quatre petites questions** : le TTC d'une option au centime ;
+  détacher une déclaration de TVA jointe ; « Revenir au devis » qui ramène
+  en haut ; une nouvelle version redemande-t-elle la confirmation du
+  bâtiment neuf ?
+
+*Ce que 2c-3b devra construire, déjà relevé (cahier §2.2, et le banc)*
+
+- [ ] **Le statut et les versions que la remise figera, tenus par la base**
+  (DR-2) : la fonction ne les rend pas ; figés tels que le téléphone les
+  envoie, un téléphone modifié figerait un devis remis SANS « Document
+  d'essai — sans valeur » (DÉDUIT).
+- [ ] **Une seule horloge pour le jour, l'année et la date de remise**
+  (BS-11). Elle ne règle pas l'aperçu (TEL-4, en (d)).
+- [ ] **Le bloc figé ne se lit que par vous** (BS-3) : 35 des 148 champs ne
+  s'impriment pas.
+- [ ] **Un devis remis ne change jamais de page sous le même numéro de
+  gabarit** (CONTROLES-3 de M1 bis, CT-8) : une liste `CLES_DE_VERSION`
+  dans `verifier-apercu`, à l'étape 0 de 2c-3b.
+- [ ] **Au moment de figer** : un logo au corps cassé compté « présent »
+  (PAGE-M2-5) ; la copie vers `logos` (question 3) ; la purge de
+  `Caches/Print` (2.5 de 2c-1).
+- [ ] **Les filtres « de cette entreprise » de la fonction** (lieux de
+  dépôt, assurances, signes de qualité, sous-traitants) ne sont gardés que
+  par le cas 9 de l'essai 49-instantane et la forme entière de
+  `verifier-devis` (banc : N-c9+forme+S7, S7bis, S8, S9). Aujourd'hui la
+  fonction est `security invoker`, et la base cache le reste. Le jour où
+  2c-3b l'appellera depuis une fonction `security definer`, un oubli dans
+  ces filtres rendrait les fiches d'une AUTRE entreprise.
+- [ ] **La relecture des textes par le juriste** (`MENTIONS_RELUES_*`)
+  attend que 2c-3b ait écrit les siens : sinon elle serait périmée au
+  premier caractère changé.
+
+**(d) Ce que la relecture a laissé**
+
+Une seule relecture (« Accélérer »), quatre angles, un contradicteur par
+constat : 24 constats, aucun grave. `d28aa0a` a corrigé TEL-1, ECR-1,
+ECR-3, ECR-4, ECR-7, TEL-3, une partie de TEL-2 et d'ECR-6, CTL-1, CTL-3,
+et dans l'essai BASE-1 (cas 9 e : un administrateur reçoit OP027), BASE-2
+(cas 10 bis : le minuit de Paris en hiver ET en été), BASE-4 et le cas 17
+(deux devis du même artisan). Ce qui reste, avec le verdict du
+contradicteur :
+
+*La base*
+
+- [ ] **BASE-3** (confirmé, gravité « aucune ») : OP027 rend le même code
+  et la même phrase pour le devis d'un autre et pour un devis inventé, mais
+  pas toujours le même TEMPS. MESURÉ sur PostgreSQL 16 : 84,4 µs contre
+  12,1 µs quand la base lit `devis` par son index ; aucun écart sur une
+  petite table, où elle parcourt tout (la vraie base a 3 devis : sans doute
+  aucun écart aujourd'hui, DÉDUIT). Sans conséquence : quelques dizaines de
+  µs noyées dans le réseau, des identifiants qui ne se devinent pas, et la
+  création d'un devis au même identifiant en dit déjà plus (23505). Rien à
+  corriger ; ne jamais écrire « le même temps » dans un texte — « la même
+  phrase et le même code ».
+- [ ] **BASE-5** (en partie, gravité « aucune ») : l'essai 49-instantane,
+  joué SEUL, ne voit ni l'ordre des assurances, ni le « nulls first », ni la
+  conversion de `verifie_le`. Mais la parité (`parite-cas-instantane`, que
+  `npm run essais-sql` et GitHub jouent) et la forme entière de
+  `verifier-devis` refusent chacun des quatre sabotages du relecteur
+  (MESURÉ). Facultatif : un cas
+  1 c qui juge l'ordre de deux assurances et d'un signe au `created_at`
+  vide.
+- [ ] **BASE-6** (en partie, mineur) : la vérification chronométrée
+  « « Relire » touché pendant qu'une ligne s'écrit » de `verifier-devis`
+  (née en `d5a5ee1`, le 26/11, pas en 2c-3a) rougit par moments : 1 passage
+  sur 3 pour le relecteur ; dans le banc final, sous la charge de trois
+  `npm run verifier` en parallèle ; et une fois dans l'épreuve des
+  corrections (B1a). Pas reproduite en 10 passages par le contradicteur. Si elle rougit sur GitHub, la rejouer seule avant
+  d'accuser le code ; à terme, une horloge simulée. Même famille que
+  « j bis » et « j ter » (« Après l'étape 2b-6 », CTL6-13 et ÉPR-6).
+
+*Le téléphone et l'écran*
+
+- [ ] **TEL-2, le reste** (confirmé, mineur) : quand la session disparaît
+  (un jeton de rafraîchissement révoqué), supabase-js continue avec la clé
+  publiable, et Opus n'écoute pas cet événement (aucun `onAuthStateChange`
+  dans `src/` ni dans `App.js` : LU). L'artisan reste sur son écran, et ses
+  requêtes partent sans compte (en `anon`). Pour l'aperçu, `d28aa0a` dit
+  maintenant « Votre session a peut-être expiré… » au lieu d'une phrase de
+  développeur. Le fond est pour un lot à part : revenir à l'écran de
+  connexion quand la session disparaît (l'événement SIGNED_OUT). DÉDUIT du
+  code de supabase-js, jamais reproduit sur un vrai jeton révoqué.
+- [ ] **ECR-6, le reste** (en partie, mineur) : ailleurs que dans l'aperçu,
+  la phrase de développeur d'`erreurs.js` reste (« la base refuse
+  d’exécuter « … ». Il manque un `grant execute … to authenticated` dans
+  `schema.sql`. ») ; et dans l'aperçu, un AUTRE droit refusé s'écrit encore
+  avec une minuscule après le crochet (« [lecture du devis] la base refuse
+  cet accès. », LU). Ne pas changer `erreurs.js` pour tous ses appelants
+  sans relire leurs écrans.
+- [ ] **ECR-2, le reste** (en partie, mineur) : TEL-1 a mis les lectures
+  de la comparaison en parallèle (603 ms au lieu de 803 sur le modèle) et
+  mesure la base à part ; mais dans Opus Dev, l'aperçu attend toujours la
+  comparaison avant de s'afficher. Facultatif : rendre aussi le temps de la
+  comparaison (`durees.comparaison`), ou ne pas l'attendre au-delà du logo
+  (cela touche H.3, H.1 et H.5).
+- [ ] **TEL-4** (en partie, mineur) : à minuit à Paris, la page et « Ce que
+  montre cet aperçu » peuvent juger deux jours différents. L'instantané et
+  la liste « Pour le remettre » partent en deux appels, chacun avec son
+  heure (LU ; pas joué : l'heure de la base ne se fige pas). Il faut une
+  lecture à cheval sur minuit, le jour même où une attestation ou un label
+  prend fin ; la page, elle, reste juste. Ce n'est pas une régression :
+  avant 2c-3a, le jour venait de l'horloge du TÉLÉPHONE. BS-11 n'y change
+  rien : une seule horloge pour l'aperçu demanderait que la base rende
+  l'instantané et la liste en UN appel, donc une migration.
+- [ ] **TEL-5** (en partie, mineur) : quelques centaines d'octets qui ne
+  servent qu'à Opus Dev partent dans la version publiée, sans donnée ni
+  valeur (MESURÉ dans le `.hbc` : `cheminsQuiDifferent`, « Base et
+  téléphone », « comparaison impossible », « chemins diffèrent »…) ; la
+  comparaison elle-même en est bien absente. Rien d'obligatoire : si le
+  poids devient serré, ranger `cheminsQuiDifferent` et les trois lignes de
+  `detailsDeFabrication` dans un fichier chargé seulement sous `__DEV__` (le
+  procédé d'`empreintes-apercu.js`). Le contradicteur proposait aussi de
+  mesurer l'absence de la comparaison par une marque dans `lire-exports`
+  (« lecture du client », pas « calcul du téléphone », aussi écrit dans un
+  commentaire d'`apercu-exemples.js`) ; ce n'est pas fait. Le relevé de
+  l'étape la disait impossible, « la marque étant sous `__DEV__` » : c'est
+  au contraire ce que `lire-exports` demande à ses marques de développement
+  (absentes des `.hbc` publiés, présentes dans le paquet de développement,
+  LU dans `lire-exports.mjs`), et « lecture du client » n'est écrite qu'une
+  fois dans `src/`, dans la branche `__DEV__` de `lireLApercu` (LU). Pas
+  éprouvé avec cette marque : à vérifier avant de l'écrire.
+- [ ] **ECR-5** (en partie, mineur) : des boutons un peu contradictoires
+  dans des cas rares, aucun atteignable de façon nouvelle aujourd'hui :
+  - une colonne manquante nommée dans la fonction (42703) dit « La base
+    d’Opus n’a pas encore reçu la mise à jour de l’application (la colonne
+    « … » lui manque) » avec « Réessayer » : à classer avec les refus
+    définitifs le jour où une migration future pourra le produire (cela
+    touche la forme figée de H.3) ;
+  - une réponse qui n'est pas un objet (inatteignable : la fonction lève
+    OP027 ou rend un objet) ;
+  - PGRST301 et 303 avec « Réessayer » (d'avant 2c-3a) ;
+  - 57014 dit « réessayez dans quelques minutes » sous un seul bouton
+    « Revenir au devis » : une décision du cahier (PT-13), gardée.
+- [ ] **ECR-8** (confirmé, mineur) : les trois phrases « liste non lue »
+  (`lieuxNonLus`, `signesNonLus`, `sousTraitantsNonLus`) et la branche
+  `liste_non_lue` de la séance ne sont plus atteignables : la base rend
+  toujours ses listes, la démonstration passe `[]`, les exemples passent
+  leurs listes. À retirer, ou à garder exprès, en 2c-3b. La phrase du
+  cahier §4.5 (« reste pour les exemples et la démonstration ») est fausse.
+- [ ] **ECR-9, le reste** (confirmé, mineur) : les deux commentaires
+  (`ApercuDevis.js`, l'OP027 d'`erreurs.js`) sont corrigés par `d28aa0a`,
+  et ce qui change pour vous est écrit plus haut. Reste, pour les prochains
+  cahiers : la liste des mots interdits ne vaut que pour la PAGE imprimée.
+  Les trois phrases nouvelles de l'écran contiennent « Opus » : ce n'est
+  pas une faute, c'est la consigne du cahier (§6) qui était mal posée.
+- [x] **ECR-10** : fait par le commit de cette documentation (CLAUDE.md).
+
+*Les contrôles*
+
+- [ ] **CTL-2** (en partie, moyen) : la comparaison du `.hbc` iOS à son
+  plafond n'est ni éprouvée ni figée. Remplacée par « le plafond × 2 »,
+  `npm run verifier` reste à 60 sur 60 (MESURÉ). Ce n'est pas nouveau :
+  c'est B7, déjà ouvert (« Les trois modèles et le logo — vos décisions, et
+  M0 », « Les vérifications « 2 bis » de `lire-exports` »). La correction,
+  dont la faisabilité est mesurée : dans `verifier-atelier`, un faux dossier
+  d'export dont le `.hbc` iOS fait le plafond + 1 octet doit donner la ligne
+  « ✘ … ne dépasse pas le plafond », et le plafond exact la même ligne en
+  ✔. On juge la LIGNE, pas le code de sortie, qui vaut 1 dans les deux cas.
+  Figer la seule ligne de la comparaison serait plus faible.
+
+**(e) Ce que l'essai sur la vraie base a laissé ouvert**
+
+L'essai (08/12, de 19 h 18 à 19 h 25 environ, heure de Paris), trois comptes
+jetables à Brest : 103 vérifications, 103 justes ; 193 requêtes, aucune
+reprise ; la parité sur la vraie base (0 chemin différent, la même empreinte
+des deux côtés), les trois pages identiques côté base et côté téléphone,
+OP027 trois fois. La base est revenue à son état d'avant (relevé à 21 h 37
+et 21 h 41 : rien de ce qui est à vous n'a bougé). Un second agent a
+contrôlé le journal : « fidèle, avec réserves ». Restent :
+
+- [ ] **Une connexion TEMPS RÉEL a atteint la vraie base depuis le
+  navigateur d'essai** : `GET /realtime/v1/websocket`, statut 101, à
+  18:22:44 UTC (19 h 22 à Paris), envoyée par le navigateur d'essai
+  (HeadlessChrome), relevée dans les journaux de Supabase (`edge_logs`),
+  absente du journal de l'essai. C'est une lecture, pas une écriture. Mais
+  CLAUDE.md dit que le WebSocket ne passe pas depuis le conteneur de
+  travail. **Cause non établie** : à comprendre avant le prochain essai au
+  navigateur, et la note de CLAUDE.md à revoir.
+- [ ] **Un `PATCH professional_profiles` (204), la seule écriture du
+  navigateur**, sur la fiche jetable de l'artisan d'essai selon le compte
+  rendu : le journal n'en garde que le chemin, sans filtre, donc ni la fiche
+  visée ni la colonne n'y sont prouvées. Aucune fiche à vous n'a été touchée
+  (l'empreinte des 8 fiches restantes n'a pas bougé). Un
+  PATCH semblable, vu pendant l'essai de M2, n'avait pas été identifié non
+  plus (CLAUDE.md).
+- [ ] **Sous chaque refus, Opus Dev affiche le message technique brut, en
+  anglais** (« PGRST202 Could not find the function… », « TypeError:
+  Failed to fetch »). Réservé à Opus Dev (`__DEV__`), voulu comme
+  diagnostic ; le garder tel quel est une décision, à vous montrer.
+- [ ] **37 vérifications sur 103 ne mesuraient rien elles-mêmes** :
+  - 4 sont écrites `verifier(…, true, …)` et passent par construction (la
+    16, la 24, la 26 et la 103) ;
+  - la 25 ne compte que les identifiants que le script a lui-même créés ;
+  - les 71 à 102 comparent deux listes recopiées à la main depuis la sortie
+    du connecteur (la 102, des zéros écrits en dur).
+
+  Leurs valeurs sont justes : le contrôle les a relevées lui-même. Et
+  encore : l'intitulé de la 27 promet plus qu'elle ne vérifie ; le journal
+  ne porte ni « 3 erreurs dans la console », ni la cible du PATCH, ni le
+  numéro en millisecondes de chaque écriture, ni la recherche Sirene ; il
+  écrit « octets » pour des caractères. **La prochaine fois : journaliser
+  les DEUX côtés de chaque comparaison** (la valeur mesurée et la valeur
+  attendue), et tout ce qu'on affirme.
+- [ ] **Les deux preuves SIRET d'essai** (SIRET fictifs 00004800900013 et
+  00004802500019, réécrites pour l'essai avec votre accord) **expirent le
+  09/12/2026 à 18 h 08 UTC** (19 h 08 à Paris). Le connecteur refuse un
+  `delete` : elles s'éteignent d'elles-mêmes.
+
+**(f) Les contrôles : ce qui n'est gardé que par une vérification**
+
+*Le banc final, sur `bd0d294`* (avant les corrections) : 128 sabotages, 124
+refusés ; deux trous, XGEN1 (la parité éteinte depuis le générateur) et
+S-CT6c, fermés par `d28aa0a`. Et **60 neutralisations vertes** : la
+vérification retirée EN MÊME TEMPS que le défaut qu'elle garde, puis rien
+d'autre ne rougit — elle est donc la SEULE garde de ce défaut, et la toucher
+est une décision. 51 gardent un vrai défaut, 8 une mutation équivalente, 1
+montrait l'effet du trou XGEN1 (fermé depuis). Les 51 :
+
+- le juge des essais SQL (`verifier-juge-sql`) : N-S1, N-S2, N-S2b,
+  N-S2c, N-S39, N-S39-inst, N-S39b, N-S39b-inst, N-SCT6a ; et l'épingle
+  « 27b bis » de `verifier-devis` : N-S3b-bis ;
+- l'épreuve de `lire-exports` (`verifier-atelier`) : N-S6-section,
+  N-S6b-section, N-S6-1, N-S6b-1, N-S6e, N-S6c2, N-S6d ; et la liste fermée
+  des essais : N-E35 ;
+- la fonction (commit 1) : N-forme+S38 (le jour d'UTC au lieu du jour de
+  Paris) ; N-c9+forme+S7, S7bis, S8, S9 (les filtres « de cette
+  entreprise », voir (c)) ; N-c9+forme+SB-lignes et SB-ventil (les lignes
+  et la ventilation d'un AUTRE devis du même artisan) — le cas 17 (deux
+  devis du même artisan), ajouté par `d28aa0a`, voit désormais au moins
+  une forme de ce défaut que l'essai d'avant ne voyait pas (D4 : le filtre
+  des lignes gardé mais élargi ; sa contre-épreuve D5 : l'essai d'avant
+  reste vert, seule la forme entière de `verifier-devis` le refuse), mais
+  ces deux neutralisations n'ont pas été rejouées ;
+  N-c12+forme+S14, N-c14+forme+S26u, N-c16+forme+S27l ;
+- le miroir et la parité (commit 2) : N-J2+S29 (le statut remplacé par
+  « essai »), N-J2+S35c2, N-J2+XJOUR2-bis, N-J3+XJ3m, N-J7+XJ7-bis,
+  N-A6ext3+XA6, N-J4+oracle+S37, N-src+S41b, N-S41-fonc-src2 ;
+- le téléphone (commit 3) : N-X1, N-S34, N-S35v, N-S26, N-X2, N-X3, N-X4,
+  N-X7, N-X8, N-X10, N-X11, N-S33, N-X5, N-X12. Le message de `bd0d294` en
+  annonçait douze pour ce commit ; le banc final en range quatorze dans ce
+  groupe.
+
+Les huit qui ne gardent qu'une mutation équivalente (sans effet
+aujourd'hui) : S7septies, S18b, S22a, SB-remise0, SB-offert, SB-type,
+SB-siret, SB-coches. La liste n'a pas été rejouée en entier sur `d28aa0a`.
+
+*L'épreuve des corrections* (jouée avant le commit `d28aa0a`, qui ferme ses
+deux trous) : 71 sabotages, 67 refusés ; deux trous — T3c2 (le cliquet du
+linter se consommait : un import manquant passait ; `verifier-atelier`
+refuse désormais toute alerte `no-undef`, quel que soit le cliquet) et
+BASE-2 en été (un décalage FIXE d'une heure passait le seul cas d'hiver :
+d'où le cas 10 bis c, le 14 juillet) — et deux mutations équivalentes.
+Nommés dans ses comptes rendus :
+
+- E3m, vert partout : la présence d'une clé jugée par « !== undefined »
+  (attendu équivalent pour du JSON) ;
+- B2g, une équivalence : le jour pris à l'heure de Berlin, qui suit la même
+  règle que Paris ; l'essai ne le voit pas, seule la forme entière de
+  `verifier-devis` le refuse ;
+- X3, vert : la limite écrite de la correction XGEN1 — un fichier relu par
+  `cat` sous un nom fabriqué en morceaux lui échappe ; c'est la garde de
+  l'oubli, pas du saboteur ;
+- B4c, une neutralisation verte : les remises à vide de LAST_ERROR
+  retirées, rien ne rougit — rien ne garde leur présence, mais le défaut
+  qu'elles visent reste vu (sa contre-épreuve B4b rougit).
+
+**(g) Le poids**
+
+- [x] **Le `.hbc` iOS publié : 8 090 495 octets sur `d28aa0a`, 37 238 sous
+  le plafond de 8 127 733** (39 477 sur `bd0d294`). C'est au-dessus des
+  15 000 octets qui obligent à vous prévenir avant de continuer : rien à
+  faire. La comparaison d'Opus Dev est absente des `.hbc` publiés iOS et
+  Android (mesuré). Si 2c-3b fait tomber la marge sous 15 000 octets, TEL-5
+  est une première piste.
+
+**Pas vérifié, à savoir** (cahier §10.1, l'essai et son contrôle)
+
+- Rien sur l'iPhone ni sous Hermes : le miroir et la séance n'ont tourné
+  que sous `node` 22 et dans le navigateur de l'essai (Chromium).
+- Le minuit de Paris sur PostgreSQL 17 : sur la vraie base, une seule heure
+  (l'heure réelle) ; le minuit, en hiver et en été, est éprouvé sur
+  PostgreSQL 16, par des copies de la fonction à une heure fixée (cas
+  10 bis).
+- Sur la vraie base : le logo (l'artisan d'essai n'en avait pas) ; une
+  preuve de TVA non vide et un `chantier_neuf_conso_le` rempli dans la
+  parité ; le régime franchise ; un sous-traitant autrement qu'avec un label
+  sans justificatif ; les refus 57014 et les autres 42501 au navigateur ; la
+  ligne « comparaison impossible ».
+- Vos vrais brouillons : jamais comparés par l'essai (on ne lit pas vos
+  données) ; seule la question 6 le dira.
+- Le temps d'un aperçu sur un réseau de chantier : au navigateur seulement.
+  Une réponse de 4 Mo (500 lignes de 2 000 caractères) à travers PostgREST
+  sur l'iPhone : mesurée en SQL seulement (26 à 33 ms).
+- `pg_graphql` : DÉDUIT, pas mesuré. Android : exporté seulement.
+- Le PATCH du navigateur, non identifié ((e)).
 
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 

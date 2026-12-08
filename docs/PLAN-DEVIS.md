@@ -4319,6 +4319,10 @@ incomplet).
 > L'ordre : **2c-0 (fait) → 2c-E (fait) → 2c-1 (fait) → 2c-2 → modèles et
 > logo → 2c-3a → 2c-3b → 2c-4 → 2c-5**.
 
+> **Fait le 08/12/2026 pour 2c-3a** (10.33) : la base calcule l'instantané
+> d'un devis, et l'aperçu le lit depuis la base ; migration appliquée le
+> 08/12 à 19 h 06 (heure de Paris). Restent 2c-3b, 2c-4 et 2c-5.
+
 | question | réponse du propriétaire | ce qu'elle change |
 |---|---|---|
 | 2c en essai ? | **« Oui, que des essais »** | `STATUT` reste `'essai'` pendant tout 2c ; chaque PDF porte « Document d'essai — sans valeur » ; aucun ne part chez un vrai client |
@@ -4384,6 +4388,11 @@ Ce que 2c doit savoir :
   fermer les trous de couverture où une régression RÉELLE passe au vert —
   C6 (une fonction `security definer` rendue à `anon`), C5 (l'horodatage du
   journal d'administration remis à `now()`) — et, si possible, C7 et C12 ;
+  > **Fait le 07/12/2026** (10.33), à l'étape 0 de 2c-3a (`70af836`) : C6
+  > (le cas 27b de l'essai 49 coupé en deux requêtes, `anon` seul et
+  > `authenticated`) et C5 (l'essai 45 compte les horodatages du journal
+  > d'administration) sont fermés, avec V1 (le point suivant) ; C7 et C12
+  > ne le sont pas, renvoyés à un lot de consolidation (cahier 2c-3a, §2.2) ;
 - **le juge n'est pas encore tenu partout** : le décompte des rouges dans
   la boucle du script peut être avalé sans que rien ne rougisse (V1) ;
 - **`npm run verifier` ne joue toujours aucun SQL** : il doit passer sans
@@ -4570,6 +4579,12 @@ Ce que la suite doit savoir :
   tableau de valeurs simples y est une FEUILLE (`energie_travaux`). Et les
   trous C5 et C6 de 2c-E sont à fermer avant (10.26). **Depuis le 30/11**
   (10.29) : 146 chemins, l'instantané en version 2 ;
+  > **Fait le 08/12/2026** (10.33) : l'essai 49-instantane lit
+  > `champs-instantane.json` (cas 2 : les 144 chemins que rend la base,
+  > avec les quatre que l'application ajoute pour l'aperçu, font exactement
+  > les 148 du fichier, dans les deux sens) ; C5 et C6 sont fermés depuis
+  > le 07/12 (`70af836`). Depuis M2 (10.32) : 148 chemins, l'instantané en
+  > version 3 ;
 - **2c-3b doit prouver qu'on remet ce qu'on a vu** (G2) : la même empreinte
   FNV-1a du CONTENU — sans marques ni numéro — entre le dernier aperçu et le
   document remis. L'année du numéro en attente est celle de l'aperçu
@@ -4665,6 +4680,11 @@ Ce que la suite doit savoir :
   « Mon entreprise » n'y entrent que FILTRÉES par le devis. Une composition
   montée puis figée ne dit pas ce qui a changé : relire le diff des
   documents ; les oracles de CTL-1 n'en tiennent qu'une part (A-FAIRE) ;
+  > **Fait le 08/12/2026** (10.33), mais sans rien figer : 2c-3a fait
+  > calculer cet instantané par la base (les trois listes filtrées par le
+  > devis, comme au téléphone) et le fait lire par l'aperçu ; c'est 2c-3b
+  > qui figera. Les versions ne sont plus celles-là : instantané 3
+  > (148 chemins), composition 5, gabarit 5 (depuis M2, 10.32) ;
 - **Opus ne quitte pas `'essai'` sans un juriste** : `MENTIONS_RELUES_PAR`,
   `_LE` et `_EMPREINTE` (`src/data/legal.js`) sont vides, et `verifier-legal`
   refuse un `STATUT` hors d'essai sans eux ;
@@ -4907,5 +4927,137 @@ Ce que la suite doit savoir :
   par `rowToDevis`, ou un motif ajouté à `emetteur_incomplet()`, entre dans
   B.15 par le registre `AJOUTS_VIDES_DES_CAS_REMISE` ou par un cas nouveau,
   jamais en renommant la référence des pages ;
+  > **Fait le 08/12/2026** (10.33) : 2c-3a n'a monté aucune version
+  > (instantané 3, `VERSIONS_DU_RENDU` `{ composition: 5, gabarit: 5 }`)
+  > ni appris aucune colonne à `rowToDevis` : le registre est resté vide,
+  > et B.15 comme les deux références des pages n'ont pas bougé. La règle
+  > vaut pour 2c-3b ;
 - **le plafond du paquet** : il reste 49 648 octets ; dès qu'il en reste
   moins de 15 000, on prévient le propriétaire avant de continuer.
+
+### 10.33 L'instantané d'un devis calculé par la base — 2c-3a, FAIT le 08/12/2026, essayé sur la vraie base le 08/12
+
+**Pourquoi cette étape** : en 2c-3b, la remise FIGERA ce que la page
+imprime. Si c'était le téléphone qui composait ce qu'on fige, un téléphone
+modifié pourrait figer un autre total, une autre entreprise, un autre
+client. La base doit donc savoir calculer seule l'instantané d'un devis
+AVANT qu'on fige, et prouver qu'elle rend exactement ce que l'artisan voit
+déjà.
+
+**Ce qui est fait** (de `70af836` à `d28aa0a`, du 07/12 au soir au 08/12 au
+matin) :
+
+- **l'étape 0, avant la première ligne** (`70af836`, `651b940`, aucun
+  fichier de `src/`) : le filet des essais SQL ne peut plus se taire (V1 ;
+  C6, le cas 27b de l'essai 49 coupé en deux ; C5, les horodatages du
+  journal d'administration comptés par l'essai 45), et `lire-exports`, le
+  gardien du poids, est éprouvé par son comportement ;
+- **la base** (`57ac7b7`) : une fonction en lecture seule,
+  `public.instantane_du_devis(p_devis uuid)`, section 49.10 de
+  `schema.sql` — `stable`, `security invoker`, réservée à `authenticated`,
+  OP027 pour le devis d'un autre comme pour un devis inventé ; 14 clés,
+  version 3, le jour pris à l'heure de Paris ; un essai neuf,
+  `essais-section-49-instantane.sql`. Aucune table, aucune colonne, aucune
+  fonction `security definer`, aucun code OP nouveau (OP028 reste libre) ;
+- **la parité** (`4a341d2`) : le miroir du téléphone (`faitsDuDevis`) se
+  prouve sur ce que rend la VRAIE fonction — 36 situations, dont 10 bords
+  du jour de Paris (`supabase/cas-instantane.json`), une seconde parité dans
+  `npm run essais-sql`, la section J de `verifier-apercu` ;
+- **le téléphone** (`bd0d294`) : l'aperçu d'un devis LIT la base, en deux
+  appels faits en même temps (l'instantané, et « Pour le remettre », qui ne
+  bloque toujours rien), puis le logo ; aucun repli sur les lectures
+  d'avant ; trois refus nouveaux (la base en retard, la base plus récente,
+  une forme illisible), chacun avec sa phrase et « Revenir au devis ». Dans
+  Opus Dev seulement, l'aperçu compare la base et le téléphone par chemins,
+  et « Détails de la fabrication » le dit (« Base et téléphone :
+  identiques ») ;
+- **la relecture unique** (`d28aa0a`) : 24 constats, aucun grave ; corrigés,
+  entre autres, la lecture de la base mesurée à part (TEL-1), la ligne
+  « Base et téléphone » montrée aussi sous un refus (ECR-1), la forme des
+  objets imbriqués jugée (ECR-3), une session perdue dite comme telle, et
+  trois cas de plus dans l'essai (un administrateur reçoit OP027 ; le minuit
+  de Paris en hiver ET en été ; deux devis du même artisan).
+
+**Rien ne bouge dans la page** : `VERSION_INSTANTANE` 3 (148 chemins),
+`VERSIONS_DU_RENDU` `{ composition: 5, gabarit: 5 }`, les neuf empreintes
+de « Détails de la fabrication », B.15 et les deux références des pages
+inchangés. **Rien n'est numéroté, remis, figé ni envoyé.** Sans module
+natif ni reconstruction : `git pull`, puis `npx expo start -c`.
+
+**La décision du propriétaire** (cahier §11.1) : à J-V1 — « un devis de
+fourniture et pose est-il une vente ou un service ? » —, **« Pas encore »**.
+La question n'est pas préparée ; Opus construit les étapes suivantes en
+essai ; **aucun vrai devis ne pourra être remis avant la réponse d'un
+juriste**.
+
+**Livré dans l'ordre** : avec son accord (« Oui, Opus est fermé
+(Recommandé) », 08/12), la migration `lot_2c_3a_instantane_du_devis` le
+08/12/2026 à 19 h 06 (heure de Paris ; version `20261208180628` en UTC),
+construite depuis `schema.sql`, gardée par le md5 de son texte
+(`dfc423137139916f9f52eeb9f55bead4`), relevée avant et après : la fonction
+identique à la simulation, aucune ligne réécrite, la clé publiable seule
+refusée (401 · 42501), rien de nouveau chez les conseillers de sécurité.
+Puis l'essai avec trois comptes jetables à Brest (103 vérifications justes
+sur 103, 193 requêtes, aucune reprise) : l'instantané de la vraie base et
+celui du téléphone identiques (0 chemin différent, la même empreinte
+SHA-256 des deux côtés), les trois pages identiques côté base et côté
+téléphone, OP027 trois fois, « Base et téléphone : identiques » au
+navigateur, la base revenue à son état d'avant. Le journal, contrôlé par un
+second agent : **« fidèle, avec réserves »** — 37 vérifications sur 103 ne
+mesurent rien elles-mêmes (leurs valeurs sont confirmées par son propre
+relevé), et une connexion temps réel a atteint la vraie base depuis le
+conteneur, ce qui contredit la note de CLAUDE.md selon laquelle le
+WebSocket ne passe pas depuis le conteneur (cause NON ÉTABLIE). **Les
+avertissements « NE PAS FAIRE git pull AVANT LA MIGRATION 2c-3a » de
+`bd0d294` et `d28aa0a` ne valent plus.**
+
+**Vérifié** (sur `d28aa0a`) : `npm run verifier` (60 contrôles), `npm run
+essais-sql` (41 entrées : 35 essais, 4 procédures à deux sessions,
+2 parités ; l'essai 49-instantane annonce 13 erreurs et juge 121 valeurs),
+le linter à 32, `mesure-apercu` 526 justes au navigateur ; avant, un banc
+de 128 sabotages joué sur `bd0d294` (124 refusés ; deux trous trouvés,
+fermés par `d28aa0a` ; une mutation équivalente), puis l'épreuve des
+corrections (71 sabotages,
+67 refusés ; deux trous trouvés et fermés, deux mutations équivalentes) ;
+le `.hbc` iOS publié à 8 090 495 octets, **37 238 sous le plafond**. GitHub
+vert sur `d28aa0a`, les deux jobs. Le détail : CLAUDE.md, « L'instantané
+d'un devis, calculé par la base — étape 2c-3a » ; le cahier archivé, ce qui
+a changé depuis en tête : `docs/CAHIER-LOT-2C-3A.md` ; ce qui reste :
+`docs/A-FAIRE.md`, « Après l'étape 2c-3a — ce qui reste ». **Rien de 2c-3a
+n'a été vu sur l'iPhone** (les sept questions du cahier, §10.2).
+
+Ce que la suite doit savoir :
+
+- **2c-3b figera ce que la base calcule** : la remise appellera
+  `instantane_du_devis` et `motifs_refus_remise` dans la MÊME transaction,
+  posera le numéro (de la forme `DEV-2026-0001`) et la date de remise,
+  puis figera le devis (déclencheurs) et son archive ; la page portera
+  alors « Devis n° … — Page n sur N », et les empreintes et les versions
+  bougeront (cahier §0.3 et §3.5) ;
+- **ce que la base ne tient pas encore** (cahier §2.2) : le statut
+  (« Document d’essai — sans valeur ») et les versions, que la fonction ne
+  rend pas — figés tels que le téléphone les envoie, un téléphone modifié
+  pourrait figer un devis remis sans « Document d’essai — sans valeur »
+  (DÉDUIT) ; une seule horloge pour le jour, l'année et la date de
+  remise ; le bloc figé lu par l'artisan seul (35 champs sur 148 ne
+  s'impriment pas) ;
+- **avant la première remise** : la réponse du juriste à J-V1 (« Pas
+  encore ») et la relecture des textes (`MENTIONS_RELUES_*`) ; CONTROLES-3
+  à l'étape 0 de 2c-3b (la règle des colonnes dans B.15) ; un logo qui se
+  décode vraiment (PAGE-M2-5) et la copie du stockage vers `logos` ; la
+  purge de `Caches/Print` ; et, chez le propriétaire, l'attestation
+  décennale de son compte principal, qui finit vers le 01/01/2027 ;
+- **les questions préparées pour le DÉBUT de 2c-3b** (cahier §11.3, pas
+  encore posées) : la forme du devis remis (une case par mention, ou un
+  bloc), l'aperçu du 31 décembre, la copie d'un fichier vers l'espace des
+  logos, les conditions d'utilisation (2c-3b ou 2c-4), et quatre plus
+  petites ;
+- **les mineurs de la relecture** sont dans `docs/A-FAIRE.md` — entre
+  autres : à minuit à Paris, la page et « Ce que montre cet aperçu »
+  peuvent juger deux jours différents (TEL-4), et Opus n'écoute pas la fin
+  d'une session (TEL-2) ;
+- **le plafond du paquet** : il reste 37 238 octets ; dès qu'il en reste
+  moins de 15 000, on prévient le propriétaire avant de continuer.
+
+**La suite** : 2c-3b (numéroter, figer, archiver), ses questions posées au
+début ; puis 2c-4 et 2c-5 (10.28).
