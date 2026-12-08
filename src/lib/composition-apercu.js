@@ -117,7 +117,9 @@ function logoLuDe(logo) {
  * `{ ok: true, html, document, places, faits, presentation,
  * presentationEnregistree, presentationInconnue }`, ou le refus de
  * l'instantané tel quel (`{ ok: false, raison, phrase? }`) : la séance en
- * fait sa phrase. `places` : `{ page, horsPage, pasEncore }` sur la liste
+ * fait sa phrase. Sur le chemin de la base (`faitsDeLaBase`), une exception
+ * de la composition ou du gabarit rend `{ ok: false, raison: 'forme_base',
+ * detail }` (relecture ECR-3). `places` : `{ page, horsPage, pasEncore }` sur la liste
  * lue (2c-2, `compterLesPlaces`), ou `null`. `faits` : `faitsDeLApercu`.
  *
  * `options.presentation` (M1, étape 2 ; M2, cahier §3.5) : la présentation
@@ -151,7 +153,8 @@ export function composerLApercu(donnees, maintenant, polices, options = {}) {
      page : `verifier-apercu` (J.3) compose chaque cas de
      `cas-instantane.json` par les deux chemins, et compare les résultats
      entiers. */
-  const r = Object.prototype.hasOwnProperty.call(lu, 'faitsDeLaBase')
+  const parLaBase = Object.prototype.hasOwnProperty.call(lu, 'faitsDeLaBase');
+  const r = parLaBase
     ? instantaneDeLaBase(lu.faitsDeLaBase, { statut: lu.statut, mode: lu.mode })
     : instantaneDuDevis({ ...entrees, maintenant });
   if (!r.ok) return r;
@@ -160,10 +163,26 @@ export function composerLApercu(donnees, maintenant, polices, options = {}) {
   const presentationEnregistree = ecrite && PRESENTATIONS.includes(brute) ? brute : null;
   const presentationInconnue = ecrite && presentationEnregistree === null;
   const presentation = demandee != null ? demandee : (presentationEnregistree || PRESENTATION_PAR_DEFAUT);
-  const document = documentDuDevis(r.instantane, { logo });
+  /* SUR LE CHEMIN DE LA BASE (relecture ECR-3), une exception de la
+     composition ou du gabarit vient des FAITS de la base — une valeur d'un
+     type que cette version ne sait pas lire, à version égale : c'est un
+     refus `forme_base` (« Revenir au devis »), le message dans le détail,
+     jamais une erreur inattendue qui ferait proposer « Réessayer » sur le
+     même échec. Sur le chemin du miroir (les exemples, le corpus des
+     contrôles), elle reste ce qu'elle est : une faute de programmation, qui
+     LÈVE. */
+  let document;
+  let html;
+  try {
+    document = documentDuDevis(r.instantane, { logo });
+    html = devisHtml(document, polices, presentation);
+  } catch (e) {
+    if (!parLaBase) throw e;
+    return { ok: false, raison: 'forme_base', detail: String((e && e.message) || e) };
+  }
   return {
     ok: true,
-    html: devisHtml(document, polices, presentation),
+    html,
     document,
     places: Array.isArray(motifs) ? compterLesPlaces(motifs) : null,
     faits: faitsDeLApercu(r.instantane, document, logo),

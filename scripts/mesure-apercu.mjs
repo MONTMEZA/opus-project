@@ -1737,6 +1737,21 @@ if (SANS_APPLICATION) {
     await attendre(800);
     await juger45('La carte');
     const carteEpure = await cadreT();
+    /* Correction de l'épreuve de 2c-3a (TEL-1, ECR-2) : sur la séance d'un
+       brouillon, qui lit les faits par le chemin de la base, « Détails de la
+       fabrication » dit à part le temps de l'appel à la base (« lecture de la
+       base N ms », après « lecture ») ; et, en démonstration, aucune ligne
+       « Base et téléphone » : la comparaison d'Opus Dev ne tourne que sur la
+       vraie base. */
+    if (await parLibelleT('Détails de la fabrication').count()) {
+      await toucherT(parLibelleT('Détails de la fabrication'));
+      const detEpure = await texteT();
+      verifier('La carte : « Détails de la fabrication » dit « lecture de la base N ms » dans ses durées, juste après « lecture » (TEL-1), '
+        + 'et aucune ligne « Base et téléphone » en démonstration', /Durées : [^\n]*lecture \d+ ms · lecture de la base \d+ ms/.test(detEpure)
+        && !detEpure.includes('Base et téléphone'), (detEpure.match(/Durées : [^\n]*/) || [''])[0]);
+      await toucherT(parLibelleT('Revenir au document'));
+      await jusquaT(() => pt.locator('iframe').count().then((k) => k === 1), 10000);
+    } else verifier('La carte : « Détails de la fabrication » existe (Opus Dev)', false);
     /* RIEN N'EST ÉCRIT (E7) : le compte des écritures et le stockage du
        navigateur, pris APRÈS l'ouverture (qui, elle, enregistre ce qui est en
        route), puis comparés après trois changements. */

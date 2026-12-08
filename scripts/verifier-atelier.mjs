@@ -90,9 +90,12 @@ console.log('\nLe linter, et son cliquet');
 
   const r = spawnSync('npx', ['eslint', '.', '-f', 'json'], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
   let total = null;
+  let nonDeclares = [];
   try {
     const rapport = JSON.parse(r.stdout);
     total = rapport.reduce((n, f) => n + f.messages.length, 0);
+    nonDeclares = rapport.flatMap((f) => f.messages.filter((m) => m.ruleId === 'no-undef')
+      .map((m) => `${f.filePath.replace(`${process.cwd()}/`, '')}:${m.line} ${m.message}`));
   } catch (e) {
     verifier('le linter se lance', false, (r.stderr || '').trim().split('\n').slice(-3).join('\n'));
   }
@@ -104,6 +107,13 @@ console.log('\nLe linter, et son cliquet');
     if (total < PLAFOND_LINT) {
       console.log(`      ↓ ${PLAFOND_LINT - total} de moins : redescendez le plafond à ${total}.`);
     }
+    /* Épreuve des corrections de 2c-3a (T3c) : un nom employé sans être
+       déclaré ni importé (`no-undef`) est l'écran blanc, ou une lecture qui
+       lève à chaque aperçu. Le cliquet ne le refuse que tant que le compte
+       n'a pas baissé : une alerte corrigée sans redescendre le plafond lui
+       laissait la place. Refusé ici À PART, quel que soit le compte. */
+    verifier('aucun nom employé sans être déclaré ni importé (`no-undef`), quel que soit le cliquet', nonDeclares.length === 0,
+      nonDeclares.slice(0, 5).join(' | '));
   }
 }
 

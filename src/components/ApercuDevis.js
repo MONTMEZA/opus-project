@@ -23,7 +23,14 @@
  * jamais le document (C-M13).
  *
  * LES REFUS ONT UN SEUL BOUTON (§6.3) : « Réessayer » quand réessayer peut
- * réussir, « Revenir au devis » quand il faut d'abord changer le devis.
+ * réussir, « Revenir au devis » quand réessayer tout de suite rendrait la
+ * même réponse (relecture ECR-9 : un devis à changer, mais aussi une base en
+ * retard, un droit refusé, une forme illisible). En `__DEV__` seulement,
+ * sous le bouton : le détail de l'erreur, puis la ligne « Base et
+ * téléphone » de la comparaison d'Opus Dev quand la séance en porte une
+ * (relecture ECR-1 : c'est sur un refus de la base qu'elle dit le plus, et
+ * « Détails de la fabrication » n'existe pas sur l'écran de refus) — prise
+ * dans `detailsDeFabrication` par son préfixe, jamais réécrite ici.
  *
  * LA PRÉSENTATION (M1, cahier §6.3, §6.4). Une fois prêt, la rangée porte
  * DEUX cibles sœurs, sur la même hauteur : « Ce que montre cet aperçu », et
@@ -60,7 +67,7 @@ import { ChevronRight, ChevronDown } from './icons';
 import AfficheurPdf from './AfficheurPdf';
 import {
   TEXTES_DE_L_ECRAN, BOUTONS, PHRASE_POLICES_DU_TELEPHONE, resumeDuDocument, ligneAvantLeDocument, phrasesDeLApercu,
-  detailsDeFabrication, PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation, teteDuChoix, logoIllisible,
+  detailsDeFabrication, PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation, teteDuChoix, logoIllisible, PREFIXE_BASE_ET_TELEPHONE,
 } from '../lib/etapes-apercu';
 import { issueDesPolices } from '../lib/tampon-apercu';
 import { empreintesDuTelephone } from '../lib/devis-pdf';
@@ -129,6 +136,9 @@ export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresent
           ? <BtnMain label={BOUTONS.revenir} onPress={() => { if (onRevenir) onRevenir(); }} />
           : <BtnMain label={BOUTONS.reessayer} onPress={() => { seance.demarrer(); }} />}
         {__DEV__ && !!etat.detail && <Text style={s.detail}>{etat.detail}</Text>}
+        {__DEV__ && !!etat.controle && detailsDeFabrication({ etat })
+          .filter((l) => l.startsWith(PREFIXE_BASE_ET_TELEPHONE))
+          .map((l) => <Text key={l} style={s.detail}>{l}</Text>)}
       </ScrollView>
     );
   }

@@ -482,16 +482,46 @@ const CHIFFRES = '0123456789';
 const estUnJour = (j) => typeof j === 'string' && j.length === 10 && j[4] === '-' && j[7] === '-'
   && [0, 1, 2, 3, 5, 6, 8, 9].every((i) => CHIFFRES.includes(j[i]));
 
+/* LES CLÉS ATTENDUES DANS CHAQUE OBJET IMBRIQUÉ (relecture ECR-3) : celles
+   de la liste fermée (`COLONNES_DE_L_INSTANTANE`), et, pour le devis, ses
+   deux clés calculées (`ventilation`, `pour_qui_valable`). Seule leur
+   PRÉSENCE est jugée : une clé ABSENTE ou RENOMMÉE — le cas dangereux, qui
+   composait en silence une page fausse (un total, un nom de client), ou
+   faisait lever la composition — est refusée ; une clé EN TROP reste
+   acceptée (sinon chaque colonne ajoutée par la base forcerait la montée de
+   la version). Le premier niveau, lui, reste fermé : les 14 clés, ni plus
+   ni moins. */
+const CLES_IMBRIQUEES = Object.freeze({
+  devis: Object.freeze([...COLONNES_DE_L_INSTANTANE.devis, 'ventilation', 'pour_qui_valable']),
+  lignes: COLONNES_DE_L_INSTANTANE.lignes,
+  entreprise: COLONNES_DE_L_INSTANTANE.entreprise,
+  emetteur: COLONNES_DE_L_INSTANTANE.emetteur,
+  assurances: COLONNES_DE_L_INSTANTANE.assurances,
+  tarifs: COLONNES_DE_L_INSTANTANE.tarifs,
+  preuve_tva: COLONNES_DE_L_INSTANTANE.preuve_tva,
+  lieux: COLONNES_DE_L_INSTANTANE.lieux,
+  labels: COLONNES_DE_L_INSTANTANE.labels,
+  sous_traitants: COLONNES_DE_L_INSTANTANE.sous_traitants,
+  client: COLONNES_DE_L_INSTANTANE.client,
+});
+const aLesCles = (o, cles) => cles.every((c) => Object.prototype.hasOwnProperty.call(o, c));
+
 /* La FORME des faits rendus par la base (PT-10) : les 14 clés, ni plus ni
-   moins, et leurs genres. */
+   moins, et leurs genres ; puis, dans chaque objet imbriqué — le devis,
+   chaque taux de sa ventilation, chaque élément des listes, chaque objet
+   présent —, les clés attendues (`CLES_IMBRIQUEES`, ECR-3). */
 function formeDeLaBase(f) {
   const cles = Object.keys(f);
   if (cles.length !== CLES_DE_LA_BASE.length || !CLES_DE_LA_BASE.every((c) => Object.prototype.hasOwnProperty.call(f, c))) return false;
-  if (!estObjet(f.devis) || !Array.isArray(f.devis.ventilation)) return false;
+  if (!estObjet(f.devis) || !Array.isArray(f.devis.ventilation) || !f.devis.ventilation.every(estObjet)) return false;
   if (!LISTES_DE_LA_BASE.every((c) => Array.isArray(f[c]) && f[c].every(estObjet))) return false;
   if (!OBJETS_OU_RIEN.every((c) => f[c] === null || estObjet(f[c]))) return false;
   if (!estUnJour(f.jour)) return false;
-  return Number.isInteger(f.annee) && f.annee === Number(f.jour.slice(0, 4));
+  if (!(Number.isInteger(f.annee) && f.annee === Number(f.jour.slice(0, 4)))) return false;
+  if (!aLesCles(f.devis, CLES_IMBRIQUEES.devis)) return false;
+  if (!f.devis.ventilation.every((v) => aLesCles(v, COLONNES_DE_L_INSTANTANE.ventilation))) return false;
+  if (!LISTES_DE_LA_BASE.every((c) => f[c].every((x) => aLesCles(x, CLES_IMBRIQUEES[c])))) return false;
+  return OBJETS_OU_RIEN.every((c) => f[c] === null || aLesCles(f[c], CLES_IMBRIQUEES[c]));
 }
 
 /**
@@ -505,9 +535,15 @@ function formeDeLaBase(f) {
  *     migration n'est pas passée) ;
  *   - `{ ok: false, raison: 'version_base', version }` : une forme PLUS
  *     RÉCENTE (l'application est en retard) ;
- *   - `{ ok: false, raison: 'forme_base' }` : une version illisible, ou pas
- *     exactement les 14 clés de leurs genres — jamais une exception plus
- *     loin, qui ferait proposer « Réessayer » sur le même échec ;
+ *   - `{ ok: false, raison: 'forme_base' }` : une version illisible, pas
+ *     exactement les 14 clés de leurs genres, ou (relecture ECR-3) une clé
+ *     attendue qui manque dans un objet imbriqué (le devis, un taux de sa
+ *     ventilation, un élément d'une liste, un objet présent ; une clé EN
+ *     TROP y reste acceptée). Seules la PRÉSENCE et le genre sont jugés, pas
+ *     le type de chaque valeur : une exception plus loin reste possible, et
+ *     c'est `composerLApercu` qui, sur ce chemin, la change à son tour en
+ *     `forme_base` (« Revenir au devis », jamais « Réessayer » sur le même
+ *     échec) ;
  *   - `{ ok: false, raison: 'regime_contradictoire', phrase }` : D13, refait
  *     sur les lignes de la base, avec la phrase de `coherenceRegime`.
  * LÈVE sur un statut ou un mode inconnus : des fautes de programmation.

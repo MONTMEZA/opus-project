@@ -8,8 +8,8 @@ oracle: 2
 essai: essais-section-49-instantane
 
 [partie essai]
-erreurs: 12
-valeurs-jugees: 105
+erreurs: 13
+valeurs-jugees: 121
 [erreurs]
 | @ --- 3 a. B appelle l instantané du devis de A (attendu : ERROR OP027)
 |   OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
@@ -32,6 +32,8 @@ valeurs-jugees: 105
 | @ --- 9 c sexies. sans le filtre de l entreprise, la copie en lit deux (attendu : ERROR 21000)
 |   21000 more than one row returned by a subquery used as an expression
 | @ --- 9 d bis. la même copie appelée SANS l enveloppe : la RLS seule cache l oubli (attendu : ERROR OP027)
+|   OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
+| @ --- 9 e bis. par l enveloppe, B administrateur reçoit encore OP027 sur le devis de A (attendu : ERROR OP027)
 |   OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
 | @ --- 12 b. A appelle l instantané : une colonne qu elle NOMME est fermée, l appel échoue EN ENTIER (attendu : ERROR 42501)
 |   42501 permission denied for table devis
@@ -119,9 +121,17 @@ valeurs-jugees: 105
 | lignes_egale_attendu_f = f
 | ventilation_egale_attendu_f = f
 | b_lit_l_objet_attendu_t = t
+| b_administrateur_attendu_t = t
 | jour_de_paris_attendu_t = t
 | annee_nombre_attendu_t = t
 | annee_du_jour_attendu_t = t
+| now_une_fois_attendu_t = t
+| jour_veille_attendu_t = t
+| annee_veille_attendu_t = t
+| jour_minuit_attendu_t = t
+| annee_minuit_attendu_t = t
+| jour_ete_veille_attendu_t = t
+| jour_ete_minuit_attendu_t = t
 | session_a_paris_attendu_t = t
 | identique_attendu_t = t
 | horodatage_rendu_attendu_t = t
@@ -141,6 +151,14 @@ valeurs-jugees: 105
 | rendues_attendu_500 = 500
 | premiere_attendu_t = t
 | derniere_attendu_t = t
+| devis_de_a_attendu_2 = 2
+| lignes_du_second_attendu_1 = 1
+| taux_du_second_attendu_t = t
+| lignes_du_premier_attendu_7 = 7
+| ligne_du_second_attendu_f = f
+| ventilation_du_premier_attendu_t = t
+| sa_ligne_seule_attendu_t = t
+| son_taux_seul_attendu_t = t
 [sortie]
 |
 | ##### 0. LE DÉCOR ET LA DONNÉE #####
@@ -466,6 +484,19 @@ valeurs-jugees: 105
 | --- 9 d bis. la même copie appelée SANS l enveloppe : la RLS seule cache l oubli (attendu : ERROR OP027)
 | ERREUR OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
 | ROLLBACK
+| --- 9 e. B inscrit dans administrateurs : est_admin le reconnaît (attendu : t)
+| RESET
+| INSERT 0 1
+| SET
+| SET
+| b_administrateur_attendu_t
+| ----
+| t
+| (1 row)
+|
+| --- 9 e bis. par l enveloppe, B administrateur reçoit encore OP027 sur le devis de A (attendu : ERROR OP027)
+| ERREUR OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
+| ROLLBACK
 | ROLLBACK
 |
 | ##### 10. LE JOUR #####
@@ -476,6 +507,36 @@ valeurs-jugees: 105
 | jour_de_paris_attendu_t | annee_nombre_attendu_t | annee_du_jour_attendu_t
 | ----
 | t | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 10 bis a. dans la vraie fonction, now() est écrit une fois (attendu : t)
+| now_une_fois_attendu_t
+| ----
+| t
+| (1 row)
+|
+| BEGIN
+| CREATE FUNCTION
+| GRANT
+| CREATE FUNCTION
+| GRANT
+| CREATE FUNCTION
+| GRANT
+| CREATE FUNCTION
+| GRANT
+| SET
+| SET
+| --- 10 bis b. une microseconde avant minuit à Paris, le jour 31/12/2025 et l année 2025 ; à minuit, le jour 01/01/2026 et l année 2026 (attendu : t | t | t | t)
+| jour_veille_attendu_t | annee_veille_attendu_t | jour_minuit_attendu_t | annee_minuit_attendu_t
+| ----
+| t | t | t | t
+| (1 row)
+|
+| --- 10 bis c. en été, une microseconde avant minuit à Paris, le jour 14/07/2025 ; à minuit, le jour 15/07/2025 (attendu : t | t)
+| jour_ete_veille_attendu_t | jour_ete_minuit_attendu_t
+| ----
+| t | t
 | (1 row)
 |
 | ROLLBACK
@@ -570,4 +631,30 @@ valeurs-jugees: 105
 |
 | ROLLBACK
 |
-| FIN — 12 refus attendus
+| ##### 17. DEUX DEVIS DU MÊME ARTISAN #####
+| BEGIN
+| SET
+| SET
+| INSERT 0 1
+| INSERT 0 1
+| --- 17 a. A lit deux devis ; le second a une ligne et un taux ventilé à 5,5 % (attendu : 2 | 1 | t)
+| devis_de_a_attendu_2 | lignes_du_second_attendu_1 | taux_du_second_attendu_t
+| ----
+| 2 | 1 | t
+| (1 row)
+|
+| --- 17 b. l instantané du premier : ses 7 lignes, ni la ligne ni le taux du second (attendu : 7 | f | t)
+| lignes_du_premier_attendu_7 | ligne_du_second_attendu_f | ventilation_du_premier_attendu_t
+| ----
+| 7 | f | t
+| (1 row)
+|
+| --- 17 c. l instantané du second : sa ligne seule, son taux seul (attendu : t | t)
+| sa_ligne_seule_attendu_t | son_taux_seul_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+|
+| FIN — 13 refus attendus

@@ -35,7 +35,11 @@
  * `principal()`, le corps de `jouerParite` et le bloc `--verifier` de chaque
  * générateur de `PARITES` sont donc comparés ENTIERS à leur copie figée
  * ci-dessous, comme la colle du bilan : les changer se DÉCIDE, dans le même
- * diff que la copie.
+ * diff que la copie. Le tour de corrections de 2c-3a (08/12/2026) y ajoute
+ * le corps de `jouerEssai` et la closure `moitie` de `jouerRattrapage` (ce
+ * qui remplit `propres`, CTL-1), celui de `ceQuiNEstPasCommite` (S-CT6c), et
+ * une règle : un générateur ne LIT aucun fichier hors de son bloc figé
+ * (XGEN1).
  *
  * Il ne demande pas PostgreSQL : son nom commence par `verifier-`, il tourne
  * dans `npm run verifier`, partout. (Ce n'est PAS `verifier-essais-sql`, que
@@ -547,6 +551,67 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
   verifier('le corps de `jouerParite` — ce qui fait d’une parité un rouge — : forme figée',
     parite !== '' && parite === fige(JOUER_PARITE), parite === '' ? '`function jouerParite(` introuvable, ou là deux fois' : ecart(parite, fige(JOUER_PARITE)));
 
+  /* Banc final de 2c-3a (S-CT6c) : la liste que `ceQuiNEstPasCommite`
+     surveille — un générateur de parité modifié et pas commité doit être
+     DIT avant l'envoi (`--comme-github`). Sans cette forme, la liste revenue
+     au texte en dur taisait l'avertissement, et rien ne rougissait. */
+  const dn = unique(jouer, 'function ceQuiNEstPasCommite(');
+  const fn = dn < 0 ? -1 : jouer.indexOf('\n}\n', dn);
+  const nonCommite = dn < 0 || fn < 0 ? '' : forme(jouer.slice(dn, fn + 2));
+  const NON_COMMITE = [
+    'function ceQuiNEstPasCommite() {',
+    "const r = spawnSync('git', ['-C', RACINE, 'status', '--porcelain', '--', 'supabase', 'scripts/jouer-essais-sql.mjs',",
+    "...PARITES.map((p) => p.script), 'src/lib', 'src/data', 'package.json', '.github/workflows/verifier.yml'], { encoding: 'utf8' });",
+    'if (r.status !== 0) return null;',
+    "return r.stdout.split('\\n').filter(Boolean);",
+    '}',
+  ];
+  verifier('le corps de `ceQuiNEstPasCommite` — ce qu’on DIT avant l’envoi : supabase, le juge, les générateurs de PARITES, src/lib, src/data — : forme figée',
+    nonCommite !== '' && nonCommite === fige(NON_COMMITE), nonCommite === '' ? '`function ceQuiNEstPasCommite(` introuvable, ou là deux fois' : ecart(nonCommite, fige(NON_COMMITE)));
+
+  /* Tour de corrections de 2c-3a (CTL-1) : le BRANCHEMENT du verdict propre.
+     Les sections 4 à 6 figent ce qui fait d'un `pbs` un rouge, mais pas ce
+     qui remplit `propres` : `propres: []` à la place de
+     `propres: verdictPropre(…)` dans `jouerEssai` retirait l'annonce, l'audit
+     et chaque valeur `…_attendu_<v>` de TOUS les essais, et `--figer`
+     écrivait alors un oracle amputé (mesuré : « erreurs 12 → 11 »,
+     `anon_attendu_f = f → t`), sans qu'aucun contrôle ne rougisse. Même trou
+     dans la closure `moitie` de `jouerRattrapage`. Les deux corps sont donc
+     comparés ENTIERS à leur copie figée, comme `jouerParite`. */
+  const JOUER_ESSAI = [
+    "function jouerEssai(g, modele, entree, sorties, jour, suffixe = '') {",
+    "const fichier = `supabase/${entree.nom}.sql`;",
+    "const source = sourceDe(fichier);",
+    "const base = `e_${process.pid}_${entree.nom.replace(/[^a-z0-9]/g, '_')}${suffixe}`;",
+    "g.creerBase(base, modele);",
+    "try {",
+    "const run = g.jouer(base, fichier, join(sorties, `${entree.nom}${suffixe}.sortie`));",
+    "const r = analyser(run.texte, source, entree, normaliseur(source, jour));",
+    "return { run, r, source, propres: verdictPropre(entree, source, run, r) };",
+    "} finally {",
+    "g.supprimerBase(base);",
+    "}",
+    "}",
+  ];
+  const de = unique(jouer, 'function jouerEssai(');
+  const fe = de < 0 ? -1 : jouer.indexOf('\n}\n', de);
+  const essai = de < 0 || fe < 0 ? '' : forme(jouer.slice(de, fe + 2));
+  verifier('le corps de `jouerEssai` — ce qui remplit `propres` (l’annonce, l’audit, les valeurs jugées) — : forme figée',
+    essai !== '' && essai === fige(JOUER_ESSAI), essai === '' ? '`function jouerEssai(` introuvable, ou là deux fois' : ecart(essai, fige(JOUER_ESSAI)));
+  const MOITIE = [
+    "const moitie = (nom, valeur, arret) => {",
+    "const run = pas(fichier, nom, { arret, vars: { moitie: valeur } });",
+    "const r = analyser(run.texte, source, entree, norm);",
+    "res.parties[nom] = r;",
+    "for (const p of verdictPropre(entree, source, run, r)) if (!/code \\d/.test(p)) res.problemes.push(`moitié « ${nom} » : ${p}`);",
+    "};",
+  ];
+  const dm = unique(jouer, '    const moitie = (nom, valeur, arret) => {');
+  const fm = dm < 0 ? -1 : jouer.indexOf('\n    };\n', dm);
+  const moitie = dm < 0 || fm < 0 ? '' : forme(jouer.slice(dm, fm + 7));
+  verifier('la closure `moitie` de `jouerRattrapage` — son verdict propre, moitié par moitié — : forme figée',
+    moitie !== '' && moitie === fige(MOITIE), moitie === '' ? '`const moitie = (nom, valeur, arret) => {` introuvable, ou là deux fois' : ecart(moitie, fige(MOITIE)));
+
   const scripts = PARITES.map((p) => p.script);
   verifier('chaque générateur de `PARITES` a sa forme figée ici, et aucune forme figée n’est orpheline (une parité ajoutée fige SON générateur)',
     scripts.length === Object.keys(GENERATEURS_FIGES).length && scripts.every((s) => Object.hasOwn(GENERATEURS_FIGES, s)),
@@ -575,6 +640,30 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
       const corps = df < 0 || ff < 0 ? '' : forme(src.slice(df + 1, ff + 2));
       verifier(`${p.script} : sa fonction \`${nom}\` : forme figée`, corps !== '' && corps === fige(lignes),
         corps === '' ? `\`function ${nom}(\` introuvable en tête de ligne, ou là deux fois` : ecart(corps, fige(lignes)));
+    }
+    /* Banc final de 2c-3a (XGEN1) : hors de la déclaration de `SORTIE` et de
+       son bloc `if (VERIFIER)` figé, le générateur ne LIT aucun fichier et ne
+       nomme pas le fichier qu'il juge. Sans cette règle, deux lignes hors des
+       morceaux figés — `const cas = … JSON.parse(readFileSync(SORTIE,
+       'utf8')).cas` — rendaient `--verifier` muet : le texte comparé était le
+       fichier lui-même, et la parité ne jugeait plus rien (mesuré sur
+       bd0d294 : le générateur, la parité, `npm run verifier`, tout vert ; seule
+       la forme entière de la fonction voyait encore un défaut de la base, et
+       plus rien la dérive du miroir après une décision). Lu sans
+       commentaires (de bloc : `sans` ; de ligne, ici). Ce n'est pas une
+       preuve : un nom de fichier fabriqué par morceaux, ou un programme lancé
+       qui le lit, lui échapperaient ; c'est la garde de l'oubli, pas du
+       saboteur. */
+    {
+      const sansLignes = sans.replace(/^[ \t]*\/\/.*$/gm, '');
+      const fb = sansLignes.indexOf('\nif (VERIFIER) {');
+      const avant = fb < 0 ? '' : sansLignes.slice(0, fb).replace(/^const SORTIE = .*$/m, '');
+      const nomFichier = (/'([^']+\.json)'\);$/.exec(f.declarations[0]) || [])[1];
+      const lectures = [...avant.matchAll(/\b(?:readFileSync|readFile|createReadStream|openSync|readSync|readdirSync|opendirSync)\s*\(|\brequire\s*\(|\bimport\s*\(|\bfs\s*\.\s*promises\b|from\s+['"]node:fs\/promises['"]|\bwith\s*\{\s*type\s*:\s*['"]json['"]|(?<![.\w'|])SORTIE\b(?!\|)/g)].map((m) => m[0]);
+      if (nomFichier && avant.includes(nomFichier)) lectures.push(nomFichier);
+      verifier(`${p.script} ne LIT aucun fichier hors de son bloc figé, et ne nomme pas le fichier qu’il juge (la parité ne peut pas relire ce qu’elle juge)`,
+        fb >= 0 && !!nomFichier && lectures.length === 0,
+        fb < 0 ? '`if (VERIFIER) {` introuvable en tête de ligne' : `trouvé hors du bloc : ${lectures.join(', ') || '(nom du fichier jugé introuvable dans sa déclaration figée)'}`);
     }
     if (f.sansSrc) {
       const importeSrc = /^\s*import\b[^;]*from\s+['"][^'"]*\/src\//m.test(sans) || /\bimport\s*\(\s*['"`][^'"`]*\/src\//.test(sans)

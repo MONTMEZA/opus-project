@@ -889,9 +889,10 @@ export function messageClair(e, quoi = '', { rienAffiche = false } = {}) {
      OP023 — une trace des conditions ou une adresse de compte qu'on ne
      récrit pas — avec le lot S-c, section 52 ; OP026 — un signalement
      d'un contenu qui n'existe plus, ou qui ne vous est pas adressé — avec
-     le lot S-d, section 53.8 ; OP027 — la liste de ce qu'il manque pour
-     remettre un devis qui n'existe pas, ou qui n'est pas le vôtre — avec
-     le lot 2b-1, section 49.9)
+     le lot S-d, section 53.8 ; OP027 — un devis qui n'existe pas, ou qui
+     n'est pas le vôtre : la liste de ce qu'il manque pour le remettre, avec
+     le lot 2b-1, section 49.9, et, depuis 2c-3a, son instantané
+     (`instantane_du_devis`, section 49.10) — la même phrase pour les deux)
      PORTENT DÉJÀ LEUR PHRASE,
      en français, et elle dit quoi faire : « touchez « Vérifier » à
      nouveau », « Profil → Passer en compte professionnel ». La reformuler

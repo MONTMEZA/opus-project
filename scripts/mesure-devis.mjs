@@ -360,6 +360,11 @@ const n = await chromium.launch({
 });
 const ctx = await n.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 await ctx.addInitScript(({ pause, pausePostes, pauseLieux }) => {
+  /* LA PAGE SEULE, jamais le cadre de l'aperçu (épreuve de 2c-3a, comme
+     mesure-apercu) : Playwright pose ce script dans CHAQUE cadre, celui
+     `sandbox=""` compris, où il est BLOQUÉ — « Blocked script execution in
+     'about:srcdoc' » venait de cette mesure, pas du devis. */
+  if (window.top !== window) return;
   /* LA SIMULATION DE L'ÉCRITURE QUI NE REVIENT PAS : seule la minuterie de
      `pause` millisecondes appelée depuis l'écrivain de démonstration
      (`ecrire`) est allongée, et seulement quand on le demande. */
@@ -11648,7 +11653,12 @@ await section('M2 : « Mon entreprise » → « Présentation de vos devis » �
     enregistrer: 'Enregistrer la présentation',
     nePasGarder: 'Ne pas garder cette image',
     retirer: 'Retirer le logo de vos devis',
-    cout: 'Vos devis s’imprimeront sans logo. Le fichier reste dans votre espace privé jusqu’à la suppression de votre compte. Touchez de nouveau pour confirmer.',
+    /* La phrase du coût EN DÉMONSTRATION (`coutDuRetraitDemo`, emetteur.js ;
+       FichePresentation la choisit quand `api.mode === 'demo'`, depuis M2,
+       3e04c0f) : cette mesure tourne sans `.env`. Celle de la vraie base
+       (« Le fichier reste dans votre espace privé… ») ne doit PAS s'y lire. */
+    cout: 'Vos devis s’imprimeront sans logo. Touchez de nouveau pour confirmer.',
+    coutBase: 'Le fichier reste dans votre espace privé jusqu’à la suppression de votre compte.',
     enAttente: 'Le logo sera retiré à l’enregistrement.',
     lesDeux: 'Logo et présentation enregistrés pour la démonstration : rien n’est écrit en base.',
     retire: 'Logo retiré pour la démonstration : rien n’est écrit en base.',
@@ -11822,7 +11832,7 @@ await section('M2 : « Mon entreprise » → « Présentation de vos devis » �
     await toucher(bouton(P.retirer));
     const t5a = await texteLu();
     verifier(`S53 — premier appui sur « ${P.retirer} » : la phrase du coût, « Confirmer le retrait », et rien d’autre`,
-      t5a.includes(P.cout) && (await page.getByText('Confirmer le retrait', { exact: true }).count()) === 1 && !t5a.includes(P.enAttente));
+      t5a.includes(P.cout) && !t5a.includes(P.coutBase) && (await page.getByText('Confirmer le retrait', { exact: true }).count()) === 1 && !t5a.includes(P.enAttente));
     await toucher(page.getByText('Confirmer le retrait', { exact: true }).first());
     const t5b = await texteLu();
     verifier(`…second appui : « ${P.enAttente} » et « Annuler le retrait » — le retrait est EN ATTENTE, et la carte du logo s’est effacée`,

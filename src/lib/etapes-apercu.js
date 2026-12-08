@@ -14,9 +14,10 @@
  * sans rien enregistrer ni relire : elle reprend la lecture de la séance
  * qu'elle remplace (`dansLaPresentation`).
  * et s'arrête sur un REFUS qui dit quoi, avec UN bouton : « Réessayer » quand
- * réessayer peut réussir, « Revenir au devis » quand il faut d'abord changer
- * le devis (§6.3 : relancer un refus d'enregistrement relancerait le même
- * échec).
+ * réessayer peut réussir, « Revenir au devis » quand réessayer tout de suite
+ * rendrait la même réponse (§6.3 : relancer un refus d'enregistrement
+ * relancerait le même échec ; une base en retard, un droit refusé, une forme
+ * illisible aussi).
  *
  * L'ARRÊT (E-M4). `arreter()` — appelé au démontage du corps de la carte,
  * quel que soit le chemin de sortie (la flèche, la barre du bas, un autre
@@ -127,6 +128,16 @@ export const PHRASES_DE_LA_SEANCE = Object.freeze({
     + 'mettez Opus à jour pour voir l’aperçu.',
   formeBase: '[lecture du devis] La base d’Opus a répondu sous une forme que cette version de l’application ne sait pas lire : '
     + 'ce n’est pas que ce devis ait un problème.',
+  /* 2c-3a (relecture TEL-2, ECR-6) : la base refuse d'exécuter la fonction
+     de l'instantané (42501 « permission denied for function »). Le plus
+     souvent, c'est la SESSION qui s'est perdue : le téléphone retombe sur
+     la clé publiable, et la fonction n'est pas permise sans compte. La
+     phrase parle d'abord de la session, avec « Revenir au devis » ; le code
+     et le message restent dans le détail (Opus Dev). La phrase générique
+     d'`erreurs.js` (« Il manque un `grant execute` … ») ne change pas : elle
+     sert d'autres écrans. */
+  sessionPerdue: '[lecture du devis] Votre session a peut-être expiré : fermez Opus, rouvrez-le et reconnectez-vous, '
+    + 'puis réessayez.',
 });
 
 /* La phrase de chaque refus de l'instantané de la BASE (2c-3a, cahier §4.5)
@@ -138,6 +149,11 @@ const PHRASE_DE_LA_BASE = Object.freeze({
   forme_base: PHRASES_DE_LA_SEANCE.formeBase,
 });
 export const RAISONS_DE_LA_BASE = Object.freeze(Object.keys(PHRASE_DE_LA_BASE));
+
+/** Le début de la ligne de la comparaison d'Opus Dev, dans « Détails de la
+ *  fabrication » ET sous un refus (relecture ECR-1) : l'écran de refus la
+ *  reprend de `detailsDeFabrication` par ce préfixe, sans la réécrire. */
+export const PREFIXE_BASE_ET_TELEPHONE = 'Base et téléphone';
 
 /**
  * LA COMPARAISON DE LA BASE ET DU TÉLÉPHONE (2c-3a, cahier §4.1, §6 ; Opus
@@ -578,11 +594,12 @@ const message = (e) => (e && e.message ? String(e.message) : String(e));
  *     ses écritures soient parties, SANS fermer de carte (E-G1) ;
  *   - `lire()` → `{ ok: true, donnees, durees? }` ou `{ ok: false, phrase,
  *     bouton?, detail? }` (la saisie nomme sa lecture : « [lecture du
- *     devis] … ») ; `durees.logo` (M2) : le temps de la lecture du logo,
+ *     devis] … ») ; `durees.logo` (M2) : le temps de la lecture du logo, et
+ *     `durees.base` (2c-3a, relecture TEL-1) : celui de l'appel à la base,
  *     pour « Détails de la fabrication » ; `controle` (2c-3a, Opus Dev) : la
  *     comparaison de la base et du téléphone (`controleDe`), recopiée dans
- *     l'état — pour « Détails de la fabrication » seulement, elle ne refuse
- *     jamais rien ;
+ *     l'état — pour « Détails de la fabrication » et la ligne de diagnostic
+ *     d'un refus (ECR-1) seulement, elle ne refuse jamais rien ;
  *   - `composer(donnees, instant, { presentation })` → `{ ok: true, html,
  *     document, places?, faits?, presentation?, presentationEnregistree?,
  *     presentationInconnue? }` ou `{ ok: false, raison: 'devis_absent' |
@@ -654,7 +671,8 @@ export function creerSeance({
       etape: 'refus', phrase, bouton: bouton === 'revenir' ? 'revenir' : 'reessayer', origine, detail: detail == null ? null : String(detail), durees,
       /* 2c-3a : la comparaison d'Opus Dev, quand la lecture l'a faite —
          c'est sur un refus de la base qu'elle dit le plus (les CHEMINS qui
-         diffèrent). Absente, la clé n'existe pas. */
+         diffèrent). L'écran de refus la montre, en `__DEV__`, sous le
+         détail (relecture ECR-1). Absente, la clé n'existe pas. */
       ...(controle ? { controle } : {}),
     })) {
       dire(phrase);
@@ -722,11 +740,14 @@ export function creerSeance({
       }
       if (!vivant(n)) return;
       durees.lecture = instant() - t1;
-      /* M2 : le temps de la lecture du logo, mesuré par la saisie. */
+      /* M2 : le temps de la lecture du logo, mesuré par la saisie ; et
+         (2c-3a, relecture TEL-1) celui de l'appel à la base — `lecture`
+         compte aussi le logo et, dans Opus Dev, la comparaison : sans
+         `base`, la question « l'aperçu s'ouvre-t-il aussi vite qu'avant ? »
+         mesurerait la comparaison, pas le chemin de la base. */
+      if (lu && lu.durees && typeof lu.durees.base === 'number' && Number.isFinite(lu.durees.base)) durees.base = lu.durees.base;
       if (lu && lu.durees && typeof lu.durees.logo === 'number' && Number.isFinite(lu.durees.logo)) durees.logo = lu.durees.logo;
-      /* 2c-3a : la comparaison d'Opus Dev, sous sa forme fermée — le SEUL
-         champ nouveau que la séance recopie de la lecture (aucune durée
-         nouvelle : `durees.lecture` mesure déjà toute la lecture). */
+      /* 2c-3a : la comparaison d'Opus Dev, sous sa forme fermée. */
       controle = lu ? controleDe(lu.controle) : null;
       if (!lu || lu.ok !== true) {
         refuser(n, {
@@ -763,10 +784,14 @@ export function creerSeance({
       } else if (c && typeof c.raison === 'string' && Object.prototype.hasOwnProperty.call(PHRASE_DE_LA_BASE, c.raison)) {
         /* 2c-3a (cahier §4.5) : l'application et la base ne sont pas à la
            même version — sa phrase, « Revenir au devis », et la version que
-           la base a rendue dans les Détails. */
+           la base a rendue dans les Détails ; ou (relecture ECR-3) le
+           message de l'exception que la composition a levée sur les faits
+           de la base. */
+        let detailDeLaBase = c.raison;
+        if (Number.isInteger(c.version)) detailDeLaBase = `${c.raison} ${c.version}`;
+        else if (typeof c.detail === 'string' && c.detail) detailDeLaBase = `${c.raison} ${c.detail}`;
         refuser(n, {
-          phrase: PHRASE_DE_LA_BASE[c.raison], bouton: 'revenir', origine: 'lecture',
-          detail: Number.isInteger(c.version) ? `${c.raison} ${c.version}` : c.raison, controle,
+          phrase: PHRASE_DE_LA_BASE[c.raison], bouton: 'revenir', origine: 'lecture', detail: detailDeLaBase, controle,
         });
       } else if (c && c.raison === 'presentation_inconnue') {
         /* M1 (E11) : réessayer rendrait le même refus. */
@@ -956,14 +981,16 @@ export function detailsDeFabrication({ etat = null, plateforme = null, afficheur
      la lecture qui a échoué, jamais son message ; rien quand la séance n'a
      pas de comparaison (un exemple, la démonstration). */
   const c = controleDe(e.controle);
-  if (c && c.egal === true) lignes.push('Base et téléphone : identiques');
+  if (c && c.egal === true) lignes.push(`${PREFIXE_BASE_ET_TELEPHONE} : identiques`);
   else if (c && c.egal === false) {
     const n = c.chemins.length;
     const reste = n > 5 ? ` et ${nombreLocal(n - 5, 'autre', 'autres')}` : '';
-    lignes.push(`Base et téléphone : ${nombreLocal(n, 'chemin diffère', 'chemins diffèrent')} — ${c.chemins.slice(0, 5).join(', ')}${reste}`);
-  } else if (c && typeof c.echec === 'string') lignes.push(`Base et téléphone : comparaison impossible (${c.echec})`);
+    lignes.push(`${PREFIXE_BASE_ET_TELEPHONE} : ${nombreLocal(n, 'chemin diffère', 'chemins diffèrent')} — ${c.chemins.slice(0, 5).join(', ')}${reste}`);
+  } else if (c && typeof c.echec === 'string') lignes.push(`${PREFIXE_BASE_ET_TELEPHONE} : comparaison impossible (${c.echec})`);
   const d = e.durees || {};
-  const NOMS = [['enregistrement', 'enregistrement'], ['lecture', 'lecture'], ['logo', 'lecture du logo'],
+  /* `base` (2c-3a, relecture TEL-1) : l'appel à la base seul — `lecture`
+     compte aussi le logo et, dans Opus Dev, la comparaison. */
+  const NOMS = [['enregistrement', 'enregistrement'], ['lecture', 'lecture'], ['base', 'lecture de la base'], ['logo', 'lecture du logo'],
     ['composition', 'composition'], ['purge', 'purge'],
     ['miseEnPage', 'mise en page'], ['relecture', 'relecture du PDF'], ['marque', 'marque'], ['ecriture', 'écriture'],
     ['total', 'fabrication']];

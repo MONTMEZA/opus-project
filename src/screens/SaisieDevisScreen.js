@@ -170,9 +170,11 @@ import { fabriqueDuTelephone, composerPourLApercu } from '../lib/devis-pdf';
 import { STATUT } from '../data/legal';
 /* 2c-3a : le MIROIR de l'instantané et le diagnostic par chemins — appelés
    SEULEMENT dans la branche « if (__DEV__) { … } » de `lireLApercu` (la
-   comparaison d'Opus Dev). `instantane-devis.js` est déjà dans le paquet
-   (la composition l'importe) : cet import n'y ajoute rien. */
-import { faitsDuDevis, cheminsQuiDifferent } from '../lib/instantane-devis';
+   comparaison d'Opus Dev) ; et la version de la forme que cette application
+   compose (le logo n'est lu que pour des faits de CETTE version : TEL-3).
+   `instantane-devis.js` est déjà dans le paquet (la composition l'importe) :
+   cet import n'y ajoute rien. */
+import { faitsDuDevis, cheminsQuiDifferent, VERSION_INSTANTANE } from '../lib/instantane-devis';
 import { posteDepuisLaLigne, postesLus, phraseSuppressionDuBrouillon } from '../lib/postes';
 
 /* Ce que nomme la bande de la garde quand un champ de l'en-tête a été REFUSÉ
@@ -2276,38 +2278,56 @@ export default function SaisieDevisScreen({
      en parallèle ; puis le logo. La liste ne bloque rien : sans elle,
      l'aperçu tait le compte des points. AUCUN REPLI vers les anciennes
      lectures (Q3 de la v1, tranchée sans être posée) : un repli cacherait
-     une divergence derrière une page qui a l'air juste.
+     une divergence derrière une page qui a l'air juste. Le temps de cet
+     appel à la base est rendu à part (`durees.base`, relecture TEL-1) :
+     « lecture », dans « Détails de la fabrication », compte aussi le logo
+     et, dans Opus Dev, la comparaison.
 
      LES REFUS, et leur bouton : OP027 (le devis d'un autre, ou disparu),
-     une base pas encore à jour (`baseEnRetard`), un droit qui manque
-     (42501) et une requête que la base a arrêtée (57014) — « Revenir au
-     devis » : réessayer tout de suite rendrait la même réponse ; tout le
-     reste (le réseau, le délai du téléphone) — « Réessayer ». Une seule
-     lecture ne peut pas échouer à moitié : un seul préfixe, « [lecture du
-     devis] ». Sur un défaut qu'on ne reproduit pas, le message rapporté par
+     une base pas encore à jour (`baseEnRetard`), une fonction que la base
+     refuse d'exécuter (42501 « permission denied for function » : le plus
+     souvent une session perdue, où le téléphone retombe sur la clé
+     publiable — d'où une phrase qui parle d'abord de la session, TEL-2 et
+     ECR-6), un autre droit refusé (42501) et une requête que la base a
+     arrêtée (57014) — « Revenir au devis » : réessayer tout de suite
+     rendrait la même réponse ; tout le reste (le réseau, le délai du
+     téléphone) — « Réessayer », avec la phrase d'un écran qui n'a RIEN à
+     montrer (`rienAffiche`, ECR-7). Une seule lecture ne peut pas échouer
+     à moitié : un seul préfixe, « [lecture du devis] ». Le détail (Opus Dev
+     seulement) dit le CODE et le MESSAGE de l'erreur, lisibles (ECR-4) :
+     sur un défaut qu'on ne reproduit pas, le message rapporté par
      l'artisan est la seule donnée dont on dispose. */
   const lireLApercu = async () => {
     const f = fileRef.current;
     const id = f ? f.devisId() : null;
     if (!id) return { ok: false, phrase: PHRASES_LECTURE.devisAbsent, bouton: 'revenir' };
+    const debutBase = Date.now();
     const [rInstantane, rMotifs] = await Promise.allSettled([
       api.instantaneDuDevisDeLaBase(id),
       api.motifsRefusRemise(id),
     ]);
+    const durees = { base: Date.now() - debutBase };
     if (rInstantane.status === 'rejected') {
       const e = rInstantane.reason;
       const code = String((e && e.code) || '');
-      if (code === 'OP027') return { ok: false, phrase: PHRASES_LECTURE.devisAbsent, bouton: 'revenir', detail: String(e) };
-      if (e && e.baseEnRetard) return { ok: false, phrase: PHRASES_LECTURE.baseEnRetard, bouton: 'revenir', detail: String(e) };
+      const message = String((e && e.message) || '');
+      const detail = `${code ? `${code} ` : ''}${message || String(e)}`;
+      if (code === 'OP027') return { ok: false, phrase: PHRASES_LECTURE.devisAbsent, bouton: 'revenir', detail };
+      if (e && e.baseEnRetard) return { ok: false, phrase: PHRASES_LECTURE.baseEnRetard, bouton: 'revenir', detail };
+      if (code === '42501' && /permission denied for function/i.test(message)) {
+        return { ok: false, phrase: PHRASES_LECTURE.sessionPerdue, bouton: 'revenir', detail };
+      }
       const definitif = code === '42501' || estUneRequeteArreteeParLaBase(e);
       return {
-        ok: false, phrase: `[lecture du devis] ${messageClair(e)}`, bouton: definitif ? 'revenir' : 'reessayer', detail: String(e),
+        ok: false, phrase: `[lecture du devis] ${messageClair(e, '', { rienAffiche: true })}`, bouton: definitif ? 'revenir' : 'reessayer', detail,
       };
     }
     const faitsDeLaBase = rInstantane.value;
     /* OPUS DEV SEULEMENT (cahier §4.1, PT-6) : la seule mesure de Hermes, de
        PostgREST, de PostgreSQL 17 et des VRAIES données ensemble. Les
-       lectures d'aujourd'hui refaites (avec leurs délais), le MIROIR
+       lectures d'aujourd'hui refaites (avec leurs délais) — EN PARALLÈLE,
+       comme avant 2c-3a (relecture TEL-1) : le devis puis son client,
+       « Mon entreprise » et l'entreprise en même temps —, le MIROIR
        (`faitsDuDevis`) passé dessus, et la sortie de la base comparée par
        CHEMINS — le jour et l'année exceptés (le miroir prend l'heure du
        téléphone). `{ egal: true }`, `{ egal: false, chemins }` ou
@@ -2320,21 +2340,22 @@ export default function SaisieDevisScreen({
     if (__DEV__) {
       if (api.mode === 'supabase') {
         comparaison = (async () => {
-          let lecture = 'lecture du devis';
           try {
-            const devisLu = await api.unDevis(id);
-            lecture = 'lecture de « Mon entreprise »';
-            const [me, entreprise] = await Promise.all([
+            const pDevis = api.unDevis(id);
+            const pClient = pDevis.then((lu) => (lu && lu.devis && lu.devis.clientId ? api.ficheDuCarnet(lu.devis.clientId) : null));
+            const [rDevis, rMe, rEntreprise, rClient] = await Promise.allSettled([
+              pDevis,
               avecDelai(api.monEmetteur(), 8000, 'La lecture de « Mon entreprise »'),
               avecDelai(api.monEntreprise(), 8000, 'La lecture de « Mon entreprise »'),
+              pClient,
             ]);
-            lecture = 'lecture du client';
-            const client = devisLu && devisLu.devis && devisLu.devis.clientId ? await api.ficheDuCarnet(devisLu.devis.clientId) : null;
-            lecture = 'calcul du téléphone';
-            const m = me || {};
+            if (rDevis.status === 'rejected') return { echec: 'lecture du devis' };
+            if (rMe.status === 'rejected' || rEntreprise.status === 'rejected') return { echec: 'lecture de « Mon entreprise »' };
+            if (rClient.status === 'rejected') return { echec: 'lecture du client' };
+            const m = rMe.value || {};
             const r = faitsDuDevis({
-              devisLu: devisLu || null,
-              entreprise: entreprise || null,
+              devisLu: rDevis.value || null,
+              entreprise: rEntreprise.value || null,
               emetteur: m.emetteur || null,
               assurances: Array.isArray(m.assurances) ? m.assurances : [],
               tarifs: m.tarifs || null,
@@ -2342,14 +2363,14 @@ export default function SaisieDevisScreen({
               lieux: Array.isArray(m.lieux) ? m.lieux : null,
               labels: Array.isArray(m.labels) ? m.labels : null,
               sousTraitants: Array.isArray(m.sousTraitants) ? m.sousTraitants : null,
-              client: client || null,
+              client: rClient.value || null,
               maintenant: Date.now(),
             });
-            if (!r.ok) return { echec: lecture };
+            if (!r.ok) return { echec: 'calcul du téléphone' };
             const chemins = cheminsQuiDifferent(faitsDeLaBase, r.faits, { sauf: ['jour', 'annee'] });
             return chemins.length ? { egal: false, chemins } : { egal: true };
           } catch (x) {
-            return { echec: lecture };
+            return { echec: 'calcul du téléphone' };
           }
         })();
       }
@@ -2360,10 +2381,14 @@ export default function SaisieDevisScreen({
        L'APERÇU (S48) : `{ chemin, echec }` donne la page d'un devis sans
        logo, et l'écran le dit (A9). Lu UNE fois par séance : un changement
        de présentation reprend cette lecture, logo compris, sans rien relire.
-       Le temps de la lecture va dans « Détails de la fabrication ». */
-    const chemin = faitsDeLaBase.emetteur && faitsDeLaBase.emetteur.logo_chemin ? faitsDeLaBase.emetteur.logo_chemin : null;
+       Le temps de la lecture va dans « Détails de la fabrication ». Il n'est
+       lu QUE pour des faits de la version que cette application compose
+       (TEL-3) : une base plus récente, ou plus ancienne, sera refusée par la
+       composition — attendre jusqu'à 15 s le logo avant de le dire ne
+       servirait à rien. */
+    const chemin = faitsDeLaBase.version === VERSION_INSTANTANE && faitsDeLaBase.emetteur && faitsDeLaBase.emetteur.logo_chemin
+      ? faitsDeLaBase.emetteur.logo_chemin : null;
     let logo = null;
-    const durees = {};
     if (chemin) {
       const t0 = Date.now();
       try {

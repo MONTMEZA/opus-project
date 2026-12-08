@@ -57,8 +57,16 @@
 --        fonction (`pg_get_functiondef` + `replace` + `\gexec`, jamais
 --        recopiées à la main) prouvent que chaque filtre retiré se VOIT par
 --        l'enveloppe, et qu'une garde retirée laisserait B lire le devis de
---        A — ce que la RLS seule cacherait ;
---    10  le jour : celui de Paris, posé par la base ;
+--        A — ce que la RLS seule cacherait ; et B INSCRIT DANS
+--        `administrateurs` y reçoit encore OP027 (9 e) : une porte
+--        d'administration glissée dans la garde se VOIT (relecture BASE-1) ;
+--    10  le jour : celui de Paris, posé par la base ; 10 bis : deux copies
+--        DÉRIVÉES où `now()` (écrit UNE fois) devient deux instants de part
+--        et d'autre d'un minuit de Paris qui change d'année — le jour et
+--        l'année se jugent alors à toute heure, pas seulement de 23 h à
+--        minuit UTC (relecture BASE-2) ; et deux de plus autour du minuit
+--        de Paris d'un 14 juillet (UTC+2), où un décalage FIXE d'une heure
+--        se trompe (épreuve des corrections) ;
 --    11  le fuseau de la session ne change rien à la sortie ;
 --    12  une colonne que la fonction NOMME, fermée pour de vrai (la table
 --        retirée, les colonnes rendues une à une sauf elle) : 42501, un
@@ -66,7 +74,11 @@
 --    14  une ligne de 2 000 caractères et une désignation Unicode rendues
 --        telles quelles ;
 --    15  un taux de TVA qui n'a plus de ligne n'apparaît pas ;
---    16  500 lignes (le plafond OP014), toutes rendues, dans l'ordre.
+--    16  500 lignes (le plafond OP014), toutes rendues, dans l'ordre ;
+--    17  A a DEUX devis : l'instantané de l'un ne porte ni les lignes ni la
+--        ventilation de l'autre — en invoker, la RLS laisse A lire les deux,
+--        et les filtres `devis_id = d.id` sont la seule barrière (banc
+--        final, SB-lignes et SB-ventil).
 --
 --  Le cas 13 du cahier v1 est retiré : le cas 2 le contient (BS-6, PT-7).
 --  Les SIRET sont FICTIFS, ceux de l'essai 49 ; les comptes sont préfixés
@@ -81,6 +93,7 @@
 \set P       '''a3a00000-0000-4000-8000-00000000000e'''
 \set D       '''d3a00000-0000-4000-8000-000000000001'''
 \set DB      '''d3a00000-0000-4000-8000-000000000002'''
+\set DA2     '''d3a00000-0000-4000-8000-000000000003'''
 \set INVENTE '''d3a00000-0000-4000-8000-0000000000ff'''
 
 -- --------------------------------------------------------------------------
@@ -356,10 +369,16 @@ rollback;
 
 \echo ''
 \echo '##### 3. OP027 : LA MÊME PHRASE POUR LE DEVIS D UN AUTRE ET POUR UN DEVIS QUI N EXISTE PAS #####'
+-- psql ne remet LAST_ERROR_SQLSTATE et LAST_ERROR_MESSAGE à jour qu'après un
+-- ordre qui ÉCHOUE : sans la remise à vide avant chaque appel, un « bis »
+-- relirait le refus du cas précédent si le sien cessait de refuser
+-- (relecture BASE-4). `\set` n'écrit rien dans la sortie.
 \echo '--- 3 a. B appelle l instantané du devis de A (attendu : ERROR OP027)'
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :B;
+\set LAST_ERROR_SQLSTATE ''
+\set LAST_ERROR_MESSAGE ''
 select public.instantane_du_devis(:D) is not null as rendu;
 rollback;
 \echo '--- 3 a bis. le refus de B : le code et la phrase exacte (attendu : t | t)'
@@ -370,6 +389,8 @@ select :'LAST_ERROR_SQLSTATE' = 'OP027' as code_attendu_t,
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
+\set LAST_ERROR_SQLSTATE ''
+\set LAST_ERROR_MESSAGE ''
 select public.instantane_du_devis(:INVENTE) is not null as rendu;
 rollback;
 \echo '--- 3 b bis. le refus de l identifiant inventé : le même code, la même phrase (attendu : t | t)'
@@ -380,6 +401,8 @@ select :'LAST_ERROR_SQLSTATE' = 'OP027' as code_attendu_t,
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :P;
+\set LAST_ERROR_SQLSTATE ''
+\set LAST_ERROR_MESSAGE ''
 select public.instantane_du_devis(:D) is not null as rendu;
 rollback;
 \echo '--- 3 c bis. le refus de P : le même code, la même phrase (attendu : t | t)'
@@ -388,6 +411,8 @@ select :'LAST_ERROR_SQLSTATE' = 'OP027' as code_attendu_t,
 
 \echo '--- 3 d. sans jeton, depuis l éditeur SQL : l entreprise de personne (attendu : ERROR OP027)'
 begin;
+\set LAST_ERROR_SQLSTATE ''
+\set LAST_ERROR_MESSAGE ''
 select public.instantane_du_devis(:D) is not null as rendu;
 rollback;
 \echo '--- 3 d bis. le refus sans jeton : le même code, la même phrase (attendu : t | t)'
@@ -601,6 +626,20 @@ select (public.essai_env_sans_garde(:D) -> 'devis' ->> 'objet') is not null as b
 \echo '--- 9 d bis. la même copie appelée SANS l enveloppe : la RLS seule cache l oubli (attendu : ERROR OP027)'
 select public.essai_instantane_sans_garde(:D) is not null as rendu;
 rollback to savepoint s9;
+-- B INSCRIT DANS `administrateurs` (relecture BASE-1) : une porte
+-- d'administration glissée dans la garde (« … or public.est_admin() »)
+-- passait le cas 9, qui n'appelait qu'avec un artisan ordinaire. L'insertion
+-- se fait hors du rôle `authenticated` (aucune politique d'écriture), puis on
+-- y revient ; le savepoint défait l'une et l'autre.
+\echo '--- 9 e. B inscrit dans administrateurs : est_admin le reconnaît (attendu : t)'
+reset role;
+insert into public.administrateurs (user_id, note) values (:B, 'essai 49-instantane, cas 9 e');
+set local role authenticated;
+set local request.jwt.claim.sub = :B;
+select public.est_admin() as b_administrateur_attendu_t;
+\echo '--- 9 e bis. par l enveloppe, B administrateur reçoit encore OP027 sur le devis de A (attendu : ERROR OP027)'
+select public.essai_env_instantane(:D) is not null as rendu;
+rollback to savepoint s9;
 rollback;
 
 
@@ -614,6 +653,43 @@ select (r ->> 'jour')::date = (now() at time zone 'Europe/Paris')::date as jour_
        jsonb_typeof(r -> 'annee') = 'number' as annee_nombre_attendu_t,
        (r ->> 'annee')::int = extract(year from (r ->> 'jour')::date)::int as annee_du_jour_attendu_t
   from (select public.instantane_du_devis(:D) as r) x;
+rollback;
+-- Le cas 10 compare la sortie à la bonne formule, mais à l'INSTANT RÉEL, où
+-- le jour d'UTC et celui de Paris coïncident presque toujours : un
+-- `current_date` (le jour d'UTC, la fonction pose `TimeZone=UTC`) ne s'y
+-- voyait que de 23 h à minuit UTC (relecture BASE-2). Deux copies DÉRIVÉES de
+-- la vraie fonction (`pg_get_functiondef` + `replace` + `\gexec`, comme au
+-- cas 9), où `now()` devient deux instants fixes autour du minuit de Paris
+-- du passage à l'année 2026 : le jour ET l'année se jugent à toute heure.
+-- Des dates PASSÉES, exprès : une date future écrite dans un essai y
+-- protégerait de la normalisation, ce jour-là, les dates que la base pose
+-- (CLAUDE.md, 2c-E).
+\echo '--- 10 bis a. dans la vraie fonction, now() est écrit une fois (attendu : t)'
+select (length(f) - length(replace(f, 'now()', ''))) / length('now()') = 1 as now_une_fois_attendu_t
+  from (select pg_get_functiondef('public.instantane_du_devis(uuid)'::regprocedure) as f) g;
+begin;
+select replace(replace(pg_get_functiondef('public.instantane_du_devis(uuid)'::regprocedure),
+                       'public.instantane_du_devis(', 'public.essai_jour_' || nom || '('), 'now()', instant),
+       format('grant execute on function public.essai_jour_%s(uuid) to authenticated', nom)
+  from (values ('avant', '''2025-12-31 22:59:59.999999+00''::timestamptz'),
+               ('minuit', '''2025-12-31 23:00:00+00''::timestamptz'),
+               ('ete_avant', '''2025-07-14 21:59:59.999999+00''::timestamptz'),
+               ('ete_minuit', '''2025-07-14 22:00:00+00''::timestamptz')) v(nom, instant)
+ order by nom \gexec
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+\echo '--- 10 bis b. une microseconde avant minuit à Paris, le jour 31/12/2025 et l année 2025 ; à minuit, le jour 01/01/2026 et l année 2026 (attendu : t | t | t | t)'
+select public.essai_jour_avant(:D) ->> 'jour' = '2025-12-31' as jour_veille_attendu_t,
+       public.essai_jour_avant(:D) -> 'annee' = '2025'::jsonb as annee_veille_attendu_t,
+       public.essai_jour_minuit(:D) ->> 'jour' = '2026-01-01' as jour_minuit_attendu_t,
+       public.essai_jour_minuit(:D) -> 'annee' = '2026'::jsonb as annee_minuit_attendu_t;
+-- L'ÉTÉ (UTC+2) : un décalage FIXE d'une heure (« now() + 1 h », un fuseau
+-- comme Africa/Lagos) tombe juste en hiver et faux en été. Deux instants
+-- autour du minuit de Paris du 14 au 15/07/2025 le voient à toute heure
+-- (épreuve des corrections de 2c-3a).
+\echo '--- 10 bis c. en été, une microseconde avant minuit à Paris, le jour 14/07/2025 ; à minuit, le jour 15/07/2025 (attendu : t | t)'
+select public.essai_jour_ete_avant(:D) ->> 'jour' = '2025-07-14' as jour_ete_veille_attendu_t,
+       public.essai_jour_ete_minuit(:D) ->> 'jour' = '2025-07-15' as jour_ete_minuit_attendu_t;
 rollback;
 
 
@@ -736,4 +812,44 @@ rollback;
 
 
 \echo ''
-\echo 'FIN — 12 refus attendus'
+\echo '##### 17. DEUX DEVIS DU MÊME ARTISAN #####'
+-- En invoker (aujourd'hui), la RLS laisse A lire les lignes et la
+-- ventilation de TOUS ses devis : les filtres `l.devis_id = d.id` et
+-- `t.devis_id = d.id` sont la seule barrière, sans aucune fonction
+-- `security definer`. Le banc final de 2c-3a les a vus gardés par le cas 9
+-- (l'enveloppe) et par la forme seulement : aucun cas n'avait un artisan à
+-- deux devis, la parité non plus (SB-lignes, SB-ventil). Le second devis
+-- porte une ligne à 5,5 %, un taux que le premier ne ventile pas (son
+-- option à 5,5 % reste hors de la ventilation).
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+insert into public.devis (id, pro_id, source, objet, generation) values (:DA2, :A, 'manuelle', 'Second devis de A', 1);
+insert into public.devis_lignes (id, devis_id, ordre, type, designation, quantite_milliemes, unite, prix_unitaire_centimes,
+                                 taux_tva_centiemes, generation) values
+ ('f3a20000-0000-4000-8000-000000000001', :DA2, 1000, 'poste', 'Poste du second devis', 1000, 'u', 5000, 550, 2);
+\echo '--- 17 a. A lit deux devis ; le second a une ligne et un taux ventilé à 5,5 % (attendu : 2 | 1 | t)'
+select (select count(*) from public.devis where pro_id = :A) as devis_de_a_attendu_2,
+       (select count(*) from public.devis_lignes where devis_id = :DA2) as lignes_du_second_attendu_1,
+       exists (select 1 from public.devis_tva where devis_id = :DA2 and taux_tva_centiemes = 550 and nb_lignes > 0)
+         as taux_du_second_attendu_t;
+\echo '--- 17 b. l instantané du premier : ses 7 lignes, ni la ligne ni le taux du second (attendu : 7 | f | t)'
+select jsonb_array_length(r -> 'lignes') as lignes_du_premier_attendu_7,
+       exists (select 1 from jsonb_array_elements(r -> 'lignes') e where e ->> 'id' = 'f3a20000-0000-4000-8000-000000000001')
+         as ligne_du_second_attendu_f,
+       (select array_agg((e ->> 'taux_tva_centiemes')::int order by n)
+          from jsonb_array_elements(r -> 'devis' -> 'ventilation') with ordinality x(e, n)) = array[2000, 1000]
+         as ventilation_du_premier_attendu_t
+  from (select public.instantane_du_devis(:D) as r) x;
+\echo '--- 17 c. l instantané du second : sa ligne seule, son taux seul (attendu : t | t)'
+select (select array_agg(e ->> 'id' order by n) from jsonb_array_elements(r -> 'lignes') with ordinality x(e, n))
+         = array['f3a20000-0000-4000-8000-000000000001'] as sa_ligne_seule_attendu_t,
+       (select array_agg((e ->> 'taux_tva_centiemes')::int order by n)
+          from jsonb_array_elements(r -> 'devis' -> 'ventilation') with ordinality x(e, n)) = array[550]
+         as son_taux_seul_attendu_t
+  from (select public.instantane_du_devis(:DA2) as r) x;
+rollback;
+
+
+\echo ''
+\echo 'FIN — 13 refus attendus'
