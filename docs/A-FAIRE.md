@@ -7207,31 +7207,31 @@ PostgREST, de PostgreSQL 17 et de vos vraies données ENSEMBLE : la
 comparaison ne tourne que dans Opus Dev, sur la vraie base, et aucun essai
 ne lit vos brouillons. Les sept questions du cahier (§10.2) :
 
-- [ ] 1. Ouvrez l'aperçu d'un de vos brouillons : la page est-elle la même
+- [x] 1. **Oui (09/12).** Ouvrez l'aperçu d'un de vos brouillons : la page est-elle la même
   qu'avant — mêmes informations, même mise en page ? (Après le 01/01/2027,
   la page portera les repères de l'attestation décennale qui a pris fin,
   sans que cette étape y soit pour rien : voir « L'attestation décennale du
   compte principal finit vers le 01/01/2027 », plus bas dans ce fichier.)
-- [ ] 2. Le numéro en attente, en haut à droite : « DEV-2026-···· » ? (Le
+- [x] 2. **Oui (09/12).** Le numéro en attente, en haut à droite : « DEV-2026-···· » ? (Le
   1er janvier 2027 à Paris, il deviendra « DEV-2027-···· » : c'est voulu.)
-- [ ] 3. Les trois présentations (Épuré, Classique, Compact), et votre logo
+- [x] 3. **Oui (09/12).** Les trois présentations (Épuré, Classique, Compact), et votre logo
   s'il y en a un : rien n'a bougé ?
-- [ ] 4. Le mode avion, Opus Dev resté OUVERT : ouvrez un aperçu → un
+- [x] 4. **Non (09/12) : « sa marche pas sans wifi mais le message et en anglais », puis « tout en anglais », avec une capture. Un vrai défaut, corrigé le jour même : voir « Après la correction du 09/12 — l'erreur réseau d'Expo », juste en dessous. À REFAIRE après `git pull`.** Le mode avion, Opus Dev resté OUVERT : ouvrez un aperçu → un
   message « [lecture du devis] … » et « Réessayer » ? Retirez le mode
   avion, touchez « Réessayer » → l'aperçu s'ouvre ? (Une bande
   « Disconnected » ou une fenêtre « Could not connect to development
   server » vient des outils de développement, pas d'Opus : relancez
   `npx expo start -c` sur le PC, même Wi-Fi.)
-- [ ] 5. « Exemple : 60 lignes » → « Détails de la fabrication » : les neuf
+- [x] 5. **Oui (09/12).** « Exemple : 60 lignes » → « Détails de la fabrication » : les neuf
   codes, inchangés — E1 `eca09b1c`, E5 `329616fc`, E60 `3c820a3c`, Eu
   `57b90ad1`, En `eb09f397`, Ec `8d46d808`, Ek `b93f90c3`, El `8421e301`,
   tampon `04bea5c4` ?
-- [ ] 6. Sur CHACUN de vos brouillons → « Détails de la fabrication » : la
+- [x] 6. **Oui (09/12) : « identiques » sur chacun.** Sur CHACUN de vos brouillons → « Détails de la fabrication » : la
   ligne dit-elle « Base et téléphone : identiques » ? Si elle nomme des
   chemins, recopiez-les (ce ne sont que des noms de rubriques, aucune de vos
   données) : c'est un écart entre la base et le téléphone, à corriger avant
   2c-3b.
-- [ ] 7. Le temps : l'aperçu s'ouvre-t-il aussi vite qu'avant ? (La ligne
+- [x] 7. **Oui (09/12)** ; le chiffre de « lecture de la base » n'a pas été rapporté. Le temps : l'aperçu s'ouvre-t-il aussi vite qu'avant ? (La ligne
   « Durées » de « Détails » dit le temps de la lecture.) **Depuis la
   relecture (TEL-1, ECR-2), lisez « lecture de la base »** : dans Opus Dev,
   « lecture » compte aussi la comparaison. Un aperçu plus lent qu'avant dans
@@ -7574,6 +7574,75 @@ Nommés dans ses comptes rendus :
   sur l'iPhone : mesurée en SQL seulement (26 à 33 ms).
 - `pg_graphql` : DÉDUIT, pas mesuré. Android : exporté seulement.
 - Le PATCH du navigateur, non identifié ((e)).
+
+### Après la correction du 09/12 — l'erreur réseau d'Expo, ce qui reste
+
+> **Trouvé par vous** (question 4 de l'essai de 2c-3a, capture à l'appui) :
+> sur l'iPhone, sans réseau, Opus affichait le message technique en
+> anglais au lieu de « Pas de connexion ». La cause : Expo remplace le
+> `fetch` du téléphone par le sien, dont les erreurs commencent par
+> « fetch failed: », et Opus ne reconnaissait que les formes du navigateur.
+> Corrigé dans `e45b6cd` puis `557338e` (après une relecture : aucun défaut
+> grave). **Aucune migration, aucun module natif** : `git pull`, puis
+> `npx expo start -c`. Le détail est dans CLAUDE.md, « Une coupure réseau
+> s'affichait en anglais sur l'iPhone — le fetch d'Expo ». COMP-… et CTL-…
+> renvoient au relevé de la relecture, dans le dossier de travail de la
+> session, pas dans le dépôt.
+
+**(a) À vous, quand vous pourrez** (vous l'avez dit le 09/12 : « je testerai
+plus tard »)
+
+- [ ] Refaire la question 4 de 2c-3a : un brouillon, le mode avion,
+  « Aperçu du devis ». En gros et en rouge : « [lecture du devis] Pas de
+  connexion. Vérifiez votre réseau, puis réessayez. » La petite ligne grise
+  en dessous reste en anglais : c'est voulu, elle n'existe que dans Opus
+  Dev. Puis, sans mode avion, « Réessayer » ouvre l'aperçu.
+- [ ] Au passage, la bande du haut quand Opus démarre sans réseau : elle
+  doit dire « Pas de connexion. Ce qui est affiché peut être incomplet, ou
+  ne pas être à jour. »
+
+**(b) Ce que la correction ne couvre pas — à mesurer sur l'iPhone avant d'y
+toucher**
+
+- [ ] **Une réponse coupée PENDANT sa lecture** : la forme n'a pas
+  « fetch failed: » (iOS, depuis Expo 57.0.34) ; sur Android, la lecture ne
+  rendrait jamais la main (DÉDUIT du code). Fenêtre étroite. La voie propre
+  serait un `fetch` passé à `createClient` qui marque toute coupure ;
+  essayée seulement sur des réponses fabriquées.
+- [ ] **Les envois de fichiers** (photo de profil, Kbis, attestation, logo,
+  pièce jointe, photos d'une demande ou d'une annonce, vidéo) passent par
+  `expo-file-system`, dans une session d'ARRIÈRE-PLAN : hors ligne, ils
+  resteraient probablement « en cours » sans fin plutôt que d'échouer
+  (DÉDUIT). À mesurer avec un compte d'essai, pas le vôtre : l'envoi
+  pourrait repartir tout seul au retour du réseau.
+- [ ] Hors ligne avec une session de plus d'une heure, un envoi dit
+  « Session expirée. Reconnectez-vous et réessayez. » : c'est faux, c'est
+  le réseau (COMP-5, déjà présent avant la correction).
+
+**(c) Le reste de la relecture (règle « Accélérer » : rien de grave)**
+
+- [ ] « La publication n'est pas partie » est FAUX quand la publication est
+  partie dans le fil mais n'a pas pu être rangée dans vos réalisations ; et
+  « vous pourrez réessayer » mène alors à un doublon (COMP-6, déjà présent ;
+  à dire autrement, sans proposer de republier).
+- [ ] Une vidéo refusée par la fonction `cloudinary` (session, réglage du
+  serveur) dit « réessayez dans quelques minutes » au lieu de la raison
+  écrite par le serveur : `messageDeFonctionEdge` la donnerait (COMP-2,
+  rare).
+- [ ] Sous « La publication n'est pas partie », quatre refus de la base
+  commencent par une minuscule (COMP-1) : `phrase()` dans `erreurs.js`,
+  après avoir vérifié qu'aucune rangée de devis ne compte sur la minuscule.
+- [ ] Le commentaire de la publication dit « à chaque coupure » : une photo
+  envoyée par `expo-file-system` y reste hors du correctif (COMP-4).
+- [ ] Le contrôle des messages bruts : des écritures lui échappent encore
+  (`e?.message`, une variable intermédiaire, plus de 160 caractères,
+  `Alert.alert`, `catch (erreur)`…), il compte par fichier et non par
+  endroit, il ne vérifie pas la raison, et un commentaire `//` en fin de
+  ligne le fait rougir à tort (CTL-3, CTL-9, CTL-10). La règle « fetch
+  failed: » n'est éprouvée que sur des formes où le préfixe est en tête
+  (CTL-4) ; la garde de forme d'Expo lit les fichiers bruts, commentaires
+  compris (CTL-6) ; la bande n'est gardée que contre « dernière visite »
+  écrit exactement (CTL-7) ; trois libellés en disent un peu trop (CTL-8).
 
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 

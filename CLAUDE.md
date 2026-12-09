@@ -16986,13 +16986,34 @@ HeadlessChrome (`edge_logs`). Une lecture, pas une écriture ; mais elle
 contredit ce que ce document disait du WebSocket depuis ce conteneur (voir
 « Ce que ça ne couvre pas »). **La cause n'est pas établie.**
 
-#### PAS ENCORE ESSAYÉ SUR L'IPHONE
+#### ESSAYÉ SUR L'IPHONE le 09/12/2026
 
-Rien de 2c-3a n'a été vu sur un téléphone : ni Hermes qui lit la réponse de
-PostgREST, ni la comparaison « Base et téléphone » sur ses vrais brouillons
-— la seule mesure de Hermes, de PostgREST, de PostgreSQL 17 et de vraies
-données ENSEMBLE. Le 08/12 au soir, le propriétaire a reçu « `git pull`,
-puis `npx expo start -c` » et sept questions (cahier §10.2), dans Opus Dev :
+Le 08/12 au soir, le propriétaire a reçu « `git pull`, puis
+`npx expo start -c` » et sept questions (cahier §10.2), dans Opus Dev. Il
+les a jouées le 09/12. Ses réponses, mot pour mot : « 1 oui / 2 oui / 3 oui
+4 sa marche pas sans wifi mais le message et en anglais / 5 oui / 6 oui /
+7 oui ».
+
+| question | ce que la réponse établit |
+|---|---|
+| 1, 2, 3 | la page, le numéro en attente et les trois présentations n'ont pas bougé sur ses vrais brouillons |
+| 5 | les neuf codes sont inchangés : sous Hermes, le téléphone compose et tamponne comme `node` |
+| **6** | **« Base et téléphone : identiques » sur chacun de ses brouillons** : la première mesure de Hermes, de PostgREST, de PostgreSQL 17 et de vraies données ENSEMBLE. Aucun écart à corriger avant 2c-3b |
+| 7 | l'aperçu s'ouvre aussi vite qu'avant, à son jugement ; le chiffre de « lecture de la base » n'a pas été rapporté |
+| **4** | **un vrai défaut, et pas celui de 2c-3a** : sans réseau, l'aperçu affichait « [lecture du devis] Error: fetch failed: UnexpectedException: La connexion Internet semble interrompue. (at ExpoModulesCore/Promise.swift:56) », en entier (sa capture, 21 h 00). Corrigé le jour même : voir « Une coupure réseau s'affichait en anglais sur l'iPhone » |
+
+**Ma première réponse à la question 4 était fausse** : j'ai affirmé, après
+avoir fait tourner `messageClair` sur « Network request failed », que le
+message était en français et que l'anglais venait des outils de
+développement. C'est sa capture qui a montré la vraie forme. **Une forme
+d'erreur se relève sur l'appareil, jamais de mémoire.**
+
+**À refaire** (il l'a dit : « je testerai plus tard ») : la question 4,
+après `git pull` (e45b6cd et 557338e). Il doit voir en gros « [lecture du
+devis] Pas de connexion. Vérifiez votre réseau, puis réessayez. » ; la
+petite ligne grise en dessous reste en anglais, exprès (Opus Dev seulement).
+
+Les sept questions, telles qu'il les a reçues :
 
 1. l'aperçu d'un de ses brouillons : la même page qu'avant, mêmes
    informations, même mise en page ?
@@ -17020,8 +17041,10 @@ puis `npx expo start -c` » et sept questions (cahier §10.2), dans Opus Dev :
 
 #### Ce qui n'a PAS été vérifié
 
-- **rien sur l'iPhone, rien sous Hermes** : au navigateur, l'aperçu est le
-  HTML dans un cadre, sans pages PDF ni tampon ;
+- **sur l'iPhone, le détail** : VoiceOver, le temps mesuré (seul son
+  jugement « aussi vite »), et la question 4 après la correction du 09/12 ;
+  au navigateur, l'aperçu est le HTML dans un cadre, sans pages PDF ni
+  tampon ;
 - **une seule heure sur la vraie base**, l'heure réelle : le minuit de Paris
   n'est éprouvé que sur PostgreSQL 16, par les copies dérivées du cas
   10 bis ; jamais sur PostgreSQL 17 ;
@@ -17052,6 +17075,83 @@ La suite : `docs/A-FAIRE.md`, « Après l'étape 2c-3a — ce qui reste » ;
 numéro, et l'instantané calculé par la base FIGÉ sur le devis remis, en une
 transaction —, puis 2c-4 et 2c-5 (l'ordre décidé le 29/11). Aucun vrai devis
 ne pourra être remis avant la réponse d'un juriste à J-V1.
+
+### Une coupure réseau s'affichait en anglais sur l'iPhone — le fetch d'Expo (09/12/2026)
+
+`src/lib/erreurs.js` (`estUnProblemeDeReseau`), `src/OpusApp.js` (la
+publication, le démarrage), `src/components/ui.js` (`BandeHorsLigne`),
+`scripts/verifier-etats.mjs`. Commits `e45b6cd` et `557338e`. Trouvé par la
+question 4 de l'essai de 2c-3a sur l'iPhone, capture à l'appui :
+
+> « [lecture du devis] Error: fetch failed: UnexpectedException: La
+> connexion Internet semble interrompue. (at ExpoModulesCore/
+> Promise.swift:56) »
+
+au lieu de « [lecture du devis] Pas de connexion. Vérifiez votre réseau,
+puis réessayez. ».
+
+> **Le téléphone n'a PAS le fetch du navigateur, ni celui de React
+> Native.** Expo 57 remplace le `fetch` global sur iPhone et sur Android
+> (`expo/src/winter/runtime.native.ts`, `install('fetch', …)`, sauf
+> `EXPO_PUBLIC_USE_RN_FETCH`). Ses erreurs sont des `FetchError`
+> (`expo/src/winter/fetch/FetchErrors.ts`) : nom `Error`, message
+> « fetch failed: » suivi du message NATIF, dans la langue du téléphone —
+> impossible à reconnaître par son texte. `postgrest-js` en fait « Error:
+> fetch failed: … », `storage-js` et `auth-js` « fetch failed: … ».
+
+`estUnProblemeDeReseau` ne reconnaissait que « Failed to fetch » (le
+navigateur, où se faisaient tous les essais) et « Network request failed »
+(le fetch de React Native, qu'Opus n'a jamais eu sur le téléphone). **Aucune
+forme réseau de l'iPhone n'était donc reconnue**, sauf « The request timed
+out. » sur un téléphone réglé en anglais, et `messageClair` affichait le
+message brut partout où une coupure arrive. Daté par les paquets d'Expo :
+`runtime.native.ts` et `FetchErrors.ts` sont identiques de 57.0.0 à 57.0.34
+(MESURÉ, archives npm) ; le défaut date donc de la règle elle-même (01/10,
+`a7a8f09`). Que la future version publiée ait le même fetch est DÉDUIT :
+la variable d'EAS du profil `preview` ne se lit pas depuis le dépôt.
+
+Ce qui a changé :
+
+- **`m.includes('fetch failed:')`, AVEC le deux-points** : Expo l'écrit
+  toujours ; un serveur Supabase en Node qui relaierait le « fetch failed »
+  d'undici a RÉPONDU, ce n'est pas le réseau du téléphone. Dans
+  `node_modules`, seul `FetchErrors.ts` fabrique ce préfixe (MESURÉ) ;
+- **l'échec d'une publication passe par `messageClair`** : `e.message`
+  montrait l'anglais sous « La publication n'est pas partie » ;
+- **la bande hors ligne ne dit plus « Ce qui est affiché date de votre
+  dernière visite »** : c'était faux (Opus ne garde rien d'une ouverture à
+  l'autre), et c'est devenu le cas normal sur l'iPhone. Elle dit « Pas de
+  connexion. Ce qui est affiché peut être incomplet, ou ne pas être à
+  jour. » ; et le message du DÉMARRAGE ne promet plus que « ce qui est déjà
+  affiché reste lisible » (`rienAffiche`) ;
+- **`verifier-etats`** : 32 formes du fetch d'Expo jouées (iPhone et
+  Android, par postgrest, storage, auth, et nues), la forme exacte de la
+  capture en égalité stricte, deux contre-cas, une garde de forme sur
+  `node_modules/expo` (le préfixe, et `install('fetch'`).
+
+> **Ce contrôle était AVEUGLE depuis le premier jour** : celui des messages
+> bruts n'acceptait que deux écritures exactes et ne trouvait AUCUN
+> fichier. Il relève désormais tout afficheur d'erreur qui lit `e.message`,
+> `String(e)`, `${e}` ou `'…' + e`, même à côté de `messageClair`, contre
+> une liste FERMÉE avec le nombre exact et la raison de chacun (13 lignes :
+> des sélecteurs locaux, l'assistant, le filet de l'adresse du SOS). **Un
+> contrôle qui ne trouve jamais rien doit être éprouvé en lui donnant ce
+> qu'il cherche.**
+
+**Ce que la correction ne couvre PAS** (relevé par les lectures du 09/12,
+jamais vu sur l'iPhone, dans `docs/A-FAIRE.md`) : une réponse coupée PENDANT
+sa lecture (iOS, depuis 57.0.34 : « UnexpectedException: … » sans « fetch
+failed: » ; Android : la lecture ne rend jamais la main, seul le délai
+d'Opus en sort) ; les envois de fichiers, qui passent par `expo-file-system`
+dans une session d'ARRIÈRE-PLAN (hors ligne, ils resteraient
+probablement en attente sans fin plutôt que d'échouer : DÉDUIT, à mesurer
+sur l'iPhone avant d'y toucher).
+
+Vérifié : les 60 contrôles, le linter à 32, l'export iOS lu (`.hbc`
+8 090 465 octets, la nouvelle phrase de la bande dedans), sept sabotages
+puis six, tous refusés ; une relecture adverse (deux angles, un
+contradicteur par constat) : 16 constats, aucun grave, deux corrigés
+(`557338e`). **Pas encore revu sur l'iPhone.**
 
 ## L'icône d'Opus — le logo du propriétaire (02/11/2026)
 
