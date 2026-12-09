@@ -103,7 +103,11 @@ console.log('\nLes erreurs sont en français, et disent quoi faire');
      avec sa raison et son NOMBRE exact. Un afficheur nouveau, ou un de
      plus dans un fichier déjà permis, fait rougir : on le traduit, ou on
      décide de le permettre, ici. */
-  const AFFICHEURS = /\b(?:showErreur|showBanner|setErreur\w*|onErreur|setAiError|setAiMatchError)\((?:(?!messageClair|traduire)[^;]){0,160}?\b(?:e|err|error)\.message/gs;
+  /* Relecture du 09/12 (CTL-1, CTL-2) : `String(e)`, `${e}` et `'…' + e`
+     montrent la MÊME chose que `e.message` (« Error: fetch failed: … »),
+     et un appel qui nomme `messageClair` n'est pas sûr pour autant
+     (`messageClair(e) && e.message`, un ternaire) : aucune exclusion. */
+  const AFFICHEURS = /\b(?:showErreur|showBanner|setErreur\w*|onErreur|setAiError|setAiMatchError)\([^;]{0,160}?(?:\b(?:e|err|error)\.message|String\(\s*(?:e|err|error)\s*\)|\$\{\s*(?:e|err|error)\s*\}|\+\s*(?:e|err|error)\b)/gs;
   const SELECTEUR = 'un sélecteur LOCAL (Photothèque, appareil photo, Fichiers) : ni réseau ni Supabase ; une photo iCloud hors ligne n’a pas été essayée';
   const ASSISTANT = 'une `ErreurAssistant`, déjà traduite par `messageDeFonctionEdge` (`ai.js`) ; une réponse coupée PENDANT sa lecture y reste brute (connu, docs/A-FAIRE.md)';
   const PERMIS = [
@@ -135,6 +139,8 @@ console.log('\nLes erreurs sont en français, et disent quoi faire');
     fauxComptes.map(([pf, extrait, n, vu]) => `${pf} « ${extrait} » : ${vu} au lieu de ${n}`).join(' | '));
   verifier('…et la publication qui échoue passe par messageClair (le défaut du 09/12)',
     /setErreurPublication\(messageClair\(e,/.test(sansCommentaires(app)));
+  verifier('…et l’échec du chargement au DÉMARRAGE ne promet pas que « ce qui est déjà affiché reste lisible » (rien ne l’est)',
+    /showErreur\(messageClair\(e, 'Chargement impossible', \{ rienAffiche: true \}\)\)/.test(sansCommentaires(app)));
 }
 
 console.log('\nSans réseau, l’application s’ouvre quand même');

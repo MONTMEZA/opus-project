@@ -700,7 +700,10 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
          part : il faut le dire et laisser l'écran d'accueil. Sinon, on est
          DEDANS, et c'est le contenu qui manque — pas le compte. */
       setEchecChargement(estUnProblemeDeReseau(e) ? 'reseau' : 'autre');
-      showErreur(messageClair(e, 'Chargement impossible'));
+      /* `rienAffiche` (09/12/2026, relecture COMP-3) : au démarrage, rien
+         n'est encore chargé — « ce qui est déjà affiché reste lisible »
+         serait faux, comme l'était « votre dernière visite » de la bande. */
+      showErreur(messageClair(e, 'Chargement impossible', { rienAffiche: true }));
       /* La lecture de mes tarifs n'est jamais partie : « en cours » ne
          serait plus vrai. On dit qu'elle n'a pas pu se faire. */
       if (type === 'pro') {
