@@ -442,8 +442,13 @@ export function BandeHorsLigne({ raison, onReessayer, enCours }) {
     <View style={s.horsLigne} accessibilityRole="alert">
       <WifiOff size={14} color={C.bad} />
       <Text style={s.horsLigneTexte}>
+        {/* « date de votre dernière visite » était FAUX (09/12/2026) : Opus
+            ne garde rien d'une ouverture à l'autre, donc au démarrage hors
+            ligne rien de la dernière visite n'est affiché. Jamais vu sur
+            l'iPhone jusque-là, puisque la coupure n'y était pas reconnue
+            (`estUnProblemeDeReseau`, « fetch failed: »). */}
         {reseau
-          ? 'Pas de connexion. Ce qui est affiché date de votre dernière visite.'
+          ? 'Pas de connexion. Ce qui est affiché peut être incomplet, ou ne pas être à jour.'
           : 'Le chargement a échoué. Ce qui est affiché peut être incomplet.'}
       </Text>
       {!!onReessayer && (

@@ -712,10 +712,44 @@ export function estUnProblemeDeReseau(e) {
   if (estUneRequeteArreteeParLaBase(e)) return false;
   return (
     m.includes('failed to fetch')
-    /* Une requête ANNULÉE (par le délai du téléphone) : `postgrest-js` la
-       rend sous la forme `{ message: 'AbortError: …', code: '' }`, sans
-       `name` — elle sortait telle quelle, en anglais (relecture « données »
-       des étapes 4 à 7). */
+    /* LE FETCH D'EXPO, SUR LE TÉLÉPHONE — constaté le 09/12/2026, sur
+       l'iPhone du propriétaire, en mode avion, dans l'aperçu d'un devis :
+       « [lecture du devis] Error: fetch failed: UnexpectedException: La
+       connexion Internet semble interrompue. (at ExpoModulesCore/
+       Promise.swift:56) », en entier, au lieu de « Pas de connexion ».
+
+       Expo 57 REMPLACE le `fetch` global sur iPhone et sur Android
+       (`expo/src/winter/runtime.native.ts`, `install('fetch', …)`). Ses
+       erreurs sont des `FetchError` (`expo/src/winter/fetch/
+       FetchErrors.ts`) : nom `Error`, message « fetch failed: » suivi du
+       message NATIF — traduit par iOS dans la langue du téléphone, donc
+       impossible à reconnaître par son texte. Le préfixe, lui, est écrit
+       en anglais par Expo, toujours. Ni « Network request failed » (le
+       fetch de React Native, qu'Opus n'a donc jamais eu sur le
+       téléphone), ni « Failed to fetch » (le navigateur, où se faisaient
+       tous les essais) : la règle ne reconnaissait AUCUNE forme réseau de
+       l'iPhone, sauf « The request timed out. » sur un téléphone réglé en
+       anglais. Depuis le 01/10, date de cette fonction.
+
+       AVEC le deux-points, exprès : Expo l'écrit toujours ; un serveur en
+       Node qui relaierait le « fetch failed » d'undici (une réponse 500
+       d'un service Supabase) a RÉPONDU — ce n'est pas le réseau du
+       téléphone. `postgrest-js` rend « Error: fetch failed: … », `storage-
+       js` et `auth-js` « fetch failed: … » : les trois passent ici.
+
+       CE QUE CETTE LIGNE NE COUVRE PAS (relevé le 09/12, non vu sur
+       l'iPhone) : une connexion coupée PENDANT la lecture de la réponse
+       (« UnexpectedException: … », sans « fetch failed: »), et un envoi de
+       fichier par `expo-file-system` (`storage.js`, autre module). Voir
+       `docs/A-FAIRE.md`. */
+    || m.includes('fetch failed:')
+    /* Une requête ANNULÉE (par le délai du téléphone) : au NAVIGATEUR,
+       `postgrest-js` la rend sous la forme `{ message: 'AbortError: …',
+       code: '' }`, sans `name` — elle sortait telle quelle, en anglais
+       (relecture « données » des étapes 4 à 7). Sur le téléphone, le fetch
+       d'Expo ne pose jamais ce nom : une annulation y devient « fetch
+       failed: … » (la ligne au-dessus). Le délai d'Opus, lui, rejette SA
+       propre `AbortError` (`avecDelai`) avant l'annulation. */
     || m.startsWith('aborterror')
     || m.includes('network request failed')
     || m.includes('load failed')

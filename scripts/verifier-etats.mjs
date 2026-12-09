@@ -93,12 +93,48 @@ console.log('\nLes erreurs sont en français, et disent quoi faire');
      `storage.js` s'en sert pour NOMMER l'étape qui a lâché
      (« [envoi vers Supabase] … ») — c'est l'inverse d'un message brut :
      ça enrichit la cause, et c'est `messageClair` qui l'affiche ensuite. */
-  const AFFICHE = /(showErreur|showBanner|setErreur|onErreur)\([^;]{0,200}?(\$\{e\.message \|\| e\}|\(e && e\.message\) \|\|)/s;
-  const brut = fichiers.filter((f) => f !== 'src/lib/erreurs.js')
-    .filter((f) => AFFICHE.test(lire(f)));
-  verifier('plus aucun message d’erreur brut montré à l’utilisateur',
-    brut.length === 0,
-    `${brut.join(', ')}\n      → passe par messageClair()`);
+  /* CE CONTRÔLE ÉTAIT AVEUGLE jusqu'au 09/12/2026. Il n'acceptait que deux
+     écritures exactes (« ${e.message || e} », « (e && e.message) || ») et
+     ne trouvait AUCUN fichier — pendant que `setErreurPublication(e.message
+     || String(e))` montrait sur l'iPhone « Error: fetch failed: … » sous
+     « La publication n'est pas partie ». Il relève désormais TOUT appel
+     d'un afficheur d'erreur qui lit `e.message` (ou `err.`, `error.`) sans
+     passer par `messageClair` ; chacun doit être dans une liste FERMÉE,
+     avec sa raison et son NOMBRE exact. Un afficheur nouveau, ou un de
+     plus dans un fichier déjà permis, fait rougir : on le traduit, ou on
+     décide de le permettre, ici. */
+  const AFFICHEURS = /\b(?:showErreur|showBanner|setErreur\w*|onErreur|setAiError|setAiMatchError)\((?:(?!messageClair|traduire)[^;]){0,160}?\b(?:e|err|error)\.message/gs;
+  const SELECTEUR = 'un sélecteur LOCAL (Photothèque, appareil photo, Fichiers) : ni réseau ni Supabase ; une photo iCloud hors ligne n’a pas été essayée';
+  const ASSISTANT = 'une `ErreurAssistant`, déjà traduite par `messageDeFonctionEdge` (`ai.js`) ; une réponse coupée PENDANT sa lecture y reste brute (connu, docs/A-FAIRE.md)';
+  const PERMIS = [
+    ['src/components/FicheAssurance.js', "message: e.message", 1, SELECTEUR],
+    ['src/components/FicheLabel.js', "message: e.message", 1, SELECTEUR],
+    ['src/components/FicheSousTraitant.js', "message: e.message", 1, SELECTEUR],
+    ['src/screens/PlaceProScreen.js', 'onErreur(e.message', 1, SELECTEUR],
+    ['src/screens/DemandesScreen.js', 'onErreur(e.message', 1, SELECTEUR],
+    ['src/screens/CreerScreen.js', 'onErreur(e.message', 1, `${SELECTEUR} (« proteger » n’enveloppe que les cinq sélecteurs de l’écran Publier)`],
+    ['src/screens/ProfilEditScreen.js', 'onErreur(e.message', 4, SELECTEUR],
+    ['src/screens/SosScreen.js', 'setErreurAdresse(e.message', 1, 'la phrase française du filet d’`OpusApp` (`e.champ === \'adresse\'`), rendue telle quelle'],
+    ['src/screens/ProfilProScreen.js', 'setAiError(e && e.message', 1, ASSISTANT],
+    ['src/OpusApp.js', 'setAiMatchError(e && e.message', 1, ASSISTANT],
+  ];
+  const trouves = [];
+  fichiers.filter((f) => f !== 'src/lib/erreurs.js').forEach((f) => {
+    const c = sansCommentaires(lire(f));
+    for (const m of c.matchAll(AFFICHEURS)) trouves.push([f, m[0]]);
+  });
+  const nonPermis = trouves.filter(([f, t]) => !PERMIS.some(([pf, extrait]) => pf === f && t.includes(extrait)));
+  verifier('plus aucun message d’erreur brut montré à l’utilisateur (hors de la liste fermée, chacun avec sa raison)',
+    nonPermis.length === 0,
+    `${nonPermis.map(([f, t]) => `${f} : ${t.replace(/\s+/g, ' ').slice(0, 90)}`).join(' | ')}\n      → passe par messageClair()`);
+  const comptes = PERMIS.map(([pf, extrait, n]) => [pf, extrait, n,
+    trouves.filter(([f, t]) => f === pf && t.includes(extrait)).length]);
+  const fauxComptes = comptes.filter(([, , n, vu]) => n !== vu);
+  verifier('…et chaque afficheur permis l’est pour son NOMBRE exact (un de plus ou un disparu fait rougir)',
+    fauxComptes.length === 0,
+    fauxComptes.map(([pf, extrait, n, vu]) => `${pf} « ${extrait} » : ${vu} au lieu de ${n}`).join(' | '));
+  verifier('…et la publication qui échoue passe par messageClair (le défaut du 09/12)',
+    /setErreurPublication\(messageClair\(e,/.test(sansCommentaires(app)));
 }
 
 console.log('\nSans réseau, l’application s’ouvre quand même');
@@ -822,7 +858,7 @@ console.log('\nUne panne du SERVICE se dit en français, et n’accuse ni l’ar
   const fautes = formes.map(([nom, e, attendu]) => [nom, traduire(e, 'Cette ligne'), attendu])
     .filter(([, m, attendu]) => !attendu.test(m) || ANGLAIS.test(m))
     .map(([nom, m]) => `${nom} → ${m}`);
-  verifier('dix-sept formes de panne → une phrase FRANÇAISE, et la bonne (service, réseau, session, défaut d’Opus)',
+  verifier(`${formes.length} formes de panne → une phrase FRANÇAISE, et la bonne (service, réseau, session, défaut d’Opus)`,
     fautes.length === 0, fautes.join(' | '));
   verifier('…et une vraie coupure du téléphone reste « pas de connexion », jamais « le service »',
     /pas de connexion/.test(traduire({ message: 'TypeError: Network request failed' }, 'x'))
@@ -831,6 +867,84 @@ console.log('\nUne panne du SERVICE se dit en français, et n’accuse ni l’ar
   verifier('…et quand RIEN n’est affiché, la phrase du réseau ne promet pas que « ce qui est affiché reste lisible »',
     !/reste lisible/.test(traduire({ message: 'Failed to fetch' }, 'Ce devis', { rienAffiche: true }))
     && /reste lisible/.test(traduire({ message: 'Failed to fetch' }, 'Ce devis')));
+}
+
+console.log('\nSur le TÉLÉPHONE, une coupure se dit en français (le fetch d’Expo, 09/12/2026)');
+{
+  /* LE DÉFAUT DU 09/12/2026, vu sur l'iPhone du propriétaire en mode avion,
+     dans l'aperçu d'un devis : « [lecture du devis] Error: fetch failed:
+     UnexpectedException: La connexion Internet semble interrompue. (at
+     ExpoModulesCore/Promise.swift:56) ». Expo 57 remplace le `fetch`
+     global du téléphone par le sien, dont TOUTES les erreurs commencent
+     par « fetch failed: » suivi du message natif, dans la langue du
+     téléphone. Aucun contrôle ne connaissait cette forme : les essais se
+     font au navigateur, qui dit « Failed to fetch ». Les formes ci-dessous
+     sont celles que rendent les VRAIES bibliothèques Supabase du dépôt
+     (2.116.0) quand le fetch d'Expo rejette — relevées le 09/12 sous node,
+     la première au caractère près de la capture de l'iPhone. */
+  const {
+    messageClair: traduire, estUnProblemeDeReseau, estUnePanneDuService, estDefinitif,
+  } = await import('../src/lib/erreurs.js');
+  const natifs = [
+    'UnexpectedException: La connexion Internet semble interrompue. (at ExpoModulesCore/Promise.swift:56)',
+    'UnexpectedException: The Internet connection appears to be offline. (at ExpoModulesCore/Promise.swift:56)',
+    'UnexpectedException: La requête a expiré. (at ExpoModulesCore/Promise.swift:56)',
+    'UnexpectedException: La connexion réseau a été perdue. (at ExpoModulesCore/Promise.swift:56)',
+    'UnexpectedException: Un serveur avec le nom d’hôte indiqué est introuvable. (at ExpoModulesCore/Promise.swift:56)',
+    'FetchRequestCanceledException: Fetch request has been canceled (at Expo/NativeResponse.swift:63)',
+    'The operation was aborted.',
+    'java.net.UnknownHostException: Unable to resolve host "lqzqdoiiqgqapqldrewg.supabase.co": No address associated with hostname',
+  ];
+  const formesExpo = natifs.flatMap((n) => [
+    [`postgrest « ${n.slice(0, 40)}… »`, { message: `Error: fetch failed: ${n}`, details: 'pile', hint: '', code: '' }],
+    [`storage-js « ${n.slice(0, 40)}… »`, Object.assign(new Error(`fetch failed: ${n}`), { name: 'StorageUnknownError' })],
+    [`auth-js « ${n.slice(0, 40)}… »`, Object.assign(new Error(`fetch failed: ${n}`), { name: 'AuthRetryableFetchError', status: 0 })],
+    [`fetch nu « ${n.slice(0, 40)}… »`, new Error(`fetch failed: ${n}`)],
+  ]);
+  /* Ce qui trahit un message natif ou anglais : le détecteur ANGLAIS du
+     bloc précédent ne voit pas « UnexpectedException: La connexion… ». */
+  const FUITE = /exception\b|\.swift|\(at |fetch failed|java\.|\b(the|could|error|failed|invalid|aborted)\b/i;
+  const fautes = formesExpo
+    .map(([nom, e]) => [nom, estUnProblemeDeReseau(e), traduire(e, 'Cette ligne'), traduire(e, '', { rienAffiche: true })])
+    .filter(([, reseau, avecSujet, rien]) => !reseau || !/pas de connexion/.test(avecSujet) || FUITE.test(avecSujet)
+      || rien !== 'Pas de connexion. Vérifiez votre réseau, puis réessayez.')
+    .map(([nom, , avecSujet]) => `${nom} → ${avecSujet}`);
+  verifier(`${formesExpo.length} formes du fetch d’Expo (iPhone et Android, par postgrest, storage, auth, et nues) → « pas de connexion », en français`,
+    fautes.length === 0, fautes.join(' | '));
+  const capture = { message: `Error: fetch failed: ${natifs[0]}`, details: 'pile', hint: '', code: '' };
+  verifier('…la forme EXACTE de la capture du 09/12 donne, dans l’aperçu, « [lecture du devis] Pas de connexion. Vérifiez votre réseau, puis réessayez. »',
+    `[lecture du devis] ${traduire(capture, '', { rienAffiche: true })}`
+      === '[lecture du devis] Pas de connexion. Vérifiez votre réseau, puis réessayez.');
+  verifier('…et elle n’est ni définitive (l’artisan peut réessayer), ni une panne du service d’Opus',
+    formesExpo.every(([, e]) => !estDefinitif(e) && !estUnePanneDuService(e)));
+  /* LES CONTRE-CAS : ce que la règle ne doit PAS prendre pour une coupure. */
+  verifier('…mais un serveur qui a RÉPONDU « fetch failed » (sans deux-points : undici, côté serveur) n’est pas le réseau du téléphone',
+    !estUnProblemeDeReseau({ name: 'StorageApiError', message: 'fetch failed', status: 500 }));
+  verifier('…ni une requête arrêtée par la BASE (57014), même si son message contenait « fetch failed: »',
+    !estUnProblemeDeReseau({ code: '57014', message: 'canceling statement due to statement timeout (fetch failed: x)' }));
+  /* LA GARDE DE FORME : une mise à jour d'Expo qui changerait le préfixe,
+     ou qui rendrait le fetch de React Native, fait rougir ICI — avant que
+     l'iPhone ne recommence à afficher de l'anglais. Lu dans `node_modules`
+     (ce contrôle demande `npm ci`, comme `verifier-echelles`). */
+  let fetchErreurs = '';
+  let runtime = '';
+  try {
+    fetchErreurs = readFileSync('node_modules/expo/src/winter/fetch/FetchErrors.ts', 'utf8');
+    runtime = readFileSync('node_modules/expo/src/winter/runtime.native.ts', 'utf8');
+  } catch (x) { /* rougit juste en dessous */ }
+  verifier('…et le fetch d’Expo écrit toujours « fetch failed: » devant le message natif, sans poser de nom (node_modules/expo)',
+    fetchErreurs.includes('super(`fetch failed: ${message}`)') && !/this\.name\s*=/.test(fetchErreurs),
+    'la forme des erreurs réseau du téléphone a changé : relevez-la sur l’iPhone, puis adaptez estUnProblemeDeReseau() (src/lib/erreurs.js)');
+  /* La bande du démarrage hors ligne disait « Ce qui est affiché date de
+     votre dernière visite » : FAUX, Opus ne garde rien d'une ouverture à
+     l'autre. Jamais vue sur l'iPhone tant que la coupure n'y était pas
+     reconnue ; elle devient le cas normal avec la ligne « fetch failed: ». */
+  const bande = sansCommentaires(ui).match(/export function BandeHorsLigne[\s\S]*?\n}\n/);
+  verifier('…et la bande « Pas de connexion » ne promet plus « votre dernière visite » (Opus ne garde rien d’une ouverture à l’autre)',
+    !!bande && !/dernière visite/.test(bande[0]) && /Pas de connexion\./.test(bande[0]));
+  verifier('…et c’est bien lui que le téléphone utilise (runtime.native.ts installe « fetch »)',
+    /install\('fetch'/.test(runtime) && /EXPO_PUBLIC_USE_RN_FETCH/.test(runtime),
+    'Expo n’installe plus son fetch : les erreurs réseau du téléphone ont peut-être repris une autre forme');
 }
 
 console.log('');

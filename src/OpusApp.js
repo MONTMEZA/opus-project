@@ -2143,7 +2143,11 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
       }
     } catch (e) {
       setEnvoi(null);
-      setErreurPublication(e.message || String(e));
+      /* Par `messageClair`, comme partout (09/12/2026) : `e.message` tout
+         court montrait sur l'iPhone « Error: fetch failed: … » sous « La
+         publication n'est pas partie », en anglais, à chaque coupure. Une
+         phrase qu'Opus a déjà écrite en français ressort telle quelle. */
+      setErreurPublication(messageClair(e, ''));
       showErreur('Publication non enregistrée.');
       return;
     }
