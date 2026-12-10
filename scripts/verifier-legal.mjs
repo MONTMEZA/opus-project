@@ -36,7 +36,7 @@
  *
  * node scripts/verifier-legal.mjs
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import {
   VERSION, STATUT, DOMAINE, EDITEUR, MENTIONS, CGU, CONFIDENTIALITE,
@@ -62,6 +62,20 @@ console.log(`\nStatut déclaré : « ${STATUT} »`);
 verifier('le statut est l’un des quatre prévus', STATUTS.includes(STATUT),
   `attendu : ${STATUTS.join(', ')}`);
 verifier('la version est une date lisible', /^\d{4}-\d{2}-\d{2}$/.test(VERSION), VERSION);
+/* 2c-3b-1 (section 55.2 ; cahier 2c-3b §3.6, sabotage S22) : le statut que
+   la BASE imprime sur un devis validé (« Document d’essai — sans valeur »
+   tant qu'il vaut `essai`) est celui que déclare ce fichier. Le changer dans
+   `legal.js` sans changer `statut_d_opus()` (une migration) imprimerait
+   l'ancien sur chaque devis figé ; l'inverse, un statut que les textes ne
+   tiennent pas. Lu dans le schéma, commentaires retirés : UNE définition,
+   et son corps rend exactement le littéral de `STATUT`. */
+{
+  const schemaStatut = readFileSync('supabase/schema.sql', 'utf8').replace(/--[^\n]*/g, '');
+  const defs = [...schemaStatut.matchAll(/create\s+(?:or\s+replace\s+)?function\s+public\.statut_d_opus\s*\(\s*\)([\s\S]*?)\$\$([\s\S]*?)\$\$/gi)];
+  const corps = defs.length === 1 ? defs[0][2].replace(/\s+/g, ' ').trim() : '';
+  verifier('`statut_d_opus()` (section 55, ce que la base imprime sur un devis validé) rend EXACTEMENT `STATUT` — une seule définition',
+    defs.length === 1 && corps === `select '${STATUT}'::text`, `${defs.length} définition(s) ; corps « ${corps} »`);
+}
 
 console.log('\nLes trois textes');
 [['MENTIONS', MENTIONS], ['CGU', CGU], ['CONFIDENTIALITE', CONFIDENTIALITE]].forEach(([nom, blocs]) => {
@@ -886,9 +900,25 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
      definer`). « Vos tarifs et vos prix » reste vrai : aucun écran ne montre
      à un artisan les prix d'un autre, et elle ne rend que les siens. Sa
      forme entière est comparée par `verifier-devis` (section 27). */
+  /* …ET LA SECTION 55 DEPUIS 2c-3b-1 (décidé au commit du schéma ; cahier
+     2c-3b §3.6) :
+       - `valider_devis` entre dans la liste « émetteur » (elle NOMME la clé
+         `'emetteur'` de l'instantané que la base a calculé, pour vérifier le
+         logo dans `logos` ; elle ne lit aucune de ces tables : c'est
+         `instantane_du_devis`, qu'elle appelle) et dans la liste « devis »
+         (elle lit le devis sous sa garde, et l'écrit UNE fois : son statut et
+         son numéro). Elle est `security definer`, et l'artisan l'appelle :
+         l'EXCEPTION NOMMÉE de C16, tenue plus bas à cinq conditions ;
+       - `fige_la_ligne_de_devis` (le statut du devis d'une ligne) et
+         `fige_le_bloc` (le devis d'un bloc figé existe-t-il encore) entrent
+         dans la liste « devis » : deux déclencheurs `security invoker`,
+         appelables par personne, qui ne rendent aucun prix.
+     « Vos tarifs et vos prix » reste vrai : `valider_devis` ne rend AUCUN
+     montant (le numéro, la date, l'année, le rang, « déjà »). */
   const LISTES = [
     { tables: /\b(emetteur_assurances|emetteur)\b/,
-      permises: ['tient_l_emetteur', 'tient_l_assurance', 'emetteur_incomplet', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
+      permises: ['tient_l_emetteur', 'tient_l_assurance', 'emetteur_incomplet', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis',
+        'valider_devis'] },
     { tables: /\btarifs_pro\b/,
       permises: ['tient_les_tarifs', 'emetteur_incomplet', 'mes_donnees', 'artisans_urgence', 'tient_l_urgence', 'instantane_du_devis'] },
     /* LA TROISIÈME, au lot 1 du devis : les prix des lignes. Le cahier y
@@ -896,7 +926,8 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
        que le plafond de lignes compte sous le verrou de `recalcule_devis`
        (étape 3, 21/10/2026 — `verifier-devis` B-22 tient la liste EXACTE). */
     { tables: DEVIS_NOMME,
-      permises: ['tient_le_devis', 'recalcule_devis', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
+      permises: ['tient_le_devis', 'recalcule_devis', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis', 'valider_devis',
+        'fige_la_ligne_de_devis', 'fige_le_bloc'] },
     /* LA QUATRIÈME, au lot P (section 50) : les phrases et les prix de
        référence de la base de postes. Son déclencheur et l'export, rien
        d'autre — ni une fonction `admin_*`, ni une fonction de la section 49.
@@ -1030,8 +1061,16 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
       + '« Vos tarifs et vos prix ». Si elle est légitime, elle entre dans la liste, avec sa raison.'
       : 'le lecteur ne trouve plus les fonctions, ou plus celles qui lisent ces tables : il est devenu aveugle');
   /* C16 : une `definer` qui nomme une table de prix n'est exécutable par
-     AUCUN client — le `revoke` juste après elle, et rien qui le rende. */
-  const ouvertes = definer.filter((nom) => {
+     AUCUN client — le `revoke` juste après elle, et rien qui le rende.
+     SAUF L'EXCEPTION NOMMÉE (2c-3b-1, section 55 ; cahier 2c-3b §3.6) :
+     `valider_devis` écrit ce qu'aucun client n'écrit (le numéro, le compteur,
+     le bloc figé), donc elle ne peut pas être `invoker`, et l'artisan doit
+     pouvoir l'appeler. Ce n'est pas une sécurité désactivée : elle est tenue
+     ci-dessous à CINQ conditions (la liste exacte, le corps entier, la
+     première instruction et la première lecture du devis, ce qu'elle rend,
+     ses droits). `ranger_le_document` la rejoindra en 2c-3b-3. */
+  const EXCEPTIONS_C16 = ['valider_devis'];
+  const ouvertesBrutes = definer.filter((nom) => {
     const f = fonctions.find((x) => x.nom === nom);
     const suivante = fonctions.find((x) => x.index > f.index);
     const apres = sqlNu.slice(f.fin, suivante ? suivante.index : sqlNu.length).replace(/^\s*;/, '');
@@ -1041,10 +1080,66 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
     const rendue = new RegExp(`grant[^;]*\\b(?:function|procedure|routine)\\s+(?:public\\s*\\.\\s*)?${nom}\\b[^;]*\\bto\\b[^;]*\\b(public|anon|authenticated)\\b`, 'i').test(sqlNu);
     return !retiree || rendue;
   });
-  verifier(`…et celles qui les lisent en \`security definer\` (${definer.join(', ') || 'aucune'}) ne sont exécutables par AUCUN client : `
-    + '`revoke … from public, anon, authenticated` juste après elles, et rien qui le rende — fonctions de déclencheur comprises',
+  const ouvertes = ouvertesBrutes.filter((nom) => !EXCEPTIONS_C16.includes(nom));
+  verifier(`…et celles qui les lisent en \`security definer\` (${definer.filter((n) => !EXCEPTIONS_C16.includes(n)).join(', ') || 'aucune'}) ne sont `
+    + 'exécutables par AUCUN client : `revoke … from public, anon, authenticated` juste après elles, et rien qui le rende — fonctions '
+    + 'de déclencheur comprises — hors l’exception nommée ci-dessous',
   lisent.length >= 2 && ouvertes.length === 0, `${ouvertes.join(', ')} : une fonction qui lit par-dessus les politiques, `
     + 'appelable par `/rest/v1/rpc`, lirait les prix de n’importe quel artisan (la faille du 18/10 était une `definer` accordée à `anon`).');
+  /* L'EXCEPTION NOMMÉE, À CINQ CONDITIONS (cahier 2c-3b §3.6). Changer l'une
+     se DÉCIDE, dans le même commit que le schéma, avec l'essai 55. */
+  {
+    const f = fonctions.find((x) => x.nom === 'valider_devis');
+    const reduit = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+    /* 1. La liste EXACTE des `definer` exécutables par un client qui nomment
+          une table de prix. */
+    verifier('C16, l’exception NOMMÉE (2c-3b-1) : les `security definer` qui nomment une table de prix ET qu’un client peut appeler sont '
+      + 'EXACTEMENT `valider_devis` — une autre, sous n’importe quel nom, rougit',
+    JSON.stringify([...ouvertesBrutes].sort()) === JSON.stringify(EXCEPTIONS_C16), JSON.stringify(ouvertesBrutes));
+    /* 2. Son corps ENTIER (commentaires retirés, blancs réduits), signature
+          et attributs compris. */
+    const ATTRIBUTS_VALIDER = "p_devis uuid, p_empreinte text, p_composition integer, p_gabarit integer) returns jsonb language plpgsql volatile security definer set search_path = public set timezone = 'UTC'";
+    const CORPS_VALIDER = String.raw`declare d record; v_fige text; v_rendu jsonb; v_a jsonb; v_inst jsonb; v_client uuid; v_annee integer; v_rang integer; v_numero text; v_quoi text; v_n integer; begin perform 1 from public.professional_profiles p where p.id = auth.uid() for key share; select x.id, x.pro_id, x.statut, x.quote_request_id, x.sos_request_id, x.numero, x.remis_le, x.annee, x.rang into d from public.devis x where x.id = p_devis and public.est_mon_entreprise(x.pro_id) for no key update; if not found then raise exception 'Ce devis n’existe pas, ou il n’est pas le vôtre.' using errcode = 'OP027'; end if; if d.statut <> 'brouillon' then select f.empreinte into v_fige from public.devis_figes f where f.devis_id = d.id; if v_fige is not distinct from p_empreinte then return jsonb_build_object('numero', d.numero, 'remis_le', d.remis_le, 'annee', d.annee, 'rang', d.rang, 'deja', true); end if; raise exception 'Ce devis est déjà validé (n° %) : il ne se modifie plus.', d.numero using errcode = 'OP003'; end if; select r into v_rendu from jsonb_array_elements(public.rendus_acceptes()) r where (r->>'composition')::integer = p_composition and (r->>'gabarit')::integer = p_gabarit limit 1; if v_rendu is null then raise exception 'Cette version de l’application ne compose pas les devis comme la base d’Opus l’attend : mettez Opus à jour, puis réessayez. Rien n’a été validé.' using errcode = 'OP028'; end if; v_a := public.apercu_du_devis(d.id); v_inst := v_a->'instantane'; if (v_inst->>'version')::integer is distinct from (v_rendu->>'instantane')::integer or (select count(*) from jsonb_object_keys(v_inst)) <> 14 then raise exception 'La base d’Opus a préparé ce devis sous une forme qu’elle ne sait pas figer : ce n’est pas que ce devis ait un problème, c’est une erreur d’Opus. Rien n’a été validé.' using errcode = 'OP033'; end if; v_n := jsonb_array_length(v_a->'motifs'); if v_n = 1 then raise exception 'Il manque encore 1 point pour valider ce devis : regardez « Pour le remettre ». Rien n’a été validé.' using errcode = 'OP030'; elsif v_n > 1 then raise exception 'Il manque encore % points pour valider ce devis : regardez « Pour le remettre ». Rien n’a été validé.', v_n using errcode = 'OP030'; end if; if p_empreinte is null or v_a->>'empreinte' <> p_empreinte then raise exception 'Ce devis a changé depuis votre aperçu (ce que vous y avez écrit, « Mon entreprise », la fiche de votre client, ou le jour) : regardez-le de nouveau avant de le valider. Rien n’a été validé.' using errcode = 'OP029'; end if; if exists ( select 1 from (select q.client_id as c from public.quote_requests q where q.id = d.quote_request_id union select s.client_id from public.sos_requests s where s.id = d.sos_request_id) l join public.blocages b on (b.bloqueur_id = d.pro_id and b.bloque_id = l.c) or (b.bloqueur_id = l.c and b.bloque_id = d.pro_id)) then raise exception 'Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : il ne peut pas être validé. Rien n’a été validé.' using errcode = 'OP031'; end if; select q.quoi into v_quoi from (select 'votre logo' as quoi, 'logos' as espace, v_inst->'emetteur'->>'logo_chemin' as chemin, true as image union all select 'une attestation d’assurance', 'documents', a->>'attestation_chemin', false from jsonb_array_elements(v_inst->'assurances') a union all select 'le certificat d’un signe de qualité', 'documents', g->>'justificatif_chemin', false from jsonb_array_elements(v_inst->'labels') g union all select 'le justificatif d’un sous-traitant', 'documents', s->>'label_justificatif_chemin', false from jsonb_array_elements(v_inst->'sous_traitants') s) q where q.chemin is not null and not exists (select 1 from storage.objects o where o.bucket_id = q.espace and o.name collate "C" = q.chemin and coalesce((o.metadata->>'size')::bigint, 0) >= 1 and (not q.image or ((o.metadata->>'size')::bigint <= 2097152 and o.metadata->>'mimetype' in ('image/png', 'image/jpeg')))) limit 1; if v_quoi = 'votre logo' then raise exception 'Votre logo n’a pas pu être lu : choisissez-le de nouveau dans « Mon entreprise », « Présentation de vos devis », puis réessayez. Rien n’a été validé.' using errcode = 'OP032'; elsif v_quoi is not null then raise exception 'Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (%) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.', v_quoi using errcode = 'OP032'; end if; v_annee := (v_inst->>'annee')::integer; insert into public.devis_compteurs as c (pro_id, annee, dernier) values (d.pro_id, v_annee, 1) on conflict (pro_id, annee) do update set dernier = c.dernier + 1 returning c.dernier into v_rang; v_numero := 'DEV-' || v_annee::text || '-' || lpad(v_rang::text, greatest(4, length(v_rang::text)), '0'); insert into public.devis_figes (devis_id, pro_id, instantane, empreinte, statut_document, composition, gabarit) values (d.id, d.pro_id, v_inst, p_empreinte, v_a->>'statut', p_composition, p_gabarit); update public.devis x set statut = 'remis', annee = v_annee, rang = v_rang, numero = v_numero, remis_le = now(), generation = x.generation + 1 where x.id = d.id; return jsonb_build_object('numero', v_numero, 'remis_le', now(), 'annee', v_annee, 'rang', v_rang, 'deja', false); end;`;
+    verifier('…son en-tête (signature, `volatile`, `security definer`, `search_path`, `timezone = UTC`) et son corps ENTIER sont égaux '
+      + 'à leur copie écrite ici — changer l’un se décide, dans le même commit que le schéma',
+    !!f && reduit(f.attributs) === ATTRIBUTS_VALIDER && reduit(f.corps) === CORPS_VALIDER
+      && fonctions.filter((x) => x.nom === 'valider_devis').length === 1,
+    !f ? 'introuvable' : (() => {
+      const vu = reduit(f.corps); let i = 0;
+      while (i < vu.length && vu[i] === CORPS_VALIDER[i]) i += 1;
+      return reduit(f.attributs) !== ATTRIBUTS_VALIDER ? `en-tête : « ${reduit(f.attributs)} »`
+        : `diffère au caractère ${i} : « …${vu.slice(Math.max(0, i - 40), i + 80)}… »`;
+    })());
+    /* 3. La PREMIÈRE instruction prend la fiche de l'appelant `for key
+          share` (BS-1 : aucun interblocage avec la suppression du compte,
+          procédure P4) ; la première lecture du DEVIS porte
+          `est_mon_entreprise` et `for no key update`, et lève OP027 sinon. */
+    const apresBegin = reduit(f && f.corps).replace(/^[\s\S]*?\bbegin\s+/i, '');
+    verifier('…sa PREMIÈRE instruction prend la fiche de l’appelant `for key share` ; sa première lecture du devis porte '
+      + '`public.est_mon_entreprise(x.pro_id)` et `for no key update`, et lève OP027 sinon',
+    apresBegin.startsWith('perform 1 from public.professional_profiles p where p.id = auth.uid() for key share; ')
+      && /^perform[^;]*;\s*select [^;]*\bfrom public\.devis x where x\.id = p_devis and public\.est_mon_entreprise\(x\.pro_id\) for no key update; if not found then raise exception '[^']*' using errcode = 'OP027'; end if;/.test(apresBegin),
+    apresBegin.slice(0, 200));
+    /* 4. Ce qu'elle RENDS : aucun montant — le numéro, la date, l'année,
+          le rang, « déjà ». */
+    const rendus = [...reduit(f && f.corps).matchAll(/\breturn\s+jsonb_build_object\(([^;]*)\);/gi)]
+      .map((m) => [...m[1].matchAll(/'([a-z_]+)'\s*,/g)].map((k) => k[1]).sort().join(','));
+    const tousLesReturn = (reduit(f && f.corps).match(/\breturn\b/gi) || []).length;
+    verifier('…ce qu’elle REND ne contient aucun montant : `numero`, `remis_le`, `annee`, `rang`, `deja` — à chacun de ses `return`',
+    rendus.length >= 2 && rendus.length === tousLesReturn && rendus.every((k) => k === 'annee,deja,numero,rang,remis_le'),
+    JSON.stringify(rendus));
+    /* 5. Ses droits : `revoke … from public, anon` JUSTE APRÈS elle, `grant
+          execute … to authenticated`, et rien d'autre. */
+    const suivante = f ? fonctions.find((x) => x.index > f.index) : null;
+    const apresF = f ? sqlNu.slice(f.fin, suivante ? suivante.index : sqlNu.length).replace(/^\s*;/, '') : '';
+    const droits = [...sqlNu.matchAll(/\b(?:grant|revoke)\b[^;]*\bfunction\s+(?:public\s*\.\s*)?valider_devis\b[^;]*;/gi)].map((m) => reduit(m[0]));
+    verifier('…ses droits : `revoke all … from public, anon` JUSTE APRÈS elle, puis `grant execute … to authenticated` — et aucun '
+      + 'autre droit sur elle dans tout le fichier',
+    /^\s*revoke all on function public\.valider_devis\(uuid, text, integer, integer\) from public, anon;\s*grant execute on function public\.valider_devis\(uuid, text, integer, integer\) to authenticated;/.test(apresF)
+      && JSON.stringify(droits) === JSON.stringify(['revoke all on function public.valider_devis(uuid, text, integer, integer) from public, anon;',
+        'grant execute on function public.valider_devis(uuid, text, integer, integer) to authenticated;']),
+    JSON.stringify(droits));
+  }
   /* …ET RIEN NE LES REND SANS LES NOMMER (relecture des essais, I-4,
      prouvé : un autre artisan figeait le devis de A, l'horloge au maximum)
      : `grant … on all functions in schema` après la section 49 rendrait
@@ -2649,6 +2744,16 @@ console.log('\n« Ce que les autres voient de vous » : chaque table, chaque rè
     ['emetteur_sous_traitants', 'soi', null, [ENTREPRISE],
       'ses sous-traitants, les données d’une autre entreprise : lui seul (« Ce que nous collectons », « Les clients que vous enregistrez »)'],
     ['preuves_tva', 'soi', null, [ENTREPRISE], 'sa preuve de TVA : lui seul'],
+    /* Étape 2c-3b-1 (section 55, décidé au commit du schéma ; cahier 2c-3b
+       §3.6) : deux RAISONS, pas de phrase — la numérotation et le bloc figé
+       d'un devis remis sont les devis d'un artisan, que lui seul lit (une
+       seule politique, `for select`, `pro_id in (select mes_entreprises())`) ;
+       personne ne les écrit, sauf `valider_devis`. La forme exacte fait
+       rougir le jour où une politique les ouvrirait à l'administration. */
+    ['devis_compteurs', 'soi', null, ['pro_idin(selectmes_entreprises())'],
+      'la numérotation de ses devis : lui seul (« Ce que nous collectons »)'],
+    ['devis_figes', 'soi', null, ['pro_idin(selectmes_entreprises())'],
+      'le bloc figé de ses devis remis : lui seul (« Ce que nous collectons »)'],
     ['entreprise_registre', 'soi+admin', 'l’entreprise rattachée à chaque compte professionnel', [`${ENTREPRISE}orest_admin()`],
       'son entreprise lue au répertoire : lui et l’administration'],
     ['administrateurs', 'admin', null, ['est_admin()'], 'la liste des administrateurs : l’administration seule'],
@@ -2665,6 +2770,21 @@ console.log('\n« Ce que les autres voient de vous » : chaque table, chaque rè
   const nonClassees = [...tables].filter((t) => !classees.has(t));
   verifier('chaque table de `public` est CLASSÉE (nommée dans la section, « soi seul », administration, Opus ou personne)',
     nonClassees.length === 0, `à décider : ${nonClassees.join(', ')}`);
+  /* 2c-3b-1 (sabotage S19 du cahier 2c-3b §7.2) : la numérotation et les
+     blocs figés ne s'ÉCRIVENT que par `valider_devis` — aucun droit
+     d'écriture pour un client, seulement `grant select … to authenticated`,
+     et rien pour `anon`. La RLS les arrêterait sans politique d'écriture,
+     mais un droit qui n'a aucune raison d'exister ne doit pas attendre
+     qu'une politique le rattrape (la leçon de la section 18.2). */
+  {
+    const sqlDroits = readFileSync('supabase/schema.sql', 'utf8').replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const t of ['devis_compteurs', 'devis_figes']) {
+      const grants = [...sqlDroits.matchAll(new RegExp(`\\bgrant\\b[^;]*\\bon\\s+(?:table\\s+)?(?:public\\s*\\.\\s*)?${t}\\b[^;]*;`, 'gi'))]
+        .map((m) => m[0].replace(/\s+/g, ' ').trim());
+      verifier(`\`${t}\` (section 55) : un seul droit, \`grant select … to authenticated\` — aucune écriture pour un client, rien pour \`anon\``,
+        JSON.stringify(grants) === JSON.stringify([`grant select on public.${t} to authenticated;`]), JSON.stringify(grants));
+    }
+  }
   const fantomes = [...classees.keys()].filter((t) => !tables.has(t));
   verifier('…et la liste ne garde aucune table qui n’existe plus', fantomes.length === 0, fantomes.join(', '));
   const malPersonne = CLASSEMENT.filter(([t, g]) => g === 'personne' && lectures.has(t));
@@ -2995,15 +3115,46 @@ console.log('\nÉtape 2b-2 — la déclaration sur l’honneur, à quel titre, l
   const TECHNIQUES_DEVIS = {
     id: 'un identifiant, qui ne dit rien de personne',
     pro_id: 'le compte lui-même, déjà nommé',
-    statut: 'un seul état, « brouillon », jusqu’au lot 2c',
+    /* 2c-3b-1 : deux états depuis la section 55 — « brouillon », et « remis »,
+       que SEULE la validation de la base pose (l'écran dira « validé »). */
+    statut: 'deux états, « brouillon » et « remis », que seule la validation de la base pose ; l’écran dira « validé »',
     generation: 'l’horloge qui garde les écritures tardives',
     created_at: 'une date technique',
     modifie_le: 'une date technique',
     pour_qui_client: 'le client pour lequel la réponse a été donnée : la fiche du carnet, déjà nommée',
   };
+  /* LES QUATRE COLONNES DE LA VALIDATION (2c-3b-1, 49.4 octies) — l'année,
+     le rang, le numéro et la date d'un devis validé —, NOMMÉES PLUS TARD,
+     ET SEULEMENT TANT QUE RIEN NE VALIDE. Décidé au commit de 2c-3b-1 : le
+     cahier 2c-3b range la phrase qui les nomme parmi les textes de §6.7,
+     dans le commit 2c-3b-4b, sous une VERSION nouvelle (§9 : le commit de
+     2c-3b-1 ne touche pas `legal.js`) ; jusque-là, aucun écran ne valide un
+     devis, et ces colonnes restent VIDES pour tout compte qui se sert
+     d'Opus (la validation n'existe que dans la base, éprouvée par des
+     comptes d'essai supprimés le jour même). Annoncer dans les textes un
+     numéro qu'aucun utilisateur ne peut obtenir dirait faux dans l'autre
+     sens. LA GARDE, une PROPRIÉTÉ : ce classement ne vaut que tant qu'aucun
+     fichier de `src/` n'appelle `valider_devis` (commentaires retirés) — le
+     jour où le geste existe (2c-3b-4b), ces quatre colonnes rougissent
+     d'elles-mêmes, jusqu'à ce que la phrase des devis les nomme. */
+  const NOMMEES_QUAND_ON_VALIDERA = {
+    annee: 'le numéro d’un devis validé : posé par la seule validation, qu’aucun écran n’appelle encore',
+    rang: 'le numéro d’un devis validé : posé par la seule validation, qu’aucun écran n’appelle encore',
+    numero: 'le numéro d’un devis validé : posé par la seule validation, qu’aucun écran n’appelle encore',
+    remis_le: 'la date d’un devis validé : posée par la seule validation, qu’aucun écran n’appelle encore',
+  };
+  const appelleValider = execFileSync('git', ['ls-files', 'src', 'App.js', 'index.js'], { encoding: 'utf8' }).split('\n')
+    .filter((f) => /\.(js|jsx|ts|tsx)$/.test(f) && existsSync(f))
+    .filter((f) => /\bvalider_devis\b/.test(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')));
+  const enAttente = appelleValider.length === 0 ? NOMMEES_QUAND_ON_VALIDERA : {};
+  verifier('les quatre colonnes de la validation (annee, rang, numero, remis_le) ne sont en attente de leur phrase QUE tant qu’aucun '
+    + 'fichier de src/ n’appelle valider_devis — ensuite, la phrase des devis les nomme (cahier 2c-3b, §6.7, commit 2c-3b-4b)',
+  Object.keys(NOMMEES_QUAND_ON_VALIDERA).every((c) => colonnesDevis.includes(c) && !(c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS))
+    && (appelleValider.length === 0 || Object.keys(NOMMEES_QUAND_ON_VALIDERA).every((c) => !(c in enAttente))),
+  appelleValider.length ? `appellent valider_devis : ${appelleValider.join(', ')}` : '');
   const iPhraseDevis = collecte.indexOf('devis en préparation');
   const phraseDevis2b2 = iPhraseDevis < 0 ? '' : collecte.slice(iPhraseDevis, collecte.indexOf('. ', iPhraseDevis));
-  const sansPlaceDevis = colonnesDevis.filter((c) => !(c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS));
+  const sansPlaceDevis = colonnesDevis.filter((c) => !(c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS) && !(c in enAttente));
   const absentesDevis = Object.entries(NOMMEES_DEVIS).filter(([c, mot]) => colonnesDevis.includes(c) && !phraseDevis2b2.includes(mot));
   verifier(`« Ce que nous collectons » nomme chaque colonne de \`devis\`, lue dans le schéma (${colonnesDevis.length} colonnes), dans la phrase des devis`,
     colonnesDevis.length >= 33 && sansPlaceDevis.length === 0 && absentesDevis.length === 0,
@@ -4164,10 +4315,22 @@ console.log('\nÉtape M2 — la présentation de vos devis et votre logo : les t
   verifier('aucune politique de `storage.objects` qui nomme `logos` n’ouvre la lecture à l’administration (`est_admin`)',
     politiquesLogos.length >= 2 && politiquesLogos.every((c) => !/est_admin|administrateurs/i.test(c)),
     `${politiquesLogos.length} politique(s) sur logos`);
-  const fonctionsLogos = [...schemaM2.matchAll(/create (?:or replace )?function\s+([a-z0-9_.]+)\s*\(([\s\S]*?)\$\$([\s\S]*?)\$\$/gi)]
-    .filter((m) => /\blogos\b/.test(m[3])).map((m) => m[1]);
-  verifier('aucune fonction de `schema.sql` ne nomme l’espace `logos` (la fonction Edge `compte`, qui efface les fichiers d’un compte supprimé, vit hors du schéma)',
+  /* SAUF `valider_devis` (2c-3b-1, section 55 ; décidé au commit du schéma,
+     cahier 2c-3b §3.6) : avant de figer un devis, elle vérifie que le logo
+     que l'instantané nomme EXISTE dans `logos` (le refus `logo_absent`). Elle
+     LIT `storage.objects`, elle n'y écrit rien, et le chemin vient de la
+     fiche de l'appelant : elle n'ouvre aucun fichier à personne. */
+  const fonctionsLogosTout = [...schemaM2.matchAll(/create (?:or replace )?function\s+([a-z0-9_.]+)\s*\(([\s\S]*?)\$\$([\s\S]*?)\$\$/gi)]
+    .filter((m) => /\blogos\b/.test(m[3]));
+  const fonctionsLogos = fonctionsLogosTout.map((m) => m[1]).filter((n) => n !== 'public.valider_devis');
+  verifier('aucune fonction de `schema.sql` ne nomme l’espace `logos` (la fonction Edge `compte`, qui efface les fichiers d’un compte supprimé, vit hors du schéma) '
+    + '— sauf `valider_devis`, qui vérifie que le logo existe',
     fonctionsLogos.length === 0, fonctionsLogos.join(', '));
+  const valLogos = fonctionsLogosTout.find((m) => m[1] === 'public.valider_devis');
+  verifier('…et `valider_devis` ne fait que LIRE `storage.objects` : aucun `insert`, `update` ni `delete` sur le stockage',
+    !!valLogos && /\bfrom\s+storage\.objects\b/i.test(valLogos[3])
+      && !/\b(?:insert\s+into|update|delete\s+from)\s+storage\./i.test(valLogos[3]),
+    valLogos ? '' : 'introuvable');
   const admin = readFileSync('src/screens/AdminScreen.js', 'utf8');
   verifier('l’écran d’administration n’appelle jamais l’espace `logos`',
     !/['"`]logos['"`]/.test(admin) && !/adresseDuLogo|lireMonLogo|lireLeLogo/.test(admin));

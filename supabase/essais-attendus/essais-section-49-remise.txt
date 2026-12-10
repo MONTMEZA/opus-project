@@ -212,7 +212,7 @@ valeurs-jugees: 473
 | mots_d_origine_attendu_0 = 0
 | aucune_sequence_ni_insecable_attendu_t = t
 | dependances_attendu_0 = 0
-| definer_ouvertes_attendu_31 = 31
+| definer_ouvertes_attendu_32 = 32
 | definer_fermees_attendu_32 = 32
 | elle_n_y_est_pas_attendu_0 = 0
 | motifs_attendu_t = t
@@ -1300,10 +1300,12 @@ valeurs-jugees: 473
 | 0
 |
 | --- 14 e. les deux listes security definer NE BOUGENT PAS (essai 49, cas 27b et 27c ; essai 50, cas 13i) :
-|           31 ouvertes, 32 fermées, et motifs_refus_remise dans aucune (attendu : 31 | 32 | 0)
-| definer_ouvertes_attendu_31 | definer_fermees_attendu_32 | elle_n_y_est_pas_attendu_0
+|           32 ouvertes, 32 fermées, et motifs_refus_remise dans aucune (attendu : 32 | 32 | 0)
+|           (32 et non plus 31 depuis 2c-3b-1 : valider_devis, l exception nommée de C16, s y ajoute ; la liste
+|           nominative est dans l essai 49, cas 27b bis)
+| definer_ouvertes_attendu_32 | definer_fermees_attendu_32 | elle_n_y_est_pas_attendu_0
 | ----
-| 31 | 32 | 0
+| 32 | 32 | 0
 |
 |
 | === 15. « À QUEL TITRE ? » (2b-2) — devis_pour_qui : rang 1, une RÈGLE D’OPUS, EXCLUSIF de devis_client ; la

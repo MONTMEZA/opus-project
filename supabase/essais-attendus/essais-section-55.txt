@@ -1,0 +1,1188 @@
+# Ce que doit rendre supabase/essais-section-55.sql, joué par `npm run essais-sql`
+# (scripts/jouer-essais-sql.mjs). ENGENDRÉ par
+# `npm run essais-sql -- --figer essais-section-55` : ne s'écrit pas à la main. Un changement
+# se relit dans le diff — [sortie] est la sortie de psql, normalisée, ligne à
+# ligne —, puis se commite avec sa raison. Le compte d’erreurs figé ici doit
+# rester celui que l’essai ANNONCE quand il en annonce un.
+oracle: 2
+essai: essais-section-55
+
+[partie essai]
+erreurs: 35
+valeurs-jugees: 218
+[erreurs]
+| @ --- 3 bis. le superutilisateur insère un devis déjà « remis », numéroté : il naît brouillon ou pas du tout (attendu : ERROR OP003)
+|   OP003 Un devis naît brouillon : il ne se valide que par « Valider et numéroter ».
+| @ --- 6. D3 avec les versions (4, 5) (attendu : ERROR OP028)
+|   OP028 Cette version de l’application ne compose pas les devis comme la base d’Opus l’attend : mettez Opus à jour, puis réessayez. Rien n’a été validé.
+| @ --- 6 bis. D3 avec (5, 5), les versions de l application d aujourd hui (attendu : ERROR OP028)
+|   OP028 Cette version de l’application ne compose pas les devis comme la base d’Opus l’attend : mettez Opus à jour, puis réessayez. Rien n’a été validé.
+| @ --- 7. D3 : l aperçu, puis l objet changé, puis la validation avec l empreinte vue (attendu : ERROR OP029)
+|   OP029 Ce devis a changé depuis votre aperçu (ce que vous y avez écrit, « Mon entreprise », la fiche de votre client, ou le jour) : regardez-le de nouveau avant de le valider. Rien n’a été validé.
+| @ --- 8. D3 sans délai d exécution (attendu : ERROR OP030)
+|   OP030 Il manque encore 1 point pour valider ce devis : regardez « Pour le remettre ». Rien n’a été validé.
+| @ --- 8 b. D3 sans délai ni validité (attendu : ERROR OP030)
+|   OP030 Il manque encore 2 points pour valider ce devis : regardez « Pour le remettre ». Rien n’a été validé.
+| @ --- 9 a. A modifie l objet (attendu : ERROR OP003)
+|   OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
+| @ --- 9 b. A insère une ligne (attendu : ERROR OP003)
+|   OP003 Ce devis est validé : ses lignes ne se modifient plus. Rien n’a été enregistré.
+| @ --- 9 c. A modifie sa ligne (attendu : ERROR OP003)
+|   OP003 Ce devis est validé : ses lignes ne se modifient plus. Rien n’a été enregistré.
+| @ --- 9 d. A supprime sa ligne (attendu : ERROR OP003)
+|   OP003 Ce devis est validé : ses lignes ne se modifient plus. Rien n’a été enregistré.
+| @ --- 9 e. A vide le lien du client À LA MAIN (profondeur 1 : la porte D11 ne s ouvre pas) (attendu : ERROR OP003)
+|   OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
+| @ --- 9 f. A écrit le statut : hors de ses droits (attendu : ERROR 42501)
+|   42501 permission denied for table devis
+| @ --- 9 g. A écrit le numéro : hors de ses droits (attendu : ERROR 42501)
+|   42501 permission denied for table devis
+| @ --- 9 h. A écrit un bloc : hors de ses droits (attendu : ERROR 42501)
+|   42501 permission denied for table devis_figes
+| @ --- 11 a. un statut « remis » sans bloc, sur D3 (attendu : ERROR OP003)
+|   OP003 Un devis ne se valide que par « Valider et numéroter ».
+| @ --- 11 b. l instantané du bloc de D1 modifié (attendu : ERROR OP003)
+|   OP003 Le bloc figé d’un devis validé ne se modifie plus.
+| @ --- 11 c. le bloc de D1 retiré seul (attendu : ERROR OP003)
+|   OP003 Le bloc figé d’un devis validé ne se retire pas seul : on supprime le devis entier.
+| @ --- 11 d. le compteur de A qui recule (attendu : ERROR OP003)
+|   OP003 Le compteur des numéros de devis ne recule jamais : un numéro donné ne doit jamais être redonné.
+| @ --- 11 e. le compteur de A retiré, la fiche toujours là (attendu : ERROR OP003)
+|   OP003 Le compteur des numéros de devis ne se retire pas : un numéro donné ne doit jamais être redonné.
+| @ --- 11 f. déclencheurs muets, l année de D1 changée sans sa date (attendu : ERROR 23514)
+|   23514 new row for relation "devis" violates check constraint "devis_remis_check"
+| @ --- 12 a. B valide D1 de A, VALIDÉ, avec une empreinte fausse (attendu : ERROR OP027)
+|   OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
+| @ --- 12 b. B valide D3 de A, brouillon (attendu : ERROR OP027)
+|   OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
+| @ --- 12 c. B demande l aperçu de D1 de A (attendu : ERROR OP027)
+|   OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
+| @ --- 13. A rattache D3 à la demande de P, PUIS P bloque A, PUIS A valide D3 (attendu : ERROR OP031)
+|   OP031 Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : il ne peut pas être validé. Rien n’a été validé.
+| @ --- 13 bis. D3 lié à la demande de P ET à l urgence de Q ; Q bloque A (attendu : ERROR OP031)
+|   OP031 Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : il ne peut pas être validé. Rien n’a été validé.
+| @ --- 14 a. le logo de A cité, absent du stockage (attendu : ERROR OP032)
+|   OP032 Votre logo n’a pas pu être lu : choisissez-le de nouveau dans « Mon entreprise », « Présentation de vos devis », puis réessayez. Rien n’a été validé.
+| @ --- 14 b. le logo est un PDF déposé dans logos (attendu : ERROR OP032)
+|   OP032 Votre logo n’a pas pu être lu : choisissez-le de nouveau dans « Mon entreprise », « Présentation de vos devis », puis réessayez. Rien n’a été validé.
+| @ --- 14 c. le logo est un PNG de 2 097 153 octets, un de trop (attendu : ERROR OP032)
+|   OP032 Votre logo n’a pas pu être lu : choisissez-le de nouveau dans « Mon entreprise », « Présentation de vos devis », puis réessayez. Rien n’a été validé.
+| @ --- 14 d. l attestation décennale citée, absente du stockage (attendu : ERROR OP032)
+|   OP032 Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (une attestation d’assurance) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.
+| @ --- 15 a. l aperçu (attendu : ERROR 42501)
+|   42501 permission denied for function apercu_du_devis
+| @ --- 15 b. la validation (attendu : ERROR 42501)
+|   42501 permission denied for function valider_devis
+| @ --- 15 c. les blocs (attendu : ERROR 42501)
+|   42501 permission denied for table devis_figes
+| @ --- 15 d. les compteurs (attendu : ERROR 42501)
+|   42501 permission denied for table devis_compteurs
+| @ --- 22. un déclencheur qui RÉÉCRIT l objet de D1 quand A supprime la fiche C1 (attendu : ERROR OP003)
+|   OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
+| @ --- 22 bis. un déclencheur qui REDIRIGE le client de D1 vers C2 (attendu : ERROR OP003)
+|   OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
+[valeurs]
+| brouillons_attendu_3 = 3
+| lignes_attendu_3 = 3
+| motifs_d1_attendu_0 = 0
+| motifs_d2_attendu_0 = 0
+| motifs_d3_attendu_0 = 0
+| demande_de_p_attendu_t = t
+| urgence_de_q_attendu_t = t
+| entreprise_b_attendu_t = t
+| assurance_b_attendu_t = t
+| fichiers_attendu_2 = 2
+| blocs_attendu_0 = 0
+| compteurs_attendu_0 = 0
+| cinq_cles_attendu_t = t
+| empreinte_attendu_t = t
+| forme_empreinte_attendu_t = t
+| statut_essai_attendu_t = t
+| rendus_attendu_t = t
+| instantane_attendu_t = t
+| aucun_motif_attendu_t = t
+| motifs_attendu_2 = 2
+| meme_ordre_attendu_t = t
+| numero_attendu_t = t
+| rang_attendu_t = t
+| pas_deja_attendu_t = t
+| remis_maintenant_attendu_t = t
+| remis_attendu_t = t
+| annee_attendu_t = t
+| rang_un_attendu_t = t
+| numero_range_attendu_t = t
+| date_attendu_t = t
+| horloge_attendu_t = t
+| blocs_attendu_1 = 1
+| cles_attendu_14 = 14
+| version_attendu_t = t
+| instantane_vu_attendu_t = t
+| empreinte_vue_attendu_t = t
+| essai_attendu_t = t
+| versions_attendu_t = t
+| entreprise_attendu_t = t
+| sans_document_attendu_t = t
+| compteur_attendu_1 = 1
+| deja_attendu_t = t
+| meme_numero_attendu_t = t
+| meme_date_attendu_t = t
+| rien_recrit_attendu_t = t
+| compteur_un_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_numero_attendu_t = t
+| rien_recrit_attendu_t = t
+| numero_attendu_t = t
+| rang_deux_attendu_t = t
+| compteur_deux_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| valide_attendu_t = t
+| versions_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_un_point_attendu_t = t
+| code_attendu_t = t
+| phrase_deux_points_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| blocs_lus_attendu_1 = 1
+| compteurs_lus_attendu_1 = 1
+| rang_deux_attendu_t = t
+| demande_attendu_t = t
+| urgence_attendu_t = t
+| valides_sans_client_attendu_2 = 2
+| liens_restants_attendu_0 = 0
+| bloc_garde_client_attendu_t = t
+| p_part_attendu_t = t
+| demande_vide_attendu_t = t
+| urgence_gardee_attendu_t = t
+| toujours_valide_attendu_t = t
+| q_part_attendu_t = t
+| urgence_vide_attendu_t = t
+| toujours_valide_attendu_t = t
+| lignes_attendu_0 = 0
+| bloc_attendu_0 = 0
+| compteur_attendu_2 = 2
+| rang_trois_attendu_t = t
+| numero_attendu_t = t
+| a_part_attendu_t = t
+| devis_attendu_0 = 0
+| lignes_attendu_0 = 0
+| ventilation_attendu_0 = 0
+| blocs_attendu_0 = 0
+| compteurs_attendu_0 = 0
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| contrainte_attendu_t = t
+| origine_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| sans_numero_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| blocs_lus_attendu_0 = 0
+| compteurs_lus_attendu_0 = 0
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| valide_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| valide_attendu_t = t
+| logo_fige_attendu_t = t
+| collate_c_attendu_t = t
+| volatilite_apercu_attendu_s = s
+| definer_apercu_attendu_f = f
+| volatilite_validation_attendu_v = v
+| definer_validation_attendu_t = t
+| reglages_apercu_attendu_t = t
+| reglages_validation_attendu_t = t
+| anon_apercu_attendu_f = f
+| anon_validation_attendu_f = f
+| authenticated_apercu_attendu_t = t
+| authenticated_validation_attendu_t = t
+| public_sans_droit_attendu_t = t
+| appelables_attendu_0 = 0
+| figes_lire_attendu_t = t
+| figes_inserer_attendu_f = f
+| figes_modifier_attendu_f = f
+| figes_supprimer_attendu_f = f
+| figes_vider_attendu_f = f
+| figes_reference_attendu_f = f
+| compteurs_lire_attendu_t = t
+| compteurs_inserer_attendu_f = f
+| compteurs_modifier_attendu_f = f
+| compteurs_supprimer_attendu_f = f
+| compteurs_vider_attendu_f = f
+| anon_figes_attendu_f = f
+| anon_compteurs_attendu_f = f
+| numero_ecrit_attendu_f = f
+| premier_du_devis_attendu_t = t
+| premier_des_lignes_attendu_t = t
+| insert_ou_update_attendu_t = t
+| rang_partiel_attendu_t = t
+| numero_partiel_attendu_t = t
+| fiche_d_abord_attendu_t = t
+| garde_une_fois_attendu_t = t
+| nom_validation_attendu_t = t
+| appel_apercu_attendu_t = t
+| appel_instantane_attendu_t = t
+| nom_apercu_attendu_t = t
+| filtre_assurances_attendu_t = t
+| code_attendu_t = t
+| contexte_instantane_attendu_t = t
+| rien_de_valide_attendu_t = t
+| code_attendu_t = t
+| numero_fuit_attendu_t = t
+| assurances_vues_attendu_1 = 1
+| code_attendu_t = t
+| phrase_attendu_t = t
+| valide_attendu_t = t
+| assurances_figees_attendu_2 = 2
+| assurance_de_b_attendu_t = t
+| now_instantane_attendu_t = t
+| now_validation_attendu_t = t
+| numero_2025_attendu_t = t
+| jour_veille_attendu_t = t
+| annee_2025_attendu_t = t
+| numero_2026_attendu_t = t
+| jour_minuit_attendu_t = t
+| annee_2026_attendu_t = t
+| numero_2025_attendu_t = t
+| jour_ete_veille_attendu_t = t
+| numero_2025_attendu_t = t
+| jour_ete_minuit_attendu_t = t
+| compteur_une_fois_attendu_t = t
+| numero_redonne_attendu_t = t
+| pas_redonne_attendu_t = t
+| rang_trois_attendu_t = t
+| origine_attendu_t = t
+| meme_version_attendu_t = t
+| meme_horloge_attendu_t = t
+| toujours_valide_attendu_t = t
+| non_rattrape_attendu_t = t
+| d3_rattrape_attendu_t = t
+| rang_attendu_t = t
+| numero_cinq_chiffres_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| valide_sans_client_attendu_t = t
+[sortie]
+| NOTICE function public.essai_55_tente(text) does not exist, skipping
+|
+| ##### 0. LE DÉCOR ET LA DONNÉE #####
+| --- 0 a. A a trois brouillons, une ligne chacun, et leur liste « Pour le remettre » est VIDE (attendu : 3 | 3 | 0 | 0 | 0)
+| BEGIN
+| SET
+| SET
+| brouillons_attendu_3 | lignes_attendu_3 | motifs_d1_attendu_0 | motifs_d2_attendu_0 | motifs_d3_attendu_0
+| ----
+| 3 | 3 | 0 | 0 | 0
+| (1 row)
+|
+| ROLLBACK
+| --- 0 b. la demande de P et l urgence de Q, adressées à A ; B, son entreprise et son assurance ; les deux fichiers ; aucun bloc ni compteur (attendu : t | t | t | t | 2 | 0 | 0)
+| demande_de_p_attendu_t | urgence_de_q_attendu_t | entreprise_b_attendu_t | assurance_b_attendu_t | fichiers_attendu_2 | blocs_attendu_0 | compteurs_attendu_0
+| ----
+| t | t | t | t | 2 | 0 | 0
+| (1 row)
+|
+|
+| ##### 1. L APERÇU EN UN APPEL #####
+| --- 1. cinq clés ; l empreinte, recalculée, égale ; « essai » ; la liste fermée des rendus ; l instantané de la base ; aucun motif (attendu : t ×7)
+| BEGIN
+| SET
+| SET
+| cinq_cles_attendu_t | empreinte_attendu_t | forme_empreinte_attendu_t | statut_essai_attendu_t | rendus_attendu_t | instantane_attendu_t | aucun_motif_attendu_t
+| ----
+| t | t | t | t | t | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 1 b. deux points manquants : la liste de l aperçu est celle de motifs_refus_remise, dans son ordre (attendu : 2 | t)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| motifs_attendu_2 | meme_ordre_attendu_t
+| ----
+| 2 | t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 2. A VALIDE D1 (committé : les cas suivants ont besoin d un devis validé) #####
+| BEGIN
+| SET
+| SET
+| --- 2 a. la réponse : le numéro de l année de Paris, rang 1, pas « déjà » (attendu : t | t | t | t)
+| numero_attendu_t | rang_attendu_t | pas_deja_attendu_t | remis_maintenant_attendu_t
+| ----
+| t | t | t | t
+| (1 row)
+|
+| --- 2 b. le devis : remis, ses quatre colonnes ; la date et l année s accordent à Paris ; l horloge a monté (attendu : t ×6)
+| remis_attendu_t | annee_attendu_t | rang_un_attendu_t | numero_range_attendu_t | date_attendu_t | horloge_attendu_t
+| ----
+| t | t | t | t | t | t
+| (1 row)
+|
+| --- 2 c. le bloc : 14 clés, version 3, l instantané et l empreinte VUS, « essai », 5, 6, aucun document (attendu : 1 | 14 | t | t | t | t | t | t | t)
+| blocs_attendu_1 | cles_attendu_14 | version_attendu_t | instantane_vu_attendu_t | empreinte_vue_attendu_t | essai_attendu_t | versions_attendu_t | entreprise_attendu_t | sans_document_attendu_t
+| ----
+| 1 | 14 | t | t | t | t | t | t | t
+| (1 row)
+|
+| --- 2 d. le compteur de l année de Paris : 1 (attendu : 1)
+| compteur_attendu_1
+| ----
+| 1
+| (1 row)
+|
+| COMMIT
+|
+| ##### 3. LA MÊME VALIDATION, UNE SECONDE FOIS #####
+| --- 3. déjà : le même numéro, la même date, rien de récrit, le compteur toujours à 1 (attendu : t | t | t | t | t)
+| BEGIN
+| SET
+| SET
+| deja_attendu_t | meme_numero_attendu_t | meme_date_attendu_t | rien_recrit_attendu_t | compteur_un_attendu_t
+| ----
+| t | t | t | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 3 bis. le superutilisateur insère un devis déjà « remis », numéroté : il naît brouillon ou pas du tout (attendu : ERROR OP003)
+| BEGIN
+| ERREUR OP003 Un devis naît brouillon : il ne se valide que par « Valider et numéroter ».
+| ROLLBACK
+| --- 3 bis b. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+|
+| ##### 4. UNE AUTRE EMPREINTE SUR D1 VALIDÉ #####
+| --- 4. OP003, et la phrase porte SON numéro (jugée par la session, jamais écrite) ; rien de récrit (attendu : t | t | t)
+| BEGIN
+| SET
+| SET
+| code_attendu_t | phrase_numero_attendu_t | rien_recrit_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 5. D2 : LE RANG SUIVANT #####
+| --- 5. D2 validé : rang 2, le numéro de l année de Paris en « -0002 » ; le compteur à 2 (attendu : t | t | t)
+| BEGIN
+| SET
+| SET
+| numero_attendu_t | rang_deux_attendu_t | compteur_deux_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 6. LES VERSIONS : OP028 #####
+| --- 6. D3 avec les versions (4, 5) (attendu : ERROR OP028)
+| BEGIN
+| SET
+| SET
+| ERREUR OP028 Cette version de l’application ne compose pas les devis comme la base d’Opus l’attend : mettez Opus à jour, puis réessayez. Rien n’a été validé.
+| ROLLBACK
+| --- 6 a. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 6 bis. D3 avec (5, 5), les versions de l application d aujourd hui (attendu : ERROR OP028)
+| BEGIN
+| SET
+| SET
+| ERREUR OP028 Cette version de l’application ne compose pas les devis comme la base d’Opus l’attend : mettez Opus à jour, puis réessayez. Rien n’a été validé.
+| ROLLBACK
+| --- 6 bis a. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 6 bis b. D3 avec (5, 6) : validé, le bloc garde 5 et 6 (attendu : t | t)
+| BEGIN
+| SET
+| SET
+| valide_attendu_t | versions_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 7. OP029 : LE DEVIS A CHANGÉ DEPUIS L APERÇU #####
+| --- 7. D3 : l aperçu, puis l objet changé, puis la validation avec l empreinte vue (attendu : ERROR OP029)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| ERREUR OP029 Ce devis a changé depuis votre aperçu (ce que vous y avez écrit, « Mon entreprise », la fiche de votre client, ou le jour) : regardez-le de nouveau avant de le valider. Rien n’a été validé.
+| ROLLBACK
+| --- 7 a. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+|
+| ##### 8. OP030 : CE QUI MANQUE, COMPTÉ #####
+| --- 8. D3 sans délai d exécution (attendu : ERROR OP030)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| ERREUR OP030 Il manque encore 1 point pour valider ce devis : regardez « Pour le remettre ». Rien n’a été validé.
+| ROLLBACK
+| --- 8 a. le code et la phrase au singulier (attendu : t | t)
+| code_attendu_t | phrase_un_point_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 8 b. D3 sans délai ni validité (attendu : ERROR OP030)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| ERREUR OP030 Il manque encore 2 points pour valider ce devis : regardez « Pour le remettre ». Rien n’a été validé.
+| ROLLBACK
+| --- 8 b bis. le code et la phrase au pluriel (attendu : t | t)
+| code_attendu_t | phrase_deux_points_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+|
+| ##### 9. LE FIGEAGE, EN AUTHENTICATED, SUR D1 VALIDÉ #####
+| --- 9 a. A modifie l objet (attendu : ERROR OP003)
+| BEGIN
+| SET
+| SET
+| ERREUR OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
+| ROLLBACK
+| --- 9 a bis. le code et la phrase du devis (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 9 b. A insère une ligne (attendu : ERROR OP003)
+| BEGIN
+| SET
+| SET
+| ERREUR OP003 Ce devis est validé : ses lignes ne se modifient plus. Rien n’a été enregistré.
+| ROLLBACK
+| --- 9 b bis. le code et la phrase des lignes (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 9 c. A modifie sa ligne (attendu : ERROR OP003)
+| BEGIN
+| SET
+| SET
+| ERREUR OP003 Ce devis est validé : ses lignes ne se modifient plus. Rien n’a été enregistré.
+| ROLLBACK
+| --- 9 c bis. le code et la phrase des lignes (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 9 d. A supprime sa ligne (attendu : ERROR OP003)
+| BEGIN
+| SET
+| SET
+| ERREUR OP003 Ce devis est validé : ses lignes ne se modifient plus. Rien n’a été enregistré.
+| ROLLBACK
+| --- 9 d bis. le code et la phrase des lignes (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 9 e. A vide le lien du client À LA MAIN (profondeur 1 : la porte D11 ne s ouvre pas) (attendu : ERROR OP003)
+| BEGIN
+| SET
+| SET
+| ERREUR OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
+| ROLLBACK
+| --- 9 e bis. le code et la phrase du devis (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 9 f. A écrit le statut : hors de ses droits (attendu : ERROR 42501)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 permission denied for table devis
+| ROLLBACK
+| --- 9 g. A écrit le numéro : hors de ses droits (attendu : ERROR 42501)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 permission denied for table devis
+| ROLLBACK
+| --- 9 h. A écrit un bloc : hors de ses droits (attendu : ERROR 42501)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 permission denied for table devis_figes
+| ROLLBACK
+| --- 9 i. A LIT son bloc et son compteur (le « 1 » qui rend crédible le « 0 » du cas 12) (attendu : 1 | 1)
+| BEGIN
+| SET
+| SET
+| blocs_lus_attendu_1 | compteurs_lus_attendu_1
+| ----
+| 1 | 1
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 10. LES PORTES : les liens qui passent à vide, la suppression d un devis validé, celle du compte #####
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| --- 10 a. D2, lié à la demande de P et à l urgence de Q, validé : rang 2 (attendu : t | t | t)
+| rang_deux_attendu_t | demande_attendu_t | urgence_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| --- 10 b. A supprime la fiche C1 (attendu : DELETE 1)
+| DELETE 1
+| --- 10 b bis. D1 et D2 restent validés, leur client à vide ; le bloc de D1 garde le client (attendu : 2 | 0 | t)
+| valides_sans_client_attendu_2 | liens_restants_attendu_0 | bloc_garde_client_attendu_t
+| ----
+| 2 | 0 | t
+| (1 row)
+|
+| --- 10 c. P supprime son compte : la demande part, le lien de D2 passe à vide, D2 reste validé (attendu : t | t | t | t)
+| SET
+| p_part_attendu_t
+| ----
+| t
+| (1 row)
+|
+| SET
+| demande_vide_attendu_t | urgence_gardee_attendu_t | toujours_valide_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| --- 10 d. Q supprime son compte : le lien de l urgence passe à vide à son tour (attendu : t | t | t)
+| SET
+| q_part_attendu_t
+| ----
+| t
+| (1 row)
+|
+| SET
+| urgence_vide_attendu_t | toujours_valide_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 10 e. A supprime D2, validé (décision Q2) (attendu : DELETE 1)
+| DELETE 1
+| --- 10 e bis. ses lignes et son bloc partent avec lui ; le compteur reste à 2 (attendu : 0 | 0 | 2)
+| lignes_attendu_0 | bloc_attendu_0 | compteur_attendu_2
+| ----
+| 0 | 0 | 2
+| (1 row)
+|
+| UPDATE 1
+| --- 10 f. D3, requalifié sur C2 puis validé, reçoit le rang 3 : le 2 n est jamais redonné (attendu : t | t)
+| rang_trois_attendu_t | numero_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 10 g. A supprime son compte : tout part (attendu : t)
+| a_part_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| --- 10 g bis. ni devis, ni lignes, ni ventilation, ni bloc, ni compteur de A (attendu : 0 | 0 | 0 | 0 | 0)
+| devis_attendu_0 | lignes_attendu_0 | ventilation_attendu_0 | blocs_attendu_0 | compteurs_attendu_0
+| ----
+| 0 | 0 | 0 | 0 | 0
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 11. LE SUPERUTILISATEUR #####
+| --- 11 a. un statut « remis » sans bloc, sur D3 (attendu : ERROR OP003)
+| BEGIN
+| ERREUR OP003 Un devis ne se valide que par « Valider et numéroter ».
+| ROLLBACK
+| --- 11 a bis. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 11 b. l instantané du bloc de D1 modifié (attendu : ERROR OP003)
+| BEGIN
+| ERREUR OP003 Le bloc figé d’un devis validé ne se modifie plus.
+| ROLLBACK
+| --- 11 b bis. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 11 b ter. les colonnes du DOCUMENT seules : elles passent (attendu : UPDATE 1)
+| BEGIN
+| UPDATE 1
+| ROLLBACK
+| --- 11 c. le bloc de D1 retiré seul (attendu : ERROR OP003)
+| BEGIN
+| ERREUR OP003 Le bloc figé d’un devis validé ne se retire pas seul : on supprime le devis entier.
+| ROLLBACK
+| --- 11 c bis. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 11 d. le compteur de A qui recule (attendu : ERROR OP003)
+| BEGIN
+| ERREUR OP003 Le compteur des numéros de devis ne recule jamais : un numéro donné ne doit jamais être redonné.
+| ROLLBACK
+| --- 11 d bis. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 11 d ter. le compteur qui MONTE : permis (attendu : UPDATE 1)
+| BEGIN
+| UPDATE 1
+| ROLLBACK
+| --- 11 e. le compteur de A retiré, la fiche toujours là (attendu : ERROR OP003)
+| BEGIN
+| ERREUR OP003 Le compteur des numéros de devis ne se retire pas : un numéro donné ne doit jamais être redonné.
+| ROLLBACK
+| --- 11 e bis. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 11 f. déclencheurs muets, l année de D1 changée sans sa date (attendu : ERROR 23514)
+| BEGIN
+| SET
+| ERREUR 23514 new row for relation "devis" violates check constraint "devis_remis_check"
+| ROLLBACK
+| --- 11 f bis. le code, et la contrainte nommée (attendu : t | t | t)
+| code_attendu_t | contrainte_attendu_t | origine_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+|
+| ##### 12. B, SUR LES DEVIS DE A #####
+| --- 12 a. B valide D1 de A, VALIDÉ, avec une empreinte fausse (attendu : ERROR OP027)
+| BEGIN
+| SET
+| SET
+| ERREUR OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
+| ROLLBACK
+| --- 12 a bis. le code, la phrase, et AUCUN numéro dans la phrase (attendu : t | t | t)
+| code_attendu_t | phrase_attendu_t | sans_numero_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| --- 12 b. B valide D3 de A, brouillon (attendu : ERROR OP027)
+| BEGIN
+| SET
+| SET
+| ERREUR OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
+| ROLLBACK
+| --- 12 b bis. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 12 c. B demande l aperçu de D1 de A (attendu : ERROR OP027)
+| BEGIN
+| SET
+| SET
+| ERREUR OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
+| ROLLBACK
+| --- 12 c bis. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 12 d. B ne lit ni bloc ni compteur de A (attendu : 0 | 0)
+| BEGIN
+| SET
+| SET
+| blocs_lus_attendu_0 | compteurs_lus_attendu_0
+| ----
+| 0 | 0
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 13. OP031 : UNE PERSONNE EN BLOCAGE #####
+| --- 13. A rattache D3 à la demande de P, PUIS P bloque A, PUIS A valide D3 (attendu : ERROR OP031)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| SET
+| INSERT 0 1
+| SET
+| ERREUR OP031 Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : il ne peut pas être validé. Rien n’a été validé.
+| ROLLBACK
+| --- 13 a. le code et la phrase, qui ne nomme pas le blocage (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 13 bis. D3 lié à la demande de P ET à l urgence de Q ; Q bloque A (attendu : ERROR OP031)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| SET
+| INSERT 0 1
+| SET
+| ERREUR OP031 Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : il ne peut pas être validé. Rien n’a été validé.
+| ROLLBACK
+| --- 13 bis a. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 13 ter. les mêmes liens SANS blocage : D3 se valide (le « t » qui rend crédibles les deux refus) (attendu : t)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| valide_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 14. OP032 : LES FICHIERS QUE LA PAGE CITE #####
+| --- 14 a. le logo de A cité, absent du stockage (attendu : ERROR OP032)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| ERREUR OP032 Votre logo n’a pas pu être lu : choisissez-le de nouveau dans « Mon entreprise », « Présentation de vos devis », puis réessayez. Rien n’a été validé.
+| ROLLBACK
+| --- 14 a bis. le code et la phrase du LOGO (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 14 b. le logo est un PDF déposé dans logos (attendu : ERROR OP032)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| UPDATE 1
+| ERREUR OP032 Votre logo n’a pas pu être lu : choisissez-le de nouveau dans « Mon entreprise », « Présentation de vos devis », puis réessayez. Rien n’a été validé.
+| ROLLBACK
+| --- 14 b bis. le code et la phrase du LOGO (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 14 c. le logo est un PNG de 2 097 153 octets, un de trop (attendu : ERROR OP032)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| UPDATE 1
+| ERREUR OP032 Votre logo n’a pas pu être lu : choisissez-le de nouveau dans « Mon entreprise », « Présentation de vos devis », puis réessayez. Rien n’a été validé.
+| ROLLBACK
+| --- 14 c bis. le code et la phrase du LOGO (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 14 d. l attestation décennale citée, absente du stockage (attendu : ERROR OP032)
+| BEGIN
+| DELETE 1
+| SET
+| SET
+| ERREUR OP032 Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (une attestation d’assurance) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.
+| ROLLBACK
+| --- 14 d bis. le code et la phrase des AUTRES fichiers, qui nomme « une attestation d assurance » (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 14 e. un PNG de 900 octets : validé, et le bloc porte le chemin du logo (attendu : t | t)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| UPDATE 1
+| valide_attendu_t | logo_fige_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 14 f. la recherche du fichier compare le nom en « C », la collation de l index du stockage (BS-9) (attendu : t)
+| collate_c_attendu_t
+| ----
+| t
+| (1 row)
+|
+|
+| ##### 15. UN VISITEUR #####
+| --- 15 a. l aperçu (attendu : ERROR 42501)
+| BEGIN
+| SET
+| ERREUR 42501 permission denied for function apercu_du_devis
+| ROLLBACK
+| --- 15 b. la validation (attendu : ERROR 42501)
+| BEGIN
+| SET
+| ERREUR 42501 permission denied for function valider_devis
+| ROLLBACK
+| --- 15 c. les blocs (attendu : ERROR 42501)
+| BEGIN
+| SET
+| ERREUR 42501 permission denied for table devis_figes
+| ROLLBACK
+| --- 15 d. les compteurs (attendu : ERROR 42501)
+| BEGIN
+| SET
+| ERREUR 42501 permission denied for table devis_compteurs
+| ROLLBACK
+|
+| ##### 16. LE CATALOGUE #####
+| --- 16 a. l aperçu : stable, invoker ; la validation : volatile, definer ; les mêmes deux réglages ; ni PUBLIC ni anon (attendu : s | f | v | t | t | t | f | f | t | t)
+| volatilite_apercu_attendu_s | definer_apercu_attendu_f | volatilite_validation_attendu_v | definer_validation_attendu_t | reglages_apercu_attendu_t | reglages_validation_attendu_t | anon_apercu_attendu_f | anon_validation_attendu_f | authenticated_apercu_attendu_t | authenticated_validation_attendu_t
+| ----
+| s | f | v | t | t | t | f | f | t | t
+| (1 row)
+|
+| --- 16 b. PUBLIC n a le droit d exécuter aucune des six fonctions de l aperçu et de la validation (attendu : t)
+| public_sans_droit_attendu_t
+| ----
+| t
+| (1 row)
+|
+| --- 16 c. les quatre fonctions de déclencheur de la section 55 : appelables ni par anon ni par authenticated (attendu : 0)
+| appelables_attendu_0
+| ----
+| 0
+| (1 row)
+|
+| --- 16 d. les deux tables : authenticated LIT, n écrit rien ; anon rien (attendu : t | f | f | f | f | f | t | f | f | f | f | f | f | f)
+| figes_lire_attendu_t | figes_inserer_attendu_f | figes_modifier_attendu_f | figes_supprimer_attendu_f | figes_vider_attendu_f | figes_reference_attendu_f | compteurs_lire_attendu_t | compteurs_inserer_attendu_f | compteurs_modifier_attendu_f | compteurs_supprimer_attendu_f | compteurs_vider_attendu_f | anon_figes_attendu_f | anon_compteurs_attendu_f | numero_ecrit_attendu_f
+| ----
+| t | f | f | f | f | f | t | f | f | f | f | f | f | f
+| (1 row)
+|
+| --- 16 e. le figeage passe AVANT les gardes (l ordre des noms) ; trg_fige_le_devis est « before insert or update », par ligne (attendu : t | t | t)
+| premier_du_devis_attendu_t | premier_des_lignes_attendu_t | insert_ou_update_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| --- 16 f. les deux index uniques du numéro sont PARTIELS (BS-5 : sinon les quatre colonnes deviennent des clés, et for no key update interbloque) (attendu : t | t)
+| rang_partiel_attendu_t | numero_partiel_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 16 g. le PREMIER ordre de la validation prend la fiche de l appelant « for key share » (attendu : t)
+| fiche_d_abord_attendu_t
+| ----
+| t
+| (1 row)
+|
+|
+| ##### 17. CE QUE CHAQUE BARRIÈRE TIENT VRAIMENT : des copies DÉRIVÉES de la vraie fonction #####
+| --- 17. dans les vraies fonctions, chaque texte remplacé existe UNE fois (attendu : t | t | t | t | t | t)
+| garde_une_fois_attendu_t | nom_validation_attendu_t | appel_apercu_attendu_t | appel_instantane_attendu_t | nom_apercu_attendu_t | filtre_assurances_attendu_t
+| ----
+| t | t | t | t | t | t
+| (1 row)
+|
+| BEGIN
+| CREATE FUNCTION
+| GRANT
+| SET
+| SET
+| --- 17 a. la copie SANS la garde, B sur un BROUILLON de A : OP027 quand même, venu d instantane_du_devis (son contexte), et rien de validé (attendu : t | t | t)
+| code_attendu_t | contexte_instantane_attendu_t | rien_de_valide_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| --- 17 b. la même, B sur D1 VALIDÉ de A, une empreinte fausse : la phrase porte le numéro de A — il FUIT ; c est ce que la garde protège (attendu : t | t)
+| code_attendu_t | numero_fuit_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+| BEGIN
+| CREATE FUNCTION
+| CREATE FUNCTION
+| CREATE FUNCTION
+| GRANT
+| SET
+| SET
+| --- 17 c. A, sous la RLS : l aperçu de la copie voit UNE assurance ; la validation de la copie (definer) en voit deux : OP029 (attendu : 1 | t | t)
+| assurances_vues_attendu_1 | code_attendu_t | phrase_attendu_t
+| ----
+| 1 | t | t
+| (1 row)
+|
+| RESET
+| --- 17 c bis. l empreinte « sans RLS » (le propriétaire, le jeton de A gardé) : validé, et le bloc porte l assurance de B (attendu : t | 2 | t)
+| valide_attendu_t | assurances_figees_attendu_2 | assurance_de_b_attendu_t
+| ----
+| t | 2 | t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 18. LE JOUR DE PARIS, À DES INSTANTS FIXÉS #####
+| --- 18 a. now() est écrit une fois dans l instantané, deux fois dans la validation (attendu : t | t)
+| now_instantane_attendu_t | now_validation_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| BEGIN
+| CREATE FUNCTION
+| CREATE FUNCTION
+| CREATE FUNCTION
+| GRANT
+| CREATE FUNCTION
+| CREATE FUNCTION
+| CREATE FUNCTION
+| GRANT
+| CREATE FUNCTION
+| CREATE FUNCTION
+| CREATE FUNCTION
+| GRANT
+| CREATE FUNCTION
+| CREATE FUNCTION
+| CREATE FUNCTION
+| GRANT
+| SET
+| SET
+| SAVEPOINT
+| --- 18 b. une microseconde avant minuit à Paris, le 31/12/2025 : DEV-2025-0001, remis le 31/12/2025 à Paris (attendu : t | t | t)
+| numero_2025_attendu_t | jour_veille_attendu_t | annee_2025_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 18 c. à minuit à Paris : un numéro de 2026, remis le 01/01/2026 à Paris (attendu : t | t | t)
+| numero_2026_attendu_t | jour_minuit_attendu_t | annee_2026_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 18 d. en été, une microseconde avant minuit à Paris : remis le 14/07/2025 (attendu : t | t)
+| numero_2025_attendu_t | jour_ete_veille_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 18 e. en été, à minuit à Paris : remis le 15/07/2025 (attendu : t | t)
+| numero_2025_attendu_t | jour_ete_minuit_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 19. LE COMPTEUR N EST JAMAIS max(rang) + 1 #####
+| --- 19. dans la vraie validation, l insertion du compteur existe UNE fois (attendu : t)
+| compteur_une_fois_attendu_t
+| ----
+| t
+| (1 row)
+|
+| BEGIN
+| CREATE FUNCTION
+| GRANT
+| SET
+| SET
+| --- 19 a. D2 validé (rang 2), puis supprimé : le compteur reste à 2 (attendu : DELETE 1)
+| DELETE 1
+| SAVEPOINT
+| --- 19 b. la copie « max(rang) + 1 » REDONNE à D3 le numéro du devis supprimé (attendu : t)
+| numero_redonne_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 19 c. la vraie fonction ne le redonne pas : rang 3 (attendu : t | t)
+| pas_redonne_attendu_t | rang_trois_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 20. LE RATTRAPAGE DE 49.6 TER N ÉCRIT PAS UN DEVIS VALIDÉ #####
+| --- 20. (les sorties du rejeu sont masquées ; une erreur s afficherait quand même)
+| BEGIN
+| SET
+| UPDATE 2
+| INSERT 0 2
+| SET
+| --- 20 a. revenu à origin avant le rejeu (attendu : t)
+| origine_attendu_t
+| ----
+| t
+| (1 row)
+|
+| SET
+| --- 20 b. D1, validé : la même version de la ligne, la même horloge, toujours remis, ses totaux laissés à 0 (attendu : t | t | t | t)
+| meme_version_attendu_t | meme_horloge_attendu_t | toujours_valide_attendu_t | non_rattrape_attendu_t
+| ----
+| t | t | t | t
+| (1 row)
+|
+| --- 20 c. D3, brouillon : rattrapé (le « t » qui rend crédible le cas 20 b) (attendu : t)
+| d3_rattrape_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 21. LE 10 000e NUMÉRO #####
+| --- 21. le compteur de A porté à 9 999 par le superutilisateur (un compteur MONTE : permis) (attendu : UPDATE 1)
+| BEGIN
+| UPDATE 1
+| SET
+| SET
+| --- 21 a. D3 reçoit le rang 10 000, sur cinq chiffres ; devis_remis_check l accepte (attendu : t | t)
+| rang_attendu_t | numero_cinq_chiffres_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 22. LA PORTE D11 NE LAISSE PASSER QUE LES LIENS, ET SEULEMENT VERS VIDE #####
+| --- 22. un déclencheur qui RÉÉCRIT l objet de D1 quand A supprime la fiche C1 (attendu : ERROR OP003)
+| BEGIN
+| CREATE FUNCTION
+| CREATE TRIGGER
+| SET
+| SET
+| ERREUR OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
+| ROLLBACK
+| --- 22 a. le code et la phrase du devis (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 22 bis. un déclencheur qui REDIRIGE le client de D1 vers C2 (attendu : ERROR OP003)
+| BEGIN
+| CREATE FUNCTION
+| CREATE TRIGGER
+| SET
+| SET
+| ERREUR OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
+| ROLLBACK
+| --- 22 bis a. le code et la phrase du devis (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 22 ter. SANS ces déclencheurs, la même suppression passe : D1 reste validé, son client à vide (attendu : DELETE 1)
+| BEGIN
+| SET
+| SET
+| DELETE 1
+| --- 22 ter a. (attendu : t)
+| valide_sans_client_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+|
+| FIN — 35 refus attendus

@@ -51,8 +51,8 @@ valeurs-jugees: 201
 |   23514 new row for relation "devis" violates check constraint "devis_source_check"
 | @ --- statut « remis » écrit par un CLIENT → permission denied for table devis (lot 2a : le droit de colonne refuse AVANT la contrainte, 49.7)
 |   42501 permission denied for table devis
-| @ --- statut « remis » écrit en SUPERUTILISATEUR (la contrainte reste la garde de tout ce qui n est pas un client) → devis_statut_check
-|   23514 new row for relation "devis" violates check constraint "devis_statut_check"
+| @ --- statut « remis » écrit en SUPERUTILISATEUR → OP003 « Un devis naît brouillon… » (depuis 2c-3b-1 : le figeage, trg_fige_le_devis, passe AVANT la contrainte, et un devis INSÉRÉ non brouillon est refusé quel que soit le rôle ; devis_statut_check reste en dessous, hors déclencheurs)
+|   OP003 Un devis naît brouillon : il ne se valide que par « Valider et numéroter ».
 | @ --- code postal « 1341 » → devis_lieu_code_postal_check
 |   23514 new row for relation "devis" violates check constraint "devis_lieu_code_postal_check"
 | @ --- objet de 1 001 caractères → devis_objet_check
@@ -176,7 +176,7 @@ valeurs-jugees: 201
 | liste_fermee_attendu_t = t
 | liste_fermee_attendu_t = t
 | colonnes_interdites_attendu_0 = 0
-| check_attendu_45 = 45
+| check_attendu_46 = 46
 | non_suffixees_attendu_0 = 0
 | numerotees_attendu_0 = 0
 | prix_attendu_1000 = 1000
@@ -303,10 +303,10 @@ valeurs-jugees: 201
 | public_colonne_attendu_f = f
 | authentifie_colonne_interdite_attendu_f = f
 | liste_fermee_attendu_t = t
-| definer_attendu_recalcule_devis = recalcule_devis
+| definer_attendu_recalcule_devis_valider_devis = recalcule_devis, valider_devis
 | admin_attendu_0 = 0
 | definer_anon_attendu_aucune = (aucune)
-| definer_ouvertes_attendu_31 = 31
+| definer_ouvertes_attendu_32 = 32
 | nouvelles_attendu_tiret = —
 | definer_fermees_attendu_32 = 32
 | nouvelles_attendu_tiret = —
@@ -419,10 +419,10 @@ valeurs-jugees: 201
 |
 | ROLLBACK
 |
-| === 1. LES COLONNES — la liste FERMÉE (cahier §2.2-2.4, plus `generation`, 49.5 bis, plus les CONDITIONS du lot 2a, 49.4 bis : neuf sur devis, une sur devis_tva, plus « À QUEL TITRE » ET LE CHANTIER, 2b-2, 49.4 ter : cinq sur devis, toutes nullables, plus 2b-3 : la RÉPARATION URGENTE sur une ligne, 49.3 bis, not null, et la DÉCENNALE et le MOMENT DE L’ACOMPTE sur devis, 49.4 quater, nullables, plus 2b-4 : le PRIX DU DEVIS LUI-MÊME sur devis, 49.4 quinquies, nullable, plus 2b-5 : les DÉCHETS DU CHANTIER sur devis, 49.4 sexies, huit nullables dont trois TABLEAUX, lus par leur udt_name (_text, _uuid : data_type ne dit que « ARRAY »), plus 2b-6 : les TRAVAUX D’ÉNERGIE ET LE LABEL RGE sur devis, 49.4 septies, quatre nullables dont trois TABLEAUX — 48 colonnes sur devis) ===
+| === 1. LES COLONNES — la liste FERMÉE (cahier §2.2-2.4, plus `generation`, 49.5 bis, plus les CONDITIONS du lot 2a, 49.4 bis : neuf sur devis, une sur devis_tva, plus « À QUEL TITRE » ET LE CHANTIER, 2b-2, 49.4 ter : cinq sur devis, toutes nullables, plus 2b-3 : la RÉPARATION URGENTE sur une ligne, 49.3 bis, not null, et la DÉCENNALE et le MOMENT DE L’ACOMPTE sur devis, 49.4 quater, nullables, plus 2b-4 : le PRIX DU DEVIS LUI-MÊME sur devis, 49.4 quinquies, nullable, plus 2b-5 : les DÉCHETS DU CHANTIER sur devis, 49.4 sexies, huit nullables dont trois TABLEAUX, lus par leur udt_name (_text, _uuid : data_type ne dit que « ARRAY »), plus 2b-6 : les TRAVAUX D’ÉNERGIE ET LE LABEL RGE sur devis, 49.4 septies, quatre nullables dont trois TABLEAUX, plus 2c-3b-1 : le NUMÉRO D’UN DEVIS VALIDÉ sur devis, 49.4 octies, quatre nullables — annee, rang, numero, remis_le —, que seule `valider_devis` écrit — 52 colonnes sur devis) ===
 | table_name | liste_fermee_attendu_t | colonnes
 | ----
-| devis | t | 48
+| devis | t | 52
 | devis_lignes | t | 18
 | devis_tva | t | 6
 |
@@ -431,10 +431,10 @@ valeurs-jugees: 201
 | 0
 |
 |
-| === 2. LES CONTRAINTES — 45 check (23 du lot 1, neuf du lot 2a : acompte, acompte_nature, acompte_une_forme, calculs, remise, remise_une_forme, validite, tva_remise, tva_vide ; une de 2b-2 : pour_qui ; une de 2b-3 : ligne_urgence ; une de 2b-4 : cout ; sept de 2b-5 : dechets_cout, dechets_flux, dechets_lieux, dechets_quantite, dechets_sans_depot, dechets_sur_place, dechets_unite ; trois de 2b-6 : energie_sans_label, energie_sous_traitants, energie_travaux), toutes en _check, aucune numérotée ===
-| check_attendu_45 | non_suffixees_attendu_0 | numerotees_attendu_0
+| === 2. LES CONTRAINTES — 46 check (23 du lot 1, neuf du lot 2a : acompte, acompte_nature, acompte_une_forme, calculs, remise, remise_une_forme, validite, tva_remise, tva_vide ; une de 2b-2 : pour_qui ; une de 2b-3 : ligne_urgence ; une de 2b-4 : cout ; sept de 2b-5 : dechets_cout, dechets_flux, dechets_lieux, dechets_quantite, dechets_sans_depot, dechets_sur_place, dechets_unite ; trois de 2b-6 : energie_sans_label, energie_sous_traitants, energie_travaux ; une de 2c-3b-1 : remis — le numéro, l’année et la date d’un devis validé, tous vides sur un brouillon), toutes en _check, aucune numérotée ===
+| check_attendu_46 | non_suffixees_attendu_0 | numerotees_attendu_0
 | ----
-| 45 | 0 | 0
+| 46 | 0 | 0
 |
 | -- les onze de devis_lignes, dans l'ordre où PostgreSQL les applique (designation < forme < offert < prix < quantite < surfaces < taux < total < type < unite < urgence)
 | contraintes_de_ligne
@@ -593,9 +593,9 @@ valeurs-jugees: 201
 | SET
 | ERREUR 42501 permission denied for table devis
 | ROLLBACK
-| --- statut « remis » écrit en SUPERUTILISATEUR (la contrainte reste la garde de tout ce qui n est pas un client) → devis_statut_check
+| --- statut « remis » écrit en SUPERUTILISATEUR → OP003 « Un devis naît brouillon… » (depuis 2c-3b-1 : le figeage, trg_fige_le_devis, passe AVANT la contrainte, et un devis INSÉRÉ non brouillon est refusé quel que soit le rôle ; devis_statut_check reste en dessous, hors déclencheurs)
 | BEGIN
-| ERREUR 23514 new row for relation "devis" violates check constraint "devis_statut_check"
+| ERREUR OP003 Un devis naît brouillon : il ne se valide que par « Valider et numéroter ».
 | ROLLBACK
 | --- code postal « 1341 » → devis_lieu_code_postal_check
 | BEGIN
@@ -1410,19 +1410,19 @@ valeurs-jugees: 201
 |
 | === 27. LE CATALOGUE — qui nomme les trois tables, LU DANS LA BASE et non dans un texte ===
 | --- 27a. le motif : qui nomme les tables (prosrc + prosqlbody, guillemets dépliés, commentaires et chaînes retirés, AUCUN regard en avant)
-| liste_fermee_attendu_t | qui_les_nomme | definer_attendu_recalcule_devis | admin_attendu_0
+| liste_fermee_attendu_t | qui_les_nomme | definer_attendu_recalcule_devis_valider_devis | admin_attendu_0
 | ----
-| t | public.instantane_du_devis, public.mes_donnees, public.motifs_refus_remise, public.recalcule_devis, public.tient_le_devis | recalcule_devis | 0
+| t | public.fige_la_ligne_de_devis, public.fige_le_bloc, public.instantane_du_devis, public.mes_donnees, public.motifs_refus_remise, public.recalcule_devis, public.tient_le_devis, public.valider_devis | recalcule_devis, valider_devis | 0
 |
 | --- 27b. sans texte : les fonctions security definer EXÉCUTABLES SANS COMPTE (par anon) — il n y en a aucune, et une seule suffit à rougir
 | definer_anon_attendu_aucune
 | ----
 | (aucune)
 |
-| --- 27b bis. sans texte : les fonctions security definer EXÉCUTABLES par un compte connecté (authenticated), comparées à la liste relevée le 21/10/2026, plus admin_valider_pieces (lot S-a, 25/10/2026 : valider la pièce que l administration a vue) et peut_faire_un_devis (lot S-b, 26/10/2026 : dire AVANT la saisie si un nouveau devis peut se rattacher à une demande, sans rien dire d une demande qui n est pas à l appelant) et remonter_publication (lot S-c, 30/10/2026 : la seule écriture de la remise en avant, et de son historique, que le client ne peut pas écrire), et quatre du lot S-d (30/10/2026) : profil_public (la fiche publique d un particulier, ville aux seuls pros), ma_fiche_pro (SA fiche pro entière, colonnes privées comprises), admin_etat_des_fiches (la suspension, pour l administration seule) et mes_donnees_sans_masquage (ce que la RLS cacherait à tort dans l export, et seulement ce qui concerne l appelant) — une NOUVELLE, quelle qu elle soit, rougit
-| definer_ouvertes_attendu_31 | nouvelles_attendu_tiret
+| --- 27b bis. sans texte : les fonctions security definer EXÉCUTABLES par un compte connecté (authenticated), comparées à la liste relevée le 21/10/2026, plus admin_valider_pieces (lot S-a, 25/10/2026 : valider la pièce que l administration a vue) et peut_faire_un_devis (lot S-b, 26/10/2026 : dire AVANT la saisie si un nouveau devis peut se rattacher à une demande, sans rien dire d une demande qui n est pas à l appelant) et remonter_publication (lot S-c, 30/10/2026 : la seule écriture de la remise en avant, et de son historique, que le client ne peut pas écrire), et quatre du lot S-d (30/10/2026) : profil_public (la fiche publique d un particulier, ville aux seuls pros), ma_fiche_pro (SA fiche pro entière, colonnes privées comprises), admin_etat_des_fiches (la suspension, pour l administration seule) et mes_donnees_sans_masquage (ce que la RLS cacherait à tort dans l export, et seulement ce qui concerne l appelant), et une de 2c-3b-1 (10/12/2026) : valider_devis (la seule écriture du numéro, du compteur et du bloc figé d un devis, l exception nommée de C16) — une NOUVELLE, quelle qu elle soit, rougit
+| definer_ouvertes_attendu_32 | nouvelles_attendu_tiret
 | ----
-| 31 | —
+| 32 | —
 |
 | --- 27c. sans texte : les fonctions security definer que AUCUN client ne peut appeler (fonctions de déclencheur, recalculs internes), comparées à la liste relevée le 22/10/2026, plus trois du lot S-b (26/10/2026) : maj_nb_reponses_demande (le compteur des réponses d une demande), tait_les_notifications_bloquees (il lit les blocages du DESTINATAIRE) et tient_le_lien_du_devis (il lit les blocages posés par le CLIENT), et une du lot S-d (30/10/2026) : tient_le_signalement (il relève l auteur et l extrait VRAIS de la cible d un signalement, même cachée à celui qui signale), et une du lot 2a (03/11/2026) : recalcule_apres_reduction (il appelle le recalcul quand la réduction sur le total change) — une NOUVELLE rougit, même sans un mot qui nomme les tables (N9 : un déclencheur definer qui écrivait dans le devis d un autre)
 | definer_fermees_attendu_32 | nouvelles_attendu_tiret
@@ -1439,10 +1439,10 @@ valeurs-jugees: 201
 | ----
 | 0
 |
-| --- 27f. sans texte : les déclencheurs posés sur les trois tables (hors clés étrangères) — exactement les cinq nommés (trg_tient_le_lien_du_devis depuis le lot S-b : un nouveau lien vers la demande d une personne en blocage, OP020 ; trg_recalcule_apres_reduction depuis le lot 2a : la réduction change, la ventilation se refait), et aucune règle sur elles
+| --- 27f. sans texte : les déclencheurs posés sur les trois tables (hors clés étrangères) — exactement les sept nommés (trg_tient_le_lien_du_devis depuis le lot S-b : un nouveau lien vers la demande d une personne en blocage, OP020 ; trg_recalcule_apres_reduction depuis le lot 2a : la réduction change, la ventilation se refait ; trg_fige_le_devis et trg_fige_la_ligne_de_devis depuis 2c-3b-1 : un devis validé ne se modifie plus, ni ses lignes), et aucune règle sur elles
 | declencheurs_exacts_attendu_t | declencheurs | regles_sur_elles_attendu_0
 | ----
-| t | devis.trg_recalcule_apres_reduction, devis.trg_tient_le_devis, devis.trg_tient_le_lien_du_devis, devis_lignes.trg_recalcule_devis, devis_lignes.trg_tient_la_ligne_de_devis | 0
+| t | devis.trg_fige_le_devis, devis.trg_recalcule_apres_reduction, devis.trg_tient_le_devis, devis.trg_tient_le_lien_du_devis, devis_lignes.trg_fige_la_ligne_de_devis, devis_lignes.trg_recalcule_devis, devis_lignes.trg_tient_la_ligne_de_devis | 0
 |
 |
 | === 28. LES POLITIQUES — trois, les chaînes exactes COMPARÉES ===
@@ -1509,7 +1509,7 @@ valeurs-jugees: 201
 |
 | les_cinq_declencheurs_nommes
 | ----
-| trg_recalcule_apres_reduction, trg_recalcule_devis, trg_tient_la_ligne_de_devis, trg_tient_le_devis, trg_tient_le_lien_du_devis
+| trg_fige_la_ligne_de_devis, trg_fige_le_devis, trg_recalcule_apres_reduction, trg_recalcule_devis, trg_tient_la_ligne_de_devis, trg_tient_le_devis, trg_tient_le_lien_du_devis
 |
 |
 | === 32. LA REQUÊTE TARDIVE (49.5 bis) — les formes qui se jouent l une après l autre ===

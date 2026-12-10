@@ -93,6 +93,12 @@ create table if not exists storage.objects (
   owner     uuid
 );
 alter table storage.objects enable row level security;
+/* `metadata` COMME LA PRODUCTION (relevée le 10/12/2026 par la forme :
+   cacheControl, contentLength, eTag, httpStatusCode, lastModified,
+   mimetype, size). `valider_devis` et `ranger_le_document` y lisent le
+   type et la taille d'un fichier ; sans elle, un essai échouerait sur une
+   colonne absente, et non sur la règle qu'il éprouve. */
+alter table storage.objects add column if not exists metadata jsonb;
 /* L'ARBITRE DE L'UPSERT (lot S-a, 25/10/2026). storage-api envoie un fichier
    « en upsert » par un INSERT … ON CONFLICT (bucket_id, name) DO UPDATE ; sans
    cet index unique, un essai ne peut pas reproduire la sonde, et la règle de

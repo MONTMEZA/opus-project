@@ -179,6 +179,13 @@ export const ESSAIS = [
   { nom: 'essais-section-51c', raison: 'les compteurs, les dates, la remise en avant', audit: true },
   { nom: 'essais-section-51d', raison: 'ce que chacun lit des autres, et l’export RGPD', audit: true },
   { nom: 'essais-section-54', raison: 'le logo des devis : un espace privé, la forme du nom, la présentation enregistrée (M2)', audit: true },
+  {
+    nom: 'essais-section-55',
+    raison: 'la validation d’un devis (2c-3b-1) : le numéro, la photo figée, le figeage et ses portes, les refus OP027 à '
+      + 'OP033, les barrières éprouvées par des copies dérivées, le jour de Paris à des instants fixés',
+    annonce: { motif: /FIN — (\d+) refus attendus/ },
+    audit: true,
+  },
   { nom: 'essais-suppression-compte', raison: 'le chemin de sortie, que 2c-3 fera passer par des devis figés' },
 ];
 
@@ -232,6 +239,12 @@ export const PROCEDURES_A_DEUX = [
   { nom: 'concurrence-avec-temoin', titre: 'A, passage 4 : la même, la fenêtre élargie par le témoin' },
   { nom: 'requete-tardive', titre: 'B : une modification ancienne (n° 12) arrivée après la récente (n° 13)' },
   { nom: 'plafond-par-demande', titre: 'C : deux 20e devis sur la même demande, en même temps' },
+  /* 2c-3b-1 (cahier 2c-3b v2, §3.10) : les quatre procédures de la
+     validation, sur un décor À ELLES posé après celui de l'essai 49. */
+  { nom: 'validation-meme-devis', titre: 'P1 : deux validations du MÊME devis — la seconde attend, puis « déjà », le même numéro' },
+  { nom: 'validation-deux-devis', titre: 'P2 : deux devis de la même entreprise validés en même temps — les rangs 1 et 2' },
+  { nom: 'validation-contre-ligne', titre: 'P3 : une ligne écrite pendant la validation, dans les deux ordres — la LIGNE refusée, avec sa phrase' },
+  { nom: 'validation-contre-suppression', titre: 'P4 : la validation contre la suppression du compte du même artisan — aucun interblocage' },
 ];
 
 /* --------------------------------------------------------------------------
@@ -257,6 +270,59 @@ const D_A = 'a4900000-0000-4000-8000-00000000000a';
 const D_QA = 'e4900000-0000-4000-8000-00000000a0a1';
 const D_DEVIS = 'd4990000-0000-4000-8000-0000000000c1';
 const D_LIGNE = 'f4990000-0000-4000-8000-0000000000c1';
+
+/* 2c-3b-1 : le décor des procédures P1 à P4 de la validation, À ELLES. Le
+   décor de l'essai 49 n'a aucun devis validable (OP030 partout), et le
+   prototype réutilisait ses identifiants `a4900000…` : il aurait heurté ses
+   propres lignes (critique m-5). Un artisan complet (« Mon entreprise » en
+   franchise, une décennale et son fichier, des tarifs), un client et la
+   réponse « à quel titre » donnée pour lui, trois brouillons complets dont la
+   liste « Pour le remettre » est vide, un particulier, sa demande et son
+   urgence acceptées. Le SIRET est FICTIF (000055020, clé de Luhn juste,
+   absent de tous les essais). */
+const V_A = 'a5510000-0000-4000-8000-00000000000a';
+const V_P = 'a5510000-0000-4000-8000-00000000000e';
+const V_C = 'c5510000-0000-4000-8000-0000000000c1';
+const V_QA = 'e5510000-0000-4000-8000-00000000a0a1';
+const V_SQ = 'e5510000-0000-4000-8000-00000000b0a1';
+const V_D1 = 'd5510000-0000-4000-8000-0000000000d1';
+const V_D2 = 'd5510000-0000-4000-8000-0000000000d2';
+const V_D3 = 'd5510000-0000-4000-8000-0000000000d3';
+const DECOR_VALIDATION = [
+  `insert into public.preuves_siret (siret, denomination, est_ei, forme_juridique, est_siege, tva, adresse, code_postal, commune, `
+    + `statut_diffusion, maj_insee, source, expire_le, pour_email) values ('00005502000010', 'ESSAIS 55 PROCEDURES', false, '5499', `
+    + `true, null, '1 RUE DE L ESSAI 13410 LAMBESC', '13410', 'LAMBESC', 'O', '2026-09-02', 'registre', now() + interval '1 hour', null)`,
+  `insert into auth.users (id, email, raw_user_meta_data) values `
+    + `('${V_A}', 'a-55p@exemple-opus.test', jsonb_build_object('type', 'pro', 'siret', '00005502000010', 'nom', 'A Procédures', `
+    + `'entreprise', 'A Procédures', 'metiers', jsonb_build_array('macon'), 'ville', 'Lambesc (13)')), `
+    + `('${V_P}', 'p-55p@exemple-opus.test', jsonb_build_object('type', 'particulier', 'nom', 'P Procédures', 'ville', 'Lambesc (13)'))`,
+  `insert into public.clients (id, pro_id, type, nom, adresse, code_postal, ville) `
+    + `values ('${V_C}', '${V_A}', 'particulier', 'Client des procédures', '4 rue de l''Essai', '13410', 'Lambesc')`,
+  `insert into public.quote_requests (id, client_id, professional_id, metier, description, ville, budget, statut) `
+    + `values ('${V_QA}', '${V_P}', '${V_A}', 'macon', 'Refaire la salle de bain', 'Lambesc', 'environ 2 000 €', 'accepte')`,
+  `insert into public.sos_requests (id, client_id, professional_id, metier_key, probleme_key, statut) `
+    + `values ('${V_SQ}', '${V_P}', '${V_A}', 'plomberie', 'fuite', 'acceptee')`,
+  `insert into public.emetteur (pro_id, registre, greffe_ville, capital_centimes, telephone, email, regime_tva, mediateur_nom, `
+    + `mediateur_adresse, mediateur_site, garantie_legale_texte, modalites_paiement_texte, modalites_execution_texte, reclamations_texte) `
+    + `values ('${V_A}', 'rcs', 'Aix-en-Provence', 100000, '04 42 00 00 00', 'contact@exemple-opus.test', 'franchise', `
+    + `'Médiateur d’essai', '1 rue de l’Essai, 13410 Lambesc', 'https://mediateur.exemple-opus.test', `
+    + `'Garantie de parfait achèvement, biennale et décennale.', 'Paiement à réception de facture.', `
+    + `'Travaux réalisés aux dates convenues.', 'Par écrit, réponse sous quinze jours.')`,
+  `insert into public.tarifs_pro (pro_id, frais_deplacement_centimes) values ('${V_A}', 3500)`,
+  `insert into public.emetteur_assurances (pro_id, nature, assureur_nom, assureur_coordonnees, couverture, attestation_chemin, `
+    + `valide_jusquau) values ('${V_A}', 'decennale', 'Assureur d’essai', '1 rue de l’Essai, 13410 Lambesc', 'France métropolitaine', `
+    + `'${V_A}/attestation.pdf', '2999-12-31')`,
+  `insert into storage.objects (bucket_id, name, metadata) `
+    + `values ('documents', '${V_A}/attestation.pdf', '{"size": 1234, "mimetype": "application/pdf"}')`,
+  `insert into public.devis (id, pro_id, source, client_id, objet, lieu_adresse, lieu_code_postal, lieu_ville, delai_execution, `
+    + `validite_jours, pour_qui, pour_qui_client, cout_devis_centimes, dechets_concerne, energie_travaux, generation) `
+    + `select x, '${V_A}', 'manuelle', '${V_C}', 'Salle de bain', '4 rue de l''Essai', '13410', 'Lambesc', `
+    + `'Dans les 30 jours suivant la signature', 30, 'consommateur', '${V_C}', 0, false, array['aucun'], 1 `
+    + `from unnest(array['${V_D1}', '${V_D2}', '${V_D3}']::uuid[]) x`,
+  `insert into public.devis_lignes (devis_id, ordre, type, designation, quantite_milliemes, unite, prix_unitaire_centimes, `
+    + `taux_tva_centiemes, offert, generation) select x, 1000, 'poste', 'Ligne d’essai', 1000, 'forfait', 100000, 0, false, 2 `
+    + `from unnest(array['${V_D1}', '${V_D2}', '${V_D3}']::uuid[]) x`,
+].join(';\n');
 
 /* ==========================================================================
    LA LISTE, COMPARÉE À CE QUI EXISTE — avant toute base
@@ -1132,6 +1198,42 @@ async function attendreLeSommeil(g, base) {
   return false;
 }
 
+/* 2c-3b-1 : les outils des procédures P1 à P4. */
+const COMME_V = ['begin', 'set local role authenticated', `set local request.jwt.claim.sub = '${V_A}'`];
+/* L'empreinte se LIT dans la session (critique m-4 : un prototype la portait
+   en dur, et elle porte le jour et l'année). Les arguments sont évalués AVANT
+   l'appel : l'aperçu est calculé sur le cliché de la session, avant toute
+   attente de verrou. */
+const validerV = (d) => `select public.valider_devis('${d}', public.apercu_du_devis('${d}') ->> 'empreinte', 5, 6)`;
+const ligneV = `insert into public.devis_lignes (devis_id, ordre, type, designation, quantite_milliemes, unite, `
+  + `prix_unitaire_centimes, taux_tva_centiemes, generation) values ('${V_D1}', 2000, 'poste', `
+  + `'Ligne écrite pendant la validation', 1000, 'u', 1000, 0, 100)`;
+/* La PHRASE, et pas seulement le code (critique S15) : la garde du recalcul
+   retirée, la ligne est QUAND MÊME refusée, par la porte D11 du devis, avec
+   « Ce devis est validé : il ne se modifie plus. ». */
+const PHRASE_LIGNES = 'Ce devis est validé : ses lignes ne se modifient plus. Rien n’a été enregistré.';
+const PHRASE_DEVIS = 'Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.';
+/* La réponse jsonb d'une validation, lue dans la sortie de la session (le
+   numéro n'est jamais écrit dans ce script : il porte l'année, CT-2). */
+function reponseDeValidation(texte) {
+  for (const l of texte.split('\n')) {
+    const t = l.trim();
+    if (t.startsWith('{') && t.includes('"numero"')) {
+      try { return JSON.parse(t); } catch { /* une autre ligne */ }
+    }
+  }
+  return null;
+}
+/* MINUIT À PARIS (critique m-3) : l'empreinte porte le jour de Paris ; deux
+   sessions de part et d'autre d'un minuit de Paris ne valideraient pas la même
+   photo, et l'année de deux numéros pourrait différer. À moins de 15 s du
+   prochain minuit de Paris, on attend qu'il soit passé de 15 s. */
+async function apresMinuitDeParis(q) {
+  const reste = Number(q(`select extract(epoch from (date_trunc('day', now() at time zone 'Europe/Paris') + interval '1 day') `
+    + `- (now() at time zone 'Europe/Paris'))`));
+  if (reste < 15) await new Promise((r) => setTimeout(r, (reste + 15) * 1000));
+}
+
 async function jouerProcedure(g, decor, p, sorties) {
   const base = `d_${process.pid}_${p.nom.replace(/-/g, '_')}`;
   const pb = [];
@@ -1182,6 +1284,116 @@ async function jouerProcedure(g, decor, p, sorties) {
       if (!/OP017/.test(s2.texte)) pb.push(`le second 20e devis n’a pas été refusé par OP017 : « ${premiereErreur(s2.texte)} »`);
       const n = q(`select count(*) from public.devis where quote_request_id = '${D_QA}'`);
       if (n !== '20') pb.push(`${n} devis liés à la demande au lieu de 20 : deux insertions simultanées ont compté chacune 19.`);
+    } else if (p.nom.startsWith('validation-')) {
+      /* P1 à P4 (cahier 2c-3b v2, §3.10). Aucun oracle ne juge une durée
+         (m-2) : « a attendu » est un booléen (> 1 s), l'ordre et les
+         résultats sont jugés ; aucun ne porte un numéro ni une année (CT-2). */
+      const sur = async (b, o1, o2) => {
+        const qb = (sql) => g.requete(sql, b);
+        const premiere = g.session(b, o1, sortie(`${b === base ? 'a' : 'b'}.session-1`));
+        if (!(await attendreLeSommeil(g, b))) pb.push('la première session n’a jamais dormi : la procédure n’a pas eu lieu.');
+        const t = Date.now();
+        const r2 = await g.session(b, o2, sortie(`${b === base ? 'a' : 'b'}.session-2`));
+        const d2 = Date.now() - t;
+        const r1 = await premiere;
+        for (const [n, x] of [[1, r1], [2, r2]]) {
+          if (/40P01|deadlock detected/.test(x.texte)) pb.push(`session ${n} : « deadlock detected » (40P01).`);
+        }
+        return { r1, r2, d2, qb };
+      };
+      const poser = (b) => g.requete(DECOR_VALIDATION, b);
+      poser(base);
+      await apresMinuitDeParis(q);
+      /* La liste « Pour le remettre » se lit au nom de l'artisan (sa garde :
+         OP027 sans jeton) ; `-c` rend chaque résultat : le compte est le dernier. */
+      const motifs = q(`set request.jwt.claim.sub = '${V_A}'; select count(*) from public.motifs_refus_remise('${V_D1}')`)
+        .split('\n').pop();
+      if (motifs !== '0') pb.push(`le décor des procédures a ${motifs} point(s) dans « Pour le remettre » : D1 n’est pas validable.`);
+      if (p.nom === 'validation-meme-devis') {
+        const { r1, r2, d2 } = await sur(base, [...COMME_V, validerV(V_D1), 'select pg_sleep(3)', 'commit'],
+          [...COMME_V, validerV(V_D1), 'commit']);
+        const [v1, v2] = [reponseDeValidation(r1.texte), reponseDeValidation(r2.texte)];
+        if (r1.code !== 0 || !v1) pb.push(`la première validation a échoué : « ${premiereErreur(r1.texte)} »`);
+        if (r2.code !== 0 || !v2) pb.push(`la seconde validation a échoué : « ${premiereErreur(r2.texte)} »`);
+        const [numero, blocs, compteur] = q(`select (select numero from public.devis where id = '${V_D1}'), `
+          + `(select count(*) from public.devis_figes where devis_id = '${V_D1}'), `
+          + `(select coalesce(sum(dernier), 0) from public.devis_compteurs where pro_id = '${V_A}')`).split('\t');
+        if (v1 && v1.deja !== false) pb.push('la première validation a rendu « déjà » : elle n’a pas validé.');
+        if (v2 && v2.deja !== true) pb.push('la seconde validation, avec la même empreinte, n’a pas rendu « déjà ».');
+        if (v1 && v2 && (v1.numero !== numero || v2.numero !== numero)) pb.push('les deux réponses ne portent pas le numéro rangé sur le devis.');
+        if (v1 && v2 && v1.remis_le !== v2.remis_le) pb.push('les deux réponses ne portent pas la même date de validation.');
+        if (blocs !== '1') pb.push(`${blocs} bloc(s) figé(s) au lieu d’un.`);
+        if (compteur !== '1') pb.push(`le compteur vaut ${compteur} au lieu de 1 : la seconde validation a consommé un numéro.`);
+        if (d2 <= 1000) pb.push('la seconde validation n’a pas attendu la première : le devis n’est plus verrouillé.');
+      } else if (p.nom === 'validation-deux-devis') {
+        const { r1, r2, d2 } = await sur(base, [...COMME_V, validerV(V_D1), 'select pg_sleep(3)', 'commit'],
+          [...COMME_V, validerV(V_D2), 'commit']);
+        const [v1, v2] = [reponseDeValidation(r1.texte), reponseDeValidation(r2.texte)];
+        if (r1.code !== 0 || !v1) pb.push(`la validation de D1 a échoué : « ${premiereErreur(r1.texte)} »`);
+        if (r2.code !== 0 || !v2) pb.push(`la validation de D2 a échoué : « ${premiereErreur(r2.texte)} »`);
+        const [rang1, rang2, n2, compteur] = q(`select (select rang from public.devis where id = '${V_D1}'), `
+          + `(select rang from public.devis where id = '${V_D2}'), (select numero from public.devis where id = '${V_D2}'), `
+          + `(select coalesce(sum(dernier), 0) from public.devis_compteurs where pro_id = '${V_A}')`).split('\t');
+        if (rang1 !== '1' || rang2 !== '2') pb.push(`les rangs valent ${rang1} et ${rang2} au lieu de 1 et 2.`);
+        if (v2 && v2.numero !== n2) pb.push('la réponse de D2 ne porte pas le numéro rangé sur le devis.');
+        if (v2 && v2.rang !== 2) pb.push(`la réponse de D2 porte le rang ${v2.rang} au lieu de 2.`);
+        if (compteur !== '2') pb.push(`le compteur vaut ${compteur} au lieu de 2.`);
+        if (d2 <= 1000) pb.push('la seconde validation n’a pas attendu la ligne du compteur : deux numéros ont pu se croiser.');
+      } else if (p.nom === 'validation-contre-ligne') {
+        /* a) la LIGNE d'abord, retenue par le témoin de 49 entre sa clé et le
+           recalcul ; la validation passe, et la ligne est refusée au réveil. */
+        const t = g.jouer(base, 'supabase/essais-section-49-temoin.sql', sortie('temoin'), { arret: true, vars: { etape: 'poser' } });
+        if (t.code !== 0 || !t.texte.includes('Le témoin est posé')) pb.push(`le témoin n’a pas pu être posé : « ${premiereErreur(t.texte)} »`);
+        const a = await sur(base, [...COMME_V, ligneV, 'commit'], [...COMME_V, validerV(V_D1), 'commit']);
+        const va = reponseDeValidation(a.r2.texte);
+        if (a.r2.code !== 0 || !va || va.deja !== false) pb.push(`a) la validation a échoué : « ${premiereErreur(a.r2.texte)} »`);
+        if (a.r1.code === 0) pb.push('a) la ligne écrite pendant la validation a été enregistrée dans un devis validé.');
+        else if (!a.r1.texte.includes(PHRASE_LIGNES)) {
+          pb.push(`a) la ligne est refusée, mais pas par la garde du recalcul : « ${premiereErreur(a.r1.texte)} »`
+            + (a.r1.texte.includes(PHRASE_DEVIS) ? ' (la phrase du DEVIS : la garde de recalcule_devis ne tient plus)' : ''));
+        }
+        const [statutA, lignesA, blocsA] = q(`select (select statut from public.devis where id = '${V_D1}'), `
+          + `(select count(*) from public.devis_lignes where devis_id = '${V_D1}'), `
+          + `(select count(*) from public.devis_figes where devis_id = '${V_D1}')`).split('\t');
+        if (statutA !== 'remis' || lignesA !== '1' || blocsA !== '1') pb.push(`a) le devis : ${statutA}, ${lignesA} ligne(s), ${blocsA} bloc(s) au lieu de remis, 1, 1.`);
+        /* b) la VALIDATION d'abord ; la ligne attend, puis est refusée. */
+        const baseB = `${base}_b`;
+        g.creerBase(baseB, decor);
+        try {
+          poser(baseB);
+          const b = await sur(baseB, [...COMME_V, validerV(V_D1), 'select pg_sleep(3)', 'commit'], [...COMME_V, ligneV, 'commit']);
+          const vb = reponseDeValidation(b.r1.texte);
+          if (b.r1.code !== 0 || !vb || vb.deja !== false) pb.push(`b) la validation a échoué : « ${premiereErreur(b.r1.texte)} »`);
+          if (b.r2.code === 0) pb.push('b) la ligne écrite pendant la validation a été enregistrée dans un devis validé.');
+          else if (!b.r2.texte.includes(PHRASE_LIGNES)) pb.push(`b) la ligne est refusée, mais pas par la garde du recalcul : « ${premiereErreur(b.r2.texte)} »`);
+          if (b.d2 <= 1000) pb.push('b) la ligne n’a pas attendu la validation.');
+          const [statutB, lignesB] = b.qb(`select (select statut from public.devis where id = '${V_D1}'), `
+            + `(select count(*) from public.devis_lignes where devis_id = '${V_D1}')`).split('\t');
+          if (statutB !== 'remis' || lignesB !== '1') pb.push(`b) le devis : ${statutB}, ${lignesB} ligne(s) au lieu de remis, 1.`);
+        } finally {
+          g.supprimerBase(baseB);
+        }
+      } else if (p.nom === 'validation-contre-suppression') {
+        /* Le témoin de la critique BS-1 : la validation dort 3 s avant
+           l'insertion du compteur, dont la clé étrangère vise la fiche que la
+           suppression du compte retire. */
+        q('create function public.essai_55_temoin_compteur() returns trigger language plpgsql as $f$ '
+          + 'begin perform pg_sleep(3); return new; end; $f$');
+        q('create trigger zz_essai_55_temoin before insert on public.devis_compteurs '
+          + 'for each row execute function public.essai_55_temoin_compteur()');
+        const annee = q(`select extract(year from now() at time zone 'Europe/Paris')::int`);
+        const { r1, r2, d2 } = await sur(base, [...COMME_V, validerV(V_D1), 'commit'],
+          [...COMME_V, 'select public.preparer_suppression_compte() is not null as suppr', 'commit']);
+        const v1 = reponseDeValidation(r1.texte);
+        if (r1.code !== 0 || !v1) pb.push(`la validation a échoué : « ${premiereErreur(r1.texte)} »`);
+        else if (v1.numero !== `DEV-${annee}-0001` || v1.deja !== false) pb.push('la validation n’a pas rendu le premier numéro de l’année.');
+        if (r2.code !== 0) pb.push(`la suppression du compte a échoué : « ${premiereErreur(r2.texte)} »`);
+        if (d2 <= 1000) pb.push('la suppression du compte n’a pas attendu la validation.');
+        const [devis, blocs, compteurs] = q(`select (select count(*) from public.devis where pro_id = '${V_A}'), `
+          + `(select count(*) from public.devis_figes where pro_id = '${V_A}'), `
+          + `(select count(*) from public.devis_compteurs where pro_id = '${V_A}')`).split('\t');
+        if (devis !== '0' || blocs !== '0' || compteurs !== '0') pb.push(`après la suppression : ${devis} devis, ${blocs} bloc(s), ${compteurs} compteur(s) au lieu de 0, 0, 0.`);
+      }
     }
   } catch (e) {
     pb.push(`la procédure n’a pas pu se jouer : ${e.message.split('\n')[0]}`);

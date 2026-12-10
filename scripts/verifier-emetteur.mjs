@@ -2254,10 +2254,22 @@ if (!E) {
        table, éprouvé par l'essai `essais-section-49-instantane.sql` (cas 9,
        une enveloppe `security definer`). Sa forme ENTIÈRE est comparée par
        `verifier-devis` (section 27). */
+    /* …ET `valider_devis` DANS LA LISTE « ÉMETTEUR » DEPUIS 2c-3b-1 (section
+       55, décidé au commit du schéma ; cahier 2c-3b §3.6) : elle ne lit
+       AUCUNE de ces six tables — c'est `instantane_du_devis`, qu'elle
+       appelle, qui les lit —, mais elle NOMME la clé `'emetteur'` de
+       l'instantané (`v_inst->'emetteur'->>'logo_chemin'`, le logo à vérifier
+       dans `logos`), et cette règle lit les chaînes. Elle est `security
+       definer` : l'exception NOMMÉE de C16 (`verifier-legal`), la seule
+       admise ci-dessous — elle écrit ce qu'aucun client n'écrit (le bloc
+       figé, le compteur, le numéro). Sa forme entière est comparée par
+       `verifier-legal`, et l'essai 55 éprouve sa garde (OP027, cas 9 et 17). */
     const PRIVEES = /\b(tarifs_pro|emetteur_assurances|emetteur_lieux_depot|emetteur_labels|emetteur_sous_traitants|emetteur)\b/;
+    const DEFINER_PERMISES = ['valider_devis'];
     const LISTES = [
       { tables: /\b(emetteur_assurances|emetteur)\b/,
-        permises: ['tient_l_emetteur', 'tient_l_assurance', 'emetteur_incomplet', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
+        permises: ['tient_l_emetteur', 'tient_l_assurance', 'emetteur_incomplet', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis',
+          'valider_devis'] },
       { tables: /\btarifs_pro\b/,
         permises: ['tient_les_tarifs', 'emetteur_incomplet', 'mes_donnees', 'artisans_urgence', 'tient_l_urgence', 'instantane_du_devis'] },
       { tables: /\bemetteur_lieux_depot\b/,
@@ -2273,15 +2285,19 @@ if (!E) {
     const lisent = fonctions.filter((f) => PRIVEES.test(f.corps));
     const horsListe = [...new Set(LISTES.flatMap((l) => fonctions
       .filter((f) => l.tables.test(f.corps) && !l.permises.includes(f.nom)).map((f) => f.nom)))];
-    const definer = [...new Set(lisent.filter((f) => /security\s+definer/i.test(f.attributs)).map((f) => f.nom))];
+    const definer = [...new Set(lisent.filter((f) => /security\s+definer/i.test(f.attributs)).map((f) => f.nom))]
+      .filter((n) => !DEFINER_PERMISES.includes(n));
+    const definerNommees = [...new Set(lisent.filter((f) => /security\s+definer/i.test(f.attributs)).map((f) => f.nom))];
     const vues = [...SCHEMA.matchAll(/create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+[\s\S]*?;/gi)]
       .filter((m) => PRIVEES.test(m[0]));
     verifier(`aucune fonction hors d’une liste fermée ne lit ces six tables, quel que soit son nom (${lisent.length} sur ${fonctions.length})`,
       fonctions.length >= 60 && lisent.length >= 2 && horsListe.length === 0,
       horsListe.join(', ') || 'le lecteur ne trouve plus les fonctions : il est devenu aveugle');
-    verifier('…aucune de celles qui les lisent n’est `security definer`, et aucune vue ne les nomme',
-      lisent.length >= 2 && definer.length === 0 && vues.length === 0,
-      `${definer.join(', ')} ${vues.length} vue(s)`);
+    verifier('…aucune de celles qui les lisent n’est `security definer` — sauf `valider_devis` (2c-3b-1), l’exception nommée de C16, '
+      + 'qui ne fait que NOMMER la clé `emetteur` de l’instantané —, et aucune vue ne les nomme',
+      lisent.length >= 2 && definer.length === 0 && vues.length === 0
+        && JSON.stringify(definerNommees.sort()) === JSON.stringify(DEFINER_PERMISES),
+      `${definerNommees.join(', ')} ${vues.length} vue(s)`);
     /* LA PORTE ÉTROITE DE `motifs_refus_remise` (lot 2b-1) : ses corps, sans
        commentaires ni chaînes, nomment `emetteur` UNE fois, dans UNE lecture
        d'UNE colonne — le régime. Une seconde lecture (le nom de
@@ -2674,7 +2690,9 @@ console.log('\n4. L’ESSAI SQL — des refus, une donnée qui existe, et les m�
   verifier('les cas des relectures : RCS ou non pour l’adresse, identité d’administration, capital, « EI » seul, date forcée, catalogue',
     ['rcs_sans_prefixe_attendu_t', 'rne_conso_attendu_t', 'hors_rcs_conso_attendu_t', 'seul_attendu_identite',
       'snc_rien_attendu_0', 'scs_rien_attendu_0', 'sas_attendu_capital', 'date_forcee_ignoree_attendu_t',
-      'hors_liste_attendu_aucune', 'definer_attendu_0', 'vues_attendu_0'].every((a) => essai.includes(a))
+      /* `definer_attendu_1` depuis 2c-3b-1 : `valider_devis`, seule
+         (`definer_seule_valider_devis_attendu_t`). */
+      'hors_liste_attendu_aucune', 'definer_attendu_1', 'definer_seule_valider_devis_attendu_t', 'vues_attendu_0'].every((a) => essai.includes(a))
     && /update public\.emetteur set denomination_ei = 'EI' where pro_id = :B;\s*rollback;/.test(essai),
     'Un essai qui ne montre pas le cas qu’il annonce ne prouve rien.');
 

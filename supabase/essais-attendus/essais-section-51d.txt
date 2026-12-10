@@ -58,7 +58,7 @@ valeurs-jugees: 2
 |   42501 permission denied for table professional_profiles
 [valeurs]
 | declaration_exportee_sans_reconnu_attendu_t = t
-| nb_cles_attendu_51 = 51
+| nb_cles_attendu_53 = 53
 [sortie]
 | === 0. La donnée existe : 5 comptes, 2 j aime, 1 abonnement, 2 réponses, 1 conversation, 2 messages, 1 signalement, 1 dispo (attendu : 5 | 2 | 1 | 2 | 1 | 2 | 1 | 1)
 | comptes | j_aime | abonnements | reponses | conversations | messages | signalements | dispo
@@ -400,26 +400,26 @@ valeurs-jugees: 2
 | SET
 | ERREUR 42501 Cette action est réservée à l'administration d'Opus.
 | ROLLBACK
-| --- J1. Les clés de l export, en LISTE FERMÉE — depuis 2b-5, mes_lieux_de_depot (section 46.2 bis) en plus ; depuis 2b-6, mes_signes_de_qualite et mes_sous_traitants (46.2 ter et quater) (attendu : 51 | t | t)
+| --- J1. Les clés de l export, en LISTE FERMÉE — depuis 2b-5, mes_lieux_de_depot (section 46.2 bis) en plus ; depuis 2b-6, mes_signes_de_qualite et mes_sous_traitants (46.2 ter et quater) ; depuis 2c-3b-1, mes_devis_valides et numerotation_de_mes_devis (section 55 : le bloc figé de chaque devis validé, et le dernier rang donné par année — des données de l artisan, comme devis_emis) (attendu : 53 | t | t)
 | BEGIN
 | SET
 | SET
 | nb_cles | liste_fermee | total_pas_en_tete
 | ----
-| 51 | t | t
+| 53 | t | t
 | (1 row)
 |
 | ROLLBACK
-| --- J1 quater. (2b-2) Un n° de TVA DÉCLARÉ SUR L HONNEUR s exporte sous la MÊME clé, avec son texte et sa date, mais SANS reconnu_le ni vies_le — l export ne dit jamais « reconnu » pour une déclaration ; et la liste fermée des clés ne bouge pas (attendu : t | 51 — 48 jusqu’à 2b-4, mes_lieux_de_depot en plus depuis 2b-5, mes_signes_de_qualite et mes_sous_traitants en plus depuis 2b-6)
+| --- J1 quater. (2b-2) Un n° de TVA DÉCLARÉ SUR L HONNEUR s exporte sous la MÊME clé, avec son texte et sa date, mais SANS reconnu_le ni vies_le — l export ne dit jamais « reconnu » pour une déclaration ; et la liste fermée des clés ne bouge pas (attendu : t | 53 — 48 jusqu’à 2b-4, mes_lieux_de_depot en plus depuis 2b-5, mes_signes_de_qualite et mes_sous_traitants en plus depuis 2b-6, mes_devis_valides et numerotation_de_mes_devis en plus depuis 2c-3b-1)
 | BEGIN
 | SET
 | INSERT 0 1
 | RESET
 | SET
 | SET
-| declaration_exportee_sans_reconnu_attendu_t | nb_cles_attendu_51
+| declaration_exportee_sans_reconnu_attendu_t | nb_cles_attendu_53
 | ----
-| t | 51
+| t | 53
 | (1 row)
 |
 | ROLLBACK
@@ -755,7 +755,10 @@ valeurs-jugees: 2
 | ----
 | (0 rows)
 |
-| --- L1 bis. Les fonctions INVOKER (déclencheurs compris) dont le corps nomme `users` ou une fiche pro sont EXACTEMENT ces huit, chacune appelée en M12 ou en M12 bis — après M2, une colonne fermée nommée par l une d elles la ferait échouer EN ENTIER (relecture M2, BASE-1 et APP-M2-2 ; attendu : ajoute_au_portfolio, artisans_urgence, emetteur_incomplet, est_un_pro, exige_un_compte_pro, fil_filtre, mes_conversations, tient_l_urgence)
+| --- L1 bis. Les fonctions INVOKER (déclencheurs compris) dont le corps nomme `users` ou une fiche pro sont EXACTEMENT ces neuf, chacune appelée en M12 ou en M12 bis, sauf la neuvième — après M2, une colonne fermée nommée par l une d elles la ferait échouer EN ENTIER (relecture M2, BASE-1 et APP-M2-2 ; attendu : ajoute_au_portfolio, artisans_urgence, emetteur_incomplet, est_un_pro, exige_un_compte_pro, fil_filtre, mes_conversations, tient_l_urgence, tient_le_compteur_de_devis)
+|     (la neuvième depuis 2c-3b-1, section 55 : le déclencheur du compteur des numéros de devis ne lit que professional_profiles.id, une colonne OUVERTE,
+|      pour reconnaître la cascade de la suppression du compte ; aucun client n écrit le compteur — seule valider_devis, definer, et la cascade —,
+|      et l essai 55 l appelle, cas 10 et 11)
 | fonction
 | ----
 | ajoute_au_portfolio
@@ -766,7 +769,8 @@ valeurs-jugees: 2
 | fil_filtre
 | mes_conversations
 | tient_l_urgence
-| (8 rows)
+| tient_le_compteur_de_devis
+| (9 rows)
 |
 | --- L2. Les quatre fonctions du lot : definer, appelables par un compte connecté, jamais par un visiteur (attendu : 4 | 4 | 0)
 | definer | connecte | visiteur

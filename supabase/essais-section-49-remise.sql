@@ -1416,9 +1416,11 @@ select pg_temp.v(count(*)) as dependances_attendu_0
    and d.refclassid = 'pg_class'::regclass;
 
 \echo '--- 14 e. les deux listes security definer NE BOUGENT PAS (essai 49, cas 27b et 27c ; essai 50, cas 13i) :'
-\echo '          31 ouvertes, 32 fermées, et motifs_refus_remise dans aucune (attendu : 31 | 32 | 0)'
+\echo '          32 ouvertes, 32 fermées, et motifs_refus_remise dans aucune (attendu : 32 | 32 | 0)'
+\echo '          (32 et non plus 31 depuis 2c-3b-1 : valider_devis, l exception nommée de C16, s y ajoute ; la liste'
+\echo '          nominative est dans l essai 49, cas 27b bis)'
 select pg_temp.v(count(*) filter (where has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')))
-         as definer_ouvertes_attendu_31,
+         as definer_ouvertes_attendu_32,
        pg_temp.v(count(*) filter (where not (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))))
          as definer_fermees_attendu_32,
        pg_temp.v(count(*) filter (where p.proname = 'motifs_refus_remise')) as elle_n_y_est_pas_attendu_0

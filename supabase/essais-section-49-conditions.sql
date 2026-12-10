@@ -706,7 +706,9 @@ select t.tgname, pg_get_triggerdef(t.oid) like '%AFTER UPDATE OF remise_centieme
   from pg_trigger t
  where t.tgrelid = 'public.devis'::regclass and not t.tgisinternal
  order by 1;
-\echo '    attendu : trg_recalcule_apres_reduction t ; trg_tient_le_devis f ; trg_tient_le_lien_du_devis f'
+\echo '    attendu : trg_fige_le_devis f ; trg_recalcule_apres_reduction t ; trg_tient_le_devis f ; trg_tient_le_lien_du_devis f'
+\echo '    (trg_fige_le_devis depuis 2c-3b-1, section 55 : un devis validé ne se modifie plus ; il passe EN TÊTE, l ordre des noms'
+\echo '     en collation C fait l ordre des déclencheurs « before », et le figeage doit venir avant tout le reste)'
 
 
 -- ==========================================================================

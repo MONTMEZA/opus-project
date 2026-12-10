@@ -210,7 +210,7 @@ valeurs-jugees: 184
 | set_null_d_une_seule_attendu_t = t
 | rapprochement_unique_attendu_t = t
 | devis_id_pro_unique_attendu_t = t
-| definer_ouvertes_attendu_31 = 31
+| definer_ouvertes_attendu_32 = 32
 | definer_fermees_attendu_32 = 32
 | mise_a_jour_attendu_1 = 1
 | identifiant_garde_attendu_t = t
@@ -985,10 +985,10 @@ valeurs-jugees: 184
 | ----
 | t | t
 |
-| --- 13i. les listes 27b et 27c de l essai 49 : le lot P n y ajoute aucune fonction security definer (31 = les 24 d avant lui, plus admin_valider_pieces du lot S-a, peut_faire_un_devis du lot S-b, remonter_publication du lot S-c, et profil_public, ma_fiche_pro, admin_etat_des_fiches, mes_donnees_sans_masquage du lot S-d ; 32 = les 27 d avant, plus les trois déclencheurs definer du lot S-b, tient_le_signalement du lot S-d et recalcule_apres_reduction du lot 2a)
-| definer_ouvertes_attendu_31 | definer_fermees_attendu_32
+| --- 13i. les listes 27b et 27c de l essai 49 : le lot P n y ajoute aucune fonction security definer (31 = les 24 d avant lui, plus admin_valider_pieces du lot S-a, peut_faire_un_devis du lot S-b, remonter_publication du lot S-c, et profil_public, ma_fiche_pro, admin_etat_des_fiches, mes_donnees_sans_masquage du lot S-d, et, depuis 2c-3b-1, valider_devis, l exception nommée de C16 — d où 32 ; 32 fermées = les 27 d avant, plus les trois déclencheurs definer du lot S-b, tient_le_signalement du lot S-d et recalcule_apres_reduction du lot 2a)
+| definer_ouvertes_attendu_32 | definer_fermees_attendu_32
 | ----
-| 31 | 32
+| 32 | 32
 |
 |
 | === 14. L IDENTIFIANT EST FIGÉ — update … set id = <autre> : il reste ===

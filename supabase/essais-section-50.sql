@@ -744,9 +744,9 @@ select c.confrelid = 'public.devis'::regclass as vers_devis_attendu_t,
 \echo '--- 13h. les deux index UNIQUES'
 select (select indisunique from pg_index where indexrelid = 'public.idx_base_postes_rapprochement'::regclass) as rapprochement_unique_attendu_t,
        (select indisunique from pg_index where indexrelid = 'public.idx_devis_id_pro'::regclass) as devis_id_pro_unique_attendu_t;
-\echo '--- 13i. les listes 27b et 27c de l essai 49 : le lot P n y ajoute aucune fonction security definer (31 = les 24 d avant lui, plus admin_valider_pieces du lot S-a, peut_faire_un_devis du lot S-b, remonter_publication du lot S-c, et profil_public, ma_fiche_pro, admin_etat_des_fiches, mes_donnees_sans_masquage du lot S-d ; 32 = les 27 d avant, plus les trois déclencheurs definer du lot S-b, tient_le_signalement du lot S-d et recalcule_apres_reduction du lot 2a)'
+\echo '--- 13i. les listes 27b et 27c de l essai 49 : le lot P n y ajoute aucune fonction security definer (31 = les 24 d avant lui, plus admin_valider_pieces du lot S-a, peut_faire_un_devis du lot S-b, remonter_publication du lot S-c, et profil_public, ma_fiche_pro, admin_etat_des_fiches, mes_donnees_sans_masquage du lot S-d, et, depuis 2c-3b-1, valider_devis, l exception nommée de C16 — d où 32 ; 32 fermées = les 27 d avant, plus les trois déclencheurs definer du lot S-b, tient_le_signalement du lot S-d et recalcule_apres_reduction du lot 2a)'
 select count(*) filter (where has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))
-         as definer_ouvertes_attendu_31,
+         as definer_ouvertes_attendu_32,
        count(*) filter (where not (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')))
          as definer_fermees_attendu_32
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace

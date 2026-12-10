@@ -14206,10 +14206,36 @@ comment on column public.devis.energie_sous_traitants is
   'sous-traitants DISTINCTS, dans l’ordre, et figera leur identité et leur label. 49.4 septies.';
 
 -- --------------------------------------------------------------------------
---  49.5 Les contraintes — quarante-quatre ici (sept de plus depuis 2b-5,
---       trois de plus depuis 2b-6), toutes en `_check`, et une
---       quarante-cinquième en 49.6 ter (`devis_calculs_check`, posée APRÈS
---       son rattrapage)
+--  49.4 octies LE NUMÉRO ET LA DATE D'UN DEVIS VALIDÉ (lot 2c, étape 2c-3b-1,
+--              10/12/2026)
+--
+--  Posés par `valider_devis` (section 55) et par rien d'autre : HORS des
+--  `grant` de 49.7, ils naissent fermés au téléphone (un client qui les
+--  envoie rend 42501 sur la requête ENTIÈRE). Vides sur un brouillon, tous
+--  remplis sur un devis validé (`devis_remis_check`, 49.5). Les deux index
+--  uniques du numéro (49.8) sont PARTIELS, et il le faut.
+-- --------------------------------------------------------------------------
+alter table public.devis add column if not exists annee    integer;
+alter table public.devis add column if not exists rang     integer;
+alter table public.devis add column if not exists numero   text;
+alter table public.devis add column if not exists remis_le timestamptz;
+
+comment on column public.devis.annee is
+  'L’année du numéro, celle du jour de Paris de la validation. Vide sur un brouillon. 49.4 octies.';
+comment on column public.devis.rang is
+  'Le rang dans l’année, donné par devis_compteurs ; jamais redonné à un autre devis de ce compte. '
+  'Vide sur un brouillon. 49.4 octies.';
+comment on column public.devis.numero is
+  'DEV-AAAA-NNNN, au moins quatre chiffres. Vide sur un brouillon. 49.4 octies.';
+comment on column public.devis.remis_le is
+  'L’instant de la validation, now() de la transaction ; la page imprime son jour à Paris. Vide sur '
+  'un brouillon (le nom interne reste « remis », l’écran dit « validé »). 49.4 octies.';
+
+-- --------------------------------------------------------------------------
+--  49.5 Les contraintes — quarante-cinq ici (sept de plus depuis 2b-5,
+--       trois de plus depuis 2b-6, une de plus depuis 2c-3b-1 :
+--       `devis_remis_check`), toutes en `_check`, et une quarante-sixième
+--       en 49.6 ter (`devis_calculs_check`, posée APRÈS son rattrapage)
 --
 --  `src/lib/erreurs.js` ne reconnaît une contrainte qu'à ce suffixe, et
 --  donne à chacune une phrase qui dit QUOI FAIRE (`MESSAGES_CONTRAINTE`).
@@ -14291,11 +14317,26 @@ alter table public.devis add constraint devis_retenue_check
 alter table public.devis drop constraint if exists devis_source_check;
 alter table public.devis add constraint devis_source_check
   check (source in ('manuelle', 'demande', 'urgence'));
-/* UNE valeur : quatre statuts que rien ne produit seraient quatre valeurs
-   mortes. La contrainte se refait au lot 2. */
+/* DEUX valeurs : le brouillon, et le devis validé (2c-3b-1) — le nom
+   interne reste `remis`, l'écran dit « Validé » (décision Q1 du 10/12).
+   Aucune autre : un statut que rien ne produit serait une valeur morte. Le
+   passage à `remis` n'est permis qu'à `valider_devis` (section 55) : le
+   figeage (`fige_le_devis`, 55.5) refuse tout autre chemin, même celui de
+   l'éditeur SQL, et il passe AVANT cette contrainte. */
 alter table public.devis drop constraint if exists devis_statut_check;
 alter table public.devis add constraint devis_statut_check
-  check (statut in ('brouillon'));
+  check (statut in ('brouillon', 'remis'));
+/* LE NUMÉRO ET LA DATE D'UN DEVIS VALIDÉ (49.4 octies) : tous vides sur un
+   brouillon, tous remplis et COHÉRENTS sur un devis validé — l'année est
+   celle du jour de Paris de `remis_le`, et le numéro s'écrit à partir de
+   l'année et du rang. `lpad(r, 4)` TRONQUE 10000 en 1000 (mesuré) : d'où
+   `greatest(4, length(…))`, la même forme que dans `valider_devis`. */
+alter table public.devis drop constraint if exists devis_remis_check;
+alter table public.devis add constraint devis_remis_check
+  check ((statut = 'brouillon' and annee is null and rang is null and numero is null and remis_le is null)
+      or (statut = 'remis' and remis_le is not null and rang >= 1
+          and annee = extract(year from (remis_le at time zone 'Europe/Paris'))::integer
+          and numero = 'DEV-' || annee::text || '-' || lpad(rang::text, greatest(4, length(rang::text)), '0')));
 /* Un garde-fou : `tient_le_devis()` la rend vraie par construction. */
 alter table public.devis drop constraint if exists devis_totaux_check;
 alter table public.devis add constraint devis_totaux_check
@@ -14775,8 +14816,13 @@ comment on column public.devis_tva.taux_tva_centiemes is
 --  NOMMÉS, parce que deux déclencheurs du même moment s'exécutent dans
 --  l'ordre ALPHABÉTIQUE DE LEURS NOMS, déclencheurs de clé étrangère
 --  `RI_ConstraintTrigger_…` compris (un `R` majuscule passe avant `t`).
---  Le lot 2 ajoutera sur `devis` un déclencheur de figeage dont l'ordre par
---  rapport à `trg_tient_le_devis` comptera.
+--  Depuis 2c-3b-1, le FIGEAGE (section 55.5) passe AVANT eux, et l'ordre
+--  compte : `trg_fige_le_devis` < `trg_tient_le_devis` <
+--  `trg_tient_le_lien_du_devis` sur le devis ; `trg_fige_la_ligne_de_devis`
+--  < `trg_tient_la_ligne_de_devis` sur une ligne (mesuré, catalogue). Le
+--  figeage regarde la ligne AVANT que `tient_le_devis` n'y pose l'horloge et
+--  `modifie_le` : c'est ce qui laisse passer la cascade d'un lien vers vide
+--  (la porte D11, 55.5).
 --
 --  L'ORDRE RÉEL D'UNE INSERTION DE LIGNE, une seule chaîne, une seule
 --  transaction : `trg_tient_la_ligne_de_devis` (avant) → les contraintes de
@@ -15102,6 +15148,7 @@ declare
   v_horloge    bigint;
   v_pct        integer;
   v_montant    bigint;
+  v_statut     text;
   v_taux       integer[];
   v_brut       bigint[];
   v_nb         integer[];
@@ -15109,12 +15156,21 @@ declare
   v_remise     bigint;
   v_parts      bigint[];
 begin
-  select d.generation, d.remise_centiemes, d.remise_centimes into v_horloge, v_pct, v_montant
+  select d.generation, d.remise_centiemes, d.remise_centimes, d.statut into v_horloge, v_pct, v_montant, v_statut
     from public.devis d
    where d.id = p_devis
      for no key update;
   if not found then
     return;
+  end if;
+  -- UN DEVIS VALIDÉ NE SE RECALCULE PLUS (2c-3b-1). Le statut est lu SOUS le
+  -- MÊME verrou : c'est la barrière qui tient quand une ligne est en cours
+  -- d'écriture au moment où le devis se valide (procédure P3 : la ligne,
+  -- réveillée après la validation, est refusée ICI, avec la phrase des
+  -- lignes). Le figeage (55.5) en est la seconde ceinture.
+  if v_statut <> 'brouillon' then
+    raise exception 'Ce devis est validé : ses lignes ne se modifient plus. Rien n’a été enregistré.'
+      using errcode = 'OP003';
   end if;
   if p_generation is not null and p_generation <= v_horloge then
     raise exception 'Ce devis a reçu entre-temps une modification plus récente — peut-être depuis un autre appareil. Cette ligne, plus ancienne, n''a pas été enregistrée, pour ne pas écraser la plus récente. Rien de ce qui est enregistré n''est perdu : rouvrez le devis pour voir sa dernière version, puis réessayez.'
@@ -15304,7 +15360,8 @@ comment on function public.tient_la_ligne_de_devis() is
   'Refuse un numéro d''écriture absent ou hors bornes (OP016), nettoie une ligne (le blanc n''est '
   'pas une valeur), pose son total et sa date. Section 49.6.';
 comment on function public.recalcule_devis(uuid, bigint) is
-  'Recalcule EN ENTIER la ventilation d''un devis, sous FOR NO KEY UPDATE, après avoir refusé une '
+  'Recalcule EN ENTIER la ventilation d''un devis, sous FOR NO KEY UPDATE, après avoir refusé un '
+  'devis validé (OP003, 2c-3b-1), une '
   'écriture de ligne plus ancienne que l''horloge du devis (OP015) et la 501e ligne (OP014) ; répartit '
   'la réduction sur le total entre les taux, au plus fort reste (lot 2a). Un numéro VIDE = un recalcul '
   'sans écriture de ligne (suppression, réduction). Exécutable par aucun client. Section 49.6.';
@@ -15504,6 +15561,14 @@ comment on function public.peut_faire_un_devis(uuid, uuid) is
 --  `devis_calculs_check` est posée APRÈS, et c'est pour cela qu'elle vit
 --  ici et pas en 49.5 : avant le rattrapage, un devis existant la violerait,
 --  et une base déjà en service refuserait de rejouer ce fichier.
+--
+--  UN DEVIS VALIDÉ N'EST NI COMPTÉ NI RÉCRIT (2c-3b-1) : `statut =
+--  'brouillon'` dans les deux requêtes de la garde et dans le rattrapage.
+--  Sans lui, un rejeu de ce fichier sur une base qui porte un devis validé
+--  ferait lever le figeage (OP003) au milieu d'une migration (mesuré par
+--  l'essai 55, cas 20, qui rejoue CE fichier — jamais une copie du bloc) ;
+--  et la phrase de la garde (« retirez … le brouillon entier ») serait
+--  fausse pour un devis qui ne se corrige plus.
 -- --------------------------------------------------------------------------
 do $garde_rattrapage_49$
 declare
@@ -15529,7 +15594,8 @@ begin
                                     from public.devis_lignes l
                                    where l.devis_id = d.id and l.type = 'option') y
                            group by y.taux) u) as options
-            from public.devis d) x
+            from public.devis d
+           where d.statut = 'brouillon') x
    where x.options > v_plafond;
   if v_n > 0 then
     raise exception 'Rattrapage du lot 2a (schema.sql, section 49.6 ter) arrêté avant d''écrire quoi que ce soit. Devis dont le total toutes options comprises, une fois recalculé, dépasserait 99 999 999,99 € — le plafond que le lot 2a impose désormais : %. Laissé ainsi, un tel devis ferait échouer plus tard une écriture qui ne le regarde pas, comme la suppression du compte d''un client. Retirez-lui l''option de trop (ou le brouillon entier), puis rejouez. Devis concernés : %.', v_n, v_ids;
@@ -15541,6 +15607,7 @@ begin
     into v_n, v_ids
     from public.devis d
    where d.generation >= v_borne
+     and d.statut = 'brouillon'
      and d.total_ttc_options_centimes < d.total_ttc_centimes;
   if v_n > 0 then
     raise exception 'Rattrapage du lot 2a (schema.sql, section 49.6 ter) arrêté avant d''écrire quoi que ce soit. Devis dont le numéro d''écriture est à la borne (9 007 199 254 740 991) et que le rattrapage devrait récrire : %. Seule une application modifiée a pu y mettre ce numéro, et un tel devis ne peut plus être récrit : son total toutes options comprises ne peut pas être posé, et devis_calculs_check le refuserait. Retirez ces brouillons depuis l''éditeur SQL de Supabase, puis rejouez. Devis concernés : %.', v_n, v_ids;
@@ -15550,6 +15617,7 @@ end $garde_rattrapage_49$;
 update public.devis
    set generation = generation + 1
  where generation < 9007199254740991
+   and statut = 'brouillon'
    and (total_ttc_options_centimes < total_ttc_centimes
         or (total_ttc_options_centimes = 0
             and exists (select 1 from public.devis_lignes l
@@ -15701,6 +15769,10 @@ create policy "ventilation de mes devis" on public.devis_tva
      travaux d'énergie et du label RGE (`energie_travaux`,
      `energie_sans_label`, `energie_sous_traitance`, `energie_sous_traitants`,
      49.4 septies) — quatre réponses de l'artisan, aucune date.
+     Depuis 2c-3b-1, quatre colonnes de plus, et elles restent HORS de ces
+     listes : le numéro et la date d'un devis validé (`annee`, `rang`,
+     `numero`, `remis_le`, 49.4 octies). Seule `valider_devis` (section 55)
+     les écrit, comme `statut`.
    Une colonne que l'application enverrait sans que la liste la rende ferait
    refuser la requête ENTIÈRE (42501) : c'est pourquoi `verifier-devis`
    compare cette liste à ce que l'application envoie, et l'essai du lot 2a la
@@ -15753,6 +15825,24 @@ create index if not exists idx_devis_emis_client  on public.devis (client_id);
 create index if not exists idx_devis_emis_demande on public.devis (quote_request_id);
 create index if not exists idx_devis_emis_urgence on public.devis (sos_request_id);
 create index if not exists idx_devis_lignes_devis on public.devis_lignes (devis_id, ordre, id);
+
+/* LE NUMÉRO D'UN DEVIS VALIDÉ (2c-3b-1) — la SECONDE défense du compteur
+   (55.1) : deux devis du même compte ne portent jamais le même rang dans
+   l'année, ni le même numéro. Un 23505 sur eux ne doit JAMAIS remonter à
+   l'écran comme « cela existe déjà » : le compteur le rend impossible ; s'il
+   arrivait, c'est une faute d'Opus.
+
+   ILS DOIVENT RESTER PARTIELS (`where … is not null`), et ce n'est pas une
+   économie de place. C'est ce qui fait de `annee`, `rang` et `numero` des
+   colonnes « non-clé » pour PostgreSQL : un `UPDATE` qui touche une colonne
+   d'un index unique utilisable par une clé étrangère prend `FOR UPDATE` au
+   lieu de `FOR NO KEY UPDATE`, et un index partiel n'en est pas un
+   (documentation, « Explicit Locking »). Mesuré par la critique BS
+   (procédure P3) : `idx_devis_numero` recréé en index unique ordinaire, la
+   validation et une ligne écrite au même moment s'interbloquent (40P01).
+   L'essai 55 (cas 16) relève dans le catalogue qu'ils sont partiels. */
+create unique index if not exists idx_devis_rang   on public.devis (pro_id, annee, rang) where rang is not null;
+create unique index if not exists idx_devis_numero on public.devis (pro_id, numero)      where numero is not null;
 
 -- --------------------------------------------------------------------------
 --  49.9 CE QU'IL MANQUE POUR REMETTRE CE DEVIS (lot 2b, étape 2b-1,
@@ -15902,7 +15992,9 @@ create index if not exists idx_devis_lignes_devis on public.devis_lignes (devis_
 --  réservait à une garde d'urgence restée sans objet. La garde d'urgence
 --  n'est pas née (2b-3 : une urgence ne dépend jamais de l'origine du
 --  devis, et ce que l'étape refuse est une contrainte ou un motif) :
---  `OP028` reste libre.
+--  `OP028` est resté libre jusqu'à 2c-3b-1, qui le donne à la validation
+--  (section 55 : une version de l'application que la base ne sait pas
+--  figer).
 --
 --  « VIDE » = `null`, AU SENS DE LA CLASSE DE BLANCS DU PROJET.
 --  `tient_le_devis()` (49.6, point 1) range comme `null` un objet, une
@@ -19278,6 +19370,608 @@ create policy "lecture de mes logos" on storage.objects
     and (storage.foldername(name))[1] in (select e::text from public.mes_entreprises() e)
   );
 
+-- ==========================================================================
+--  55. LA VALIDATION D'UN DEVIS — le numéro, la photo figée, et plus rien
+--      ne bouge (lot 2c, étape 2c-3b-1, 10/12/2026)
+--
+--  Un artisan dont la liste « Pour le remettre » est vide valide son devis
+--  (« Valider et numéroter », décision Q1 du 10/12) : la BASE, en UNE
+--  transaction, lui donne un numéro `DEV-AAAA-NNNN` qui ne sera jamais
+--  redonné à un autre devis du même compte, garde la PHOTO complète de ce
+--  qu'il a vu (`devis_figes`), et refuse ensuite toute écriture sur le devis
+--  et ses lignes (OP003). Le nom interne reste `remis` (le statut, la
+--  colonne `remis_le`) ; l'écran dit « Validé ». Rien ne part chez le client
+--  (lot 2c-4).
+--
+--  LA BASE EST LA SEULE AUTORITÉ : le téléphone n'envoie que l'identifiant
+--  du devis, l'empreinte de l'aperçu qu'il a montré (calculée par la BASE et
+--  reçue par lui) et ses deux numéros de version, que la base compare à sa
+--  liste fermée. Un téléphone modifié ne peut figer ni un autre total, ni une
+--  autre entreprise, ni un autre client, ni un statut sans « essai ».
+--
+--  POSÉE ICI, APRÈS LA SECTION 54 ET AVANT L'EXPORT (42) : la clé étrangère
+--  du bloc figé vise `devis (id, pro_id)`, dont l'index unique naît en
+--  section 50 (`idx_devis_id_pro`) — en « 49.11 », elle échouerait sur une
+--  base neuve ; et `mes_donnees()` doit pouvoir nommer les deux tables
+--  nouvelles. Ce qui MODIFIE un objet existant (le statut, la garde du
+--  recalcul, le rattrapage, les index, les quatre colonnes) vit EN PLACE en
+--  section 49 : une règle ne s'écrit qu'à un endroit.
+--
+--  CE QUI EST MESURÉ (PostgreSQL 16, grappe privée) : `essais-section-55.sql`
+--  (le compteur, le figeage et ses portes, les refus OP027 à OP033, les
+--  barrières éprouvées par des copies DÉRIVÉES de la vraie fonction, le jour
+--  de Paris à des instants fixés) et les quatre procédures à DEUX sessions
+--  de `scripts/jouer-essais-sql.mjs` (P1 deux validations du même devis, P2
+--  deux devis de la même entreprise, P3 une ligne écrite pendant la
+--  validation, P4 la validation contre la suppression du compte).
+-- ==========================================================================
+
+-- --------------------------------------------------------------------------
+--  55.1 Le compteur des numéros — par entreprise et par année ; il ne
+--  redescend JAMAIS.
+--
+--  `max(rang) + 1` redonnait le numéro du devis de plus haut rang une fois ce
+--  devis supprimé (mesuré, PostgreSQL 16 ; l'essai 55, cas 19, le montre par
+--  une copie dérivée). Le compteur, lui, ne recule pas, ne change ni
+--  d'entreprise ni d'année, et ne se retire pas tant que la fiche pro existe
+--  (OP003) ; la cascade du COMPTE l'emporte — un compte supprimé emporte son
+--  compteur, et un nouveau compte sur le même SIREN repart de 1 : « jamais
+--  redonné à un autre devis DE CE COMPTE ».
+--
+--  `insert … on conflict do update set dernier = c.dernier + 1 returning` :
+--  deux validations simultanées de deux devis de la même entreprise se
+--  SÉRIALISENT sur la ligne du compteur (procédure P2 : la seconde attend,
+--  puis rend le rang suivant, sans interblocage).
+--
+--  Lisible par son artisan seul (l'export le rend) ; écrit par
+--  `valider_devis` seule : aucun droit d'écriture pour un client.
+-- --------------------------------------------------------------------------
+create table if not exists public.devis_compteurs (
+  pro_id  uuid    not null references public.professional_profiles(id) on delete cascade,
+  annee   integer not null,
+  dernier integer not null,
+  primary key (pro_id, annee)
+);
+alter table public.devis_compteurs drop constraint if exists devis_compteur_check;
+-- La borne basse n'est pas une règle (aucun devis ne s'est validé avant
+-- 2026) : 2000 laisse jouer l'année de bord sur une copie dérivée datée du
+-- 31/12/2025 (essai 55, cas 18). 2026 la rendait inconstructible (mesuré :
+-- 23514 `devis_compteur_check`).
+alter table public.devis_compteurs add constraint devis_compteur_check
+  check (annee between 2000 and 9999 and dernier >= 1);
+
+create or replace function public.tient_le_compteur_de_devis()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if tg_op = 'DELETE' then
+    -- Seule la cascade du compte l'emporte : la fiche pro n'est plus là.
+    if exists (select 1 from public.professional_profiles p where p.id = old.pro_id) then
+      raise exception 'Le compteur des numéros de devis ne se retire pas : un numéro donné ne doit jamais être redonné.'
+        using errcode = 'OP003';
+    end if;
+    return old;
+  end if;
+  if new.pro_id <> old.pro_id or new.annee <> old.annee or new.dernier < old.dernier then
+    raise exception 'Le compteur des numéros de devis ne recule jamais : un numéro donné ne doit jamais être redonné.'
+      using errcode = 'OP003';
+  end if;
+  return new;
+end;
+$$;
+create or replace trigger trg_tient_le_compteur_de_devis
+  before update or delete on public.devis_compteurs
+  for each row execute function public.tient_le_compteur_de_devis();
+
+alter table public.devis_compteurs enable row level security;
+drop policy if exists "mes compteurs de devis" on public.devis_compteurs;
+create policy "mes compteurs de devis" on public.devis_compteurs
+  for select to authenticated using (pro_id in (select public.mes_entreprises()));
+revoke all on public.devis_compteurs from anon, authenticated;
+grant select on public.devis_compteurs to authenticated;
+
+comment on table public.devis_compteurs is
+  'Le dernier rang de devis donné, par entreprise et par année : il ne redescend jamais, ne se retire '
+  'pas (sauf avec le compte). Écrit par valider_devis seule, lu par son artisan seul. Section 55.1 '
+  '(lot 2c, étape 2c-3b-1).';
+
+-- --------------------------------------------------------------------------
+--  55.2 Le statut d'Opus et les rendus acceptés — ÉCRITS PAR UNE MIGRATION,
+--  et par rien d'autre.
+--
+--  Deux fonctions `sql stable` qui rendent une CONSTANTE.
+--  - `statut_d_opus()` vaut `'essai'` tant que `STATUT` (src/data/legal.js)
+--    vaut `'essai'` ; `verifier-legal` compare les deux. Il est FIGÉ sur
+--    chaque devis validé : un devis validé pendant l'essai garde « Document
+--    d'essai — sans valeur », même quand Opus ne sera plus en essai.
+--  - `rendus_acceptes()` liste les triplets (instantané, composition,
+--    gabarit) que la base sait FIGER ; `verifier-apercu` le compare à
+--    `VERSION_INSTANTANE` et `VERSIONS_DU_RENDU` à partir de 2c-3b-2.
+--
+--  POURQUOI {3, 5, 6} DÈS CETTE MIGRATION, ET PAS {3, 5, 5} : le code
+--  d'aujourd'hui (composition 5, gabarit 5) NE SAIT PAS composer la page
+--  d'un devis validé (mesuré : `devisHtml` lève, et le tampon refuse un
+--  numéro qui n'est pas en attente) ; 2c-3b-2 ajoute ce chemin dans
+--  `devis-html.js`, ce qui fait monter le gabarit à 6 (la règle
+--  `gabarit_code` de l'étape 0) ; la composition reste 5. Accepter (5, 5)
+--  laisserait valider — par un appel direct, en essai — un devis dont aucune
+--  version d'Opus ne saurait refaire la page. Avec {3, 5, 6}, l'application
+--  d'aujourd'hui est REFUSÉE (OP028) : c'est le cas 6 bis de l'essai 55.
+--
+--  TOUTE MONTÉE DE VERSION de la page après 2c-3b-2 est donc une livraison
+--  AVEC migration : une ligne ici (la paire ajoutée, l'ancienne gardée),
+--  appliquée AVANT le `git pull`.
+-- --------------------------------------------------------------------------
+create or replace function public.statut_d_opus()
+returns text
+language sql
+stable
+set search_path = public
+as $$ select 'essai'::text $$;
+revoke all on function public.statut_d_opus() from public, anon;
+grant execute on function public.statut_d_opus() to authenticated;
+
+create or replace function public.rendus_acceptes()
+returns jsonb
+language sql
+stable
+set search_path = public
+as $$ select '[{"instantane": 3, "composition": 5, "gabarit": 6}]'::jsonb $$;
+revoke all on function public.rendus_acceptes() from public, anon;
+grant execute on function public.rendus_acceptes() to authenticated;
+
+-- --------------------------------------------------------------------------
+--  55.3 L'empreinte de ce que l'artisan a vu — calculée par la BASE, des
+--  deux côtés (l'aperçu, invoker sous la RLS ; la validation, definer) :
+--  jamais par le téléphone. Mesuré égales des deux côtés.
+--
+--  Le texte d'un `jsonb` est canonique (l'ordre des clés n'y change rien,
+--  mesuré) ; mais `1.0` et `1` donnent deux textes : une empreinte ne se
+--  compare qu'entre deux calculs faits par CETTE fonction. Elle porte
+--  l'instantané ENTIER — le jour et l'année compris — et le statut d'Opus :
+--  « on valide ce qu'on a vu » (décision du 03/11), et le 31 décembre un
+--  aperçu validé le 1er janvier est refusé (OP029).
+-- --------------------------------------------------------------------------
+create or replace function public.empreinte_de_l_apercu(p_instantane jsonb, p_statut text)
+returns text
+language sql
+immutable
+set search_path = public
+as $$ select md5(jsonb_build_object('instantane', p_instantane, 'statut', p_statut)::text) $$;
+revoke all on function public.empreinte_de_l_apercu(jsonb, text) from public, anon;
+grant execute on function public.empreinte_de_l_apercu(jsonb, text) to authenticated;
+
+-- --------------------------------------------------------------------------
+--  55.4 Le bloc figé — la « photo » complète, gardée TELLE QUELLE.
+--
+--  L'instantané tel que la base l'a rendu (14 clés, version 3), l'empreinte,
+--  le statut d'Opus du jour, les deux versions envoyées par le téléphone (et
+--  trouvées dans la liste fermée), et les quatre colonnes du DOCUMENT, vides
+--  jusqu'au rangement (section 56, lot 2c-3b-3).
+--
+--  Clé étrangère COMPOSÉE `(devis_id, pro_id)` : un bloc ne peut pas porter
+--  l'entreprise d'un autre. Aucun droit d'écriture pour un client ; lecture
+--  par son artisan seul. `fige_le_bloc` : seules les colonnes du document
+--  changent (et seule `ranger_le_document` les écrira) ; un bloc ne se
+--  retire qu'avec son devis (la cascade de la suppression du devis, Q2).
+-- --------------------------------------------------------------------------
+create table if not exists public.devis_figes (
+  devis_id          uuid    primary key,
+  pro_id            uuid    not null,
+  instantane        jsonb   not null,
+  empreinte         text    not null,
+  statut_document   text    not null,
+  composition       integer not null,
+  gabarit           integer not null,
+  document_chemin   text,
+  document_octets   bigint,
+  document_etag     text,
+  document_range_le timestamptz,
+  foreign key (devis_id, pro_id) references public.devis (id, pro_id) on delete cascade
+);
+create index if not exists idx_devis_figes_pro on public.devis_figes (pro_id);
+alter table public.devis_figes drop constraint if exists devis_fige_check;
+alter table public.devis_figes add constraint devis_fige_check
+  check (empreinte ~ '^[0-9a-f]{32}$'
+         and statut_document in ('essai', 'particulier', 'micro', 'societe')
+         and jsonb_typeof(instantane) = 'object'
+         and composition >= 1 and gabarit >= 1);
+alter table public.devis_figes drop constraint if exists devis_fige_document_check;
+alter table public.devis_figes add constraint devis_fige_document_check
+  check ((document_chemin is null and document_octets is null and document_etag is null and document_range_le is null)
+      or (document_chemin = pro_id::text || '/' || devis_id::text || '.pdf'
+          and document_octets between 1 and 10485760
+          and document_etag ~ '^"?[0-9A-Za-z-]{8,64}"?$'
+          and document_range_le is not null));
+
+create or replace function public.fige_le_bloc()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if tg_op = 'DELETE' then
+    -- Seule la cascade de la suppression du devis l'emporte : le devis n'est plus là.
+    if exists (select 1 from public.devis d where d.id = old.devis_id) then
+      raise exception 'Le bloc figé d’un devis validé ne se retire pas seul : on supprime le devis entier.'
+        using errcode = 'OP003';
+    end if;
+    return old;
+  end if;
+  -- Seules les colonnes du DOCUMENT changent (ranger, ou ranger de nouveau).
+  if (to_jsonb(new) - array['document_chemin','document_octets','document_etag','document_range_le'])
+       is distinct from (to_jsonb(old) - array['document_chemin','document_octets','document_etag','document_range_le']) then
+    raise exception 'Le bloc figé d’un devis validé ne se modifie plus.'
+      using errcode = 'OP003';
+  end if;
+  return new;
+end;
+$$;
+create or replace trigger trg_fige_le_bloc
+  before update or delete on public.devis_figes
+  for each row execute function public.fige_le_bloc();
+
+alter table public.devis_figes enable row level security;
+drop policy if exists "mes devis figes" on public.devis_figes;
+create policy "mes devis figes" on public.devis_figes
+  for select to authenticated using (pro_id in (select public.mes_entreprises()));
+revoke all on public.devis_figes from anon, authenticated;
+grant select on public.devis_figes to authenticated;
+
+comment on table public.devis_figes is
+  'La photo d’un devis validé : l’instantané calculé par la base, l’empreinte de l’aperçu vu, le '
+  'statut d’Opus du jour et les deux versions qui composent sa page ; puis son document, une fois '
+  'rangé (section 56). Rien n’y change, sauf le document ; il part avec son devis. Section 55.4 '
+  '(lot 2c, étape 2c-3b-1).';
+
+-- --------------------------------------------------------------------------
+--  55.5 Le figeage du devis et de ses lignes — NOMMÉS `trg_fige_…` pour
+--  passer AVANT `trg_tient_…` (ordre alphabétique des déclencheurs du même
+--  moment) : `trg_fige_le_devis` < `trg_tient_le_devis` <
+--  `trg_tient_le_lien_du_devis` ; `trg_fige_la_ligne_de_devis` <
+--  `trg_tient_la_ligne_de_devis` (mesuré, catalogue).
+--
+--  L'ORDRE N'EST PAS UNE COQUETTERIE (mesuré par la critique BS, sabotage
+--  S17) : renommé pour passer APRÈS `trg_tient_le_devis`, le figeage verrait
+--  une ligne dont `tient_le_devis` a déjà monté l'horloge et posé
+--  `modifie_le` ; « seuls les liens changent » ne serait plus vrai, la porte
+--  D11 se fermerait, et la suppression d'une fiche client — puis du COMPTE
+--  d'un particulier dont la demande porte un devis validé — rendrait OP003 :
+--  le droit à l'effacement d'un TIERS bloqué.
+--
+--  LES PORTES, et elles seules :
+--    - la validation elle-même (un brouillon passe à `remis` quand son bloc
+--      existe déjà : `valider_devis` écrit le bloc AVANT le devis) ;
+--    - la cascade qui passe un lien À VIDE (D11) : profondeur ≥ 2 ET seuls
+--      les trois liens changent ET seulement vers vide. `pg_trigger_depth()`
+--      seul ne suffit pas : un autre déclencheur écrit aussi à profondeur 2
+--      (l'essai 55, cas 22 et 22 bis, en pose un pour le prouver) ;
+--    - la suppression du devis ENTIER (décision Q2 du 10/12 : aucun
+--      déclencheur `delete` sur `devis` ; lignes, ventilation et bloc partent
+--      en cascade, le compteur reste) ;
+--    - la cascade de ses lignes (le devis parent n'est plus visible).
+--  Et à l'INSERTION, un devis naît brouillon — même inséré par l'éditeur SQL
+--  (mesuré, BS-13 : sans cette branche, `postgres` insérait un devis
+--  « validé », sans bloc ni compteur).
+--
+--  La garde de `recalcule_devis` (49.6) est la CEINTURE de ce figeage :
+--  quand une ligne est en cours d'écriture au moment où le devis se valide,
+--  c'est elle qui refuse la ligne au réveil (procédure P3 ; retirée, la
+--  ligne est quand même refusée, mais par la porte D11, avec la phrase du
+--  devis : l'oracle de P3 juge la PHRASE).
+-- --------------------------------------------------------------------------
+create or replace function public.fige_le_devis()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  -- Un devis naît brouillon, même inséré par l'éditeur SQL (mesuré : sans
+  -- cette branche, `postgres` insérait un devis « validé » sans bloc).
+  if tg_op = 'INSERT' then
+    if new.statut <> 'brouillon' then
+      raise exception 'Un devis naît brouillon : il ne se valide que par « Valider et numéroter ».'
+        using errcode = 'OP003';
+    end if;
+    return new;
+  end if;
+  if old.statut = 'brouillon' then
+    if new.statut = 'brouillon' then
+      return new;
+    end if;
+    if new.statut = 'remis' and exists (select 1 from public.devis_figes f where f.devis_id = new.id) then
+      return new;
+    end if;
+    raise exception 'Un devis ne se valide que par « Valider et numéroter ».'
+      using errcode = 'OP003';
+  end if;
+  if pg_trigger_depth() >= 2
+     and (to_jsonb(new) - array['client_id','quote_request_id','sos_request_id'])
+         = (to_jsonb(old) - array['client_id','quote_request_id','sos_request_id'])
+     and (new.client_id is null or new.client_id = old.client_id)
+     and (new.quote_request_id is null or new.quote_request_id = old.quote_request_id)
+     and (new.sos_request_id is null or new.sos_request_id = old.sos_request_id) then
+    return new;
+  end if;
+  raise exception 'Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.'
+    using errcode = 'OP003';
+end;
+$$;
+create or replace trigger trg_fige_le_devis
+  before insert or update on public.devis
+  for each row execute function public.fige_le_devis();
+
+create or replace function public.fige_la_ligne_de_devis()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if exists (select 1 from public.devis d
+              where d.id in (case when tg_op = 'INSERT' then new.devis_id else old.devis_id end,
+                             case when tg_op = 'UPDATE' then new.devis_id end)
+                and d.statut <> 'brouillon') then
+    raise exception 'Ce devis est validé : ses lignes ne se modifient plus. Rien n’a été enregistré.'
+      using errcode = 'OP003';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$$;
+create or replace trigger trg_fige_la_ligne_de_devis
+  before insert or update or delete on public.devis_lignes
+  for each row execute function public.fige_la_ligne_de_devis();
+
+-- --------------------------------------------------------------------------
+--  55.6 L'aperçu en UN appel — l'instantané, la liste « Pour le remettre »
+--  (dans l'ordre de `motifs_refus_remise`, `with ordinality`), le statut
+--  d'Opus, les rendus acceptés et l'empreinte, dans UNE requête, donc UNE
+--  horloge (TEL-4 de 2c-3a : deux appels, deux transactions, et à minuit à
+--  Paris la page et la liste jugeaient deux jours différents).
+--  `security invoker` : la RLS et la garde d'`instantane_du_devis` (OP027)
+--  tiennent.
+-- --------------------------------------------------------------------------
+create or replace function public.apercu_du_devis(p_devis uuid)
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = public
+set timezone = 'UTC'
+as $$
+declare
+  v_inst   jsonb;
+  v_statut text := public.statut_d_opus();
+  v_motifs jsonb;
+begin
+  v_inst := public.instantane_du_devis(p_devis);
+  select coalesce(jsonb_agg(jsonb_build_object('rang', m.rang, 'cle', m.cle, 'phrase', m.phrase,
+                                               'nature', m.nature, 'ligne_id', m.ligne_id) order by m.o), '[]'::jsonb)
+    into v_motifs
+    from public.motifs_refus_remise(p_devis) with ordinality as m(rang, cle, phrase, nature, ligne_id, o);
+  return jsonb_build_object('instantane', v_inst, 'motifs', v_motifs, 'statut', v_statut,
+                            'rendus', public.rendus_acceptes(),
+                            'empreinte', public.empreinte_de_l_apercu(v_inst, v_statut));
+end;
+$$;
+revoke all on function public.apercu_du_devis(uuid) from public, anon;
+grant execute on function public.apercu_du_devis(uuid) to authenticated;
+
+comment on function public.apercu_du_devis(uuid) is
+  'L’aperçu d’un devis en UN appel, donc une horloge : l’instantané, la liste « Pour le remettre », '
+  'le statut d’Opus, les rendus acceptés et l’empreinte que la validation comparera. Lecture seule, '
+  'security invoker ; OP027 vient d’instantane_du_devis. Section 55.6 (lot 2c, étape 2c-3b-1).';
+
+-- --------------------------------------------------------------------------
+--  55.7 La validation — UNE transaction, UNE horloge (`now()`), UNE photo.
+--
+--  `security definer` (elle écrit le statut, le numéro, le bloc, le
+--  compteur, qu'aucun client n'écrit) : la RLS ne joue plus. C'est une
+--  exception NOMMÉE à la règle C16 de `verifier-legal` (« une `security
+--  definer` qui nomme une table de prix n'est exécutable par aucun
+--  client ») : sa forme entière y est comparée.
+--
+--  CE QUE TIENT CHAQUE BARRIÈRE (mesuré par des copies DÉRIVÉES de cette
+--  fonction, essai 55, cas 12 et 17) :
+--    - la garde `est_mon_entreprise` de sa PREMIÈRE lecture du devis est la
+--      SEULE barrière sur la branche « déjà validé » : retirée, B reçoit
+--      « Ce devis est déjà validé (n° DEV-…) » pour le devis de A — le
+--      numéro FUIT ; sur un BROUILLON de A, `instantane_du_devis` refuse
+--      aussi (OP027, sa propre garde) ;
+--    - les filtres `pro_id = v_pro` d'`instantane_du_devis` et de
+--      `motifs_refus_remise` tiennent les tables qu'elle lit : un filtre
+--      retiré y rend OP029 (l'empreinte diffère de celle vue sous la RLS),
+--      pas la page d'un autre.
+--
+--  L'ÉTAPE 0 (mesuré, procédure P4) : la fiche de l'appelant est prise
+--  `for key share` AVANT toute autre lecture. La suppression du compte la
+--  prend `for update` puis attend le devis ; sans cette ligne, la validation
+--  (qui verrouille le devis puis insère le compteur, dont la clé étrangère
+--  vise la fiche) et la suppression s'interbloquaient : 40P01. Avec elle, la
+--  suppression attend la fin de la validation, puis emporte tout.
+--
+--  `for no key update`, et pas `for update`, sur le devis (mesuré, P3) : la
+--  clé étrangère d'une ligne qu'on insère prend `for key share` sur le
+--  devis ; `for no key update` ne la gêne pas, et c'est la LIGNE qui est
+--  refusée au réveil (la garde du recalcul) au lieu de la validation. Cela
+--  ne vaut que tant que les deux index uniques du numéro restent PARTIELS
+--  (49.8).
+--
+--  L'ORDRE, et il compte : fiche `for key share` → OP027 → déjà validé (la
+--  même empreinte : la même réponse, `deja: true` ; sinon OP003 avec le
+--  numéro, celui de l'appelant lui-même) → OP028 (la version) → OP033 (la
+--  forme de la photo) → OP030 (ce qui manque : un devis incomplet dit ce qui
+--  manque, pas « il a changé ») → OP029 (l'empreinte) → OP031 (le blocage,
+--  sur les DEUX liens) → OP032 (les fichiers cités) → le compteur → le bloc
+--  → le devis. Le compteur vient APRÈS tous les refus : une exception annule
+--  la transaction, compteur compris, donc un refus ne consomme aucun numéro.
+--
+--  Le numéro porte au moins quatre chiffres : `lpad(r, 4)` TRONQUE 10000 en
+--  1000 (mesuré), d'où `greatest(4, length(…))` — la même forme que
+--  `devis_remis_check`.
+-- --------------------------------------------------------------------------
+create or replace function public.valider_devis(p_devis uuid, p_empreinte text, p_composition integer, p_gabarit integer)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+set timezone = 'UTC'
+as $$
+declare
+  d        record;
+  v_fige   text;
+  v_rendu  jsonb;
+  v_a      jsonb;
+  v_inst   jsonb;
+  v_client uuid;
+  v_annee  integer;
+  v_rang   integer;
+  v_numero text;
+  v_quoi   text;
+  v_n      integer;
+begin
+  -- 0. La fiche de l'entreprise de l'appelant, `for key share`, AVANT toute
+  --    autre lecture : la suppression du compte la prend `for update` puis
+  --    attend le devis ; prise ici en premier, elle attend la validation au
+  --    lieu de s'interbloquer avec elle (40P01 mesuré sans cette ligne).
+  perform 1 from public.professional_profiles p where p.id = auth.uid() for key share;
+
+  -- 1. Le devis, verrouillé, s'il est à l'entreprise de l'appelant.
+  select x.id, x.pro_id, x.statut, x.quote_request_id, x.sos_request_id, x.numero, x.remis_le, x.annee, x.rang
+    into d
+    from public.devis x
+   where x.id = p_devis
+     and public.est_mon_entreprise(x.pro_id)
+     for no key update;
+  if not found then
+    raise exception 'Ce devis n’existe pas, ou il n’est pas le vôtre.'
+      using errcode = 'OP027';
+  end if;
+
+  -- 2. Déjà validé : la MÊME validation rend la même réponse ; toute autre est refusée.
+  if d.statut <> 'brouillon' then
+    select f.empreinte into v_fige from public.devis_figes f where f.devis_id = d.id;
+    if v_fige is not distinct from p_empreinte then
+      return jsonb_build_object('numero', d.numero, 'remis_le', d.remis_le, 'annee', d.annee,
+                                'rang', d.rang, 'deja', true);
+    end if;
+    raise exception 'Ce devis est déjà validé (n° %) : il ne se modifie plus.', d.numero
+      using errcode = 'OP003';
+  end if;
+
+  -- 3. La version du code qui composera la page, dans la liste fermée.
+  select r into v_rendu
+    from jsonb_array_elements(public.rendus_acceptes()) r
+   where (r->>'composition')::integer = p_composition
+     and (r->>'gabarit')::integer = p_gabarit
+   limit 1;
+  if v_rendu is null then
+    raise exception 'Cette version de l’application ne compose pas les devis comme la base d’Opus l’attend : mettez Opus à jour, puis réessayez. Rien n’a été validé.'
+      using errcode = 'OP028';
+  end if;
+
+  -- 4. UNE photo : l'instantané, la liste « Pour le remettre » et l'empreinte, en UN ordre.
+  v_a := public.apercu_du_devis(d.id);
+  v_inst := v_a->'instantane';
+  if (v_inst->>'version')::integer is distinct from (v_rendu->>'instantane')::integer
+     or (select count(*) from jsonb_object_keys(v_inst)) <> 14 then
+    raise exception 'La base d’Opus a préparé ce devis sous une forme qu’elle ne sait pas figer : ce n’est pas que ce devis ait un problème, c’est une erreur d’Opus. Rien n’a été validé.'
+      using errcode = 'OP033';
+  end if;
+  v_n := jsonb_array_length(v_a->'motifs');
+  if v_n = 1 then
+    raise exception 'Il manque encore 1 point pour valider ce devis : regardez « Pour le remettre ». Rien n’a été validé.'
+      using errcode = 'OP030';
+  elsif v_n > 1 then
+    raise exception 'Il manque encore % points pour valider ce devis : regardez « Pour le remettre ». Rien n’a été validé.', v_n
+      using errcode = 'OP030';
+  end if;
+  if p_empreinte is null or v_a->>'empreinte' <> p_empreinte then
+    raise exception 'Ce devis a changé depuis votre aperçu (ce que vous y avez écrit, « Mon entreprise », la fiche de votre client, ou le jour) : regardez-le de nouveau avant de le valider. Rien n’a été validé.'
+      using errcode = 'OP029';
+  end if;
+
+  -- 5. Un devis lié à la demande OU à l'urgence d'une personne en blocage ne
+  --    se valide pas. Les DEUX liens sont regardés : un `if … elsif` ne
+  --    regardait que la demande, et le blocage du client de l'urgence
+  --    passait (mesuré). La phrase ne nomme pas le blocage (comme OP020).
+  if exists (
+       select 1
+         from (select q.client_id as c from public.quote_requests q where q.id = d.quote_request_id
+               union
+               select s.client_id from public.sos_requests s where s.id = d.sos_request_id) l
+         join public.blocages b
+           on (b.bloqueur_id = d.pro_id and b.bloque_id = l.c)
+           or (b.bloqueur_id = l.c and b.bloque_id = d.pro_id)) then
+    raise exception 'Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : il ne peut pas être validé. Rien n’a été validé.'
+      using errcode = 'OP031';
+  end if;
+
+  -- 6. Chaque fichier que la page cite existe, avec le bon type.
+  select q.quoi into v_quoi
+    from (select 'votre logo' as quoi, 'logos' as espace, v_inst->'emetteur'->>'logo_chemin' as chemin, true as image
+          union all
+          select 'une attestation d’assurance', 'documents', a->>'attestation_chemin', false
+            from jsonb_array_elements(v_inst->'assurances') a
+          union all
+          select 'le certificat d’un signe de qualité', 'documents', g->>'justificatif_chemin', false
+            from jsonb_array_elements(v_inst->'labels') g
+          union all
+          select 'le justificatif d’un sous-traitant', 'documents', s->>'label_justificatif_chemin', false
+            from jsonb_array_elements(v_inst->'sous_traitants') s) q
+   where q.chemin is not null
+     and not exists (select 1 from storage.objects o
+                      where o.bucket_id = q.espace
+                        and o.name collate "C" = q.chemin     -- l'index du stockage est en « C »
+                        and coalesce((o.metadata->>'size')::bigint, 0) >= 1
+                        and (not q.image or ((o.metadata->>'size')::bigint <= 2097152
+                                             and o.metadata->>'mimetype' in ('image/png', 'image/jpeg'))))
+   limit 1;
+  if v_quoi = 'votre logo' then
+    raise exception 'Votre logo n’a pas pu être lu : choisissez-le de nouveau dans « Mon entreprise », « Présentation de vos devis », puis réessayez. Rien n’a été validé.'
+      using errcode = 'OP032';
+  elsif v_quoi is not null then
+    raise exception 'Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (%) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.', v_quoi
+      using errcode = 'OP032';
+  end if;
+
+  -- 7. Le numéro : un compteur qui ne redescend jamais ; l'année est celle
+  --    du jour de Paris de CETTE transaction (la même que la photo).
+  v_annee := (v_inst->>'annee')::integer;
+  insert into public.devis_compteurs as c (pro_id, annee, dernier)
+  values (d.pro_id, v_annee, 1)
+  on conflict (pro_id, annee) do update set dernier = c.dernier + 1
+  returning c.dernier into v_rang;
+  v_numero := 'DEV-' || v_annee::text || '-' || lpad(v_rang::text, greatest(4, length(v_rang::text)), '0');
+
+  -- 8. Figer : le bloc d'abord (le déclencheur du devis l'exige), le devis ensuite.
+  insert into public.devis_figes (devis_id, pro_id, instantane, empreinte, statut_document, composition, gabarit)
+  values (d.id, d.pro_id, v_inst, p_empreinte, v_a->>'statut', p_composition, p_gabarit);
+  update public.devis x
+     set statut = 'remis', annee = v_annee, rang = v_rang, numero = v_numero,
+         remis_le = now(), generation = x.generation + 1
+   where x.id = d.id;
+
+  return jsonb_build_object('numero', v_numero, 'remis_le', now(), 'annee', v_annee, 'rang', v_rang, 'deja', false);
+end;
+$$;
+revoke all on function public.valider_devis(uuid, text, integer, integer) from public, anon;
+grant execute on function public.valider_devis(uuid, text, integer, integer) to authenticated;
+
+comment on function public.valider_devis(uuid, text, integer, integer) is
+  'Valide et numérote un devis, en UNE transaction : refuse ce qui n’est pas à l’appelant (OP027), '
+  'une version que la base ne sait pas figer (OP028), une photo de forme inattendue (OP033), ce qui '
+  'manque (OP030), un devis changé depuis l’aperçu vu (OP029), un devis lié à une personne en blocage '
+  '(OP031), un fichier cité absent (OP032) ; puis donne le numéro par le compteur, fige la photo et '
+  'passe le devis à « remis ». Security definer, exception nommée à C16. Section 55.7 (lot 2c, étape '
+  '2c-3b-1).';
+
 -- --------------------------------------------------------------------------
 --  42. L'EXPORT RGPD — et pourquoi il est le DERNIER
 --
@@ -19573,6 +20267,17 @@ as $$
     'mes_sous_traitants',
                  coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at, x.id)
                              from public.emetteur_sous_traitants x where x.pro_id = auth.uid()), '[]'::jsonb),
+    /* MES DEVIS VALIDÉS (section 55, lot 2c-3b-1) : le bloc figé de chacun
+       — la photo de ce qui a été validé, son empreinte, le statut d'Opus du
+       jour, les versions de sa page —, et la numérotation (le dernier rang
+       donné, par année). Les quatre colonnes nouvelles du devis (le numéro,
+       la date) voyagent déjà avec lui, sous `devis_emis`. */
+    'mes_devis_valides',
+                 coalesce((select jsonb_agg(to_jsonb(x) order by x.devis_id)
+                             from public.devis_figes x where x.pro_id = auth.uid()), '[]'::jsonb),
+    'numerotation_de_mes_devis',
+                 coalesce((select jsonb_agg(to_jsonb(x) order by x.annee)
+                             from public.devis_compteurs x where x.pro_id = auth.uid()), '[]'::jsonb),
     /* Bornée : d'autres la remplissent (un « j'aime », un commentaire). */
     'mes_notifications', s.j -> 'mes_notifications',
     'limites_de_l_export',             s.j -> 'limites'

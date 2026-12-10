@@ -379,11 +379,19 @@ const RC_ECHUE = Object.freeze({
 });
 const TARIFS_35 = Object.freeze({ pro_id: 'pro-1', frais_deplacement_centimes: 3500, frais_deplacement_texte: 'au-delà de 20 km', affiche: false });
 
-/* LES COLONNES QUE `devisBrut` A GAGNÉES EN 2c-2, et leur valeur vide. */
+/* LES COLONNES QUE `devisBrut` A GAGNÉES EN 2c-2, et leur valeur vide —
+   puis, en 2c-3b-1 (cahier 2c-3b, §3.6 et CT-4 : « si les cas A passent par
+   une ligne brute, `AJOUTS_VIDES_DU_DEVIS` gagne les quatre noms en
+   snake_case »), les quatre colonnes de 49.4 octies : le numéro d'un devis
+   validé (`annee`, `rang`, `numero`) et sa date (`remis_le`), que SEULE la
+   validation de la base pose — vides pour un brouillon, c'est-à-dire pour
+   tous les cas de ce fichier. Une vraie ligne de la base les porte ; les
+   DONNÉES d'un cas les taisent quand elles sont vides. */
 const AJOUTS_VIDES_DU_DEVIS = Object.freeze({
   dechets_concerne: null, dechets_quantite_milliemes: null, dechets_unite: null, dechets_flux: null, dechets_sur_place: null,
   dechets_lieux: null, dechets_sans_depot: null, dechets_cout_centimes: null, energie_travaux: null, energie_sans_label: null,
   energie_sous_traitance: null, energie_sous_traitants: null,
+  annee: null, rang: null, numero: null, remis_le: null,
 });
 /* LES ENTRÉES QUE L'INSTANTANÉ A GAGNÉES EN 2c-2 (les trois listes), et leur
    valeur vide : lues, et sans ligne. */
@@ -400,15 +408,32 @@ const AJOUTS_VIDES_DES_ENTREES = Object.freeze({ lieux: [], labels: [], sousTrai
    pire moment, juste avant le figeage. On écrit ICI la clé apprise et sa
    valeur vide (`numero: null`, par exemple) : retirée avant l'empreinte des
    données, sous la même garde « null ou [] » que les deux autres. VIDE
-   aujourd'hui : `rowToDevis` n'a rien appris depuis 2b-6. */
-const AJOUTS_VIDES_DES_CAS_REMISE = Object.freeze({});
+   jusqu'à 2c-3b-1 ; depuis (cahier 2c-3b, §3.6, CT-4), `rowToDevis` lit les
+   quatre colonnes de 49.4 octies — l'année, le rang, le numéro et la date
+   d'un devis validé —, vides pour les 237 cas, qui sont des brouillons :
+   `generer-cas-remise` les y a rangées, à `null`, et RIEN d'autre (relu par
+   script : 948 clés, 237 × 4). Ce commentaire annonçait le numéro « en
+   2c-3a » : 2c-3a ne l'a pas appris, c'est 2c-3b-1. */
+const AJOUTS_VIDES_DES_CAS_REMISE = Object.freeze({ annee: null, rang: null, numero: null, remisLe: null });
+/* LE JUMEAU POUR `supabase/cas-instantane.json` (2c-3b-1, cahier 2c-3b §3.6) :
+   ce fichier range les LECTURES brutes du téléphone (`lectures.devis` est
+   un `select *` de `devis`, aux noms de la base), et `generer-cas-instantane`
+   y a rangé les quatre colonnes de 49.4 octies, à `null` — les 36 cas sont
+   des brouillons. Aucune empreinte ne lit ces cas (la parité les compare à
+   la sortie de la base, J.1) : le registre ne retire rien. Il DÉCLARE ce
+   que ces colonnes valent dans chaque cas, et J.1 l'exige — un numéro, une
+   date ou un rang posés sur un cas de la parité diraient qu'un générateur
+   a joué une validation que le miroir ne sait pas encore lire. */
+const AJOUTS_VIDES_DES_LECTURES_INSTANTANE = Object.freeze({ annee: null, rang: null, numero: null, remis_le: null });
 /* LE REGISTRE DES AJOUTS VIDES (étape 0 de M2, critique ECT-21 a) : chaque
    `AJOUTS_VIDES_*` de ce fichier y est nommé, et B.15 exige, EN DUR, que
    chacune de leurs valeurs soit `null` ou `[]`. Sans cela, déclarer
    « vide » une valeur qui ne l'est pas — `presentation_devis: 'classique'`
    — et l'ajouter aux cas anciens rendait leurs DONNÉES « inchangées », et
    `--figer` sous une version montée l'aurait accepté. */
-const LES_AJOUTS_VIDES = Object.freeze({ AJOUTS_VIDES_DU_DEVIS, AJOUTS_VIDES_DES_ENTREES, AJOUTS_VIDES_DES_CAS_REMISE });
+const LES_AJOUTS_VIDES = Object.freeze({
+  AJOUTS_VIDES_DU_DEVIS, AJOUTS_VIDES_DES_ENTREES, AJOUTS_VIDES_DES_CAS_REMISE, AJOUTS_VIDES_DES_LECTURES_INSTANTANE,
+});
 /* LES DONNÉES D'UN CAS, SANS CE QUE 2c-2 A AJOUTÉ DE VIDE (cahier §3.17,
    critique CT1) : un cas ancien garde ses données AU CARACTÈRE PRÈS — sinon
    « données changées » le pardonnerait dans B.15, et effacerait la preuve
@@ -11861,6 +11886,18 @@ await sousGarde('J.1', async () => {
   verifier('J.1 contre-épreuve : une copie dont UNE valeur de base est changée est vue différente, à ce chemin-là',
     r0.ok && canon(r0.faits) !== canon(faux.base) && egal(cheminsQuiDifferent(r0.faits, faux.base), ['devis.objet']),
     r0.ok ? JSON.stringify(cheminsQuiDifferent(r0.faits, faux.base)) : JSON.stringify(r0));
+  /* LE REGISTRE JUMEAU (2c-3b-1) : `lectures.devis` est un `select *` — il
+     porte les colonnes du schéma, les quatre de 49.4 octies comprises, et
+     chacune des clés du registre y vaut sa valeur vide, dans chaque cas. */
+  const nouvelles = Object.entries(AJOUTS_VIDES_DES_LECTURES_INSTANTANE);
+  const horsRegistre = LES_CAS_INSTANTANE.flatMap((c) => nouvelles
+    .filter(([k, v]) => !(c.lectures && c.lectures.devis && Object.prototype.hasOwnProperty.call(c.lectures.devis, k)
+      && canon(c.lectures.devis[k]) === canon(v)))
+    .map(([k]) => `cas ${c.n} : ${k} = ${JSON.stringify(c.lectures && c.lectures.devis ? c.lectures.devis[k] : undefined)}`));
+  verifier(`J.1 les lectures du devis des ${LES_CAS_INSTANTANE.length} cas portent les ${nouvelles.length} colonnes de 49.4 octies `
+    + '(annee, rang, numero, remis_le), chacune à sa valeur vide (AJOUTS_VIDES_DES_LECTURES_INSTANTANE) : la parité ne joue que '
+    + 'des brouillons', LES_CAS_INSTANTANE.length > 0 && nouvelles.length === 4 && horsRegistre.length === 0,
+  horsRegistre.slice(0, 5).join(' | '));
 });
 
 section('J.2 instantaneDeLaBase : le même instantané (ou le même refus) que le miroir ; la version dans les deux sens, la forme, le statut');

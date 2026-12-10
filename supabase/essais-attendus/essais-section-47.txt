@@ -9,7 +9,7 @@ essai: essais-section-47
 
 [partie essai]
 erreurs: 18
-valeurs-jugees: 126
+valeurs-jugees: 127
 [erreurs]
 | @ === 2 a. Un taux a 0 -> tarif_taux_horaire_check (ERREUR attendue) ===
 |   23514 new row for relation "tarifs_pro" violates check constraint "tarif_taux_horaire_check"
@@ -161,7 +161,8 @@ valeurs-jugees: 126
 | sos_auth_truncate_attendu_f = f
 | liste_fermee_attendu_t = t
 | liste_fermee_attendu_t = t
-| definer_attendu_0 = 0
+| definer_attendu_1 = 1
+| definer_seule_valider_devis_attendu_t = t
 | vues_attendu_0 = 0
 | qual_exact_attendu_t = t
 | avant_tarifs_attendu_1 = 1
@@ -948,12 +949,12 @@ valeurs-jugees: 126
 |
 | nomment_emetteur | liste_fermee_attendu_t
 | ----
-| emetteur_incomplet, instantane_du_devis, mes_donnees, motifs_refus_remise | t
+| emetteur_incomplet, instantane_du_devis, mes_donnees, motifs_refus_remise, valider_devis | t
 | (1 row)
 |
-| definer_attendu_0
+| definer_attendu_1 | definer_seule_valider_devis_attendu_t
 | ----
-| 0
+| 1 | t
 | (1 row)
 |
 | vues_attendu_0

@@ -663,11 +663,14 @@ valeurs-jugees: 55
 |     attendu : recalcule_apres_reduction t f f ; recalcule_devis t f f ; repartir_au_plus_fort_reste f f f
 | tgname | forme
 | ----
+| trg_fige_le_devis | f
 | trg_recalcule_apres_reduction | t
 | trg_tient_le_devis | f
 | trg_tient_le_lien_du_devis | f
 |
-|     attendu : trg_recalcule_apres_reduction t ; trg_tient_le_devis f ; trg_tient_le_lien_du_devis f
+|     attendu : trg_fige_le_devis f ; trg_recalcule_apres_reduction t ; trg_tient_le_devis f ; trg_tient_le_lien_du_devis f
+|     (trg_fige_le_devis depuis 2c-3b-1, section 55 : un devis validé ne se modifie plus ; il passe EN TÊTE, l ordre des noms
+|      en collation C fait l ordre des déclencheurs « before », et le figeage doit venir avant tout le reste)
 |
 | === 20. LA RÉPARTITION, SES BORDS (49.1) — en superutilisateur, la fonction n est à aucun client ===
 | vide_zero | vide_cinq | poids_nuls | total_plus_grand | total_negatif | poids_negatif | poids_nul_sql | total_nul_sql

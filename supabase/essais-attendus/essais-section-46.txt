@@ -9,7 +9,7 @@ essai: essais-section-46
 
 [partie essai]
 erreurs: 45
-valeurs-jugees: 203
+valeurs-jugees: 204
 [erreurs]
 | @ === 7. A : un mediateur a moitie -> emetteur_mediateur_check (ERREUR attendue) ===
 |   23514 new row for relation "emetteur" violates check constraint "emetteur_mediateur_check"
@@ -218,7 +218,8 @@ valeurs-jugees: 203
 | st_rls_attendu_t = t
 | st_une_politique_attendu_1 = 1
 | hors_liste_attendu_aucune = (aucune)
-| definer_attendu_0 = 0
+| definer_attendu_1 = 1
+| definer_seule_valider_devis_attendu_t = t
 | liste_attendu_t = t
 | vues_attendu_0 = 0
 | lieux_liste_fermee_attendu_t = t
@@ -1065,9 +1066,9 @@ valeurs-jugees: 203
 | (aucune)
 | (1 row)
 |
-| definer_attendu_0 | les_nomment | liste_attendu_t
+| definer_attendu_1 | definer_seule_valider_devis_attendu_t | les_nomment | liste_attendu_t
 | ----
-| 0 | artisans_urgence, emetteur_incomplet, instantane_du_devis, mes_donnees, motifs_refus_remise, tient_l_urgence | t
+| 1 | t | artisans_urgence, emetteur_incomplet, instantane_du_devis, mes_donnees, motifs_refus_remise, tient_l_urgence, valider_devis | t
 | (1 row)
 |
 | vues_attendu_0

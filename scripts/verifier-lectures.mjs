@@ -1063,6 +1063,13 @@ const DEFINER_ATTENDUES = [
   'recalcule_chantier', 'recalcule_devis', 'recalcule_notes_pro',
   'remonter_publication', 'siren_reserve', 'tait_les_notifications_bloquees',
   'tient_le_chantier_du_post', 'tient_le_lien_du_devis', 'tient_le_signalement',
+  /* 2c-3b-1 (section 55, décidé au commit du schéma ; cahier 2c-3b §3.6) :
+     la validation d'un devis — la SEULE écriture du numéro, du compteur et
+     du bloc figé, qu'aucun client n'écrit. L'exception NOMMÉE de C16
+     (`verifier-legal`, qui compare son corps entier) ; sa première
+     instruction prend la fiche de l'appelant `for key share`, sa première
+     lecture du devis porte `est_mon_entreprise` (OP027). Essai 55. */
+  'valider_devis',
 ];
 const definerTrouvees = new Set();
 for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:"?public"?\s*\.\s*)?"?(\w+)"?\s*\(/gi)) {
@@ -1141,8 +1148,15 @@ verifier('aucune table de `public` ne naît d’un `create table … as` (une co
    resterait vide sans un mot. Leur liste est FERMÉE ; chacune est appelée
    par l'essai 51d (M12) ; et un alias de ces deux tables ne lit, dans leur
    corps, que les colonnes ouvertes. */
+/* 2c-3b-1 (section 55, décidé au commit du schéma ; cahier 2c-3b §3.6) :
+   `tient_le_compteur_de_devis`, le déclencheur du compteur des numéros de
+   devis, nomme `professional_profiles` pour reconnaître la cascade de la
+   suppression du compte (`p.id = old.pro_id`) — `id`, une colonne OUVERTE ;
+   aucun client n'écrit le compteur (seules `valider_devis` et la cascade).
+   L'essai 51d (L1 bis) en compte désormais neuf, et l'essai 55 l'appelle
+   (cas 10 et 11). */
 const INVOKER_LECTRICES = ['ajoute_au_portfolio', 'artisans_urgence', 'emetteur_incomplet', 'est_un_pro',
-  'exige_un_compte_pro', 'fil_filtre', 'mes_conversations', 'tient_l_urgence'];
+  'exige_un_compte_pro', 'fil_filtre', 'mes_conversations', 'tient_l_urgence', 'tient_le_compteur_de_devis'];
 const invokerTrouvees = new Map();
 for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:"?public"?\s*\.\s*)?"?(\w+)"?\s*\(/gi)) {
   const reste = sql.slice(m.index);
@@ -1270,8 +1284,15 @@ const EMPREINTES = {
      `mes_sous_traitants` (section 46.2 quater), triées par `created_at, id`
      et filtrées sur l'artisan ; leur FORME est comparée à la lettre plus
      bas. Rien d'autre n'a changé ; essais 51d (J1 et J1 quater : 51 clés)
-     et 46 rejoués. */
-  mes_donnees: '9480b0e7a69b43237572a0bf5fad4f17bd6067ce46b73f9d105215b4eb968bb9',
+     et 46 rejoués.
+     2c-3b-1 (cahier 2c-3b §3.3) : deux clés de plus dans le SECOND objet,
+     juste avant `mes_notifications` — `mes_devis_valides` (le bloc figé de
+     chaque devis validé, `devis_figes`, trié par `devis_id`) et
+     `numerotation_de_mes_devis` (`devis_compteurs`, le dernier rang donné,
+     trié par `annee`), filtrées sur l'artisan ; leur FORME est comparée à
+     la lettre plus bas. Rien d'autre n'a changé ; essais 51d (J1 et J1
+     quater : 53 clés) et 55 (cas 2 et 10) rejoués. */
+  mes_donnees: '8901e7ee84d87e8f2839729d88526b85e808b73dca99113d8175ec9d15f8e586',
 };
 for (const [nom, attendue] of Object.entries(EMPREINTES)) {
   const f = fonctionSql(nom);
@@ -1459,6 +1480,19 @@ verifier('l’export rend `mes_sous_traitants` : les sous-traitants de l’artis
   && (corpsExport.match(/emetteur_sous_traitants/g) || []).length === 1
   && objetsDuHaut.length === 2 && argumentsDuPremierNiveau(objetsDuHaut[1].interieur).includes("'mes_sous_traitants'"),
   'Un filtre élargi (ou absent) rendrait les sous-traitants d’un autre artisan — des données sur des tiers — dans l’export.');
+/* 2c-3b-1 (cahier 2c-3b §3.3) : le bloc figé de chaque devis validé, et la
+   numérotation, de l'artisan SEUL, dans le second objet (un objet plafonne
+   à 50 clés). */
+verifier('l’export rend `mes_devis_valides` : les blocs figés de l’artisan SEUL (`x.pro_id = auth.uid()`), triés par `devis_id`, dans le second objet',
+  /'mes_devis_valides'\s*,\s*coalesce\(\(select\s+jsonb_agg\(to_jsonb\(x\)\s+order\s+by\s+x\.devis_id\)\s+from\s+public\.devis_figes\s+x\s+where\s+x\.pro_id\s*=\s*auth\.uid\(\)\),\s*'\[\]'::jsonb\)/i.test(corpsExport)
+  && (corpsExport.match(/\bdevis_figes\b/g) || []).length === 1
+  && objetsDuHaut.length === 2 && argumentsDuPremierNiveau(objetsDuHaut[1].interieur).includes("'mes_devis_valides'"),
+  'la clé, sa table, son filtre sur l’artisan, son tri ou sa place ont changé — un filtre élargi rendrait les devis validés d’un autre artisan');
+verifier('l’export rend `numerotation_de_mes_devis` : les compteurs de l’artisan SEUL (`x.pro_id = auth.uid()`), triés par `annee`, dans le second objet',
+  /'numerotation_de_mes_devis'\s*,\s*coalesce\(\(select\s+jsonb_agg\(to_jsonb\(x\)\s+order\s+by\s+x\.annee\)\s+from\s+public\.devis_compteurs\s+x\s+where\s+x\.pro_id\s*=\s*auth\.uid\(\)\),\s*'\[\]'::jsonb\)/i.test(corpsExport)
+  && (corpsExport.match(/\bdevis_compteurs\b/g) || []).length === 1
+  && objetsDuHaut.length === 2 && argumentsDuPremierNiveau(objetsDuHaut[1].interieur).includes("'numerotation_de_mes_devis'"),
+  'la clé, sa table, son filtre sur l’artisan, son tri ou sa place ont changé — un filtre élargi rendrait les devis validés d’un autre artisan');
 verifier('exclusion 7 — aucune fiche de carnet ni aucun devis qu’un AUTRE artisan tient sur moi',
   !/from public\.clients x where (?!x\.pro_id = auth\.uid\(\))/.test(corpsExport)
   && !/from public\.devis x where (?!x\.pro_id = auth\.uid\(\))/.test(corpsExport));

@@ -267,13 +267,13 @@ rollback;
 
 -- ==========================================================================
 \echo ''
-\echo '=== 1. LES COLONNES — la liste FERMÉE (cahier §2.2-2.4, plus `generation`, 49.5 bis, plus les CONDITIONS du lot 2a, 49.4 bis : neuf sur devis, une sur devis_tva, plus « À QUEL TITRE » ET LE CHANTIER, 2b-2, 49.4 ter : cinq sur devis, toutes nullables, plus 2b-3 : la RÉPARATION URGENTE sur une ligne, 49.3 bis, not null, et la DÉCENNALE et le MOMENT DE L’ACOMPTE sur devis, 49.4 quater, nullables, plus 2b-4 : le PRIX DU DEVIS LUI-MÊME sur devis, 49.4 quinquies, nullable, plus 2b-5 : les DÉCHETS DU CHANTIER sur devis, 49.4 sexies, huit nullables dont trois TABLEAUX, lus par leur udt_name (_text, _uuid : data_type ne dit que « ARRAY »), plus 2b-6 : les TRAVAUX D’ÉNERGIE ET LE LABEL RGE sur devis, 49.4 septies, quatre nullables dont trois TABLEAUX — 48 colonnes sur devis) ==='
+\echo '=== 1. LES COLONNES — la liste FERMÉE (cahier §2.2-2.4, plus `generation`, 49.5 bis, plus les CONDITIONS du lot 2a, 49.4 bis : neuf sur devis, une sur devis_tva, plus « À QUEL TITRE » ET LE CHANTIER, 2b-2, 49.4 ter : cinq sur devis, toutes nullables, plus 2b-3 : la RÉPARATION URGENTE sur une ligne, 49.3 bis, not null, et la DÉCENNALE et le MOMENT DE L’ACOMPTE sur devis, 49.4 quater, nullables, plus 2b-4 : le PRIX DU DEVIS LUI-MÊME sur devis, 49.4 quinquies, nullable, plus 2b-5 : les DÉCHETS DU CHANTIER sur devis, 49.4 sexies, huit nullables dont trois TABLEAUX, lus par leur udt_name (_text, _uuid : data_type ne dit que « ARRAY »), plus 2b-6 : les TRAVAUX D’ÉNERGIE ET LE LABEL RGE sur devis, 49.4 septies, quatre nullables dont trois TABLEAUX, plus 2c-3b-1 : le NUMÉRO D’UN DEVIS VALIDÉ sur devis, 49.4 octies, quatre nullables — annee, rang, numero, remis_le —, que seule `valider_devis` écrit — 52 colonnes sur devis) ==='
 -- ==========================================================================
 select t.table_name,
        string_agg(c.column_name || ':' || case when c.data_type = 'ARRAY' then c.udt_name else c.data_type end
                   || ':' || c.is_nullable, ',' order by c.ordinal_position)
          = case t.table_name
-             when 'devis' then 'id:uuid:NO,pro_id:uuid:NO,client_id:uuid:YES,quote_request_id:uuid:YES,sos_request_id:uuid:YES,source:text:NO,statut:text:NO,objet:text:YES,lieu_adresse:text:YES,lieu_code_postal:text:YES,lieu_ville:text:YES,delai_execution:text:YES,retenue_garantie_centiemes:integer:YES,total_ht_centimes:bigint:NO,total_tva_centimes:bigint:NO,total_ttc_centimes:bigint:NO,generation:bigint:NO,created_at:timestamp with time zone:NO,modifie_le:timestamp with time zone:NO,remise_centiemes:integer:YES,remise_centimes:bigint:YES,acompte_centiemes:integer:YES,acompte_centimes:bigint:YES,acompte_nature:text:YES,validite_jours:integer:YES,remise_ht_centimes:bigint:NO,acompte_ttc_centimes:bigint:NO,total_ttc_options_centimes:bigint:NO,pour_qui:text:YES,pour_qui_client:uuid:YES,chantier_neuf_conso:boolean:YES,chantier_neuf_conso_le:timestamp with time zone:YES,chantier_neuf_tva:boolean:YES,engage_decennale:boolean:YES,acompte_a_la_signature:boolean:YES,cout_devis_centimes:bigint:YES,dechets_concerne:boolean:YES,dechets_quantite_milliemes:bigint:YES,dechets_unite:text:YES,dechets_flux:_text:YES,dechets_sur_place:_text:YES,dechets_lieux:_uuid:YES,dechets_sans_depot:boolean:YES,dechets_cout_centimes:bigint:YES,energie_travaux:_text:YES,energie_sans_label:_text:YES,energie_sous_traitance:boolean:YES,energie_sous_traitants:_uuid:YES'
+             when 'devis' then 'id:uuid:NO,pro_id:uuid:NO,client_id:uuid:YES,quote_request_id:uuid:YES,sos_request_id:uuid:YES,source:text:NO,statut:text:NO,objet:text:YES,lieu_adresse:text:YES,lieu_code_postal:text:YES,lieu_ville:text:YES,delai_execution:text:YES,retenue_garantie_centiemes:integer:YES,total_ht_centimes:bigint:NO,total_tva_centimes:bigint:NO,total_ttc_centimes:bigint:NO,generation:bigint:NO,created_at:timestamp with time zone:NO,modifie_le:timestamp with time zone:NO,remise_centiemes:integer:YES,remise_centimes:bigint:YES,acompte_centiemes:integer:YES,acompte_centimes:bigint:YES,acompte_nature:text:YES,validite_jours:integer:YES,remise_ht_centimes:bigint:NO,acompte_ttc_centimes:bigint:NO,total_ttc_options_centimes:bigint:NO,pour_qui:text:YES,pour_qui_client:uuid:YES,chantier_neuf_conso:boolean:YES,chantier_neuf_conso_le:timestamp with time zone:YES,chantier_neuf_tva:boolean:YES,engage_decennale:boolean:YES,acompte_a_la_signature:boolean:YES,cout_devis_centimes:bigint:YES,dechets_concerne:boolean:YES,dechets_quantite_milliemes:bigint:YES,dechets_unite:text:YES,dechets_flux:_text:YES,dechets_sur_place:_text:YES,dechets_lieux:_uuid:YES,dechets_sans_depot:boolean:YES,dechets_cout_centimes:bigint:YES,energie_travaux:_text:YES,energie_sans_label:_text:YES,energie_sous_traitance:boolean:YES,energie_sous_traitants:_uuid:YES,annee:integer:YES,rang:integer:YES,numero:text:YES,remis_le:timestamp with time zone:YES'
              when 'devis_lignes' then 'id:uuid:NO,devis_id:uuid:NO,ordre:integer:NO,type:text:NO,designation:text:YES,quantite_milliemes:bigint:YES,unite:text:YES,prix_unitaire_centimes:bigint:YES,taux_tva_centiemes:integer:YES,total_centimes:bigint:YES,offert:boolean:NO,main_oeuvre:boolean:NO,fourniture_non_comprise:boolean:NO,surface_sol_milliemes:bigint:YES,surface_murs_milliemes:bigint:YES,generation:bigint:NO,modifie_le:timestamp with time zone:NO,urgence:boolean:NO'
              when 'devis_tva' then 'devis_id:uuid:NO,taux_tva_centiemes:integer:NO,base_centimes:bigint:NO,tva_centimes:bigint:NO,nb_lignes:integer:NO,remise_centimes:bigint:NO'
            end as liste_fermee_attendu_t,
@@ -291,9 +291,9 @@ select count(*) as colonnes_interdites_attendu_0
 
 -- ==========================================================================
 \echo ''
-\echo '=== 2. LES CONTRAINTES — 45 check (23 du lot 1, neuf du lot 2a : acompte, acompte_nature, acompte_une_forme, calculs, remise, remise_une_forme, validite, tva_remise, tva_vide ; une de 2b-2 : pour_qui ; une de 2b-3 : ligne_urgence ; une de 2b-4 : cout ; sept de 2b-5 : dechets_cout, dechets_flux, dechets_lieux, dechets_quantite, dechets_sans_depot, dechets_sur_place, dechets_unite ; trois de 2b-6 : energie_sans_label, energie_sous_traitants, energie_travaux), toutes en _check, aucune numérotée ==='
+\echo '=== 2. LES CONTRAINTES — 46 check (23 du lot 1, neuf du lot 2a : acompte, acompte_nature, acompte_une_forme, calculs, remise, remise_une_forme, validite, tva_remise, tva_vide ; une de 2b-2 : pour_qui ; une de 2b-3 : ligne_urgence ; une de 2b-4 : cout ; sept de 2b-5 : dechets_cout, dechets_flux, dechets_lieux, dechets_quantite, dechets_sans_depot, dechets_sur_place, dechets_unite ; trois de 2b-6 : energie_sans_label, energie_sous_traitants, energie_travaux ; une de 2c-3b-1 : remis — le numéro, l’année et la date d’un devis validé, tous vides sur un brouillon), toutes en _check, aucune numérotée ==='
 -- ==========================================================================
-select count(*) as check_attendu_45,
+select count(*) as check_attendu_46,
        count(*) filter (where conname !~ '_check$') as non_suffixees_attendu_0,
        count(*) filter (where conname ~ '_check[0-9]+$') as numerotees_attendu_0
   from pg_constraint
@@ -421,7 +421,7 @@ rollback;
 begin; set local role authenticated; set local request.jwt.claim.sub = :A;
 insert into public.devis (pro_id, statut, generation) values (:A, 'remis', 1);
 rollback;
-\echo '--- statut « remis » écrit en SUPERUTILISATEUR (la contrainte reste la garde de tout ce qui n est pas un client) → devis_statut_check'
+\echo '--- statut « remis » écrit en SUPERUTILISATEUR → OP003 « Un devis naît brouillon… » (depuis 2c-3b-1 : le figeage, trg_fige_le_devis, passe AVANT la contrainte, et un devis INSÉRÉ non brouillon est refusé quel que soit le rôle ; devis_statut_check reste en dessous, hors déclencheurs)'
 begin;
 insert into public.devis (pro_id, statut, generation) values (:A, 'remis', 1);
 rollback;
@@ -1252,6 +1252,22 @@ select t as table_,
 -- (`est_mon_entreprise`, OP027) écrite dans sa lecture, elle n'écrit RIEN,
 -- et n'entre dans aucune des deux listes `definer` (27b, 27c : inchangées).
 -- Son essai est `essais-section-49-instantane.sql`.
+--
+-- ET À 2c-3b-1 (section 55, décidé au commit du schéma ; cahier 2c-3b §3.6) :
+-- TROIS fonctions de plus nomment les tables du devis. `valider_devis()`
+-- ÉCRIT le devis (son numéro, son statut) et lit ses lignes : `security
+-- definer`, parce qu'elle écrit ce qu'aucun client n'écrit (le numéro, le
+-- compteur, le bloc figé), et l'artisan l'appelle — elle entre dans 27b
+-- (`definer_ouvertes_attendu_32`), sa garde OP027 écrite dans sa première
+-- lecture du devis, sa forme entière tenue par `verifier-legal`, et son
+-- essai est `essais-section-55.sql`. `fige_la_ligne_de_devis()` lit le statut
+-- du devis d'une ligne (un devis validé ne change plus de lignes) et
+-- `fige_le_bloc()` regarde si le devis d'un bloc figé existe encore (le
+-- bloc ne part qu'avec son devis, par la cascade) : deux fonctions de
+-- déclencheur `security invoker`, appelables par personne (section 43).
+-- `fige_le_devis()` n'y est pas : elle ne lit que NEW et OLD. Et la liste
+-- `definer` de 27a gagne `valider_devis` — trié, désormais, pour que le
+-- nom de la colonne puisse l'écrire.
 \echo '--- 27a. le motif : qui nomme les tables (prosrc + prosqlbody, guillemets dépliés, commentaires et chaînes retirés, AUCUN regard en avant)'
 with corps as (
   select n.nspname, p.proname, p.prosecdef,
@@ -1267,9 +1283,9 @@ with corps as (
    where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and p.prokind in ('f', 'p')
 )
 select string_agg(nspname || '.' || proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M')
-         = 'public.instantane_du_devis, public.mes_donnees, public.motifs_refus_remise, public.recalcule_devis, public.tient_le_devis' as liste_fermee_attendu_t,
+         = 'public.fige_la_ligne_de_devis, public.fige_le_bloc, public.instantane_du_devis, public.mes_donnees, public.motifs_refus_remise, public.recalcule_devis, public.tient_le_devis, public.valider_devis' as liste_fermee_attendu_t,
        string_agg(nspname || '.' || proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M') as qui_les_nomme,
-       string_agg(proname, ', ') filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and prosecdef) as definer_attendu_recalcule_devis,
+       string_agg(proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and prosecdef) as definer_attendu_recalcule_devis_valider_devis,
        count(*) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and proname ~ '^admin_') as admin_attendu_0
   from corps;
 -- 27b EN DEUX LISTES (étape 0 de 2c-3a, C6 de son cahier) : la
@@ -1287,13 +1303,13 @@ select coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)') as d
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
  where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and p.prosecdef
    and has_function_privilege('anon', p.oid, 'execute');
-\echo '--- 27b bis. sans texte : les fonctions security definer EXÉCUTABLES par un compte connecté (authenticated), comparées à la liste relevée le 21/10/2026, plus admin_valider_pieces (lot S-a, 25/10/2026 : valider la pièce que l administration a vue) et peut_faire_un_devis (lot S-b, 26/10/2026 : dire AVANT la saisie si un nouveau devis peut se rattacher à une demande, sans rien dire d une demande qui n est pas à l appelant) et remonter_publication (lot S-c, 30/10/2026 : la seule écriture de la remise en avant, et de son historique, que le client ne peut pas écrire), et quatre du lot S-d (30/10/2026) : profil_public (la fiche publique d un particulier, ville aux seuls pros), ma_fiche_pro (SA fiche pro entière, colonnes privées comprises), admin_etat_des_fiches (la suspension, pour l administration seule) et mes_donnees_sans_masquage (ce que la RLS cacherait à tort dans l export, et seulement ce qui concerne l appelant) — une NOUVELLE, quelle qu elle soit, rougit'
+\echo '--- 27b bis. sans texte : les fonctions security definer EXÉCUTABLES par un compte connecté (authenticated), comparées à la liste relevée le 21/10/2026, plus admin_valider_pieces (lot S-a, 25/10/2026 : valider la pièce que l administration a vue) et peut_faire_un_devis (lot S-b, 26/10/2026 : dire AVANT la saisie si un nouveau devis peut se rattacher à une demande, sans rien dire d une demande qui n est pas à l appelant) et remonter_publication (lot S-c, 30/10/2026 : la seule écriture de la remise en avant, et de son historique, que le client ne peut pas écrire), et quatre du lot S-d (30/10/2026) : profil_public (la fiche publique d un particulier, ville aux seuls pros), ma_fiche_pro (SA fiche pro entière, colonnes privées comprises), admin_etat_des_fiches (la suspension, pour l administration seule) et mes_donnees_sans_masquage (ce que la RLS cacherait à tort dans l export, et seulement ce qui concerne l appelant), et une de 2c-3b-1 (10/12/2026) : valider_devis (la seule écriture du numéro, du compteur et du bloc figé d un devis, l exception nommée de C16) — une NOUVELLE, quelle qu elle soit, rougit'
 with ouvertes as (
   select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and p.prosecdef
      and has_function_privilege('authenticated', p.oid, 'execute')
 )
-select count(*) as definer_ouvertes_attendu_31,
+select count(*) as definer_ouvertes_attendu_32,
        coalesce(string_agg(proname, ', ' order by proname) filter (where proname not in (
          'a_deja_une_reponse', 'admin_demandes_pro', 'admin_etat_des_fiches', 'admin_file_verifications', 'admin_metier_demandes', 'admin_refuser_pro',
          'admin_resume', 'admin_retirer_entreprise', 'admin_signalements', 'admin_specialites', 'admin_traiter_demande_pro',
@@ -1301,7 +1317,7 @@ select count(*) as definer_ouvertes_attendu_31,
          'annuler_ma_demande_pro', 'completer_ma_demande_pro', 'devenir_pro', 'est_admin', 'est_masque', 'marquer_lus',
          'ma_fiche_pro', 'mes_demandes_recues', 'mes_donnees_sans_masquage', 'mon_compte', 'peut_faire_un_devis',
          'preparer_suppression_compte', 'profil_public', 'rattacher_mon_siret',
-         'remonter_publication')), '—') as nouvelles_attendu_tiret
+         'remonter_publication', 'valider_devis')), '—') as nouvelles_attendu_tiret
   from ouvertes;
 \echo '--- 27c. sans texte : les fonctions security definer que AUCUN client ne peut appeler (fonctions de déclencheur, recalculs internes), comparées à la liste relevée le 22/10/2026, plus trois du lot S-b (26/10/2026) : maj_nb_reponses_demande (le compteur des réponses d une demande), tait_les_notifications_bloquees (il lit les blocages du DESTINATAIRE) et tient_le_lien_du_devis (il lit les blocages posés par le CLIENT), et une du lot S-d (30/10/2026) : tient_le_signalement (il relève l auteur et l extrait VRAIS de la cible d un signalement, même cachée à celui qui signale), et une du lot 2a (03/11/2026) : recalcule_apres_reduction (il appelle le recalcul quand la réduction sur le total change) — une NOUVELLE rougit, même sans un mot qui nomme les tables (N9 : un déclencheur definer qui écrivait dans le devis d un autre)'
 with fermees as (
@@ -1330,9 +1346,9 @@ select count(distinct v.oid) as vues_ou_regles_attendu_0
   join pg_class v on v.oid = r.ev_class
  where d.refobjid in ('public.devis'::regclass, 'public.devis_lignes'::regclass, 'public.devis_tva'::regclass)
    and v.oid not in ('public.devis'::regclass, 'public.devis_lignes'::regclass, 'public.devis_tva'::regclass);
-\echo '--- 27f. sans texte : les déclencheurs posés sur les trois tables (hors clés étrangères) — exactement les cinq nommés (trg_tient_le_lien_du_devis depuis le lot S-b : un nouveau lien vers la demande d une personne en blocage, OP020 ; trg_recalcule_apres_reduction depuis le lot 2a : la réduction change, la ventilation se refait), et aucune règle sur elles'
+\echo '--- 27f. sans texte : les déclencheurs posés sur les trois tables (hors clés étrangères) — exactement les sept nommés (trg_tient_le_lien_du_devis depuis le lot S-b : un nouveau lien vers la demande d une personne en blocage, OP020 ; trg_recalcule_apres_reduction depuis le lot 2a : la réduction change, la ventilation se refait ; trg_fige_le_devis et trg_fige_la_ligne_de_devis depuis 2c-3b-1 : un devis validé ne se modifie plus, ni ses lignes), et aucune règle sur elles'
 select string_agg(c.relname || '.' || t.tgname, ', ' order by c.relname, t.tgname)
-         = 'devis.trg_recalcule_apres_reduction, devis.trg_tient_le_devis, devis.trg_tient_le_lien_du_devis, devis_lignes.trg_recalcule_devis, devis_lignes.trg_tient_la_ligne_de_devis' as declencheurs_exacts_attendu_t,
+         = 'devis.trg_fige_le_devis, devis.trg_recalcule_apres_reduction, devis.trg_tient_le_devis, devis.trg_tient_le_lien_du_devis, devis_lignes.trg_fige_la_ligne_de_devis, devis_lignes.trg_recalcule_devis, devis_lignes.trg_tient_la_ligne_de_devis' as declencheurs_exacts_attendu_t,
        string_agg(c.relname || '.' || t.tgname, ', ' order by c.relname, t.tgname) as declencheurs,
        (select count(*) from pg_rewrite r
          where r.ev_class in ('public.devis'::regclass, 'public.devis_lignes'::regclass, 'public.devis_tva'::regclass)) as regles_sur_elles_attendu_0

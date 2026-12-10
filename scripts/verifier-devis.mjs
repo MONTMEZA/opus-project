@@ -1327,9 +1327,11 @@ console.log('\n  6. `validerLigne` nomme la MÊME contrainte que la base');
     D.validerLigne(L({ prixUnitaireCentimes: -1 })).contrainte === 'devis_ligne_prix_check'
     && D.validerLigne(L({ prixUnitaireCentimes: -1, offert: true })).contrainte === 'devis_ligne_prix_check'
     && D.validerLigne(L({ prixUnitaireCentimes: 0 })).contrainte === 'devis_ligne_offert_check');
+  /* 2c-3b-1 : `remis` est désormais un statut que la base connaît (posé par
+     `valider_devis` seule) ; le statut refusé est donc un statut inconnu. */
   const devis = [
     [{ retenueGarantieCentiemes: 501 }, 'devis_retenue_check'], [{ retenueGarantieCentiemes: 0 }, 'devis_retenue_check'],
-    [{ source: 'qr' }, 'devis_source_check'], [{ statut: 'remis' }, 'devis_statut_check'],
+    [{ source: 'qr' }, 'devis_source_check'], [{ statut: 'envoye' }, 'devis_statut_check'],
     [{ lieuCodePostal: '1341' }, 'devis_lieu_code_postal_check'], [{ objet: 'x'.repeat(1001) }, 'devis_objet_check'],
     [{ lieuCodePostal: ' 13 410 ', retenueGarantieCentiemes: 500, objet: '\u200b' }, null],
   ];
@@ -3403,7 +3405,20 @@ const AJOUTS_2B6 = [
   'devis: add column if not exists energie_sous_traitance boolean',
   'devis: add column if not exists energie_sous_traitants uuid[]',
 ];
-const AJOUTS_PERMIS = [...AJOUTS_2A, ...AJOUTS_2B2, ...AJOUTS_2B3, ...AJOUTS_2B4, ...AJOUTS_2B5, ...AJOUTS_2B6];
+/* 2c-3b-1 (49.4 octies, décidé au commit du schéma ; cahier 2c-3b §3.1) :
+   les quatre colonnes du NUMÉRO d'un devis validé — l'année, le rang, le
+   numéro, l'instant de la validation —, nullables, sans défaut (vides sur un
+   brouillon, tous remplis sur un devis validé : `devis_remis_check`), aucune
+   clé étrangère. Leur SEUL écrivain est `valider_devis()` (section 55) : elles
+   sont HORS des `grant` de 49.7 (un client qui les envoie rend 42501 sur la
+   requête entière). DÉCIDÉ. */
+const AJOUTS_2C3B1 = [
+  'devis: add column if not exists annee integer',
+  'devis: add column if not exists rang integer',
+  'devis: add column if not exists numero text',
+  'devis: add column if not exists remis_le timestamptz',
+];
+const AJOUTS_PERMIS = [...AJOUTS_2A, ...AJOUTS_2B2, ...AJOUTS_2B3, ...AJOUTS_2B4, ...AJOUTS_2B5, ...AJOUTS_2B6, ...AJOUTS_2C3B1];
 
 console.log('\n  12. les colonnes — une liste FERMÉE');
 {
@@ -3443,7 +3458,13 @@ console.log('\n  12. les colonnes — une liste FERMÉE');
       /* 2b-6 (49.4 septies) : les quatre faits des travaux d'énergie —
          nullables, sans défaut (vide = pas dit, le motif du rang 14), trois
          listes et une réponse, hors des totaux. */
-      'energie_travaux text[]', 'energie_sans_label text[]', 'energie_sous_traitance boolean', 'energie_sous_traitants uuid[]'],
+      'energie_travaux text[]', 'energie_sans_label text[]', 'energie_sous_traitance boolean', 'energie_sous_traitants uuid[]',
+      /* 2c-3b-1 (49.4 octies) : le numéro d'un devis validé — quatre
+         colonnes nullables, sans défaut, que seule `valider_devis()` (section
+         55) écrit ; leur lecteur est l'application (la fiche d'un devis
+         validé), et la base (`devis_remis_check`, les deux index partiels de
+         49.8, le bloc figé). */
+      'annee integer', 'rang integer', 'numero text', 'remis_le timestamptz'],
     devis_lignes: ['id uuid +', 'devis_id uuid +', 'ordre integer +', 'type text +', 'designation text', 'quantite_milliemes bigint',
       'unite text', 'prix_unitaire_centimes bigint', 'taux_tva_centiemes integer', 'total_centimes bigint', 'offert boolean +',
       'main_oeuvre boolean +', 'fourniture_non_comprise boolean +', 'surface_sol_milliemes bigint', 'surface_murs_milliemes bigint',
@@ -3481,8 +3502,8 @@ console.log('\n  12. les colonnes — une liste FERMÉE');
   const malComptes = AJOUTS_PERMIS.filter((a) => ajouts.filter((x) => x === a).length !== 1 || !ajoutsS49.includes(a));
   verifier('…et rien ne s’y ajoute plus bas : sur ces tables, le seul `add` est `add constraint <nom> check` (ni `add column`, ni '
     + '`add if not exists`, ni une contrainte anonyme) — sauf les dix colonnes des conditions (lot 2a), les cinq de 2b-2 (49.4 ter), '
-    + 'les trois de 2b-3 (49.3 bis, 49.4 quater), celle de 2b-4 (49.4 quinquies), les huit de 2b-5 (49.4 sexies) et les quatre de '
-    + '2b-6 (49.4 septies), chacune une fois, dans la section 49', horsListe.length === 0 && malComptes.length === 0 && ajouts.length === AJOUTS_PERMIS.length,
+    + 'les trois de 2b-3 (49.3 bis, 49.4 quater), celle de 2b-4 (49.4 quinquies), les huit de 2b-5 (49.4 sexies), les quatre de '
+    + '2b-6 (49.4 septies) et les quatre de 2c-3b-1 (49.4 octies), chacune une fois, dans la section 49', horsListe.length === 0 && malComptes.length === 0 && ajouts.length === AJOUTS_PERMIS.length,
   `hors liste : ${horsListe.join(' | ') || '—'} ; manquants ou en double : ${malComptes.join(' | ') || '—'}`);
 }
 
@@ -3513,8 +3534,12 @@ console.log('\n  12 bis. aucune table du devis ne change de FORME après sa cré
   /* 2b-2 : `devis_pour_qui_check` est posée par la base ; `CONTRAINTES_DEVIS`
      (devis.js) la reçoit avec le calcul — l'union la compte une fois, avant
      comme après. La PARITÉ, elle, est tenue par la section 16. */
+  /* 2c-3b-1 : `devis_remis_check` (49.5) est posée par la base au commit du
+     schéma ; `CONTRAINTES_DEVIS` (devis.js) la reçoit avec l'application —
+     le même pont, l'union la compte une fois, avant comme après. La parité
+     reste tenue par la section 16. DÉCIDÉ. */
   const CONTRAINTES_ATTENDUES = {
-    devis: [...new Set([...D.CONTRAINTES_DEVIS, 'devis_pour_qui_check'])].sort(),
+    devis: [...new Set([...D.CONTRAINTES_DEVIS, 'devis_pour_qui_check', 'devis_remis_check'])].sort(),
     /* 2b-3 : `devis_ligne_urgence_check` (49.5) est posée par la base ;
        `CONTRAINTES_LIGNE` (devis.js) la reçoit avec le calcul — même pont
        que `devis_pour_qui_check` en 2b-2 : l'union la compte une fois, avant
@@ -3561,8 +3586,8 @@ console.log('\n  12 bis. aucune table du devis ne change de FORME après sa cré
     return d && ad && !(d.index < ad.index && alters49.includes(d.brut) && alters49.includes(ad.brut));
   });
   verifier(`sur les trois tables, chaque \`alter table\` du fichier (${alters.length} lus) est l’une des formes PERMISES : la RLS, une `
-    + 'contrainte refaite (`drop constraint if exists` puis `add constraint … check`), ou une des trente et une colonnes du lot 2a, de '
-    + '2b-2, de 2b-3, de 2b-4, de 2b-5 et de 2b-6 — ni '
+    + 'contrainte refaite (`drop constraint if exists` puis `add constraint … check`), ou une des trente-cinq colonnes du lot 2a, de '
+    + '2b-2, de 2b-3, de 2b-4, de 2b-5, de 2b-6 et de 2c-3b-1 — ni '
     + '`alter column` (un défaut, un type, un `drop not null`), ni `drop column`, ni `rename`, ni `owner to`, ni `disable`, ni '
     + '`not valid`',
   alters.length >= 74 && horsListe.length === 0, horsListe.join(' | ') || `${alters.length} lus — le lecteur a perdu sa cible`);
@@ -3575,8 +3600,10 @@ console.log('\n  12 bis. aucune table du devis ne change de FORME après sa cré
      sur_place,unite}_check`), que `CONTRAINTES_DEVIS` porte aussi — 26 sur
      les devis. DÉCIDÉ. 45 depuis 2b-6 : les trois contraintes des travaux
      d'énergie (`devis_energie_{sans_label,sous_traitants,travaux}_check`),
-     que `CONTRAINTES_DEVIS` porte aussi — 29 sur les devis. DÉCIDÉ. */
-  tousLesNoms.length === 45 && malComptees.length === 0 && desordre.length === 0, [...malComptees, ...desordre].join(' | '));
+     que `CONTRAINTES_DEVIS` porte aussi — 29 sur les devis. DÉCIDÉ. 46
+     depuis 2c-3b-1 : `devis_remis_check` (le numéro, l'année et la date d'un
+     devis validé, tous vides sur un brouillon) — 30 sur les devis. DÉCIDÉ. */
+  tousLesNoms.length === 46 && malComptees.length === 0 && desordre.length === 0, [...malComptees, ...desordre].join(' | '));
 }
 
 /* LA FIN D'UN ORDRE SQL, en sautant ses chaînes (`'…'`, `E'…'` et ses
@@ -3740,15 +3767,31 @@ console.log('\n  12 ter. le SQL FABRIQUÉ à l’exécution, le catalogue systè
     ...[...SQL.matchAll(/\btruncate\b[^;]*/gi)].filter((m) => /\b(?:devis_lignes|devis_tva|devis)\b(?!\s*\.)/i.test(m[0]))
       .map((m) => ({ i: m.index, t: m[0] })),
   ];
+  /* 2c-3b-1 (section 55, décidé au commit du schéma ; cahier 2c-3b §3.6) :
+     `valider_devis()` ÉCRIT le devis UNE fois — son statut, son numéro, sa
+     date, son horloge —, et rien d'autre de ces trois tables (le bloc figé
+     et le compteur sont deux tables À ELLE, section 55). Cet ordre est
+     comparé ENTIER ci-dessous ; le corps entier de la fonction l'est par
+     `verifier-legal` (l'exception nommée de C16). */
+  const iValider = SQL.search(/create\s+(?:or\s+replace\s+)?function\s+(?:public\s*\.\s*)?valider_devis\s*\(/i);
+  const finValider = iValider >= 0 ? finDOrdreSql(SQL, iValider) : -1;
   const dans = (e, a, b) => a >= 0 && b > a && e.i > a && e.i < b;
-  const ailleurs = ecritures.filter((e) => !dans(e, iRecalcule, finRecalcule) && !dans(e, iGarde, finRattrapage))
+  const ailleurs = ecritures.filter((e) => !dans(e, iRecalcule, finRecalcule) && !dans(e, iGarde, finRattrapage)
+    && !dans(e, iValider, finValider))
     .map((e) => sansEspaces(SQL.slice(e.i, e.i + 120)));
   const nRecalcule = ecritures.filter((e) => dans(e, iRecalcule, finRecalcule)).length;
   const nRattrapage = ecritures.filter((e) => dans(e, iGarde, finRattrapage)).length;
+  const dansValider = ecritures.filter((e) => dans(e, iValider, finValider));
+  const ORDRE_DE_VALIDER = "update public.devis x set statut = 'remis', annee = v_annee, rang = v_rang, numero = v_numero, "
+    + 'remis_le = now(), generation = x.generation + 1 where x.id = d.id;';
+  const ordreDeValider = dansValider.map((e) => sansEspaces(SQL.slice(e.i, SQL.indexOf(';', e.i) + 1)));
   verifier('les tables du devis ne s’ÉCRIVENT (`update`, `insert`, `delete`, `merge`, `copy`, `truncate`) que dans `recalcule_devis` '
-    + '(trois ordres) et dans le rattrapage de 49.6 ter (un) — tous deux comparés ENTIERS en 18 bis ; nulle part ailleurs dans le fichier',
-  ailleurs.length === 0 && nRecalcule === 3 && nRattrapage === 1,
-  `ailleurs : ${ailleurs.join(' | ') || '—'} ; recalcule_devis ${nRecalcule}/3, rattrapage ${nRattrapage}/1`);
+    + '(trois ordres), dans le rattrapage de 49.6 ter (un) — tous deux comparés ENTIERS en 18 bis — et, depuis 2c-3b-1, dans '
+    + '`valider_devis` (un ordre, comparé ENTIER ici ; la fonction entière par `verifier-legal`) ; nulle part ailleurs dans le fichier',
+  ailleurs.length === 0 && nRecalcule === 3 && nRattrapage === 1 && ordreDeValider.length === 1
+    && ordreDeValider[0] === ORDRE_DE_VALIDER,
+  `ailleurs : ${ailleurs.join(' | ') || '—'} ; recalcule_devis ${nRecalcule}/3, rattrapage ${nRattrapage}/1, valider_devis `
+    + `${ordreDeValider.length}/1 « ${ordreDeValider.join(' | ')} »`);
 }
 
 console.log('\n  13. les colonnes interdites, et aucun `numeric`');
@@ -3920,15 +3963,17 @@ console.log('\n  15. les contraintes — quarante-cinq, toutes nommées en `_che
      « Aucun dépôt », ce qui reste sur place, l'unité — 26 sur les devis.
      Et trois en 2b-6 (49.5, les travaux d'économies d'énergie) : les
      travaux du devis, ceux qu'aucun signe ne porte, les sous-traitants —
-     29 sur les devis. DÉCIDÉ. */
+     29 sur les devis. DÉCIDÉ. Et une en 2c-3b-1 (49.5, le numéro d'un
+     devis validé : `devis_remis_check`, comparée ENTIÈRE plus bas) — 30 sur
+     les devis, 46 en tout. DÉCIDÉ. */
   const ATTENDUES = {
     devis: ['devis_acompte_check', 'devis_acompte_nature_check', 'devis_acompte_une_forme_check', 'devis_calculs_check',
       'devis_cout_check', 'devis_dechets_cout_check', 'devis_dechets_flux_check', 'devis_dechets_lieux_check',
       'devis_dechets_quantite_check', 'devis_dechets_sans_depot_check', 'devis_dechets_sur_place_check', 'devis_dechets_unite_check',
       'devis_delai_check', 'devis_energie_sans_label_check', 'devis_energie_sous_traitants_check', 'devis_energie_travaux_check',
       'devis_lieu_adresse_check', 'devis_lieu_code_postal_check', 'devis_lieu_ville_check', 'devis_objet_check',
-      'devis_plafond_check', 'devis_pour_qui_check', 'devis_remise_check', 'devis_remise_une_forme_check', 'devis_retenue_check',
-      'devis_source_check',
+      'devis_plafond_check', 'devis_pour_qui_check', 'devis_remis_check', 'devis_remise_check', 'devis_remise_une_forme_check',
+      'devis_retenue_check', 'devis_source_check',
       'devis_statut_check', 'devis_totaux_check', 'devis_validite_check'],
     devis_lignes: ['devis_ligne_designation_check', 'devis_ligne_forme_check', 'devis_ligne_offert_check', 'devis_ligne_prix_check',
       'devis_ligne_quantite_check', 'devis_ligne_surfaces_check', 'devis_ligne_taux_check', 'devis_ligne_total_check',
@@ -3937,9 +3982,9 @@ console.log('\n  15. les contraintes — quarante-cinq, toutes nommées en `_che
       'devis_tva_vide_check'],
   };
   const parTable = Object.fromEntries(TABLES49.map((t) => [t, CHECKS49.filter((c) => c.table === t).map((c) => c.nom).sort()]));
-  verifier(`la section pose ${noms.length} contraintes \`check\` sur les trois tables — il en faut 45, NOMMÉES (29 sur les devis, `
+  verifier(`la section pose ${noms.length} contraintes \`check\` sur les trois tables — il en faut 46, NOMMÉES (30 sur les devis, `
     + '11 sur les lignes, 5 sur la ventilation)',
-  noms.length === 45 && json(tables) === json([...TABLES49].sort())
+  noms.length === 46 && json(tables) === json([...TABLES49].sort())
     && TABLES49.every((t) => egalListes(parTable[t], [...ATTENDUES[t]].sort())), json(parTable));
   /* LES RÈGLES DU LOT 2a, ENTIÈRES (espaces réduits) : un nom juste
      portant une règle relâchée — `>= -1`, un `or` à la place d'un `and`,
@@ -4008,14 +4053,23 @@ console.log('\n  15. les contraintes — quarante-cinq, toutes nommées en `_che
     devis_energie_travaux_check: 'energie_travaux is null or case when array_ndims(energie_travaux) = 1 and '
       + 'array_lower(energie_travaux, 1) = 1 then cardinality(energie_travaux) between 1 and 19 and energie_travaux <@ '
       + "array['aucun', 'chaudiere', 'solaire_thermique', 'bois_chaudiere', 'bois_poele', 'pac_chauffage', 'pac_eau_chaude', 'emetteurs_electriques', 'ventilation', 'fenetres', 'fenetres_toit', 'isolation_interieur', 'isolation_exterieur', 'isolation_toiture', 'isolation_combles', 'isolation_plancher', 'geothermie', 'renovation_ensemble', 'photovoltaique', 'desembouage'] and (cardinality(energie_travaux) = 1 or not ('aucun' = any (energie_travaux))) else false end",
+    /* 2c-3b-1 (49.5) : le numéro d'un devis validé. Un brouillon n'a ni
+       année, ni rang, ni numéro, ni date ; un devis validé les a TOUS, l'année
+       est celle du jour de PARIS de la validation, et le numéro est écrit à
+       partir de l'année et du rang (au moins quatre chiffres) — jamais un
+       numéro écrit à la main. DÉCIDÉ. */
+    devis_remis_check: "(statut = 'brouillon' and annee is null and rang is null and numero is null and remis_le is null) or "
+      + "(statut = 'remis' and remis_le is not null and rang >= 1 and annee = extract(year from (remis_le at time zone "
+      + "'Europe/Paris'))::integer and numero = 'DEV-' || annee::text || '-' || lpad(rang::text, greatest(4, length(rang::text)), "
+      + "'0'))",
     devis_tva_remise_check: 'remise_centimes >= 0',
     devis_tva_vide_check: 'nb_lignes > 0 or (base_centimes = 0 and tva_centimes = 0 and remise_centimes = 0)',
   };
   const formesFausses = Object.entries(FORMES_2A).filter(([nom, forme]) => sansEspaces(regleDe(nom)) !== forme)
     .map(([nom]) => `${nom} : « ${sansEspaces(regleDe(nom))} »`);
   verifier('…et les dix règles du lot 2a (conditions, plafond, calculs, ventilation), celle de 2b-2 (`pour_qui`), celle de 2b-3 '
-    + '(`urgence`), celle de 2b-4 (`cout`), les sept de 2b-5 (les déchets) et les trois de 2b-6 (les travaux d’énergie) sont celles '
-    + 'ATTENDUES, entières',
+    + '(`urgence`), celle de 2b-4 (`cout`), les sept de 2b-5 (les déchets), les trois de 2b-6 (les travaux d’énergie) et celle de '
+    + '2c-3b-1 (`remis`, le numéro d’un devis validé) sont celles ATTENDUES, entières',
     formesFausses.length === 0, formesFausses.join(' | '));
   verifier('…toutes finissent par `_check`, aucune en `_check<chiffres>`, aucune en double',
     noms.every((n) => /_check$/.test(n) && !/_check\d+$/.test(n)) && new Set(noms).size === noms.length);
@@ -4054,13 +4108,17 @@ console.log('\n  16. l’ordre des contraintes de ligne — celui de PostgreSQL'
   verifier('`CONTRAINTES_LIGNE` : onze noms `devis_ligne_…_check` (dix au lot 1, une à 2b-3), TRIÉS par ordre alphabétique '
     + '(octet par octet, comme PostgreSQL les applique)', noms.length === 11 && noms.every((n) => /^devis_ligne_[a-z_]+_check$/.test(n))
     && egalListes(noms, [...noms].sort()) && noms[10] === 'devis_ligne_urgence_check', json(noms));
-  verifier('`CONTRAINTES_DEVIS` : vingt-neuf noms `devis_…_check` (dix au lot 1, sept au lot 2a, une à 2b-2, une à 2b-4, sept à '
-    + '2b-5, trois à 2b-6), triés de même',
-    D.CONTRAINTES_DEVIS.length === 29 && D.CONTRAINTES_DEVIS.every((n) => /^devis_[a-z_]+_check$/.test(n) && !/^devis_ligne_/.test(n))
+  /* TRENTE depuis 2c-3b-1 (décidé au commit du schéma, cahier 2c-3b §3.6) :
+     `devis_remis_check` (49.5), que `devis.js` reçoit avec l'application —
+     d'ici là, ce contrôle rougit, et c'est voulu : la liste de l'application
+     doit être celle de la base. */
+  verifier('`CONTRAINTES_DEVIS` : trente noms `devis_…_check` (dix au lot 1, sept au lot 2a, une à 2b-2, une à 2b-4, sept à '
+    + '2b-5, trois à 2b-6, une à 2c-3b-1 : `devis_remis_check`), triés de même',
+    D.CONTRAINTES_DEVIS.length === 30 && D.CONTRAINTES_DEVIS.every((n) => /^devis_[a-z_]+_check$/.test(n) && !/^devis_ligne_/.test(n))
     && egalListes([...D.CONTRAINTES_DEVIS], [...D.CONTRAINTES_DEVIS].sort()));
   const schemaLigne = CHECKS49.filter((c) => c.table === 'devis_lignes').map((c) => c.nom).sort();
   const schemaDevis = CHECKS49.filter((c) => c.table === 'devis').map((c) => c.nom).sort();
-  verifier('…et ce sont EXACTEMENT les onze de `devis_lignes` et les vingt-neuf de `devis` que le schéma pose',
+  verifier('…et ce sont EXACTEMENT les onze de `devis_lignes` et les trente de `devis` que le schéma pose',
     egalListes(schemaLigne, noms) && egalListes(schemaDevis, [...D.CONTRAINTES_DEVIS]),
     `schéma (lignes) ${json(schemaLigne)} ; schéma (devis) ${json(schemaDevis)}`);
 }
@@ -4353,7 +4411,13 @@ console.log('\n  18 bis. les calculs d’argent du lot 2a, côté BASE, ENTIERS 
     devis_total_ligne: String.raw`p_quantite bigint, p_prix bigint) returns bigint language sql immutable set search_path = public $$ select case when p_quantite between 1 and 99999999 and p_prix between 0 and 9999999999 then (p_quantite * p_prix + 500) / 1000 end $$`,
     devis_tva_de: String.raw`p_base bigint, p_taux integer) returns bigint language sql immutable set search_path = public $$ select case when p_base between 0 and 999999999999999 and p_taux between 0 and 9000 then (p_base * p_taux + 5000) / 10000 end $$`,
     repartir_au_plus_fort_reste: String.raw`p_total bigint, p_poids bigint[]) returns bigint[] language plpgsql immutable set search_path = public $$ declare v_n integer := coalesce(cardinality(p_poids), 0); v_somme numeric := 0; v_parts bigint[]; v_restes numeric[]; v_manque bigint; v_i integer; v_j integer; v_choix integer; begin if p_total is null or p_total < 0 then return null; end if; if v_n = 0 then return case when p_total = 0 then '{}'::bigint[] end; end if; for v_i in 1 .. v_n loop if p_poids[v_i] is null or p_poids[v_i] < 0 then return null; end if; v_somme := v_somme + p_poids[v_i]; end loop; if p_total > v_somme then return null; end if; v_parts := array_fill(0::bigint, array[v_n]); if v_somme = 0 then return v_parts; end if; v_restes := array_fill(0::numeric, array[v_n]); for v_i in 1 .. v_n loop v_parts[v_i] := div(p_total::numeric * p_poids[v_i], v_somme)::bigint; v_restes[v_i] := mod(p_total::numeric * p_poids[v_i], v_somme); end loop; v_manque := p_total - (select sum(x) from unnest(v_parts) x)::bigint; for v_j in 1 .. v_manque loop v_choix := null; for v_i in 1 .. v_n loop if v_restes[v_i] > 0 and (v_choix is null or v_restes[v_i] > v_restes[v_choix]) then v_choix := v_i; end if; end loop; v_parts[v_choix] := v_parts[v_choix] + 1; v_restes[v_choix] := 0; end loop; return v_parts; end; $$`,
-    recalcule_devis: String.raw`p_devis uuid, p_generation bigint) returns void language plpgsql security definer set search_path = public $$ declare v_horloge bigint; v_pct integer; v_montant bigint; v_taux integer[]; v_brut bigint[]; v_nb integer[]; v_total_brut bigint; v_remise bigint; v_parts bigint[]; begin select d.generation, d.remise_centiemes, d.remise_centimes into v_horloge, v_pct, v_montant from public.devis d where d.id = p_devis for no key update; if not found then return; end if; if p_generation is not null and p_generation <= v_horloge then raise exception 'Ce devis a reçu entre-temps une modification plus récente — peut-être depuis un autre appareil. Cette ligne, plus ancienne, n''a pas été enregistrée, pour ne pas écraser la plus récente. Rien de ce qui est enregistré n''est perdu : rouvrez le devis pour voir sa dernière version, puis réessayez.' using errcode = 'OP015'; end if; if p_generation is not null and (select count(*) from public.devis_lignes l where l.devis_id = p_devis) > 500 then raise exception 'Un devis porte au plus 500 lignes : celui-ci est plein. Commencez-en un second, ou regroupez des lignes.' using errcode = 'OP014'; end if; select coalesce(array_agg(x.taux order by x.taux desc), '{}'), coalesce(array_agg(x.brut order by x.taux desc), '{}'), coalesce(array_agg(x.nb order by x.taux desc), '{}') into v_taux, v_brut, v_nb from (select l.taux_tva_centiemes as taux, sum(l.total_centimes)::bigint as brut, count(*)::integer as nb from public.devis_lignes l where l.devis_id = p_devis and l.type = 'poste' group by l.taux_tva_centiemes) x; v_total_brut := coalesce((select sum(b) from unnest(v_brut) b), 0)::bigint; v_remise := case when v_montant is not null then least(v_montant, v_total_brut) when v_pct is not null then (v_total_brut * v_pct + 5000) / 10000 else 0 end; v_parts := public.repartir_au_plus_fort_reste(v_remise, v_brut); insert into public.devis_tva as t (devis_id, taux_tva_centiemes, base_centimes, remise_centimes, tva_centimes, nb_lignes) select p_devis, v_taux[i], v_brut[i] - v_parts[i], v_parts[i], public.devis_tva_de(v_brut[i] - v_parts[i], v_taux[i]), v_nb[i] from generate_subscripts(v_taux, 1) as i on conflict (devis_id, taux_tva_centiemes) do update set base_centimes = excluded.base_centimes, remise_centimes = excluded.remise_centimes, tva_centimes = excluded.tva_centimes, nb_lignes = excluded.nb_lignes; update public.devis_tva t set base_centimes = 0, tva_centimes = 0, remise_centimes = 0, nb_lignes = 0 where t.devis_id = p_devis and t.nb_lignes > 0 and not exists (select 1 from public.devis_lignes l where l.devis_id = p_devis and l.type = 'poste' and l.taux_tva_centiemes = t.taux_tva_centiemes); update public.devis set modifie_le = clock_timestamp(), generation = coalesce(p_generation, generation) where id = p_devis; end; $$`,
+    /* 2c-3b-1 (section 55, décidé au commit du schéma ; cahier 2c-3b §3.1) :
+       `recalcule_devis` lit AUSSI le statut du devis, dans la MÊME lecture
+       sous son verrou, et refuse (OP003) de recalculer un devis validé — la
+       seconde garde des lignes d'un devis figé, derrière
+       `fige_la_ligne_de_devis` (procédure P3 : la ligne écrite pendant la
+       validation est refusée avec cette phrase). */
+    recalcule_devis: String.raw`p_devis uuid, p_generation bigint) returns void language plpgsql security definer set search_path = public $$ declare v_horloge bigint; v_pct integer; v_montant bigint; v_statut text; v_taux integer[]; v_brut bigint[]; v_nb integer[]; v_total_brut bigint; v_remise bigint; v_parts bigint[]; begin select d.generation, d.remise_centiemes, d.remise_centimes, d.statut into v_horloge, v_pct, v_montant, v_statut from public.devis d where d.id = p_devis for no key update; if not found then return; end if; if v_statut <> 'brouillon' then raise exception 'Ce devis est validé : ses lignes ne se modifient plus. Rien n’a été enregistré.' using errcode = 'OP003'; end if; if p_generation is not null and p_generation <= v_horloge then raise exception 'Ce devis a reçu entre-temps une modification plus récente — peut-être depuis un autre appareil. Cette ligne, plus ancienne, n''a pas été enregistrée, pour ne pas écraser la plus récente. Rien de ce qui est enregistré n''est perdu : rouvrez le devis pour voir sa dernière version, puis réessayez.' using errcode = 'OP015'; end if; if p_generation is not null and (select count(*) from public.devis_lignes l where l.devis_id = p_devis) > 500 then raise exception 'Un devis porte au plus 500 lignes : celui-ci est plein. Commencez-en un second, ou regroupez des lignes.' using errcode = 'OP014'; end if; select coalesce(array_agg(x.taux order by x.taux desc), '{}'), coalesce(array_agg(x.brut order by x.taux desc), '{}'), coalesce(array_agg(x.nb order by x.taux desc), '{}') into v_taux, v_brut, v_nb from (select l.taux_tva_centiemes as taux, sum(l.total_centimes)::bigint as brut, count(*)::integer as nb from public.devis_lignes l where l.devis_id = p_devis and l.type = 'poste' group by l.taux_tva_centiemes) x; v_total_brut := coalesce((select sum(b) from unnest(v_brut) b), 0)::bigint; v_remise := case when v_montant is not null then least(v_montant, v_total_brut) when v_pct is not null then (v_total_brut * v_pct + 5000) / 10000 else 0 end; v_parts := public.repartir_au_plus_fort_reste(v_remise, v_brut); insert into public.devis_tva as t (devis_id, taux_tva_centiemes, base_centimes, remise_centimes, tva_centimes, nb_lignes) select p_devis, v_taux[i], v_brut[i] - v_parts[i], v_parts[i], public.devis_tva_de(v_brut[i] - v_parts[i], v_taux[i]), v_nb[i] from generate_subscripts(v_taux, 1) as i on conflict (devis_id, taux_tva_centiemes) do update set base_centimes = excluded.base_centimes, remise_centimes = excluded.remise_centimes, tva_centimes = excluded.tva_centimes, nb_lignes = excluded.nb_lignes; update public.devis_tva t set base_centimes = 0, tva_centimes = 0, remise_centimes = 0, nb_lignes = 0 where t.devis_id = p_devis and t.nb_lignes > 0 and not exists (select 1 from public.devis_lignes l where l.devis_id = p_devis and l.type = 'poste' and l.taux_tva_centiemes = t.taux_tva_centiemes); update public.devis set modifie_le = clock_timestamp(), generation = coalesce(p_generation, generation) where id = p_devis; end; $$`,
     recalcule_apres_reduction: String.raw`) returns trigger language plpgsql security definer set search_path = public $$ begin perform public.recalcule_devis(new.id, null); return null; end; $$`,
     /* 2b-2 (49.4 ter) : le point « 1 bis » — la date du « Oui » au chantier
        neuf (`chantier_neuf_conso_le`), posée par la base à la PREMIÈRE
@@ -4383,7 +4447,13 @@ console.log('\n  18 bis. les calculs d’argent du lot 2a, côté BASE, ENTIERS 
      `update`, puis la contrainte `devis_calculs_check` — dans cet ORDRE, d'un
      seul tenant, dans la section 49, APRÈS le déclencheur qui pose les trois
      colonnes calculées (c'est lui que l'`update` réveille). */
-  const RATTRAPAGE_49_6_TER = String.raw`do $garde_rattrapage_49$ declare v_plafond constant bigint := 9999999999; v_borne constant bigint := 9007199254740991; v_n integer; v_ids text; begin select count(*), string_agg(x.id::text, ', ' order by x.id) into v_n, v_ids from (select d.id, (select coalesce(sum(u.base + public.devis_tva_de(u.base, u.taux)), 0) from (select y.taux, sum(y.base)::bigint as base from (select t.taux_tva_centiemes as taux, t.base_centimes as base from public.devis_tva t where t.devis_id = d.id union all select l.taux_tva_centiemes, l.total_centimes from public.devis_lignes l where l.devis_id = d.id and l.type = 'option') y group by y.taux) u) as options from public.devis d) x where x.options > v_plafond; if v_n > 0 then raise exception 'Rattrapage du lot 2a (schema.sql, section 49.6 ter) arrêté avant d''écrire quoi que ce soit. Devis dont le total toutes options comprises, une fois recalculé, dépasserait 99 999 999,99 € — le plafond que le lot 2a impose désormais : %. Laissé ainsi, un tel devis ferait échouer plus tard une écriture qui ne le regarde pas, comme la suppression du compte d''un client. Retirez-lui l''option de trop (ou le brouillon entier), puis rejouez. Devis concernés : %.', v_n, v_ids; end if; select count(*), string_agg(d.id::text, ', ' order by d.id) into v_n, v_ids from public.devis d where d.generation >= v_borne and d.total_ttc_options_centimes < d.total_ttc_centimes; if v_n > 0 then raise exception 'Rattrapage du lot 2a (schema.sql, section 49.6 ter) arrêté avant d''écrire quoi que ce soit. Devis dont le numéro d''écriture est à la borne (9 007 199 254 740 991) et que le rattrapage devrait récrire : %. Seule une application modifiée a pu y mettre ce numéro, et un tel devis ne peut plus être récrit : son total toutes options comprises ne peut pas être posé, et devis_calculs_check le refuserait. Retirez ces brouillons depuis l''éditeur SQL de Supabase, puis rejouez. Devis concernés : %.', v_n, v_ids; end if; end $garde_rattrapage_49$; update public.devis set generation = generation + 1 where generation < 9007199254740991 and (total_ttc_options_centimes < total_ttc_centimes or (total_ttc_options_centimes = 0 and exists (select 1 from public.devis_lignes l where l.devis_id = devis.id and l.type = 'option' and l.total_centimes > 0))); alter table public.devis drop constraint if exists devis_calculs_check; alter table public.devis add constraint devis_calculs_check check (remise_ht_centimes >= 0 and acompte_ttc_centimes between 0 and total_ttc_centimes and total_ttc_options_centimes >= total_ttc_centimes);`;
+  /* 2c-3b-1 (49.6 ter, décidé au commit du schéma ; cahier 2c-3b §3.1) :
+     la garde (ses deux requêtes) et l'`update` ne regardent QUE les
+     brouillons — un devis validé est figé, le rattrapage ne le récrit pas
+     (sinon `fige_le_devis` le refuserait, et la migration échouerait), et la
+     phrase de la garde (« retirez … le brouillon entier ») ne vaut que pour
+     un brouillon. Éprouvé par l'essai 55, cas 20. */
+  const RATTRAPAGE_49_6_TER = String.raw`do $garde_rattrapage_49$ declare v_plafond constant bigint := 9999999999; v_borne constant bigint := 9007199254740991; v_n integer; v_ids text; begin select count(*), string_agg(x.id::text, ', ' order by x.id) into v_n, v_ids from (select d.id, (select coalesce(sum(u.base + public.devis_tva_de(u.base, u.taux)), 0) from (select y.taux, sum(y.base)::bigint as base from (select t.taux_tva_centiemes as taux, t.base_centimes as base from public.devis_tva t where t.devis_id = d.id union all select l.taux_tva_centiemes, l.total_centimes from public.devis_lignes l where l.devis_id = d.id and l.type = 'option') y group by y.taux) u) as options from public.devis d where d.statut = 'brouillon') x where x.options > v_plafond; if v_n > 0 then raise exception 'Rattrapage du lot 2a (schema.sql, section 49.6 ter) arrêté avant d''écrire quoi que ce soit. Devis dont le total toutes options comprises, une fois recalculé, dépasserait 99 999 999,99 € — le plafond que le lot 2a impose désormais : %. Laissé ainsi, un tel devis ferait échouer plus tard une écriture qui ne le regarde pas, comme la suppression du compte d''un client. Retirez-lui l''option de trop (ou le brouillon entier), puis rejouez. Devis concernés : %.', v_n, v_ids; end if; select count(*), string_agg(d.id::text, ', ' order by d.id) into v_n, v_ids from public.devis d where d.generation >= v_borne and d.statut = 'brouillon' and d.total_ttc_options_centimes < d.total_ttc_centimes; if v_n > 0 then raise exception 'Rattrapage du lot 2a (schema.sql, section 49.6 ter) arrêté avant d''écrire quoi que ce soit. Devis dont le numéro d''écriture est à la borne (9 007 199 254 740 991) et que le rattrapage devrait récrire : %. Seule une application modifiée a pu y mettre ce numéro, et un tel devis ne peut plus être récrit : son total toutes options comprises ne peut pas être posé, et devis_calculs_check le refuserait. Retirez ces brouillons depuis l''éditeur SQL de Supabase, puis rejouez. Devis concernés : %.', v_n, v_ids; end if; end $garde_rattrapage_49$; update public.devis set generation = generation + 1 where generation < 9007199254740991 and statut = 'brouillon' and (total_ttc_options_centimes < total_ttc_centimes or (total_ttc_options_centimes = 0 and exists (select 1 from public.devis_lignes l where l.devis_id = devis.id and l.type = 'option' and l.total_centimes > 0))); alter table public.devis drop constraint if exists devis_calculs_check; alter table public.devis add constraint devis_calculs_check check (remise_ht_centimes >= 0 and acompte_ttc_centimes between 0 and total_ttc_centimes and total_ttc_options_centimes >= total_ttc_centimes);`;
   const nbGardes = (SQL.match(/\$garde_rattrapage_49\$/g) || []).length;
   const iGarde = S49.search(/\bdo\s+\$garde_rattrapage_49\$/i);
   const iContrainte = iGarde >= 0 ? S49.slice(iGarde).search(/\badd\s+constraint\s+devis_calculs_check\b/i) : -1;
@@ -4443,9 +4513,20 @@ console.log('\n  19. le statut, et le tri de la liste');
   const statuts = listeDe('devis_statut_check', 'statut') || [];
   const api = lire('src/lib/api.js');
   const mesDevis = (/function\s+mesDevis\w*\s*\([\s\S]*?\n\}/.exec(api) || [''])[0];
-  verifier('`devis_statut_check` porte UNE valeur ; si un jour il en porte plus, `mesDevis()` ne trie plus par `modifie_le` seule',
-    statuts.length === 1 || (statuts.length > 1 && /order\(\s*['"]statut/.test(mesDevis)),
-    'la borne de 200 n’est honnête qu’avec le tri : ce qui attend doit passer devant, côté base');
+  /* 2c-3b-1 (49.5, décidé au commit du schéma ; cahier 2c-3b §3.6) : DEUX
+     valeurs, le brouillon et le devis validé (`remis`, le nom interne ; l'écran
+     dit « validé »). Une troisième se DÉCIDE ici. Le tri de « Mes devis » par
+     statut (ce qui attend devant, côté base) est l'affaire de
+     `mes_devis_en_liste`, en 2c-3b-4 : d'ici là `mesDevis()` trie par
+     `modifie_le` — et la borne de 200 peut laisser un brouillon ancien derrière
+     200 devis validés plus récents. C'est su, et daté : la vérification
+     redevient celle d'avant (le tri côté base) le jour où la fonction existe. */
+  const mesDevisEnListe = /create\s+(?:or\s+replace\s+)?function\s+(?:public\s*\.\s*)?mes_devis_en_liste\s*\(/i.test(SQL);
+  verifier('`devis_statut_check` porte EXACTEMENT deux valeurs, `brouillon` et `remis` (2c-3b-1) ; le tri de « Mes devis » par statut '
+    + 'viendra de `mes_devis_en_liste` (2c-3b-4) — d’ici là `mesDevis()` trie par `modifie_le` seule',
+    json(statuts) === json(['brouillon', 'remis'])
+      && (mesDevisEnListe || !/order\(\s*['"]statut/.test(mesDevis)),
+    `lu : ${json(statuts)} — la borne de 200 n’est honnête qu’avec le tri : ce qui attend doit passer devant, côté base`);
 }
 
 console.log('\n  20. les politiques — trois, et rien pour `anon` ; les droits de table, un par un');
@@ -4666,11 +4747,16 @@ console.log('\n  21 bis. la requête tardive (49.5 bis) — la parade est tenue 
   const a = corpsDe('recalcule_apres_ligne_de_devis');
   const iVerrou = r.search(/\bfor\s+no\s+key\s+update\b/i);
   const iOP015 = r.search(/p_generation\s+is\s+not\s+null\s+and\s+p_generation\s*<=\s*v_horloge/i);
+  /* 2c-3b-1 : le STATUT entre dans la même lecture sous le verrou — un devis
+     validé ne se recalcule plus (OP003) ; lu hors du verrou, une validation
+     passée entre la lecture et le recalcul ne se verrait pas (P3). */
+  const iOP003 = r.search(/if\s+v_statut\s*<>\s*'brouillon'\s+then\s+raise\s+exception/i);
   verifier('`recalcule_devis` lit l’horloge du devis SOUS son verrou, puis refuse (OP015) une écriture de ligne dont le numéro '
     + 'ne la dépasse pas — et, depuis le lot 2a, la réduction demandée dans la MÊME lecture (une réduction lue hors du verrou '
-    + 'pourrait être celle d’avant)',
-  /select\s+d\.generation\s*,\s*d\.remise_centiemes\s*,\s*d\.remise_centimes\s+into\s+v_horloge\s*,\s*v_pct\s*,\s*v_montant\s+from\s+public\.devis\s+d\s+where\s+d\.id\s*=\s*p_devis\s+for\s+no\s+key\s+update/i.test(r)
-    && iOP015 > iVerrou && iVerrou > 0 && /using\s+errcode\s*=\s*'OP015'/i.test(r));
+    + 'pourrait être celle d’avant) ; et, depuis 2c-3b-1, le STATUT, dans la même lecture : un devis validé ne se recalcule plus (OP003)',
+  /select\s+d\.generation\s*,\s*d\.remise_centiemes\s*,\s*d\.remise_centimes\s*,\s*d\.statut\s+into\s+v_horloge\s*,\s*v_pct\s*,\s*v_montant\s*,\s*v_statut\s+from\s+public\.devis\s+d\s+where\s+d\.id\s*=\s*p_devis\s+for\s+no\s+key\s+update/i.test(r)
+    && iOP015 > iVerrou && iVerrou > 0 && /using\s+errcode\s*=\s*'OP015'/i.test(r)
+    && iOP003 > iVerrou && /using\s+errcode\s*=\s*'OP003'/i.test(r));
   verifier('…et l’horloge AVANCE au numéro de l’écriture appliquée (jamais un incrément, jamais un recul)',
     /update\s+public\.devis\s+set\s+modifie_le\s*=\s*clock_timestamp\(\),\s*generation\s*=\s*coalesce\(p_generation,\s*generation\)\s+where\s+id\s*=\s*p_devis/i.test(r));
   /* LE DÉPLACEMENT porte son numéro aux DEUX devis (49.5 bis, point 6 —
@@ -4729,9 +4815,16 @@ console.log('\n  21 ter. dans TOUT le fichier : les déclencheurs des trois tabl
      (un ordre passé à `execute` est un ordre). */
   const TABLE_DEVIS = String.raw`(?:only\s+)?(?:public\s*\.\s*)?(?:devis_lignes|devis_tva|devis)\b(?!\s*\.)`;
   /* 1. LES DÉCLENCHEURS : exactement les cinq de la section 49, chacun une
-        fois ; aucun `drop trigger` ni `alter trigger` sur ces tables. */
-  const DECLENCHEURS = ['trg_recalcule_apres_reduction', 'trg_recalcule_devis', 'trg_tient_la_ligne_de_devis', 'trg_tient_le_devis',
-    'trg_tient_le_lien_du_devis'];
+        fois ; aucun `drop trigger` ni `alter trigger` sur ces tables.
+        ET, depuis 2c-3b-1 (section 55, décidé au commit du schéma ; cahier
+        2c-3b §3.6), les deux du figeage : `trg_fige_le_devis` (un devis
+        validé ne se modifie plus ; un devis naît brouillon) et
+        `trg_fige_la_ligne_de_devis` (ni ses lignes). Leurs noms sont choisis
+        pour passer AVANT les autres (l'ordre des déclencheurs « before » est
+        celui des noms, en collation C) : l'essai 55 (cas 16 e) et l'essai 49
+        (cas 27f) le relisent dans le catalogue. */
+  const DECLENCHEURS = ['trg_fige_la_ligne_de_devis', 'trg_fige_le_devis', 'trg_recalcule_apres_reduction', 'trg_recalcule_devis',
+    'trg_tient_la_ligne_de_devis', 'trg_tient_le_devis', 'trg_tient_le_lien_du_devis'];
   const surDevis = new RegExp(String.raw`\bon\s+${TABLE_DEVIS}`, 'i');
   /* LE NOM, ENTRE GUILLEMETS AUSSI (banc adverse du 04/11, N11) : `create
      trigger "Zz_Nature" …` — un nom avec une majuscule n'est pas déplié —
@@ -4743,7 +4836,7 @@ console.log('\n  21 ter. dans TOUT le fichier : les déclencheurs des trois tabl
   const retires = [...SQL.matchAll(new RegExp(String.raw`\b(?:drop|alter)\s+trigger\s+(?:if\s+exists\s+)?${NOM_SQL}\s+on\s+${TABLE_DEVIS}[^;']*`, 'gi'))]
     .map((m) => sansEspaces(m[0]));
   verifier('dans TOUT le fichier, les déclencheurs posés sur `devis`, `devis_lignes` et `devis_tva` sont EXACTEMENT les cinq de la '
-    + 'section 49, chacun une fois — et aucun `drop trigger` ni `alter trigger` ne les touche',
+    + 'section 49 et les deux du figeage (section 55, 2c-3b-1), chacun une fois — et aucun `drop trigger` ni `alter trigger` ne les touche',
   json(decl) === json(DECLENCHEURS) && retires.length === 0, `${json(decl)} ${retires.join(' | ')}`);
 
   /* 2. LES FONCTIONS DE LA SECTION 49 : une définition chacune, et aucun
@@ -4894,7 +4987,18 @@ console.log('\n  22. qui nomme les tables du devis — une liste FERMÉE');
      des deux listes `security definer` de l'essai 49 (cas 27b, 27c). Sa
      FORME ENTIÈRE est comparée par la section 27 de ce contrôle. Même liste
      dans `essais-section-49.sql` (cas 27a) et dans `verifier-legal`. */
-  const FERMEE = ['instantane_du_devis', 'mes_donnees', 'motifs_refus_remise', 'recalcule_devis', 'tient_le_devis'];
+  /* …ET TROIS DE PLUS DEPUIS 2c-3b-1 (section 55, décidé au commit du
+     schéma ; cahier 2c-3b §3.6). `valider_devis` LIT le devis (sous sa garde
+     OP027, `for no key update`) et ÉCRIT son statut et son numéro — un ordre,
+     comparé ENTIER en 12 ter ; `security definer`, l'exception nommée de
+     C16, dont `verifier-legal` compare le corps entier. `fige_la_ligne_de_devis`
+     lit le statut du devis d'une ligne, et `fige_le_bloc` regarde si le
+     devis d'un bloc figé existe encore : deux fonctions de déclencheur
+     `security invoker`, appelables par personne. `fige_le_devis` n'y est
+     pas : elle ne lit que NEW et OLD. Même liste dans `essais-section-49.sql`
+     (cas 27a) et dans `verifier-legal` (liste « devis »). */
+  const FERMEE = ['fige_la_ligne_de_devis', 'fige_le_bloc', 'instantane_du_devis', 'mes_donnees', 'motifs_refus_remise',
+    'recalcule_devis', 'tient_le_devis', 'valider_devis'];
   const nomment = [...new Set(FONCTIONS.filter((f) => /\bpublic\s*\.\s*devis(_lignes|_tva)?\b/i.test(f.corps)).map((f) => f.nom))].sort();
   const enTrop = nomment.filter((n) => !FERMEE.includes(n));
   const enMoins = FERMEE.filter((n) => !nomment.includes(n));
@@ -4939,8 +5043,10 @@ console.log('\n  22. qui nomme les tables du devis — une liste FERMÉE');
   verifier('…et aucune fonction HORS du schéma `public` ne les nomme', !FONCTIONS.some((f) => f.schema !== 'public'
     && /\bpublic\.devis(_lignes|_tva)?\b|\bdevis(_lignes|_tva)?\b/i.test(f.corps)));
   const definer = FONCTIONS.filter((f) => nomment.includes(f.nom) && /security\s+definer/i.test(f.attributs)).map((f) => f.nom);
-  verifier('…et parmi elles, `recalcule_devis` SEULE est `security definer`', json([...new Set(definer)]) === json(['recalcule_devis']),
-    json(definer));
+  /* 2c-3b-1 : et `valider_devis`, l'exception NOMMÉE de C16 (voir la liste
+     fermée ci-dessus). */
+  verifier('…et parmi elles, `recalcule_devis` et `valider_devis` (2c-3b-1) SEULES sont `security definer`',
+    json([...new Set(definer)].sort()) === json(['recalcule_devis', 'valider_devis']), json(definer));
 }
 
 console.log('\n  23. la place — la 49 entre la 48 et l’export ; `mes_donnees()` la dernière fonction ; le balayage le dernier bloc');
@@ -5149,7 +5255,10 @@ console.log('\n  26. l’essai et le témoin');
       [(q.match(/;/g) || []).length === 1, 'UNE requête'],
       [/\bp\.prosecdef\s+and\s+has_function_privilege\(\s*'authenticated'\s*,\s*p\.oid\s*,\s*'execute'\s*\)\s*\)/i.test(q), 'la clause `p.prosecdef and has_function_privilege(\'authenticated\', p.oid, \'execute\')` seule'],
       [!/\banon\b/i.test(q) && !/\bor\b/i.test(q), 'ni `anon`, ni `or`'],
-      [/\bas\s+definer_ouvertes_attendu_31\b/i.test(q) && noms.length === 31 && new Set(noms).size === 31, `\`definer_ouvertes_attendu_31\` et 31 noms distincts (${noms.length} lus)`],
+      /* 32 depuis 2c-3b-1 : `valider_devis`, l'exception NOMMÉE de C16
+         (section 55, décidé au commit du schéma). */
+      [/\bas\s+definer_ouvertes_attendu_32\b/i.test(q) && noms.length === 32 && new Set(noms).size === 32
+        && noms.includes("'valider_devis'"), `\`definer_ouvertes_attendu_32\` et 32 noms distincts, \`valider_devis\` compris (${noms.length} lus)`],
     ].filter(([ok]) => !ok).map(([, quoi]) => quoi);
     return { ok: pourquoi.length === 0, pourquoi: pourquoi.length ? `manque : ${pourquoi.join(' ; ')}` : 'tenu' };
   })();
@@ -5157,7 +5266,7 @@ console.log('\n  26. l’essai et le témoin');
     [/pg_get_function_sqlbody\s*\(\s*p\.oid\s*\)/i.test(c27) && /\bp\.prosrc\b/i.test(c27), '27a : le corps lu dans `prosrc` ET `prosqlbody`'],
     [c27.length > 0 && !/\(\?!\\s\*\\\(\)/.test(c27), '27a : AUCUN regard en avant `(?!\\s*\\()` dans le motif (il cachait N9)'],
     [anon27b.ok, `27b : les \`definer\` appelables SANS COMPTE (par anon), au prédicat SEUL, en liste fermée VIDE (\`definer_anon_attendu_aucune\`) — ${anon27b.pourquoi}`],
-    [auth27b.ok, `27b bis : les \`definer\` appelables par un compte connecté (authenticated), au prédicat SEUL, en liste fermée de 31 noms — ${auth27b.pourquoi}`],
+    [auth27b.ok, `27b bis : les \`definer\` appelables par un compte connecté (authenticated), au prédicat SEUL, en liste fermée de 32 noms (31 jusqu’à 2c-3b-1) — ${auth27b.pourquoi}`],
     [/definer_fermees_attendu_\d+/.test(c27) && /p\.prosecdef\s+and\s+not\s+\(has_function_privilege\('anon'/i.test(c27), '27c : les `definer` NON appelables (déclencheurs compris), en liste fermée'],
     [/\bpg_rewrite\b/i.test(c27) && /\bpg_depend\b/i.test(c27), '27d-e : dépendances, vues et règles'],
     [/\bpg_trigger\b[\s\S]*?not\s+t\.tgisinternal/i.test(c27), '27f : les déclencheurs posés sur les trois tables'],
@@ -6737,7 +6846,18 @@ console.log('\n  33. chaque colonne a un ÉCRIVAIN et un LECTEUR');
     if (inserts.some((l) => new RegExp(`\\b${col}\\b`).test(l))) return true;
     const updates = [...S49.matchAll(new RegExp(`update\\s+public\\.${table}\\b[\\s\\S]*?\\bset\\b([\\s\\S]*?)\\bwhere\\b`, 'gi'))]
       .map((m) => m[1]);
-    return updates.some((l) => new RegExp(`\\b${col}\\s*=`).test(l));
+    if (updates.some((l) => new RegExp(`\\b${col}\\s*=`).test(l))) return true;
+    /* HORS DE LA SECTION 49, UNE SEULE FONCTION, ET POUR QUATRE COLONNES
+       SEULEMENT (2c-3b-1, section 55, décidé au commit du schéma ; cahier
+       2c-3b §3.6) : le numéro d'un devis validé — année, rang, numéro,
+       instant — n'a qu'un écrivain, `valider_devis()`, par l'`update` que
+       la section 12 ter compare ENTIER. Une liste FERMÉE : une autre colonne
+       écrite hors de la 49, ou par une autre fonction, n'a pas d'écrivain. */
+    const ECRITES_PAR_VALIDER = ['devis.annee', 'devis.rang', 'devis.numero', 'devis.remis_le'];
+    if (!ECRITES_PAR_VALIDER.includes(`${table}.${col}`)) return false;
+    const cv = corpsDe('valider_devis') || '';
+    return [...cv.matchAll(/update\s+public\.devis\s+x\s+set\b([\s\S]*?)\bwhere\b/gi)]
+      .some((m) => new RegExp(`\\b${col}\\s*=`).test(m[1]));
   };
   /* LE LECTEUR : son nom en camelCase dans `devis.js`, la file, ou un écran
      du devis — jamais le simple passage d'`api.js`. La ventilation lit les
@@ -6936,7 +7056,7 @@ console.log('\n  35. le lot 2a — les conditions, FAITES TOURNER');
     && !/TTC|HT/.test(eAf.aDire) && D.effetDeLaReduction(tEcran, {}, 'reel') === null && D.effetDeLAcompte(tEcran, {}, 'reel') === null,
   json([eR, eA, eAf]));
   /* Une phrase d'échec par contrainte que l'APPLICATION peut violer : les
-     vingt-neuf moins les QUATRE que la base pose seule — vingt-cinq depuis
+     trente (2c-3b-1) moins les CINQ que la base pose seule — vingt-cinq depuis
      2b-6 (les trois des travaux d'énergie, annexe A.7 : « Les travaux
      d'énergie… », « Votre déclaration sur le label RGE… », « Les
      sous-traitants de ce devis… ») ; vingt-deux en 2b-5 (les sept des
@@ -6947,7 +7067,12 @@ console.log('\n  35. le lot 2a — les conditions, FAITES TOURNER');
      n'en est plus (relecture BASE-4 du lot 2a, mesuré) : retirer ou baisser
      la réduction d'un devis près du plafond la viole depuis l'en-tête, et sa
      phrase dit « La réduction n'a pas pu être changée. » (section 36, d). */
-  const parLaBase = ['devis_calculs_check', 'devis_source_check', 'devis_statut_check', 'devis_totaux_check'];
+  /* 2c-3b-1 (décidé au commit du schéma, cahier 2c-3b §3.6) : TRENTE moins
+     CINQ — `devis_remis_check` est posée par la base seule (le statut, le
+     numéro, l'année, le rang et la date de validation ne s'écrivent que par
+     `valider_devis` : aucun `grant` ne les ouvre au téléphone). Toujours
+     vingt-cinq que l'application peut violer. */
+  const parLaBase = ['devis_calculs_check', 'devis_remis_check', 'devis_source_check', 'devis_statut_check', 'devis_totaux_check'];
   const generique = D.phraseEchecDuDevis({ enBase: true, erreur: { message: 'réseau' } });
   const sansPhrase = D.CONTRAINTES_DEVIS.filter((n) => !parLaBase.includes(n))
     .filter((n) => D.phraseEchecDuDevis({ enBase: true, erreur: { message: `violates check constraint "${n}"` } }) === generique);
@@ -6958,7 +7083,7 @@ console.log('\n  35. le lot 2a — les conditions, FAITES TOURNER');
   D.phraseEchecDuDevis({ enBase: false }) === 'Le brouillon n’a pas pu être enregistré.' && /les conditions/.test(generique)
     && sansPhrase.length === 0
     && D.phraseEchecDuDevis({ enBase: true, erreur: { message: 'x "devis_validite_check"' } }) === 'La validité de l’offre n’a pas pu être enregistrée.'
-    && parLaBase.length === 4 && D.CONTRAINTES_DEVIS.length - parLaBase.length === 25
+    && parLaBase.length === 5 && D.CONTRAINTES_DEVIS.length - parLaBase.length === 25
     && /les déchets, les travaux d’énergie ou les conditions/.test(generique)
     && D.phraseEchecDuDevis({ enBase: true, erreur: { message: 'x "devis_energie_travaux_check"' } })
       === 'Les travaux d’énergie n’ont pas pu être enregistrés.'
@@ -7968,6 +8093,10 @@ console.log('\n  36. le lot 2a — ce que la relecture « contrôles » a vu pas
        sous-traitance (FAUX, pas vide : il se relit faux). */
     energie_travaux: ['fenetres', 'chaudiere'], energie_sans_label: ['fenetres'], energie_sous_traitance: false,
     energie_sous_traitants: ['s-2', 's-1'],
+    /* 2c-3b-1 (49.4 octies) : le numéro et la date d'un devis validé — vides
+       pour un brouillon, comme PostgREST les rend (`select *`). Leur lecture
+       À LEUR NOM est éprouvée plus bas, sur une ligne validée. */
+    annee: null, rang: null, numero: null, remis_le: null,
     client: { nom: 'Mme Essai', type: 'entreprise', siret: '12345678900012' },
     demande: { created_at: '2026-10-29T08:00:00Z', budget: '500-1000', description: 'Refaire la salle de bains' },
     urgence: { created_at: '2026-10-30T07:00:00Z', probleme_label: 'Fuite', details: 'Sous l’évier' },
@@ -7987,6 +8116,7 @@ console.log('\n  36. le lot 2a — ce que la relecture « contrôles » a vu pas
     dechetsSurPlace: ['broyage'], dechetsLieux: ['l-2', 'l-1'], dechetsSansDepot: true, dechetsCoutCentimes: 45001,
     energieTravaux: ['fenetres', 'chaudiere'], energieSansLabel: ['fenetres'], energieSousTraitance: false,
     energieSousTraitants: ['s-2', 's-1'],
+    annee: null, rang: null, numero: null, remisLe: null,
     client: { nom: 'Mme Essai', type: 'entreprise', siret: '12345678900012' },
     demande: { createdAt: '2026-10-29T08:00:00Z', budget: '500-1000', texte: 'Refaire la salle de bains' },
     urgence: { createdAt: '2026-10-30T07:00:00Z', texte: 'Fuite — Sous l’évier' },
@@ -8030,6 +8160,16 @@ console.log('\n  36. le lot 2a — ce que la relecture « contrôles » a vu pas
        « particulier » par défaut, qui ferait PROPOSER « à titre privé ». */
     && D.rowToDevis({ ...ligneDevis, client: { nom: 'X' } }).client.type === null
     && D.rowToDevis({ ...ligneDevis, client: { nom: 'X' } }).client.siret === null
+    /* 2c-3b-1 : sur une ligne VALIDÉE (le statut, le numéro, la date), chaque
+       colonne de 49.4 octies est relue à SON nom — le rang en CHAÎNE, comme
+       un entier que PostgREST rendrait ainsi, relu en nombre ; et une ligne
+       d'une version qui ne les lisait pas (clés absentes) les relit vides,
+       jamais 0 ni « DEV-… ». */
+    && json(trie((({ statut, annee, rang, numero, remisLe }) => ({ statut, annee, rang, numero, remisLe }))(D.rowToDevis({
+      ...ligneDevis, statut: 'remis', annee: 2026, rang: '7', numero: 'DEV-2026-0007', remis_le: '2026-11-04T08:15:00+00:00',
+    })))) === json(trie({ statut: 'remis', annee: 2026, rang: 7, numero: 'DEV-2026-0007', remisLe: '2026-11-04T08:15:00+00:00' }))
+    && (({ annee, rang, numero, remisLe }) => [annee, rang, numero, remisLe].every((v) => v === null))(D.rowToDevis(Object.fromEntries(
+      Object.entries(ligneDevis).filter(([k]) => !['annee', 'rang', 'numero', 'remis_le'].includes(k)))))
     /* 2b-4 : le 0 du prix du devis lui-même (« gratuit ») n'est PAS un vide,
        et un prix absent se relit `null` (« pas dit ») — jamais 0. */
     && D.rowToDevis({ ...ligneDevis, cout_devis_centimes: 0 }).coutDevisCentimes === 0
@@ -8132,7 +8272,7 @@ console.log('\n  36. le lot 2a — ce que la relecture « contrôles » a vu pas
         plafond est refusé par `devis_plafond_check` — la bande proposait
         « Réessayer », qui échouait à l'identique. Fait tourner par la VRAIE
         file et la base de démonstration, puis sous la forme de PostgREST pour
-        chacune des vingt-neuf contraintes du devis (2b-6) ; une coupure, un délai, un
+        chacune des trente contraintes du devis (2c-3b-1) ; une coupure, un délai, un
         interblocage et une écriture dépassée, eux, se réessaient. */
   const baseP = DEMO.creerBaseDevisDemo({ demandeDe: () => null });
   const IDP = (k) => `de0000ee-0000-4000-8000-0000000036${String(k).padStart(2, '0')}`;
@@ -8156,12 +8296,12 @@ console.log('\n  36. le lot 2a — ce que la relecture « contrôles » a vu pas
   const reessayables = [{ message: 'Network request failed' }, { code: '57014' }, { code: '40P01' }, { code: 'OP015' }, { code: 'PGRST116' }, null]
     .filter((e) => ERR.estUnRefusDefinitif(e));
   verifier('retirer la réduction d’un devis près du plafond : refus 23514 `devis_plafond_check` par la vraie file, et ce refus est '
-    + 'DÉFINITIF (« Réessayer » échouerait à l’identique — vérifié) ; les vingt-neuf contraintes du devis (2b-4 : le prix du devis '
-    + 'lui-même ; 2b-5 : les sept des déchets ; 2b-6 : les trois des travaux d’énergie), sous la forme de PostgREST, '
+    + 'DÉFINITIF (« Réessayer » échouerait à l’identique — vérifié) ; les trente contraintes du devis (2b-4 : le prix du devis '
+    + 'lui-même ; 2b-5 : les sept des déchets ; 2b-6 : les trois des travaux d’énergie ; 2c-3b-1 : `devis_remis_check`), sous la forme de PostgREST, '
     + 'aussi ; une coupure, un délai, un interblocage, une écriture dépassée restent réessayables',
   fileP.etatDe('devis') === 'echec' && !!refusP && refusP.code === '23514' && /"devis_plafond_check"/.test(refusP.message || '')
     && ERR.estUnRefusDefinitif(refusP) === true && !!encoreP && encoreP.code === '23514'
-    && D.CONTRAINTES_DEVIS.length === 29 && pasDefinitifs.length === 0 && reessayables.length === 0,
+    && D.CONTRAINTES_DEVIS.length === 30 && pasDefinitifs.length === 0 && reessayables.length === 0,
   `refus ${refusP && refusP.code} ; non définitifs : ${pasDefinitifs.join(', ') || '—'} ; réessayables pris pour définitifs : ${reessayables.length}`);
   /* …la PHRASE de ce refus, ENTIÈRE, des deux côtés : l'en-tête nomme la
      réduction (seul chemin de l'en-tête vers ce plafond, BASE-4), la phrase
@@ -9952,14 +10092,21 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
   /* DEPUIS LE LOT 2c-3a (section 49.10, décidé au commit 1) : DEUX levées,
      une par fonction — `motifs_refus_remise` et `instantane_du_devis` —, la
      MÊME phrase octet pour octet : l'aperçu et la liste refusent le devis
-     d'un autre comme un devis inventé, sans rien apprendre de plus. */
+     d'un autre comme un devis inventé, sans rien apprendre de plus.
+     TROIS DEPUIS 2c-3b-1 (section 55, décidé au commit du schéma ; cahier
+     2c-3b §3.6) : `valider_devis` lève OP027 sur sa première lecture du
+     devis (`est_mon_entreprise`, `for no key update`), la même phrase ;
+     `apercu_du_devis` n'en lève pas lui-même — son OP027 vient
+     d'`instantane_du_devis`, qu'il appelle (essai 55, cas 8). */
   const levees027 = (nom) => [...sansEspaces(corpsDe(nom)).matchAll(/raise exception '((?:[^']|'')*)' using errcode = 'OP027'/gi)]
     .map((m) => m[1].replace(/''/g, "'"));
-  verifier('OP027 : levé DEUX fois dans tout le schéma, une par `motifs_refus_remise` et une par `instantane_du_devis` (2c-3a), avec la '
-    + 'phrase de `REFUS_REMISE.OP027` (erreurs.js), octet pour octet — « n’existe pas » et « pas le vôtre » dans la MÊME phrase',
-  op027.length === 2 && op027Partout === 2 && op027.every((p) => p === ERR.REFUS_REMISE.OP027)
+  verifier('OP027 : levé TROIS fois dans tout le schéma, une par `motifs_refus_remise`, une par `instantane_du_devis` (2c-3a) et une '
+    + 'par `valider_devis` (2c-3b-1), avec la phrase de `REFUS_REMISE.OP027` (erreurs.js), octet pour octet — « n’existe pas » et '
+    + '« pas le vôtre » dans la MÊME phrase',
+  op027.length === 3 && op027Partout === 3 && op027.every((p) => p === ERR.REFUS_REMISE.OP027)
     && json(levees027('motifs_refus_remise')) === json([ERR.REFUS_REMISE.OP027])
     && json(levees027('instantane_du_devis')) === json([ERR.REFUS_REMISE.OP027])
+    && json(levees027('valider_devis')) === json([ERR.REFUS_REMISE.OP027])
     && ERR.REFUS_REMISE.OP027 === 'Ce devis n’existe pas, ou il n’est pas le vôtre.' && /\bif not found then raise exception 'Ce devis/.test(sansEspaces(corpsMRRbrut))
     && /\bif not found then raise exception 'Ce devis/.test(sansEspaces(corpsDe('instantane_du_devis'))),
   json(op027));
@@ -9990,6 +10137,55 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
     + 'rendent `false` (un code non décidé reste réessayable)',
   manquent2c3b.length === 0 && enTrop2c3b.length === 0,
   `pas définitifs alors qu’ils devraient l’être : ${manquent2c3b.join(', ') || '—'} ; définitifs à tort : ${enTrop2c3b.join(', ') || '—'}`);
+  /* LES PHRASES DE LA VALIDATION (2c-3b-1, cahier 2c-3b §3.4) : `REFUS_VALIDATION`
+     (erreurs.js) est la copie, au mot près, de chaque refus OP003 et OP028 à
+     OP034 que le schéma lève — la section 55, et la garde du recalcul en
+     49.6 —, dans les DEUX sens : une phrase de la base sans copie, une copie
+     sans phrase de la base, rougissent (sabotage S26). Le `%` reste tel que la
+     base l'écrit (la place du numéro, du nombre de points, du fichier).
+     OP034 naît avec la section 56 (2c-3b-3) : TANT QUE le schéma ne le lève
+     pas, ses deux copies sont comparées au texte du cahier, écrit ICI ; dès
+     qu'il le lève, elles le sont à la base, comme les autres — la règle se
+     resserre d'elle-même. OP027 est la MÊME référence que `REFUS_REMISE`,
+     jamais une seconde écriture. Chaque copie passe par `messageClair`
+     INCHANGÉE (un code `OP…` porte son français) et son code est un refus
+     définitif. Le vocabulaire de la validation : jamais « remis »,
+     « artisan », « vérifié », « certifié », « agréé », « garanti »,
+     « signé électroniquement », ni « engage » (cahier §1, règle 9). */
+  const raisesValidation = [...SQL.matchAll(/raise\s+exception\s+'((?:[^']|'')*)'(?:\s*,\s*[a-z_.]+)?\s+using\s+errcode\s*=\s*'(OP0(?:03|2[89]|3[0-4]))'/gi)]
+    .map((m) => ({ code: m[2], texte: m[1].replace(/''/g, "'") }));
+  const textesValidation = [...new Set(raisesValidation.map((r) => r.texte))];
+  const copiesValidation = Object.entries(ERR.REFUS_VALIDATION);
+  const OP034_DU_CAHIER = {
+    OP034_non_valide: 'Ce devis n’est pas validé : il n’a pas encore de document à ranger.',
+    OP034_document: 'Le document de ce devis n’est pas arrivé, ou il n’a pas le type d’un PDF : rangez-le de nouveau. Votre devis, '
+      + 'lui, reste validé.',
+  };
+  const op034Leve = raisesValidation.some((r) => r.code === 'OP034');
+  const sansCopieValidation = textesValidation.filter((t) => !copiesValidation.some(([, c]) => c === t));
+  const copieSansBaseValidation = copiesValidation.filter(([k, c]) => k !== 'OP027'
+    && (op034Leve || !k.startsWith('OP034_')) && !textesValidation.includes(c)).map(([k]) => k);
+  const op034Faux = op034Leve ? [] : Object.entries(OP034_DU_CAHIER).filter(([k, t]) => ERR.REFUS_VALIDATION[k] !== t).map(([k]) => k);
+  const codeDeLaCle = (k) => k.slice(0, 5);
+  const codesMalRanges = copiesValidation.filter(([k, c]) => !/^OP0(03|2[7-9]|3[0-4])(_[a-z_]+)?$/.test(k)
+    || (raisesValidation.some((r) => r.texte === c) && !raisesValidation.some((r) => r.texte === c && r.code === codeDeLaCle(k))))
+    .map(([k]) => k);
+  const pasTelleQuelle = copiesValidation.filter(([k, c]) => ERR.messageClair(new ERR.ErreurDeLaBase(codeDeLaCle(k), c), 'La validation') !== c
+    || ERR.estUnRefusDefinitif({ code: codeDeLaCle(k) }) !== true).map(([k]) => k);
+  const motsInterdits = copiesValidation.filter(([, c]) => /\bremis\b|\bremise?s?\b au client|artisan|v[ée]rifi[ée]|certifi[ée]|agr[ée][ée]|garanti|sign[ée]s? [ée]lectroniquement|\bengag/i
+    .test(c)).map(([k]) => k);
+  verifier('`REFUS_VALIDATION` (erreurs.js) : les phrases de la validation sont EXACTEMENT celles que le schéma lève sous OP003 et OP028 à '
+    + 'OP034 — octet pour octet, dans les deux sens, chacune rangée sous SON code —, OP027 est la référence de `REFUS_REMISE`, OP034 vaut '
+    + 'le texte du cahier tant que la section 56 ne le lève pas ; chaque copie passe par `messageClair` telle quelle, son code est un '
+    + 'refus définitif, et aucune ne dit « remis », « artisan », « vérifié », « certifié », « agréé », « garanti », « signé '
+    + 'électroniquement » ni « engage »',
+  raisesValidation.length >= 18 && sansCopieValidation.length === 0 && copieSansBaseValidation.length === 0 && op034Faux.length === 0
+    && ERR.REFUS_VALIDATION.OP027 === ERR.REFUS_REMISE.OP027 && codesMalRanges.length === 0 && pasTelleQuelle.length === 0
+    && motsInterdits.length === 0 && copiesValidation.length === 20,
+  `${raisesValidation.length} levée(s) ; sans copie : ${sansCopieValidation.join(' | ') || '—'} ; copie sans base : `
+    + `${copieSansBaseValidation.join(', ') || '—'} ; OP034 différent du cahier : ${op034Faux.join(', ') || '—'} ; mal rangées : `
+    + `${codesMalRanges.join(', ') || '—'} ; pas telles quelles : ${pasTelleQuelle.join(', ') || '—'} ; mots interdits : `
+    + `${motsInterdits.join(', ') || '—'} ; ${copiesValidation.length} copies`);
   /* …MAIS UNE FAUTE DE PROGRAMMATION N'EST PAS UNE BASE EN RETARD
      (relecture de 2b-1, TXT-8) : 42883 dit aussi « une fonction de
      PostgreSQL appelée avec de mauvais types » et « un opérateur

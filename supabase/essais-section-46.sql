@@ -1058,6 +1058,19 @@ select has_table_privilege('authenticated', 'public.emetteur_sous_traitants', 'r
 -- `pro_id = v_pro` sur chaque table, que l'essai 49-instantane (cas 9)
 -- éprouve par une enveloppe `security definer`, et dont `verifier-devis`
 -- compare la forme ENTIÈRE.
+--
+-- ET PAR 2c-3b-1 (section 55, décidé au commit du schéma ; cahier 2c-3b
+-- §3.6) : `valider_devis()` NOMME la clé `'emetteur'` de l'instantané que
+-- la base a calculé (`v_inst->'emetteur'->>'logo_chemin'`, pour vérifier
+-- que le logo existe dans `logos`). Elle ne lit AUCUNE des six tables :
+-- c'est `instantane_du_devis()`, qu'elle appelle, qui les lit ; mais la
+-- règle lit les CHAÎNES, et le mot y est. Elle entre donc dans les deux
+-- listes ci-dessous, avec cette raison. Et elle est `security definer` —
+-- l'exception NOMMÉE de C16 (`verifier-legal`) : elle écrit ce qu'aucun
+-- client n'écrit (le bloc figé, le compteur, le numéro), donc elle ne peut
+-- pas être `invoker`, et l'artisan doit pouvoir l'appeler. Sa garde
+-- (OP027, `est_mon_entreprise`) et sa forme ENTIÈRE sont tenues par
+-- l'essai 55 et par `verifier-legal`. D'où `definer_attendu_1` : elle seule.
 -- --------------------------------------------------------------------------
 select coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)')
          as hors_liste_attendu_aucune
@@ -1066,12 +1079,15 @@ select coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)')
    and p.prosrc ~ '\m(emetteur_lieux_depot|emetteur_labels|emetteur_sous_traitants|tarifs_pro|emetteur_assurances|emetteur)\M'
    and p.proname <> all (array['tient_l_emetteur', 'tient_l_assurance', 'tient_les_tarifs',
                                'emetteur_incomplet', 'mes_donnees', 'artisans_urgence', 'tient_l_urgence',
-                               'motifs_refus_remise', 'tient_le_lieu_de_depot', 'instantane_du_devis']);
-select count(*) filter (where p.prosecdef) as definer_attendu_0,
+                               'motifs_refus_remise', 'tient_le_lieu_de_depot', 'instantane_du_devis',
+                               'valider_devis']);
+select count(*) filter (where p.prosecdef) as definer_attendu_1,
+       string_agg(p.proname, ', ' order by p.proname) filter (where p.prosecdef) = 'valider_devis'
+         as definer_seule_valider_devis_attendu_t,
        string_agg(p.proname, ', ' order by p.proname)
          as les_nomment,
        string_agg(p.proname, ', ' order by p.proname)
-         = 'artisans_urgence, emetteur_incomplet, instantane_du_devis, mes_donnees, motifs_refus_remise, tient_l_urgence' as liste_attendu_t
+         = 'artisans_urgence, emetteur_incomplet, instantane_du_devis, mes_donnees, motifs_refus_remise, tient_l_urgence, valider_devis' as liste_attendu_t
   from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
  where ns.nspname = 'public' and p.prosrc ~ '\m(emetteur_lieux_depot|emetteur_labels|emetteur_sous_traitants|tarifs_pro|emetteur_assurances|emetteur)\M';
 select (select count(*) from pg_views

@@ -178,8 +178,12 @@ export const LONGUEURS = Object.freeze({
 /** Le geste qui a ouvert le brouillon (`devis_source_check`). Jamais `qr`,
  *  `visite` ni `dossier` : le QR n'est jamais une origine (D3). */
 export const SOURCES = Object.freeze(['manuelle', 'demande', 'urgence']);
-/** Un seul statut au lot 1 (`devis_statut_check`). */
-export const STATUTS = Object.freeze(['brouillon']);
+/** Les statuts que la base connaît (`devis_statut_check`) : « brouillon »
+ *  depuis le lot 1, et, depuis 2c-3b-1, « remis » — que SEULE la validation
+ *  de la base (`valider_devis`, section 55) pose ; l'écran le dira
+ *  « Validé ». Aucun écran de 2c-3b-1 ne pose ni n'affiche « remis » : le
+ *  bouton « Valider et numéroter » naît en 2c-3b-4. */
+export const STATUTS = Object.freeze(['brouillon', 'remis']);
 /**
  * « À QUEL TITRE CE CLIENT COMMANDE » (lot 2b-2, `devis_pour_qui_check`) —
  * les quatre réponses, dans l'ORDRE PROTECTEUR de la feuille : celle qui
@@ -217,7 +221,7 @@ export const CONTRAINTES_LIGNE = Object.freeze([
   'devis_ligne_urgence_check',
 ]);
 
-/** Les vingt-neuf contraintes de `devis`, triées de même (dix au lot 1, sept
+/** Les trente contraintes de `devis`, triées de même (dix au lot 1, sept
  *  au lot 2a, une à 2b-2 : la réponse « à quel titre » ; une à 2b-4 : le
  *  prix du devis lui-même, `devis_cout_check`, rangée entre `calculs` et
  *  `delai` — PostgreSQL nomme la première dans cet ordre, et une ligne à
@@ -226,7 +230,9 @@ export const CONTRAINTES_LIGNE = Object.freeze([
  *  rangées entre `cout` et `delai` — « dec » vient avant « del » ; trois à
  *  2b-6 : les travaux d'énergie et le label RGE, `devis_energie_…_check`,
  *  rangées entre `delai` et `lieu` — « de » vient avant « en », et « sa »,
- *  « so », « tr » dans cet ordre).
+ *  « so », « tr » dans cet ordre ; une à 2c-3b-1 : `devis_remis_check`, la
+ *  forme du numéro et de la date d'un devis validé, que la base seule pose —
+ *  rangée entre `pour_qui` et `remise`, « remis » vient avant « remise »).
  *  `validerDevis()` teste celles qui portent sur ce que l'artisan écrit ;
  *  `devis_plafond_check` est tenu par `totauxDevis()` ;
  *  `devis_totaux_check` et `devis_calculs_check` par la base seule. */
@@ -253,6 +259,7 @@ export const CONTRAINTES_DEVIS = Object.freeze([
   'devis_objet_check',
   'devis_plafond_check',
   'devis_pour_qui_check',
+  'devis_remis_check',
   'devis_remise_check',
   'devis_remise_une_forme_check',
   'devis_retenue_check',
@@ -2044,6 +2051,15 @@ export function rowToDevis(d) {
     energieSansLabel: d.energie_sans_label ?? null,
     energieSousTraitance: d.energie_sous_traitance ?? null,
     energieSousTraitants: d.energie_sous_traitants ?? null,
+    /* 2c-3b-1 (49.4 octies) : le numéro d'un devis validé — l'année et le
+       rang (deux entiers), le numéro écrit (« DEV-2026-0001 ») et le moment
+       de la validation, que SEULE `valider_devis` pose (section 55). Vides
+       pour un brouillon, c'est-à-dire pour tous les devis de 2c-3b-1 : aucun
+       écran ne valide encore. Relus tels que la base les garde. */
+    annee: nombreOuNul(d.annee),
+    rang: nombreOuNul(d.rang),
+    numero: d.numero ?? null,
+    remisLe: d.remis_le ?? null,
     generation: nombreOuNul(d.generation),
     createdAt: d.created_at ?? null,
     modifieLe: d.modifie_le ?? null,

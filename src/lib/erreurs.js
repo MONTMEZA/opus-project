@@ -265,6 +265,14 @@ export const MESSAGES_CONTRAINTE = Object.freeze({
      « 0 » tapé et le dépassement AVANT d'envoyer (`versCoutDeDevis`) : cette
      phrase est le repli d'une version en retard. */
   devis_cout_check: 'le prix du devis lui-même s’écrit comme un montant entre 0 et 1 000 € TTC.',
+  /* 2c-3b-1 (49.4 octies) : le numéro et la date d'un devis validé — l'année,
+     le rang, « DEV-<année>-<rang> », la date —, que SEULE la validation de la
+     base (`valider_devis`, section 55) pose, tous ensemble. Aucune version de
+     l'application ne les écrit (ils sont hors des `grant` de 49.7 : un client
+     qui les envoie reçoit 42501 avant la contrainte). La phrase de cahier
+     2c-3b, §3.6, mot pour mot. */
+  devis_remis_check: 'le numéro et la date d’un devis validé sont posés par la base : cette version d’Opus ne peut pas '
+    + 'les écrire.',
   /* 2b-5 (49.4 sexies) : les déchets du chantier (annexe A.8 du cahier). La
      carte refuse « 0 » AVANT d'envoyer (`versQuantiteDesDechets`,
      `versCoutDesDechets`, avec les deux premières phrases) ; les listes et
@@ -447,6 +455,75 @@ export const REFUS_DEVIS = Object.freeze({
  */
 export const REFUS_REMISE = Object.freeze({
   OP027: 'Ce devis n’existe pas, ou il n’est pas le vôtre.',
+});
+
+/**
+ * LES REFUS DE LA VALIDATION D'UN DEVIS (« Valider et numéroter », lot 2c,
+ * étape 2c-3b-1 : section 55 de `schema.sql`, et la garde du recalcul en
+ * 49.6), AU MOT PRÈS — OP003, OP027 à OP034 (cahier 2c-3b, §3.4).
+ *
+ * La même raison que `REFUS_DEVIS` et `REFUS_REMISE` : `messageClair` rend
+ * la phrase de la base TELLE QUELLE (un code `OP…` porte déjà son
+ * français) ; ces copies serviront à la DÉMONSTRATION (les jumeaux de 2c-3b-4),
+ * qui devra refuser avec les mots exacts de la base. `verifier-devis` compare
+ * chaque copie au texte du schéma, octet pour octet, dans les deux sens.
+ *
+ * - OP003 : un devis VALIDÉ ne se modifie plus (`fige_le_devis`,
+ *   `fige_la_ligne_de_devis`, `recalcule_devis`), un statut ne se pose que
+ *   par la validation, le bloc figé et le compteur des numéros ne bougent
+ *   plus (`fige_le_bloc`, `tient_le_compteur_de_devis` : aucun client ne les
+ *   atteint, ils ont droit à leur copie quand même — une phrase de la base
+ *   sans copie, c'est la première qu'on oublie de corriger) ;
+ * - OP027 : la MÊME phrase que `REFUS_REMISE` — c'est la même référence, pas
+ *   une seconde écriture ;
+ * - OP028 à OP033 : les refus de `valider_devis` ;
+ * - OP034 : le rangement du document (section 56, étape 2c-3b-3). La base ne
+ *   le lève PAS encore : `verifier-devis` compare ces deux phrases au texte du
+ *   cahier, écrit dans le contrôle, tant que la section 56 n'existe pas ; et
+ *   à la base, ensuite.
+ *
+ * LE `%` est la place que la base remplit au moment du refus (le numéro du
+ * devis dans `OP003_deja`, le nombre de points dans `OP030_plusieurs`, le
+ * fichier dans `OP032_fichier`) : la copie garde la forme que la base
+ * ÉCRIT, pas une de ses réponses.
+ *
+ * L'APOSTROPHE EST TYPOGRAPHIQUE partout ici (cahier §3.4 : une seule forme
+ * par famille), comme dans `REFUS_REMISE`. Aucune phrase ne dit « remis »
+ * (le mot de l'écran est « validé »), ni « artisan », « vérifié »,
+ * « certifié », « agréé », « garanti », « signé électroniquement » ou
+ * « engage » : `verifier-devis` le refuse.
+ */
+export const REFUS_VALIDATION = Object.freeze({
+  OP003_devis: 'Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.',
+  OP003_lignes: 'Ce devis est validé : ses lignes ne se modifient plus. Rien n’a été enregistré.',
+  OP003_statut: 'Un devis ne se valide que par « Valider et numéroter ».',
+  OP003_insere: 'Un devis naît brouillon : il ne se valide que par « Valider et numéroter ».',
+  OP003_deja: 'Ce devis est déjà validé (n° %) : il ne se modifie plus.',
+  OP003_bloc_modifie: 'Le bloc figé d’un devis validé ne se modifie plus.',
+  OP003_bloc_retire: 'Le bloc figé d’un devis validé ne se retire pas seul : on supprime le devis entier.',
+  OP003_compteur_recule: 'Le compteur des numéros de devis ne recule jamais : un numéro donné ne doit jamais '
+    + 'être redonné.',
+  OP003_compteur_retire: 'Le compteur des numéros de devis ne se retire pas : un numéro donné ne doit jamais '
+    + 'être redonné.',
+  OP027: REFUS_REMISE.OP027,
+  OP028: 'Cette version de l’application ne compose pas les devis comme la base d’Opus l’attend : mettez Opus à '
+    + 'jour, puis réessayez. Rien n’a été validé.',
+  OP029: 'Ce devis a changé depuis votre aperçu (ce que vous y avez écrit, « Mon entreprise », la fiche de votre '
+    + 'client, ou le jour) : regardez-le de nouveau avant de le valider. Rien n’a été validé.',
+  OP030_un: 'Il manque encore 1 point pour valider ce devis : regardez « Pour le remettre ». Rien n’a été validé.',
+  OP030_plusieurs: 'Il manque encore % points pour valider ce devis : regardez « Pour le remettre ». Rien n’a été '
+    + 'validé.',
+  OP031: 'Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : il ne '
+    + 'peut pas être validé. Rien n’a été validé.',
+  OP032_logo: 'Votre logo n’a pas pu être lu : choisissez-le de nouveau dans « Mon entreprise », « Présentation '
+    + 'de vos devis », puis réessayez. Rien n’a été validé.',
+  OP032_fichier: 'Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (%) : joignez-le de '
+    + 'nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.',
+  OP033: 'La base d’Opus a préparé ce devis sous une forme qu’elle ne sait pas figer : ce n’est pas que ce devis '
+    + 'ait un problème, c’est une erreur d’Opus. Rien n’a été validé.',
+  OP034_non_valide: 'Ce devis n’est pas validé : il n’a pas encore de document à ranger.',
+  OP034_document: 'Le document de ce devis n’est pas arrivé, ou il n’a pas le type d’un PDF : rangez-le de '
+    + 'nouveau. Votre devis, lui, reste validé.',
 });
 
 /**
@@ -941,10 +1018,12 @@ export function messageClair(e, quoi = '', { rienAffiche = false } = {}) {
      n'est pas le vôtre : la liste de ce qu'il manque pour le remettre, avec
      le lot 2b-1, section 49.9, et, depuis 2c-3a, son instantané
      (`instantane_du_devis`, section 49.10) — la même phrase pour les deux ;
-     et, plus tard, OP003 — un devis validé, qui ne se modifie plus — et
-     OP028 à OP034 — la validation et le rangement de son document : la
-     base ne les lève PAS encore ; ils naîtront avec 2c-3b, sections 55 et
-     56, et porteront alors leur phrase comme les autres)
+     OP003 — un devis validé, qui ne se modifie plus — et OP028 à OP033 —
+     la validation —, avec 2c-3b-1, section 55 (et la garde du recalcul,
+     49.6) ; OP034 — le rangement de son document — naîtra avec 2c-3b-3,
+     section 56. Leurs phrases sont copiées dans `REFUS_VALIDATION`, pour la
+     démonstration ; `verifier-devis` vérifie qu'elles passent ICI
+     inchangées)
      PORTENT LEUR PHRASE,
      en français, et elle dit quoi faire : « touchez « Vérifier » à
      nouveau », « Profil → Passer en compte professionnel ». La reformuler

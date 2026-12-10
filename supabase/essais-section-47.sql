@@ -776,12 +776,22 @@ select string_agg(p.proname, ', ' order by p.proname) as nomment_tarifs_pro,
 -- DÉCIDANT, dans les quatre expressions. Les lisent l'export et la liste des
 -- motifs (une lecture filtrée par `g.pro_id = v_pro`, une par
 -- `s.pro_id = v_pro`, rang 14), qui y étaient déjà : la liste ne change pas.
+-- ET PAR 2c-3b-1 (section 55, décidé au commit du schéma ; cahier 2c-3b
+-- §3.6) : `valider_devis()` NOMME la clé `'emetteur'` de l'instantané
+-- (`v_inst->'emetteur'->>'logo_chemin'`, le logo à vérifier dans `logos`) ;
+-- elle ne lit aucune de ces tables, c'est `instantane_du_devis()` qu'elle
+-- appelle qui les lit. La règle lit les CHAÎNES : elle entre dans la liste
+-- « émetteur », et elle est `security definer` — l'exception NOMMÉE de C16
+-- (`verifier-legal`), seule (`definer_attendu_1`). Elle ne nomme pas
+-- `tarifs_pro` : la première liste ne bouge pas.
 select string_agg(p.proname, ', ' order by p.proname) as nomment_emetteur,
        string_agg(p.proname, ', ' order by p.proname)
-         = 'emetteur_incomplet, instantane_du_devis, mes_donnees, motifs_refus_remise' as liste_fermee_attendu_t
+         = 'emetteur_incomplet, instantane_du_devis, mes_donnees, motifs_refus_remise, valider_devis' as liste_fermee_attendu_t
   from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
  where ns.nspname = 'public' and p.prosrc ~ '\m(emetteur_lieux_depot|emetteur_labels|emetteur_sous_traitants|emetteur_assurances|emetteur)\M';
-select count(*) filter (where p.prosecdef) as definer_attendu_0
+select count(*) filter (where p.prosecdef) as definer_attendu_1,
+       coalesce(string_agg(p.proname, ', ' order by p.proname) filter (where p.prosecdef), '(aucune)')
+         = 'valider_devis' as definer_seule_valider_devis_attendu_t
   from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
  where ns.nspname = 'public' and p.prosrc ~ '\m(emetteur_lieux_depot|emetteur_labels|emetteur_sous_traitants|tarifs_pro|emetteur_assurances|emetteur)\M';
 select (select count(*) from pg_views where definition ~ '\m(emetteur_lieux_depot|emetteur_labels|emetteur_sous_traitants|tarifs_pro|emetteur_assurances|emetteur)\M')
