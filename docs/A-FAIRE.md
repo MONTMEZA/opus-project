@@ -1801,7 +1801,9 @@ de chaque point est en 10.11). Aucun n'est du code du devis ; plusieurs le
   temps les journaux.
 - [x] La **colonne métier** de la base de postes (plan 10.6, options a et b) :
   **tranchée au lot P le 23/10, aucune** (plan 10.17).
-- [ ] Le **format du numéro** de devis, avant le lot 2.
+- [x] Le **format du numéro** de devis, avant le lot 2 : décidé le 26/11/2026 :
+  `DEV-2026-0001`, l'année entière, un rang qui repart à 1 chaque 1er
+  janvier, jamais redonné (2c-3b).
 - [ ] Le **nom de la base de prix** dont il parle, pour lire sa licence.
 
 **À faire, hors du module :**
@@ -6641,7 +6643,14 @@ PAGE-1 et TECHNIQUE-1 de M1, plus haut.
   fautes avec les trois porteurs de la relecture, comme mesuré par elle ;
   308 avec ceux du total). La même règle sur la seule colonne Total : code
   0, puis C.11.8 rouge (16).
-- [ ] **CONTROLES-3 de M1 bis — l'empreinte « colonnes » de B.15 couvre les
+- [x] **Fait à l'étape 0 de 2c-3b (`11630d1`, 10/12/2026), et plus large que
+  ce qui suit** : B.15 range `gabarit_code`, l'empreinte SHA-256 de la suite
+  des JETONS de TOUT `src/lib/devis-html.js` (lue par l'arbre syntaxique de
+  TypeScript, sans les blancs ni les commentaires), pas seulement des
+  fonctions de la règle ; et elle ne peut pas changer sans que
+  `VERSION_GABARIT` monte (« un devis validé ne doit jamais changer de page
+  sous le même numéro »). Le texte d'origine :
+  **CONTROLES-3 de M1 bis — l'empreinte « colonnes » de B.15 couvre les
   DONNÉES de la règle (police, avances, paliers, marge), pas son CODE.** Le
   sabotage de CONTROLES-1 change les largeurs d'un vrai devis (le prix de
   24 à 19 mm) sous le même `VERSION_GABARIT` 4, et B.15 reste vert (MESURÉ).
@@ -7294,9 +7303,11 @@ ne lit vos brouillons. Les sept questions du cahier (§10.2) :
   (BS-11). Elle ne règle pas l'aperçu (TEL-4, en (d)).
 - [ ] **Le bloc figé ne se lit que par vous** (BS-3) : 35 des 148 champs ne
   s'impriment pas.
-- [ ] **Un devis remis ne change jamais de page sous le même numéro de
+- [x] **Un devis remis ne change jamais de page sous le même numéro de
   gabarit** (CONTROLES-3 de M1 bis, CT-8) : une liste `CLES_DE_VERSION`
-  dans `verifier-apercu`, à l'étape 0 de 2c-3b.
+  dans `verifier-apercu`, à l'étape 0 de 2c-3b — **fait par `11630d1`**
+  (les sept clés des versions de B.15, dont `gabarit_code` ; une clé en plus
+  ou en moins rougit).
 - [ ] **Au moment de figer** : un logo au corps cassé compté « présent »
   (PAGE-M2-5) ; la copie vers `logos` (question 3) ; la purge de
   `Caches/Print` (2.5 de 2c-1).
@@ -7383,7 +7394,15 @@ contradicteur :
   avant 2c-3a, le jour venait de l'horloge du TÉLÉPHONE. BS-11 n'y change
   rien : une seule horloge pour l'aperçu demanderait que la base rende
   l'instantané et la liste en UN appel, donc une migration.
-- [ ] **TEL-5** (en partie, mineur) : quelques centaines d'octets qui ne
+- [x] **Fait à l'étape 0 de 2c-3b (le second commit, « l'allègement »,
+  10/12/2026)** : `cheminsQuiDifferent` et les lignes « Base et téléphone »
+  (`lignesDeLaComparaison`) vivent dans `empreintes-apercu.js`, chargé par
+  la seule branche `if (__DEV__)` (la saisie, et `comparaisonDev` dans
+  l'écran de l'aperçu ; `verifier-apercu`, H.4, les ATTEND sous la garde) ;
+  et une marque de plus dans `lire-exports` (« chemins diffèrent »,
+  éprouvée : présente dans le `.hbc` d'avant, absente d'après). Le texte
+  d'origine :
+  **TEL-5** (en partie, mineur) : quelques centaines d'octets qui ne
   servent qu'à Opus Dev partent dans la version publiée, sans donnée ni
   valeur (MESURÉ dans le `.hbc` : `cheminsQuiDifferent`, « Base et
   téléphone », « comparaison impossible », « chemins diffèrent »…) ; la
@@ -7412,7 +7431,13 @@ contradicteur :
   - PGRST301 et 303 avec « Réessayer » (d'avant 2c-3a) ;
   - 57014 dit « réessayez dans quelques minutes » sous un seul bouton
     « Revenir au devis » : une décision du cahier (PT-13), gardée.
-- [ ] **ECR-8** (confirmé, mineur) : les trois phrases « liste non lue »
+- [x] **Fait à l'étape 0 de 2c-3b (le second commit, 10/12/2026)** : la
+  branche `liste_non_lue` est RETIRÉE (l'instantané, les trois phrases, la
+  phrase de la liste, la séance) ; une liste absente reste vide de valeur
+  dans l'instantané, et la composition la lit comme vide. Les empreintes de
+  l'aperçu n'ont pas bougé (`verifier-apercu` vert sans `--figer`). Le
+  texte d'origine :
+  **ECR-8** (confirmé, mineur) : les trois phrases « liste non lue »
   (`lieuxNonLus`, `signesNonLus`, `sousTraitantsNonLus`) et la branche
   `liste_non_lue` de la séance ne sont plus atteignables : la base rend
   toujours ses listes, la démonstration passe `[]`, les exemples passent
@@ -7428,7 +7453,11 @@ contradicteur :
 
 *Les contrôles*
 
-- [ ] **CTL-2** (en partie, moyen) : la comparaison du `.hbc` iOS à son
+- [x] **Fait à l'étape 0 de 2c-3b (`11630d1`, 10/12/2026)** : deux faux
+  paquets dans `verifier-atelier` (des fichiers creux de 8 127 734 et de
+  8 127 733 octets), jugés par la LIGNE du plafond (✘ puis ✔). Le texte
+  d'origine :
+  **CTL-2** (en partie, moyen) : la comparaison du `.hbc` iOS à son
   plafond n'est ni éprouvée ni figée. Remplacée par « le plafond × 2 »,
   `npm run verifier` reste à 60 sur 60 (MESURÉ). Ce n'est pas nouveau :
   c'est B7, déjà ouvert (« Les trois modèles et le logo — vos décisions, et
@@ -7553,6 +7582,38 @@ Nommés dans ses comptes rendus :
   faire. La comparaison d'Opus Dev est absente des `.hbc` publiés iOS et
   Android (mesuré). Si 2c-3b fait tomber la marge sous 15 000 octets, TEL-5
   est une première piste.
+- [x] **L'étape 0 de 2c-3b (10/12/2026), MESURÉ dans le dépôt** (`--clear`,
+  le même `TMPDIR` des deux côtés) : **8 090 486 octets avant** (`878aeb6`)
+  et **8 087 230 après** l'allègement (TEL-5 et ECR-8), soit −3 256 ;
+  **marge : 40 503 octets**. (La documentation disait 8 090 465 : un autre
+  `TMPDIR`, à 21 octets près.)
+- [ ] **Les leviers pour 2c-3b, MESURÉS sans être appliqués** (étape 0 de
+  2c-3b, cahier §2.3 point 5 et §8) — dans le dépôt, sur l'arbre allégé
+  (8 087 230 octets), `--clear`, le même `TMPDIR`, le fichier rendu
+  ensuite tel quel (vérifié par son empreinte) :
+  - **les trois polices de l'aperçu** (`src/data/polices-devis.js`, 69 138
+    octets de source, les polices en base64) servies comme un FICHIER de
+    l'application au lieu d'une chaîne du paquet : **−59 851 octets**
+    (8 027 379). APPROCHÉ : la mesure vide les trois chaînes, elle ne compte
+    pas le code qui lirait le fichier (quelques centaines d'octets,
+    DÉDUIT). Ce que ce levier demande, et qui n'est PAS établi :
+    `expo-asset` 57.0.22 est dans `node_modules` comme dépendance d'`expo`,
+    et l'autoliaison le lie aujourd'hui (`expo-modules-autolinking resolve
+    --platform apple` : 33 modules, lui compris — MESURÉ) ; qu'il soit dans
+    Opus Dev, construit le 26/11, est DÉDUIT, pas vu. Il est ABSENT de
+    `package.json` (`verifier-imports` refuserait son import), et Metro
+    devrait servir un `.woff2` comme fichier (pas vérifié). À établir AVANT
+    d'en faire un levier, et à décider avec vous si la marge passe sous
+    15 000 octets ;
+  - **« Détails de la fabrication »** (`detailsDeFabrication`, qui ne sert
+    qu'à Opus Dev) rangé dans un fichier de développement : **−4 603
+    octets** (8 082 627). APPROCHÉ : la mesure vide la fonction.
+  - Les deux autres pistes du cahier (les jumeaux de démonstration de la
+    validation dans la branche `__DEV__` d'`api.js`, et des phrases
+    mutualisées) portent sur du code qui n'existe pas encore : à mesurer
+    quand il existera.
+  - La taille n'est pas additive (TECHNIQUE-1 de M1) : chaque chiffre est
+    une mesure, pas un budget.
 
 **Pas vérifié, à savoir** (cahier §10.1, l'essai et son contrôle)
 

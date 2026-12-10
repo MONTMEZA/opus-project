@@ -35,7 +35,7 @@
  */
 
 import {
-  coherenceRegime, pourQuiValable, trierLignes, lieuxDuDevis, signesDuDevis, sousTraitantsDuDevis, listesNecessaires,
+  coherenceRegime, pourQuiValable, trierLignes, lieuxDuDevis, signesDuDevis, sousTraitantsDuDevis,
   ligneDepuisBase,
 } from './devis.js';
 import { jourAParis } from './formats.js';
@@ -249,8 +249,10 @@ const ligneDeLaListe = (o, colonnes) => Object.fromEntries(colonnes.map((c) => {
 /* Une liste filtrée par le devis : `null` (pas lue) reste `null`. */
 const listeDeLInstantane = (liste, colonnes) => (Array.isArray(liste) ? liste.map((x) => ligneDeLaListe(x, colonnes)) : null);
 
-/* Comparaison PAR POINTS DE CODE (jamais `localeCompare`, §3.6). */
-const parPointsDeCode = (a, b) => {
+/* Comparaison PAR POINTS DE CODE (jamais `localeCompare`, §3.6). Exportée
+   depuis l'étape 0 de 2c-3b (TEL-5) : `cheminsQuiDifferent`, partie dans
+   `empreintes-apercu.js`, range ses chemins par elle — une seule écriture. */
+export const parPointsDeCode = (a, b) => {
   if (a < b) return -1;
   return a > b ? 1 : 0;
 };
@@ -272,10 +274,6 @@ const ENTREES = Object.freeze([
    l'aperçu. */
 const ENTREES_DES_FAITS = Object.freeze(ENTREES.filter((c) => c !== 'statut' && c !== 'mode'));
 
-/** Les listes qu'un aperçu peut refuser de deviner (`liste_non_lue`), sous
- *  le nom que l'instantané leur donne. */
-export const LISTES_DE_L_INSTANTANE = Object.freeze(['lieux', 'labels', 'sous_traitants']);
-
 /* Les entrées absentes, dans l'ordre de la liste : une clé oubliée LÈVE. */
 const entreesAbsentes = (e, liste) => liste.filter((c) => !Object.prototype.hasOwnProperty.call(e, c) || e[c] === undefined);
 
@@ -295,16 +293,22 @@ function calculerLesFaits(e, nom) {
      lieux qu'il choisit, les signes qui portent un travail coché, les
      sous-traitants qu'il nomme — par les règles de `devis.js`, celles de la
      composition et du miroir de la liste « Pour le remettre ». `null` : le
-     devis y cherche quelque chose, et la liste n'a pas été lue. */
+     devis y cherche quelque chose, et la liste n'a pas été lue.
+
+     LE REFUS `liste_non_lue` EST RETIRÉ (2c-3b, étape 0, ECR-8) : il ne
+     pouvait plus arriver. La BASE rend toujours ses trois listes (`[]` quand
+     il n'y a rien, `instantane_du_devis`), la démonstration passe `[]`
+     (`api.js`), les exemples d'Opus Dev passent les leurs. Une liste `null`
+     ne peut venir que de la comparaison d'Opus Dev (le miroir nourri par
+     `api.monEmetteur()`, qui rend `null` pour une table absente) : elle
+     reste `null` dans les faits — jamais `[]`, qui dirait « aucun » —, et la
+     comparaison la dit comme un chemin qui diffère. Elle n'est jamais
+     imprimée : aucun chemin de l'application ne compose une page avec. */
   const choisis = {
     lieux: lieuxDuDevis(d, e.lieux),
     labels: signesDuDevis(d, e.labels),
     sous_traitants: sousTraitantsDuDevis(d, e.sousTraitants),
   };
-  const necessaires = listesNecessaires(d, pourQuiValable(d));
-  const besoin = { lieux: necessaires.lieux, labels: necessaires.labels, sous_traitants: necessaires.sousTraitants };
-  const nonLue = LISTES_DE_L_INSTANTANE.find((l) => besoin[l] && choisis[l] === null);
-  if (nonLue) return { ok: false, raison: 'liste_non_lue', liste: nonLue };
 
   /* La fiche du client ne vaut que pour le client du DEVIS. Sans client au
      devis, aucune fiche ; une fiche d'un AUTRE client est une faute de
@@ -385,8 +389,9 @@ const cleDeLApplication = (statut, mode) => ({
  * absence. Rend `{ ok: true, faits }` (les 14 clés de la base : `version`,
  * `devis`, `lignes`, `entreprise`, `emetteur`, `assurances`, `tarifs`,
  * `preuve_tva`, `lieux`, `labels`, `sous_traitants`, `client`, `jour`,
- * `annee`), ou `{ ok: false, raison: 'devis_absent' }`, ou `{ ok: false,
- * raison: 'liste_non_lue', liste }`. AUCUN contrôle D13 : la base rend les
+ * `annee`), ou `{ ok: false, raison: 'devis_absent' }` (le refus
+ * `liste_non_lue` est retiré depuis l'étape 0 de 2c-3b, ECR-8 : une liste
+ * `null` reste `null`). AUCUN contrôle D13 : la base rend les
  * faits d'un devis contradictoire, et c'est l'application qui refuse
  * l'aperçu (`instantaneDeLaBase`, `instantaneDuDevis`).
  * LÈVE sur une entrée absente, un `maintenant` illisible, ou une fiche de
@@ -414,10 +419,11 @@ export function faitsDuDevis(entrees) {
  *   - `emetteur`, `assurances`, `tarifs`, `preuveTva` : les lignes brutes de
  *     `api.monEmetteur()` ;
  *   - `lieux`, `labels`, `sousTraitants` : les listes ENTIÈRES de
- *     `api.monEmetteur()` (lignes brutes), ou `null` quand la lecture n'a
- *     pas pu les rendre (une table que la base ne connaît pas encore) ; seules
- *     les lignes que le devis CHOISIT entrent dans l'instantané (`lieuxDuDevis`,
- *     `signesDuDevis`, `sousTraitantsDuDevis`, `devis.js`) ;
+ *     `api.monEmetteur()` (lignes brutes) ; seules les lignes que le devis
+ *     CHOISIT entrent dans l'instantané (`lieuxDuDevis`, `signesDuDevis`,
+ *     `sousTraitantsDuDevis`, `devis.js`). Tout appelant qui compose une
+ *     page passe des listes (la démonstration `[]`, les exemples les leurs) ;
+ *     un `null` reste `null` dans l'instantané (étape 0 de 2c-3b, ECR-8) ;
  *   - `client` : la fiche du carnet (`clientDepuisBase`), ou `null` ;
  *   - `maintenant` : une `Date` ou des millisecondes, donnée par l'appelant ;
  *   - `statut` : `STATUT` (`legal.js`) ; `mode` : `apercu` ou `exemple`.
@@ -429,11 +435,9 @@ export function faitsDuDevis(entrees) {
  *     non déclaré avec des lignes chiffrées —, avec la phrase EXACTE de
  *     `coherenceRegime`. Au régime réel, une ligne à 0 n'empêche PAS
  *     l'aperçu (C-m1) : elle imprime « sans TVA » et un marqueur ;
- *   - `{ ok: false, raison: 'liste_non_lue', liste }` (2c-2, cahier §3.16,
- *     D17) quand une liste dont le devis a besoin (`listesNecessaires`) n'a
- *     pas été lue ET que le devis y cherche quelque chose : `liste` vaut
- *     `lieux`, `labels` ou `sous_traitants`. Jamais un bloc deviné : ce
- *     qu'Opus n'a pas lu ne s'imprime pas.
+ *   (le refus `liste_non_lue` de 2c-2 est RETIRÉ depuis l'étape 0 de 2c-3b,
+ *     ECR-8 : il ne pouvait plus arriver — la base rend toujours ses listes,
+ *     la démonstration et les exemples aussi) ;
  * LÈVE sur un mode hors liste, un `maintenant` absent ou illisible, un statut
  * inconnu, une clé d'entrée manquante, ou une fiche de client qui n'est pas
  * celle du devis : des fautes de programmation, pas des états de l'écran.
@@ -594,50 +598,3 @@ export function cheminsDeLInstantane(instantane) {
   return chemins;
 }
 
-/**
- * LES CHEMINS OÙ DEUX OBJETS JSON DIFFÈRENT (2c-3a, cahier §4.3) — la liste
- * TRIÉE (par points de code) des chemins de FEUILLES, avec l'indice des
- * listes (`lignes[3].designation`) : une valeur ou un type différents, une
- * clé en trop ou en moins, une longueur de liste différente (le chemin de la
- * liste). `sauf` : des chemins exceptés, eux et tout ce qu'ils contiennent
- * (`jour`, `annee`). Deux racines différentes qui ne sont pas des objets :
- * `(racine)`. Elle sert la comparaison d'Opus Dev, qui ne dit jamais une
- * valeur : seulement OÙ la base et le téléphone ne s'accordent pas.
- */
-export function cheminsQuiDifferent(a, b, { sauf = [] } = {}) {
-  const exceptes = new Set(Array.isArray(sauf) ? sauf : []);
-  const trouves = [];
-  const genre = (x) => {
-    if (x === null) return 'null';
-    if (Array.isArray(x)) return 'liste';
-    return typeof x;
-  };
-  const parcourir = (x, y, chemin) => {
-    if (chemin && exceptes.has(chemin)) return;
-    const gx = genre(x);
-    const gy = genre(y);
-    if (gx !== gy) { trouves.push(chemin || '(racine)'); return; }
-    if (gx === 'liste') {
-      if (x.length !== y.length) { trouves.push(chemin || '(racine)'); return; }
-      x.forEach((v, i) => parcourir(v, y[i], `${chemin}[${i}]`));
-      return;
-    }
-    if (gx === 'object') {
-      const cles = [...new Set([...Object.keys(x), ...Object.keys(y)])];
-      cles.forEach((k) => {
-        const ici = chemin ? `${chemin}.${k}` : k;
-        const dansX = Object.prototype.hasOwnProperty.call(x, k);
-        const dansY = Object.prototype.hasOwnProperty.call(y, k);
-        if (dansX !== dansY) {
-          if (!exceptes.has(ici)) trouves.push(ici);
-          return;
-        }
-        parcourir(x[k], y[k], ici);
-      });
-      return;
-    }
-    if (!Object.is(x, y)) trouves.push(chemin || '(racine)');
-  };
-  parcourir(a, b, '');
-  return [...new Set(trouves)].sort(parPointsDeCode);
-}

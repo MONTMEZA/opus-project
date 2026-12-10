@@ -29,8 +29,10 @@
  * sous le bouton : le détail de l'erreur, puis la ligne « Base et
  * téléphone » de la comparaison d'Opus Dev quand la séance en porte une
  * (relecture ECR-1 : c'est sur un refus de la base qu'elle dit le plus, et
- * « Détails de la fabrication » n'existe pas sur l'écran de refus) — prise
- * dans `detailsDeFabrication` par son préfixe, jamais réécrite ici.
+ * « Détails de la fabrication » n'existe pas sur l'écran de refus) — écrite
+ * par `lignesDeLaComparaison` (`empreintes-apercu.js`), chargée par
+ * `comparaisonDev` DANS la branche `__DEV__` (étape 0 de 2c-3b, TEL-5),
+ * jamais réécrite ici.
  *
  * LA PRÉSENTATION (M1, cahier §6.3, §6.4). Une fois prêt, la rangée porte
  * DEUX cibles sœurs, sur la même hauteur : « Ce que montre cet aperçu », et
@@ -67,10 +69,23 @@ import { ChevronRight, ChevronDown } from './icons';
 import AfficheurPdf from './AfficheurPdf';
 import {
   TEXTES_DE_L_ECRAN, BOUTONS, PHRASE_POLICES_DU_TELEPHONE, resumeDuDocument, ligneAvantLeDocument, phrasesDeLApercu,
-  detailsDeFabrication, PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation, teteDuChoix, logoIllisible, PREFIXE_BASE_ET_TELEPHONE,
+  detailsDeFabrication, PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation, teteDuChoix, logoIllisible,
 } from '../lib/etapes-apercu';
 import { issueDesPolices } from '../lib/tampon-apercu';
 import { empreintesDuTelephone } from '../lib/devis-pdf';
+
+/* LES LIGNES « BASE ET TÉLÉPHONE » D'OPUS DEV (2c-3a ; étape 0 de 2c-3b,
+   TEL-5) : écrites par `lignesDeLaComparaison` (`empreintes-apercu.js`), qui
+   n'est chargé que par un `require` écrit DANS la branche
+   « if (__DEV__) { … } » — la seule forme que Metro retire du paquet
+   publié (M0 ; `verifier-apercu`, H.4). Dans la version publiée : aucune
+   ligne, et ni le code ni les phrases de la comparaison dans le `.hbc`. */
+function comparaisonDev(etat) {
+  if (__DEV__) {
+    return require('../lib/empreintes-apercu').lignesDeLaComparaison(etat && etat.controle);
+  }
+  return [];
+}
 
 /* M1 : l'étape « Présentation « … »… » d'une séance née d'un choix est une
    attente comme les autres. */
@@ -136,9 +151,7 @@ export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresent
           ? <BtnMain label={BOUTONS.revenir} onPress={() => { if (onRevenir) onRevenir(); }} />
           : <BtnMain label={BOUTONS.reessayer} onPress={() => { seance.demarrer(); }} />}
         {__DEV__ && !!etat.detail && <Text style={s.detail}>{etat.detail}</Text>}
-        {__DEV__ && !!etat.controle && detailsDeFabrication({ etat })
-          .filter((l) => l.startsWith(PREFIXE_BASE_ET_TELEPHONE))
-          .map((l) => <Text key={l} style={s.detail}>{l}</Text>)}
+        {__DEV__ && !!etat.controle && comparaisonDev(etat).map((l) => <Text key={l} style={s.detail}>{l}</Text>)}
       </ScrollView>
     );
   }
@@ -232,6 +245,7 @@ export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresent
             plateforme: { version: Platform.Version },
             afficheur: adresses,
             empreintes: empreintes && typeof empreintes === 'object' ? empreintes : null,
+            comparaison: comparaisonDev(etat),
           }).map((l) => <Text key={l} style={s.detail}>{l}</Text>)}
           {empreintes === 'calcul' && <Text style={s.detail}>{TEXTES_DE_L_ECRAN.calculEmpreintes}</Text>}
         </ScrollView>

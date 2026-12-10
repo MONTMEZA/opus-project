@@ -120,7 +120,7 @@ import { createHash } from 'node:crypto';
 
 import {
   instantaneDuDevis, cheminsDeLInstantane, COLONNES_DE_L_INSTANTANE, VERSIONS_DU_RENDU, MODES, STATUTS_EDITEUR,
-  VERSION_INSTANTANE, LISTES_DE_L_INSTANTANE, faitsDuDevis, instantaneDeLaBase, cheminsQuiDifferent,
+  VERSION_INSTANTANE, faitsDuDevis, instantaneDeLaBase,
 } from '../src/lib/instantane-devis.js';
 import {
   documentDuDevis, VERSION_COMPOSITION, MARQUES, MARQUEURS, RANG_EN_ATTENTE,
@@ -160,16 +160,22 @@ import { creerFabrique, PHRASES_DE_LA_FABRICATION, DELAI_DOUX, DELAI_DUR, OUTILS
 import {
   creerSeance, TEXTES_DES_ETAPES, PHRASES_DE_LA_SEANCE, BOUTONS, PHRASE_LONG_DEVIS, DELAI_PRECEDENT, DELAI_PHRASE_LONGUE,
   annoncePrete, nombreLocal, phraseDeLEnregistrement, empreinteFnv1a, detailsDeFabrication, ANNONCE_WEB,
-  PHRASE_POLICES_DU_TELEPHONE, TEXTES_DE_L_ECRAN, resumeDuDocument, ligneAvantLeDocument, phraseDeCeQuiManque, LISTES_NON_LUES,
+  PHRASE_POLICES_DU_TELEPHONE, TEXTES_DE_L_ECRAN, resumeDuDocument, ligneAvantLeDocument, phraseDeCeQuiManque,
   phrasesDeLApercu, phraseDesPiecesAJoindre, faitsDeLaPage, PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation,
-  teteDuChoix, phraseDeLaPresentation, logoIllisible, RAISONS_DE_LA_BASE, controleDe, PREFIXE_BASE_ET_TELEPHONE,
+  teteDuChoix, phraseDeLaPresentation, logoIllisible, RAISONS_DE_LA_BASE, controleDe,
 } from '../src/lib/etapes-apercu.js';
 import { PROPS_AFFICHEUR, adresseAutorisee, DELAI_AFFICHAGE } from '../src/lib/reglages-afficheur.js';
 import { composerLApercu, faitsDeLApercu, A_JOINDRE, A_ANNEXER } from '../src/lib/composition-apercu.js';
 /* Les empreintes de contrôle d'Opus Dev (K9) : sorties de
    `composition-apercu.js` à l'étape 0 bis de M2 (TECHNIQUE-2), pour ne plus
-   partir dans la version publiée (H.4, et les marques de `lire-exports`). */
-import { empreintesDeControle, MAINTENANT_DES_EMPREINTES, MARQUES_DU_TEMOIN } from '../src/lib/empreintes-apercu.js';
+   partir dans la version publiée (H.4, et les marques de `lire-exports`) ;
+   …et, depuis l'étape 0 de 2c-3b (TEL-5), la comparaison d'Opus Dev :
+   `cheminsQuiDifferent` (sortie d'`instantane-devis.js`), le préfixe et les
+   lignes « Base et téléphone » (sorties de `detailsDeFabrication`,
+   `etapes-apercu.js`). */
+import {
+  empreintesDeControle, MAINTENANT_DES_EMPREINTES, MARQUES_DU_TEMOIN, cheminsQuiDifferent, PREFIXE_BASE_ET_TELEPHONE, lignesDeLaComparaison,
+} from '../src/lib/empreintes-apercu.js';
 import { OPUS as OPUS_IMPRIME, MARQUEURS_DROIT, REPRODUITS as REPRODUITS_IMPRIMES } from '../src/data/mentions-devis.js';
 import { TRAVAUX_ENERGIE } from '../src/data/travaux-energie.js';
 import { MOTS_INTERDITS, juger as jugerUnMot, contreEpreuves as contreEpreuvesDesMots } from './donnees/mots-interdits.mjs';
@@ -1175,46 +1181,58 @@ section('A.4 Les refus et ce qui lève');
   }
   verifier('A.4 les deux cas de D13 refusent, avec la phrase écrite ici en toutes lettres ; aucun autre ne refuse', fautes.length === 0,
     fautes.join(' | '));
-  /* 2c-2 (cahier §3.16, D17, S50) : CE QUI N'EST PAS LU NE S'IMPRIME PAS. Une
-     liste dont le devis a besoin (`listesNecessaires`), qu'il CHERCHE (il y
-     choisit un lieu, il coche un travail, il nomme un sous-traitant), et
-     que la lecture n'a pas rendue (`null`) arrête l'aperçu : `liste_non_lue`,
-     et le nom de la liste. Sans besoin, ou sans rien à y chercher : aucun
-     refus, et l'instantané garde ce qu'il sait (`null` reste `null`). */
+  /* 2c-2 (cahier §3.16, D17, S50) avait posé un refus, `liste_non_lue` :
+     une liste de « Mon entreprise » dont le devis avait besoin, qu'il
+     cherchait, et que la lecture n'avait pas rendue (`null`), arrêtait
+     l'aperçu. RÉÉCRIT À L'ÉTAPE 0 DE 2c-3b (cahier §2.3, ECR-8), EN LE
+     DISANT : ce refus ne pouvait plus arriver, et il est RETIRÉ. La BASE
+     rend toujours ses trois listes (`[]` quand il n'y a rien), la
+     démonstration passe `[]` (`api.js`, la lecture de démonstration de
+     l'instantané), les exemples d'Opus Dev passent les leurs. Ce qui reste
+     vrai, et qui est gardé ici : une liste `null` reste `null` dans
+     l'instantané (jamais `[]`, qui dirait « aucun ») — seule la comparaison
+     d'Opus Dev peut en recevoir une, et la dit comme un chemin qui diffère ;
+     aucune raison `liste_non_lue` n'est plus rendue ; le régime
+     contradictoire passe toujours en premier ; et la démonstration passe
+     bien des listes (`Array.isArray(me.…) ? me.… : []`, les trois). */
   {
     const riche = CAS_A.find((x) => x.nom === 'ce que le devis choisit dans « Mon entreprise » (2c-2)');
     const pro = CAS_A.find((x) => x.nom === 'ce que le devis choisit, client pour son entreprise (2c-2)');
-    const liste = (r) => (r && r.ok === false ? `${r.raison}:${r.liste}` : (r && r.ok ? 'aperçu' : 'rien'));
     const essais = [
-      ['lieux non lus, le devis en choisit', { ...riche.entrees, lieux: null }, 'liste_non_lue:lieux'],
-      ['signes non lus, des travaux cochés, à titre privé', { ...riche.entrees, labels: null }, 'liste_non_lue:labels'],
-      ['sous-traitants non lus, « Oui » et nommés, à titre privé', { ...riche.entrees, sousTraitants: null }, 'liste_non_lue:sous_traitants'],
-      ['les trois non lues : la première dite (les lieux)', { ...riche.entrees, lieux: null, labels: null, sousTraitants: null },
-        'liste_non_lue:lieux'],
-      ['signes et sous-traitants non lus, client pour son entreprise : rien n’est nécessaire',
-        { ...pro.entrees, labels: null, sousTraitants: null }, 'aperçu'],
-      ['lieux non lus, client pour son entreprise : les lieux restent nécessaires', { ...pro.entrees, lieux: null }, 'liste_non_lue:lieux'],
-      ['lieux non lus, aucun lieu choisi : rien à y chercher', { ...CAS_A[0].entrees, lieux: null }, 'aperçu'],
-      ['lieux non lus, déchets « Non »', { ...riche.entrees, lieux: null,
-        devisLu: { ...riche.entrees.devisLu, devis: { ...riche.entrees.devisLu.devis, dechetsConcerne: false } } }, 'aperçu'],
-      ['signes non lus, « Aucun de ces travaux »', { ...riche.entrees, labels: null,
-        devisLu: { ...riche.entrees.devisLu, devis: { ...riche.entrees.devisLu.devis, energieTravaux: ['aucun'] } } }, 'aperçu'],
-      ['sous-traitants non lus, sous-traitance « Non »', { ...riche.entrees, sousTraitants: null,
-        devisLu: { ...riche.entrees.devisLu, devis: { ...riche.entrees.devisLu.devis, energieSousTraitance: false } } }, 'aperçu'],
-      ['le régime contradictoire passe AVANT une liste non lue', { ...riche.entrees, lieux: null, emetteur: { ...EM, regime_tva: null } },
-        'regime_contradictoire:undefined'],
+      ['lieux non lus, le devis en choisit', { ...riche.entrees, lieux: null }, ['lieux']],
+      ['signes non lus, des travaux cochés, à titre privé', { ...riche.entrees, labels: null }, ['labels']],
+      ['sous-traitants non lus, « Oui » et nommés, à titre privé', { ...riche.entrees, sousTraitants: null }, ['sous_traitants']],
+      ['les trois non lues', { ...riche.entrees, lieux: null, labels: null, sousTraitants: null }, ['lieux', 'labels', 'sous_traitants']],
+      ['signes et sous-traitants non lus, client pour son entreprise', { ...pro.entrees, labels: null, sousTraitants: null },
+        ['labels', 'sous_traitants']],
+      ['lieux non lus, client pour son entreprise', { ...pro.entrees, lieux: null }, ['lieux']],
     ];
-    const ecartsListes = essais.map(([nom, entrees, attendu]) => [nom, liste(instantaneDuDevis(entrees)), attendu])
-      .filter(([, vu, attendu]) => vu !== attendu).map(([nom, vu, attendu]) => `${nom} : ${vu} au lieu de ${attendu}`);
-    verifier(`A.4 une liste nécessaire, cherchée et non lue refuse « liste_non_lue » avec son nom ; sinon l’aperçu se fait (${essais.length} cas)`,
-      ecartsListes.length === 0, ecartsListes.join(' | '));
-    const proNonLu = instantaneDuDevis({ ...pro.entrees, labels: null, sousTraitants: null });
-    verifier('A.4 …et une liste non lue qui n’est pas nécessaire reste `null` dans l’instantané (jamais `[]`, qui dirait « aucun »)',
-      proNonLu.ok && proNonLu.instantane.labels === null && proNonLu.instantane.sous_traitants === null
-        && Array.isArray(proNonLu.instantane.lieux), JSON.stringify(proNonLu.ok && [proNonLu.instantane.labels, proNonLu.instantane.sous_traitants]));
-    verifier('A.4 les noms des listes : ceux de l’instantané (lieux, labels, sous_traitants) = ceux que la séance sait dire',
-      egal(LISTES_DE_L_INSTANTANE, ['lieux', 'labels', 'sous_traitants']) && egal(LISTES_NON_LUES, LISTES_DE_L_INSTANTANE),
-      JSON.stringify([LISTES_DE_L_INSTANTANE, LISTES_NON_LUES]));
+    const ecartsListes = [];
+    for (const [nom, entrees, nulles] of essais) {
+      const r = instantaneDuDevis(entrees);
+      if (!r.ok) ecartsListes.push(`${nom} : refusé (${r.raison}${r.liste ? `:${r.liste}` : ''})`);
+      else {
+        const pasNulles = nulles.filter((k) => r.instantane[k] !== null);
+        if (pasNulles.length) ecartsListes.push(`${nom} : ${pasNulles.join(', ')} n’est plus null (${JSON.stringify(pasNulles.map((k) => r.instantane[k]))})`);
+      }
+    }
+    const regimeAvant = instantaneDuDevis({ ...riche.entrees, lieux: null, emetteur: { ...EM, regime_tva: null } });
+    if (!(regimeAvant.ok === false && regimeAvant.raison === 'regime_contradictoire')) {
+      ecartsListes.push(`le régime contradictoire : ${JSON.stringify(regimeAvant).slice(0, 120)}`);
+    }
+    const codeDe = (f) => sansCommentaires(lire(f));
+    const encore = ['src/lib/instantane-devis.js', 'src/lib/etapes-apercu.js', 'src/lib/composition-apercu.js']
+      .filter((f) => codeDe(f).includes('liste_non_lue'));
+    const phrasesRestees = Object.keys(PHRASES_DE_LA_SEANCE).filter((k) => /NonLus$/.test(k));
+    const demo = codeDe('src/lib/api.js');
+    const demoListes = ['lieux', 'labels', 'sousTraitants'].filter((k) => !demo.includes(`${k}: Array.isArray(me.${k}) ? me.${k} : [],`));
+    verifier(`A.4 ECR-8 (étape 0 de 2c-3b) : le refus « liste_non_lue » est RETIRÉ — une liste non lue n’arrête plus l’instantané, `
+      + `et y reste \`null\` (jamais \`[]\`, qui dirait « aucun ») (${essais.length} cas) ; le régime contradictoire passe toujours `
+      + 'en premier ; « liste_non_lue » n’est plus dans le code de l’instantané, de la séance ni de la composition ; les trois phrases '
+      + '« …NonLus » sont parties ; et la démonstration passe bien des listes',
+    ecartsListes.length === 0 && encore.length === 0 && phrasesRestees.length === 0 && demoListes.length === 0,
+    `${ecartsListes.join(' | ') || '—'} ; encore dans : ${encore.join(', ') || '—'} ; phrases restées : ${phrasesRestees.join(', ') || '—'} ; `
+      + `listes de la démonstration sans repli : ${demoListes.join(', ') || '—'}`);
   }
   const zero = RESULTATS_A.find(({ c }) => c.nom.startsWith('réel, une ligne à 0'));
   verifier('A.4 au régime réel, une ligne à 0 N’EST PAS un refus (C-m1)', !!(zero && zero.r.document), JSON.stringify(zero && zero.r.refus));
@@ -8969,40 +8987,36 @@ await sousGarde('H.1', async () => {
     const x = m.seance.lire();
     if (!(x.etape === 'refus' && x.phrase === phrase && x.bouton === 'revenir' && x.origine === 'module')) fautes.push(`module ${nom} : ${JSON.stringify(x)}`);
   }
-  /* 2c-2 (cahier §3.16, D17, S50) : une liste de « Mon entreprise » dont le
-     devis a besoin, et que la lecture n'a pas rendue — sa phrase, « Revenir
-     au devis » (relire tout de suite rendrait la même réponse), et RIEN
-     d'imprimé : ce qui n'est pas lu ne s'imprime pas. */
+  /* 2c-2 (cahier §3.16, D17, S50) avait ici le refus d'une liste de « Mon
+     entreprise » non lue (`liste_non_lue`, trois phrases, « Revenir au
+     devis »). RÉÉCRIT À L'ÉTAPE 0 DE 2c-3b (ECR-8), EN LE DISANT : la
+     branche est retirée de la séance (le refus ne pouvait plus arriver, A.4).
+     Ce qui est gardé : les trois listes lues donnent un aperçu prêt ; et une
+     composition qui rendrait encore `liste_non_lue` — pour n'importe quelle
+     liste, une connue comprise — n'est plus qu'une erreur inattendue, avec
+     « Réessayer ». */
   const casListes = CAS_A.find((x) => x.nom === 'ce que le devis choisit dans « Mon entreprise » (2c-2)');
-  for (const [cle, entree, phrase] of [['lieux', 'lieux', PHRASES_DE_LA_SEANCE.lieuxNonLus],
-    ['labels', 'labels', PHRASES_DE_LA_SEANCE.signesNonLus], ['sous_traitants', 'sousTraitants', PHRASES_DE_LA_SEANCE.sousTraitantsNonLus]]) {
-    const nl = creerSeanceEssai({ lire: () => ({ ok: true, donnees: { ...donneesDe(casListes), [entree]: null } }) });
-    await nl.seance.demarrer();
-    const x = nl.seance.lire();
-    if (!(x.etape === 'refus' && x.phrase === phrase && x.bouton === 'revenir' && x.origine === 'lecture'
-      && !nl.f.appels.some(([n]) => n === 'imprimer') && egal(nl.journal.vibrations, ['echec']))) fautes.push(`${cle} non lus : ${JSON.stringify(x)}`);
-  }
   const lues = creerSeanceEssai({ cas: casListes });
   await lues.seance.demarrer();
   if (lues.seance.lire().etape !== 'pret') fautes.push(`les trois listes lues : ${JSON.stringify(lues.seance.lire()).slice(0, 200)}`);
-  const inconnue = creerSeanceEssai({ composer: async () => ({ ok: false, raison: 'liste_non_lue', liste: 'assurances' }) });
-  await inconnue.seance.demarrer();
-  const y = inconnue.seance.lire();
-  if (!(y.etape === 'refus' && y.phrase === '[composition] Une erreur inattendue a arrêté l’aperçu.')) fautes.push(`liste inconnue : ${JSON.stringify(y)}`);
+  for (const liste of ['lieux', 'labels', 'sous_traitants', 'assurances']) {
+    const inconnue = creerSeanceEssai({ composer: async () => ({ ok: false, raison: 'liste_non_lue', liste }) });
+    await inconnue.seance.demarrer();
+    const y = inconnue.seance.lire();
+    if (!(y.etape === 'refus' && y.phrase === '[composition] Une erreur inattendue a arrêté l’aperçu.' && y.bouton !== 'revenir')) {
+      fautes.push(`« liste_non_lue » (${liste}) : ${JSON.stringify(y)}`);
+    }
+  }
   verifier('H.1 les refus : lecture ratée (Réessayer), lecture qui lève, devis absent (Revenir), régime contradictoire (Revenir, préfixé), '
-    + 'fabrication ratée (Réessayer), module qui manque (Revenir, deux phrases), une liste de « Mon entreprise » non lue (Revenir, trois '
-    + 'phrases, rien d’imprimé ; une liste inconnue reste une erreur inattendue) — chacun avec sa phrase', fautes.length === 0, fautes.join(' | '));
+    + 'fabrication ratée (Réessayer), module qui manque (Revenir, deux phrases) ; et, depuis l’étape 0 de 2c-3b (ECR-8), une raison '
+    + '« liste_non_lue » n’est plus qu’une erreur inattendue (Réessayer) — chacun avec sa phrase', fautes.length === 0, fautes.join(' | '));
   verifier('H.1 les phrases de la séance, en toutes lettres', egal(PHRASES_DE_LA_SEANCE, {
     precedent: 'Un aperçu précédent se termine encore : réessayez dans quelques secondes.',
     devisAbsent: '[lecture du devis] Ce devis n’existe plus, ou n’est plus à vous.', prefixeRegime: '[régime de TVA] ',
     prefixeEnregistrement: '[enregistrement] Il n’y a pas d’aperçu : ', enteteEnAttente: 'l’en-tête du devis n’est pas encore en base.',
     affichage: '[affichage] Le document n’a pas pu s’afficher.', inattendue: ' Une erreur inattendue a arrêté l’aperçu.',
-    lieuxNonLus: '[lecture de « Mon entreprise »] Opus ne connaît pas encore vos lieux de dépôt : la base n’est pas à jour. '
-      + 'L’aperçu ne peut pas dire où iront les déchets.',
-    signesNonLus: '[lecture de « Mon entreprise »] Opus ne connaît pas encore vos signes de qualité : la base n’est pas à jour. '
-      + 'L’aperçu ne peut pas dire si vous détenez un label RGE pour ces travaux.',
-    sousTraitantsNonLus: '[lecture de « Mon entreprise »] Opus ne connaît pas encore vos sous-traitants : la base n’est pas à jour. '
-      + 'L’aperçu ne peut pas dire quelles entreprises feront ces travaux.',
+    /* Les trois phrases « …NonLus » (2c-2) sont RETIRÉES à l'étape 0 de
+       2c-3b (ECR-8), EN LE DISANT : leur refus ne pouvait plus arriver. */
     /* 2c-3a, commit 3 (cahier §6) : les trois refus de la lecture par la
        base — écrits ici en toutes lettres, EN LE DISANT (la liste grandit). */
     baseEnRetard: '[lecture du devis] La base d’Opus n’est pas encore à jour pour l’aperçu des devis : '
@@ -9696,25 +9710,36 @@ await sousGarde('H.2', async () => {
   });
   verifier('H.2 le document n’est JAMAIS dans un `ScrollView` (une page qui défile dans une page qui défile ne défile plus)',
     documents.length === 2 && sousUnDefilement.length === 0, `${documents.length} afficheurs, ${sousUnDefilement.length} sous un ScrollView`);
-  /* DEUX APPELS DE `detailsDeFabrication`, EN LE DISANT (correction de
-     l'épreuve, ECR-1) : celui de la vue « Détails de la fabrication », avec
-     l'état, la version d'iOS, les adresses et les empreintes ; et, sur
-     l'écran de REFUS, `detailsDeFabrication({ etat })` — l'état seul —, dont
-     l'écran ne garde que la ligne « Base et téléphone ». Aucun des deux ne
-     reçoit le document. */
+  /* UN SEUL APPEL DE `detailsDeFabrication` — RÉÉCRIT À L'ÉTAPE 0 DE 2c-3b
+     (TEL-5), EN LE DISANT. Il y en avait deux (ECR-1) : celui de la vue
+     « Détails de la fabrication », et `detailsDeFabrication({ etat })` sur
+     l'écran de REFUS, pour la seule ligne « Base et téléphone ». Les lignes
+     de la comparaison d'Opus Dev ont déménagé dans `empreintes-apercu.js`
+     (`lignesDeLaComparaison`), que l'écran ne charge que par
+     `comparaisonDev`, DANS la branche `if (__DEV__)` : le refus l'appelle
+     directement, et la vue passe ses lignes à `detailsDeFabrication` par
+     `comparaison`. Aucun ne reçoit le document. */
   const details = noeudsDe(corps, (n) => estAppelDe(n, 'detailsDeFabrication'));
-  const detailsDeLaVue = details.filter((n) => /plateforme: \{ version: Platform\.Version \}/.test(n.getText(corps)));
-  const detailsDuRefus = details.filter((n) => reduit(n.getText(corps)) === 'detailsDeFabrication({ etat })');
-  verifier('H.2 les Détails reçoivent l’état, la version d’iOS, les adresses et les empreintes — JAMAIS le document (C-M13) ; l’écran de '
-    + 'refus n’appelle `detailsDeFabrication` qu’avec l’état seul (ECR-1)',
-  details.length === 2 && detailsDeLaVue.length === 1 && detailsDuRefus.length === 1
+  const detailsDeLaVue = details.filter((n) => /plateforme: \{ version: Platform\.Version \}/.test(n.getText(corps))
+    && /comparaison: comparaisonDev\(etat\)/.test(n.getText(corps)));
+  const appelsComparaison = noeudsDe(corps, (n) => estAppelDe(n, 'comparaisonDev'));
+  verifier('H.2 les Détails reçoivent l’état, la version d’iOS, les adresses, les empreintes et les lignes de `comparaisonDev(etat)` — '
+    + 'JAMAIS le document (C-M13) ; `detailsDeFabrication` n’est plus appelé qu’une fois, et `comparaisonDev` deux (la vue et le refus : '
+    + 'étape 0 de 2c-3b, TEL-5)',
+  details.length === 1 && detailsDeLaVue.length === 1 && appelsComparaison.length === 2
+    && appelsComparaison.every((n) => reduit(n.getText(corps)) === 'comparaisonDev(etat)')
     && details.every((n) => !/document|html|donnees/.test(n.getText(corps).replace(/afficheur: adresses/, ''))),
-  details.map((n) => reduit(n.getText(corps)).slice(0, 80)).join(' | '));
+  `${details.length} appel(s) de detailsDeFabrication, ${appelsComparaison.length} de comparaisonDev : `
+    + details.map((n) => reduit(n.getText(corps)).slice(0, 80)).join(' | '));
   /* L'ÉCRAN DE REFUS, figé ENTIER (correction de l'épreuve, ECR-1) : la
      phrase, UN bouton, puis, en `__DEV__` seulement, le détail de l'erreur
      et la ligne « Base et téléphone » de la comparaison d'Opus Dev quand la
-     séance en porte une — prise dans `detailsDeFabrication` par son préfixe
-     (`PREFIXE_BASE_ET_TELEPHONE`), jamais réécrite. Avant cette correction,
+     séance en porte une — écrite par `lignesDeLaComparaison`, jamais
+     réécrite. À L'ÉTAPE 0 DE 2c-3b (TEL-5), EN LE DISANT : elle n'est plus
+     prise dans `detailsDeFabrication` par son préfixe, mais rendue par
+     `comparaisonDev(etat)`, dont la forme ENTIÈRE est figée juste après (le
+     `require` de `empreintes-apercu` DANS la branche `if (__DEV__)`, rien
+     dans la version publiée). Avant cette correction,
      la séance recopiait la comparaison dans l'état d'un refus, et rien ne la
      montrait : c'est la forme qui EXIGE ce rendu (la démonstration ne fait
      jamais de comparaison — `api.mode === 'supabase'` —, aucune mesure au
@@ -9729,18 +9754,27 @@ await sousGarde('H.2', async () => {
     "          ? <BtnMain label={BOUTONS.revenir} onPress={() => { if (onRevenir) onRevenir(); }} />",
     "          : <BtnMain label={BOUTONS.reessayer} onPress={() => { seance.demarrer(); }} />}",
     "        {__DEV__ && !!etat.detail && <Text style={s.detail}>{etat.detail}</Text>}",
-    "        {__DEV__ && !!etat.controle && detailsDeFabrication({ etat })",
-    "          .filter((l) => l.startsWith(PREFIXE_BASE_ET_TELEPHONE))",
-    "          .map((l) => <Text key={l} style={s.detail}>{l}</Text>)}",
+    "        {__DEV__ && !!etat.controle && comparaisonDev(etat).map((l) => <Text key={l} style={s.detail}>{l}</Text>)}",
     "      </ScrollView>",
     "    );",
     "  }",
   ].join('\n'));
+  const COMPARAISON_DEV_FIGEE = reduit([
+    'function comparaisonDev(etat) {',
+    '  if (__DEV__) {',
+    "    return require('../lib/empreintes-apercu').lignesDeLaComparaison(etat && etat.controle);",
+    '  }',
+    '  return [];',
+    '}',
+  ].join('\n'));
   const corpsApercuReduit = reduit(sansCommentaires(lire('src/components/ApercuDevis.js')));
   verifier('H.2 l’écran de REFUS figé ENTIER : la phrase, un bouton, puis en `__DEV__` le détail et la ligne « Base et téléphone » '
-    + '(prise dans `detailsDeFabrication({ etat })` par `PREFIXE_BASE_ET_TELEPHONE`) quand la séance porte une comparaison (ECR-1)',
+    + '(rendue par `comparaisonDev(etat)`, figée ENTIÈRE : le `require` de `empreintes-apercu` dans la branche `if (__DEV__)`, `[]` '
+    + 'sinon) quand la séance porte une comparaison (ECR-1 ; étape 0 de 2c-3b, TEL-5) ; plus aucun `PREFIXE_BASE_ET_TELEPHONE` dans l’écran',
   corpsApercuReduit.split(REFUS_FIGE).length === 2
-    && corpsApercuReduit.includes("PREFIXE_BASE_ET_TELEPHONE, } from '../lib/etapes-apercu';"), '');
+    && corpsApercuReduit.split(COMPARAISON_DEV_FIGEE).length === 2
+    && !corpsApercuReduit.includes('PREFIXE_BASE_ET_TELEPHONE'),
+  `refus ${corpsApercuReduit.split(REFUS_FIGE).length - 1}, comparaisonDev ${corpsApercuReduit.split(COMPARAISON_DEV_FIGEE).length - 1}`);
   verifier('H.2 « Détails de la fabrication » n’existe qu’en `__DEV__`', /\{__DEV__ && \(\s*<View style=\{s\.dev\}>/.test(lire('src/components/ApercuDevis.js')), '');
 
   /* LES MOTS DE L'ÉCRAN (Annexe A.2), écrits ICI en toutes lettres (K11). */
@@ -10429,7 +10463,10 @@ await sousGarde('H.3', async () => {
      (le jour et l'année exceptés), et trois sorties seulement — jamais une
      valeur, jamais un message. Elle ne tourne que sous `if (__DEV__)`, sur la
      vraie base (`api.mode === 'supabase'`) : en démonstration le miroir se
-     comparerait à lui-même. */
+     comparerait à lui-même. À L'ÉTAPE 0 DE 2c-3b (TEL-5), EN LE DISANT :
+     `cheminsQuiDifferent` a déménagé dans `empreintes-apercu.js`, et la
+     forme figée gagne son `require`, écrit DANS cette branche (H.4 le tient
+     aussi) — la comparaison ne part plus dans la version publiée. */
   const COMPARAISON = reduit([
     "  let comparaison = null;",
     "  if (__DEV__) {",
@@ -10462,6 +10499,7 @@ await sousGarde('H.3', async () => {
     "            maintenant: Date.now(),",
     "          });",
     "          if (!r.ok) return { echec: 'calcul du téléphone' };",
+    "          const { cheminsQuiDifferent } = require('../lib/empreintes-apercu');",
     "          const chemins = cheminsQuiDifferent(faitsDeLaBase, r.faits, { sauf: ['jour', 'annee'] });",
     "          return chemins.length ? { egal: false, chemins } : { egal: true };",
     "        } catch (x) {",
@@ -10714,10 +10752,16 @@ await sousGarde('H.4', async () => {
   }
   /* Étape 0 bis de M2 (TECHNIQUE-2) : le calcul des empreintes
      (`empreintes-apercu.js`) entre dans la règle — il partait dans la
-     version publiée tant qu'il vivait dans `composition-apercu.js`. */
+     version publiée tant qu'il vivait dans `composition-apercu.js`.
+     ÉTAPE 0 DE 2c-3b (TEL-5), EN LE DÉCIDANT : la comparaison base /
+     téléphone d'Opus Dev (`cheminsQuiDifferent`, `lignesDeLaComparaison`) y
+     a déménagé ; deux `require` de plus sont ATTENDUS sous la garde — celui
+     de la comparaison dans `lireLApercu` (la saisie), et celui de
+     `comparaisonDev` (l'écran de l'aperçu). */
   const ATTENDUS_SOUS_GARDE = [['src/lib/devis-pdf.js', '../data/apercu-exemples'], ['src/lib/devis-pdf.js', '../data/pdf-temoin'],
     ['src/lib/devis-pdf.js', './empreintes-apercu'], ['src/OpusApp.js', './data/apercu-exemples'],
-    ['src/lib/api.js', '../data/demo'], ['src/lib/api.js', '../data/devis-demo']];
+    ['src/lib/api.js', '../data/demo'], ['src/lib/api.js', '../data/devis-demo'],
+    ['src/screens/SaisieDevisScreen.js', '../lib/empreintes-apercu'], ['src/components/ApercuDevis.js', '../lib/empreintes-apercu']];
   const manquants = ATTENDUS_SOUS_GARDE.filter(([f, m]) => !gardes.some((g) => g.startsWith(`${f}:`) && g.endsWith(`→ ${m}`)));
   verifier(`H.4 sur ${fichiers.length} fichiers : chaque \`require\` d’apercu-exemples, de pdf-temoin, d’empreintes-apercu, de demo et de devis-demo (CTL-2) est DANS une branche `
     + '« if (__DEV__) » ou un ternaire « __DEV__ ? » (une sortie anticipée « if (!__DEV__) return » ne les retire pas du paquet publié)',
@@ -11006,9 +11050,18 @@ await sousGarde('H.5', async () => {
      premiers (jamais une valeur) ; ou la lecture qui a empêché de comparer ;
      rien sans contrôle (la démonstration, la version publiée, les
      exemples). Le contrôle passe par `controleDe` : une valeur glissée dans
-     l'objet n'atteint jamais l'écran. */
-  const ligneBT = (controle) => detailsDeFabrication({ etat: { ...e, ...(controle === undefined ? {} : { controle }) } })
-    .filter((l) => l.startsWith('Base et téléphone'));
+     l'objet n'atteint jamais l'écran. RÉÉCRIT À L'ÉTAPE 0 DE 2c-3b (TEL-5),
+     EN LE DISANT : ces lignes sont écrites par `lignesDeLaComparaison`
+     (`empreintes-apercu.js`, chargé seulement en `__DEV__`), que l'écran
+     passe à `detailsDeFabrication` par `comparaison` ; les mêmes cas, joués
+     par le CHEMIN de l'écran (`lignesDeLaComparaison(etat.controle)`
+     passé à `detailsDeFabrication`). Et `detailsDeFabrication` ne lit plus
+     `etat.controle` : sans `comparaison`, aucune ligne, contrôle ou non. */
+  const ligneBT = (controle) => {
+    const etat = { ...e, ...(controle === undefined ? {} : { controle }) };
+    return detailsDeFabrication({ etat, comparaison: lignesDeLaComparaison(etat.controle) })
+      .filter((l) => l.startsWith('Base et téléphone'));
+  };
   const sept = ['devis.objet', 'devis.lieu', 'lignes[0].prix_unitaire_centimes', 'lignes[3].designation', 'client.nom', 'emetteur.rcs_ville',
     'assurances[0].assureur'];
   const casBT = [
@@ -11021,23 +11074,34 @@ await sousGarde('H.5', async () => {
     [{ egal: true, valeur: 'NOM-TÉMOIN' }, ['Base et téléphone : identiques']],
   ];
   const fautesBT = casBT.filter(([c, attendu]) => !egal(ligneBT(c), attendu)).map(([c]) => `${JSON.stringify(c)} → ${JSON.stringify(ligneBT(c))}`);
+  const sansComparaison = casBT.filter(([c]) => detailsDeFabrication({ etat: { ...e, controle: c } })
+    .some((l) => l.startsWith('Base et téléphone'))).map(([c]) => JSON.stringify(c));
+  /* La place est celle d'avant (2c-3a) : juste avant « Durées ». */
+  const avecBT = detailsDeFabrication({ etat: e, comparaison: lignesDeLaComparaison({ egal: true }) });
+  const iBT = avecBT.indexOf('Base et téléphone : identiques');
   verifier('H.5 2c-3a : « Base et téléphone : identiques », « 1 chemin diffère — … », au plus cinq chemins puis « et N autres », '
-    + '« comparaison impossible (<la lecture>) » ; aucune ligne sans contrôle ou mal formé ; jamais une valeur',
-  fautesBT.length === 0 && !texte.includes('Base et téléphone'), fautesBT.join(' | '));
-  /* Correction de l'épreuve (ECR-1) : l'écran de REFUS reprend de
-     `detailsDeFabrication({ etat })` la ligne qui commence par
-     `PREFIXE_BASE_ET_TELEPHONE` — elle existe, une seule, pour un refus qui
-     porte une comparaison (l'état d'une VRAIE séance refusée, H.1), et
-     aucune autre ligne des Détails ne commence ainsi. */
+    + '« comparaison impossible (<la lecture>) » ; aucune ligne sans contrôle ou mal formé ; jamais une valeur — écrites par '
+    + '`lignesDeLaComparaison` et posées juste avant « Durées » ; sans `comparaison`, `detailsDeFabrication` n’en écrit aucune, même avec un '
+    + 'contrôle (étape 0 de 2c-3b, TEL-5)',
+  fautesBT.length === 0 && sansComparaison.length === 0 && !texte.includes('Base et téléphone')
+    && iBT > 0 && avecBT.filter((l) => l.startsWith('Base et téléphone')).length === 1 && /^Durées : /.test(avecBT[iBT + 1] || ''),
+  [...fautesBT, ...sansComparaison.map((c) => `sans comparaison, ${c} écrit une ligne`), `place ${iBT}`].join(' | '));
+  /* Correction de l'épreuve (ECR-1), RÉÉCRITE À L'ÉTAPE 0 DE 2c-3b
+     (TEL-5), EN LE DISANT : l'écran de REFUS montre la ligne « Base et
+     téléphone » que rend `lignesDeLaComparaison(etat.controle)` (par
+     `comparaisonDev`, H.2) — une seule, qui commence par
+     `PREFIXE_BASE_ET_TELEPHONE`, pour un refus qui porte une comparaison
+     (l'état d'une VRAIE séance refusée, H.1) ; aucune sans comparaison. */
   const etatRefuse = { etape: 'refus', origine: 'lecture', detail: 'version_base 4', durees: null,
     controle: controleDe({ egal: false, chemins: ['devis.objet', 'lignes[0].designation'] }) };
-  const lignesDuRefus = detailsDeFabrication({ etat: etatRefuse }).filter((l) => l.startsWith(PREFIXE_BASE_ET_TELEPHONE));
-  const sansControleRefus = detailsDeFabrication({ etat: { ...etatRefuse, controle: undefined } }).filter((l) => l.startsWith(PREFIXE_BASE_ET_TELEPHONE));
+  const lignesDuRefus = lignesDeLaComparaison(etatRefuse.controle);
+  const sansControleRefus = lignesDeLaComparaison(undefined);
   verifier('H.5 ECR-1 : PREFIXE_BASE_ET_TELEPHONE = « Base et téléphone » ; sur un refus qui porte une comparaison, '
-    + '`detailsDeFabrication({ etat })` rend UNE ligne qui commence ainsi (« Base et téléphone : 2 chemins diffèrent — devis.objet, '
-    + 'lignes[0].designation ») ; sans comparaison, aucune',
+    + '`lignesDeLaComparaison(etat.controle)` rend UNE ligne qui commence ainsi (« Base et téléphone : 2 chemins diffèrent — devis.objet, '
+    + 'lignes[0].designation ») ; sans comparaison, aucune (étape 0 de 2c-3b, TEL-5)',
   PREFIXE_BASE_ET_TELEPHONE === 'Base et téléphone'
-    && egal(lignesDuRefus, ['Base et téléphone : 2 chemins diffèrent — devis.objet, lignes[0].designation']) && sansControleRefus.length === 0,
+    && egal(lignesDuRefus, ['Base et téléphone : 2 chemins diffèrent — devis.objet, lignes[0].designation'])
+    && lignesDuRefus.every((l) => l.startsWith(PREFIXE_BASE_ET_TELEPHONE)) && sansControleRefus.length === 0,
   JSON.stringify([lignesDuRefus, sansControleRefus]));
   /* Correction de l'épreuve (TEL-1, ECR-2) : le temps de l'appel à la base,
      à part, nommé « lecture de la base », entre « lecture » et « lecture du

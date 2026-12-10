@@ -174,7 +174,7 @@ import { STATUT } from '../data/legal';
    compose (le logo n'est lu que pour des faits de CETTE version : TEL-3).
    `instantane-devis.js` est déjà dans le paquet (la composition l'importe) :
    cet import n'y ajoute rien. */
-import { faitsDuDevis, cheminsQuiDifferent, VERSION_INSTANTANE } from '../lib/instantane-devis';
+import { faitsDuDevis, VERSION_INSTANTANE } from '../lib/instantane-devis';
 import { posteDepuisLaLigne, postesLus, phraseSuppressionDuBrouillon } from '../lib/postes';
 
 /* Ce que nomme la bande de la garde quand un champ de l'en-tête a été REFUSÉ
@@ -2367,6 +2367,10 @@ export default function SaisieDevisScreen({
               maintenant: Date.now(),
             });
             if (!r.ok) return { echec: 'calcul du téléphone' };
+            /* `cheminsQuiDifferent` vit dans `empreintes-apercu.js` depuis
+               l'étape 0 de 2c-3b (TEL-5) : chargé ICI, dans la branche
+               `__DEV__`, il ne part plus dans la version publiée. */
+            const { cheminsQuiDifferent } = require('../lib/empreintes-apercu');
             const chemins = cheminsQuiDifferent(faitsDeLaBase, r.faits, { sauf: ['jour', 'annee'] });
             return chemins.length ? { egal: false, chemins } : { egal: true };
           } catch (x) {

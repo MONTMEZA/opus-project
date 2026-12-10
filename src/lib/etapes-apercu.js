@@ -101,16 +101,11 @@ export const PHRASES_DE_LA_SEANCE = Object.freeze({
   enteteEnAttente: 'l’en-tête du devis n’est pas encore en base.',
   affichage: '[affichage] Le document n’a pas pu s’afficher.',
   inattendue: ' Une erreur inattendue a arrêté l’aperçu.',
-  /* 2c-2 (cahier §3.16, D17) : une liste de « Mon entreprise » dont le devis
-     a besoin, et qu'Opus n'a pas pu lire (une base pas encore à jour). Ce
-     qui n'est pas lu ne s'imprime pas : l'aperçu s'arrête, et « Revenir au
-     devis » — relire tout de suite rendrait la même réponse. */
-  lieuxNonLus: '[lecture de « Mon entreprise »] Opus ne connaît pas encore vos lieux de dépôt : la base n’est pas à jour. '
-    + 'L’aperçu ne peut pas dire où iront les déchets.',
-  signesNonLus: '[lecture de « Mon entreprise »] Opus ne connaît pas encore vos signes de qualité : la base n’est pas à jour. '
-    + 'L’aperçu ne peut pas dire si vous détenez un label RGE pour ces travaux.',
-  sousTraitantsNonLus: '[lecture de « Mon entreprise »] Opus ne connaît pas encore vos sous-traitants : la base n’est pas à jour. '
-    + 'L’aperçu ne peut pas dire quelles entreprises feront ces travaux.',
+  /* Les trois phrases d'une liste de « Mon entreprise » non lue (2c-2,
+     `lieuxNonLus`, `signesNonLus`, `sousTraitantsNonLus`) sont RETIRÉES à
+     l'étape 0 de 2c-3b (ECR-8) : leur refus, `liste_non_lue`, ne pouvait
+     plus arriver — la base rend toujours ses listes, la démonstration passe
+     `[]`, les exemples les leurs (`instantane-devis.js`). */
   /* 2c-3a (cahier §6) : L'INSTANTANÉ VIENT DE LA BASE (`instantane_du_devis`).
      Trois refus quand l'application et la base ne sont pas à la même
      version — jamais la faute du devis, d'où le subjonctif (DR-11) et
@@ -150,10 +145,11 @@ const PHRASE_DE_LA_BASE = Object.freeze({
 });
 export const RAISONS_DE_LA_BASE = Object.freeze(Object.keys(PHRASE_DE_LA_BASE));
 
-/** Le début de la ligne de la comparaison d'Opus Dev, dans « Détails de la
- *  fabrication » ET sous un refus (relecture ECR-1) : l'écran de refus la
- *  reprend de `detailsDeFabrication` par ce préfixe, sans la réécrire. */
-export const PREFIXE_BASE_ET_TELEPHONE = 'Base et téléphone';
+/* `PREFIXE_BASE_ET_TELEPHONE` et les lignes de la comparaison d'Opus Dev
+   vivent dans `empreintes-apercu.js` depuis l'étape 0 de 2c-3b (TEL-5) :
+   elles ne servent qu'à Opus Dev, et partaient dans la version publiée.
+   `controleDe`, lui, reste ici : la séance garde la comparaison sous sa
+   forme fermée, et une version publiée n'en reçoit jamais (`null`). */
 
 /**
  * LA COMPARAISON DE LA BASE ET DU TÉLÉPHONE (2c-3a, cahier §4.1, §6 ; Opus
@@ -173,16 +169,6 @@ export function controleDe(c) {
   if (typeof c.echec === 'string' && c.echec) return Object.freeze({ echec: c.echec });
   return null;
 }
-
-/* La phrase de chaque liste que l'instantané peut refuser de deviner
-   (`LISTES_DE_L_INSTANTANE`, `instantane-devis.js` : ce fichier n'importe
-   rien, `verifier-apercu` compare les deux listes). */
-const PHRASE_DE_LA_LISTE = Object.freeze({
-  lieux: PHRASES_DE_LA_SEANCE.lieuxNonLus,
-  labels: PHRASES_DE_LA_SEANCE.signesNonLus,
-  sous_traitants: PHRASES_DE_LA_SEANCE.sousTraitantsNonLus,
-});
-export const LISTES_NON_LUES = Object.freeze(Object.keys(PHRASE_DE_LA_LISTE));
 
 /** Ce que VoiceOver entend à la fin. */
 export const ANNONCE_WEB = 'Aperçu prêt.';
@@ -603,9 +589,10 @@ const message = (e) => (e && e.message ? String(e.message) : String(e));
  *   - `composer(donnees, instant, { presentation })` → `{ ok: true, html,
  *     document, places?, faits?, presentation?, presentationEnregistree?,
  *     presentationInconnue? }` ou `{ ok: false, raison: 'devis_absent' |
- *     'regime_contradictoire' | 'liste_non_lue' | 'presentation_inconnue' |
- *     'base_en_retard' | 'version_base' | 'forme_base', phrase?, liste?,
- *     version? }` ;
+ *     'regime_contradictoire' | 'presentation_inconnue' |
+ *     'base_en_retard' | 'version_base' | 'forme_base', phrase?,
+ *     version? }` (`liste_non_lue` retiré à l'étape 0 de 2c-3b, ECR-8 : une
+ *     raison inconnue est une erreur inattendue) ;
  *   - `fabrique` : `creerFabrique()` (ou celle du web, `surLeWeb: true`) ;
  *   - `maintenant()`, `attendre(ms)` ; `annoncer(texte)`, `vibrer(nom)` ;
  *   - (M1, cahier §6.1 ; M2, cahier §4.4) `presentation` : une clé de
@@ -779,8 +766,6 @@ export function creerSeance({
         refuser(n, { phrase: PHRASES_DE_LA_SEANCE.devisAbsent, bouton: 'revenir', origine: 'lecture', controle });
       } else if (c && c.raison === 'regime_contradictoire' && typeof c.phrase === 'string') {
         refuser(n, { phrase: `${PHRASES_DE_LA_SEANCE.prefixeRegime}${c.phrase}`, bouton: 'revenir', origine: 'composition', controle });
-      } else if (c && c.raison === 'liste_non_lue' && Object.prototype.hasOwnProperty.call(PHRASE_DE_LA_LISTE, c.liste)) {
-        refuser(n, { phrase: PHRASE_DE_LA_LISTE[c.liste], bouton: 'revenir', origine: 'lecture', detail: `liste_non_lue ${c.liste}`, controle });
       } else if (c && typeof c.raison === 'string' && Object.prototype.hasOwnProperty.call(PHRASE_DE_LA_BASE, c.raison)) {
         /* 2c-3a (cahier §4.5) : l'application et la base ne sont pas à la
            même version — sa phrase, « Revenir au devis », et la version que
@@ -957,9 +942,14 @@ export function empreinteFnv1a(valeur) {
  * texte pour l'essai sur l'iPhone. Elle ne reçoit JAMAIS le document : ni nom,
  * ni adresse, ni désignation ne peuvent y passer (C-M13). `etat` : l'état de
  * la séance (`pret` ou `refus`) ; `plateforme` : `{ version }` ;
- * `afficheur` : `{ vue, refusees }` ; `empreintes` : `{ nom: huit caractères }`.
+ * `afficheur` : `{ vue, refusees }` ; `empreintes` : `{ nom: huit caractères }` ;
+ * `comparaison` (étape 0 de 2c-3b, TEL-5) : les lignes « Base et téléphone »
+ * déjà écrites par `lignesDeLaComparaison` (`empreintes-apercu.js`, chargé
+ * dans la branche `__DEV__` de l'écran) — des chaînes, posées telles quelles
+ * à leur place ; jamais calculées ici, pour que leur code ne parte pas dans
+ * la version publiée.
  */
-export function detailsDeFabrication({ etat = null, plateforme = null, afficheur = null, empreintes = null } = {}) {
+export function detailsDeFabrication({ etat = null, plateforme = null, afficheur = null, empreintes = null, comparaison = null } = {}) {
   const e = etat || {};
   const lignes = [];
   const ms = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${v} ms` : '—');
@@ -975,18 +965,10 @@ export function detailsDeFabrication({ etat = null, plateforme = null, afficheur
     lignes.push(typeof l.echec === 'string' ? `Logo : non lu (${l.echec})`
       : `Logo : ${String(l.type)} · ${String(l.largeur)} × ${String(l.hauteur)} pixels · ${String(l.octets)} octets`);
   }
-  /* 2c-3a (cahier §6) : LA BASE ET LE TÉLÉPHONE — ce que la fonction de la
-     base a rendu, comparé à ce que le miroir aurait calculé sur les lectures
-     d'aujourd'hui. Des CHEMINS (cinq au plus), jamais une valeur ; le NOM de
-     la lecture qui a échoué, jamais son message ; rien quand la séance n'a
-     pas de comparaison (un exemple, la démonstration). */
-  const c = controleDe(e.controle);
-  if (c && c.egal === true) lignes.push(`${PREFIXE_BASE_ET_TELEPHONE} : identiques`);
-  else if (c && c.egal === false) {
-    const n = c.chemins.length;
-    const reste = n > 5 ? ` et ${nombreLocal(n - 5, 'autre', 'autres')}` : '';
-    lignes.push(`${PREFIXE_BASE_ET_TELEPHONE} : ${nombreLocal(n, 'chemin diffère', 'chemins diffèrent')} — ${c.chemins.slice(0, 5).join(', ')}${reste}`);
-  } else if (c && typeof c.echec === 'string') lignes.push(`${PREFIXE_BASE_ET_TELEPHONE} : comparaison impossible (${c.echec})`);
+  /* 2c-3a (cahier §6) : LA BASE ET LE TÉLÉPHONE — les lignes déjà écrites
+     par `lignesDeLaComparaison` (`empreintes-apercu.js`, étape 0 de 2c-3b,
+     TEL-5), à la même place qu'avant. */
+  if (Array.isArray(comparaison)) comparaison.filter((l) => typeof l === 'string' && l).forEach((l) => lignes.push(l));
   const d = e.durees || {};
   /* `base` (2c-3a, relecture TEL-1) : l'appel à la base seul — `lecture`
      compte aussi le logo et, dans Opus Dev, la comparaison. */

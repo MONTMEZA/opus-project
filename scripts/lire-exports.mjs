@@ -181,6 +181,15 @@ const MARQUES_DE_DEVELOPPEMENT = [
      chaîne chacune et découpées : une paire de chacune sert de marque. */
   { fichier: 'src/lib/empreintes-apercu.js', marque: 'E60:exempleSoixanteLignes' },
   { fichier: 'src/lib/empreintes-apercu.js', marque: 'Ec:classique Ek:compact' },
+  /* Étape 0 de 2c-3b (10/12/2026, TEL-5) : la comparaison base / téléphone
+     d'Opus Dev (`lignesDeLaComparaison`, `cheminsQuiDifferent`) a quitté
+     `etapes-apercu.js` et `instantane-devis.js`, qui partent dans la version
+     publiée, pour `empreintes-apercu.js`. Une chaîne de SON code, écrite
+     dans ce seul fichier (l'argument de `nombreLocal`) : MESURÉ, elle est
+     dans le `.hbc` iOS d'avant (878aeb6, en UTF-16) et plus dans celui
+     d'après. Les deux marques ci-dessus ne voyaient pas ce déménagement :
+     une comparaison revenue dans `etapes-apercu.js` les laisserait au vert. */
+  { fichier: 'src/lib/empreintes-apercu.js', marque: 'chemins diffèrent' },
   /* M2 (étape 3, 05/12/2026 ; cahier M2 §7.8, PT-15) : le LOGO DE
      DÉMONSTRATION (`LOGO_DEMO`, `apercu-exemples.js`), une tranche du MILIEU
      de son base64 (les caractères 400 à 448) — jamais son début : tout PNG

@@ -32,13 +32,26 @@
  * (base64 ou octets : `pdf-lib` lit les deux) ; `pdfLib`, `polices` : les
  * modules chargés par l'enveloppe.
  *
+ * LA COMPARAISON D'OPUS DEV, ARRIVÉE ICI À L'ÉTAPE 0 DE 2c-3b (cahier §2.3,
+ * TEL-5) : `cheminsQuiDifferent` (qui vivait dans `instantane-devis.js`) et
+ * les lignes « Base et téléphone » (`lignesDeLaComparaison`, qui vivaient
+ * dans `detailsDeFabrication`, `etapes-apercu.js`). Elles ne servent qu'à
+ * Opus Dev, et partaient dans la version PUBLIÉE (mesuré dans le `.hbc` par
+ * la relecture de 2c-3a). Ce fichier est chargé seulement par des `require`
+ * écrits DANS des branches « if (__DEV__) { … } » — `devis-pdf.js`, la
+ * comparaison de la saisie (`SaisieDevisScreen.js`), l'écran de l'aperçu
+ * (`ApercuDevis.js`) —, et il est déjà NOMMÉ par H.4 (`verifier-apercu`) et
+ * par deux marques de `lire-exports` : un fichier NEUF importé en haut d'un
+ * écran aurait passé H.4 au vert (critique CT-9, mesuré).
+ *
  * CE FICHIER N'IMPORTE QUE DES FICHIERS PURS : `node` le fait tourner.
  */
 import { composerLApercu } from './composition-apercu.js';
 import { MARQUES, RANG_EN_ATTENTE } from './document-devis.js';
 import { tamponner } from './tampon-apercu.js';
 import * as A4 from './format-a4.js';
-import { empreinteFnv1a } from './etapes-apercu.js';
+import { empreinteFnv1a, controleDe, nombreLocal } from './etapes-apercu.js';
+import { parPointsDeCode } from './instantane-devis.js';
 
 export const MAINTENANT_DES_EMPREINTES = Date.UTC(2026, 10, 26, 9, 30);
 export const MARQUES_DU_TEMOIN = Object.freeze({ apercu: MARQUES.apercu, essai: MARQUES.essai, exemple: null });
@@ -89,4 +102,81 @@ export async function empreintesDeControle({ exemples, temoin, pdfLib, polices }
     e.tampon = empreinteFnv1a(t.octets);
   }
   return e;
+}
+
+/**
+ * LES CHEMINS OÙ DEUX OBJETS JSON DIFFÈRENT (2c-3a, cahier §4.3) — la liste
+ * TRIÉE (par points de code) des chemins de FEUILLES, avec l'indice des
+ * listes (`lignes[3].designation`) : une valeur ou un type différents, une
+ * clé en trop ou en moins, une longueur de liste différente (le chemin de la
+ * liste). `sauf` : des chemins exceptés, eux et tout ce qu'ils contiennent
+ * (`jour`, `annee`). Deux racines différentes qui ne sont pas des objets :
+ * `(racine)`. Elle sert la comparaison d'Opus Dev, qui ne dit jamais une
+ * valeur : seulement OÙ la base et le téléphone ne s'accordent pas. Arrivée
+ * ici de `instantane-devis.js` à l'étape 0 de 2c-3b (TEL-5), son code
+ * inchangé : seule la saisie d'Opus Dev l'appelle, dans sa branche `__DEV__`.
+ */
+export function cheminsQuiDifferent(a, b, { sauf = [] } = {}) {
+  const exceptes = new Set(Array.isArray(sauf) ? sauf : []);
+  const trouves = [];
+  const genre = (x) => {
+    if (x === null) return 'null';
+    if (Array.isArray(x)) return 'liste';
+    return typeof x;
+  };
+  const parcourir = (x, y, chemin) => {
+    if (chemin && exceptes.has(chemin)) return;
+    const gx = genre(x);
+    const gy = genre(y);
+    if (gx !== gy) { trouves.push(chemin || '(racine)'); return; }
+    if (gx === 'liste') {
+      if (x.length !== y.length) { trouves.push(chemin || '(racine)'); return; }
+      x.forEach((v, i) => parcourir(v, y[i], `${chemin}[${i}]`));
+      return;
+    }
+    if (gx === 'object') {
+      const cles = [...new Set([...Object.keys(x), ...Object.keys(y)])];
+      cles.forEach((k) => {
+        const ici = chemin ? `${chemin}.${k}` : k;
+        const dansX = Object.prototype.hasOwnProperty.call(x, k);
+        const dansY = Object.prototype.hasOwnProperty.call(y, k);
+        if (dansX !== dansY) {
+          if (!exceptes.has(ici)) trouves.push(ici);
+          return;
+        }
+        parcourir(x[k], y[k], ici);
+      });
+      return;
+    }
+    if (!Object.is(x, y)) trouves.push(chemin || '(racine)');
+  };
+  parcourir(a, b, '');
+  return [...new Set(trouves)].sort(parPointsDeCode);
+}
+
+/** Le début de la ligne de la comparaison d'Opus Dev, dans « Détails de la
+ *  fabrication » ET sous un refus (relecture ECR-1 de 2c-3a). Arrivé ici de
+ *  `etapes-apercu.js` à l'étape 0 de 2c-3b (TEL-5). */
+export const PREFIXE_BASE_ET_TELEPHONE = 'Base et téléphone';
+
+/**
+ * LES LIGNES DE LA COMPARAISON DE LA BASE ET DU TÉLÉPHONE (2c-3a, cahier §6 ;
+ * Opus Dev seulement) — ce que `detailsDeFabrication` disait elle-même
+ * jusqu'à l'étape 0 de 2c-3b (TEL-5), mot pour mot : des CHEMINS (cinq au
+ * plus), jamais une valeur ; le NOM de la lecture qui a échoué, jamais son
+ * message ; rien quand la séance n'a pas de comparaison (un exemple, la
+ * démonstration), ou une comparaison de forme inconnue (`controleDe`).
+ * L'écran de l'aperçu les calcule ici (dans sa branche `__DEV__`) et les
+ * donne à `detailsDeFabrication` (`comparaison`), et à l'écran d'un refus.
+ */
+export function lignesDeLaComparaison(controle) {
+  const c = controleDe(controle);
+  if (c && c.egal === true) return [`${PREFIXE_BASE_ET_TELEPHONE} : identiques`];
+  if (c && c.egal === false) {
+    const n = c.chemins.length;
+    const reste = n > 5 ? ` et ${nombreLocal(n - 5, 'autre', 'autres')}` : '';
+    return [`${PREFIXE_BASE_ET_TELEPHONE} : ${nombreLocal(n, 'chemin diffère', 'chemins diffèrent')} — ${c.chemins.slice(0, 5).join(', ')}${reste}`];
+  }
+  if (c && typeof c.echec === 'string') return [`${PREFIXE_BASE_ET_TELEPHONE} : comparaison impossible (${c.echec})`];
+  return [];
 }
