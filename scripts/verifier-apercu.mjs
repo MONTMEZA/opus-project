@@ -11233,30 +11233,104 @@ function jetonsDuCode(texte, nom) {
 const empreinteDuCode = (texte, nom) => sha256(JSON.stringify(jetonsDuCode(texte, nom)));
 const FICHIER_DU_GABARIT = 'src/lib/devis-html.js';
 
+/* LA TABLE DES CODES DU GABARIT, EN DUR (relecture de l'étape 0 de 2c-3b,
+   CTL-1, MESURÉ). Pourquoi une table écrite ICI, et pas seulement le fichier
+   figé : la règle « le code ne change pas sous le même numéro » comparait le
+   code d'aujourd'hui à celui de `apercu-empreintes.json`, un fichier qu'on
+   RÉGÉNÈRE. Un code changé sous VERSION_GABARIT 5 (une ligne de plus dans
+   `echapper`, qui change la page d'une désignation que le corpus n'a pas)
+   passait par trois chemins, chacun sans un seul « ✘ » et avec UNE ligne de
+   JSON dans le diff : (a) `"gabarit":5` retouché en 4 dans le fichier, puis
+   un `--figer` ; (b) VERSION_GABARIT monté à 6 + `--figer`, puis redescendu à
+   5 + `--figer` ; (c) le fichier supprimé, puis un « premier --figer ». À
+   partir de 2c-3b-2, c'est un devis VALIDÉ sous le gabarit 5 recomposé par
+   un autre code.
+
+   LA RÈGLE (B.15, sans `--figer` ET sous `--figer` AVANT d'écrire, fichier
+   absent compris — elle ne lit jamais le fichier figé) :
+   - CODES_DU_GABARIT[VERSION_GABARIT] existe, et vaut le code d'aujourd'hui
+     (`gabarit_code`, la suite des jetons de `devis-html.js`) ;
+   - VERSION_GABARIT est le PLUS GRAND numéro de la table : un numéro ne
+     redescend jamais ;
+   - chaque entrée est une empreinte SHA-256, et deux numéros n'ont jamais le
+     même code (VERSION_GABARIT est écrit dans le gabarit : le monter change
+     toujours le code).
+
+   MONTER VERSION_GABARIT, c'est AJOUTER son entrée ici, dans le diff du
+   contrôle (le refus de B.15 imprime le code calculé en entier, à recopier).
+   UNE ENTRÉE EXISTANTE NE CHANGE JAMAIS — sauf une : si la FORMULE change
+   (`jetonsDuCode`, `genreDuJeton`, une mise à jour de `typescript` qui
+   changerait un genre ou un texte de jeton, la correction de CTL-2), toutes
+   les entrées changeraient sans que le code ait bougé. Ce jour-là, et
+   seulement celui-là : soit on monte VERSION_GABARIT (la nouvelle entrée,
+   calculée par la nouvelle formule), soit on récrit les entrées dans le MÊME
+   commit que la formule, avec la preuve, par l'ANCIENNE formule, que le code
+   de `devis-html.js` n'a pas bougé (le procédé de `preuve-empreintes`).
+
+   Ce qu'elle ne couvre PAS : le tampon (`tampon-apercu.js`, `format-a4.js`)
+   a le même trou ; la même table vaudra pour `tampon` / `tampon_valide` en
+   2c-3b-2 (CT-11). Et `REGLE_DES_COLONNES` vit dans `devis-html.js` : la
+   table ferme du même coup le trou ancien de la clé `colonnes` (M1 bis). */
+const CODES_DU_GABARIT = Object.freeze({
+  /* 5 : le gabarit de `878aeb6` (M2, puis 2c-3a), inchangé depuis. */
+  5: '40fefb0ffdbf6b4b089272780deccdcf55f72a331e8a5da0b42aad409aac06d9',
+});
+/* Ce que la table refuse, pour les versions CALCULÉES (jamais celles du
+   fichier figé). Rend la liste des refus (vide si tout tient). */
+function ecartsALaTableDuGabarit(versions) {
+  const refus = [];
+  const cles = Object.keys(CODES_DU_GABARIT);
+  const numeros = cles.map(Number);
+  if (!cles.length) return ['la table CODES_DU_GABARIT est vide'];
+  const pasDesNumeros = cles.filter((k, i) => !(Number.isInteger(numeros[i]) && numeros[i] > 0 && String(numeros[i]) === k));
+  if (pasDesNumeros.length) refus.push(`la table CODES_DU_GABARIT a des clés qui ne sont pas des numéros : ${pasDesNumeros.join(', ')}`);
+  const pasDesCodes = cles.filter((k) => !/^[0-9a-f]{64}$/.test(String(CODES_DU_GABARIT[k])));
+  if (pasDesCodes.length) refus.push(`la table CODES_DU_GABARIT a des entrées qui ne sont pas des empreintes SHA-256 : ${pasDesCodes.join(', ')}`);
+  const valeurs = cles.map((k) => CODES_DU_GABARIT[k]);
+  if (new Set(valeurs).size !== valeurs.length) refus.push('deux numéros de la table CODES_DU_GABARIT ont le même code');
+  const plusGrand = Math.max(...numeros);
+  if (versions.gabarit !== plusGrand) {
+    refus.push(`VERSION_GABARIT vaut ${versions.gabarit}, mais le plus grand numéro de la table CODES_DU_GABARIT est ${plusGrand} : `
+      + 'un numéro ne redescend jamais, et monter VERSION_GABARIT, c’est ajouter son entrée à la table');
+  }
+  const attendu = CODES_DU_GABARIT[versions.gabarit];
+  if (attendu === undefined) {
+    refus.push(`la table CODES_DU_GABARIT n’a pas d’entrée pour VERSION_GABARIT ${versions.gabarit} : monter le numéro, c’est ajouter `
+      + `son entrée, ${versions.gabarit}: '${versions.gabarit_code}'`);
+  } else if (attendu !== versions.gabarit_code) {
+    refus.push(`${PHRASE_DU_CODE_DU_GABARIT} — la table CODES_DU_GABARIT donne au gabarit ${versions.gabarit} le code `
+      + `${attendu.slice(0, 12)}…, celui d’aujourd’hui est ${versions.gabarit_code} (à recopier dans la table SEULEMENT avec le `
+      + 'numéro monté : une entrée existante ne change jamais)');
+  }
+  return refus;
+}
+
 /* L'AMORÇAGE (cahier §2.1, point 5 ; CT-10), et il ne vaut qu'UNE fois. Le
    fichier figé de `878aeb6` n'a pas `gabarit_code` : sans cette clause, la
    règle y verrait « absente ≠ <empreinte> » sous le même VERSION_GABARIT, et
    `--figer` refuserait d'écrire la clé. Il est donc accepté SI ET SEULEMENT
    SI : la clé manque au fichier, et c'est la SEULE qui manque ; toutes les
    autres versions, tous les cas et tous les tampons sont égaux ; ET le code
-   du gabarit est EXACTEMENT celui de `878aeb6` (l'empreinte ci-dessous, en
-   dur). Ce dernier point la rend unique : retirer la clé du fichier après un
-   changement du gabarit ne la rouvre pas. Sans `--figer`, un fichier sans la
-   clé rougit (ses clés ne sont pas CLES_DE_VERSION). */
-const GABARIT_CODE_DE_L_AMORCAGE = '40fefb0ffdbf6b4b089272780deccdcf55f72a331e8a5da0b42aad409aac06d9';
+   du gabarit est EXACTEMENT celui de `878aeb6` (l'entrée 5 de
+   CODES_DU_GABARIT, en dur). Ce dernier point la rend unique : retirer la
+   clé du fichier après un changement du gabarit ne la rouvre pas. Sans
+   `--figer`, un fichier sans la clé rougit (ses clés ne sont pas
+   CLES_DE_VERSION). SUPPRIMER le fichier, en revanche, la rouvrait (CTL-1,
+   chemin (c)) : c'est la table, qui ne lit jamais le fichier, qui ferme ce
+   chemin depuis la relecture. */
 function amorcageDuCodeDuGabarit(ancien, actuel) {
   const sansLeCode = CLES_DE_VERSION.filter((k) => k !== 'gabarit_code');
   return !('gabarit_code' in (ancien.versions || {}))
     && egal(Object.keys(ancien.versions || {}).sort(), [...sansLeCode].sort())
     && sansLeCode.every((k) => egal(ancien.versions[k], actuel.versions[k]))
-    && actuel.versions.gabarit_code === GABARIT_CODE_DE_L_AMORCAGE
+    && actuel.versions.gabarit_code === CODES_DU_GABARIT[5]
     && egal(ancien.cas, actuel.cas) && egal(ancien.tampons, actuel.tampons);
 }
 const PHRASE_DU_CODE_DU_GABARIT = 'le code du gabarit a changé sous le même numéro : montez VERSION_GABARIT (un devis validé ne doit '
   + 'jamais changer de page sous le même numéro)';
 
 const FICHIER_EMPREINTES = 'scripts/donnees/apercu-empreintes.json';
-const EN_TETE_EMPREINTES ='ENGENDRÉ par « npm run verifier-apercu -- --figer » : ne pas l’écrire à la main. '
+const EN_TETE_EMPREINTES = 'ENGENDRÉ par « npm run verifier-apercu -- --figer » : ne pas l’écrire à la main. '
   + 'Une empreinte qui change sous la même version est refusée (cahier 2c-1, §4.1, K8).';
 
 async function empreintesActuelles() {
@@ -11319,7 +11393,17 @@ function ecartsDesEmpreintes(ancien, actuel) {
   const permis = [];
   const interdits = [];
   const memes = (...cles) => cles.every((k) => egal(ancien.versions[k], actuel.versions[k]));
-  for (const k of Object.keys(actuel.versions)) if (!egal(ancien.versions[k], actuel.versions[k])) permis.push(`version « ${k} » changée`);
+  /* Le message dit OÙ est chaque valeur (CTL-7 de la relecture de l'étape 0) :
+     « version « gabarit » changée » se lisait comme un numéro monté dans le
+     code, alors que c'était le fichier figé qu'on avait retouché. */
+  const objet = (v) => typeof v === 'object' && v !== null;
+  const dire = (v) => (v === undefined ? 'absente' : typeof v === 'string' && v.length > 16 ? `${v.slice(0, 12)}…` : JSON.stringify(v));
+  for (const k of Object.keys(actuel.versions)) {
+    const [a, b] = [ancien.versions[k], actuel.versions[k]];
+    if (egal(a, b)) continue;
+    permis.push(objet(a) || objet(b) ? `version « ${k} » : le fichier figé et le code diffèrent`
+      : `version « ${k} » : ${dire(a)} dans le fichier figé, ${dire(b)} dans le code`);
+  }
   /* La règle des colonnes ne change jamais sous le même gabarit (M1 bis,
      K6) — même quand aucune page du corpus ne bouge. */
   if (!memes('colonnes') && memes('gabarit')) {
@@ -12136,6 +12220,20 @@ await sousGarde('B.15', async () => {
     + 'et chacune de leurs valeurs est null ou [] — sinon une valeur déclarée « vide » rendrait des données changées « inchangées » ; '
     + 'et chaque appel de sansLesClesVides passe une constante du registre, jamais un objet écrit en place',
   gardeDesAjouts, `déclarés : ${declares.join(', ')} ; au registre : ${auRegistre.join(', ')} ; pas vides : ${pasVides.join(' | ') || '—'} ; appels de sansLesClesVides : ${appelsEcrits} écrits, ${appelsDuRegistre.length} lus, hors registre : ${appelsHorsRegistre.join(' | ') || '—'}`);
+  /* LA TABLE DES CODES DU GABARIT (CTL-1 de la relecture de l'étape 0) :
+     jugée sur les versions CALCULÉES, jamais sur le fichier figé, AVANT tout
+     `--figer` — un fichier retouché, un numéro monté puis redescendu, ou un
+     fichier supprimé n'y changent rien. */
+  const refusDeLaTable = ecartsALaTableDuGabarit(actuel.versions);
+  verifier(`B.15 le code du gabarit est celui que la table CODES_DU_GABARIT donne à VERSION_GABARIT ${actuel.versions.gabarit}, et ce `
+    + 'numéro est le plus grand de la table (une page ne change jamais sous le même numéro, un numéro ne redescend jamais ; la table '
+    + 'est écrite dans ce contrôle, pas dans le fichier figé qu’on régénère)',
+  refusDeLaTable.length === 0, refusDeLaTable.join(' | '));
+  /* …et son entrée 5 est celle de `878aeb6`, écrite en toutes lettres une
+     seconde fois : une entrée existante ne change jamais (une garde de
+     l'oubli : changer les deux se voit dans le diff du contrôle). */
+  verifier('B.15 l’entrée 5 de CODES_DU_GABARIT est le code du gabarit de 878aeb6 (40fefb0ffdbf…) : une entrée existante ne change '
+    + 'jamais', CODES_DU_GABARIT[5] === '40fefb0ffdbf6b4b089272780deccdcf55f72a331e8a5da0b42aad409aac06d9', String(CODES_DU_GABARIT[5]));
   const nbCas = Object.keys(actuel.cas).length;
   const ancien = existsSync(FICHIER_EMPREINTES) ? JSON.parse(lire(FICHIER_EMPREINTES)) : null;
   if (FIGER) {
@@ -12144,6 +12242,8 @@ await sousGarde('B.15', async () => {
       return;
     }
     if (!gardeDesAjouts) return;
+    /* La table refuse : rien n'est écrit, même un « premier --figer ». */
+    if (refusDeLaTable.length) return;
     const { permis, interdits } = ancien ? ecartsDesEmpreintes(ancien, actuel) : { permis: ['premier --figer'], interdits: [] };
     verifier('B.15 --figer : aucune empreinte ne change sous la même version, et les données d’aucun cas ancien ne changent (une '
       + 'EMPREINTE qui change : montez VERSION_COMPOSITION, VERSION_GABARIT ou VERSION_INSTANTANE, et relisez pourquoi ; des DONNÉES qui '

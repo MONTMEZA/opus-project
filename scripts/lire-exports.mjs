@@ -190,6 +190,15 @@ const MARQUES_DE_DEVELOPPEMENT = [
      d'après. Les deux marques ci-dessus ne voyaient pas ce déménagement :
      une comparaison revenue dans `etapes-apercu.js` les laisserait au vert. */
   { fichier: 'src/lib/empreintes-apercu.js', marque: 'chemins diffèrent' },
+  /* …et une chaîne du code de `cheminsQuiDifferent` ELLE-MÊME (relecture de
+     l'étape 0, CTL-6 et COD-3, MESURÉ) : une copie de la fonction remise dans
+     `instantane-devis.js` (publié) laissait les marques au vert, puisque
+     « chemins diffèrent » est écrit par `lignesDeLaComparaison`, pas par
+     elle. « (racine) » n'est écrit, dans `src/`, que par elle (MESURÉ par la
+     contre-relecture : 0 dans les `.hbc` publiés iOS et Android de l'étape 0,
+     4 dans le paquet de développement). Une garde de l'oubli : une copie qui
+     changerait ce littéral lui échapperait. */
+  { fichier: 'src/lib/empreintes-apercu.js', marque: '(racine)' },
   /* M2 (étape 3, 05/12/2026 ; cahier M2 §7.8, PT-15) : le LOGO DE
      DÉMONSTRATION (`LOGO_DEMO`, `apercu-exemples.js`), une tranche du MILIEU
      de son base64 (les caractères 400 à 448) — jamais son début : tout PNG
@@ -375,8 +384,11 @@ if (paquets['paquet-ios']) {
       + 'chercher d’abord ce qui a grossi (un paquet ajouté, une police, une donnée de développement sortie de sa garde `__DEV__`), '
       + 'en comparant à l’export du commit précédent ; la raison du plafond est écrite à `PLAFOND_HBC_IOS`, dans scripts/lire-exports.mjs.');
   /* LE CHEMIN DE LA MACHINE : MESURÉ absent le 01/12 (le seul chemin absolu
-     du `.hbc` est le dossier temporaire de l'export, `/tmp/expo-bundler-…`,
-     de longueur presque fixe). S'il y entrait, la taille changerait d'un
+     du `.hbc` est le dossier temporaire de l'export, `<TMPDIR>/expo-bundler-
+     <nombre au hasard>-<horodatage>/index.js` : sa longueur suit le `TMPDIR`,
+     un caractère pour un octet, et varie d'un ou deux octets d'un export à
+     l'autre — MESURÉ par la relecture de l'étape 0 de 2c-3b, COD-4 ; GitHub
+     tourne toujours avec `/tmp`). S'il y entrait, la taille changerait d'un
      dossier de travail à l'autre, et le plafond ne vaudrait pas la même chose
      ici et sur GitHub. DEUX FORMES, toutes deux mesurées : le chemin du dépôt
      lui-même ; et un fichier joint (police, icône) servi depuis HORS du dépôt

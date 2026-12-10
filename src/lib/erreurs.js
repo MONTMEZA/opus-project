@@ -535,7 +535,10 @@ export class ErreurDeLaBase extends Error {
  * même ligne, refusée pareil, à chaque changement), ni proposer « Réessayer »
  * sur un refus de validation qui rendra la même réponse. OP035 n'est PAS
  * dans la liste : aucun code au-delà d'OP034 n'est décidé, et un code
- * inconnu reste réessayable.
+ * inconnu reste réessayable. « Définitif » ne veut dire que « pas de
+ * Réessayer » : « Ranger le document » après un OP034 (cahier 2c-3b, §3.4)
+ * est un AUTRE geste, qu'aucune réponse de cette fonction ne doit cacher
+ * (relecture de l'étape 0, COD-7).
  *
  * …ET UNE CONTRAINTE `check` QUI REFUSE (23514 — relecture du lot 2a, point
  * transmis par les groupes BASE et ÉCRAN, mesuré par la vraie file et la base
@@ -926,8 +929,8 @@ export function messageClair(e, quoi = '', { rienAffiche = false } = {}) {
      l'application qui écrit encore des tarifs dans `sos_availability` ;
      OP013 à OP017 avec la section 49, OP018 — le plafond de la base de
      postes — avec la section 50, OP024 — une pièce changée ou retirée
-     depuis que l'administration l'a ouverte — avec la section 51 ; OP003
-     reste réservé au devis remis ; OP019 à OP021 et OP025 — une demande
+     depuis que l'administration l'a ouverte — avec la section 51 ; OP019 à
+     OP021 et OP025 — une demande
      qui ne change que par ses gestes, ce qu'on n'ouvre plus sous blocage,
      une réponse qui ne se déplace pas, une urgence vers qui n'y répond
      pas — avec le lot S-b ; OP022 — une remise en avant refusée — et
@@ -938,10 +941,11 @@ export function messageClair(e, quoi = '', { rienAffiche = false } = {}) {
      n'est pas le vôtre : la liste de ce qu'il manque pour le remettre, avec
      le lot 2b-1, section 49.9, et, depuis 2c-3a, son instantané
      (`instantane_du_devis`, section 49.10) — la même phrase pour les deux ;
-     OP003 — un devis validé, qui ne se modifie plus — et OP028 à OP034 —
-     la validation et le rangement de son document — avec 2c-3b, sections
-     55 et 56)
-     PORTENT DÉJÀ LEUR PHRASE,
+     et, plus tard, OP003 — un devis validé, qui ne se modifie plus — et
+     OP028 à OP034 — la validation et le rangement de son document : la
+     base ne les lève PAS encore ; ils naîtront avec 2c-3b, sections 55 et
+     56, et porteront alors leur phrase comme les autres)
+     PORTENT LEUR PHRASE,
      en français, et elle dit quoi faire : « touchez « Vérifier » à
      nouveau », « Profil → Passer en compte professionnel ». La reformuler
      ici, c'est écrire la même règle à deux endroits — et la première des

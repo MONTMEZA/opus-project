@@ -6649,7 +6649,10 @@ PAGE-1 et TECHNIQUE-1 de M1, plus haut.
   TypeScript, sans les blancs ni les commentaires), pas seulement des
   fonctions de la règle ; et elle ne peut pas changer sans que
   `VERSION_GABARIT` monte (« un devis validé ne doit jamais changer de page
-  sous le même numéro »). Le texte d'origine :
+  sous le même numéro »). Sa référence est, depuis la relecture de l'étape
+  0, la table `CODES_DU_GABARIT` écrite en dur dans le contrôle (CTL-1,
+  « Après l'étape 2c-3b-0 ») : le fichier figé seul se régénérait. Le texte
+  d'origine :
   **CONTROLES-3 de M1 bis — l'empreinte « colonnes » de B.15 couvre les
   DONNÉES de la règle (police, avances, paliers, marge), pas son CODE.** Le
   sabotage de CONTROLES-1 change les largeurs d'un vrai devis (le prix de
@@ -7307,7 +7310,14 @@ ne lit vos brouillons. Les sept questions du cahier (§10.2) :
   gabarit** (CONTROLES-3 de M1 bis, CT-8) : une liste `CLES_DE_VERSION`
   dans `verifier-apercu`, à l'étape 0 de 2c-3b — **fait par `11630d1`**
   (les sept clés des versions de B.15, dont `gabarit_code` ; une clé en plus
-  ou en moins rougit).
+  ou en moins rougit). **Fait pour le CODE du gabarit (`devis-html.js`)
+  seulement** (relecture de l'étape 0, COD-6) : un changement de page venu
+  des autres fichiers de la composition (`document-devis.js`, `devis.js`,
+  `mentions-devis.js`…) n'est vu que par B.15 et les deux références des
+  pages, sur leur corpus (règle 4 du cahier de 2c-3b, PT-9). Et la
+  référence du code est, depuis la relecture, la table `CODES_DU_GABARIT`
+  écrite en dur (CTL-1, « Après l'étape 2c-3b-0 ») : avant, c'était le
+  fichier figé, qu'on pouvait régénérer.
 - [ ] **Au moment de figer** : un logo au corps cassé compté « présent »
   (PAGE-M2-5) ; la copie vers `logos` (question 3) ; la purge de
   `Caches/Print` (2.5 de 2c-1).
@@ -7455,7 +7465,9 @@ contradicteur :
 
 - [x] **Fait à l'étape 0 de 2c-3b (`11630d1`, 10/12/2026)** : deux faux
   paquets dans `verifier-atelier` (des fichiers creux de 8 127 734 et de
-  8 127 733 octets), jugés par la LIGNE du plafond (✘ puis ✔). Le texte
+  8 127 733 octets), jugés par la LIGNE du plafond (✘ puis ✔) — et, depuis
+  la relecture de l'étape 0 (CTL-4, « Après l'étape 2c-3b-0 »), par le
+  COMPTE : la ligne « ✘ » doit compter un échec de plus. Le texte
   d'origine :
   **CTL-2** (en partie, moyen) : la comparaison du `.hbc` iOS à son
   plafond n'est ni éprouvée ni figée. Remplacée par « le plafond × 2 »,
@@ -7585,8 +7597,13 @@ Nommés dans ses comptes rendus :
 - [x] **L'étape 0 de 2c-3b (10/12/2026), MESURÉ dans le dépôt** (`--clear`,
   le même `TMPDIR` des deux côtés) : **8 090 486 octets avant** (`878aeb6`)
   et **8 087 230 après** l'allègement (TEL-5 et ECR-8), soit −3 256 ;
-  **marge : 40 503 octets**. (La documentation disait 8 090 465 : un autre
-  `TMPDIR`, à 21 octets près.)
+  **marge : 40 503 octets**. (La documentation disait 8 090 465 : 21
+  octets d'écart, expliqués par la contre-relecture de l'étape 0, COD-4 —
+  13 du `TMPDIR` (le chemin du dossier temporaire de l'export est dans le
+  `.hbc`, un caractère pour un octet : `/tmp` là-bas, `/dev/shm/c3b0-tmp`
+  ici), 8 du code de `557338e` (8 090 465 a été mesuré sur `e45b6cd` :
+  DÉDUIT), et un ou deux octets de hasard d'un export à l'autre. À chemin
+  égal, l'allègement vaut −3 257.)
 - [ ] **Les leviers pour 2c-3b, MESURÉS sans être appliqués** (étape 0 de
   2c-3b, cahier §2.3 point 5 et §8) — dans le dépôt, sur l'arbre allégé
   (8 087 230 octets), `--clear`, le même `TMPDIR`, le fichier rendu
@@ -7601,10 +7618,16 @@ Nommés dans ses comptes rendus :
     et l'autoliaison le lie aujourd'hui (`expo-modules-autolinking resolve
     --platform apple` : 33 modules, lui compris — MESURÉ) ; qu'il soit dans
     Opus Dev, construit le 26/11, est DÉDUIT, pas vu. Il est ABSENT de
-    `package.json` (`verifier-imports` refuserait son import), et Metro
-    devrait servir un `.woff2` comme fichier (pas vérifié). À établir AVANT
-    d'en faire un levier, et à décider avec vous si la marge passe sous
-    15 000 octets ;
+    `package.json` (`verifier-imports` refuserait son import), et Metro ne
+    sert PAS un `.woff2` comme fichier sans un `metro.config.js` qui
+    l'ajoute à ses extensions (LU par la relecture de l'étape 0, COD-5 :
+    `woff2` n'est ni dans les extensions de `metro-config`, ni dans ce qu'y
+    ajoute `@expo/metro-config`, et le projet n'a pas de `metro.config.js`).
+    Et ce levier allège surtout l'ALARME : les trois polices font 44 460
+    octets bruts ; servies comme fichiers, elles quittent le `.hbc` (les
+    −59 851 ci-dessus) mais entrent dans l'application, qui ne s'allège que
+    du surcoût du base64 (environ 15 Ko, DÉDUIT). À établir AVANT d'en faire
+    un levier, et à décider avec vous si la marge passe sous 15 000 octets ;
   - **« Détails de la fabrication »** (`detailsDeFabrication`, qui ne sert
     qu'à Opus Dev) rangé dans un fichier de développement : **−4 603
     octets** (8 082 627). APPROCHÉ : la mesure vide la fonction.
@@ -7704,6 +7727,166 @@ toucher**
   (CTL-4) ; la garde de forme d'Expo lit les fichiers bruts, commentaires
   compris (CTL-6) ; la bande n'est gardée que contre « dernière visite »
   écrit exactement (CTL-7) ; trois libellés en disent un peu trop (CTL-8).
+
+### Après l'étape 2c-3b-0 — ce qui reste (10/12/2026)
+
+L'étape 0 de 2c-3b (`11630d1`, `3e42dfd`) a été relue une fois
+(« Accélérer ») sous deux angles, les contrôles (CTL) et le code (COD), un
+contradicteur par constat. Aucun constat grave au sens d'« Accélérer » ;
+deux « moyens » corrigés par le commit des corrections, le reste écrit
+ici. Rien de tout cela ne se voit sur votre téléphone : ce sont des gardes
+pour 2c-3b, avant qu'un devis ne se fige.
+
+**(a) Corrigé par la relecture**
+
+- [x] **CTL-1 — le code du gabarit se rangeait dans un fichier qu'on
+  régénère.** La règle « une page ne change jamais sous le même numéro de
+  gabarit » comparait le code d'aujourd'hui à `apercu-empreintes.json`, un
+  fichier que `--figer` réécrit. MESURÉ : une ligne de plus dans `echapper`
+  (une désignation qui contient le caractère U+2028 s'imprime autrement,
+  sans qu'aucune page du corpus ne change) passait par trois chemins sans
+  un seul « ✘ » — le fichier retouché à la main (`"gabarit":5` → 4) puis
+  `--figer` ; le numéro monté à 6 puis redescendu à 5, avec un `--figer`
+  chaque fois ; le fichier supprimé puis un « premier --figer » (et
+  `npm run verifier` 60 sur 60). Pourquoi c'était à corriger maintenant : à
+  partir de 2c-3b-2, ce serait un devis VALIDÉ recomposé par un autre code
+  sous le même numéro. **La correction** : une table `CODES_DU_GABARIT`
+  écrite EN DUR dans `verifier-apercu` (`5: '40fefb0f…'`), qui ne lit jamais
+  le fichier figé ; B.15 exige, sans et avec `--figer` (avant d'écrire,
+  fichier absent compris), que le code d'aujourd'hui soit celui que la
+  table donne à `VERSION_GABARIT`, et que ce numéro soit le plus grand de la
+  table. Monter `VERSION_GABARIT`, c'est AJOUTER son entrée (le refus
+  imprime le code à recopier). Éprouvé dans un clone : les trois chemins, la
+  retouche directe de la valeur, l'entrée 5 changée, et la redescente sont
+  refusés ; la montée légitime passe ; et sans la table, chacun repasse (le
+  trou revient). Le message de `--figer` dit désormais où est chaque valeur
+  (« 5 dans le fichier figé, 6 dans le code ») : il disait « version
+  « gabarit » changée » quand seul le fichier avait été retouché (CTL-7).
+  **Le message du commit `11630d1` est incomplet** : « retirer la clé … ne
+  la rouvre pas » était vrai, mais SUPPRIMER le fichier la rouvrait, jusqu'à
+  cette correction. Un message de commit ne se récrit pas ; c'est ici qu'on
+  le dit. **Une porte de sortie, écrite dans le contrôle** : si la FORMULE de
+  l'empreinte change (une mise à jour de `typescript`, la correction de
+  CTL-2 ci-dessous), toutes les entrées changeraient sans que le code ait
+  bougé ; ce jour-là seulement, on monte `VERSION_GABARIT`, ou on récrit les
+  entrées dans le même commit avec la preuve, par l'ancienne formule, que le
+  code n'a pas bougé. **Ce qu'elle ne couvre pas** : le tampon
+  (`tampon-apercu.js`, `format-a4.js`) a le même trou ; la même table vaudra
+  pour lui en 2c-3b-2 (CT-11).
+- [x] **CTL-4 — le plafond du `.hbc` jugeait la LIGNE, pas qu'elle compte un
+  échec.** MESURÉ : la comparaison du plafond remplacée par une ligne
+  `console.error` qui écrit le même « ✘ » sans compter d'échec,
+  `lire-exports` rendait 0 et « ✔ Les quatre paquets se lisent comme il
+  faut » sur un vrai `.hbc` de 8 127 734 octets, et `verifier-atelier`
+  restait vert. Le plafond est une alarme qu'Opus s'est fixée (le dépasser
+  ne casse rien), mais une alarme qui sonne sans compter ne sert à rien.
+  **La correction** : pour chacun des deux faux paquets, le bilan
+  « ✘ N vérification(s) en échec » doit annoncer autant d'échecs que de
+  lignes « ✘ » écrites, le code doit valoir 1, et le plafond + 1 doit donner
+  exactement UN échec de plus que le plafond ; le faux `.hbc` commence par
+  les huit octets de l'en-tête Hermes (sinon une comparaison qui exempterait
+  le vrai bytecode passerait). Éprouvé : la ligne non comptée, l'exemption
+  Hermes et « le plafond × 2 » sont refusés ; la règle du compte et
+  l'en-tête, retirés proprement (sans alerte du linter), sont chacun la
+  SEULE garde de leur défaut.
+- [x] **CTL-6 et COD-3, en partie — une copie de `cheminsQuiDifferent`
+  revenue dans un fichier publié passait.** Une marque de plus dans
+  `lire-exports`, « (racine) », une chaîne du code de la fonction écrite
+  dans ce seul fichier de `src/`. Éprouvée : absente du `.hbc` publié
+  d'aujourd'hui, présente dans le paquet de développement ; et une copie de
+  la fonction ajoutée à `instantane-devis.js` (export iOS refait dans un
+  clone) fait rougir `lire-exports` deux fois, alors que `verifier-apercu`
+  reste à 0. C'est une garde de l'oubli : une copie qui changerait ce
+  littéral lui échapperait. Le reste est en (b).
+- [x] **CTL-7, en partie** : le commentaire de `messageClair`
+  (`erreurs.js`) disait « OP003 reste réservé au devis remis » puis citait
+  OP003 avec 2c-3b, et rangeait OP003 et OP028 à OP034 parmi les codes qui
+  « portent déjà leur phrase » alors que la base ne les lève pas encore
+  (ils naîtront avec 2c-3b-1 et 2c-3b-3) : récrit. Et une espace perdue
+  (`const EN_TETE_EMPREINTES ='…'`) remise. Commentaires seulement : rien ne
+  change dans l'application.
+- [x] **COD-7, en partie** : le commentaire d'`estUnRefusDefinitif` dit
+  désormais que « définitif » ne veut dire que « pas de Réessayer », et que
+  « Ranger le document » après un OP034 est un AUTRE geste, qu'aucune
+  réponse de cette fonction ne doit cacher. Le reste est en (b).
+- [x] **COD-4, en partie** : le commentaire de `lire-exports` disait le
+  dossier temporaire de l'export « de longueur presque fixe » ; il dit
+  maintenant que sa longueur suit le `TMPDIR` (un caractère pour un octet)
+  et varie d'un ou deux octets d'un export à l'autre (MESURÉ par la
+  contre-relecture). La note du poids est corrigée plus haut, dans « Après
+  l'étape 2c-3a », (g).
+
+**(b) Ce qui reste, et pourquoi ça attend**
+
+- [ ] **CTL-2 (mineur) — l'empreinte du code est aveugle aux sauts de ligne
+  qui changent le sens.** En JavaScript, un saut de ligne juste après
+  `return` fait rendre `undefined` (le point-virgule est inséré tout seul).
+  MESURÉ : `return u;` → `return⏎ u;`, ou un commentaire de bloc sur deux
+  lignes après `return`, gardent la même empreinte (`40fefb0f…`).
+  Aujourd'hui le cliquet du linter attrape les trois exemples de la
+  relecture (`no-unused-expressions`, `no-unreachable`), et une forme qu'il
+  ne voit pas (`if (…) return⏎ appel(…)`) n'existe qu'à des lignes que le
+  corpus atteint (une page changerait). Pourquoi ça attend : la correction
+  change la FORMULE, donc toutes les entrées de `CODES_DU_GABARIT` ; elle se
+  fait avec la montée 5 → 6 de 2c-3b-2. Et la correction proposée (un
+  drapeau « précédé d'un saut de ligne » sur chaque jeton) est trop large :
+  couper une longue ligne monterait la version, donc une migration. Le
+  drapeau ne se pose qu'au jeton qui suit `return`, `break`, `continue`,
+  `yield`, `throw`, `async`, et aux jetons `++` / `--` (la contre-relecture).
+- [ ] **CTL-3 (mineur) — l'auto-épreuve de la formule ne prouve sa
+  sensibilité qu'aux chaînes et aux nombres.** MESURÉ : une formule qui
+  oublierait le texte des noms, des mots-clés, de la ponctuation, des
+  expressions régulières ou des gabarits HTML garde l'auto-épreuve verte ;
+  elle est refusée aujourd'hui par la table, mais passerait dans le commit
+  qui ajoute une entrée. La correction : une variante « avec effet » par
+  genre (un mot d'un gabarit, un nom renommé, `true` → `false`, un `===` →
+  `!==`, `/&/g` → `/&/gi`) et aucun genre « autre ». À faire avec CTL-2 :
+  c'est la même formule.
+- [ ] **CTL-5 (mineur, d'avant l'étape 0) — la liste des refus définitifs
+  n'est jugée que pour OP003 et OP027 à OP034.** MESURÉ : la liste réécrite
+  sans OP013, OP019, OP020, OP021, OP025, `npm run verifier` reste à 60 sur
+  60 ; un OP020 redeviendrait « Réessayer », qui rend la même réponse (un
+  bouton inutile, pas une donnée perdue). La correction : juger l'ensemble
+  exact, OP000 à OP099, écrit une fois en toutes lettres dans
+  `verifier-devis`. Pourquoi ça attend : c'est un trou de contrôle, pas un
+  défaut ; à faire avec 2c-3b-1, qui fera naître OP028 et suivants.
+- [ ] **CTL-6, le reste (mineur)** : H.4 de `verifier-apercu` ne garde que
+  les LIGNES qui appellent `cheminsQuiDifferent`, pas l'endroit où elle est
+  DÉFINIE ; la marque « (racine) » le couvre pour l'oubli. La correction
+  complète : exiger que `cheminsQuiDifferent` et `lignesDeLaComparaison`
+  soient définies dans `empreintes-apercu.js` et nulle part ailleurs dans
+  `src/`. Et un fichier NEUF de `src/`, importé en haut, échappe à H.4
+  (CT-9, LU). À faire si le poids redevient serré.
+- [ ] **COD-3, le reste (mineur)** : les marques de développement ne sont
+  cherchées que dans le `.hbc` iOS, jamais dans l'Android (MESURÉ à la main :
+  absentes aujourd'hui). Le JavaScript publié des deux vient du même code,
+  sauf un fichier `.android.js` ou un `Platform.OS` : la vérification vaut
+  peu, mais elle est d'une ligne de plus dans `lire-exports`.
+- [ ] **COD-1 et COD-2 (mineurs), à décider ENSEMBLE.** COD-1 :
+  `listesNecessaires` (`devis.js`) n'a plus d'appelant depuis que la branche
+  « liste non lue » est retirée, elle part quand même dans le paquet publié
+  (son nom est dans les `.hbc` iOS et Android), et deux de ses commentaires
+  sont devenus faux (le sien, et celui de `lieuxDuDevis`). COD-2 : une liste
+  `null` (au lieu de `[]`) donne aujourd'hui une page qui demande de
+  compléter ce que l'artisan a complété (« [à compléter : le label des
+  travaux cochés…] »), au lieu d'un refus — INATTEIGNABLE aujourd'hui
+  (`formeDeLaBase` refuse une liste qui n'est pas un tableau, la
+  démonstration passe `[]`). Les deux corrections se contredisent : faire
+  refuser seulement une liste NÉCESSAIRE demande `listesNecessaires`, que
+  COD-1 retire. La plus simple, éprouvée par la contre-relecture (aucune
+  page ni empreinte ne change) : `documentDuDevis` refuse toute liste qui
+  n'est pas un tableau, et `listesNecessaires` est retirée avec ses deux
+  commentaires. Pourquoi ça attend : c'est du code publié (`src/`), à faire
+  avec 2c-3b-2, qui touche ce chemin.
+- [ ] **COD-7, le reste (mineur)** : OP003, devenu définitif, mène la ligne
+  à « Non enregistrée — La corriger » sous une phrase de la base qui dit
+  « Ce devis est validé … il ne se modifie plus » : un bouton qui contredit
+  la phrase. Sans effet tant qu'aucun devis n'est validé. À faire avec la
+  fiche, en 2c-3b-4 : une nature `'valide'` dans `refusDeLaLigne` (aucun
+  bouton, la phrase de la base, la saisie qui se referme sur la fiche).
+- [ ] **Le message du commit `11630d1`** dit vraie la règle « retirer la clé
+  ne la rouvre pas » sans dire que supprimer le fichier la rouvrait : écrit
+  en (a), corrigé par la table.
 
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 

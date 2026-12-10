@@ -38,7 +38,7 @@
  */
 import {
   readFileSync, existsSync, mkdtempSync, readdirSync, rmdirSync,
-  mkdirSync, writeFileSync, openSync, ftruncateSync, closeSync, statSync, rmSync,
+  mkdirSync, writeFileSync, openSync, ftruncateSync, closeSync, statSync, rmSync, writeSync,
 } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -360,7 +360,21 @@ console.log('\nLe plafond du .hbc iOS, éprouvé par deux faux paquets (2c-3b, �
      « ✔ » avec 8 127 733 deux fois pour le second (les chiffres lus sans les
      séparateurs de milliers, qui sont l'affaire de `enOctets`). Le dossier
      temporaire est retiré dans un `finally`, par son chemin rendu par
-     `mkdtempSync`, et rien d'autre. */
+     `mkdtempSync`, et rien d'autre.
+
+     ET LA LIGNE DOIT COMPTER (relecture de l'étape 0, CTL-4, MESURÉ) : juger
+     la seule LIGNE laissait passer une comparaison qui l'écrit sans compter
+     d'échec — le `verifier(…)` du plafond remplacé par un `console.error`
+     qui écrit la même ligne « ✘ » : `lire-exports` rendait 0 et « ✔ Les
+     quatre paquets se lisent comme il faut » sur un vrai `.hbc` de
+     8 127 734 octets, et ce contrôle restait vert. D'où, pour chaque faux
+     paquet : le bilan « ✘ N vérification(s) en échec » existe, N vaut le
+     nombre de lignes « ✘ » écrites, le code de sortie vaut 1 ; et
+     N(plafond + 1) = N(plafond) + 1 — un octet de plus, un échec COMPTÉ de
+     plus, et rien d'autre. Le faux `.hbc` commence par les huit octets de
+     l'en-tête Hermes (`MAGIE_HERMES` de `lire-exports`, écrite ici en toutes
+     lettres) : une comparaison qui exempterait le vrai bytecode passerait
+     sinon, puisqu'un faux paquet sans cet en-tête n'en est pas. */
   const PLAFOND = 8127733;
   const chiffres = (t) => [...t].filter((c) => c >= '0' && c <= '9').join('');
   const passer = (taille) => {
@@ -376,7 +390,10 @@ console.log('\nLe plafond du .hbc iOS, éprouvé par deux faux paquets (2c-3b, �
       writeFileSync(path.join(paquet, 'metadata.json'), '{}\n');
       const hbc = path.join(js, 'index-faux.hbc');
       const fd = openSync(hbc, 'w');
-      try { ftruncateSync(fd, taille); } finally { closeSync(fd); }
+      try {
+        writeSync(fd, Buffer.from([0xc6, 0x1f, 0xbc, 0x03, 0xc1, 0x03, 0x19, 0x1f]), 0, 8, 0);
+        ftruncateSync(fd, taille);
+      } finally { closeSync(fd); }
       creux = statSync(hbc).size;
       r = spawnSync(process.execPath, [path.join('scripts', 'lire-exports.mjs'), '--dans', dossier],
         { encoding: 'utf8', timeout: 120000, maxBuffer: 16 * 1024 * 1024 });
@@ -385,12 +402,19 @@ console.log('\nLe plafond du .hbc iOS, éprouvé par deux faux paquets (2c-3b, �
     }
     const sortie = `${(r && r.stdout) || ''}\n${(r && r.stderr) || ''}`;
     const lignes = sortie.split('\n').filter((l) => l.includes('ne dépasse pas le plafond de'));
-    return { r, creux, retire, lignes, dossier };
+    const bilan = /^✘ (\d+) vérification\(s\) en échec/m.exec(sortie);
+    const annonce = bilan ? Number(bilan[1]) : null;
+    const croix = (sortie.match(/^ {2}✘ /gm) || []).length;
+    return { r, creux, retire, lignes, dossier, annonce, croix };
   };
   const juger = (o, signe, attendu) => o.lignes.length === 1 && o.lignes[0].startsWith(`  ${signe} le .hbc iOS (`)
     && chiffres(o.lignes[0]) === attendu && o.retire;
   const detail = (o) => `taille du faux .hbc : ${o.creux ?? '?'} ; code ${o.r ? o.r.status : '?'} ; `
-    + `${o.lignes.length} ligne(s) du plafond : ${o.lignes.join(' | ') || 'aucune'} ; ${o.retire ? 'dossier retiré' : `laissé : ${o.dossier}`}`;
+    + `${o.lignes.length} ligne(s) du plafond : ${o.lignes.join(' | ') || 'aucune'} ; ${o.retire ? 'dossier retiré' : `laissé : ${o.dossier}`} ; `
+    + `bilan : ${o.annonce ?? 'aucun'} échec(s) annoncé(s), ${o.croix} ligne(s) « ✘ » écrite(s)`;
+  /* Un faux paquet COMPTE ses échecs : le bilan existe, il annonce autant
+     d'échecs qu'il y a de lignes « ✘ », et le code vaut 1. */
+  const compte = (o) => o.annonce !== null && o.annonce === o.croix && o.annonce > 0 && o.r && o.r.status === 1;
   const auDela = passer(PLAFOND + 1);
   verifier('un faux paquet iOS dont le .hbc fait le plafond + 1 (8 127 734 octets) donne la ligne « ✘ le .hbc iOS (8 127 734 octets) ne '
     + 'dépasse pas le plafond de 8 127 733 octets » — la comparaison de lire-exports au plafond, éprouvée (CTL-2)',
@@ -399,6 +423,11 @@ console.log('\nLe plafond du .hbc iOS, éprouvé par deux faux paquets (2c-3b, �
   verifier('…et un faux paquet dont le .hbc fait EXACTEMENT le plafond (8 127 733 octets) donne la même ligne en « ✔ » : le plafond est '
     + 'permis, un octet de plus ne l’est pas',
   pile.creux === PLAFOND && juger(pile, '✔', `${PLAFOND}${PLAFOND}`), detail(pile));
+  verifier('…et la ligne du plafond COMPTE : pour chaque faux paquet, le bilan « ✘ N vérification(s) en échec » annonce autant d’échecs '
+    + 'que de lignes « ✘ » écrites, le code vaut 1, et le plafond + 1 donne exactement UN échec de plus que le plafond (CTL-4 : une '
+    + 'ligne « ✘ » écrite sans compter laissait lire-exports rendre 0 sur un paquet trop lourd)',
+  compte(auDela) && compte(pile) && auDela.annonce === pile.annonce + 1,
+  `plafond + 1 : ${detail(auDela)} — plafond : ${detail(pile)}`);
 }
 
 console.log('\nLes essais SQL : une liste fermée, hors de cette commande (étape 2c-E)');
