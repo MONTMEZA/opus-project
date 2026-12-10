@@ -11091,8 +11091,108 @@ await sousGarde('H.5', async () => {
      pardonné, et la preuve s'effaçait) — chaque valeur d'un ajout vide
      déclaré est `null` ou `[]`, exigé en dur ;
    - sans `--figer`, toute différence rougit, et dit laquelle. */
+/* LES CLÉS DE `versions`, une LISTE FERMÉE (2c-3b, étape 0, cahier §2.1 ;
+   CT-8, et CONTROLES-3 de M1 bis). Pourquoi : à partir de 2c-3b, un devis
+   VALIDÉ ne se recompose que dans les versions figées sur lui. Une clé qu'on
+   ajoute ou qu'on retire à l'objet `versions` sans le décider changerait ce
+   que B.15 garde, sans qu'aucun « ✘ » ne le dise. B.15 refuse donc un objet
+   `versions` qui a une clé hors de cette liste, ou à qui il en manque une, et
+   un fichier figé (`apercu-empreintes.json`) dont les clés ne sont pas
+   celles-là. Ajouter une clé se DÉCIDE : ici, avec sa raison, dans le même
+   commit (2c-3b-2 ajoutera `tampon_valide`, avec un VERSION_GABARIT monté). */
+const CLES_DE_VERSION = Object.freeze(['instantane', 'composition', 'gabarit', 'polices', 'tampon', 'colonnes', 'gabarit_code']);
+
+/* L'EMPREINTE DU CODE DU GABARIT (`gabarit_code`, 2c-3b, étape 0 ; le trou
+   CONTROLES-3 de M1 bis, MESURÉ : changer les largeurs d'un vrai devis sous
+   le même VERSION_GABARIT laissait B.15 vert, parce que la clé `colonnes`
+   empreinte les DONNÉES de la règle, pas son CODE).
+
+   Le SHA-256 de la SUITE DES JETONS de `src/lib/devis-html.js` ENTIER, lue
+   par le lecteur de TypeScript : chaque jeton par son GENRE (nom, mot-clé,
+   ponctuation, chaîne, nombre, expression régulière, gabarit, fin) et son
+   TEXTE tel qu'il est écrit, la liste rangée en JSON (le séparateur fixe, et
+   sans ambiguïté). JAMAIS le texte du fichier (critique CT-10) : une
+   ré-indentation, une ligne vide, un commentaire ou des fins de ligne CRLF ne
+   changent pas un jeton, donc pas la clé ; un caractère d'une chaîne (une
+   couleur de `PALETTE_PAPIER`, un mot d'un gabarit HTML), si. Les nœuds de la
+   JSDoc (les commentaires qui s'ouvrent par une barre et deux étoiles, que le
+   lecteur range comme des enfants dans un fichier JS) sont sautés : ce sont
+   des commentaires.
+
+   Le genre est une liste à NOUS, pas le nom interne de TypeScript : une mise à
+   jour de `typescript` peut renuméroter ou renommer ses genres, et ne doit pas
+   demander de monter VERSION_GABARIT. Le texte d'une chaîne est gardé TEL
+   QU'ÉCRIT (guillemets compris) : passer de '…' à "…" change la clé, ce qui
+   est plus strict que nécessaire, jamais moins.
+
+   Le fichier entier, et pas la seule liste des fonctions de la règle des
+   colonnes : un remaniement d'une AUTRE fonction du gabarit peut changer une
+   page aussi (la synthèse de 2c-3b). Et VERSION_GABARIT est écrit DANS ce
+   fichier : le monter change aussi la clé, ce qui est permis (la règle ne
+   regarde la clé que sous le même numéro).
+
+   LA CONSÉQUENCE, dite dès maintenant (CT-10) : à partir de 2c-3b-2, toute
+   retouche des jetons de `devis-html.js` monte VERSION_GABARIT, donc demande
+   que la base accepte la nouvelle paire (`rendus_acceptes()`) AVANT le
+   `git pull` : une livraison AVEC migration, d'une ligne. */
+function genreDuJeton(k) {
+  const K = ts.SyntaxKind;
+  if (k === K.Identifier || k === K.PrivateIdentifier) return 'nom';
+  if (k >= K.FirstKeyword && k <= K.LastKeyword) return 'mot-clé';
+  if (k >= K.FirstPunctuation && k <= K.LastPunctuation) return 'ponctuation';
+  if (k === K.StringLiteral) return 'chaîne';
+  if (k === K.NumericLiteral || k === K.BigIntLiteral) return 'nombre';
+  if (k === K.RegularExpressionLiteral) return 'expression régulière';
+  if (k === K.NoSubstitutionTemplateLiteral || (k >= K.TemplateHead && k <= K.TemplateTail)) return 'gabarit';
+  if (k === K.EndOfFileToken) return 'fin';
+  /* Un jeton que cette liste ne connaît pas : son genre interne, pour ne
+     jamais en confondre deux. Aucun aujourd'hui dans le gabarit. */
+  return `autre ${K[k]}`;
+}
+function jetonsDuCode(texte, nom) {
+  const sf = ts.createSourceFile(nom, texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  if (sf.parseDiagnostics.length) throw new Error(`${nom} ne se lit pas : ${sf.parseDiagnostics.length} erreur(s) de syntaxe`);
+  const jetons = [];
+  const parcourir = (n) => {
+    if (n.kind >= ts.SyntaxKind.FirstJSDocNode && n.kind <= ts.SyntaxKind.LastJSDocNode) return;
+    const enfants = n.getChildren(sf);
+    if (enfants.length === 0) {
+      /* Une liste vide n'est pas un jeton : c'est un nœud de l'arbre. */
+      if (n.kind !== ts.SyntaxKind.SyntaxList) jetons.push([genreDuJeton(n.kind), n.getText(sf)]);
+      return;
+    }
+    for (const e of enfants) parcourir(e);
+  };
+  parcourir(sf);
+  return jetons;
+}
+const empreinteDuCode = (texte, nom) => sha256(JSON.stringify(jetonsDuCode(texte, nom)));
+const FICHIER_DU_GABARIT = 'src/lib/devis-html.js';
+
+/* L'AMORÇAGE (cahier §2.1, point 5 ; CT-10), et il ne vaut qu'UNE fois. Le
+   fichier figé de `878aeb6` n'a pas `gabarit_code` : sans cette clause, la
+   règle y verrait « absente ≠ <empreinte> » sous le même VERSION_GABARIT, et
+   `--figer` refuserait d'écrire la clé. Il est donc accepté SI ET SEULEMENT
+   SI : la clé manque au fichier, et c'est la SEULE qui manque ; toutes les
+   autres versions, tous les cas et tous les tampons sont égaux ; ET le code
+   du gabarit est EXACTEMENT celui de `878aeb6` (l'empreinte ci-dessous, en
+   dur). Ce dernier point la rend unique : retirer la clé du fichier après un
+   changement du gabarit ne la rouvre pas. Sans `--figer`, un fichier sans la
+   clé rougit (ses clés ne sont pas CLES_DE_VERSION). */
+const GABARIT_CODE_DE_L_AMORCAGE = '40fefb0ffdbf6b4b089272780deccdcf55f72a331e8a5da0b42aad409aac06d9';
+function amorcageDuCodeDuGabarit(ancien, actuel) {
+  const sansLeCode = CLES_DE_VERSION.filter((k) => k !== 'gabarit_code');
+  return !('gabarit_code' in (ancien.versions || {}))
+    && egal(Object.keys(ancien.versions || {}).sort(), [...sansLeCode].sort())
+    && sansLeCode.every((k) => egal(ancien.versions[k], actuel.versions[k]))
+    && actuel.versions.gabarit_code === GABARIT_CODE_DE_L_AMORCAGE
+    && egal(ancien.cas, actuel.cas) && egal(ancien.tampons, actuel.tampons);
+}
+const PHRASE_DU_CODE_DU_GABARIT = 'le code du gabarit a changé sous le même numéro : montez VERSION_GABARIT (un devis validé ne doit '
+  + 'jamais changer de page sous le même numéro)';
+
 const FICHIER_EMPREINTES = 'scripts/donnees/apercu-empreintes.json';
-const EN_TETE_EMPREINTES = 'ENGENDRÉ par « npm run verifier-apercu -- --figer » : ne pas l’écrire à la main. '
+const EN_TETE_EMPREINTES ='ENGENDRÉ par « npm run verifier-apercu -- --figer » : ne pas l’écrire à la main. '
   + 'Une empreinte qui change sous la même version est refusée (cahier 2c-1, §4.1, K8).';
 
 async function empreintesActuelles() {
@@ -11111,6 +11211,9 @@ async function empreintesActuelles() {
        VERSION_GABARIT monte (un devis remis, en 2c-3, ne doit jamais changer
        de page sous le même numéro de gabarit). */
     colonnes: sha256(canon(REGLE_DES_COLONNES)),
+    /* LE CODE DU GABARIT (2c-3b, étape 0, cahier §2.1) : la suite des JETONS
+       de `devis-html.js`, jamais son texte (`empreinteDuCode`, plus haut). */
+    gabarit_code: empreinteDuCode(lire(FICHIER_DU_GABARIT), 'devis-html.js'),
   };
   const empreinteDe = (donnees, r, logo) => {
     const e = { donnees: sha256(canon(donnees)) };
@@ -11157,6 +11260,27 @@ function ecartsDesEmpreintes(ancien, actuel) {
      K6) — même quand aucune page du corpus ne bouge. */
   if (!memes('colonnes') && memes('gabarit')) {
     interdits.push(`la règle des colonnes de « Classique » (REGLE_DES_COLONNES) a changé sous VERSION_GABARIT ${actuel.versions.gabarit}`);
+  }
+  /* LE CODE DU GABARIT ne change jamais sous le même numéro (2c-3b, étape 0,
+     cahier §2.1, point 3) — même quand aucune page du corpus ne bouge : un
+     devis validé recomposé par un code changé aurait une autre page. Sauf
+     l'amorçage, une seule fois (`amorcageDuCodeDuGabarit`). */
+  if (!memes('gabarit_code') && memes('gabarit')) {
+    if (amorcageDuCodeDuGabarit(ancien, actuel)) permis.push('amorçage : la clé « gabarit_code » entre dans le fichier (une seule fois)');
+    else interdits.push(`${PHRASE_DU_CODE_DU_GABARIT} — VERSION_GABARIT ${actuel.versions.gabarit}`);
+  }
+  /* LES CLÉS DU FICHIER FIGÉ (CLES_DE_VERSION) : une clé hors de la liste
+     fermée est toujours refusée ; une clé de la liste qui MANQUE au fichier
+     n'entre qu'avec VERSION_GABARIT monté (une clé nouvelle arrive avec une
+     version, comme `tampon_valide` en 2c-3b-2), ou par l'amorçage de
+     `gabarit_code`. */
+  const clesDuFichier = Object.keys(ancien.versions || {});
+  const horsDeLaListe = clesDuFichier.filter((k) => !CLES_DE_VERSION.includes(k));
+  if (horsDeLaListe.length) interdits.push(`le fichier figé a des clés de version hors de CLES_DE_VERSION : ${horsDeLaListe.join(', ')}`);
+  const manquantes = CLES_DE_VERSION.filter((k) => !clesDuFichier.includes(k));
+  const amorcage = manquantes.length === 1 && manquantes[0] === 'gabarit_code' && amorcageDuCodeDuGabarit(ancien, actuel);
+  if (manquantes.length && memes('gabarit') && !amorcage) {
+    interdits.push(`il manque au fichier figé des clés de CLES_DE_VERSION (${manquantes.join(', ')}) sous VERSION_GABARIT ${actuel.versions.gabarit}`);
   }
   const noms = [...new Set([...Object.keys(ancien.cas || {}), ...Object.keys(actuel.cas)])];
   for (const nom of noms) {
@@ -11870,6 +11994,54 @@ section(`B.15 Les empreintes (K8) : instantané, document, page, tampon — ${FI
 await sousGarde('B.15', async () => {
   const { actuel, doublons } = await empreintesActuelles();
   verifier('B.15 chaque cas a un nom à lui (sinon deux empreintes se recouvriraient)', doublons.length === 0, doublons.join(' | '));
+  /* LA LISTE FERMÉE des clés de `versions` (2c-3b, étape 0, cahier §2.1,
+     point 1) : l'objet calculé a EXACTEMENT ces clés — une de plus, une de
+     moins, et ce que B.15 garde aurait changé sans être décidé. */
+  const clesActuelles = Object.keys(actuel.versions);
+  verifier(`B.15 l’objet « versions » a exactement les clés de CLES_DE_VERSION (${CLES_DE_VERSION.join(', ')}) : aucune de plus, `
+    + 'aucune de moins — ajouter ou retirer une clé se décide, dans la liste fermée, avec sa raison',
+  egal([...clesActuelles].sort(), [...CLES_DE_VERSION].sort()) && new Set(CLES_DE_VERSION).size === CLES_DE_VERSION.length,
+  `hors de la liste : ${clesActuelles.filter((k) => !CLES_DE_VERSION.includes(k)).join(', ') || '—'} ; manquantes : `
+    + `${CLES_DE_VERSION.filter((k) => !clesActuelles.includes(k)).join(', ') || '—'}`);
+  /* `gabarit_code` est l'empreinte des JETONS de `devis-html.js`, jamais de
+     son texte (cahier §2.1, point 2 ; CT-10 ; le sabotage S0-7) : éprouvé
+     ici sur le VRAI fichier. Une ligne vide, un commentaire de bloc et de
+     ligne, une ré-indentation, des fins de ligne CRLF et un mot changé dans
+     un commentaire de JSDoc ne la changent pas ; la première couleur de
+     `PALETTE_PAPIER` changée d'un chiffre, si ; et VERSION_GABARIT changé
+     aussi (il est écrit dans ce fichier). */
+  const texteDuGabarit = lire(FICHIER_DU_GABARIT);
+  const codeDuGabarit = empreinteDuCode(texteDuGabarit, 'devis-html.js');
+  const memeCode = (t) => empreinteDuCode(t, 'devis-html.js') === codeDuGabarit;
+  const premiereCouleur = (texteDuGabarit.match(/PALETTE_PAPIER = Object\.freeze\(\{[^}]*?'(#[0-9A-Fa-f]{6})'/) || [])[1];
+  const autreCouleur = premiereCouleur && `${premiereCouleur.slice(0, 6)}${premiereCouleur[6] === '0' ? '1' : '0'}`;
+  const variantesSansEffet = {
+    /* Posés juste avant `export const VERSION_GABARIT`, hors de tout
+       commentaire : posé dans la JSDoc du haut, un « fin de commentaire »
+       fermerait celle-ci, et le fichier ne se lirait plus. */
+    'une ligne vide': texteDuGabarit.replace('export const VERSION_GABARIT', '\nexport const VERSION_GABARIT'),
+    'un commentaire de ligne': texteDuGabarit.replace('export const VERSION_GABARIT', '// un commentaire ajouté\nexport const VERSION_GABARIT'),
+    'un commentaire de bloc': texteDuGabarit.replace('export const VERSION_GABARIT',
+      '/* un commentaire ajouté */ export const VERSION_GABARIT'),
+    'une ré-indentation': texteDuGabarit.replace(/\n {2}(?=\S)/g, '\n    '),
+    'des fins de ligne CRLF': texteDuGabarit.replace(/\r?\n/g, '\r\n'),
+    'un mot d’une JSDoc': texteDuGabarit.replace('/**', '/** mot ajouté'),
+  };
+  const sansEffet = Object.entries(variantesSansEffet).filter(([, t]) => t !== texteDuGabarit && !memeCode(t)).map(([n]) => n);
+  const nonAppliquees = Object.entries(variantesSansEffet).filter(([, t]) => t === texteDuGabarit).map(([n]) => n);
+  const avecEffet = {
+    'la première couleur de PALETTE_PAPIER': premiereCouleur ? texteDuGabarit.replace(`'${premiereCouleur}'`, `'${autreCouleur}'`) : texteDuGabarit,
+    'VERSION_GABARIT': texteDuGabarit.replace(/export const VERSION_GABARIT = (\d+);/, (m, n) => `export const VERSION_GABARIT = ${Number(n) + 1};`),
+  };
+  const sansChangement = Object.entries(avecEffet).filter(([, t]) => t === texteDuGabarit || memeCode(t)).map(([n]) => n);
+  verifier('B.15 « gabarit_code » est l’empreinte des JETONS de devis-html.js, pas de son texte : une ligne vide, un commentaire, une '
+    + 'ré-indentation, des fins de ligne CRLF, un mot d’une JSDoc ne la changent pas ; une couleur de PALETTE_PAPIER ou VERSION_GABARIT, si ; '
+    + 'et la clé de B.15 est bien celle-là',
+  actuel.versions.gabarit_code === codeDuGabarit && sansEffet.length === 0 && nonAppliquees.length === 0 && sansChangement.length === 0
+    && /^[0-9a-f]{64}$/.test(codeDuGabarit),
+  `changent la clé à tort : ${sansEffet.join(', ') || '—'} ; non appliquées : ${nonAppliquees.join(', ') || '—'} ; `
+    + `ne la changent pas : ${sansChangement.join(', ') || '—'} ; clé de B.15 ${String(actuel.versions.gabarit_code).slice(0, 12)}, `
+    + `recalculée ${codeDuGabarit.slice(0, 12)}`);
   /* LA GARDE DES AJOUTS VIDES (étape 0 de M2, ECT-21 a) : chaque
      `AJOUTS_VIDES_*` déclaré dans ce fichier est au registre
      (`LES_AJOUTS_VIDES`), et chacune de ses valeurs est `null` ou `[]` —
@@ -11923,6 +12095,15 @@ await sousGarde('B.15', async () => {
   verifier(`B.15 ${FICHIER_EMPREINTES} existe (sinon : npm run verifier-apercu -- --figer)`, !!ancien, '');
   if (!ancien) return;
   verifier('B.15 son en-tête dit qu’il est engendré', ancien._ === EN_TETE_EMPREINTES, String(ancien._));
+  /* Le fichier figé a EXACTEMENT les clés de CLES_DE_VERSION (cahier §2.1,
+     point 1). Sans `--figer`, l'amorçage ne vaut pas : un fichier sans
+     `gabarit_code` rougit ici, et c'est `--figer` qui l'y écrit, une fois. */
+  const clesDuFichier = Object.keys(ancien.versions || {});
+  verifier('B.15 le fichier figé a exactement les clés de CLES_DE_VERSION (sinon : une clé hors de la liste fermée, ou une clé '
+    + 'qui n’a pas été figée — npm run verifier-apercu -- --figer, et relisez le diff)',
+  egal([...clesDuFichier].sort(), [...CLES_DE_VERSION].sort()),
+  `hors de la liste : ${clesDuFichier.filter((k) => !CLES_DE_VERSION.includes(k)).join(', ') || '—'} ; manquantes : `
+    + `${CLES_DE_VERSION.filter((k) => !clesDuFichier.includes(k)).join(', ') || '—'}`);
   const { permis, interdits } = ecartsDesEmpreintes(ancien, actuel);
   verifier('B.15 aucune empreinte n’a changé sous la même version (instantané, document, page, tampon), et les données d’aucun cas '
     + 'ancien n’ont changé', interdits.length === 0,

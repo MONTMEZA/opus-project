@@ -526,6 +526,17 @@ export class ErreurDeLaBase extends Error {
  * a été supprimé, ou l'écran s'est trompé de devis). L'écran ne propose
  * donc PAS « Réessayer » : il dit ce qui reste possible, ou relit.
  *
+ * …ET, DÈS L'ÉTAPE 0 DE 2c-3b (cahier §2.4), AVANT QUE RIEN NE LES LÈVE :
+ * OP003 — un devis validé, qui ne se modifie plus — et OP028 à OP034 — la
+ * validation et le rangement de son document (2c-3b, sections 55 et 56).
+ * Pourquoi maintenant : dès que la migration 1 de 2c-3b passe, un devis
+ * validé PAR UN ESSAI existe sur la vraie base ; une application ouverte sur
+ * lui ne doit pas reboucler sur un OP003 (la file d'écriture renverrait la
+ * même ligne, refusée pareil, à chaque changement), ni proposer « Réessayer »
+ * sur un refus de validation qui rendra la même réponse. OP035 n'est PAS
+ * dans la liste : aucun code au-delà d'OP034 n'est décidé, et un code
+ * inconnu reste réessayable.
+ *
  * …ET UNE CONTRAINTE `check` QUI REFUSE (23514 — relecture du lot 2a, point
  * transmis par les groupes BASE et ÉCRAN, mesuré par la vraie file et la base
  * de démonstration). Une contrainte juge la LIGNE que la base allait ranger :
@@ -552,7 +563,7 @@ export class ErreurDeLaBase extends Error {
  */
 export function estUnRefusDefinitif(e) {
   const code = String((e && e.code) || '');
-  return /^OP0(13|19|20|21|25|27)$/.test(code) || code === 'REPONSE_FERMEE' || code === '23514';
+  return /^OP0(03|13|19|20|21|25|27|28|29|30|31|32|33|34)$/.test(code) || code === 'REPONSE_FERMEE' || code === '23514';
 }
 
 /**
@@ -926,7 +937,10 @@ export function messageClair(e, quoi = '', { rienAffiche = false } = {}) {
      le lot S-d, section 53.8 ; OP027 — un devis qui n'existe pas, ou qui
      n'est pas le vôtre : la liste de ce qu'il manque pour le remettre, avec
      le lot 2b-1, section 49.9, et, depuis 2c-3a, son instantané
-     (`instantane_du_devis`, section 49.10) — la même phrase pour les deux)
+     (`instantane_du_devis`, section 49.10) — la même phrase pour les deux ;
+     OP003 — un devis validé, qui ne se modifie plus — et OP028 à OP034 —
+     la validation et le rangement de son document — avec 2c-3b, sections
+     55 et 56)
      PORTENT DÉJÀ LEUR PHRASE,
      en français, et elle dit quoi faire : « touchez « Vérifier » à
      nouveau », « Profil → Passer en compte professionnel ». La reformuler

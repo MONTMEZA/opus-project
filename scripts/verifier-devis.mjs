@@ -9967,9 +9967,29 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
   const msgAbsente = ERR.messageClair({ code: '42883', message: 'function public.motifs_refus_remise(uuid) does not exist' }, 'La liste');
   verifier('…OP027 est un refus DÉFINITIF (pas de « Réessayer » qui rendrait la même réponse), `messageClair` rend sa phrase telle quelle ; '
     + 'et une base où la fonction manque le DIT en français (« la fonction « motifs_refus_remise » lui manque »), jamais en anglais',
-  ERR.estUnRefusDefinitif({ code: 'OP027' }) === true && ERR.estUnRefusDefinitif({ code: 'OP028' }) === false
+  ERR.estUnRefusDefinitif({ code: 'OP027' }) === true
     && msgOp027.includes(ERR.REFUS_REMISE.OP027) && /la fonction « motifs_refus_remise » lui manque/.test(msgAbsente)
     && !/does not exist/.test(msgAbsente), `${msgOp027} | ${msgAbsente}`);
+  /* LES REFUS DÉFINITIFS DE 2c-3b, POSÉS À L'ÉTAPE 0 (cahier §2.4), AVANT
+     QUE RIEN NE LES LÈVE. Cette vérification exigeait jusque-là OP028
+     « réessayable » (`=== false`) : c'était vrai tant qu'aucun code au-delà
+     d'OP027 n'existait. 2c-3b les décide : OP003 (un devis validé ne se
+     modifie plus) et OP028 à OP034 (la validation, et le rangement de son
+     document) sont DÉFINITIFS — la même demande, renvoyée, recevrait la même
+     réponse ; dès la migration 1, un devis validé par un essai existe, et une
+     application ouverte sur lui ne doit pas reboucler sur un OP003. OP035 ne
+     l'est PAS : aucun code au-delà d'OP034 n'est décidé, et un code inconnu
+     reste réessayable. Chaque code est FAIT TOURNER, un par un, et nommé
+     quand il manque. */
+  const definitifs2c3b = ['OP003', 'OP027', 'OP028', 'OP029', 'OP030', 'OP031', 'OP032', 'OP033', 'OP034'];
+  const pasDefinitifs2c3b = ['OP035', 'OP002', 'OP036', 'OP0', 'OP0034', 'OP03'];
+  const manquent2c3b = definitifs2c3b.filter((c) => ERR.estUnRefusDefinitif({ code: c }) !== true);
+  const enTrop2c3b = pasDefinitifs2c3b.filter((c) => ERR.estUnRefusDefinitif({ code: c }) !== false);
+  verifier('…et les refus de 2c-3b sont DÉFINITIFS dès l’étape 0 (cahier §2.4) : OP003 (un devis validé ne se modifie plus) et OP028 à '
+    + 'OP034 (la validation et le rangement de son document) rendent `true` ; OP035, OP002, OP036 et les formes tronquées ou trop longues '
+    + 'rendent `false` (un code non décidé reste réessayable)',
+  manquent2c3b.length === 0 && enTrop2c3b.length === 0,
+  `pas définitifs alors qu’ils devraient l’être : ${manquent2c3b.join(', ') || '—'} ; définitifs à tort : ${enTrop2c3b.join(', ') || '—'}`);
   /* …MAIS UNE FAUTE DE PROGRAMMATION N'EST PAS UNE BASE EN RETARD
      (relecture de 2b-1, TXT-8) : 42883 dit aussi « une fonction de
      PostgreSQL appelée avec de mauvais types » et « un opérateur

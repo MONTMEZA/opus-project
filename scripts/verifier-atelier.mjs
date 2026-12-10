@@ -38,6 +38,7 @@
  */
 import {
   readFileSync, existsSync, mkdtempSync, readdirSync, rmdirSync,
+  mkdirSync, writeFileSync, openSync, ftruncateSync, closeSync, statSync, rmSync,
 } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -327,6 +328,77 @@ console.log('\nLe lecteur des paquets rougit quand il ne voit rien (2c-3a, étap
     Array.isArray(reste) && reste.length === 0 && retire,
     `${Array.isArray(reste) ? `${reste.length} entrée(s) : ${reste.slice(0, 5).join(', ')}` : 'dossier illisible'} ; `
       + `${retire ? 'retiré' : `laissé en place : ${dossier}`}`);
+}
+
+console.log('\nLe plafond du .hbc iOS, éprouvé par deux faux paquets (2c-3b, étape 0, CTL-2)');
+{
+  /* POURQUOI. La comparaison du `.hbc` iOS à son plafond
+     (`taille <= PLAFOND_HBC_IOS`, dans `scripts/lire-exports.mjs`) n'était ni
+     éprouvée ni figée : remplacée par « le plafond × 2 », `npm run verifier`
+     restait à 60 sur 60 (MESURÉ par la relecture de 2c-3a, CTL-2). Le
+     plafond et le seuil sont figés plus haut, et le code de sortie de
+     `lire-exports` est éprouvé sur un dossier vide ; il manquait la
+     COMPARAISON elle-même. 2c-3b va faire grossir le paquet (la fiche, la
+     confirmation, la page d'un devis validé) : c'est le moment où elle doit
+     tenir.
+
+     COMMENT. Deux faux dossiers d'export, chacun dans un dossier temporaire
+     (`mkdtempSync`), avec ce que `lire-exports` cherche AVANT le plafond :
+     le journal `export-ios.log` portant UNE ligne « Exported: <dossier>/paquet-ios »,
+     et, dans `paquet-ios/`, `metadata.json` et UN `.hbc` sous
+     `_expo/static/js/ios/`. Ce `.hbc` est un fichier CREUX (`ftruncateSync` :
+     aucun octet écrit, le disque ne bouge pas), de taille exacte : le
+     plafond + 1 (8 127 734) dans le premier, le plafond (8 127 733) dans le
+     second. Puis `node scripts/lire-exports.mjs --dans <dossier>` sur chacun.
+
+     CE QU'ON JUGE : la LIGNE du plafond, jamais le code de sortie. Il vaut 1
+     dans les deux cas (un faux paquet n'est pas du bytecode Hermes, il n'a
+     pas les textes du tampon, les autres exports manquent) ; la ligne du
+     plafond s'imprime quand même, que les autres vérifications passent ou
+     non. Exigé : exactement UNE ligne « … ne dépasse pas le plafond de … »
+     par passage ; en « ✘ » avec 8 127 734 puis 8 127 733 pour le premier, en
+     « ✔ » avec 8 127 733 deux fois pour le second (les chiffres lus sans les
+     séparateurs de milliers, qui sont l'affaire de `enOctets`). Le dossier
+     temporaire est retiré dans un `finally`, par son chemin rendu par
+     `mkdtempSync`, et rien d'autre. */
+  const PLAFOND = 8127733;
+  const chiffres = (t) => [...t].filter((c) => c >= '0' && c <= '9').join('');
+  const passer = (taille) => {
+    const dossier = mkdtempSync(path.join(tmpdir(), 'atelier-plafond-'));
+    let r = null;
+    let creux = null;
+    let retire = false;
+    try {
+      const paquet = path.join(dossier, 'paquet-ios');
+      const js = path.join(paquet, '_expo', 'static', 'js', 'ios');
+      mkdirSync(js, { recursive: true });
+      writeFileSync(path.join(dossier, 'export-ios.log'), `Exported: ${paquet}\n`);
+      writeFileSync(path.join(paquet, 'metadata.json'), '{}\n');
+      const hbc = path.join(js, 'index-faux.hbc');
+      const fd = openSync(hbc, 'w');
+      try { ftruncateSync(fd, taille); } finally { closeSync(fd); }
+      creux = statSync(hbc).size;
+      r = spawnSync(process.execPath, [path.join('scripts', 'lire-exports.mjs'), '--dans', dossier],
+        { encoding: 'utf8', timeout: 120000, maxBuffer: 16 * 1024 * 1024 });
+    } finally {
+      try { rmSync(dossier, { recursive: true, force: true }); retire = !existsSync(dossier); } catch { retire = false; }
+    }
+    const sortie = `${(r && r.stdout) || ''}\n${(r && r.stderr) || ''}`;
+    const lignes = sortie.split('\n').filter((l) => l.includes('ne dépasse pas le plafond de'));
+    return { r, creux, retire, lignes, dossier };
+  };
+  const juger = (o, signe, attendu) => o.lignes.length === 1 && o.lignes[0].startsWith(`  ${signe} le .hbc iOS (`)
+    && chiffres(o.lignes[0]) === attendu && o.retire;
+  const detail = (o) => `taille du faux .hbc : ${o.creux ?? '?'} ; code ${o.r ? o.r.status : '?'} ; `
+    + `${o.lignes.length} ligne(s) du plafond : ${o.lignes.join(' | ') || 'aucune'} ; ${o.retire ? 'dossier retiré' : `laissé : ${o.dossier}`}`;
+  const auDela = passer(PLAFOND + 1);
+  verifier('un faux paquet iOS dont le .hbc fait le plafond + 1 (8 127 734 octets) donne la ligne « ✘ le .hbc iOS (8 127 734 octets) ne '
+    + 'dépasse pas le plafond de 8 127 733 octets » — la comparaison de lire-exports au plafond, éprouvée (CTL-2)',
+  auDela.creux === PLAFOND + 1 && juger(auDela, '✘', `${PLAFOND + 1}${PLAFOND}`), detail(auDela));
+  const pile = passer(PLAFOND);
+  verifier('…et un faux paquet dont le .hbc fait EXACTEMENT le plafond (8 127 733 octets) donne la même ligne en « ✔ » : le plafond est '
+    + 'permis, un octet de plus ne l’est pas',
+  pile.creux === PLAFOND && juger(pile, '✔', `${PLAFOND}${PLAFOND}`), detail(pile));
 }
 
 console.log('\nLes essais SQL : une liste fermée, hors de cette commande (étape 2c-E)');
