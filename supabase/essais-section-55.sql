@@ -128,6 +128,8 @@
 \set PH_OP031        'Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : il ne peut pas être validé. Rien n’a été validé.'
 \set PH_OP032_LOGO   'Votre logo n’a pas pu être lu : choisissez-le de nouveau dans « Mon entreprise », « Présentation de vos devis », puis réessayez. Rien n’a été validé.'
 \set PH_OP032_ATT    'Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (une attestation d’assurance) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.'
+\set PH_OP032_LABEL  'Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (le certificat d’un signe de qualité) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.'
+\set PH_OP032_ST     'Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (le justificatif d’un sous-traitant) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.'
 \set PH_NE_BROUILLON 'Un devis naît brouillon : il ne se valide que par « Valider et numéroter ».'
 \set PH_VALIDER_SEUL 'Un devis ne se valide que par « Valider et numéroter ».'
 \set PH_DEVIS        'Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.'
@@ -295,6 +297,24 @@ select jsonb_array_length(r -> 'motifs') as motifs_attendu_2,
 rollback;
 
 
+-- Le cas 1 recalcule l'empreinte avec la MÊME fonction : il ne voit pas
+-- une empreinte qui oublierait le statut, le jour ou l'année (le banc de
+-- 2c-3b-1 l'a mesuré). Ici, chacun changé seul doit la changer : « on valide
+-- ce qu'on a vu », et le 31 décembre un aperçu validé le 1er janvier est
+-- refusé (55.3).
+\echo '--- 1 c. l empreinte porte le statut d Opus, le jour et l année : chacun changé seul la change (attendu : t | t | t)'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+select public.empreinte_de_l_apercu(i, 'essai') <> public.empreinte_de_l_apercu(i, 'societe') as statut_compte_attendu_t,
+       public.empreinte_de_l_apercu(i, 'essai')
+         <> public.empreinte_de_l_apercu(jsonb_set(i, '{jour}', '"2099-12-31"'::jsonb), 'essai') as jour_compte_attendu_t,
+       public.empreinte_de_l_apercu(i, 'essai')
+         <> public.empreinte_de_l_apercu(jsonb_set(i, '{annee}', '2099'::jsonb), 'essai') as annee_compte_attendu_t
+  from (select public.instantane_du_devis(:D1) as i) x;
+rollback;
+
+
 \echo ''
 \echo '##### 2. A VALIDE D1 (committé : les cas suivants ont besoin d un devis validé) #####'
 begin;
@@ -458,6 +478,32 @@ update public.devis set objet = 'Salle de bain et cuisine', generation = 10 wher
 select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
 rollback;
 \echo '--- 7 a. le code et la phrase (attendu : t | t)'
+select :'LAST_ERROR_SQLSTATE' = 'OP029' as code_attendu_t,
+       :'LAST_ERROR_MESSAGE' = :'PH_OP029' as phrase_attendu_t;
+
+
+-- Le statut d'Opus change entre l'aperçu et la validation (une migration de
+-- STATUT) : l'artisan a vu « Document d'essai », le bloc porterait autre
+-- chose. Le superutilisateur remplace `statut_d_opus()` DANS la transaction
+-- (annulée ensuite) ; la validation doit refuser (OP029), parce que
+-- l'empreinte porte le statut.
+\echo '--- 7 b. le statut d Opus change entre l aperçu et la validation : D3 refusé (attendu : ERROR OP029)'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+\set QUIET on
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+reset role;
+create or replace function public.statut_d_opus()
+returns text language sql stable set search_path = public
+as $$ select 'societe'::text $$;
+set local role authenticated;
+\set QUIET off
+\set LAST_ERROR_SQLSTATE ''
+\set LAST_ERROR_MESSAGE ''
+select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+rollback;
+\echo '--- 7 b bis. le code et la phrase (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP029' as code_attendu_t,
        :'LAST_ERROR_MESSAGE' = :'PH_OP029' as phrase_attendu_t;
 
@@ -816,6 +862,27 @@ select (:'v3')::jsonb -> 'deja' = 'false'::jsonb as valide_attendu_t;
 rollback;
 
 
+-- Un blocage est SYMÉTRIQUE (CLAUDE.md, « Modération ») : celui que
+-- l'ARTISAN pose sur son client compte aussi. Les cas 13 et 13 bis ne
+-- regardent que le blocage posé par le client.
+\echo '--- 13 quater. A rattache D3 à la demande de P, PUIS A bloque P, PUIS A valide D3 (attendu : ERROR OP031)'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+update public.devis set quote_request_id = :QA, generation = 10 where id = :D3;
+insert into public.blocages (bloqueur_id, bloque_id) values (:A, :P);
+\set QUIET on
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+\set QUIET off
+\set LAST_ERROR_SQLSTATE ''
+\set LAST_ERROR_MESSAGE ''
+select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+rollback;
+\echo '--- 13 quater a. le code et la phrase (attendu : t | t)'
+select :'LAST_ERROR_SQLSTATE' = 'OP031' as code_attendu_t,
+       :'LAST_ERROR_MESSAGE' = :'PH_OP031' as phrase_attendu_t;
+
+
 \echo ''
 \echo '##### 14. OP032 : LES FICHIERS QUE LA PAGE CITE #####'
 \echo '--- 14 a. le logo de A cité, absent du stockage (attendu : ERROR OP032)'
@@ -895,6 +962,97 @@ select public.valider_devis(:D3, :'e3', 5, 6)::text as v3 \gset
 \set QUIET off
 select (:'v3')::jsonb -> 'deja' = 'false'::jsonb as valide_attendu_t,
        (select instantane -> 'emetteur' ->> 'logo_chemin' = :LOGO from public.devis_figes where devis_id = :D3) as logo_fige_attendu_t;
+rollback;
+\echo '--- 14 g. l attestation décennale présente, mais de 0 octet (attendu : ERROR OP032)'
+begin;
+update storage.objects set metadata = '{"size": 0, "mimetype": "application/pdf"}'
+ where bucket_id = 'documents' and name = 'a5500000-0000-4000-8000-00000000000a/attestation.pdf';
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+\set QUIET on
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+\set QUIET off
+\set LAST_ERROR_SQLSTATE ''
+\set LAST_ERROR_MESSAGE ''
+select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+rollback;
+\echo '--- 14 g bis. le code et la phrase des AUTRES fichiers (attendu : t | t)'
+select :'LAST_ERROR_SQLSTATE' = 'OP032' as code_attendu_t,
+       :'LAST_ERROR_MESSAGE' = :'PH_OP032_ATT' as phrase_attendu_t;
+-- Les travaux d'énergie : D3 coche « chaudière » ; A détient un signe de
+-- qualité qui la couvre, son certificat est CITÉ (la liste « Pour le
+-- remettre » ne regarde que le chemin écrit) mais absent du stockage.
+\echo '--- 14 h. le certificat d un signe de qualité cité, absent du stockage (attendu : ERROR OP032)'
+begin;
+insert into public.emetteur_labels (id, pro_id, organisme, intitule, categories, valide_jusquau, justificatif_chemin)
+values ('4c550000-0000-4000-8000-000000000001', :A, 'Organisme d’essai', 'Signe d’essai', array['chaudiere'],
+        '2999-12-31', 'a5500000-0000-4000-8000-00000000000a/certificat.pdf');
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+update public.devis set energie_travaux = array['chaudiere'], energie_sous_traitance = false, generation = 10 where id = :D3;
+\set QUIET on
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+\set QUIET off
+\set LAST_ERROR_SQLSTATE ''
+\set LAST_ERROR_MESSAGE ''
+select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+rollback;
+\echo '--- 14 h bis. le code et la phrase du CERTIFICAT (attendu : t | t)'
+select :'LAST_ERROR_SQLSTATE' = 'OP032' as code_attendu_t,
+       :'LAST_ERROR_MESSAGE' = :'PH_OP032_LABEL' as phrase_attendu_t;
+-- Le même D3, sous-traité : le sous-traitant détient un label, son
+-- justificatif est CITÉ mais absent du stockage ; le certificat de A, lui,
+-- est là (sinon c'est lui qui serait nommé).
+\echo '--- 14 i. le justificatif d un sous-traitant cité, absent du stockage (attendu : ERROR OP032)'
+begin;
+insert into public.emetteur_labels (id, pro_id, organisme, intitule, categories, valide_jusquau, justificatif_chemin)
+values ('4c550000-0000-4000-8000-000000000001', :A, 'Organisme d’essai', 'Signe d’essai', array['chaudiere'],
+        '2999-12-31', 'a5500000-0000-4000-8000-00000000000a/certificat.pdf');
+insert into public.emetteur_sous_traitants (id, pro_id, raison_sociale, siret, label_detient, label_categories,
+                                            label_valide_jusquau, label_justificatif_chemin)
+values ('5c550000-0000-4000-8000-000000000001', :A, 'Sous-traitant d’essai', '00005502000013', true, array['chaudiere'],
+        '2999-12-31', 'a5500000-0000-4000-8000-00000000000a/justificatif.pdf');
+insert into storage.objects (bucket_id, name, metadata)
+values ('documents', 'a5500000-0000-4000-8000-00000000000a/certificat.pdf', '{"size": 2048, "mimetype": "application/pdf"}');
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+update public.devis set energie_travaux = array['chaudiere'], energie_sous_traitance = true,
+       energie_sous_traitants = array['5c550000-0000-4000-8000-000000000001']::uuid[], generation = 10 where id = :D3;
+\set QUIET on
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+\set QUIET off
+\set LAST_ERROR_SQLSTATE ''
+\set LAST_ERROR_MESSAGE ''
+select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+rollback;
+\echo '--- 14 i bis. le code et la phrase du JUSTIFICATIF (attendu : t | t)'
+select :'LAST_ERROR_SQLSTATE' = 'OP032' as code_attendu_t,
+       :'LAST_ERROR_MESSAGE' = :'PH_OP032_ST' as phrase_attendu_t;
+\echo '--- 14 j. les deux fichiers présents : D3 se valide, le bloc cite les deux (le « t » qui rend crédibles 14 h et 14 i) (attendu : t | t | t)'
+begin;
+insert into public.emetteur_labels (id, pro_id, organisme, intitule, categories, valide_jusquau, justificatif_chemin)
+values ('4c550000-0000-4000-8000-000000000001', :A, 'Organisme d’essai', 'Signe d’essai', array['chaudiere'],
+        '2999-12-31', 'a5500000-0000-4000-8000-00000000000a/certificat.pdf');
+insert into public.emetteur_sous_traitants (id, pro_id, raison_sociale, siret, label_detient, label_categories,
+                                            label_valide_jusquau, label_justificatif_chemin)
+values ('5c550000-0000-4000-8000-000000000001', :A, 'Sous-traitant d’essai', '00005502000013', true, array['chaudiere'],
+        '2999-12-31', 'a5500000-0000-4000-8000-00000000000a/justificatif.pdf');
+insert into storage.objects (bucket_id, name, metadata) values
+ ('documents', 'a5500000-0000-4000-8000-00000000000a/certificat.pdf', '{"size": 2048, "mimetype": "application/pdf"}'),
+ ('documents', 'a5500000-0000-4000-8000-00000000000a/justificatif.pdf', '{"size": 3072, "mimetype": "application/pdf"}');
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+update public.devis set energie_travaux = array['chaudiere'], energie_sous_traitance = true,
+       energie_sous_traitants = array['5c550000-0000-4000-8000-000000000001']::uuid[], generation = 10 where id = :D3;
+\set QUIET on
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+select public.valider_devis(:D3, :'e3', 5, 6)::text as v3 \gset
+\set QUIET off
+select (:'v3')::jsonb -> 'deja' = 'false'::jsonb as valide_attendu_t,
+       (select instantane -> 'labels' -> 0 ->> 'justificatif_chemin' = 'a5500000-0000-4000-8000-00000000000a/certificat.pdf'
+          from public.devis_figes where devis_id = :D3) as certificat_fige_attendu_t,
+       (select instantane -> 'sous_traitants' -> 0 ->> 'label_justificatif_chemin' = 'a5500000-0000-4000-8000-00000000000a/justificatif.pdf'
+          from public.devis_figes where devis_id = :D3) as justificatif_fige_attendu_t;
 rollback;
 \echo '--- 14 f. la recherche du fichier compare le nom en « C », la collation de l index du stockage (BS-9) (attendu : t)'
 select position('o.name collate "C" = q.chemin' in prosrc) > 0 as collate_c_attendu_t
@@ -1301,4 +1459,4 @@ rollback;
 \set QUIET on
 drop function if exists public.essai_55_tente(text);
 \set QUIET off
-\echo 'FIN — 35 refus attendus'
+\echo 'FIN — 40 refus attendus'

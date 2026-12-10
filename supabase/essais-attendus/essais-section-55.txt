@@ -8,8 +8,8 @@ oracle: 2
 essai: essais-section-55
 
 [partie essai]
-erreurs: 35
-valeurs-jugees: 218
+erreurs: 40
+valeurs-jugees: 234
 [erreurs]
 | @ --- 3 bis. le superutilisateur insère un devis déjà « remis », numéroté : il naît brouillon ou pas du tout (attendu : ERROR OP003)
 |   OP003 Un devis naît brouillon : il ne se valide que par « Valider et numéroter ».
@@ -18,6 +18,8 @@ valeurs-jugees: 218
 | @ --- 6 bis. D3 avec (5, 5), les versions de l application d aujourd hui (attendu : ERROR OP028)
 |   OP028 Cette version de l’application ne compose pas les devis comme la base d’Opus l’attend : mettez Opus à jour, puis réessayez. Rien n’a été validé.
 | @ --- 7. D3 : l aperçu, puis l objet changé, puis la validation avec l empreinte vue (attendu : ERROR OP029)
+|   OP029 Ce devis a changé depuis votre aperçu (ce que vous y avez écrit, « Mon entreprise », la fiche de votre client, ou le jour) : regardez-le de nouveau avant de le valider. Rien n’a été validé.
+| @ --- 7 b. le statut d Opus change entre l aperçu et la validation : D3 refusé (attendu : ERROR OP029)
 |   OP029 Ce devis a changé depuis votre aperçu (ce que vous y avez écrit, « Mon entreprise », la fiche de votre client, ou le jour) : regardez-le de nouveau avant de le valider. Rien n’a été validé.
 | @ --- 8. D3 sans délai d exécution (attendu : ERROR OP030)
 |   OP030 Il manque encore 1 point pour valider ce devis : regardez « Pour le remettre ». Rien n’a été validé.
@@ -61,6 +63,8 @@ valeurs-jugees: 218
 |   OP031 Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : il ne peut pas être validé. Rien n’a été validé.
 | @ --- 13 bis. D3 lié à la demande de P ET à l urgence de Q ; Q bloque A (attendu : ERROR OP031)
 |   OP031 Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : il ne peut pas être validé. Rien n’a été validé.
+| @ --- 13 quater. A rattache D3 à la demande de P, PUIS A bloque P, PUIS A valide D3 (attendu : ERROR OP031)
+|   OP031 Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : il ne peut pas être validé. Rien n’a été validé.
 | @ --- 14 a. le logo de A cité, absent du stockage (attendu : ERROR OP032)
 |   OP032 Votre logo n’a pas pu être lu : choisissez-le de nouveau dans « Mon entreprise », « Présentation de vos devis », puis réessayez. Rien n’a été validé.
 | @ --- 14 b. le logo est un PDF déposé dans logos (attendu : ERROR OP032)
@@ -69,6 +73,12 @@ valeurs-jugees: 218
 |   OP032 Votre logo n’a pas pu être lu : choisissez-le de nouveau dans « Mon entreprise », « Présentation de vos devis », puis réessayez. Rien n’a été validé.
 | @ --- 14 d. l attestation décennale citée, absente du stockage (attendu : ERROR OP032)
 |   OP032 Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (une attestation d’assurance) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.
+| @ --- 14 g. l attestation décennale présente, mais de 0 octet (attendu : ERROR OP032)
+|   OP032 Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (une attestation d’assurance) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.
+| @ --- 14 h. le certificat d un signe de qualité cité, absent du stockage (attendu : ERROR OP032)
+|   OP032 Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (le certificat d’un signe de qualité) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.
+| @ --- 14 i. le justificatif d un sous-traitant cité, absent du stockage (attendu : ERROR OP032)
+|   OP032 Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (le justificatif d’un sous-traitant) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.
 | @ --- 15 a. l aperçu (attendu : ERROR 42501)
 |   42501 permission denied for function apercu_du_devis
 | @ --- 15 b. la validation (attendu : ERROR 42501)
@@ -103,6 +113,9 @@ valeurs-jugees: 218
 | aucun_motif_attendu_t = t
 | motifs_attendu_2 = 2
 | meme_ordre_attendu_t = t
+| statut_compte_attendu_t = t
+| jour_compte_attendu_t = t
+| annee_compte_attendu_t = t
 | numero_attendu_t = t
 | rang_attendu_t = t
 | pas_deja_attendu_t = t
@@ -142,6 +155,8 @@ valeurs-jugees: 218
 | phrase_attendu_t = t
 | valide_attendu_t = t
 | versions_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
 | code_attendu_t = t
 | phrase_attendu_t = t
 | code_attendu_t = t
@@ -219,8 +234,19 @@ valeurs-jugees: 218
 | phrase_attendu_t = t
 | code_attendu_t = t
 | phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
 | valide_attendu_t = t
 | logo_fige_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| valide_attendu_t = t
+| certificat_fige_attendu_t = t
+| justificatif_fige_attendu_t = t
 | collate_c_attendu_t = t
 | volatilite_apercu_attendu_s = s
 | definer_apercu_attendu_f = f
@@ -340,6 +366,16 @@ valeurs-jugees: 218
 | motifs_attendu_2 | meme_ordre_attendu_t
 | ----
 | 2 | t
+| (1 row)
+|
+| ROLLBACK
+| --- 1 c. l empreinte porte le statut d Opus, le jour et l année : chacun changé seul la change (attendu : t | t | t)
+| BEGIN
+| SET
+| SET
+| statut_compte_attendu_t | jour_compte_attendu_t | annee_compte_attendu_t
+| ----
+| t | t | t
 | (1 row)
 |
 | ROLLBACK
@@ -465,6 +501,18 @@ valeurs-jugees: 218
 | ERREUR OP029 Ce devis a changé depuis votre aperçu (ce que vous y avez écrit, « Mon entreprise », la fiche de votre client, ou le jour) : regardez-le de nouveau avant de le valider. Rien n’a été validé.
 | ROLLBACK
 | --- 7 a. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 7 b. le statut d Opus change entre l aperçu et la validation : D3 refusé (attendu : ERROR OP029)
+| BEGIN
+| SET
+| SET
+| ERREUR OP029 Ce devis a changé depuis votre aperçu (ce que vous y avez écrit, « Mon entreprise », la fiche de votre client, ou le jour) : regardez-le de nouveau avant de le valider. Rien n’a été validé.
+| ROLLBACK
+| --- 7 b bis. le code et la phrase (attendu : t | t)
 | code_attendu_t | phrase_attendu_t
 | ----
 | t | t
@@ -827,6 +875,20 @@ valeurs-jugees: 218
 | (1 row)
 |
 | ROLLBACK
+| --- 13 quater. A rattache D3 à la demande de P, PUIS A bloque P, PUIS A valide D3 (attendu : ERROR OP031)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| INSERT 0 1
+| ERREUR OP031 Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : il ne peut pas être validé. Rien n’a été validé.
+| ROLLBACK
+| --- 13 quater a. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
 |
 | ##### 14. OP032 : LES FICHIERS QUE LA PAGE CITE #####
 | --- 14 a. le logo de A cité, absent du stockage (attendu : ERROR OP032)
@@ -892,6 +954,63 @@ valeurs-jugees: 218
 | valide_attendu_t | logo_fige_attendu_t
 | ----
 | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 14 g. l attestation décennale présente, mais de 0 octet (attendu : ERROR OP032)
+| BEGIN
+| UPDATE 1
+| SET
+| SET
+| ERREUR OP032 Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (une attestation d’assurance) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.
+| ROLLBACK
+| --- 14 g bis. le code et la phrase des AUTRES fichiers (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 14 h. le certificat d un signe de qualité cité, absent du stockage (attendu : ERROR OP032)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| UPDATE 1
+| ERREUR OP032 Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (le certificat d’un signe de qualité) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.
+| ROLLBACK
+| --- 14 h bis. le code et la phrase du CERTIFICAT (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 14 i. le justificatif d un sous-traitant cité, absent du stockage (attendu : ERROR OP032)
+| BEGIN
+| INSERT 0 1
+| INSERT 0 1
+| INSERT 0 1
+| SET
+| SET
+| UPDATE 1
+| ERREUR OP032 Un fichier que ce devis cite n’a pas été trouvé, ou n’a pas pu être lu (le justificatif d’un sous-traitant) : joignez-le de nouveau dans « Mon entreprise », puis réessayez. Rien n’a été validé.
+| ROLLBACK
+| --- 14 i bis. le code et la phrase du JUSTIFICATIF (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 14 j. les deux fichiers présents : D3 se valide, le bloc cite les deux (le « t » qui rend crédibles 14 h et 14 i) (attendu : t | t | t)
+| BEGIN
+| INSERT 0 1
+| INSERT 0 1
+| INSERT 0 2
+| SET
+| SET
+| UPDATE 1
+| valide_attendu_t | certificat_fige_attendu_t | justificatif_fige_attendu_t
+| ----
+| t | t | t
 | (1 row)
 |
 | ROLLBACK
@@ -1185,4 +1304,4 @@ valeurs-jugees: 218
 |
 | ROLLBACK
 |
-| FIN — 35 refus attendus
+| FIN — 40 refus attendus

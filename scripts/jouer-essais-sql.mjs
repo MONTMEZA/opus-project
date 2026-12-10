@@ -1393,7 +1393,14 @@ async function jouerProcedure(g, decor, p, sorties) {
           + `(select count(*) from public.devis_figes where pro_id = '${V_A}'), `
           + `(select count(*) from public.devis_compteurs where pro_id = '${V_A}')`).split('\t');
         if (devis !== '0' || blocs !== '0' || compteurs !== '0') pb.push(`après la suppression : ${devis} devis, ${blocs} bloc(s), ${compteurs} compteur(s) au lieu de 0, 0, 0.`);
+      } else {
+        /* Banc de 2c-3b-1 (AT-H1) : un nom changé dans PROCEDURES_A_DEUX
+           sans sa branche ne jouait plus RIEN, et la procédure passait au
+           vert. Une procédure qu'aucune branche ne joue est un rouge. */
+        pb.push(`aucune branche ne joue « ${p.nom} » : la procédure n’a pas eu lieu.`);
       }
+    } else {
+      pb.push(`aucune branche ne joue « ${p.nom} » : la procédure n’a pas eu lieu.`);
     }
   } catch (e) {
     pb.push(`la procédure n’a pas pu se jouer : ${e.message.split('\n')[0]}`);

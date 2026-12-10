@@ -958,6 +958,18 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
       permises: ['tient_le_label', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
     { tables: /\bemetteur_sous_traitants\b/,
       permises: ['tient_le_sous_traitant', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis'] },
+    /* LA HUITIÈME, au banc de 2c-3b-1 (section 55) : les blocs figés et les
+       compteurs des numéros. Un bloc figé porte l'instantané ENTIER — les
+       prix de chaque ligne compris — : il est sous l'engagement « Vos tarifs
+       et vos prix » comme les tables du devis. La liste « devis » ci-dessus
+       ne le couvrait PAS : `devis_figes` n'a pas de frontière de mot après
+       « devis » (le trait de soulignement est une lettre), et une fonction
+       `security invoker` de plus qui le lisait ne rougissait nulle part
+       (MESURÉ par le banc, L8). Ses lecteurs d'aujourd'hui : `fige_le_devis`
+       (un devis ne passe « remis » qu'avec son bloc), `valider_devis` (qui
+       l'écrit, et lit le bloc d'un devis déjà validé), l'export. */
+    { tables: /\bdevis_(figes|compteurs)\b/,
+      permises: ['fige_le_devis', 'valider_devis', 'mes_donnees'] },
   ];
   const sansCommentairesSql = (t) => {
     let sortie = '';

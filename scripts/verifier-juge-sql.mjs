@@ -54,7 +54,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  ESSAIS, HORS_LISTE, PARITES, ORACLE, DOSSIER_ATTENDUS,
+  ESSAIS, HORS_LISTE, PARITES, PROCEDURES_A_DEUX, ORACLE, DOSSIER_ATTENDUS,
   analyser, auditer, casDeLaSortie, codeDuBilan, comparer, ecartsDeLaListe, essaiVersTexte, gardesDeFiger,
   juger, lireAttendus, lireSource, normaliseur, pariteVersTexte, verdictPropre,
 } from './jouer-essais-sql.mjs';
@@ -793,7 +793,11 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
     "+ `(select count(*) from public.devis_figes where pro_id = '${V_A}'), `",
     "+ `(select count(*) from public.devis_compteurs where pro_id = '${V_A}')`).split('\\t');",
     "if (devis !== '0' || blocs !== '0' || compteurs !== '0') pb.push(`après la suppression : ${devis} devis, ${blocs} bloc(s), ${compteurs} compteur(s) au lieu de 0, 0, 0.`);",
+    "} else {",
+    "pb.push(`aucune branche ne joue « ${p.nom} » : la procédure n’a pas eu lieu.`);",
     "}",
+    "} else {",
+    "pb.push(`aucune branche ne joue « ${p.nom} » : la procédure n’a pas eu lieu.`);",
     "}",
     "} catch (e) {",
     "pb.push(`la procédure n’a pas pu se jouer : ${e.message.split('\\n')[0]}`);",
@@ -811,6 +815,45 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
     + 'sessions — : forme figée', procedures !== '' && procedures === fige(PROCEDURES),
   procedures === '' ? '« const COMME_V = [ » puis « async function jouerProcedure( » introuvables, ou là deux fois, ou dans le désordre'
     : ecart(procedures, fige(PROCEDURES)));
+
+  /* Banc de 2c-3b-1 (AT-H1) : le NOM d'une procédure est ce qui choisit sa
+     branche dans `jouerProcedure` (figée ci-dessus). Un nom changé dans
+     PROCEDURES_A_DEUX, et pas dans sa branche, ne jouait plus rien : la
+     procédure passait au vert sans rien éprouver, et le compte des entrées
+     (`FIGES`) restait juste. Les huit noms sont donc figés, dans leur ordre ;
+     en changer un se DÉCIDE, avec sa branche, dans le même commit. */
+  const NOMS_DES_PROCEDURES = [
+    'concurrence-sans-temoin', 'concurrence-avec-temoin', 'requete-tardive', 'plafond-par-demande',
+    'validation-meme-devis', 'validation-deux-devis', 'validation-contre-ligne', 'validation-contre-suppression',
+  ];
+  const noms = PROCEDURES_A_DEUX.map((p) => p.nom);
+  verifier('`PROCEDURES_A_DEUX` porte EXACTEMENT ces huit noms, dans cet ordre — chacun choisit une branche de `jouerProcedure`',
+    noms.length === NOMS_DES_PROCEDURES.length && noms.every((n, i) => n === NOMS_DES_PROCEDURES[i]),
+    `reçu : ${noms.join(', ')}`);
+
+  /* Banc de 2c-3b-1 (AT-H3) : `attendreLeSommeil` est la SEULE garantie que
+     la seconde session part quand la première DORT (son `pg_sleep`, ou celui
+     du témoin de l'essai 49). Rendue immédiate, P3 a) passait sans que la
+     ligne ait été retenue PENDANT la validation : le croisement n'avait pas
+     lieu, la validation pouvait passer la première, et la ligne était
+     refusée avec la même phrase — un vert qui n'éprouvait rien. Forme figée. */
+  const SOMMEIL = [
+    "async function attendreLeSommeil(g, base) {",
+    "const fin = Date.now() + 30000;",
+    "while (Date.now() < fin) {",
+    "const n = g.requete(`select count(*) from pg_stat_activity where datname = '${base}' and wait_event = 'PgSleep'`);",
+    "if (Number(n) >= 1) return true;",
+    "await new Promise((r) => setTimeout(r, 50));",
+    "}",
+    "return false;",
+    "}",
+  ];
+  const dsom = unique(jouer, 'async function attendreLeSommeil(');
+  const fsom = dsom < 0 ? -1 : jouer.indexOf('\n}\n', dsom);
+  const sommeil = dsom < 0 || fsom < 0 ? '' : forme(jouer.slice(dsom, fsom + 2));
+  verifier('`attendreLeSommeil` — la seconde session d’une procédure ne part que quand la première DORT — : forme figée',
+    sommeil !== '' && sommeil === fige(SOMMEIL),
+    sommeil === '' ? '`async function attendreLeSommeil(` introuvable, ou là deux fois' : ecart(sommeil, fige(SOMMEIL)));
 
   const scripts = PARITES.map((p) => p.script);
   verifier('chaque générateur de `PARITES` a sa forme figée ici, et aucune forme figée n’est orpheline (une parité ajoutée fige SON générateur)',
