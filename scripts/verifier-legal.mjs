@@ -3148,7 +3148,9 @@ console.log('\nÉtape 2b-2 — la déclaration sur l’honneur, à quel titre, l
      sens. LA GARDE, une PROPRIÉTÉ : ce classement ne vaut que tant qu'aucun
      fichier de `src/` n'appelle `valider_devis` (commentaires retirés) — le
      jour où le geste existe (2c-3b-4b), ces quatre colonnes rougissent
-     d'elles-mêmes, jusqu'à ce que la phrase des devis les nomme. */
+     d'elles-mêmes, jusqu'à ce que la phrase des devis les nomme ET qu'elles
+     QUITTENT cette liste pour `NOMMEES_DEVIS` (les DÉPLACER : laissées dans
+     les deux, la garde rougit encore — relecture CTL-6, MESURÉ). */
   const NOMMEES_QUAND_ON_VALIDERA = {
     annee: 'le numéro d’un devis validé : posé par la seule validation, qu’aucun écran n’appelle encore',
     rang: 'le numéro d’un devis validé : posé par la seule validation, qu’aucun écran n’appelle encore',
@@ -3160,7 +3162,8 @@ console.log('\nÉtape 2b-2 — la déclaration sur l’honneur, à quel titre, l
     .filter((f) => /\bvalider_devis\b/.test(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')));
   const enAttente = appelleValider.length === 0 ? NOMMEES_QUAND_ON_VALIDERA : {};
   verifier('les quatre colonnes de la validation (annee, rang, numero, remis_le) ne sont en attente de leur phrase QUE tant qu’aucun '
-    + 'fichier de src/ n’appelle valider_devis — ensuite, la phrase des devis les nomme (cahier 2c-3b, §6.7, commit 2c-3b-4b)',
+    + 'fichier de src/ n’appelle valider_devis — ensuite, la phrase des devis les nomme, et elles passent de NOMMEES_QUAND_ON_VALIDERA '
+    + 'à NOMMEES_DEVIS (cahier 2c-3b, §6.7, commit 2c-3b-4b)',
   Object.keys(NOMMEES_QUAND_ON_VALIDERA).every((c) => colonnesDevis.includes(c) && !(c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS))
     && (appelleValider.length === 0 || Object.keys(NOMMEES_QUAND_ON_VALIDERA).every((c) => !(c in enAttente))),
   appelleValider.length ? `appellent valider_devis : ${appelleValider.join(', ')}` : '');

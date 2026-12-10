@@ -244,7 +244,11 @@ export const PROCEDURES_A_DEUX = [
   { nom: 'validation-meme-devis', titre: 'P1 : deux validations du MÊME devis — la seconde attend, puis « déjà », le même numéro' },
   { nom: 'validation-deux-devis', titre: 'P2 : deux devis de la même entreprise validés en même temps — les rangs 1 et 2' },
   { nom: 'validation-contre-ligne', titre: 'P3 : une ligne écrite pendant la validation, dans les deux ordres — la LIGNE refusée, avec sa phrase' },
-  { nom: 'validation-contre-suppression', titre: 'P4 : la validation contre la suppression du compte du même artisan — aucun interblocage' },
+  { nom: 'validation-contre-suppression', titre: 'P4 : la validation d’abord, contre la suppression du compte du même artisan — la suppression attend ; aucun interblocage' },
+  /* La relecture de 2c-3b-1 (CON-1) : l'AUTRE ordre, que P4 ne jouait pas
+     (son devis n'a aucun lien), s'interbloquait sur un devis LIÉ à une
+     demande ou à une urgence reçue (40P01, mesuré). */
+  { nom: 'validation-apres-suppression', titre: 'P4 b : la suppression du compte d’abord, sur un devis lié à une demande puis à une urgence — la validation attend, puis OP027 ; aucun interblocage' },
 ];
 
 /* --------------------------------------------------------------------------
@@ -1213,6 +1217,7 @@ const ligneV = `insert into public.devis_lignes (devis_id, ordre, type, designat
    « Ce devis est validé : il ne se modifie plus. ». */
 const PHRASE_LIGNES = 'Ce devis est validé : ses lignes ne se modifient plus. Rien n’a été enregistré.';
 const PHRASE_DEVIS = 'Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.';
+const PHRASE_OP027 = 'Ce devis n’existe pas, ou il n’est pas le vôtre.';
 /* La réponse jsonb d'une validation, lue dans la sortie de la session (le
    numéro n'est jamais écrit dans ce script : il porte l'année, CT-2). */
 function reponseDeValidation(texte) {
@@ -1393,6 +1398,45 @@ async function jouerProcedure(g, decor, p, sorties) {
           + `(select count(*) from public.devis_figes where pro_id = '${V_A}'), `
           + `(select count(*) from public.devis_compteurs where pro_id = '${V_A}')`).split('\t');
         if (devis !== '0' || blocs !== '0' || compteurs !== '0') pb.push(`après la suppression : ${devis} devis, ${blocs} bloc(s), ${compteurs} compteur(s) au lieu de 0, 0, 0.`);
+      } else if (p.nom === 'validation-apres-suppression') {
+        /* P4 b (relecture CON-1) : la SUPPRESSION du compte d'abord, sur D1
+           LIÉ à la demande de P (a), puis à son urgence (b). Un témoin la fait
+           dormir 3 s AVANT `delete from public.users` (son étape 4) : à cet
+           instant, son étape 2 a déjà vidé le lien de D1 (la cascade des
+           demandes et des urgences reçues), donc le tient. La validation
+           part pendant ce sommeil. Tant que la suppression ne prenait la
+           fiche qu'à l'étape 4, les deux s'interbloquaient (40P01, mesuré par
+           les deux liens) ; elle la prend désormais à sa première ligne : la
+           validation attend, puis ne trouve plus le devis (OP027). */
+        for (const [lettre, b, lien] of [['a', base, `quote_request_id = '${V_QA}'`], ['b', `${base}_b`, `sos_request_id = '${V_SQ}'`]]) {
+          if (b !== base) {
+            g.creerBase(b, decor);
+            poser(b);
+          }
+          try {
+            const qb = (sql) => g.requete(sql, b);
+            qb(`update public.devis set ${lien}, generation = generation + 1 where id = '${V_D1}'`);
+            qb('create function public.essai_55_temoin_users() returns trigger language plpgsql as $f$ '
+              + 'begin perform pg_sleep(3); return old; end; $f$');
+            qb('create trigger zz_essai_55_temoin before delete on public.users '
+              + 'for each row execute function public.essai_55_temoin_users()');
+            const r = await sur(b, [...COMME_V, 'select public.preparer_suppression_compte() is not null as suppr', 'commit'],
+              [...COMME_V, validerV(V_D1), 'commit']);
+            if (r.r1.code !== 0) pb.push(`${lettre}) la suppression du compte a échoué : « ${premiereErreur(r.r1.texte)} »`);
+            if (r.r2.code === 0) pb.push(`${lettre}) la validation est passée pendant la suppression du compte : « ${(reponseDeValidation(r.r2.texte) || {}).numero} »`);
+            else if (!/OP027/.test(r.r2.texte) || !r.r2.texte.includes(PHRASE_OP027)) pb.push(`${lettre}) la validation n’a pas été refusée par OP027 : « ${premiereErreur(r.r2.texte)} »`);
+            if (r.d2 <= 1000) pb.push(`${lettre}) la validation n’a pas attendu la suppression du compte.`);
+            const [devis, blocs, compteurs, comptes] = qb(`select (select count(*) from public.devis where pro_id = '${V_A}'), `
+              + `(select count(*) from public.devis_figes where pro_id = '${V_A}'), `
+              + `(select count(*) from public.devis_compteurs where pro_id = '${V_A}'), `
+              + `(select count(*) from public.users where id = '${V_A}')`).split('\t');
+            if (devis !== '0' || blocs !== '0' || compteurs !== '0' || comptes !== '0') {
+              pb.push(`${lettre}) après la suppression : ${devis} devis, ${blocs} bloc(s), ${compteurs} compteur(s), ${comptes} compte(s) au lieu de 0, 0, 0, 0.`);
+            }
+          } finally {
+            if (b !== base) g.supprimerBase(b);
+          }
+        }
       } else {
         /* Banc de 2c-3b-1 (AT-H1) : un nom changé dans PROCEDURES_A_DEUX
            sans sa branche ne jouait plus RIEN, et la procédure passait au

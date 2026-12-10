@@ -10,10 +10,11 @@
 --    psql -d opus -v ON_ERROR_STOP=0 -v VERBOSITY=verbose -f supabase/essais-section-55.sql
 --
 --  `npm run essais-sql` le fait tout seul, et juge sa sortie par son oracle
---  (supabase/essais-attendus/essais-section-55.txt). Les QUATRE procédures à
---  deux sessions (P1 à P4 : deux validations du même devis, deux devis de la
---  même entreprise, une ligne écrite pendant la validation, la validation
---  contre la suppression du compte) ne tiennent pas dans un seul `psql -f` :
+--  (supabase/essais-attendus/essais-section-55.txt). Les CINQ procédures à
+--  deux sessions (P1 à P4 b : deux validations du même devis, deux devis de
+--  la même entreprise, une ligne écrite pendant la validation, la validation
+--  contre la suppression du compte dans les DEUX ordres — P4 b, sur un devis
+--  lié, après la relecture CON-1) ne tiennent pas dans un seul `psql -f` :
 --  elles sont écrites dans scripts/jouer-essais-sql.mjs (PROCEDURES_A_DEUX),
 --  avec leur décor et leur oracle EN VALEURS.
 --
@@ -23,8 +24,10 @@
 --  l'identité se posent par `set local`, chacun dans son propre ordre,
 --  JAMAIS dans un bloc `do`. Chaque titre qui refuse annonce « (attendu :
 --  ERROR … ) », et `npm run essais-sql` revérifie chaque annonce (l'audit) ;
---  le code ET la phrase de chaque refus sont jugés EN SQL
---  (`:LAST_ERROR_SQLSTATE`, `:LAST_ERROR_MESSAGE`). L'essai écrit lui-même,
+--  le code ET la phrase de chaque refus d'OPUS (un code `OP…`) sont jugés EN
+--  SQL (`:LAST_ERROR_SQLSTATE`, `:LAST_ERROR_MESSAGE`) ; les refus 42501
+--  (cas 9 f à 9 h, 15 a à 15 d) sont jugés par l'oracle, qui compare le
+--  message ENTIER de chaque erreur (relecture CTL-9). L'essai écrit lui-même,
 --  à la fin, son compte de refus : le compte vu doit l'égaler.
 --
 --  AUCUN ORACLE NE PORTE UN NUMÉRO NI UNE ANNÉE (critique CT-2) : le numéro
@@ -49,7 +52,10 @@
 --        remettre » dans l'ordre de `motifs_refus_remise` ;
 --    2   A valide D1 (committé) : le numéro de l'année de Paris, rang 1 ; le
 --        devis « remis » et ses quatre colonnes ; le bloc (14 clés, version
---        3, l'empreinte vue, « essai », 5, 6) ; le compteur à 1 ;
+--        3, l'empreinte vue, « essai », 5, 6) ; le compteur à 1 ; 2 e et 2 f :
+--        l'EXPORT de A porte ce bloc et ce compteur, celui de B rien
+--        (relecture CTL-5 : aucun essai n'exécutait le contenu de ces deux
+--        clés) ;
 --    3   la même validation, une seconde fois : `deja`, le même numéro, la
 --        même date, rien de récrit ; 3 bis : le superutilisateur ne fait pas
 --        NAÎTRE un devis validé (BS-13) ;
@@ -70,6 +76,12 @@
 --        modifié, un bloc retiré seul, un compteur qui recule ou se retire —
 --        OP003 ; les colonnes du DOCUMENT d'un bloc passent ; la date et
 --        l'année d'un devis validé s'accordent (`devis_remis_check`) ;
+--        11 b quater : CHAQUE autre colonne du bloc, la liste lue dans le
+--        catalogue (relecture CTL-2) ; 11 d quater : un compteur qui change
+--        d'année ou d'entreprise (CTL-3) ; 11 g : un bloc posé à la main
+--        PUIS le statut — refusé sans compteur, et un bloc à une empreinte
+--        quelconque ne naît pas (SEC-1) ; 11 h : un bloc égaré sur un
+--        brouillon se retire, et la vraie validation passe ensuite ;
 --    12  B sur le devis VALIDÉ de A, une empreinte fausse : OP027, et la
 --        phrase ne porte AUCUN numéro (CT-3) ; sur un brouillon de A ; B ne
 --        lit ni bloc ni compteur ;
@@ -92,7 +104,14 @@
 --        schema.sql`, jamais une copie du bloc ;
 --    21  le 10 000e numéro ;
 --    22  la porte D11 ne laisse passer QUE les liens, et seulement vers
---        vide.
+--        vide — les TROIS liens : le client (22 bis), la demande et
+--        l'urgence (22 quater, 22 quinquies : relecture CTL-1) ;
+--    23  ce que seule la forme entière de `valider_devis` gardait (relecture
+--        CTL-4) : un logo JPEG validé, un logo à la borne de l'espace
+--        `logos` validé, une attestation cherchée dans le BON espace, une
+--        empreinte vide (OP029, jamais 23502), OP030 avant OP029, une
+--        composition hors de la liste (OP028), le blocage d'un TIERS sans
+--        effet.
 --
 --  Les SIRET sont FICTIFS (000055004 et 000055012, clés de Luhn justes,
 --  absents de tous les essais) ; les comptes sont préfixés a5500000.
@@ -356,6 +375,29 @@ commit;
 \set QUIET on
 select generation as g1, numero as n1 from public.devis where id = :D1 \gset
 \set QUIET off
+-- L'EXPORT (relecture CTL-5) : `mes_devis_valides` et
+-- `numerotation_de_mes_devis` ne valaient `[]` que dans l'essai 51d, sur une
+-- base sans devis validé ; rien n'en exécutait le contenu.
+\echo '--- 2 e. l export de A porte le bloc de D1 et son compteur (attendu : 1 | t | 1 | t)'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+with e as (select public.mes_donnees() as j)
+select jsonb_array_length(e.j->'mes_devis_valides') as blocs_de_a_attendu_1,
+       e.j->'mes_devis_valides'->0->>'devis_id' = :D1 as bloc_de_d1_attendu_t,
+       jsonb_array_length(e.j->'numerotation_de_mes_devis') as compteurs_de_a_attendu_1,
+       (e.j->'numerotation_de_mes_devis'->0->>'dernier')::int = 1 as dernier_attendu_t
+  from e;
+rollback;
+\echo '--- 2 f. l export de B ne porte rien de A (attendu : 0 | 0)'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :B;
+with e as (select public.mes_donnees() as j)
+select jsonb_array_length(e.j->'mes_devis_valides') as blocs_de_b_attendu_0,
+       jsonb_array_length(e.j->'numerotation_de_mes_devis') as compteurs_de_b_attendu_0
+  from e;
+rollback;
 
 
 \echo ''
@@ -760,6 +802,87 @@ rollback;
 select :'LAST_ERROR_SQLSTATE' = '23514' as code_attendu_t,
        position('devis_remis_check' in :'LAST_ERROR_MESSAGE') > 0 as contrainte_attendu_t,
        current_setting('session_replication_role') = 'origin' as origine_attendu_t;
+-- CHAQUE colonne du bloc hors des quatre du DOCUMENT (relecture CTL-2 : le
+-- cas 11 b n'éprouvait que `instantane` ; l'empreinte, le statut d'Opus, les
+-- versions et le devis du bloc rendus modifiables passaient tout). La liste
+-- est LUE dans le catalogue : une colonne ajoutée demain y entre seule, et
+-- son nombre change l'oracle. Une valeur par TYPE ; un type inconnu rend une
+-- ligne vide, et `types_connus` le dit.
+\echo '--- 11 b quater. CHAQUE colonne du bloc de D1 hors des quatre du DOCUMENT, changée SEULE, la liste lue dans le catalogue : refusée (attendu : t | t | t | 7)'
+begin;
+select bool_and(t.code = 'OP003') as codes_attendu_t,
+       bool_and(t.message = :'PH_BLOC') as phrases_attendu_t,
+       bool_and(c.sql is not null) as types_connus_attendu_t,
+       count(*) as colonnes_attendu_7
+  from (select format('update public.devis_figes set %I = %s where devis_id = %L', a.attname,
+                      case format_type(a.atttypid, a.atttypmod)
+                        when 'uuid' then 'gen_random_uuid()'
+                        when 'jsonb' then quote_literal('{"autre": true}') || '::jsonb'
+                        when 'text' then format('%I || %L', a.attname, '-autre')
+                        when 'integer' then format('%I + 1', a.attname)
+                        when 'bigint' then format('%I + 1', a.attname)
+                      end,
+                      :D1) as sql
+          from pg_attribute a
+         where a.attrelid = 'public.devis_figes'::regclass and a.attnum > 0 and not a.attisdropped
+           and a.attname not in ('document_chemin', 'document_octets', 'document_etag', 'document_range_le')) c,
+       lateral public.essai_55_tente(coalesce(c.sql, 'select 1')) t;
+rollback;
+\echo '--- 11 d quater. le compteur de A changé d année, ou d entreprise : refusé (attendu : t | t | 2)'
+begin;
+select bool_and(t.code = 'OP003') as codes_attendu_t,
+       bool_and(t.message = :'PH_RECULE') as phrases_attendu_t,
+       count(*) as essais_attendu_2
+  from (values (format('update public.devis_compteurs set annee = annee - 1 where pro_id = %L', :A)),
+               (format('update public.devis_compteurs set pro_id = %L where pro_id = %L', :B, :A))) c(sql),
+       lateral public.essai_55_tente(c.sql) t;
+rollback;
+-- LE CHEMIN DE L'ÉDITEUR SQL (relecture SEC-1) : le premier jet n'exigeait
+-- qu'un bloc pour passer un brouillon à « remis » ; un bloc posé à la main
+-- suffisait, le devis recevait un numéro que le compteur ignorait, et la
+-- vraie validation suivante échouait sur l'index du rang, en anglais
+-- (MESURÉ). Le figeage exige aussi un compteur qui couvre le rang, et un
+-- bloc ne naît qu'avec l'empreinte de sa photo.
+\echo '--- 11 g. un bloc à la BONNE empreinte posé à la main sur D3, puis le statut « remis » numéroté : sans compteur qui le couvre, refusé (attendu : ERROR OP003)'
+begin;
+insert into public.devis_figes (devis_id, pro_id, instantane, empreinte, statut_document, composition, gabarit)
+values (:D3, :A, '{}'::jsonb, public.empreinte_de_l_apercu('{}'::jsonb, 'essai'), 'essai', 5, 6);
+\set LAST_ERROR_SQLSTATE ''
+\set LAST_ERROR_MESSAGE ''
+update public.devis set statut = 'remis', annee = extract(year from now() at time zone 'Europe/Paris')::int, rang = 2,
+       numero = 'DEV-' || extract(year from now() at time zone 'Europe/Paris')::int || '-0002', remis_le = now(),
+       generation = generation + 1
+ where id = :D3;
+rollback;
+\echo '--- 11 g bis. le code et la phrase (attendu : t | t)'
+select :'LAST_ERROR_SQLSTATE' = 'OP003' as code_attendu_t,
+       :'LAST_ERROR_MESSAGE' = :'PH_VALIDER_SEUL' as phrase_attendu_t;
+\echo '--- 11 g ter. un bloc posé à la main avec une empreinte QUELCONQUE ne naît pas (attendu : ERROR OP003)'
+begin;
+\set LAST_ERROR_SQLSTATE ''
+\set LAST_ERROR_MESSAGE ''
+insert into public.devis_figes (devis_id, pro_id, instantane, empreinte, statut_document, composition, gabarit)
+values (:D3, :A, '{}'::jsonb, md5('x'), 'essai', 5, 6);
+rollback;
+\echo '--- 11 g quater. le code et la phrase (attendu : t | t)'
+select :'LAST_ERROR_SQLSTATE' = 'OP003' as code_attendu_t,
+       :'LAST_ERROR_MESSAGE' = :'PH_VALIDER_SEUL' as phrase_attendu_t;
+\echo '--- 11 h. un bloc ÉGARÉ sur le brouillon D3 se retire ; la vraie validation passe ensuite, rang 2 (attendu : DELETE 1, puis t | t)'
+begin;
+\set QUIET on
+insert into public.devis_figes (devis_id, pro_id, instantane, empreinte, statut_document, composition, gabarit)
+values (:D3, :A, '{}'::jsonb, public.empreinte_de_l_apercu('{}'::jsonb, 'essai'), 'essai', 5, 6);
+\set QUIET off
+delete from public.devis_figes where devis_id = :D3;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+\set QUIET on
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+select public.valider_devis(:D3, :'e3', 5, 6) ->> 'numero' as n3 \gset
+\set QUIET off
+select :'n3' = 'DEV-' || extract(year from now() at time zone 'Europe/Paris')::int || '-0002' as rang_deux_attendu_t,
+       (select f.empreinte = :'e3' from public.devis_figes f where f.devis_id = :D3) as vrai_bloc_attendu_t;
+rollback;
 
 
 \echo ''
@@ -1453,10 +1576,141 @@ delete from public.clients where id = :C1;
 \echo '--- 22 ter a. (attendu : t)'
 select statut = 'remis' and client_id is null as valide_sans_client_attendu_t from public.devis where id = :D1;
 rollback;
+-- La même clause « seulement vers vide », pour les deux autres liens
+-- (relecture CTL-1 : elles retirées, tout restait vert).
+\echo '--- 22 quater. un déclencheur qui REDIRIGE le lien de la DEMANDE de D1 (attendu : ERROR OP003)'
+begin;
+insert into public.quote_requests (id, client_id, professional_id, metier, description, ville, budget, statut) values
+ ('e5500000-0000-4000-8000-00000000a0a2', :B, :A, 'macon', 'Une autre demande', 'Lambesc', 'environ 1 000 €', 'accepte');
+create function public.essai_redirige_la_demande() returns trigger language plpgsql as $f$
+begin
+  update public.devis set quote_request_id = 'e5500000-0000-4000-8000-00000000a0a2'
+   where id = 'd5500000-0000-4000-8000-0000000000d1';
+  return old;
+end;
+$f$;
+create trigger zz_essai_redirige_la_demande after delete on public.clients
+  for each row execute function public.essai_redirige_la_demande();
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+\set LAST_ERROR_SQLSTATE ''
+\set LAST_ERROR_MESSAGE ''
+delete from public.clients where id = :C1;
+rollback;
+\echo '--- 22 quater a. le code et la phrase du devis (attendu : t | t)'
+select :'LAST_ERROR_SQLSTATE' = 'OP003' as code_attendu_t,
+       :'LAST_ERROR_MESSAGE' = :'PH_DEVIS' as phrase_attendu_t;
+\echo '--- 22 quinquies. un déclencheur qui REDIRIGE le lien de l URGENCE de D1 (attendu : ERROR OP003)'
+begin;
+insert into public.sos_requests (id, client_id, professional_id, metier_key, probleme_key, statut) values
+ ('e5500000-0000-4000-8000-00000000b0a2', :B, :A, 'plomberie', 'fuite', 'acceptee');
+create function public.essai_redirige_l_urgence() returns trigger language plpgsql as $f$
+begin
+  update public.devis set sos_request_id = 'e5500000-0000-4000-8000-00000000b0a2'
+   where id = 'd5500000-0000-4000-8000-0000000000d1';
+  return old;
+end;
+$f$;
+create trigger zz_essai_redirige_l_urgence after delete on public.clients
+  for each row execute function public.essai_redirige_l_urgence();
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+\set LAST_ERROR_SQLSTATE ''
+\set LAST_ERROR_MESSAGE ''
+delete from public.clients where id = :C1;
+rollback;
+\echo '--- 22 quinquies a. le code et la phrase du devis (attendu : t | t)'
+select :'LAST_ERROR_SQLSTATE' = 'OP003' as code_attendu_t,
+       :'LAST_ERROR_MESSAGE' = :'PH_DEVIS' as phrase_attendu_t;
+
+
+-- Sept comportements de `valider_devis` n'étaient gardés QUE par la copie de
+-- son corps entier (`verifier-legal`) : recopiée avec un changement, elle
+-- les laissait tous passer (relecture CTL-4, MESURÉ). Chaque cas passe par
+-- `essai_55_tente` : aucune erreur de psql de plus.
+\echo ''
+\echo '##### 23. CE QUE SEULE LA FORME ENTIÈRE DE valider_devis GARDAIT #####'
+\echo '--- 23 a. un logo JPEG de 900 octets (M2 permet le JPEG) : D3 validé (attendu : aucune)'
+begin;
+insert into storage.objects (bucket_id, name, metadata)
+values ('logos', 'a5500000-0000-4000-8000-00000000000a/logo-1234567890123.jpg', '{"size": 900, "mimetype": "image/jpeg"}');
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+update public.emetteur set logo_chemin = 'a5500000-0000-4000-8000-00000000000a/logo-1234567890123.jpg' where pro_id = :A;
+\set QUIET on
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+\set QUIET off
+select t.code as code_attendu_aucune
+  from public.essai_55_tente(format('select public.valider_devis(%L, %L, 5, 6)', :D3, :'e3')) t;
+rollback;
+\echo '--- 23 b. un logo PNG de 2 097 152 octets, la borne de l espace logos : D3 validé (attendu : aucune)'
+begin;
+insert into storage.objects (bucket_id, name, metadata)
+values ('logos', 'a5500000-0000-4000-8000-00000000000a/logo-1234567890123.png', '{"size": 2097152, "mimetype": "image/png"}');
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+update public.emetteur set logo_chemin = :LOGO where pro_id = :A;
+\set QUIET on
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+\set QUIET off
+select t.code as code_attendu_aucune
+  from public.essai_55_tente(format('select public.valider_devis(%L, %L, 5, 6)', :D3, :'e3')) t;
+rollback;
+\echo '--- 23 c. l attestation présente dans logos, ABSENTE de documents : refusée (attendu : OP032 | t)'
+begin;
+delete from storage.objects where bucket_id = 'documents' and name = 'a5500000-0000-4000-8000-00000000000a/attestation.pdf';
+insert into storage.objects (bucket_id, name, metadata)
+values ('logos', 'a5500000-0000-4000-8000-00000000000a/attestation.pdf', '{"size": 900, "mimetype": "application/pdf"}');
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+\set QUIET on
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+\set QUIET off
+select t.code as code_attendu_op032, t.message = :'PH_OP032_ATT' as phrase_attendu_t
+  from public.essai_55_tente(format('select public.valider_devis(%L, %L, 5, 6)', :D3, :'e3')) t;
+rollback;
+\echo '--- 23 d. une empreinte VIDE : OP029, jamais une erreur en anglais (attendu : OP029 | t)'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+select t.code as code_attendu_op029, t.message = :'PH_OP029' as phrase_attendu_t
+  from public.essai_55_tente(format('select public.valider_devis(%L, null, 5, 6)', :D3)) t;
+rollback;
+\echo '--- 23 e. un point manque ET l empreinte est périmée : OP030 d abord (attendu : OP030)'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+update public.devis set delai_execution = null, generation = 10 where id = :D3;
+select t.code as code_attendu_op030
+  from public.essai_55_tente(format('select public.valider_devis(%L, %L, 5, 6)', :D3, :AUCUNE)) t;
+rollback;
+\echo '--- 23 f. (4, 6) : le bon gabarit, une composition hors de la liste (attendu : OP028)'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+\set QUIET on
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+\set QUIET off
+select t.code as code_attendu_op028
+  from public.essai_55_tente(format('select public.valider_devis(%L, %L, 4, 6)', :D3, :'e3')) t;
+rollback;
+\echo '--- 23 g. D3 rattaché à la demande de P ; P a bloqué QUELQU UN D AUTRE (B) : D3 validé (attendu : aucune)'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :P;
+insert into public.blocages (bloqueur_id, bloque_id) values (:P, :B);
+set local request.jwt.claim.sub = :A;
+update public.devis set quote_request_id = :QA, generation = 10 where id = :D3;
+\set QUIET on
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+\set QUIET off
+select t.code as code_attendu_aucune
+  from public.essai_55_tente(format('select public.valider_devis(%L, %L, 5, 6)', :D3, :'e3')) t;
+rollback;
 
 
 \echo ''
 \set QUIET on
 drop function if exists public.essai_55_tente(text);
 \set QUIET off
-\echo 'FIN — 40 refus attendus'
+\echo 'FIN — 44 refus attendus'

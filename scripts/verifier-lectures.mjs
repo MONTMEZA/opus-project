@@ -1291,7 +1291,11 @@ const EMPREINTES = {
      `numerotation_de_mes_devis` (`devis_compteurs`, le dernier rang donné,
      trié par `annee`), filtrées sur l'artisan ; leur FORME est comparée à
      la lettre plus bas. Rien d'autre n'a changé ; essais 51d (J1 et J1
-     quater : 53 clés) et 55 (cas 2 et 10) rejoués. */
+     quater : 53 clés, sur une base SANS devis validé : `[]`) et 55 (cas
+     2 e et 2 f, ajoutés par la relecture CTL-5 : l'export de A porte le
+     bloc de D1 et son compteur, celui de B rien de A ; avant eux, AUCUN
+     essai n'exécutait le CONTENU de ces deux clés — ce commentaire disait
+     « cas 2 et 10 », qui ne les lisent pas) rejoués. */
   mes_donnees: '8901e7ee84d87e8f2839729d88526b85e808b73dca99113d8175ec9d15f8e586',
 };
 for (const [nom, attendue] of Object.entries(EMPREINTES)) {

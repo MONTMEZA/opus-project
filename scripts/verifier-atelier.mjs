@@ -475,8 +475,14 @@ console.log('\nLes essais SQL : une liste fermée, hors de cette commande (étap
      validation (deux validations du même devis, deux devis de la même
      entreprise, une ligne écrite pendant la validation, la validation contre
      la suppression du compte), écrites dans le script avec leur oracle EN
-     VALEURS : 46 entrées. */
-  const FIGES = { essais: 36, procedures: 8, parites: 2 };
+     VALEURS : 46 entrées.
+     2c-3b-1, après sa relecture (CON-1) : les procédures 8 → 9, P4 b — la
+     suppression du compte d'abord, sur un devis LIÉ à une demande puis à
+     une urgence, la validation ensuite : P4 ne jouait que l'autre ordre, sur
+     un devis sans lien, et cet ordre-ci s'interbloquait (40P01, mesuré) tant
+     que `preparer_suppression_compte()` ne prenait pas la fiche en premier.
+     47 entrées. */
+  const FIGES = { essais: 36, procedures: 9, parites: 2 };
   const HORS_LISTE_FIGEE = ['essais-section-49-temoin'];
   verifier(`${FIGES.essais} essais, ${FIGES.procedures} procédures à deux sessions, ${FIGES.parites} parité : `
     + `${FIGES.essais + FIGES.procedures + FIGES.parites} entrées, le nombre figé`,

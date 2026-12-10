@@ -7888,6 +7888,171 @@ pour 2c-3b, avant qu'un devis ne se fige.
   ne la rouvre pas » sans dire que supprimer le fichier la rouvrait : écrit
   en (a), corrigé par la table.
 
+### Après l'étape 2c-3b-1 — ce qui reste (10/12/2026)
+
+La migration 1 de 2c-3b (`f6dd0eb`, `cc40b10`) — la base qui sait valider un
+devis : le numéro, le bloc figé, le compteur — a été relue une fois
+(« Accélérer ») sous trois angles, la sécurité (SEC), la concurrence (CON) et
+les contrôles (CTL), un contradicteur par constat. Aucun constat grave ; les
+« moyens » sont corrigés par le commit des corrections, avec deux cas d'essai
+de plus qui ne coûtaient presque rien ; le reste est écrit ici. **Rien n'est
+encore appliqué sur la vraie base, et rien ne se voit sur votre téléphone** :
+aucun écran ne valide encore un devis (ce sera 2c-3b-4b).
+
+**(a) Corrigé par la relecture**
+
+- [x] **SEC-1 — l'éditeur SQL validait un devis HORS de `valider_devis`.**
+  MESURÉ sur `cc40b10` : un bloc figé posé à la main, puis le statut
+  « remis » et un numéro, passaient (`INSERT 0 1`, `UPDATE 1`) sans toucher
+  au compteur ; la vraie validation suivante échouait alors sur l'index du
+  rang, en anglais (23505). Et un bloc égaré sur un BROUILLON faisait échouer
+  sa validation (23505) sans pouvoir être retiré (OP003). Trois commentaires
+  disaient le contraire (« par rien d'autre », « même l'éditeur SQL »).
+  **La correction** : le figeage exige le bloc ET un compteur qui couvre le
+  rang ; un bloc ne naît qu'avec l'empreinte de SA photo ; un bloc égaré sur
+  un brouillon se retire. Cas 11 g à 11 h de l'essai 55. **Ce qu'elle ne
+  couvre pas, et c'est dit dans `schema.sql`** : un superutilisateur qui fait
+  taire les déclencheurs, ou qui pose À LA FOIS un bloc juste et un compteur
+  (MESURÉ : ça passe) — c'est une garde contre l'erreur, pas contre un geste
+  délibéré. **Un écart à la correction proposée** : le contrôle
+  `f.pro_id = new.pro_id` n'a pas été ajouté, la clé étrangère composée du
+  bloc l'impose déjà (23503, MESURÉ). Et `verifier-portes` a réclamé ce
+  qu'il fallait : le déclencheur du bloc appelle désormais
+  `empreinte_de_l_apercu`, donc cette fonction doit rester exécutable par
+  qui écrit ; elle entre dans la liste des « gardiennes » de l'essai 43.
+- [x] **CON-1 — la validation et la suppression du compte s'interbloquaient
+  dans l'autre ordre.** MESURÉ sur `cc40b10` : un devis lié à une demande
+  (ou à une urgence) reçue ; l'artisan supprime son compte pendant qu'il le
+  valide → « deadlock detected » (40P01), une des deux opérations annulée.
+  La cause : la suppression vide d'abord le lien du devis (elle le
+  verrouille), puis touche la fiche ; la validation prend la fiche, puis le
+  devis. **La correction** : `preparer_suppression_compte()` prend la fiche
+  en PREMIER. MESURÉ après : la suppression passe (environ 3 s avec le
+  témoin), la validation attend puis répond « Ce devis n’existe pas, ou il
+  n’est pas le vôtre. » (OP027), et il ne reste rien du compte. Une
+  procédure de plus, **P4 b**, rejoue les deux liens à chaque passage de
+  `npm run essais-sql` (47 entrées). Sa livraison a un obstacle : voir (b).
+- [x] **CTL-2 — le bloc figé n'était éprouvé que sur UNE colonne.**
+  L'empreinte, le statut d'Opus, la composition, le gabarit, et (trouvé par
+  la contradiction) le devis du bloc pouvaient changer sans que rien
+  rougisse. Le cas 11 b quater éprouve CHAQUE colonne hors des quatre du
+  document, la liste LUE dans le catalogue (sept aujourd'hui) : une colonne
+  ajoutée demain y entre seule.
+- [x] **CTL-4 — sept comportements de `valider_devis` n'étaient gardés que
+  par la copie de son corps entier** (le logo JPEG, le logo à la borne de
+  l'espace, l'attestation cherchée dans le bon espace, l'empreinte vide,
+  OP030 avant OP029, la composition hors de la liste, le blocage d'un tiers
+  sans effet) : la section 23 de l'essai 55.
+- [x] **CTL-5 — aucun essai n'exécutait le CONTENU des deux clés nouvelles de
+  l'export** (`mes_devis_valides`, `numerotation_de_mes_devis`) : cas 2 e et
+  2 f ; le commentaire de `verifier-lectures` qui laissait croire le
+  contraire est corrigé.
+- [x] **CTL-1 et CTL-3 (mineurs, mais leurs cas étaient prêts)** : la porte
+  « seulement vers vide » d'un devis validé est éprouvée aussi pour la
+  demande et l'urgence (22 quater, 22 quinquies) ; un compteur qui change
+  d'année ou d'entreprise est refusé (11 d quater).
+- [x] **CTL-6** : le libellé et le commentaire de la garde « nommées quand on
+  validera » (`verifier-legal`) disent qu'il faudra DÉPLACER les quatre
+  colonnes. **CTL-9** : l'en-tête de l'essai 55 dit ce qu'il juge en SQL
+  (les refus d'Opus) et ce que juge l'oracle (les 42501).
+- [x] **CON-4 (une ceinture)** : la migration, construite hors du dépôt,
+  refuse tout si un index `idx_devis_rang` ou `idx_devis_numero` existe déjà
+  sans être l'index unique PARTIEL attendu (MESURÉ : un index ordinaire posé
+  → migration refusée, rien de créé). Un index ordinaire fait interbloquer la
+  procédure P3.
+- [x] Éprouvé par 22 sabotages joués dans un clone : chacun est refusé par le
+  cas qui le vise (le journal nomme le cas ; la suppression qui ne prend
+  plus la fiche, par P4 b : 40P01), sauf deux variantes de l'export (Y8b,
+  Y8c : le filtre de l'artisan retiré), sans effet sous la RLS dans l'essai,
+  et que seule `verifier-lectures` voit (mesuré : les 47 essais verts,
+  `npm run verifier` rouge par elle). Et deux NEUTRALISATIONS — le défaut
+  ET le cas qui le garde retirés ensemble, l'oracle refigé — restent vertes
+  partout (MESURÉ : `npm run essais-sql` et `npm run verifier` à 0) : le
+  compteur que `fige_le_devis` exige n'est gardé que par le cas 11 g, et le
+  verrou de la fiche dans `preparer_suppression_compte()` que par la
+  procédure P4 b. Retirer l'un de ces deux gardiens se décide.
+
+**(b) Ce qui reste**
+
+- [ ] **La livraison de CON-1 : le connecteur ne peut pas envoyer
+  `preparer_suppression_compte()`.** Son corps porte 18 lignes qui commencent
+  par `delete from` ; le connecteur Supabase refuse un texte qui contient un
+  tel ordre, même dans un corps de fonction (règle mesurée le 03/10, voir
+  CLAUDE.md). Cette fonction n'avait pas changé depuis le 29/09, avant qu'on
+  le sache. **Construit, hors du dépôt** : la fonction seule (aucune barre
+  oblique inverse), à coller par vous dans Supabase → SQL Editor, le même
+  jour que la migration 1 ; une lecture de son corps par le connecteur de
+  lecture le confirmera ensuite. Pourquoi c'est à décider maintenant : sans
+  elle, la vraie base garde l'interblocage, et `schema.sql` serait en avance
+  sur la base — le défaut que ce projet a déjà payé. Sans effet tant
+  qu'aucun écran ne valide : **au plus tard avant 2c-3b-4b**.
+- [ ] **CONTRE-SEC-1 (moyen, une décision) — un devis se VALIDE avec
+  « [à compléter : …] » sur sa page.** MESURÉ par la contradiction : une RC
+  professionnelle échue dont le fichier existe, une liste « Pour le
+  remettre » vide, et `valider_devis` numérote un devis dont la page porte
+  « [à compléter : la nouvelle attestation de votre responsabilité civile
+  professionnelle…] » — le crochet sans clé connu depuis 2c-2 (voir « Après
+  l'étape 2c-2 »). Jusqu'ici, ce n'était qu'un aperçu ; un devis validé ne se
+  corrige plus, et partira chez le client en 2c-4. La seule garde possible
+  est un POINT de la liste posé par la base (une assurance échue que la page
+  citera) : il change `motifs_refus_remise`, donc `cas-remise.json`, le
+  miroir et la parité. **Une condition de 2c-3b-4b**, à trancher avec vous.
+- [ ] **SEC-3 (mineur, et plus large qu'écrit) — OP032 refuse pour un fichier
+  que la page ne cite pas** : l'attestation manquante d'une RC pro, même
+  VALABLE, ou le certificat d'un signe de qualité échu, bloquent la
+  validation de TOUS les devis de l'entreprise (MESURÉ par la
+  contradiction). La correction : ne chercher que les fichiers que la page
+  cite. Pourquoi ça attend : elle touche `valider_devis` et doit se décider
+  avec CONTRE-SEC-1, qui va dans l'autre sens ; avant 2c-3b-4b.
+- [ ] **SEC-2 (mineur)** : quand le lien d'un devis VALIDÉ passe à vide (un
+  client qui quitte Opus), sa date « modifié » change — « Mes devis » est
+  trié par elle, et la mémoire des prix la cite ; et la ventilation par taux
+  d'un devis validé (`devis_tva`) n'est pas figée : l'éditeur SQL la récrit,
+  puis la même cascade recopie un faux total dans le devis (MESURÉ). Le bloc,
+  lui, garde la photo. La correction (un retour en tête de `tient_le_devis`
+  pour un devis validé, et un déclencheur de figeage sur `devis_tva`) est
+  mesurée par la contradiction ; elle change la forme entière de
+  `tient_le_devis` dans les contrôles : avec 2c-3b-2 ou 2c-3b-3.
+- [ ] **SEC-4 (mineur)** : le refus OP031 (le client vous a bloqué) se
+  contourne en détachant la demande du brouillon ; l'empreinte ne change même
+  pas. C'est la limite déjà écrite (le blocage suit un compte, pas une fiche
+  du carnet), maintenant dite dans le commentaire de la validation. La
+  question se posera vraiment à l'envoi : pour 2c-4.
+- [ ] **CON-2 (mineur)** : le rang suit l'ordre d'obtention du compteur, pas
+  la date de validation (MESURÉ : DEV-…-0002 daté quelques millisecondes
+  AVANT DEV-…-0001, deux validations simultanées du même compte). Pour un
+  devis, aucune règle ne demande une suite chronologique ; c'est dit en 55.1.
+  **Pour les factures**, qui en exigeront une (article du CGI cité de
+  mémoire par la relecture, à vérifier) : seule une date prise sous le
+  verrou du compteur ferme la fenêtre, et elle demande de refaire
+  `devis_remis_check` et l'instantané.
+- [ ] **CON-3 (mineur, une dette)** : la première étape de la validation
+  verrouille la fiche de l'APPELANT (`auth.uid()`), pas celle de l'entreprise
+  du devis. Vrai tant qu'« un compte = une entreprise » (votre décision du
+  04/10) ; le jour où un compagnon validerait, l'interblocage reviendrait
+  sans un mot (MESURÉ sous l'hypothèse). Et `mes_entreprises()` écrit aussi
+  `auth.uid()` en dur : la promesse « une seule fonction à changer » est
+  déjà fausse d'une fonction. C'est dit dans le commentaire.
+- [ ] **CON-5 (mineur)** : l'essai 55 n'attend pas que minuit du 31 décembre
+  à Paris soit passé (les procédures, si) : environ une seconde par an où il
+  rougirait sur un dépôt juste (MESURÉ sous une horloge fausse). La
+  correction, mesurée par la contradiction, se fera avec la prochaine
+  retouche de l'essai 55.
+- [ ] **CTL-7** : le message de `cc40b10` présente sa liste de trous comme
+  complète ; d'autres ont été mesurés depuis (CTL-1 à CTL-5, fermés ici). À
+  dire dans la documentation de 2c-3b-1 (CLAUDE.md).
+- [ ] **CTL-8 (mineur)** : la phrase d'OP029 (« ce devis a changé depuis
+  votre aperçu… ») oublie une cause : une règle d'Opus (le jour où `STATUT`
+  quitte `'essai'`, chaque aperçu ouvert avant fera dire à l'artisan qu'il a
+  changé quelque chose). Ses copies : `schema.sql` (55.7),
+  `REFUS_VALIDATION` dans `src/lib/erreurs.js`, `PH_OP029` de l'essai 55, le
+  corps copié dans `verifier-legal`, et l'oracle. Elle touche `src/` : avec
+  les textes de 2c-3b-4b.
+- [ ] **Vu en passant (LU)** : « Reprendre le brouillon le plus récent »
+  (`devisDeLaDemandeSupabase`, `api.js`) ne filtre pas les devis validés ; le
+  jour où un devis lié à une demande sera validé, il serait proposé comme un
+  brouillon, et chaque écriture recevrait OP003. Pour 2c-3b-4.
+
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 
 Votre image (le casque et « OPUS », noir sur orange) est devenue l'icône de

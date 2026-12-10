@@ -8,8 +8,8 @@ oracle: 2
 essai: essais-section-55
 
 [partie essai]
-erreurs: 40
-valeurs-jugees: 234
+erreurs: 44
+valeurs-jugees: 266
 [erreurs]
 | @ --- 3 bis. le superutilisateur insère un devis déjà « remis », numéroté : il naît brouillon ou pas du tout (attendu : ERROR OP003)
 |   OP003 Un devis naît brouillon : il ne se valide que par « Valider et numéroter ».
@@ -53,6 +53,10 @@ valeurs-jugees: 234
 |   OP003 Le compteur des numéros de devis ne se retire pas : un numéro donné ne doit jamais être redonné.
 | @ --- 11 f. déclencheurs muets, l année de D1 changée sans sa date (attendu : ERROR 23514)
 |   23514 new row for relation "devis" violates check constraint "devis_remis_check"
+| @ --- 11 g. un bloc à la BONNE empreinte posé à la main sur D3, puis le statut « remis » numéroté : sans compteur qui le couvre, refusé (attendu : ERROR OP003)
+|   OP003 Un devis ne se valide que par « Valider et numéroter ».
+| @ --- 11 g ter. un bloc posé à la main avec une empreinte QUELCONQUE ne naît pas (attendu : ERROR OP003)
+|   OP003 Un devis ne se valide que par « Valider et numéroter ».
 | @ --- 12 a. B valide D1 de A, VALIDÉ, avec une empreinte fausse (attendu : ERROR OP027)
 |   OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
 | @ --- 12 b. B valide D3 de A, brouillon (attendu : ERROR OP027)
@@ -90,6 +94,10 @@ valeurs-jugees: 234
 | @ --- 22. un déclencheur qui RÉÉCRIT l objet de D1 quand A supprime la fiche C1 (attendu : ERROR OP003)
 |   OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
 | @ --- 22 bis. un déclencheur qui REDIRIGE le client de D1 vers C2 (attendu : ERROR OP003)
+|   OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
+| @ --- 22 quater. un déclencheur qui REDIRIGE le lien de la DEMANDE de D1 (attendu : ERROR OP003)
+|   OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
+| @ --- 22 quinquies. un déclencheur qui REDIRIGE le lien de l URGENCE de D1 (attendu : ERROR OP003)
 |   OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
 [valeurs]
 | brouillons_attendu_3 = 3
@@ -136,6 +144,12 @@ valeurs-jugees: 234
 | entreprise_attendu_t = t
 | sans_document_attendu_t = t
 | compteur_attendu_1 = 1
+| blocs_de_a_attendu_1 = 1
+| bloc_de_d1_attendu_t = t
+| compteurs_de_a_attendu_1 = 1
+| dernier_attendu_t = t
+| blocs_de_b_attendu_0 = 0
+| compteurs_de_b_attendu_0 = 0
 | deja_attendu_t = t
 | meme_numero_attendu_t = t
 | meme_date_attendu_t = t
@@ -212,6 +226,19 @@ valeurs-jugees: 234
 | code_attendu_t = t
 | contrainte_attendu_t = t
 | origine_attendu_t = t
+| codes_attendu_t = t
+| phrases_attendu_t = t
+| types_connus_attendu_t = t
+| colonnes_attendu_7 = 7
+| codes_attendu_t = t
+| phrases_attendu_t = t
+| essais_attendu_2 = 2
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| rang_deux_attendu_t = t
+| vrai_bloc_attendu_t = t
 | code_attendu_t = t
 | phrase_attendu_t = t
 | sans_numero_attendu_t = t
@@ -326,6 +353,19 @@ valeurs-jugees: 234
 | code_attendu_t = t
 | phrase_attendu_t = t
 | valide_sans_client_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_aucune = aucune
+| code_attendu_aucune = aucune
+| code_attendu_op032 = OP032
+| phrase_attendu_t = t
+| code_attendu_op029 = OP029
+| phrase_attendu_t = t
+| code_attendu_op030 = OP030
+| code_attendu_op028 = OP028
+| code_attendu_aucune = aucune
 [sortie]
 | NOTICE function public.essai_55_tente(text) does not exist, skipping
 |
@@ -409,6 +449,26 @@ valeurs-jugees: 234
 | (1 row)
 |
 | COMMIT
+| --- 2 e. l export de A porte le bloc de D1 et son compteur (attendu : 1 | t | 1 | t)
+| BEGIN
+| SET
+| SET
+| blocs_de_a_attendu_1 | bloc_de_d1_attendu_t | compteurs_de_a_attendu_1 | dernier_attendu_t
+| ----
+| 1 | t | 1 | t
+| (1 row)
+|
+| ROLLBACK
+| --- 2 f. l export de B ne porte rien de A (attendu : 0 | 0)
+| BEGIN
+| SET
+| SET
+| blocs_de_b_attendu_0 | compteurs_de_b_attendu_0
+| ----
+| 0 | 0
+| (1 row)
+|
+| ROLLBACK
 |
 | ##### 3. LA MÊME VALIDATION, UNE SECONDE FOIS #####
 | --- 3. déjà : le même numéro, la même date, rien de récrit, le compteur toujours à 1 (attendu : t | t | t | t | t)
@@ -782,6 +842,54 @@ valeurs-jugees: 234
 | t | t | t
 | (1 row)
 |
+| --- 11 b quater. CHAQUE colonne du bloc de D1 hors des quatre du DOCUMENT, changée SEULE, la liste lue dans le catalogue : refusée (attendu : t | t | t | 7)
+| BEGIN
+| codes_attendu_t | phrases_attendu_t | types_connus_attendu_t | colonnes_attendu_7
+| ----
+| t | t | t | 7
+| (1 row)
+|
+| ROLLBACK
+| --- 11 d quater. le compteur de A changé d année, ou d entreprise : refusé (attendu : t | t | 2)
+| BEGIN
+| codes_attendu_t | phrases_attendu_t | essais_attendu_2
+| ----
+| t | t | 2
+| (1 row)
+|
+| ROLLBACK
+| --- 11 g. un bloc à la BONNE empreinte posé à la main sur D3, puis le statut « remis » numéroté : sans compteur qui le couvre, refusé (attendu : ERROR OP003)
+| BEGIN
+| INSERT 0 1
+| ERREUR OP003 Un devis ne se valide que par « Valider et numéroter ».
+| ROLLBACK
+| --- 11 g bis. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 11 g ter. un bloc posé à la main avec une empreinte QUELCONQUE ne naît pas (attendu : ERROR OP003)
+| BEGIN
+| ERREUR OP003 Un devis ne se valide que par « Valider et numéroter ».
+| ROLLBACK
+| --- 11 g quater. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 11 h. un bloc ÉGARÉ sur le brouillon D3 se retire ; la vraie validation passe ensuite, rang 2 (attendu : DELETE 1, puis t | t)
+| BEGIN
+| DELETE 1
+| SET
+| SET
+| rang_deux_attendu_t | vrai_bloc_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
 |
 | ##### 12. B, SUR LES DEVIS DE A #####
 | --- 12 a. B valide D1 de A, VALIDÉ, avec une empreinte fausse (attendu : ERROR OP027)
@@ -1303,5 +1411,117 @@ valeurs-jugees: 234
 | (1 row)
 |
 | ROLLBACK
+| --- 22 quater. un déclencheur qui REDIRIGE le lien de la DEMANDE de D1 (attendu : ERROR OP003)
+| BEGIN
+| INSERT 0 1
+| CREATE FUNCTION
+| CREATE TRIGGER
+| SET
+| SET
+| ERREUR OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
+| ROLLBACK
+| --- 22 quater a. le code et la phrase du devis (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
 |
-| FIN — 40 refus attendus
+| --- 22 quinquies. un déclencheur qui REDIRIGE le lien de l URGENCE de D1 (attendu : ERROR OP003)
+| BEGIN
+| INSERT 0 1
+| CREATE FUNCTION
+| CREATE TRIGGER
+| SET
+| SET
+| ERREUR OP003 Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.
+| ROLLBACK
+| --- 22 quinquies a. le code et la phrase du devis (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+|
+| ##### 23. CE QUE SEULE LA FORME ENTIÈRE DE valider_devis GARDAIT #####
+| --- 23 a. un logo JPEG de 900 octets (M2 permet le JPEG) : D3 validé (attendu : aucune)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| UPDATE 1
+| code_attendu_aucune
+| ----
+| aucune
+| (1 row)
+|
+| ROLLBACK
+| --- 23 b. un logo PNG de 2 097 152 octets, la borne de l espace logos : D3 validé (attendu : aucune)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| UPDATE 1
+| code_attendu_aucune
+| ----
+| aucune
+| (1 row)
+|
+| ROLLBACK
+| --- 23 c. l attestation présente dans logos, ABSENTE de documents : refusée (attendu : OP032 | t)
+| BEGIN
+| DELETE 1
+| INSERT 0 1
+| SET
+| SET
+| code_attendu_op032 | phrase_attendu_t
+| ----
+| OP032 | t
+| (1 row)
+|
+| ROLLBACK
+| --- 23 d. une empreinte VIDE : OP029, jamais une erreur en anglais (attendu : OP029 | t)
+| BEGIN
+| SET
+| SET
+| code_attendu_op029 | phrase_attendu_t
+| ----
+| OP029 | t
+| (1 row)
+|
+| ROLLBACK
+| --- 23 e. un point manque ET l empreinte est périmée : OP030 d abord (attendu : OP030)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| code_attendu_op030
+| ----
+| OP030
+| (1 row)
+|
+| ROLLBACK
+| --- 23 f. (4, 6) : le bon gabarit, une composition hors de la liste (attendu : OP028)
+| BEGIN
+| SET
+| SET
+| code_attendu_op028
+| ----
+| OP028
+| (1 row)
+|
+| ROLLBACK
+| --- 23 g. D3 rattaché à la demande de P ; P a bloqué QUELQU UN D AUTRE (B) : D3 validé (attendu : aucune)
+| BEGIN
+| SET
+| SET
+| INSERT 0 1
+| SET
+| UPDATE 1
+| code_attendu_aucune
+| ----
+| aucune
+| (1 row)
+|
+| ROLLBACK
+|
+| FIN — 44 refus attendus

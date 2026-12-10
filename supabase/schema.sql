@@ -2736,6 +2736,18 @@ begin
     raise exception 'Personne n''est connecté.';
   end if;
 
+  -- 0. La fiche pro d'abord, `for update` (2c-3b-1, relecture CON-1).
+  --    La validation d'un devis (55.7) prend cette fiche `for key share`,
+  --    puis verrouille le devis. Or l'étape 2 ci-dessous ÉCRIT des devis :
+  --    la cascade `set null` des demandes et des urgences REÇUES vide leur
+  --    lien. Sans cette ligne, la suppression tenait le devis (étape 2) et
+  --    n'atteignait la fiche qu'à l'étape 4, quand la validation tenait la
+  --    fiche et attendait le devis : 40P01, mesuré par la demande ET par
+  --    l'urgence (procédure P4 b). Prise ici en premier, la validation
+  --    attend la fin de la suppression, puis ne trouve plus le devis
+  --    (OP027). Un particulier n'a pas de fiche : rien n'est pris.
+  perform 1 from public.professional_profiles p where p.id = moi for update;
+
   -- 1. Ce qui reste, sans son auteur.
   update public.reviews      set author_id = null, auteur_supprime = true where author_id = moi;
   update public.comments     set author_id = null, auteur_supprime = true where author_id = moi;
@@ -14209,11 +14221,15 @@ comment on column public.devis.energie_sous_traitants is
 --  49.4 octies LE NUMÉRO ET LA DATE D'UN DEVIS VALIDÉ (lot 2c, étape 2c-3b-1,
 --              10/12/2026)
 --
---  Posés par `valider_devis` (section 55) et par rien d'autre : HORS des
---  `grant` de 49.7, ils naissent fermés au téléphone (un client qui les
---  envoie rend 42501 sur la requête ENTIÈRE). Vides sur un brouillon, tous
---  remplis sur un devis validé (`devis_remis_check`, 49.5). Les deux index
---  uniques du numéro (49.8) sont PARTIELS, et il le faut.
+--  Posés par `valider_devis` (section 55) : HORS des `grant` de 49.7, ils
+--  naissent fermés au téléphone (un client qui les envoie rend 42501 sur la
+--  requête ENTIÈRE). Depuis l'éditeur SQL, le figeage (55.5) refuse un
+--  passage à `remis` sans bloc figé ET sans compteur qui couvre son rang ;
+--  seul un superutilisateur qui fait taire les déclencheurs
+--  (`session_replication_role`) passe outre, et `devis_remis_check` garde
+--  alors la cohérence du numéro et de la date (relecture SEC-1). Vides sur un
+--  brouillon, tous remplis sur un devis validé (`devis_remis_check`, 49.5).
+--  Les deux index uniques du numéro (49.8) sont PARTIELS, et il le faut.
 -- --------------------------------------------------------------------------
 alter table public.devis add column if not exists annee    integer;
 alter table public.devis add column if not exists rang     integer;
@@ -14320,9 +14336,12 @@ alter table public.devis add constraint devis_source_check
 /* DEUX valeurs : le brouillon, et le devis validé (2c-3b-1) — le nom
    interne reste `remis`, l'écran dit « Validé » (décision Q1 du 10/12).
    Aucune autre : un statut que rien ne produit serait une valeur morte. Le
-   passage à `remis` n'est permis qu'à `valider_devis` (section 55) : le
-   figeage (`fige_le_devis`, 55.5) refuse tout autre chemin, même celui de
-   l'éditeur SQL, et il passe AVANT cette contrainte. */
+   passage à `remis` est le travail de `valider_devis` (section 55) : le
+   figeage (`fige_le_devis`, 55.5), qui passe AVANT cette contrainte,
+   refuse un statut posé sans bloc figé ou sans compteur qui couvre son rang
+   — l'éditeur SQL compris (relecture SEC-1 : le premier jet ne demandait que
+   le bloc, et un bloc posé à la main suffisait). Un superutilisateur qui
+   fait taire les déclencheurs passe toujours. */
 alter table public.devis drop constraint if exists devis_statut_check;
 alter table public.devis add constraint devis_statut_check
   check (statut in ('brouillon', 'remis'));
@@ -19400,10 +19419,12 @@ create policy "lecture de mes logos" on storage.objects
 --  CE QUI EST MESURÉ (PostgreSQL 16, grappe privée) : `essais-section-55.sql`
 --  (le compteur, le figeage et ses portes, les refus OP027 à OP033, les
 --  barrières éprouvées par des copies DÉRIVÉES de la vraie fonction, le jour
---  de Paris à des instants fixés) et les quatre procédures à DEUX sessions
+--  de Paris à des instants fixés) et les cinq procédures à DEUX sessions
 --  de `scripts/jouer-essais-sql.mjs` (P1 deux validations du même devis, P2
 --  deux devis de la même entreprise, P3 une ligne écrite pendant la
---  validation, P4 la validation contre la suppression du compte).
+--  validation, P4 la validation d'abord contre la suppression du compte,
+--  P4 b la suppression du compte d'abord, sur un devis lié à une demande
+--  puis à une urgence — relecture CON-1).
 -- ==========================================================================
 
 -- --------------------------------------------------------------------------
@@ -19422,6 +19443,15 @@ create policy "lecture de mes logos" on storage.objects
 --  deux validations simultanées de deux devis de la même entreprise se
 --  SÉRIALISENT sur la ligne du compteur (procédure P2 : la seconde attend,
 --  puis rend le rang suivant, sans interblocage).
+--
+--  LE RANG SUIT L'ORDRE D'OBTENTION DU COMPTEUR, PAS `remis_le` (mesuré,
+--  relecture CON-2) : `remis_le` est l'instant du DÉBUT de la validation
+--  (`now()`), le rang est donné quand elle atteint le compteur, après la
+--  photo et la lecture du stockage. Deux validations simultanées du même
+--  compte peuvent donc donner DEV-…-0002 daté quelques millisecondes AVANT
+--  DEV-…-0001 ; cela ne se voit sur la page qu'à cheval sur un minuit. Sans
+--  conséquence pour un devis ; une FACTURE exigera une suite chronologique
+--  (docs/A-FAIRE.md, « Après l'étape 2c-3b-1 »).
 --
 --  Lisible par son artisan seul (l'export le rend) ; écrit par
 --  `valider_devis` seule : aucun droit d'écriture pour un client.
@@ -19554,9 +19584,24 @@ grant execute on function public.empreinte_de_l_apercu(jsonb, text) to authentic
 --
 --  Clé étrangère COMPOSÉE `(devis_id, pro_id)` : un bloc ne peut pas porter
 --  l'entreprise d'un autre. Aucun droit d'écriture pour un client ; lecture
---  par son artisan seul. `fige_le_bloc` : seules les colonnes du document
---  changent (et seule `ranger_le_document` les écrira) ; un bloc ne se
---  retire qu'avec son devis (la cascade de la suppression du devis, Q2).
+--  par son artisan seul. `fige_le_bloc` :
+--    - à l'INSERTION, l'empreinte doit être celle de SA photo
+--      (`empreinte_de_l_apercu(instantane, statut_document)`) : un bloc
+--      posé à la main dans l'éditeur SQL avec une empreinte quelconque ne
+--      naît pas (OP003 ; relecture SEC-1). Une garde à l'insertion SEULE, et
+--      pas une contrainte : une contrainte serait rejugée à chaque rangement
+--      du document (section 56), et lierait ce rangement au texte d'un
+--      `jsonb` d'une version de PostgreSQL à l'autre ;
+--    - seules les colonnes du DOCUMENT changent ensuite (et seule
+--      `ranger_le_document` les écrira) — chaque autre colonne est éprouvée
+--      une à une par l'essai 55 (cas 11 b quater), la liste lue dans le
+--      catalogue ;
+--    - un bloc ne se retire qu'avec son devis (la cascade de la suppression
+--      du devis, Q2) — SAUF un bloc ÉGARÉ sur un BROUILLON (posé à la main) :
+--      il se retire, sinon ce brouillon ne se validerait plus jamais
+--      (`valider_devis` buterait sur la clé du bloc, 23505 en anglais ;
+--      mesuré, relecture SEC-1). Aucun client n'a de droit `delete` sur un
+--      bloc : rien ne s'ouvre au téléphone.
 -- --------------------------------------------------------------------------
 create table if not exists public.devis_figes (
   devis_id          uuid    primary key,
@@ -19594,9 +19639,19 @@ security invoker
 set search_path = public
 as $$
 begin
+  -- À l'insertion, l'empreinte est celle de SA photo : `valider_devis` la
+  -- calcule ainsi ; un bloc posé à la main avec une autre ne naît pas.
+  if tg_op = 'INSERT' then
+    if new.empreinte is distinct from public.empreinte_de_l_apercu(new.instantane, new.statut_document) then
+      raise exception 'Un devis ne se valide que par « Valider et numéroter ».'
+        using errcode = 'OP003';
+    end if;
+    return new;
+  end if;
   if tg_op = 'DELETE' then
-    -- Seule la cascade de la suppression du devis l'emporte : le devis n'est plus là.
-    if exists (select 1 from public.devis d where d.id = old.devis_id) then
+    -- La cascade de la suppression du devis l'emporte (le devis n'est plus
+    -- là) ; un bloc égaré sur un BROUILLON se retire aussi.
+    if exists (select 1 from public.devis d where d.id = old.devis_id and d.statut <> 'brouillon') then
       raise exception 'Le bloc figé d’un devis validé ne se retire pas seul : on supprime le devis entier.'
         using errcode = 'OP003';
     end if;
@@ -19612,7 +19667,7 @@ begin
 end;
 $$;
 create or replace trigger trg_fige_le_bloc
-  before update or delete on public.devis_figes
+  before insert or update or delete on public.devis_figes
   for each row execute function public.fige_le_bloc();
 
 alter table public.devis_figes enable row level security;
@@ -19644,8 +19699,19 @@ comment on table public.devis_figes is
 --  le droit à l'effacement d'un TIERS bloqué.
 --
 --  LES PORTES, et elles seules :
---    - la validation elle-même (un brouillon passe à `remis` quand son bloc
---      existe déjà : `valider_devis` écrit le bloc AVANT le devis) ;
+--    - le passage brouillon → `remis` quand ce que la validation laisse
+--      derrière elle existe déjà : le bloc figé du devis ET un compteur de
+--      son entreprise, pour son année, qui couvre son rang (`valider_devis`
+--      écrit le compteur, puis le bloc, puis le devis). Ce n'est pas « la
+--      validation elle-même » : le premier jet ne demandait que le bloc, et
+--      l'éditeur SQL qui en posait un à la main validait le devis avec un
+--      numéro que le compteur ignorait — la vraie validation suivante
+--      échouait alors sur l'index du rang, en anglais (mesuré, relecture
+--      SEC-1 ; l'essai 55, cas 11 g, le refuse). Un superutilisateur qui
+--      pose AUSSI un compteur, ou qui fait taire les déclencheurs, passe
+--      toujours : c'est une garde contre l'erreur, pas contre un geste
+--      délibéré. Le `pro_id` du bloc n'est pas comparé : la clé étrangère
+--      composée du bloc l'égale déjà à celui du devis (23503, mesuré) ;
 --    - la cascade qui passe un lien À VIDE (D11) : profondeur ≥ 2 ET seuls
 --      les trois liens changent ET seulement vers vide. `pg_trigger_depth()`
 --      seul ne suffit pas : un autre déclencheur écrit aussi à profondeur 2
@@ -19684,7 +19750,10 @@ begin
     if new.statut = 'brouillon' then
       return new;
     end if;
-    if new.statut = 'remis' and exists (select 1 from public.devis_figes f where f.devis_id = new.id) then
+    if new.statut = 'remis'
+       and exists (select 1 from public.devis_figes f where f.devis_id = new.id)
+       and exists (select 1 from public.devis_compteurs c
+                    where c.pro_id = new.pro_id and c.annee = new.annee and c.dernier >= new.rang) then
       return new;
     end if;
     raise exception 'Un devis ne se valide que par « Valider et numéroter ».'
@@ -19788,12 +19857,23 @@ comment on function public.apercu_du_devis(uuid) is
 --      retiré y rend OP029 (l'empreinte diffère de celle vue sous la RLS),
 --      pas la page d'un autre.
 --
---  L'ÉTAPE 0 (mesuré, procédure P4) : la fiche de l'appelant est prise
---  `for key share` AVANT toute autre lecture. La suppression du compte la
---  prend `for update` puis attend le devis ; sans cette ligne, la validation
---  (qui verrouille le devis puis insère le compteur, dont la clé étrangère
---  vise la fiche) et la suppression s'interbloquaient : 40P01. Avec elle, la
---  suppression attend la fin de la validation, puis emporte tout.
+--  L'ÉTAPE 0 ET LA SUPPRESSION DU COMPTE (mesuré, procédures P4 et P4 b) :
+--  les deux prennent la FICHE pro avant le devis, et c'est ce qui les
+--  ordonne. La validation la prend `for key share` AVANT toute autre lecture
+--  (elle verrouille ensuite le devis, puis insère le compteur, dont la clé
+--  étrangère vise la fiche) ; `preparer_suppression_compte()` (13.6) la
+--  prend `for update` à SA première ligne, avant d'écrire le moindre devis
+--  (son étape 2 vide les liens des devis par la cascade des demandes et des
+--  urgences reçues). Ainsi :
+--    - la validation d'abord (P4) : la suppression attend la fin de la
+--      validation, puis emporte tout ;
+--    - la suppression d'abord (P4 b, sur un devis LIÉ à une demande, puis à
+--      une urgence) : la validation attend la fin de la suppression, puis ne
+--      trouve plus le devis (OP027).
+--  Le premier jet ne prenait la fiche, dans la suppression, qu'à son étape 4
+--  (la cascade de `users`) : la suppression d'abord, sur un devis lié,
+--  s'interbloquait avec la validation (40P01, mesuré par la demande ET par
+--  l'urgence, et sans témoin sur un compte chargé ; relecture CON-1).
 --
 --  `for no key update`, et pas `for update`, sur le devis (mesuré, P3) : la
 --  clé étrangère d'une ligne qu'on insère prend `for key share` sur le
@@ -19837,9 +19917,12 @@ declare
   v_n      integer;
 begin
   -- 0. La fiche de l'entreprise de l'appelant, `for key share`, AVANT toute
-  --    autre lecture : la suppression du compte la prend `for update` puis
-  --    attend le devis ; prise ici en premier, elle attend la validation au
-  --    lieu de s'interbloquer avec elle (40P01 mesuré sans cette ligne).
+  --    autre lecture : la suppression du compte la prend `for update` à sa
+  --    première ligne ; les deux s'ordonnent sur elle au lieu de
+  --    s'interbloquer (40P01 mesuré sans cette ligne, procédures P4, P4 b).
+  --    `p.id = auth.uid()` suppose « un compte = une entreprise » : le jour
+  --    où un compagnon validerait le devis du patron, c'est la fiche de
+  --    `d.pro_id` qu'il faudrait prendre ici (relecture CON-3).
   perform 1 from public.professional_profiles p where p.id = auth.uid() for key share;
 
   -- 1. Le devis, verrouillé, s'il est à l'entreprise de l'appelant.
@@ -19901,6 +19984,10 @@ begin
   --    se valide pas. Les DEUX liens sont regardés : un `if … elsif` ne
   --    regardait que la demande, et le blocage du client de l'urgence
   --    passait (mesuré). La phrase ne nomme pas le blocage (comme OP020).
+  --    C'est une POLITESSE, pas une barrière : l'artisan peut détacher la
+  --    demande de son brouillon, puis valider (mesuré, relecture SEC-4) ;
+  --    le blocage suit un compte, pas une fiche du carnet (49,
+  --    `tient_le_lien_du_devis`).
   if exists (
        select 1
          from (select q.client_id as c from public.quote_requests q where q.id = d.quote_request_id

@@ -37,6 +37,7 @@ valeurs-jugees: 0
 | cle_de_rapprochement | f | f | t
 | devis_total_ligne | f | f | t
 | devis_tva_de | f | f | t
+| empreinte_de_l_apercu | f | f | t
 | est_admin | t | f | t
 | est_masque | t | f | t
 | est_mon_entreprise | f | t | t
@@ -45,7 +46,7 @@ valeurs-jugees: 0
 | mes_entreprises | f | f | t
 | metier_du_sos | f | f | t
 | metiers_connus | f | t | t
-| (12 rows)
+| (13 rows)
 |
 | === 5. ET UNE ECRITURE PASSE ENCORE — les declencheurs travaillent ===
 | BEGIN

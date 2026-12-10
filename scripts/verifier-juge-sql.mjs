@@ -631,6 +631,7 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
     "+ `'Ligne écrite pendant la validation', 1000, 'u', 1000, 0, 100)`;",
     "const PHRASE_LIGNES = 'Ce devis est validé : ses lignes ne se modifient plus. Rien n’a été enregistré.';",
     "const PHRASE_DEVIS = 'Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.';",
+    "const PHRASE_OP027 = 'Ce devis n’existe pas, ou il n’est pas le vôtre.';",
     "function reponseDeValidation(texte) {",
     "for (const l of texte.split('\\n')) {",
     "const t = l.trim();",
@@ -793,6 +794,36 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
     "+ `(select count(*) from public.devis_figes where pro_id = '${V_A}'), `",
     "+ `(select count(*) from public.devis_compteurs where pro_id = '${V_A}')`).split('\\t');",
     "if (devis !== '0' || blocs !== '0' || compteurs !== '0') pb.push(`après la suppression : ${devis} devis, ${blocs} bloc(s), ${compteurs} compteur(s) au lieu de 0, 0, 0.`);",
+    "} else if (p.nom === 'validation-apres-suppression') {",
+    "for (const [lettre, b, lien] of [['a', base, `quote_request_id = '${V_QA}'`], ['b', `${base}_b`, `sos_request_id = '${V_SQ}'`]]) {",
+    "if (b !== base) {",
+    "g.creerBase(b, decor);",
+    "poser(b);",
+    "}",
+    "try {",
+    "const qb = (sql) => g.requete(sql, b);",
+    "qb(`update public.devis set ${lien}, generation = generation + 1 where id = '${V_D1}'`);",
+    "qb('create function public.essai_55_temoin_users() returns trigger language plpgsql as $f$ '",
+    "+ 'begin perform pg_sleep(3); return old; end; $f$');",
+    "qb('create trigger zz_essai_55_temoin before delete on public.users '",
+    "+ 'for each row execute function public.essai_55_temoin_users()');",
+    "const r = await sur(b, [...COMME_V, 'select public.preparer_suppression_compte() is not null as suppr', 'commit'],",
+    "[...COMME_V, validerV(V_D1), 'commit']);",
+    "if (r.r1.code !== 0) pb.push(`${lettre}) la suppression du compte a échoué : « ${premiereErreur(r.r1.texte)} »`);",
+    "if (r.r2.code === 0) pb.push(`${lettre}) la validation est passée pendant la suppression du compte : « ${(reponseDeValidation(r.r2.texte) || {}).numero} »`);",
+    "else if (!/OP027/.test(r.r2.texte) || !r.r2.texte.includes(PHRASE_OP027)) pb.push(`${lettre}) la validation n’a pas été refusée par OP027 : « ${premiereErreur(r.r2.texte)} »`);",
+    "if (r.d2 <= 1000) pb.push(`${lettre}) la validation n’a pas attendu la suppression du compte.`);",
+    "const [devis, blocs, compteurs, comptes] = qb(`select (select count(*) from public.devis where pro_id = '${V_A}'), `",
+    "+ `(select count(*) from public.devis_figes where pro_id = '${V_A}'), `",
+    "+ `(select count(*) from public.devis_compteurs where pro_id = '${V_A}'), `",
+    "+ `(select count(*) from public.users where id = '${V_A}')`).split('\\t');",
+    "if (devis !== '0' || blocs !== '0' || compteurs !== '0' || comptes !== '0') {",
+    "pb.push(`${lettre}) après la suppression : ${devis} devis, ${blocs} bloc(s), ${compteurs} compteur(s), ${comptes} compte(s) au lieu de 0, 0, 0, 0.`);",
+    "}",
+    "} finally {",
+    "if (b !== base) g.supprimerBase(b);",
+    "}",
+    "}",
     "} else {",
     "pb.push(`aucune branche ne joue « ${p.nom} » : la procédure n’a pas eu lieu.`);",
     "}",
@@ -811,7 +842,7 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
   const djp = unique(jouer, 'async function jouerProcedure(');
   const fjp = djp < 0 ? -1 : jouer.indexOf('\n}\n', djp);
   const procedures = dv < 0 || djp < dv || fjp < 0 ? '' : forme(jouer.slice(dv, fjp + 2));
-  verifier('les outils des procédures P1 à P4 (2c-3b-1) et le corps ENTIER de `jouerProcedure` — les oracles des huit procédures à deux '
+  verifier('les outils des procédures P1 à P4 b (2c-3b-1) et le corps ENTIER de `jouerProcedure` — les oracles des neuf procédures à deux '
     + 'sessions — : forme figée', procedures !== '' && procedures === fige(PROCEDURES),
   procedures === '' ? '« const COMME_V = [ » puis « async function jouerProcedure( » introuvables, ou là deux fois, ou dans le désordre'
     : ecart(procedures, fige(PROCEDURES)));
@@ -820,14 +851,18 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
      branche dans `jouerProcedure` (figée ci-dessus). Un nom changé dans
      PROCEDURES_A_DEUX, et pas dans sa branche, ne jouait plus rien : la
      procédure passait au vert sans rien éprouver, et le compte des entrées
-     (`FIGES`) restait juste. Les huit noms sont donc figés, dans leur ordre ;
+     (`FIGES`) restait juste. Les neuf noms sont donc figés, dans leur ordre ;
      en changer un se DÉCIDE, avec sa branche, dans le même commit. */
   const NOMS_DES_PROCEDURES = [
     'concurrence-sans-temoin', 'concurrence-avec-temoin', 'requete-tardive', 'plafond-par-demande',
     'validation-meme-devis', 'validation-deux-devis', 'validation-contre-ligne', 'validation-contre-suppression',
+    /* P4 b, à la correction de 2c-3b-1 (relecture CON-1) : l'autre ordre de
+       P4, sur un devis LIÉ, que P4 ne jouait pas — décidé ici, avec sa
+       branche, dans le même commit. */
+    'validation-apres-suppression',
   ];
   const noms = PROCEDURES_A_DEUX.map((p) => p.nom);
-  verifier('`PROCEDURES_A_DEUX` porte EXACTEMENT ces huit noms, dans cet ordre — chacun choisit une branche de `jouerProcedure`',
+  verifier('`PROCEDURES_A_DEUX` porte EXACTEMENT ces neuf noms, dans cet ordre — chacun choisit une branche de `jouerProcedure`',
     noms.length === NOMS_DES_PROCEDURES.length && noms.every((n, i) => n === NOMS_DES_PROCEDURES[i]),
     `reçu : ${noms.join(', ')}`);
 
