@@ -8053,6 +8053,49 @@ aucun écran ne valide encore un devis (ce sera 2c-3b-4b).
   jour où un devis lié à une demande sera validé, il serait proposé comme un
   brouillon, et chaque écriture recevrait OP003. Pour 2c-3b-4.
 
+**(c) Livrée sur la vraie base (11/12/2026)**
+
+- [x] **La migration 1 est appliquée** (migration
+  `lot_2c_3b_1_valider_devis`, avec votre accord, Opus fermé sur les deux
+  iPhone), sous forme gardée : la base a vérifié l'empreinte du texte
+  (`8a69723d…`) avant d'exécuter. Relevé avant, puis relevé après : identique
+  à la répétition, sauf trois écarts prévus (la version de PostgreSQL 17 ; le
+  droit MAINTAIN de `postgres` et `service_role` sur les deux tables neuves ;
+  `preparer_suppression_compte`, inchangée, voir (b)). Aucune ligne réécrite :
+  vos 3 devis, leurs 11 lignes, `emetteur` et les fiches pro gardent leurs
+  empreintes `id:xmin`. **Les avertissements des commits `f6dd0eb`,
+  `cc40b10` et `6ecc469` (« NE PAS FAIRE git pull AVANT LA MIGRATION
+  2c-3b-1 ») ne valent plus.**
+- [x] **L'essai sur la vraie base (§10.1 du cahier)**, le 11/12 de 16 h 55 à
+  17 h 04 (heure de Paris), par le chemin de l'application, trois comptes
+  jetables à Brest (l'artisan A sur la preuve SIRET d'essai qui porte un n°
+  de TVA publié par l'annuaire, pour ne pas appeler VIES) : 161
+  vérifications, 160 justes, 1 en échec par la faute du script (une
+  acceptation écrite à la main sans l'en-tête qui demande la ligne en
+  retour) ; 186 requêtes, aucune reprise. DEV-2026-0001, puis la même
+  validation rendue telle quelle ; OP027, OP028, OP029, OP030 (avant OP029),
+  OP031, OP032 (logo absent, et logo de 2 281 168 octets entré par la COPIE
+  du stockage), OP003 à chaque retouche d'un devis validé, 403 sur les
+  colonnes calculées et sur les deux tables neuves ; la fiche client
+  supprimée sous un devis validé ; un devis validé supprimé, le compteur
+  gardé (le suivant a pris 0003) ; l'export ; le ménage par
+  `preparer_suppression_compte` (l'ANCIENNE) puis la fonction `compte`, sans
+  erreur, avec deux devis validés. Relevé de fin identique au départ.
+  Contrôlé par un second agent : « fidèle avec réserves » (des
+  vérifications qui ne portent qu'un booléen, 41 qui comparent deux relevés
+  recopiés, aucun horodatage dans le journal des requêtes) ; son propre
+  relevé de fin confirme.
+- [ ] **Les deux preuves SIRET d'essai** restent (le connecteur refuse un
+  `delete`) ; elles expirent le 12/12/2026 à 15 h 50 UTC.
+- [ ] **Vu par le contrôleur, sans rapport avec l'essai** : un fichier de
+  70 octets dans `avatars`, déposé le 29/09/2026, sous un dossier qui
+  n'appartient plus à aucun compte. Un reste ancien, à retirer par vous
+  depuis Supabase → Storage si vous le souhaitez.
+- [ ] **Pas vérifié sur la vraie base** : OP003 « déjà validé (n° …) » avec
+  une autre empreinte, OP033, OP032 pour une attestation absente, un devis
+  lié à une urgence, deux validations simultanées, le passage d'une année,
+  les colonnes du document rangé (2c-3b-3).
+
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 
 Votre image (le casque et « OPUS », noir sur orange) est devenue l'icône de
