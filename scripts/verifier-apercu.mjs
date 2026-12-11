@@ -10014,6 +10014,46 @@ await sousGarde('H.2', async () => {
     ecarts: Object.keys({ ...TEXTES_D_OPUS_DEV, ...ORACLE_OPUS_DEV }).filter((k) => !egal(TEXTES_D_OPUS_DEV[k], ORACLE_OPUS_DEV[k])),
     restees: Object.keys(ORACLE_OPUS_DEV).filter((k) => Object.prototype.hasOwnProperty.call(TEXTES_DE_L_ECRAN, k)),
   }));
+  /* …ET AUCUNE AUTRE COPIE, NULLE PART (banc final de 2c-3b-2, le trou
+     AL3c, MESURÉ) : « Revenir au document » et « Détails de la fabrication »
+     remis en constantes libres dans `etapes-apercu.js` (publié) passaient
+     tout — ce contrôle, qui ne regardait que les clés de
+     `TEXTES_DE_L_ECRAN`, et `lire-exports`, dont les marques ne sont pas ces
+     textes —, et le `.hbc` iOS publié reprenait 451 octets. LA PROPRIÉTÉ,
+     par l'arbre : aucune chaîne du code (littéral, gabarit, texte JSX) d'un
+     fichier de `src/`, d'`App.js` ou d'`index.js` AUTRE QUE
+     `empreintes-apercu.js` ne contient un texte de `TEXTES_D_OPUS_DEV`. Les
+     commentaires ne comptent pas (ils ne partent pas dans le paquet). Et la
+     vérification n'est pas aveugle : chaque texte est bien trouvé, une fois,
+     dans `empreintes-apercu.js`. */
+  const fichiersDuPaquetH2 = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'App.js', 'index.js', 'src'],
+    { encoding: 'utf8' }).stdout.split('\n').filter((x) => /\.(js|jsx|ts|tsx)$/.test(x) && existsSync(x));
+  const chainesDuCodeDe = (x) => {
+    const a = ts.createSourceFile(x, lire(x), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const t = [];
+    noeudsDe(a, (n) => ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n)
+      || ts.isTemplateTail(n) || ts.isJsxText(n)).forEach((n) => t.push(n.text));
+    return t;
+  };
+  const textesDev = Object.entries(TEXTES_D_OPUS_DEV);
+  const copiesDev = [];
+  const chezEux = {};
+  for (const x of fichiersDuPaquetH2) {
+    const chaines = chainesDuCodeDe(x);
+    for (const [cle, texte] of textesDev) {
+      const n = chaines.filter((c) => c.includes(texte)).length;
+      if (!n) continue;
+      if (x === 'src/lib/empreintes-apercu.js') chezEux[cle] = n;
+      else copiesDev.push(`${x} : « ${texte} » (${cle})`);
+    }
+  }
+  verifier(`H.2 aucun texte d’Opus Dev (\`TEXTES_D_OPUS_DEV\`) n’est écrit dans une chaîne du code d’un autre fichier que `
+    + `empreintes-apercu.js (${fichiersDuPaquetH2.length} fichiers de src/, App.js, index.js) — une copie libre le renverrait dans la version `
+    + 'publiée (banc final de 2c-3b-2, AL3c) ; et chacun y est bien trouvé, une fois',
+  copiesDev.length === 0 && fichiersDuPaquetH2.length > 50 && textesDev.length === Object.keys(ORACLE_OPUS_DEV).length
+    && textesDev.every(([cle]) => chezEux[cle] === 1),
+  [...copiesDev, ...textesDev.filter(([cle]) => chezEux[cle] !== 1).map(([cle]) => `${cle} : ${chezEux[cle] || 0} fois dans empreintes-apercu.js`)]
+    .join(' | ') || `${fichiersDuPaquetH2.length} fichiers`);
   /* LES COPIES DE `mesure-apercu` (M2, cahier §7.9) : la mesure au navigateur
      écrit ses textes attendus EN TOUTES LETTRES (K11) — sinon elle ne
      verrait pas un texte changé dans `etapes-apercu.js`. Mais une copie qui
@@ -11712,9 +11752,9 @@ const FICHIER_DU_GABARIT = 'src/lib/devis-html.js';
    commit que la formule, avec la preuve, par l'ANCIENNE formule, que le code
    de `devis-html.js` n'a pas bougé (le procédé de `preuve-empreintes`).
 
-   Ce qu'elle ne couvre PAS : le tampon (`tampon-apercu.js`, `format-a4.js`)
-   a le même trou ; la même table vaudra pour `tampon` / `tampon_valide` en
-   2c-3b-2 (CT-11). Et `REGLE_DES_COLONNES` vit dans `devis-html.js` : la
+   Le tampon (`tampon-apercu.js`, `format-a4.js`, `tampon-valide.js`) a le
+   même trou : la table CODES_DU_TAMPON_VALIDE, juste après, le ferme depuis
+   le banc final de 2c-3b-2 (CT-11). Et `REGLE_DES_COLONNES` vit dans `devis-html.js` : la
    table ferme du même coup le trou ancien de la clé `colonnes` (M1 bis). */
 const CODES_DU_GABARIT = Object.freeze({
   /* 5 : le gabarit de `878aeb6` (M2, puis 2c-3a), inchangé depuis. */
@@ -11750,6 +11790,57 @@ function ecartsALaTableDuGabarit(versions) {
     refus.push(`${PHRASE_DU_CODE_DU_GABARIT} — la table CODES_DU_GABARIT donne au gabarit ${versions.gabarit} le code `
       + `${attendu.slice(0, 12)}…, celui d’aujourd’hui est ${versions.gabarit_code} (à recopier dans la table SEULEMENT avec le `
       + 'numéro monté : une entrée existante ne change jamais)');
+  }
+  return refus;
+}
+
+/* LA TABLE DES CODES DU TAMPON D'UN DEVIS VALIDÉ, EN DUR (banc final de
+   2c-3b-2, 11/12/2026 ; le trou de CTL-1, refait pour le tampon, MESURÉ).
+   La règle « un tampon changé ⇒ VERSION_GABARIT monté » (B.15, plus bas)
+   comparait `tampon_valide` à celui du fichier figé, qu'on RÉGÉNÈRE. Un
+   tampon validé changé sous VERSION_GABARIT 6 — « Page k sur N » plafonné à
+   9, un changement que ni le témoin (Tv, quatre pages) ni E.2 bis ne voient —
+   passait par deux chemins, chacun sans un seul « ✘ » et avec UNE ligne de
+   JSON dans le diff : (b) VERSION_GABARIT monté à 7 (son entrée dans
+   CODES_DU_GABARIT) + `--figer`, puis redescendu à 6 (l'entrée retirée) +
+   `--figer` ; (c) le fichier figé supprimé, puis un « premier --figer ». Un
+   devis VALIDÉ sous le gabarit 6 aurait été refabriqué par un autre tampon.
+
+   LA RÈGLE (B.15, sans `--figer` ET sous `--figer` AVANT d'écrire — elle ne
+   lit jamais le fichier figé) : CODES_DU_TAMPON_VALIDE[VERSION_GABARIT]
+   existe et vaut `tampon_valide` d'aujourd'hui (les jetons de
+   `tampon-valide.js`, `tampon-apercu.js`, `format-a4.js` et la version de
+   pdf-lib) ; chaque clé est un numéro de CODES_DU_GABARIT, d'au moins 6 (le
+   tampon validé naît avec le gabarit 6), et VERSION_GABARIT est la plus
+   grande. Deux numéros PEUVENT avoir le même code (le gabarit change sans le
+   tampon). MONTER VERSION_GABARIT, c'est ajouter son entrée ici aussi (le
+   refus imprime le code en entier) ; une entrée existante ne change jamais
+   (la même exception que CODES_DU_GABARIT : une formule changée). */
+const CODES_DU_TAMPON_VALIDE = Object.freeze({
+  /* 6 : 2c-3b-2 (11/12/2026), le tampon d'un devis validé à sa naissance. */
+  6: '0e3725649c44cd231a0a59c81e41e5713765dfa0e926eaef40cac9e758e91fcf',
+});
+function ecartsALaTableDuTamponValide(versions) {
+  const refus = [];
+  const cles = Object.keys(CODES_DU_TAMPON_VALIDE);
+  if (!cles.length) return ['la table CODES_DU_TAMPON_VALIDE est vide'];
+  const horsDuGabarit = cles.filter((k) => !/^[0-9]+$/.test(k) || Number(k) < 6 || !(k in CODES_DU_GABARIT));
+  if (horsDuGabarit.length) refus.push(`la table CODES_DU_TAMPON_VALIDE a des clés qui ne sont pas des numéros du gabarit (6 ou plus) : ${horsDuGabarit.join(', ')}`);
+  const pasDesCodes = cles.filter((k) => !/^[0-9a-f]{64}$/.test(String(CODES_DU_TAMPON_VALIDE[k])));
+  if (pasDesCodes.length) refus.push(`la table CODES_DU_TAMPON_VALIDE a des entrées qui ne sont pas des empreintes SHA-256 : ${pasDesCodes.join(', ')}`);
+  const plusGrand = Math.max(...cles.map(Number).filter(Number.isFinite));
+  if (versions.gabarit !== plusGrand) {
+    refus.push(`VERSION_GABARIT vaut ${versions.gabarit}, mais le plus grand numéro de la table CODES_DU_TAMPON_VALIDE est ${plusGrand} : `
+      + 'un numéro ne redescend jamais, et monter VERSION_GABARIT, c’est ajouter son entrée ici aussi');
+  }
+  const attendu = CODES_DU_TAMPON_VALIDE[versions.gabarit];
+  if (attendu === undefined) {
+    refus.push(`la table CODES_DU_TAMPON_VALIDE n’a pas d’entrée pour VERSION_GABARIT ${versions.gabarit} : monter le numéro, c’est ajouter `
+      + `son entrée (le même code si le tampon n’a pas changé), ${versions.gabarit}: '${versions.tampon_valide}'`);
+  } else if (attendu !== versions.tampon_valide) {
+    refus.push(`le code du tampon d’un devis validé a changé sous le même numéro : montez VERSION_GABARIT (un devis validé ne doit jamais `
+      + `changer de page sous le même numéro) — la table CODES_DU_TAMPON_VALIDE donne au gabarit ${versions.gabarit} le code `
+      + `${attendu.slice(0, 12)}…, celui d’aujourd’hui est ${versions.tampon_valide}`);
   }
   return refus;
 }
@@ -13216,6 +13307,26 @@ await sousGarde('K.4', async () => {
   verifier('K.4 « Date : 07/03/2025 » et « Date : 31/12/2027 », lues dans l’instantané ; l’horloge du téléphone changée n’y fait rien',
     a.ok && b.ok && c.ok && a.html.includes('<p>Date : 07/03/2025</p>') && b.html.includes('<p>Date : 31/12/2027</p>') && a.html === c.html
     && a.html.includes('DEV-2025-0001') && b.html.includes('DEV-2027-0001'), '');
+  /* …ET JAMAIS CELLE DE L'HORODATAGE DE LA REMISE (banc final de 2c-3b-2,
+     S33 bis, MESURÉ) : aucun cas ne donnait à la composition un devis qui
+     porte `remis_le` — les données des cas K n'ont que `id` et `numero` —,
+     donc une page datée par `devis.remis_le` (coupé à dix caractères)
+     passait K.1, K.4 et tout le contrôle au vert. Or `remis_le` est en UTC :
+     un devis validé à 0 h 30 à Paris le 07/03/2025 porte
+     « 2025-03-06T23:30:00+00:00 », et sa page dirait le 06/03, la veille du
+     jour que la base a figé. Le devis du cas porte l'horodatage sous ses
+     DEUX noms (la ligne de la base, `remis_le` ; et `remisLe`, celui de
+     `rowToDevis`), le bloc aussi : la page doit être, au caractère près,
+     celle du même devis sans horodatage. */
+  const minuit = composerLeDevisValide({
+    bloc: blocDe({ ...base, jour: '2025-03-07', annee: 2025 }, { remis_le: '2025-03-06T23:30:00+00:00', remisLe: '2025-03-06T23:30:00+00:00' }),
+    devis: { ...devisDe({ ...base, annee: 2025 }), remis_le: '2025-03-06T23:30:00+00:00', remisLe: '2025-03-06T23:30:00+00:00' },
+    logo: null,
+  }, P.POLICES_DEVIS);
+  verifier('K.4 un devis validé à 0 h 30 à Paris (son horodatage remis_le, en UTC, tombe la veille) : « Date : 07/03/2025 », le jour de '
+    + 'l’instantané, et la même page que sans horodatage (S33 bis)',
+  minuit.ok && minuit.html.includes('<p>Date : 07/03/2025</p>') && !minuit.html.includes('06/03/2025') && minuit.html === a.html,
+  minuit.ok ? `${(minuit.html.match(/<p>Date : [^<]*<\/p>/) || ['aucune date'])[0]}` : JSON.stringify(minuit).slice(0, 200));
 });
 
 section('K.5 Les versions que la base accepte (rendus_acceptes(), schema.sql) CONTIENNENT celles de l’application');
@@ -13427,6 +13538,14 @@ await sousGarde('B.15', async () => {
      l'oubli : changer les deux se voit dans le diff du contrôle). */
   verifier('B.15 l’entrée 5 de CODES_DU_GABARIT est le code du gabarit de 878aeb6 (40fefb0ffdbf…) : une entrée existante ne change '
     + 'jamais', CODES_DU_GABARIT[5] === '40fefb0ffdbf6b4b089272780deccdcf55f72a331e8a5da0b42aad409aac06d9', String(CODES_DU_GABARIT[5]));
+  /* LA TABLE DES CODES DU TAMPON VALIDÉ (banc final de 2c-3b-2) : jugée,
+     comme celle du gabarit, sur les versions CALCULÉES, avant tout
+     `--figer`. */
+  const refusDuTamponValide = ecartsALaTableDuTamponValide(actuel.versions);
+  verifier(`B.15 le code du tampon d’un devis validé est celui que la table CODES_DU_TAMPON_VALIDE donne à VERSION_GABARIT `
+    + `${actuel.versions.gabarit}, et ce numéro est le plus grand de la table (un fichier figé supprimé, ou un numéro monté puis `
+    + 'redescendu, n’y changent rien : la table est écrite dans ce contrôle)',
+  refusDuTamponValide.length === 0, refusDuTamponValide.join(' | '));
   const nbCas = Object.keys(actuel.cas).length;
   const ancien = existsSync(FICHIER_EMPREINTES) ? JSON.parse(lire(FICHIER_EMPREINTES)) : null;
   if (FIGER) {
@@ -13435,8 +13554,8 @@ await sousGarde('B.15', async () => {
       return;
     }
     if (!gardeDesAjouts) return;
-    /* La table refuse : rien n'est écrit, même un « premier --figer ». */
-    if (refusDeLaTable.length) return;
+    /* Une table refuse : rien n'est écrit, même un « premier --figer ». */
+    if (refusDeLaTable.length || refusDuTamponValide.length) return;
     const { permis, interdits } = ancien ? ecartsDesEmpreintes(ancien, actuel) : { permis: ['premier --figer'], interdits: [] };
     verifier('B.15 --figer : aucune empreinte ne change sous la même version, et les données d’aucun cas ancien ne changent (une '
       + 'EMPREINTE qui change : montez VERSION_COMPOSITION, VERSION_GABARIT ou VERSION_INSTANTANE, et relisez pourquoi ; des DONNÉES qui '
