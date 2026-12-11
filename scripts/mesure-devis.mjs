@@ -1267,14 +1267,17 @@ await section('« Mon profil » → « Mes devis »', async () => {
      (« tout urgent » et « bâtiment neuf », cahier §7 — DÉCIDÉ) ; SIX depuis
      l'étape 3 de M2 (« avec un logo », cahier M2 §5.5 — cet oracle était
      resté à cinq, et le passage complet l'a fait rougir le 05/12 : les
-     constructeurs ne l'avaient joué que par `SEULEMENT=`). Ce ne sont pas
-     des brouillons : les cinq cartes restent cinq, et aucun exemple n'est
-     « Ouvrir le brouillon … ». */
+     constructeurs ne l'avaient joué que par `SEULEMENT=`). SEPT depuis
+     2c-3b-2 (« devis validé », cahier 2c-3b §4.8) — et la même faute a été
+     refaite : l'oracle était resté à six, la relecture de 2c-3b-2 (TEL-1)
+     l'a fait rougir par cette section. Ce ne sont pas des brouillons : les
+     cinq cartes restent cinq, et aucun exemple n'est « Ouvrir le
+     brouillon … » — l'exemple d'un devis validé non plus. */
   const exemples = await page.getByRole('button', { name: /^Exemple : / }).evaluateAll((es) => es.map((e) => e.getAttribute('aria-label') || e.innerText));
-  verifier(`…et les six exemples d’Opus Dev n’y comptent pas (${exemples.length} : ${exemples.join(' ; ')})`,
-    exemples.length === 6 && cartes === 5 && exemples.every((x) => !/^Ouvrir le brouillon /.test(x))
+  verifier(`…et les sept exemples d’Opus Dev n’y comptent pas (${exemples.length} : ${exemples.join(' ; ')})`,
+    exemples.length === 7 && cartes === 5 && exemples.every((x) => !/^Ouvrir le brouillon /.test(x))
     && exemples.includes('Exemple : tout urgent') && exemples.includes('Exemple : bâtiment neuf')
-    && exemples.includes('Exemple : avec un logo'));
+    && exemples.includes('Exemple : avec un logo') && exemples.includes('Exemple : devis validé'));
   const ordre = await page.locator('button[aria-label^="Ouvrir le brouillon "]').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')));
   verifier('…dans l’ordre « Mes devis » (le plus récemment modifié d’abord) : les deux du lot 1, puis « Terrasse », « Muret », puis '
     + '« Isolation des combles et des murs » (2b-6)',

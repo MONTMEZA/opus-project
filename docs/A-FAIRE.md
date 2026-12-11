@@ -8096,6 +8096,208 @@ aucun écran ne valide encore un devis (ce sera 2c-3b-4b).
   lié à une urgence, deux validations simultanées, le passage d'une année,
   les colonnes du document rangé (2c-3b-3).
 
+### Après l'étape 2c-3b-2 — ce qui reste (11/12/2026)
+
+L'étape 2c-3b-2 (`7405b0a`, `125e583`, `a50c331`) — la page d'un devis
+VALIDÉ (le gabarit 6), l'aperçu en un seul appel à la base, et l'exemple
+« devis validé » d'Opus Dev — a été relue une fois (« Accélérer ») sous trois
+angles, la page (PAGE), le téléphone (TEL) et les contrôles (CTL), un
+contradicteur par constat. Aucun constat grave. Les « moyens » sont corrigés
+par le commit des corrections ; quelques mineurs qui tenaient en une ligne
+aussi ; le reste est écrit ici, avec sa preuve et la raison pour laquelle il
+attend. **Rien de tout cela ne se voit encore sur votre téléphone** : aucun
+écran n'affiche la page d'un vrai devis validé avant 2c-3b-4 ; seul l'exemple
+d'Opus Dev la montre.
+
+**(a) Corrigé par la relecture**
+
+- [x] **PAGE-1 et CTL-2 — la marque « Document d’essai — sans valeur »
+  n'était éprouvée qu'en statut « essai ».** MESURÉ : le statut écrit en dur
+  à « essai » dans `composerLeDevisValide` laissait `verifier-apercu` et
+  `npm run verifier` verts — le jour où Opus quittera l'essai, chaque devis
+  validé aurait imprimé « sans valeur ». **K.7** compose le MÊME bloc sous
+  les quatre statuts que la base permet, en mode « apercu » (un vrai devis
+  validé) et « exemple », et juge par un oracle écrit en toutes lettres : la
+  marque d'essai si et seulement si « essai », la boîte réservée quand plus
+  rien n'est visible, les textes passés au tampon égaux aux marques de la
+  page, et la page égale à celle de la porte du bas.
+- [x] **PAGE-2 — K.6 (les coupures de page, dans `mesure-apercu`) ne mesurait
+  que l'exemple.** MESURÉ : la réserve des marques retirée
+  (`display: none`), K.6 restait à « 0 écart » ; en statut « micro », 127
+  devis sur 174 changeaient de coupures. K.6 joue désormais quatre
+  variantes : exemple/essai, apercu/essai, apercu/micro, apercu/societe —
+  486 devis, 0 écart ; le même sabotage y fait 127 écarts. En mode
+  « apercu », la présentation se pose dans la fiche « Mon entreprise » des
+  deux côtés (un vrai devis validé n'en reçoit jamais d'autre, la
+  composition LÈVE : la correction écrite par la relecture aurait levé).
+  K.6 juge aussi les marques des deux pages : il voit maintenant le défaut
+  de PAGE-1, hors de `npm run verifier`.
+- [x] **PAGE-3 — la phrase d'un bloc d'une autre version poussait à
+  SUPPRIMER un devis validé.** MESURÉ : un bloc PLUS RÉCENT (validé par une
+  application plus récente, ce qui arrivera dès qu'un gabarit montera)
+  recevait « Une version d’Opus qui sait refaire ce document n’existe plus
+  sur ce téléphone : vous pouvez le garder tel quel, ou le supprimer. » —
+  alors qu'une mise à jour d'Opus suffit, et qu'un devis validé supprimé
+  laisse un trou dans la numérotation. Il reçoit désormais sa phrase à lui :
+  « Ce devis a été validé avec une version d’Opus plus récente que celle de
+  ce téléphone : mettez Opus à jour pour refaire ce document. Votre devis,
+  lui, reste validé ; son numéro et ce qu’il contient sont gardés. » (sans
+  « supprimer »). **Texte proposé par la relecture : à vous montrer**, voir
+  (b). K.2 juge les deux phrases mot pour mot.
+- [x] **TEL-1 — `mesure-devis` attendait encore six exemples.** MESURÉ : sa
+  section « Mes devis » rougissait sur le septième (« Exemple : devis
+  validé »), la faute exacte que son commentaire raconte pour M2. Sept
+  désormais ; rejouée au navigateur : verte.
+- [x] **CTL-1 — le numéro d'un devis validé n'était éprouvé qu'avec
+  « 0001 ».** MESURÉ : une composition qui passait toujours
+  « DEV-<année>-0001 » laissait tout vert (seule `mesure-apercu`, lancée à la
+  main, le voyait). **K.8** compose « DEV-AAAA-0042 » et « DEV-AAAA-12345 »
+  par la porte de la composition : la boîte du rang, le titre, le « Bon pour
+  accord », le pied et le titre du PDF portent CE numéro. Et C.7 bis exige
+  qu'un rang à cinq chiffres soit SUR la page. (« Aucun 0001 » tout court
+  aurait rougi sur une page juste : le SIRET de l'exemple finit par
+  « 00014 » ; les contrôles visent « DEV-AAAA-0001 » et la boîte du rang.)
+- [x] **CTL-3 — le tampon d'un devis validé pouvait plafonner « Page 9 »
+  sans rien faire rougir**, l'entrée 6 de sa table récrite et un `--figer`.
+  **E.2 ter** tamponne un document de DOUZE pages et lit « Page k sur 12 »
+  sur chacune : une garde de COMPORTEMENT, qui ne dépend d'aucune table
+  (MESURÉ : le chemin « table récrite + `--figer` » est refusé). Et les
+  entrées 6 des deux tables sont écrites une seconde fois dans B.15.
+- [x] **Mineurs corrigés en passant** : PAGE-5 et CTL-6 (un statut du bloc
+  inconnu de cette version est un refus « forme_base », plus une exception
+  qui ferait proposer « Réessayer » sur un échec certain ; K.2) ; PAGE-8
+  (C.6 bis refuse « ···· » sur une page validée) ; CTL-5 (G.7 compare les
+  OCTETS du fichier fabriqué, plus sa longueur) ; TEL-5 (F.8 : un fichier
+  voisin dont l'écriture a COMMENCÉ puis échoué est effacé avec le PDF —
+  avant, le faux levait avant de créer le fichier, et la vérification était
+  vraie pour la mauvaise raison) ; CTL-4 (`verifier-atelier` exige que les
+  seuls « ✘ » de `lire-exports` sur un dossier vide soient les quatre
+  journaux absents : une copie du code d'Opus Dev glissée dans un fichier
+  publié rougit dès `npm run verifier`, plus seulement sur GitHub) ; TEL-3
+  (deux commentaires disaient « la liste ne bloque jamais l'aperçu » : une
+  ERREUR de la liste, dans la base, refuse l'aperçu entier) ; le commentaire
+  de `PHRASES_DU_DEVIS_VALIDE`, qui disait que l'étape « module » disait la
+  même chose qu'un aperçu (faux : voir PAGE-4 ci-dessous).
+- [x] **Éprouvé** : chaque correction rejoue son sabotage, refusé par la
+  vérification qu'elle ajoute (R1, R3, R4, R4 b, R2, la séance qui passe
+  « 0002 », une troisième place « ···· », T12, AL2 b, la réserve retirée, la
+  phrase unique, la comparaison inversée, la garde du statut retirée). Les
+  NEUTRALISATIONS (le défaut ET sa vérification retirés ensemble) : K.7, K.8,
+  G.7 (les octets), F.8 (le voisin commencé) et les deux nouvelles
+  vérifications de K.2 sont, dans `npm run verifier`, la SEULE garde de leur
+  défaut (ceux de K.7 et de K.8 se voient aussi dans `mesure-apercu`, qui ne
+  tourne ni dans `npm run verifier` ni sur GitHub) ; E.2 ter est doublée par
+  la table de B.15, et la place « ···· » par K.1 et H.6. Retirer l'une
+  d'elles se décide.
+
+**(b) Ce qui reste**
+
+- [ ] **Le poids du paquet publié : il reste 15 008 octets sous l'alarme**
+  (MESURÉ dans le dépôt, les quatre exports comme GitHub : le `.hbc` iOS fait
+  8 112 725 octets, plafond 8 127 733). **La prochaine retouche de `src/`
+  passera très probablement sous les 15 000** : il faudra vous prévenir
+  avant, et chercher d'abord quoi alléger (le plafond ne se relève pas
+  seul). Ce que les corrections ont MESURÉ, et qui montre pourquoi on ne
+  peut rien prévoir : les commentaires seuls, +1 octet ; la garde du statut
+  seule, +762 ; la nouvelle phrase avec la garde des versions absentes,
+  +2 440 ; les deux gardes et la phrase, +1 064 ; la phrase et la garde du
+  statut sans celle des versions, +655, puis +645 avec un détail plus court
+  (« statut inconnu ») — c'est cette dernière qui est livrée. La taille du
+  `.hbc` n'est pas additive.
+- [ ] **PAGE-3, un écart à la correction proposée** : la relecture voulait
+  qu'un bloc dont une version MANQUE (un bloc abîmé) soit refusé en
+  « forme_base » plutôt que de recevoir une des deux phrases. Écrite, cette
+  garde faisait passer la marge sous 15 000 (MESURÉ : 14 589) ; un bloc à la
+  version absente reçoit donc la phrase d'un bloc plus ancien, comme avant.
+  La base ne produit pas un tel bloc (`devis_figes.composition` et
+  `.gabarit` sont `not null`) : à reprendre avec la prochaine décision sur
+  le poids.
+- [ ] **PAGE-3 et PAGE-11, des textes à vous montrer avant 2c-3b-4** : la
+  phrase d'un bloc plus récent (ci-dessus), et, dans celles du cahier,
+  « rangé » (« le document n’est pas rangé ») et « le garder tel quel »,
+  peut-être trop techniques ; « Numéro du devis sur chaque page… », le nom
+  de l'étape, ne dit pas le pied (comme son aînée « Marque « APERÇU » sur
+  chaque page… »).
+- [ ] **PAGE-4 et TEL-6 — l'étape « module » d'un devis validé dit encore
+  « un aperçu »** (« Cette version d’Opus ne sait pas encore fabriquer un
+  aperçu : mettez Opus à jour. »). LU : `fabriquerLeDevisValide` la rend
+  pour un dossier ou un fichier voisin absents, et `laChaine` l'écrit EN DUR
+  pour un outil manquant (pas `phrases.module`) ; F.8 l'exige. Une phrase à
+  elle (« …fabriquer ce document… ») ne suffit donc pas : il faut que
+  `laChaine` lise `phrases.module`, et F.8 l'écrire en toutes lettres. Et un
+  dossier ou un voisin absents sont des fautes de programmation, où « mettez
+  Opus à jour » n'aide pas : un refus distinct. Pourquoi ça attend : on ne
+  le voit qu'après une faute (mineur selon la contradiction), et ça touche
+  `src/` (le poids) ; avec 2c-3b-4.
+- [ ] **PAGE-6 — les portes du bas composent une page validée SANS son logo
+  figé.** MESURÉ : `documentDuDevisValide` + `devisHtmlValide` rendent une
+  page sans logo quand le logo est illisible ; seule `composerLeDevisValide`
+  refuse (la règle « jamais la page sans logo » vit là). Elle est aujourd'hui
+  leur seul appelant dans `src/` : une garde en profondeur, pas une page
+  fausse atteignable. Mais la référence des pages validées en fige douze qui
+  ne peuvent pas exister (quatre cas M2 × trois présentations). La
+  correction (`documentDuDevisValide` lève, ces cas rangés parmi les refus,
+  la référence refigée par sa commande) est une décision visible : avec
+  2c-3b-4.
+- [ ] **PAGE-7 — les phrases de l'écran autour d'une page validée parlent
+  encore d'un aperçu** (MESURÉ pour un vrai devis validé) : « Le numéro et
+  la date du devis se poseront quand vous le remettrez. », « …il est effacé
+  quand vous fermez cet aperçu… », l'annonce « Aperçu prêt, 3 pages », le
+  titre « Exemple d’aperçu », et, au navigateur, la bande « APERÇU — ce
+  document n’est pas remis » au-dessus d'une page DEV-2026-0001. Acceptable
+  pour l'exemple d'Opus Dev ; faux pour un vrai devis validé. **Au plus
+  tard en 2c-3b-4**, avec TEL-8 (VoiceOver entend « Aperçu prêt » sur la page
+  de l'exemple validé : une annonce lue dans `etat.valide`).
+- [ ] **PAGE-9 — la forme du numéro validé accepte des numéros que la base
+  ne fabrique jamais** (MESURÉ : « DEV-2026-00001 », « -01234 » composés et
+  tamponnés ; la base écrit `lpad(rang, greatest(4, …))`, un rang de cinq
+  chiffres ne commence jamais par 0). La correction,
+  `^DEV-[0-9]{4}-(?:[0-9]{4}|[1-9][0-9]{4,})$` dans trois fichiers, s'écarte
+  du cahier (qui écrit `[0-9]{4,}`) et touche `src/` (le poids). Sans effet
+  sur une page venue de la base.
+- [ ] **PAGE-10 — la phrase « introuvable » du logo figé n'est jamais
+  atteinte** (LU) : `lireLeLogo` rend « adresse » pour un fichier absent,
+  rangé sous « réseau » — « Réessayez dans un moment », pour toujours.
+  L'espace `logos` n'a aucune règle de suppression (D5), donc le cas est
+  presque impossible ; à distinguer (« Object not found ») et à MESURER sur
+  la vraie base en 2c-3b-4.
+- [ ] **TEL-2 — dans l'aperçu, un statut inconnu est jugé avant la
+  version** (MESURÉ) : une base qui écrirait un statut neuf (une migration
+  qui récrit `statut_d_opus()`, sans monter la version de l'instantané) fait
+  dire « …une forme que cette version de l’application ne sait pas lire »
+  au lieu de « mettez Opus à jour ». La bonne correction (la contradiction
+  l'a montré) : une CHAÎNE inconnue → « version_base », `null` ou un autre
+  type → « forme_base ». Touche `src/` : avec la prochaine décision sur le
+  poids, avant que `STATUT` quitte l'essai.
+- [ ] **TEL-4 — une réponse de la base sans « instantane » propose
+  « Réessayer »**, qui rendra la même réponse (LU ; inatteignable avec la
+  vraie fonction, qui rend toujours un objet). La correction (un drapeau sur
+  l'erreur, rendue comme « forme_base ») touche `src/`.
+- [ ] **TEL-7 — trois fenêtres où une page validée survivrait, pour
+  2c-3b-4** (DÉDUIT, et deux mesurées par simulation) : (1) la fabrique est
+  partagée par tout le module et `effacerLesDevisValides` n'attend pas une
+  fabrication en cours — un PDF validé écrit après l'effacement passerait au
+  compte suivant ; « attendre `enCours()` » ne suffit pas (une fabrication
+  qui attend le verrou démarre après, et l'attente peut tenir la
+  déconnexion 90 s) : mieux, un numéro de « compte » relu par la chaîne après
+  son écriture ; (2) une séance arrêtée efface le PDF, pas son voisin : la
+  règle juste est « la paire, ou rien », à écrire dans le cahier avant d'y
+  toucher ; (3) le PDF est écrit avant le voisin : une application tuée
+  entre les deux laisse un PDF sans voisin, à effacer, jamais à renvoyer.
+- [ ] **TEL-9 (préexistant)** : la déconnexion efface `devis-valides/`, pas
+  `apercu-devis/`, où une fermeture forcée peut laisser l'aperçu d'un devis
+  qui porte le nom d'un client ; il attend le prochain aperçu, ce que les
+  textes disent. Appeler `purgerApercus()` à la déconnexion est à vous
+  proposer (le poids ; et `purger()` ne respecte pas le verrou de la
+  fabrique, sans conséquence au moment où le compte se ferme).
+- [ ] **CTL-4, sa limite** : une copie du code d'Opus Dev qui ne porte
+  aucune de ses marques, ou une chaîne coupée en morceaux
+  (`'Revenir au ' + 'document'`), ne se voit que par le poids.
+- [ ] **CTL-7** : le message de `7405b0a` dit que l'effacement de
+  `devis-valides/` à la déconnexion « viendra avec 2c-3b-4 » ; `125e583`
+  l'ajoute déjà (`effacerLesDevisValides`). Vrai à son heure : à dire dans la
+  documentation de 2c-3b-2 (CLAUDE.md).
+
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 
 Votre image (le casque et « OPUS », noir sur orange) est devenue l'icône de

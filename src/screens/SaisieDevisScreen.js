@@ -2278,8 +2278,11 @@ export default function SaisieDevisScreen({
      l'empreinte de cet aperçu, au MÊME instant. Avant 2c-3b-2, deux appels
      (l'instantané, puis la liste) : deux transactions, deux horloges à
      cheval sur minuit (TEL-4 de 2c-3a) ; un seul les rend d'une seule
-     photo. Puis le logo. La liste ne bloque rien : sans elle, l'aperçu tait
-     le compte des points ; elle est construite par LA MÊME fonction
+     photo. Puis le logo. Une liste MAL FORMÉE ne bloque rien : sans elle,
+     l'aperçu tait le compte des points ; mais une ERREUR de la liste, dans
+     la base, refuse l'aperçu entier, comme une erreur des faits — c'est le
+     prix d'une seule photo (relecture de 2c-3b-2, TEL-3). Elle est
+     construite par LA MÊME fonction
      qu'avant (`rowToMotifDeRemise`, dans `api.js`). Le statut vient de la
      BASE (`statut_d_opus()`), plus de `legal.js` : c'est lui que la page
      validée de 2c-3b-4 portera, et l'aperçu doit dire le même. L'empreinte

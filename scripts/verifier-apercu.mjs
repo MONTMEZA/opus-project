@@ -175,7 +175,7 @@ import {
 import { PROPS_AFFICHEUR, adresseAutorisee, DELAI_AFFICHAGE } from '../src/lib/reglages-afficheur.js';
 import {
   composerLApercu, faitsDeLApercu, A_JOINDRE, A_ANNEXER,
-  composerLeDevisValide, PHRASE_DES_VERSIONS, PHRASES_DU_LOGO_VALIDE, CAUSES_DU_LOGO_VALIDE,
+  composerLeDevisValide, PHRASE_DES_VERSIONS, PHRASE_DES_VERSIONS_PLUS_RECENTES, PHRASES_DU_LOGO_VALIDE, CAUSES_DU_LOGO_VALIDE,
 } from '../src/lib/composition-apercu.js';
 /* Les empreintes de contrôle d'Opus Dev (K9) : sorties de
    `composition-apercu.js` à l'étape 0 bis de M2 (TECHNIQUE-2), pour ne plus
@@ -11381,8 +11381,12 @@ await sousGarde('G.7', async () => {
      même tampon que `tamponnerValide` sur le brut, avec les marques de la
      page et le numéro écrit. */
   const attendu = await tamponnerValide(PDFLib, TEMOIN, { textes: { apercu: null, essai: ESSAI, exemple: EXEMPLE }, numeroAffiche: 'DEV-2026-0001', a4: A4 });
-  dit(s.f.fichiers.has(e.uri) && Buffer.from(s.f.fichiers.get(e.uri)).length === attendu.octets.length,
-    'le fichier fabriqué est le brut marqué par le tampon validé (la même longueur que `tamponnerValide`, marques et numéro de la page)');
+  /* Les OCTETS, et plus seulement la longueur (relecture de 2c-3b-2,
+     CTL-5) : un autre rang de même longueur (« 0002 ») ou une autre date au
+     même format passaient. Le tampon est déterministe : le même brut, les
+     mêmes textes et le même numéro rendent le même fichier. */
+  dit(s.f.fichiers.has(e.uri) && Buffer.from(s.f.fichiers.get(e.uri)).equals(Buffer.from(attendu.octets)),
+    'le fichier fabriqué est le brut marqué par le tampon validé (les mêmes OCTETS que `tamponnerValide`, marques et numéro de la page)');
   const phrases = phrasesDeLApercu({ faits: e.faits, pret: true, presentation: e.presentation, valide: e.valide === true });
   dit(phrases.includes(TEXTES_DE_L_ECRAN.exempleValide) && !phrases.includes(TEXTES_DE_L_ECRAN.exemple)
     && !phrases.includes(TEXTES_DE_L_ECRAN.numeroEtDate), `les phrases : ${JSON.stringify(phrases)}`);
@@ -12902,6 +12906,10 @@ await sousGarde('C.6 bis', async () => {
       jugees += 1;
       if (juge.fautes.length) fautes.push(`${x.nom} (${p}) : ${juge.fautes[0]}`);
       if (html.includes('APERÇU') || html.includes('Aperçu du devis')) fautes.push(`${x.nom} (${p}) : « APERÇU » sur une page validée`);
+      /* …ni les quatre points du numéro en attente, nulle part (relecture de
+         2c-3b-2, PAGE-8) : une troisième place du numéro ajoutée un jour en
+         « ···· » ne doit pas rester sur une page validée. */
+      if (html.includes('····')) fautes.push(`${x.nom} (${p}) : « ···· » (le numéro en attente) sur une page validée`);
       const blocs = [];
       parcourir(juge.racine, (n) => { if (n.nom === 'div' && aLaClasse(n, 'marques')) blocs.push(n); });
       if (blocs.length !== 1) { fautes.push(`${x.nom} (${p}) : ${blocs.length} boîtes de marques`); continue; }
@@ -12921,7 +12929,7 @@ await sousGarde('C.6 bis', async () => {
     }
   }
   verifier(`C.6 bis ${jugees} pages validées : la ligne réservée (invisible, aria-hidden) en premier, puis « Document d’essai — sans valeur » `
-    + 'tant que le statut vaut essai, « Exemple » en mode exemple ; jamais « APERÇU » ; la boîte ENTIÈRE réservée quand plus rien n’est '
+    + 'tant que le statut vaut essai, « Exemple » en mode exemple ; jamais « APERÇU » ni « ···· » ; la boîte ENTIÈRE réservée quand plus rien n’est '
     + 'visible ; jamais une boîte vide ; le titre « Devis DEV-AAAA-0001 » ; les mêmes listes positives que l’aperçu',
   fautes.length === 0 && jugees === 3 * lesCasValides().length, fautes.slice(0, 4).join(' | '));
 });
@@ -12961,6 +12969,16 @@ await sousGarde('C.7 bis', async () => {
   let leveApercu = false;
   try { devisHtml(dV, POLICES_ESSAI); } catch { leveApercu = true; }
   verifier('C.7 bis …et l’aperçu (devisHtml) LÈVE toujours sur un document validé : sa garde reste', leveApercu, '');
+  /* Un rang à cinq chiffres ne se contente pas de « ne pas lever » : sa page
+     le PORTE (relecture de 2c-3b-2, CTL-1) — « 12345 » dans la boîte du rang,
+     dans le titre et dans le « Bon pour accord », jamais « 0001 ». */
+  const d5 = documentDuDevisValide(x.i, { logo: x.logo }, { numero: `DEV-${x.i.annee}-12345` });
+  const h5 = devisHtmlValide(d5, POLICES_ESSAI, 'epure');
+  verifier('C.7 bis un rang à cinq chiffres : la page porte « 12345 » (le rang, le titre, le « Bon pour accord »), jamais « 0001 »',
+    d5.numero.rang === '12345' && d5.numeroAffiche === `DEV-${x.i.annee}-12345` && h5.includes('<span class="rang">12345</span>')
+    && h5.includes(`<title>Devis DEV-${x.i.annee}-12345</title>`) && h5.includes(`n° DEV-${x.i.annee}-12345`)
+    && !h5.includes(`DEV-${x.i.annee}-0001`) && !h5.includes('<span class="rang">0001'),
+  (h5.match(/<span class="rang">[^<]*<\/span>/) || ['aucun rang'])[0]);
   verifier('C.7 bis la forme du numéro validé, la même des deux côtés', FORME_DU_NUMERO_VALIDE_DOC.test('DEV-2026-0001')
     && FORME_DU_NUMERO_VALIDE_DOC.test('DEV-2026-10000') && !FORME_DU_NUMERO_VALIDE_DOC.test('DEV-2026-····')
     && !FORME_DU_NUMERO_VALIDE_DOC.test('DEV-2026-001') && String(FORME_DU_NUMERO_VALIDE_DOC) === String(FORME_DU_NUMERO_VALIDE)
@@ -13024,6 +13042,31 @@ await sousGarde('E.2 bis', async () => {
     + 'filet et les lignes de l’aperçu, et JAMAIS de diagonale', gV0.filet === null && gV0.lignes.length === 0 && egal(gV0.pied, gA.pied)
     && egal(gV1.filet, gA.filet) && egal(gV1.lignes, gA.lignes) && egal(gV1.pied, gA.pied) && !('diagonale' in gV0) && !('diagonale' in gV1),
   JSON.stringify([gV0, gA.pied]));
+});
+
+section('E.2 ter Le pied d’un devis validé sur un document de DOUZE pages : « Page k sur 12 », k de 1 à 12, jamais plafonné (CTL-3)');
+await sousGarde('E.2 ter', async () => {
+  /* POURQUOI (relecture de 2c-3b-2, CTL-3, MESURÉ). Le témoin a deux pages,
+     Tv en a quatre, E.2 bis deux : un pied plafonné à « Page 9 » dans le
+     tampon validé, puis l'entrée 6 de CODES_DU_TAMPON_VALIDE récrite et un
+     `--figer`, laissaient `verifier-apercu` et `npm run verifier` verts. Une
+     table écrite dans le contrôle ne garde que ce qu'on n'y récrit pas ; ceci
+     garde le COMPORTEMENT, sans aucune table : un vrai tamponnage de douze
+     pages, et le pied de CHACUNE, lu dans le flux de la page. */
+  const douze = await pdfTemoin({ pages: 12 });
+  const t = await tamponnerValide(PDFLib, douze, { textes: { apercu: null, essai: 'Document d’essai — sans valeur', exemple: null },
+    numeroAffiche: 'DEV-2026-12345', a4: A4 });
+  const d = await PDFLib.PDFDocument.load(t.octets);
+  const fautes = d.getPages().map((pg, k) => {
+    const c = contenuDeLaPage(d, pg);
+    const m = [];
+    if (!contientHex(c, `Devis DEV-2026-12345 — Page ${k + 1} sur 12`)) m.push('le pied');
+    if (!contientHex(c, 'Document d’essai — sans valeur')) m.push('la tête');
+    if (!c.includes(`(Contenu ${k + 1})`)) m.push('le contenu d’origine');
+    return m.length ? `page ${k + 1} : ${m.join(', ')}` : null;
+  }).filter(Boolean);
+  verifier('E.2 ter douze pages tamponnées : « Devis DEV-2026-12345 — Page k sur 12 » sur CHAQUE page (k = 1 à 12), la tête et le contenu '
+    + 'd’origine gardés', d.getPageCount() === 12 && fautes.length === 0, fautes.join(' | '));
 });
 
 section('E.4 bis Les textes du tampon validé : une liste FERMÉE, sans « APERÇU », et le numéro ÉCRIT seulement');
@@ -13134,6 +13177,19 @@ await sousGarde('F.8', async () => {
   verifier('F.8 le voisin qui ne s’écrit pas : refus « écriture » (sa phrase à lui), et AUCUN fichier laissé dans devis-valides/',
     !re.ok && re.etape === 'écriture' && re.phrase === PHRASES_DU_DEVIS_VALIDE.ecriture
     && ![...fe.fichiers.keys()].some((u) => u.startsWith(`${DOSSIER_VALIDES}/`)), JSON.stringify(re));
+  /* …et quand l'écriture du voisin a COMMENCÉ — le fichier créé, puis
+     l'erreur (relecture de 2c-3b-2, TEL-5, MESURÉ) : le faux d'au-dessus
+     lève AVANT de créer le fichier, donc « aucun fichier laissé » y était
+     vrai pour la mauvaise raison, et un effacement qui ne visait plus que
+     le PDF passait. Ici, les DEUX effacés, le voisin commencé compris. */
+  let fc = null;
+  fc = creerOutilsValides({ ecrireTexte: (uri) => { fc.fichiers.set(uri, '{"devis_'); throw new Error('disque plein'); } });
+  const rc = await fabriquerValideEssai(creerFabrique(fc.outils));
+  const effaces = fc.appels.filter(([n]) => n === 'effacer').map(([, u]) => u);
+  verifier('F.8 le voisin COMMENCÉ puis en échec (le fichier créé, puis l’erreur) : refus « écriture », le PDF ET le voisin effacés, rien '
+    + 'laissé dans devis-valides/', !rc.ok && rc.etape === 'écriture' && effaces.some((u) => u.endsWith('.json') && u.startsWith(`${DOSSIER_VALIDES}/`))
+    && effaces.some((u) => u.endsWith('.pdf') && u.startsWith(`${DOSSIER_VALIDES}/`))
+    && ![...fc.fichiers.keys()].some((u) => u.startsWith(`${DOSSIER_VALIDES}/`)), JSON.stringify({ rc, effaces }));
   /* La marque qui lève : sa phrase à lui (pas « aperçu »). */
   const fm = creerOutilsValides();
   const rm = await fabriquerValideEssai(creerFabrique(fm.outils), { numeroAffiche: 'DEV-2026-····' });
@@ -13197,30 +13253,60 @@ const blocDe = (base, o = {}) => ({ devis_id: base.devis.id, instantane: base, s
   gabarit: VERSION_GABARIT, ...o });
 const devisDe = (base, numero = `DEV-${base.annee}-0001`) => ({ id: base.devis.id, numero });
 
-section('K.2 Un bloc figé d’une AUTRE version n’est jamais composé : la phrase, mot pour mot');
+section('K.2 Un bloc figé d’une AUTRE version n’est jamais composé : la phrase, mot pour mot — plus ancien ou plus récent, deux phrases');
 await sousGarde('K.2', async () => {
   const P = await chargerPolices();
   const base = CAS_INSTANTANE_K[0].base;
   const PHRASE = 'Cette version d’Opus ne sait pas refaire ce document : il a été validé avec une autre version. Votre devis, lui, reste '
     + 'validé ; son numéro et ce qu’il contient sont gardés. Une version d’Opus qui sait refaire ce document n’existe plus sur ce téléphone : '
     + 'vous pouvez le garder tel quel, ou le supprimer.';
+  /* UN BLOC PLUS RÉCENT (relecture de 2c-3b-2, PAGE-3, MESURÉ) : la même
+     phrase que pour un bloc plus ancien lui disait que ce qui le refait
+     « n’existe plus », et proposait de le SUPPRIMER — alors qu'une mise à
+     jour d'Opus suffit, et qu'un devis validé supprimé laisse un trou dans
+     la numérotation (Q2). Sa phrase à lui, sans « supprimer ». */
+  const PHRASE_RECENTE = 'Ce devis a été validé avec une version d’Opus plus récente que celle de ce téléphone : mettez Opus à jour pour '
+    + 'refaire ce document. Votre devis, lui, reste validé ; son numéro et ce qu’il contient sont gardés.';
   const refus = [];
-  for (const [quoi, o] of [
-    ['instantané 2', { instantane: { ...base, version: 2 } }],
-    ['instantané 4', { instantane: { ...base, version: 4 } }],
-    ['composition 4', { composition: 4 }],
-    ['gabarit 5', { gabarit: 5 }],
-    ['gabarit 7', { gabarit: 7 }],
-    ['gabarit absent', { gabarit: null }],
+  for (const [quoi, o, phrase] of [
+    ['instantané 2', { instantane: { ...base, version: 2 } }, PHRASE],
+    ['composition 4', { composition: 4 }, PHRASE],
+    ['gabarit 5', { gabarit: 5 }, PHRASE],
+    ['instantané 4', { instantane: { ...base, version: 4 } }, PHRASE_RECENTE],
+    ['composition 6', { composition: 6 }, PHRASE_RECENTE],
+    ['gabarit 7', { gabarit: 7 }, PHRASE_RECENTE],
+    ['composition 4 et gabarit 7 (plus récent sur un point)', { composition: 4, gabarit: 7 }, PHRASE_RECENTE],
+    /* Une version ABSENTE n'est ni plus ancienne ni plus récente : un bloc
+       abîmé. La relecture voulait la refuser en `forme_base` ; la garde
+       coûtait trop au paquet publié (la marge du .hbc iOS passait sous
+       15 000 octets) — elle reçoit la phrase d'un bloc plus ancien, comme
+       avant, et la garde attend (docs/A-FAIRE.md, après 2c-3b-2). */
+    ['gabarit absent', { gabarit: null }, PHRASE],
   ]) {
     const r = composerLeDevisValide({ bloc: blocDe(base, o), devis: devisDe(base), logo: null }, P.POLICES_DEVIS);
-    if (r.ok || r.raison !== 'versions' || r.phrase !== PHRASE || 'html' in r || 'document' in r
+    if (r.ok || r.raison !== 'versions' || r.phrase !== phrase || 'html' in r || 'document' in r
       || !egal(r.versions.application, { instantane: VERSION_INSTANTANE, composition: VERSION_COMPOSITION, gabarit: VERSION_GABARIT })) {
       refus.push(`${quoi} : ${JSON.stringify(r).slice(0, 120)}`);
     }
   }
-  verifier('K.2 instantané 2 ou 4, composition 4, gabarit 5, 7 ou absent : refus « versions », la phrase mot pour mot, rien de composé, les '
-    + 'versions du bloc et de l’application dites', refus.length === 0 && PHRASE_DES_VERSIONS === PHRASE, refus.join(' | '));
+  verifier('K.2 instantané 2, composition 4, gabarit 5 (plus anciens) ou absent : la phrase du cahier ; instantané 4, composition 6, gabarit 7 (plus '
+    + 'récents, même sur un seul point) : « mettez Opus à jour », sans « supprimer » — refus « versions », mot pour mot, rien de composé, les '
+    + 'versions du bloc et de l’application dites', refus.length === 0 && PHRASE_DES_VERSIONS === PHRASE
+    && PHRASE_DES_VERSIONS_PLUS_RECENTES === PHRASE_RECENTE && !PHRASE_RECENTE.includes('supprimer'), refus.join(' | '));
+  /* Un statut du bloc inconnu de cette version : un refus `forme_base`
+     (PAGE-5, CTL-6), comme pour l'aperçu (J.9) — jamais une exception, qui
+     ferait proposer « Réessayer » sur un échec certain. */
+  const abimes = [];
+  for (const [quoi, o] of [
+    ['statut « association »', { statut_document: 'association' }], ['statut absent', { statut_document: null }],
+    ['statut « ESSAI »', { statut_document: 'ESSAI' }], ['statut 42', { statut_document: 42 }],
+  ]) {
+    let r;
+    try { r = composerLeDevisValide({ bloc: blocDe(base, o), devis: devisDe(base), logo: null }, P.POLICES_DEVIS); } catch (e) { r = { leve: e.message }; }
+    if (!r || r.ok || r.raison !== 'forme_base' || 'html' in r || typeof r.detail !== 'string') abimes.push(`${quoi} : ${JSON.stringify(r).slice(0, 120)}`);
+  }
+  verifier('K.2 un statut du bloc inconnu (« association », absent, « ESSAI », 42) : refus « forme_base » avec son détail, rien de composé, '
+    + 'aucune exception', abimes.length === 0, abimes.join(' | '));
   const ok = composerLeDevisValide({ bloc: blocDe(base), devis: devisDe(base), logo: null }, P.POLICES_DEVIS);
   verifier('K.2 contre-épreuve : dans les versions de l’application, la page validée se compose (sans « APERÇU », avec son numéro)',
     ok.ok && !ok.html.includes('APERÇU') && ok.html.includes('<span class="rang">0001</span>') && ok.numeroAffiche === `DEV-${base.annee}-0001`
@@ -13327,6 +13413,97 @@ await sousGarde('K.4', async () => {
     + 'l’instantané, et la même page que sans horodatage (S33 bis)',
   minuit.ok && minuit.html.includes('<p>Date : 07/03/2025</p>') && !minuit.html.includes('06/03/2025') && minuit.html === a.html,
   minuit.ok ? `${(minuit.html.match(/<p>Date : [^<]*<\/p>/) || ['aucune date'])[0]}` : JSON.stringify(minuit).slice(0, 200));
+});
+
+section('K.7 Les marques d’une page validée suivent le STATUT DU BLOC, par la porte de la composition, dans les deux modes (PAGE-1, CTL-2)');
+await sousGarde('K.7', async () => {
+  /* POURQUOI (relecture de 2c-3b-2, PAGE-1 et CTL-2, MESURÉ). Tous les
+     blocs que les contrôles passaient à `composerLeDevisValide` étaient en
+     statut « essai » ; K.1, C.6 bis et la référence validée composent par
+     `documentDuDevisValide`, une autre porte. Le statut écrit en dur à
+     « essai » dans `composerLeDevisValide` laissait donc `verifier-apercu`
+     et `npm run verifier` verts : le jour où `statut_d_opus()` quittera
+     « essai », chaque devis validé aurait imprimé « Document d’essai — sans
+     valeur ». Ici, le MÊME bloc est composé sous les QUATRE statuts que la
+     base permet (`devis_figes.statut_document`), en mode « apercu » (un vrai
+     devis validé : aucune présentation passée, celle du bloc) ET en mode
+     « exemple », et jugé par un oracle écrit en toutes lettres. */
+  const P = await chargerPolices();
+  const base = CAS_INSTANTANE_K[0].base;
+  const ESSAI = 'Document d’essai — sans valeur';
+  const EXEMPLE = 'Exemple — données inventées';
+  const fautes = [];
+  let composees = 0;
+  for (const mode of ['apercu', 'exemple']) {
+    for (const statut of ['essai', 'particulier', 'micro', 'societe']) {
+      const quoi = `${mode}/${statut}`;
+      const r = composerLeDevisValide({ bloc: blocDe(base, { statut_document: statut }), devis: devisDe(base), logo: null }, P.POLICES_DEVIS,
+        { mode });
+      if (!r.ok) { fautes.push(`${quoi} : refus ${JSON.stringify(r).slice(0, 120)}`); continue; }
+      composees += 1;
+      /* (b) L'ORACLE, en toutes lettres : la marque d'essai si et seulement
+         si le statut vaut « essai » ; celle de l'exemple si et seulement si
+         le mode vaut « exemple » ; jamais « APERÇU ». */
+      const attendues = [statut === 'essai' ? ESSAI : null, mode === 'exemple' ? EXEMPLE : null].filter(Boolean);
+      const textesAttendus = { apercu: null, essai: statut === 'essai' ? ESSAI : null, exemple: mode === 'exemple' ? EXEMPLE : null };
+      if (!egal(r.textes, textesAttendus)) fautes.push(`${quoi} : les textes ${JSON.stringify(r.textes)}`);
+      const visibles = [...r.html.matchAll(/<p class="marque">([^<]*)<\/p>/g)].map((m) => m[1]);
+      if (!egal(visibles, attendues)) fautes.push(`${quoi} : les marques de la page ${JSON.stringify(visibles)}`);
+      if ((statut === 'essai') !== r.html.includes(ESSAI)) fautes.push(`${quoi} : « ${ESSAI} » ${r.html.includes(ESSAI) ? 'présent' : 'absent'}`);
+      const reservee = r.html.includes('<div class="marques marques-reservees">');
+      if (reservee !== (attendues.length === 0)) fautes.push(`${quoi} : la boîte ${reservee ? 'réservée' : 'visible'}`);
+      if (r.html.includes('APERÇU')) fautes.push(`${quoi} : « APERÇU »`);
+      /* (c) Les textes passés au tampon (`textes`, que la séance lui donne)
+         sont les marques du document, et ce que la tête du PDF écrira est ce
+         que la page montre. */
+      if (!egal(r.textes, r.document.marques)) fautes.push(`${quoi} : les textes du tampon ne sont pas les marques du document`);
+      if (!egal(marquesDeLaTeteValide(r.textes), visibles)) fautes.push(`${quoi} : la tête du tampon ${JSON.stringify(marquesDeLaTeteValide(r.textes))}`);
+      /* (a) La même page que la porte du bas, depuis l'instantané jugé avec
+         CE statut et CE mode (la présentation : celle du bloc, « Épuré »). */
+      const juge = instantaneDeLaBase(base, { statut, mode });
+      const attendu = juge.ok ? devisHtmlValide(documentDuDevisValide(juge.instantane, { logo: null }, { numero: devisDe(base).numero }),
+        P.POLICES_DEVIS, 'epure') : null;
+      if (r.presentation !== 'epure' || r.html !== attendu) fautes.push(`${quoi} : la page n’est pas celle de la porte du bas`);
+    }
+  }
+  verifier('K.7 le même bloc sous les quatre statuts de la base, en mode « apercu » et « exemple » : « Document d’essai — sans valeur » '
+    + 'SI ET SEULEMENT SI « essai », « Exemple » si et seulement si « exemple », la boîte réservée quand plus rien n’est visible, les textes '
+    + 'du tampon = les marques de la page, et la page = celle de la porte du bas', fautes.length === 0 && composees === 8,
+  `${composees} composées ; ${fautes.slice(0, 4).join(' | ')}`);
+});
+
+section('K.8 Le numéro d’un devis validé : celui du DEVIS, passé par la porte de la composition — pas seulement « 0001 » (CTL-1)');
+await sousGarde('K.8', async () => {
+  /* POURQUOI (relecture de 2c-3b-2, CTL-1, MESURÉ). Toutes les pages de K,
+     de G.7 et du témoin portaient « 0001 » : un `composerLeDevisValide` qui
+     passait toujours « DEV-<année>-0001 », ou un document qui figeait le
+     numéro et le rang à « 0001 », laissaient `verifier-apercu` et
+     `npm run verifier` verts — seule `mesure-apercu`, lancée à la main, les
+     voyait. Ici, deux autres numéros, dont un rang à cinq chiffres. On vise
+     EXACTEMENT « DEV-AAAA-0001 » et la boîte du rang « 0001 » : « 0001 » tout
+     court apparaît ailleurs (le SIRET de l'exemple finit par « 00014 »). */
+  const P = await chargerPolices();
+  const base = CAS_INSTANTANE_K[0].base;
+  const fautes = [];
+  for (const rang of ['0042', '12345']) {
+    const numero = `DEV-${base.annee}-${rang}`;
+    const r = composerLeDevisValide({ bloc: blocDe(base), devis: devisDe(base, numero), logo: null }, P.POLICES_DEVIS);
+    if (!r.ok) { fautes.push(`${rang} : refus ${JSON.stringify(r).slice(0, 120)}`); continue; }
+    const ok = r.numeroAffiche === numero && r.document.numero.rang === rang && r.document.numero.enAttente === false
+      && r.html.includes(`<span class="rang">${rang}</span>`) && r.html.includes(`<title>Devis ${numero}</title>`)
+      && r.html.includes(`Bon pour accord sur le devis n° ${numero}`)
+      && !r.html.includes(`DEV-${base.annee}-0001`) && !r.html.includes('<span class="rang">0001') && !r.html.includes('····');
+    if (!ok) fautes.push(`${rang} : ${(r.html.match(/<span class="rang">[^<]*<\/span>/) || ['aucun rang'])[0]}, ${r.numeroAffiche}`);
+    /* Et le pied que le tampon écrira : « Devis <numéro> — Page k sur N »,
+       le numéro que la composition rend. */
+    const t = await tamponnerValide(PDFLib, TEMOIN, { textes: r.textes, numeroAffiche: r.numeroAffiche, a4: A4 });
+    const d = await PDFLib.PDFDocument.load(t.octets);
+    const pieds = d.getPages().map((pg, k) => contientHex(contenuDeLaPage(d, pg), `Devis ${numero} — Page ${k + 1} sur 2`));
+    if (!pieds.every(Boolean) || d.getTitle() !== `Devis ${numero}`) fautes.push(`${rang} : le pied ou le titre du PDF (${d.getTitle()})`);
+  }
+  verifier('K.8 « DEV-AAAA-0042 » et « DEV-AAAA-12345 » par composerLeDevisValide : la boîte du rang, le titre, le « Bon pour accord », le '
+    + 'pied et le titre du PDF portent CE numéro ; jamais « DEV-AAAA-0001 », ni la boîte « 0001 », ni « ···· »', fautes.length === 0,
+  fautes.join(' | '));
 });
 
 section('K.5 Les versions que la base accepte (rendus_acceptes(), schema.sql) CONTIENNENT celles de l’application');
@@ -13538,6 +13715,15 @@ await sousGarde('B.15', async () => {
      l'oubli : changer les deux se voit dans le diff du contrôle). */
   verifier('B.15 l’entrée 5 de CODES_DU_GABARIT est le code du gabarit de 878aeb6 (40fefb0ffdbf…) : une entrée existante ne change '
     + 'jamais', CODES_DU_GABARIT[5] === '40fefb0ffdbf6b4b089272780deccdcf55f72a331e8a5da0b42aad409aac06d9', String(CODES_DU_GABARIT[5]));
+  /* …et les entrées 6 des DEUX tables (2c-3b-2), écrites une seconde fois
+     (relecture de 2c-3b-2, CTL-3) : la même garde de l'oubli. Ce qui garde
+     vraiment le tampon validé est son comportement (E.2 ter, douze pages) ;
+     ceci rend visible, dans le diff, qu'on récrit une entrée existante. */
+  verifier('B.15 les entrées 6 de CODES_DU_GABARIT (a5266070…) et de CODES_DU_TAMPON_VALIDE (0e372564…), le jour de leur naissance '
+    + '(11/12/2026) : une entrée existante ne change jamais',
+  CODES_DU_GABARIT[6] === 'a5266070f00fb4655d61d0a9e036a9cc93b28b9e8ed8a487fcf64db1b9cbe948'
+    && CODES_DU_TAMPON_VALIDE[6] === '0e3725649c44cd231a0a59c81e41e5713765dfa0e926eaef40cac9e758e91fcf',
+  `${String(CODES_DU_GABARIT[6])} ${String(CODES_DU_TAMPON_VALIDE[6])}`);
   /* LA TABLE DES CODES DU TAMPON VALIDÉ (banc final de 2c-3b-2) : jugée,
      comme celle du gabarit, sur les versions CALCULÉES, avant tout
      `--figer`. */

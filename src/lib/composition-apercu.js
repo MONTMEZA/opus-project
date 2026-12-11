@@ -227,10 +227,16 @@ function presentationDeLaFiche(emetteur) {
    LA PAGE D'UN DEVIS VALIDÉ (2c-3b-2, cahier 2c-3b §4.2, §4.3)
    ──────────────────────────────────────────────────────────────────────── */
 
-/** La phrase d'un bloc figé dans d'autres versions que celles de cette
- *  application (cahier 2c-3b §4.3, mot pour mot ; texte à montrer au
+/** La phrase d'un bloc figé dans des versions PLUS ANCIENNES que celles de
+ *  cette application (cahier 2c-3b §4.3, mot pour mot ; texte à montrer au
  *  propriétaire). */
 export const PHRASE_DES_VERSIONS = 'Cette version d’Opus ne sait pas refaire ce document : il a été validé avec une autre version. Votre devis, lui, reste validé ; son numéro et ce qu’il contient sont gardés. Une version d’Opus qui sait refaire ce document n’existe plus sur ce téléphone : vous pouvez le garder tel quel, ou le supprimer.';
+/** …et celle d'un bloc PLUS RÉCENT sur un point au moins (relecture de
+ *  2c-3b-2, PAGE-3) : une application plus récente l'a validé — ce qui le
+ *  refait EXISTE, il suffit de mettre Opus à jour. Jamais « le supprimer » :
+ *  un devis validé supprimé laisse un trou dans la numérotation (Q2), pour
+ *  rien. Texte proposé par la relecture, à montrer au propriétaire. */
+export const PHRASE_DES_VERSIONS_PLUS_RECENTES = 'Ce devis a été validé avec une version d’Opus plus récente que celle de ce téléphone : mettez Opus à jour pour refaire ce document. Votre devis, lui, reste validé ; son numéro et ce qu’il contient sont gardés.';
 
 /** Les trois phrases du logo d'un devis validé, une PAR CAUSE (cahier 2c-3b
  *  §4.3, mot pour mot ; PT-14, DR-16) : un logo illisible REFUSE la
@@ -271,7 +277,11 @@ const refusDuLogo = (cause) => {
  * quand la fiche figée n'en a pas — la clé est OBLIGATOIRE, comme pour
  * l'aperçu.
  *   → { ok: true, html, document, presentation, numeroAffiche, textes }
- *   → { ok: false, raison: 'versions', phrase, versions: { bloc, application } }
+ *   → { ok: false, raison: 'versions', phrase, versions: { bloc, application } } — `phrase` :
+ *     `PHRASE_DES_VERSIONS_PLUS_RECENTES` si le bloc est plus récent sur un
+ *     point au moins, `PHRASE_DES_VERSIONS` sinon (une version absente
+ *     reçoit celle d'un bloc plus ancien : la garde qui la refuserait en
+ *     `forme_base` attend, pour le poids du paquet publié — docs/A-FAIRE.md) ;
  *   → { ok: false, raison: 'logo', cause, genre, phrase }
  *   → { ok: false, raison: 'presentation_inconnue', presentation }
  *   → le refus de `instantaneDeLaBase` tel quel, ou `{ ok: false, raison:
@@ -316,8 +326,10 @@ export function composerLeDevisValide(donnees, polices, options = {}) {
   const versionDeLApplication = { instantane: VERSION_INSTANTANE, composition: VERSION_COMPOSITION, gabarit: VERSION_GABARIT };
   if (versionDuBloc.instantane !== VERSION_INSTANTANE || versionDuBloc.composition !== VERSION_COMPOSITION
     || versionDuBloc.gabarit !== VERSION_GABARIT) {
+    const plusRecent = versionDuBloc.instantane > VERSION_INSTANTANE || versionDuBloc.composition > VERSION_COMPOSITION
+      || versionDuBloc.gabarit > VERSION_GABARIT;
     return {
-      ok: false, raison: 'versions', phrase: PHRASE_DES_VERSIONS,
+      ok: false, raison: 'versions', phrase: plusRecent ? PHRASE_DES_VERSIONS_PLUS_RECENTES : PHRASE_DES_VERSIONS,
       versions: { bloc: versionDuBloc, application: versionDeLApplication },
     };
   }
@@ -327,6 +339,12 @@ export function composerLeDevisValide(donnees, polices, options = {}) {
   if (typeof bloc.devis_id !== 'string' || bloc.devis_id !== idDuDevis) {
     return { ok: false, raison: 'forme_base', detail: 'le bloc figé n’est pas celui de ce devis' };
   }
+
+  /* LE STATUT DU BLOC est une donnée du RÉSEAU, comme celui de l'aperçu
+     (`composerLApercu`) : inconnu de cette version, c'est un refus
+     `forme_base`, jamais une exception (relecture de 2c-3b-2, PAGE-5,
+     CTL-6). */
+  if (!STATUTS_EDITEUR.includes(bloc.statut_document)) return { ok: false, raison: 'forme_base', detail: 'statut inconnu' };
 
   /* L'INSTANTANÉ, jugé comme celui de l'aperçu (la forme, la version, les
      clés imbriquées) ; ce qui distingue un devis validé n'est jamais un mode,

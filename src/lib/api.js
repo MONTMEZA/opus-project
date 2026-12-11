@@ -3960,8 +3960,10 @@ export const motifsRefusRemise = hasSupabase ? motifsRefusRemiseSupabase : motif
        composition, comme en 2c-3a ;
      - `motifs` : les lignes de `motifs_refus_remise`, dans le même ordre,
        passées par LA MÊME fonction qu'avant (`rowToMotifDeRemise`) ; une
-       réponse qui n'est pas une liste rend `null` — la liste ne bloque
-       jamais l'aperçu, elle se tait ;
+       réponse qui n'est pas une liste rend `null` — une liste mal formée se
+       tait ; mais une ERREUR de la liste, dans la base, refuse l'aperçu
+       entier, comme celle des faits : c'est le prix d'une seule photo
+       (relecture de 2c-3b-2, TEL-3) ;
      - `statut` : celui d'Opus selon la base (`statut_d_opus()`), qui
        remplace `STATUT` de `legal.js` dans l'aperçu (`verifier-legal` tient
        les deux égaux : aucune page ne change) ;

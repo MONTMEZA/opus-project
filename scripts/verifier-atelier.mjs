@@ -324,6 +324,22 @@ console.log('\nLe lecteur des paquets rougit quand il ne voit rien (2c-3a, étap
   journaux.length === 4
     ? `non nommés dans sa sortie : ${absents.map((j) => path.join(dossier, j)).join(', ')} — \`--dans\` n’est plus lu ?`
     : `${journaux.length} journal(aux) « /tmp/export-….log » lus dans .github/workflows/verifier.yml, 4 attendus`);
+  /* …ET SES SEULS ÉCHECS SONT LES QUATRE JOURNAUX ABSENTS (relecture de
+     2c-3b-2, CTL-4, MESURÉ). La moitié « source » de `lire-exports` — les
+     marques du code d'Opus Dev, cherchées dans les SOURCES de `src/` hors de
+     leurs fichiers — ne dépend pas du dossier : elle tourne ici aussi. Une
+     copie renommée de `detailsDeFabrication` dans `etapes-apercu.js`, un
+     fichier publié, y ajoute un cinquième « ✘ » ; sans cette ligne, seul
+     GitHub (sur les `.hbc`) la voyait. Exiger EXACTEMENT les quatre lignes
+     « le journal de l’export est là » fait tourner cette moitié dans
+     `npm run verifier`, sans seconde écriture. Sa limite : une copie qui ne
+     porte aucune des marques, ou une chaîne coupée en morceaux, ne se voit
+     que par le poids. */
+  const lignesCroix = sortie.split('\n').filter((l) => /^ {2}✘ /.test(l)).map((l) => l.trim());
+  verifier('…et ses SEULS « ✘ » sont les quatre « le journal de l’export est là » : aucune marque du code d’Opus Dev n’est trouvée hors '
+    + 'de ses fichiers, dans les sources de src/ (la moitié « source » de lire-exports, qui ne dépend pas du dossier)',
+  JSON.stringify(lignesCroix) === JSON.stringify(Array(4).fill('✘ le journal de l’export est là')),
+  lignesCroix.filter((l) => l !== '✘ le journal de l’export est là').join(' | ') || `${lignesCroix.length} ligne(s) « ✘ »`);
   verifier('…et il n’a rien écrit dans le dossier, retiré ensuite (`rmdirSync`, qui ne retire qu’un dossier vide)',
     Array.isArray(reste) && reste.length === 0 && retire,
     `${Array.isArray(reste) ? `${reste.length} entrée(s) : ${reste.slice(0, 5).join(', ')}` : 'dossier illisible'} ; `

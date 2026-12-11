@@ -128,6 +128,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isDeepStrictEqual as egal } from 'node:util';
 
 import { composerLApercu, composerLeDevisValide } from '../src/lib/composition-apercu.js';
 import { tamponner } from '../src/lib/tampon-apercu.js';
@@ -1242,16 +1243,50 @@ const finsDesPages = (pdf, nom) => {
 const pageK6 = await navigateur.newPage();
 const ecartsK6 = [];
 let casK6 = 0;
-const comparerK6 = async (nom, donnees, p) => {
-  const a = composerLApercu(donnees, MAINTENANT, POLICES_DEVIS, { presentation: p });
+/* LES VARIANTES (relecture de 2c-3b-2, PAGE-2, MESURÉ) : jusque-là, chaque
+   devis de K.6 était composé en mode « exemple », statut « essai » — la
+   boîte des marques toujours [réservée, essai, exemple]. Jamais la boîte
+   d'un VRAI devis validé (mode « apercu » : [réservée, essai]), ni la boîte
+   ENTIÈRE réservée d'un éditeur hors de l'essai (statut « micro » ou
+   « societe » : plus aucune marque visible) — la seconde moitié de la mesure
+   du cahier §4.5. Une réserve retirée (`.marques-reservees { display:
+   none; }`) laissait K.6 à « 0 écart » ; en statut « micro », 127 devis sur
+   174 changeaient de coupures. En mode « apercu », un vrai devis validé ne
+   reçoit AUCUNE présentation (il prend celle de son bloc) : on la pose dans
+   la fiche « Mon entreprise » des DEUX côtés, l'aperçu la lit comme
+   présentation enregistrée, la page validée dans son bloc. */
+const VARIANTES_K6 = Object.freeze({
+  'exemple/essai': { mode: 'exemple', statut: 'essai' },
+  'apercu/essai': { mode: 'apercu', statut: 'essai' },
+  'apercu/micro': { mode: 'apercu', statut: 'micro' },
+  'apercu/societe': { mode: 'apercu', statut: 'societe' },
+});
+const parVariante = {};
+const comparerK6 = async (nom, donneesDeLExemple, p, variante = 'exemple/essai') => {
+  const { mode, statut } = VARIANTES_K6[variante];
+  const donnees = { ...structuredClone(donneesDeLExemple), mode, statut };
+  if (mode === 'apercu') donnees.emetteur = { ...donnees.emetteur, presentation_devis: p };
+  const a = composerLApercu(donnees, MAINTENANT, POLICES_DEVIS, mode === 'exemple' ? { presentation: p } : {});
   const v = composerLeDevisValide(blocValideDe(donnees, MAINTENANT, `DEV-${String(new Date(MAINTENANT).getUTCFullYear())}-0001`), POLICES_DEVIS,
-    { mode: donnees.mode, presentation: p });
-  if (!a || !a.ok || !v || !v.ok || v.valide !== true) {
-    ecartsK6.push(`${nom}, ${NOM_DE[p]} : ne se compose pas (${JSON.stringify([a && a.raison, v && (v.raison || v.detail)])})`);
+    mode === 'exemple' ? { mode, presentation: p } : {});
+  if (!a || !a.ok || !v || !v.ok || v.valide !== true || a.presentation !== p || v.presentation !== p) {
+    ecartsK6.push(`${nom}, ${variante}, ${NOM_DE[p]} : ne se compose pas, ou pas dans « ${p} » (${JSON.stringify([a && (a.raison || a.presentation), v && (v.raison || v.detail || v.presentation)])})`);
+    return;
+  }
+  /* Les marques des deux pages : celles que la variante demande, écrites
+     ici en toutes lettres (l'aperçu ajoute « APERÇU » ; la page validée, la
+     ligne réservée — et la boîte réservée quand plus rien n'est visible). */
+  const attendues = [statut === 'essai' ? 'Document d’essai — sans valeur' : null, mode === 'exemple' ? 'Exemple — données inventées' : null]
+    .filter(Boolean);
+  const marquesDe = (html) => [...html.matchAll(/<p class="marque">([^<]*)<\/p>/g)].map((m) => m[1]);
+  if (!egal(marquesDe(a.html), ['APERÇU — ce document n’est pas remis', ...attendues]) || !egal(marquesDe(v.html), attendues)
+    || v.html.includes('<div class="marques marques-reservees">') !== (attendues.length === 0)) {
+    ecartsK6.push(`${nom}, ${variante}, ${NOM_DE[p]} : les marques ${JSON.stringify([marquesDe(a.html), marquesDe(v.html)])}`);
     return;
   }
   casK6 += 1;
-  const cle = `${nom}-${p}`.replace(/[^\w-]+/g, '_');
+  parVariante[variante] = (parVariante[variante] || 0) + 1;
+  const cle = `${nom}-${variante}-${p}`.replace(/[^\w-]+/g, '_');
   const fa = finsDesPages(await pdfSansTampon(pageK6, a.html), `${cle}-a`);
   const fv = finsDesPages(await pdfSansTampon(pageK6, v.html), `${cle}-v`);
   if (fa.length !== fv.length) {
@@ -1262,7 +1297,7 @@ const comparerK6 = async (nom, donnees, p) => {
   if (k >= 0) ecartsK6.push(`${nom}, ${NOM_DE[p]}, page ${k + 1} : l’aperçu finit par « ${fa[k]} », la page validée par « ${fv[k]} »`);
 };
 const SIX = [['E1', E1], ['E5', E5], ['E60', E60], ['ET', ET], ['EN', EN], ['EL', EL]];
-for (const [nom, d] of SIX) for (const p of LES_TROIS) await comparerK6(nom, d, p);
+for (const [nom, d] of SIX) for (const p of LES_TROIS) for (const variante of Object.keys(VARIANTES_K6)) await comparerK6(nom, d, p, variante);
 const modeleK6 = E5.devisLu.lignes.find((l) => l.type === 'poste');
 for (const p of LES_TROIS) {
   for (let n = 0; n <= 45; n += 1) {
@@ -1274,13 +1309,15 @@ for (const p of LES_TROIS) {
       });
     }
     recalculer(d);
-    await comparerK6(`E5+${n}`, d, p);
+    for (const variante of ['exemple/essai', 'apercu/essai', 'apercu/micro']) await comparerK6(`E5+${n}`, d, p, variante);
   }
 }
 await pageK6.close();
-verifier(`K.6 : la page validée et l’aperçu ont le MÊME nombre de pages et la MÊME dernière ligne sur chaque page — ${casK6} devis (les six exemples et « 5 postes + 0 à 45 postes », × 3 présentations ; Chromium à l’échelle d’iOS, sans tampon)`,
-  casK6 === 6 * 3 + 46 * 3 && ecartsK6.length === 0, ecartsK6.slice(0, 6).join(' | ') || `${casK6} devis`);
-noter('K.6', `${ecartsK6.length} écart(s) sur ${casK6} devis`);
+const comptesK6 = Object.entries(parVariante).map(([v, n]) => `${v} : ${n}`).join(', ');
+verifier(`K.6 : la page validée et l’aperçu ont le MÊME nombre de pages et la MÊME dernière ligne sur chaque page — ${casK6} devis (les six exemples × 3 présentations × 4 variantes, et « 5 postes + 0 à 45 postes » × 3 présentations × 3 variantes ; ${comptesK6} ; Chromium à l’échelle d’iOS, sans tampon)`,
+  casK6 === 6 * 3 * 4 + 46 * 3 * 3 && egal(parVariante, { 'exemple/essai': 6 * 3 + 46 * 3, 'apercu/essai': 6 * 3 + 46 * 3,
+    'apercu/micro': 6 * 3 + 46 * 3, 'apercu/societe': 6 * 3 }) && ecartsK6.length === 0, ecartsK6.slice(0, 6).join(' | ') || `${casK6} devis`);
+noter('K.6', `${ecartsK6.length} écart(s) sur ${casK6} devis (${comptesK6})`);
 releve.push({ k6: { devis: casK6, ecarts: ecartsK6 } });
 await navigateur.close();
 

@@ -105,9 +105,12 @@ export const OUTILS_REQUIS = Object.freeze([
 export const OUTILS_REQUIS_VALIDE = Object.freeze([...OUTILS_REQUIS, 'ecrireTexte']);
 
 /** Les phrases de la page d'un devis validé qui ne sont pas celles de
- *  l'aperçu : on ne parle plus d'un « aperçu ». Les autres étapes (module,
- *  mise en page, validité, lecture) disent la même chose. Textes à montrer au
- *  propriétaire. */
+ *  l'aperçu : on ne parle plus d'un « aperçu ». Les étapes de mise en page,
+ *  de validité et de lecture disent la même chose. L'étape `module`, elle,
+ *  dit encore « un aperçu » (`PHRASES_DE_LA_FABRICATION.module`, écrite en dur
+ *  dans `laChaine`) : une phrase à elle pour le devis validé est notée pour
+ *  2c-3b-4 (relecture de 2c-3b-2, PAGE-4, TEL-6, dans `docs/A-FAIRE.md`).
+ *  Textes à montrer au propriétaire. */
 export const PHRASES_DU_DEVIS_VALIDE = Object.freeze({
   marque: '[marque sur chaque page] Le document n’a pas pu être marqué sur chaque page : il n’est pas fabriqué.',
   ecriture: '[écriture] Le document n’a pas pu être enregistré sur le téléphone.',
