@@ -4781,6 +4781,41 @@ console.log('\n6. M2 — « Présentation de vos devis » et le logo (étape 4) 
   const envoiLogo = corps(ap6, 'async function envoyerLogoSupabase(prepare)');
   verifier('6f. `envoyerLogoSupabase` range le logo dans l’espace PRIVÉ `logos`, sous le nom `logo` (`<compte>/logo-<horodatage>`), avec son type PNG ou JPEG',
     /bucket: 'logos', nom: 'logo'/.test(envoiLogo) && /nomOrigine: prepare\.format === 'png' \? 'logo\.png' : 'logo\.jpg'/.test(envoiLogo));
+
+  /* --- 6g. 2c-3b-2 : `imageEntiere` et `base64Entier`, FAITES TOURNER (cahier 2c-3b §4.5) ---
+     Le logo d'un devis VALIDÉ ne se compose que s'il est ENTIER : un logo
+     coupé pendant son téléchargement garde son en-tête (sa taille se lit),
+     mais sa page ne serait pas celle que l'artisan a validée. La règle est
+     pure, dans `logo.js` ; ce contrôle la fait tourner sur les deux formats
+     qu'Opus range (PNG, JPEG), entiers, tronqués d'un octet, vides — et sur
+     le même fichier sous sa forme base64, la seule que la composition reçoit. */
+  if (L && typeof L.imageEntiere === 'function' && typeof L.base64Entier === 'function') {
+    const LE = await import('./donnees/logos-essai.mjs');
+    const enOctets = (b64) => Uint8Array.from(Buffer.from(b64, 'base64'));
+    const enBase64 = (o) => Buffer.from(o).toString('base64');
+    const cas = [];
+    for (const [nom, b64, type] of [['PNG opaque', LE.PNG_OPAQUE, 'image/png'], ['PNG transparent', LE.PNG_TRANSPARENT, 'image/png'], ['JPEG', LE.JPEG, 'image/jpeg']]) {
+      const o = enOctets(b64);
+      const coupe = o.slice(0, o.length - 1);
+      cas.push([`${nom} entier`, L.imageEntiere(o, type), true]);
+      cas.push([`${nom} entier, en base64`, L.base64Entier(b64, type), true]);
+      cas.push([`${nom} tronqué d’un octet`, L.imageEntiere(coupe, type), false]);
+      cas.push([`${nom} tronqué d’un octet, en base64`, L.base64Entier(enBase64(coupe), type), false]);
+      cas.push([`${nom} sous l’autre type`, L.imageEntiere(o, type === 'image/png' ? 'image/jpeg' : 'image/png'), false]);
+    }
+    cas.push(['vide (PNG)', L.imageEntiere(new Uint8Array(0), 'image/png'), false]);
+    cas.push(['vide (JPEG)', L.imageEntiere(new Uint8Array(0), 'image/jpeg'), false]);
+    cas.push(['vide en base64 (PNG)', L.base64Entier('', 'image/png'), false]);
+    cas.push(['vide en base64 (JPEG)', L.base64Entier('', 'image/jpeg'), false]);
+    cas.push(['absent', L.imageEntiere(null, 'image/png'), false]);
+    cas.push(['un type inconnu', L.imageEntiere(enOctets(LE.PNG_OPAQUE), 'image/gif'), false]);
+    cas.push(['un PNG réduit à son en-tête (logos-essai, PNG_TRONQUE)', L.base64Entier(LE.PNG_TRONQUE, 'image/png'), false]);
+    const faux = cas.filter(([, rendu, attendu]) => rendu !== attendu).map(([n, r]) => `${n} → ${r}`);
+    verifier(`6g. \`imageEntiere\` et \`base64Entier\` (logo.js), faites tourner : un PNG et un JPEG entiers passent, tronqués d’un octet, vides, absents ou d’un autre type, non (${cas.length} cas)`,
+      faux.length === 0, faux.join(' · '));
+  } else {
+    verifier('6g. `logo.js` exporte `imageEntiere` et `base64Entier` (cahier 2c-3b §4.5)', false);
+  }
 }
 
 

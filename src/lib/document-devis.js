@@ -542,6 +542,59 @@ function logoDeLaComposition(emetteur, reglages) {
  * imprimable ; sinon, PAS de clé `logo` du tout.
  */
 export function documentDuDevis(instantane, reglages = {}) {
+  return composerLeDocument(instantane, reglages, null);
+}
+
+/** LA FORME D'UN NUMÉRO DE DEVIS VALIDÉ (2c-3b-2) : « DEV-2026-0001 », le
+ *  rang sur quatre chiffres au moins (`devis_remis_check`, section 49.5 :
+ *  `lpad(…, greatest(4, …))` — le 10 000ᵉ devis d'une année s'écrit
+ *  « DEV-2026-10000 »). */
+export const FORME_DU_NUMERO_VALIDE = /^DEV-[0-9]{4}-[0-9]{4,}$/;
+
+/**
+ * LE DOCUMENT D'UN DEVIS VALIDÉ (2c-3b-2, cahier §4.1, §4.2) — la MÊME
+ * composition que l'aperçu (`composerLeDocument`), depuis le bloc figé par
+ * la base, avec TROIS différences et le numéro des signatures, et rien
+ * d'autre (`verifier-apercu`, K.1, le prouve au caractère près sur chaque
+ * cas du corpus) :
+ *   - `numero` : `{ libelle: 'N°', prefixe, rang, enAttente: false }` — le
+ *     rang lu du devis, posé par la base ;
+ *   - `enTete.date` : « Date : JJ/MM/AAAA », le jour de l'INSTANTANÉ (le jour
+ *     de Paris de la validation, posé par la base) — jamais l'horloge du
+ *     téléphone ;
+ *   - `marques.apercu` : `null` (la page n'est plus un aperçu ; « Document
+ *     d’essai — sans valeur » reste tant que le bloc figé dit `essai`) ;
+ *   - le « Bon pour accord sur le devis n° … » des signatures : le numéro
+ *     écrit, plus les quatre points.
+ * `reglages` : le même que celui de `documentDuDevis` (`{ logo }`) — le cahier
+ * l'écrit « (i, logo, valide) », en lisant l'ancienne forme. `valide` :
+ * `{ numero, rang? }`, lus du devis (`devis.numero`) ; `rang`, s'il est donné,
+ * doit être ce qui suit le préfixe. Il LÈVE sur un numéro qui n'a pas la
+ * forme `FORME_DU_NUMERO_VALIDE`, dont l'année n'est pas celle de
+ * l'instantané (`i.annee`), dont le rang ne vaut que des zéros, ou sur un jour
+ * illisible : mieux vaut pas de page qu'une page fausse sous un numéro.
+ */
+export function documentDuDevisValide(instantane, reglages, valide) {
+  const i = instantane;
+  if (!i || typeof i !== 'object' || !i.devis) throw new Error('documentDuDevisValide : instantané absent');
+  if (!valide || typeof valide !== 'object') throw new Error('documentDuDevisValide : le numéro du devis validé manque');
+  const numero = valide.numero;
+  if (typeof numero !== 'string' || !FORME_DU_NUMERO_VALIDE.test(numero)) {
+    throw new Error('documentDuDevisValide : un numéro qui n’a pas la forme « DEV-AAAA-0001 »');
+  }
+  const prefixe = `DEV-${i.annee}-`;
+  if (!numero.startsWith(prefixe)) throw new Error('documentDuDevisValide : un numéro d’une autre année que celle de l’instantané');
+  const rang = numero.slice(prefixe.length);
+  if (/^0+$/.test(rang)) throw new Error('documentDuDevisValide : un rang qui ne vaut que des zéros');
+  if (valide.rang !== undefined && valide.rang !== rang) throw new Error('documentDuDevisValide : le rang ne suit pas le numéro');
+  if (!jourFrancais(i.jour)) throw new Error('documentDuDevisValide : le jour de l’instantané est illisible');
+  return composerLeDocument(i, reglages, { numero, rang });
+}
+
+/* LA COMPOSITION, POUR LES DEUX CHEMINS : `valide` vaut `null` pour l'aperçu
+   (la sortie de `documentDuDevis`, inchangée au caractère près), ou
+   `{ numero, rang }` déjà jugés par `documentDuDevisValide`. */
+function composerLeDocument(instantane, reglages, valide) {
   const i = instantane;
   if (!i || typeof i !== 'object' || !i.devis) throw new Error('documentDuDevis : instantané absent');
   const d = i.devis;
@@ -585,12 +638,12 @@ export function documentDuDevis(instantane, reglages = {}) {
   /* LES MARQUES (D14) : l'aperçu toujours ; l'essai tant que `STATUT` vaut
      « essai » (P6) ; l'exemple en mode exemple (D19). */
   const marques = {
-    apercu: MARQUES.apercu,
+    apercu: valide ? null : MARQUES.apercu,
     essai: i.statut === 'essai' ? MARQUES.essai : null,
     exemple: i.mode === 'exemple' ? MARQUES.exemple : null,
   };
   const prefixe = `DEV-${i.annee}-`;
-  const numeroAffiche = `${prefixe}${RANG_EN_ATTENTE}`;
+  const numeroAffiche = valide ? valide.numero : `${prefixe}${RANG_EN_ATTENTE}`;
 
   /* L'EN-TÊTE DE DROITE (§4.3, bloc 2). */
   let validite;
@@ -1093,10 +1146,10 @@ export function documentDuDevis(instantane, reglages = {}) {
   return {
     version: VERSION_COMPOSITION,
     marques,
-    numero: { libelle: 'N°', prefixe, enAttente: true },
+    numero: valide ? { libelle: 'N°', prefixe, rang: valide.rang, enAttente: false } : { libelle: 'N°', prefixe, enAttente: true },
     titre: 'DEVIS',
     titres: { client: 'Client', decompte: 'Détail des travaux' },
-    enTete: { date: 'Date : le jour où ce devis sera remis', validite, cout },
+    enTete: { date: valide ? `Date : ${jourFrancais(i.jour)}` : 'Date : le jour où ce devis sera remis', validite, cout },
     emetteur: { identite, source },
     client,
     chantier,

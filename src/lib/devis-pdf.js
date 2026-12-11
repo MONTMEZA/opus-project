@@ -31,8 +31,27 @@
  * l'aperçu marqué va dans `Library/Caches/apercu-devis/`, CRÉÉ avant d'écrire
  * (T6). `Library/Caches` n'apparaît pas dans l'app Fichiers (`app.json` ne
  * pose ni `UIFileSharingEnabled` ni `LSSupportsOpeningDocumentsInPlace`).
- * Purger `Print/*.pdf` est sûr en 2c-1 — seul l'aperçu y écrit — et SERA À
- * REVOIR EN 2c-3, quand le devis remis y passera aussi.
+ *
+ * LA RÈGLE DES FICHIERS DEPUIS 2c-3b (cahier 2c-3b §4.4) :
+ *   - la page d'un devis VALIDÉ va dans `Library/Caches/devis-valides/`,
+ *     sous un nom NEUF à chaque fabrication, `<devis_id>-<n>.pdf` (jamais le
+ *     même fichier réécrit pendant qu'un envoi le lit), avec à côté son
+ *     fichier voisin `<devis_id>-<n>.json` (l'identifiant du devis,
+ *     l'empreinte du bloc, les versions, la taille) ;
+ *   - la purge de l'aperçu (`purger()`) continue d'effacer `apercu-devis/*`
+ *     et `Print/*.pdf` — sûr, parce que les deux chemins passent sous le
+ *     MÊME verrou et que chacun efface son brut dès qu'il l'a lu —, et elle
+ *     ne nomme JAMAIS `devis-valides` ; la fabrication d'un devis validé,
+ *     elle, ne purge rien ;
+ *   - un fichier de `devis-valides` est effacé dès que le document est rangé
+ *     dans l'espace privé, quand le devis est supprimé, à la déconnexion et à
+ *     la suppression du compte, et au début de chaque validation et de
+ *     chaque « Ranger le document » pour tout fichier qui n'est pas celui
+ *     d'un devis encore « à ranger » ; il est GARDÉ après un rangement
+ *     échoué, pour être renvoyé tel quel. Ces effacements viennent avec le
+ *     geste (2c-3b-4) : rien dans ce fichier ne les fait encore.
+ *   - `Library/Caches` peut être vidé par iOS lui-même (DÉDUIT de la
+ *     documentation d'Apple) : on refabrique alors, depuis le bloc figé.
  *
  * SUR LE NAVIGATEUR, c'est `devis-pdf.web.js` qui est pris : il n'appelle
  * rien (au web, `printToFileAsync` EST `window.print()`). Les importeurs
@@ -47,7 +66,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { File, Directory, Paths } from 'expo-file-system';
 import { creerFabrique } from './fabrication-apercu.js';
 import * as A4 from './format-a4.js';
-import { composerLApercu } from './composition-apercu.js';
+import { composerLApercu, composerLeDevisValide } from './composition-apercu.js';
 import { nouvelIdentifiant } from './identifiant.js';
 
 /* LE MODULE PDF, chargé au geste (D29). La forme est exacte : le `require`
@@ -74,6 +93,12 @@ function policesDuDevis() {
  *  polices. */
 export function composerPourLApercu(donnees, maintenant, options) {
   return composerLApercu(donnees, maintenant, policesDuDevis(), options);
+}
+
+/** LA PAGE D'UN DEVIS VALIDÉ : `{ bloc, devis, logo }` → la page, avec les
+ *  vraies polices (cahier 2c-3b §4.2). */
+export function composerPourLeDevisValide(donnees) {
+  return composerLeDevisValide(donnees, policesDuDevis());
 }
 
 /* Un nettoyage ne lève jamais : un fichier qui ne s'efface pas n'est pas une
@@ -116,6 +141,8 @@ function outilsDuTelephone() {
     lireOctets: (uri) => new File(uri).bytes(),
     creerDossier: (uri) => { new Directory(uri).create({ intermediates: true, idempotent: true }); },
     ecrire: (uri, octets) => { new File(uri).write(octets); },
+    /* Le fichier voisin d'un devis validé : un texte JSON. */
+    ecrireTexte: (uri, texte) => { new File(uri).write(texte); },
     effacer: effacerFichier,
     lister: listerDossier,
     existe: (uri) => new File(uri).exists,
@@ -127,6 +154,8 @@ function outilsDuTelephone() {
     nouvelId: () => nouvelIdentifiant() || `apercu-${Date.now()}`,
     dossierApercu: new Directory(Paths.cache, 'apercu-devis').uri,
     dossierImpression: new Directory(Paths.cache, 'Print').uri,
+    /* Les pages des devis validés : un dossier que la purge ne nomme pas. */
+    dossierValides: new Directory(Paths.cache, 'devis-valides').uri,
   };
 }
 

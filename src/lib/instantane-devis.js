@@ -74,9 +74,12 @@ export const VERSION_INSTANTANE = 3;
  * document, son élément et ses règles dans la page —, posé à l'étape 2a
  * sans toucher ces deux numéros ; montés ici ensemble, une fois prouvé
  * qu'aucun document ni aucune page ancienne n'avait changé. L'instantané,
- * lui, garde sa forme (3).
+ * lui, garde sa forme (3). Gabarit 6 depuis le 11/12/2026 (2c-3b-2, cahier
+ * 2c-3b §4.6) : le gabarit sait rendre la page d'un devis VALIDÉ
+ * (`devisHtmlValide`) ; la page de l'aperçu, elle, ne change pas d'un
+ * caractère.
  */
-export const VERSIONS_DU_RENDU = Object.freeze({ composition: 5, gabarit: 5 });
+export const VERSIONS_DU_RENDU = Object.freeze({ composition: 5, gabarit: 6 });
 
 /**
  * LES MODES, en liste FERMÉE qui ferme par défaut (K-m7) : un mode hors de

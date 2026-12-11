@@ -14,7 +14,7 @@
  * `'../lib/devis-pdf'` SANS extension (K12) ; `verifier-imports` refuse un
  * import écrit avec `.js`.
  */
-import { composerLApercu } from './composition-apercu.js';
+import { composerLApercu, composerLeDevisValide } from './composition-apercu.js';
 
 /* Les polices, chargées au premier aperçu : la page du cadre web les pose
    comme celle du téléphone. */
@@ -29,10 +29,16 @@ export function composerPourLApercu(donnees, maintenant, options) {
   return composerLApercu(donnees, maintenant, policesDuDevis(), options);
 }
 
+/** La page d'un devis validé : la même composition que sur l'iPhone. */
+export function composerPourLeDevisValide(donnees) {
+  return composerLeDevisValide(donnees, policesDuDevis());
+}
+
 /* Une fabrique qui ne fabrique rien : la séance s'arrête à la page. */
 const FABRIQUE_DU_NAVIGATEUR = Object.freeze({
   surLeWeb: true,
   fabriquer: async () => ({ ok: false, etape: 'web', phrase: null, detail: null, durees: {} }),
+  fabriquerLeDevisValide: async () => ({ ok: false, etape: 'web', phrase: null, detail: null, durees: {} }),
   enCours: () => null,
   effacer: () => false,
   purger: () => 0,

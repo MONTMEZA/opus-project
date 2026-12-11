@@ -39,11 +39,33 @@
  * (une application tuée laisse son fichier : la purge le ramasse). Aucune de
  * ces étapes de nettoyage ne lève jamais.
  *
- * CE FICHIER N'IMPORTE QUE `./tampon-apercu.js` ET `./format-a4.js`, qui
- * n'importent rien : `node` le fait tourner.
+ * LA PAGE D'UN DEVIS VALIDÉ (2c-3b-2, cahier 2c-3b §4.2, §4.4) passe par la
+ * MÊME fabrique, sous LE MÊME verrou (une mise en page à la fois), par une
+ * seconde porte, `fabriquerLeDevisValide` — la même chaîne (`laChaine`), trois
+ * différences :
+ *   - elle n'appelle PAS `purger()` : la purge effacerait le PDF que la carte
+ *     d'aperçu affiche encore (PT-11) ;
+ *   - elle marque par le tampon validé (`tamponnerValide`, sans « APERÇU ») ;
+ *   - elle écrit dans `devis-valides/` (`dossierValides`), un dossier que
+ *     `purger()` ne nomme JAMAIS, sous un nom NEUF à chaque fabrication
+ *     (`<devis_id>-<n>.pdf`, `n` monte toujours : jamais le même fichier
+ *     réécrit pendant qu'un envoi le lit, PT-4), et à côté son fichier voisin
+ *     `<devis_id>-<n>.json` (l'identifiant du devis, l'empreinte du bloc, les
+ *     versions, la taille) — c'est lui qui dira, avant de renvoyer un fichier
+ *     déjà fabriqué, qu'il est bien celui de ce bloc (§4.3).
+ * Elle n'efface que le brut d'`expo-print` qu'elle vient de LIRE. Qui efface
+ * ces fichiers, et quand (le document rangé, le devis supprimé, la
+ * déconnexion), vient avec le geste (2c-3b-4) ; rien ici ne le fait.
+ * Un EXEMPLE d'Opus Dev (`provisoire: true`) n'est pas un devis : son fichier
+ * va avec les aperçus (`apercu-devis/`, ramassé par la purge suivante), sans
+ * fichier voisin.
+ *
+ * CE FICHIER N'IMPORTE QUE `./tampon-apercu.js`, `./tampon-valide.js` ET
+ * `./format-a4.js`, qui n'importent rien d'autre : `node` le fait tourner.
  */
 
 import { tamponner } from './tampon-apercu.js';
+import { tamponnerValide } from './tampon-valide.js';
 import * as A4 from './format-a4.js';
 
 /** Le délai DOUX de la mise en page : la séance dit « met trop longtemps ».
@@ -77,6 +99,22 @@ export const PHRASES_DE_LA_FABRICATION = Object.freeze({
 export const OUTILS_REQUIS = Object.freeze([
   'imprimer', 'lireOctets', 'creerDossier', 'ecrire', 'effacer', 'lister', 'existe', 'maintenant', 'attendre', 'nouvelId',
 ]);
+/** …et, pour la page d'un devis validé, de quoi écrire le fichier voisin
+ *  (un texte JSON). Le dossier `dossierValides` est exigé aussi. */
+export const OUTILS_REQUIS_VALIDE = Object.freeze([...OUTILS_REQUIS, 'ecrireTexte']);
+
+/** Les phrases de la page d'un devis validé qui ne sont pas celles de
+ *  l'aperçu : on ne parle plus d'un « aperçu ». Les autres étapes (module,
+ *  mise en page, validité, lecture) disent la même chose. Textes à montrer au
+ *  propriétaire. */
+export const PHRASES_DU_DEVIS_VALIDE = Object.freeze({
+  marque: '[marque sur chaque page] Le document n’a pas pu être marqué sur chaque page : il n’est pas fabriqué.',
+  ecriture: '[écriture] Le document n’a pas pu être enregistré sur le téléphone.',
+});
+
+/** Ce qu'un identifiant de devis peut être pour nommer un fichier : des
+ *  lettres, des chiffres et des tirets (un UUID). */
+const FORME_DE_L_IDENTIFIANT = /^[A-Za-z0-9-]{1,64}$/;
 
 const message = (e) => (e && e.message ? String(e.message) : String(e));
 
@@ -87,8 +125,9 @@ const dansLeDossier = (dossier, nom) => `${String(dossier).replace(/\/+$/, '')}/
  * LA FABRIQUE — `outils` : `{ imprimer, lireOctets, creerDossier, ecrire,
  * effacer, lister, existe, pdfLib, maintenant, attendre, nouvelId,
  * dossierApercu, dossierImpression }` (ou `null` : pas de téléphone qui sache
- * imprimer). `a4` : le format (par défaut, `format-a4.js`).
- *   → { fabriquer, enCours, effacer, purger }
+ * imprimer) — et, pour la page d'un devis validé, `ecrireTexte` et
+ * `dossierValides`. `a4` : le format (par défaut, `format-a4.js`).
+ *   → { fabriquer, fabriquerLeDevisValide, enCours, effacer, purger }
  */
 export function creerFabrique(outils, a4 = A4) {
   const o = outils || null;
@@ -152,9 +191,91 @@ export function creerFabrique(outils, a4 = A4) {
    *   → { ok: false, etape, phrase, detail, durees }
    */
   async function fabriquer({ html, textes, numeroAffiche, surEtape = null, doitContinuer = null } = {}) {
+    return laChaine({
+      html, surEtape, doitContinuer, requis: OUTILS_REQUIS, purge: true, phrases: PHRASES_DE_LA_FABRICATION,
+      marquer: (octets) => tamponner(o.pdfLib, octets, { textes, numeroAffiche, a4 }),
+      ecrireLeResultat: async (tampon, ecrits) => {
+        o.creerDossier(o.dossierApercu);
+        const uri = dansLeDossier(o.dossierApercu, `${o.nouvelId()}.pdf`);
+        ecrits.push(uri);
+        await o.ecrire(uri, tampon.octets);
+        return { uri };
+      },
+    });
+  }
+
+  /* Le `<n>` d'un fichier de devis validé : l'heure, et jamais deux fois le
+     même (il monte toujours, même si l'horloge recule ou se répète). */
+  let dernierN = 0;
+  const nouveauN = () => {
+    const t = Math.trunc(instant());
+    dernierN = Number.isFinite(t) && t > dernierN ? t : dernierN + 1;
+    return dernierN;
+  };
+
+  /**
+   * FABRIQUER LA PAGE D'UN DEVIS VALIDÉ (2c-3b-2) — `html` : la page de
+   * `devisHtmlValide` ; `textes` : les marques du document (sans
+   * « APERÇU ») ; `numeroAffiche` : « DEV-2026-0001 » ; `voisin` :
+   * `{ devis_id, empreinte, versions }`, que le fichier voisin garde, avec
+   * la taille du PDF ; `provisoire` : un exemple d'Opus Dev (le fichier va
+   * avec les aperçus, sans voisin). Sous le MÊME verrou que l'aperçu, SANS
+   * purge.
+   *   → { ok: true, uri, uriVoisin, pages, pagesTelephone, polices,
+   *       metadonnees, octets, durees, brutEncoreLa }
+   *   → { ok: false, etape, phrase, detail, durees }
+   */
+  async function fabriquerLeDevisValide({
+    html, textes, numeroAffiche, voisin = null, provisoire = false, surEtape = null, doitContinuer = null,
+  } = {}) {
+    const requis = provisoire ? OUTILS_REQUIS : OUTILS_REQUIS_VALIDE;
+    const devisId = voisin && voisin.devis_id;
+    if (!provisoire) {
+      const sansVoisin = !voisin || typeof devisId !== 'string' || !FORME_DE_L_IDENTIFIANT.test(devisId);
+      const sansDossier = !o || typeof o.dossierValides !== 'string' || !o.dossierValides;
+      if (sansVoisin || sansDossier) {
+        return {
+          ok: false, etape: 'module', phrase: PHRASES_DE_LA_FABRICATION.module,
+          detail: sansDossier ? 'le dossier des devis validés manque' : 'le devis du fichier voisin manque', durees: {},
+        };
+      }
+    }
+    return laChaine({
+      html, surEtape, doitContinuer, requis, purge: false,
+      phrases: { ...PHRASES_DE_LA_FABRICATION, ...PHRASES_DU_DEVIS_VALIDE },
+      marquer: (octets) => tamponnerValide(o.pdfLib, octets, { textes, numeroAffiche, a4 }),
+      ecrireLeResultat: async (tampon, ecrits) => {
+        if (provisoire) {
+          o.creerDossier(o.dossierApercu);
+          const uri = dansLeDossier(o.dossierApercu, `${o.nouvelId()}.pdf`);
+          ecrits.push(uri);
+          await o.ecrire(uri, tampon.octets);
+          return { uri, uriVoisin: null };
+        }
+        o.creerDossier(o.dossierValides);
+        const nom = `${devisId}-${nouveauN()}`;
+        const uri = dansLeDossier(o.dossierValides, `${nom}.pdf`);
+        const uriVoisin = dansLeDossier(o.dossierValides, `${nom}.json`);
+        ecrits.push(uri);
+        await o.ecrire(uri, tampon.octets);
+        ecrits.push(uriVoisin);
+        await o.ecrireTexte(uriVoisin, JSON.stringify({
+          devis_id: devisId, empreinte: voisin.empreinte ?? null, versions: voisin.versions ?? null, octets: tampon.octets.length,
+        }));
+        return { uri, uriVoisin };
+      },
+    });
+  }
+
+  /* LA CHAÎNE, POUR LES DEUX PORTES : les outils, le verrou, la purge (pour
+     l'aperçu seulement), la mise en page et ses délais, la validité, la
+     lecture et le brut effacé, la marque (`marquer`), l'écriture
+     (`ecrireLeResultat`, qui note dans `ecrits` ce qu'il a commencé
+     d'écrire : effacé si l'écriture échoue). */
+  async function laChaine({ html, surEtape, doitContinuer, requis, purge, phrases, marquer, ecrireLeResultat }) {
     const durees = {};
     const refus = (etape, phrase, detail = null) => ({ ok: false, etape, phrase, detail: detail == null ? null : String(detail), durees });
-    const manquants = o ? OUTILS_REQUIS.filter((k) => typeof o[k] !== 'function') : ['tous'];
+    const manquants = o ? requis.filter((k) => typeof o[k] !== 'function') : ['tous'];
     if (!o || manquants.length) {
       return refus('module', PHRASES_DE_LA_FABRICATION.module, o ? `outils absents : ${manquants.join(', ')}` : 'aucun outil');
     }
@@ -175,10 +296,13 @@ export function creerFabrique(outils, a4 = A4) {
     let relacherPlusTard = false;
     const t0 = instant();
     try {
-      /* LA PURGE (D21) : ce que le geste précédent a laissé. */
-      purger();
-      durees.purge = instant() - t0;
-      if (!continuer()) return refus('arret', null);
+      /* LA PURGE (D21) : ce que le geste précédent a laissé — pour l'aperçu
+         seulement : la page d'un devis validé ne purge rien (PT-11). */
+      if (purge) {
+        purger();
+        durees.purge = instant() - t0;
+        if (!continuer()) return refus('arret', null);
+      }
 
       /* LA MISE EN PAGE, avec ses deux délais. */
       const t1 = instant();
@@ -194,7 +318,7 @@ export function creerFabrique(outils, a4 = A4) {
       try {
         issue = await Promise.race([rendu, o.attendre(DELAI_DOUX).then(() => DOUX)]);
       } catch (e) {
-        return refus('mise en page', PHRASES_DE_LA_FABRICATION.rendu, message(e));
+        return refus('mise en page', phrases.rendu, message(e));
       }
       if (issue === DOUX) {
         /* Le rendu tourne peut-être encore : le verrou reste tenu jusqu'à
@@ -203,7 +327,7 @@ export function creerFabrique(outils, a4 = A4) {
         relacherPlusTard = true;
         rendu.then((r) => { if (r && typeof r.uri === 'string') effacer(r.uri); v.liberer(); }, () => v.liberer());
         o.attendre(DELAI_DUR - DELAI_DOUX).then(() => v.liberer(), () => v.liberer());
-        return refus('mise en page', PHRASES_DE_LA_FABRICATION.tropLong, `plus de ${DELAI_DOUX / 1000} s`);
+        return refus('mise en page', phrases.tropLong, `plus de ${DELAI_DOUX / 1000} s`);
       }
       durees.miseEnPage = instant() - t1;
       const r = issue;
@@ -212,7 +336,7 @@ export function creerFabrique(outils, a4 = A4) {
       /* LA VALIDITÉ (D22) : une adresse, et au moins une page. */
       if (!brut || !(Number(r.numberOfPages) > 0)) {
         effacer(brut);
-        return refus('validité', PHRASES_DE_LA_FABRICATION.vide, `uri ${typeof (r && r.uri)}, pages ${r ? r.numberOfPages : 'aucune'}`);
+        return refus('validité', phrases.vide, `uri ${typeof (r && r.uri)}, pages ${r ? r.numberOfPages : 'aucune'}`);
       }
       if (!continuer()) { effacer(brut); return refus('arret', null); }
 
@@ -224,7 +348,7 @@ export function creerFabrique(outils, a4 = A4) {
         if (!octets || typeof octets.length !== 'number' || octets.length === 0) throw new Error('aucun octet');
       } catch (e) {
         effacer(brut);
-        return refus('lecture', PHRASES_DE_LA_FABRICATION.lecture, message(e));
+        return refus('lecture', phrases.lecture, message(e));
       }
       effacer(brut);
       const brutEncoreLa = existe(brut);
@@ -237,30 +361,29 @@ export function creerFabrique(outils, a4 = A4) {
       const t3 = instant();
       let tampon;
       try {
-        tampon = await tamponner(o.pdfLib, octets, { textes, numeroAffiche, a4 });
+        tampon = await marquer(octets);
       } catch (e) {
-        if (e && e.code === 'vide') return refus('marque', PHRASES_DE_LA_FABRICATION.vide, message(e));
-        return refus('marque', PHRASES_DE_LA_FABRICATION.marque, message(e));
+        if (e && e.code === 'vide') return refus('marque', phrases.vide, message(e));
+        return refus('marque', phrases.marque, message(e));
       }
       durees.marque = instant() - t3;
       if (!continuer()) return refus('arret', null);
 
       /* L'ÉCRITURE : le dossier CRÉÉ d'abord (T6). */
       const t4 = instant();
-      let uri = null;
+      const ecrits = [];
+      let ecrit;
       try {
-        o.creerDossier(o.dossierApercu);
-        uri = dansLeDossier(o.dossierApercu, `${o.nouvelId()}.pdf`);
-        await o.ecrire(uri, tampon.octets);
+        ecrit = await ecrireLeResultat(tampon, ecrits);
       } catch (e) {
-        effacer(uri);
-        return refus('écriture', PHRASES_DE_LA_FABRICATION.ecriture, message(e));
+        ecrits.forEach((u) => effacer(u));
+        return refus('écriture', phrases.ecriture, message(e));
       }
       durees.ecriture = instant() - t4;
       durees.total = instant() - t0;
       return {
         ok: true,
-        uri,
+        ...ecrit,
         pages: tampon.pages,
         pagesTelephone: Number(r.numberOfPages),
         polices: tampon.polices,
@@ -276,6 +399,7 @@ export function creerFabrique(outils, a4 = A4) {
 
   return {
     fabriquer,
+    fabriquerLeDevisValide,
     enCours: () => (verrou ? verrou.promesse : null),
     effacer,
     purger,

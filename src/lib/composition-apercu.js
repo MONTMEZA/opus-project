@@ -28,14 +28,21 @@
  * Un appelant qui oublierait la clé ferait LEVER l'aperçu, au lieu de rendre
  * en silence une page sans le logo de l'artisan.
  *
+ * LA PAGE D'UN DEVIS VALIDÉ (2c-3b-2, cahier 2c-3b §4.2, §4.3) se compose
+ * ici aussi, par une seconde porte, `composerLeDevisValide` : depuis le BLOC
+ * FIGÉ que rend la base (`devis_figes`), jamais depuis des lectures du
+ * téléphone, et SEULEMENT dans les versions de cette application.
+ *
  * CE FICHIER N'IMPORTE QUE DES FICHIERS PURS : `node` le fait tourner.
  */
-import { instantaneDuDevis, instantaneDeLaBase } from './instantane-devis.js';
-import { documentDuDevis, LIGNE_DECENNALE } from './document-devis.js';
+import { instantaneDuDevis, instantaneDeLaBase, VERSION_INSTANTANE } from './instantane-devis.js';
+import { documentDuDevis, documentDuDevisValide, LIGNE_DECENNALE, VERSION_COMPOSITION } from './document-devis.js';
 import { OPUS } from '../data/mentions-devis.js';
-import { devisHtml, PRESENTATIONS, PRESENTATION_PAR_DEFAUT } from './devis-html.js';
+import {
+  devisHtml, devisHtmlValide, PRESENTATIONS, PRESENTATION_PAR_DEFAUT, VERSION_GABARIT,
+} from './devis-html.js';
 import { compterLesPlaces, droitsDuClient } from './devis.js';
-import { faitsDuLogo } from './logo.js';
+import { faitsDuLogo, base64Entier } from './logo.js';
 
 /* Ce que la page porte de ce qui n'y est pas encore joint (2c-2, DR8) : les
    deux tournures du document, et elles seules (`OPUS.decennale`,
@@ -158,10 +165,9 @@ export function composerLApercu(donnees, maintenant, polices, options = {}) {
     ? instantaneDeLaBase(lu.faitsDeLaBase, { statut: lu.statut, mode: lu.mode })
     : instantaneDuDevis({ ...entrees, maintenant });
   if (!r.ok) return r;
-  const brute = r.instantane.emetteur ? r.instantane.emetteur.presentation_devis : null;
-  const ecrite = brute != null && brute !== '';
-  const presentationEnregistree = ecrite && PRESENTATIONS.includes(brute) ? brute : null;
-  const presentationInconnue = ecrite && presentationEnregistree === null;
+  const choix = presentationDeLaFiche(r.instantane.emetteur);
+  const presentationEnregistree = choix.enregistree;
+  const presentationInconnue = choix.inconnue;
   const presentation = demandee != null ? demandee : (presentationEnregistree || PRESENTATION_PAR_DEFAUT);
   /* SUR LE CHEMIN DE LA BASE (relecture ECR-3), une exception de la
      composition ou du gabarit vient des FAITS de la base — une valeur d'un
@@ -189,6 +195,159 @@ export function composerLApercu(donnees, maintenant, polices, options = {}) {
     presentation,
     presentationEnregistree,
     presentationInconnue,
+  };
+}
+
+/* LA FONCTION DE CHOIX de la présentation, la MÊME pour l'aperçu et pour un
+   devis validé (cahier 2c-3b §4.2, PT-10) : ce que la fiche « Mon
+   entreprise » de l'instantané a enregistré. `enregistree` : une clé connue
+   de cette version, ou `null` (vide, ou inconnue) ; `inconnue` : une valeur
+   écrite que cette version ne connaît pas. L'aperçu fait d'une inconnue
+   « Épuré » (avec `presentationInconnue`) ; un devis validé la REFUSE. */
+function presentationDeLaFiche(emetteur) {
+  const brute = emetteur ? emetteur.presentation_devis : null;
+  const ecrite = brute != null && brute !== '';
+  const enregistree = ecrite && PRESENTATIONS.includes(brute) ? brute : null;
+  return { enregistree, inconnue: ecrite && enregistree === null };
+}
+
+/* ────────────────────────────────────────────────────────────────────────
+   LA PAGE D'UN DEVIS VALIDÉ (2c-3b-2, cahier 2c-3b §4.2, §4.3)
+   ──────────────────────────────────────────────────────────────────────── */
+
+/** La phrase d'un bloc figé dans d'autres versions que celles de cette
+ *  application (cahier 2c-3b §4.3, mot pour mot ; texte à montrer au
+ *  propriétaire). */
+export const PHRASE_DES_VERSIONS = 'Cette version d’Opus ne sait pas refaire ce document : il a été validé avec une autre version. Votre devis, lui, reste validé ; son numéro et ce qu’il contient sont gardés. Une version d’Opus qui sait refaire ce document n’existe plus sur ce téléphone : vous pouvez le garder tel quel, ou le supprimer.';
+
+/** Les trois phrases du logo d'un devis validé, une PAR CAUSE (cahier 2c-3b
+ *  §4.3, mot pour mot ; PT-14, DR-16) : un logo illisible REFUSE la
+ *  composition — jamais la page sans logo, qui ne serait pas la page
+ *  validée. */
+export const PHRASES_DU_LOGO_VALIDE = Object.freeze({
+  reseau: 'Votre logo n’a pas pu être lu : le document n’est pas rangé. Réessayez dans un moment ; votre devis, lui, reste validé.',
+  introuvable: 'Votre logo n’existe plus dans votre espace privé : ce document ne peut plus être fabriqué avec lui. Votre devis, lui, reste validé ; vous pouvez le garder tel quel, ou le supprimer.',
+  illisible: 'Votre logo ne peut plus être lu correctement : ce document ne peut plus être fabriqué avec lui. Votre devis, lui, reste validé ; vous pouvez le garder tel quel, ou le supprimer.',
+});
+
+/** Les causes d'échec de la lecture du logo (`lireLeLogo`, `storage.js`, et
+ *  ce qu'une lecture du devis validé ajoutera), rangées sous les trois
+ *  phrases. Une cause hors de cette liste (`sans_chemin`, `demonstration`)
+ *  est une faute de programmation : la composition LÈVE. */
+export const CAUSES_DU_LOGO_VALIDE = Object.freeze({
+  adresse: 'reseau',
+  telechargement: 'reseau',
+  delai: 'reseau',
+  reseau: 'reseau',
+  introuvable: 'introuvable',
+  taille: 'illisible',
+  lecture: 'illisible',
+  tronque: 'illisible',
+  illisible: 'illisible',
+});
+
+const refusDuLogo = (cause) => {
+  const genre = CAUSES_DU_LOGO_VALIDE[cause];
+  return { ok: false, raison: 'logo', cause, genre, phrase: PHRASES_DU_LOGO_VALIDE[genre] };
+};
+
+/**
+ * COMPOSER LA PAGE D'UN DEVIS VALIDÉ — `bloc` : la ligne de `devis_figes`
+ * (`devis_id`, `instantane`, `statut_document`, `composition`, `gabarit`) ;
+ * `devis` : le devis remis (`id` ou `devis_id`, `numero`) ; `logo` : le logo
+ * LU par son chemin (`{ chemin, base64 }` ou `{ chemin, echec }`), ou `null`
+ * quand la fiche figée n'en a pas — la clé est OBLIGATOIRE, comme pour
+ * l'aperçu.
+ *   → { ok: true, html, document, presentation, numeroAffiche, textes }
+ *   → { ok: false, raison: 'versions', phrase, versions: { bloc, application } }
+ *   → { ok: false, raison: 'logo', cause, genre, phrase }
+ *   → { ok: false, raison: 'presentation_inconnue', presentation }
+ *   → le refus de `instantaneDeLaBase` tel quel, ou `{ ok: false, raison:
+ *     'forme_base', detail }` (un bloc qui ne se compose pas).
+ * Les versions sont jugées AVANT tout : un bloc d'une autre version n'est
+ * jamais composé, pas même en partie (§4.3). La présentation se lit dans le
+ * BLOC, par la même fonction de choix que l'aperçu : vide → « Épuré »,
+ * comme l'aperçu l'a montré ; inconnue → refus, jamais devinée.
+ */
+export function composerLeDevisValide(donnees, polices) {
+  const lu = donnees && typeof donnees === 'object' ? donnees : {};
+  if (!Object.prototype.hasOwnProperty.call(lu, 'logo') || lu.logo === undefined) {
+    throw new Error('composerLeDevisValide : la clé « logo » manque dans les données — passez le logo lu, ou null');
+  }
+  const { bloc, devis, logo } = lu;
+  if (!bloc || typeof bloc !== 'object') throw new Error('composerLeDevisValide : le bloc figé manque');
+  if (!devis || typeof devis !== 'object') throw new Error('composerLeDevisValide : le devis manque');
+
+  /* LES VERSIONS, d'abord (§4.3) : les trois, ou rien. */
+  const versionDuBloc = {
+    instantane: bloc.instantane && typeof bloc.instantane === 'object' ? bloc.instantane.version ?? null : null,
+    composition: bloc.composition ?? null,
+    gabarit: bloc.gabarit ?? null,
+  };
+  const versionDeLApplication = { instantane: VERSION_INSTANTANE, composition: VERSION_COMPOSITION, gabarit: VERSION_GABARIT };
+  if (versionDuBloc.instantane !== VERSION_INSTANTANE || versionDuBloc.composition !== VERSION_COMPOSITION
+    || versionDuBloc.gabarit !== VERSION_GABARIT) {
+    return {
+      ok: false, raison: 'versions', phrase: PHRASE_DES_VERSIONS,
+      versions: { bloc: versionDuBloc, application: versionDeLApplication },
+    };
+  }
+
+  /* LE BLOC EST CELUI DE CE DEVIS. */
+  const idDuDevis = devis.id ?? devis.devis_id ?? null;
+  if (typeof bloc.devis_id !== 'string' || bloc.devis_id !== idDuDevis) {
+    return { ok: false, raison: 'forme_base', detail: 'le bloc figé n’est pas celui de ce devis' };
+  }
+
+  /* L'INSTANTANÉ, jugé comme celui de l'aperçu (la forme, la version, les
+     clés imbriquées) ; ce qui distingue un devis validé n'est jamais un mode,
+     c'est l'objet `valide` passé à la composition. */
+  const r = instantaneDeLaBase(bloc.instantane, { statut: bloc.statut_document, mode: 'apercu' });
+  if (!r.ok) return r;
+
+  /* LA PRÉSENTATION, dans le bloc. */
+  const choix = presentationDeLaFiche(r.instantane.emetteur);
+  if (choix.inconnue) return { ok: false, raison: 'presentation_inconnue', presentation: r.instantane.emetteur.presentation_devis };
+  const presentation = choix.enregistree || PRESENTATION_PAR_DEFAUT;
+
+  /* LE LOGO : le logo figé, lu, ENTIER — ou un refus. */
+  const chemin = r.instantane.emetteur ? r.instantane.emetteur.logo_chemin : null;
+  const avecLogo = typeof chemin === 'string' && chemin !== '';
+  if (avecLogo) {
+    if (!logo || typeof logo !== 'object') {
+      throw new Error('composerLeDevisValide : la fiche figée a un logo (logo_chemin) — passez le logo lu');
+    }
+    if (logo.chemin !== chemin) throw new Error('composerLeDevisValide : un logo dont le chemin n’est pas celui de la fiche figée');
+    if (typeof logo.echec === 'string') {
+      if (!Object.prototype.hasOwnProperty.call(CAUSES_DU_LOGO_VALIDE, logo.echec)) {
+        throw new Error(`composerLeDevisValide : une cause d’échec du logo inconnue (${logo.echec})`);
+      }
+      return refusDuLogo(logo.echec);
+    }
+    if (typeof logo.base64 !== 'string') throw new Error('composerLeDevisValide : un logo sans base64 ni échec');
+    const f = faitsDuLogo(logo.base64);
+    if (!f.ok) return refusDuLogo('illisible');
+    if (!base64Entier(logo.base64, f.type)) return refusDuLogo('tronque');
+  } else if (logo !== null) {
+    throw new Error('composerLeDevisValide : un logo, alors que la fiche figée n’a pas de logo_chemin');
+  }
+
+  let document;
+  let html;
+  try {
+    document = documentDuDevisValide(r.instantane, { logo }, { numero: devis.numero });
+    if (avecLogo && !document.logo) throw new Error('le logo lu n’est pas sur la page');
+    html = devisHtmlValide(document, polices, presentation);
+  } catch (e) {
+    return { ok: false, raison: 'forme_base', detail: String((e && e.message) || e) };
+  }
+  return {
+    ok: true,
+    html,
+    document,
+    presentation,
+    numeroAffiche: document.numeroAffiche,
+    textes: document.marques,
   };
 }
 

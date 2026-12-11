@@ -39,6 +39,16 @@
  * LE NUMÉRO EN ATTENTE (§4.6) : « N° DEV-2026-···· », les quatre points à la
  * largeur de quatre chiffres tabulaires — le rang 2c-3 tiendra la même place.
  *
+ * DEUX CHEMINS, ET UN SEUL QUI ÉCRIT UN RANG (2c-3b-2, cahier 2c-3b §4.2) :
+ * `devisHtml` (l'aperçu) ne sait écrire que la place du rang, et la marque
+ * « APERÇU » ; `devisHtmlValide` (la page d'un devis validé), à côté, écrit
+ * le rang, la ligne réservée et le titre « Devis DEV-… ». Les deux passent
+ * par la MÊME fonction interne (`rendreLaPage`) : une seule page, jamais
+ * deux gabarits qui divergeraient. Les seuls textes que ce fichier pose
+ * lui-même sont donc le titre de la fenêtre, les quatre chiffres invisibles
+ * du rang en attente et, pour un devis validé, l'espace de largeur nulle de
+ * la ligne réservée.
+ *
  * LES BLOCS DE DROIT (2c-2, §3.0). Le gabarit les range dans l'ORDRE FIXE des
  * blocs 11 à 19 (`INVARIANTS_DE_PAGE.ordreDesBlocs`), chaque ENVELOPPE dans
  * un `garde-ensemble` (le découpage en pages ne la coupe pas), chaque élément
@@ -106,8 +116,16 @@
  *  qu'aucune page ancienne ne changeait). Une page SANS logo ne change pas
  *  d'un caractère, dans aucune présentation (C.11 a, H.6) ; les pages AVEC
  *  logo sont celles de la seconde référence (`apercu-pages-avec-logo.json`,
- *  figée à l'étape 2a). Un devis remis (2c-3) portera ce numéro. */
-export const VERSION_GABARIT = 5;
+ *  figée à l'étape 2a). Un devis remis (2c-3) portera ce numéro.
+ *  6 depuis 2c-3b-2 (11/12/2026, cahier 2c-3b §4.6) : le chemin « validé »
+ *  entre dans ce fichier (`devisHtmlValide` : le rang écrit, la ligne et la
+ *  boîte réservées, le titre « Devis DEV-… ») — son code change, et la règle
+ *  de l'étape 0 (`gabarit_code`, `CODES_DU_GABARIT`) exige le numéro monté.
+ *  AUCUNE page de l'aperçu ne change d'un caractère (C.11 a, la référence
+ *  avec logo, H.6, et le script de comparaison de l'étape) ; les pages d'un
+ *  devis validé sont la troisième référence (`apercu-pages-validees.json`).
+ *  La base l'accepte depuis la migration 1 (`rendus_acceptes()` = {3, 5, 6}). */
+export const VERSION_GABARIT = 6;
 
 /** Les présentations que le gabarit sait rendre, dans l'ordre de l'écran ;
  *  « Épuré » par défaut — la page d'avant M1. Une présentation inconnue
@@ -133,6 +151,26 @@ export const RANG_GABARIT = '0000';
 
 /** Le titre de la fenêtre (et des métadonnées du PDF de WebKit). */
 export const TITRE_DE_LA_FENETRE = 'Aperçu du devis';
+/** Le titre d'un devis VALIDÉ (2c-3b-2) : « Devis DEV-2026-0001 » — dans la
+ *  page (`<title>`), et dans le PDF (le tampon validé le pose aussi). */
+export const titreDUnDevisValide = (numero) => `Devis ${numero}`;
+
+/** LA LIGNE RÉSERVÉE (2c-3b-2, cahier §4.1, PT-1) : à la place de la marque
+ *  « APERÇU » dans le flux de la page 1, une ligne VIDE de même interligne,
+ *  invisible — jamais le texte « APERÇU » caché (il finirait dans le calque
+ *  texte du PDF), jamais rien de retiré (la page remonterait, et ses coupures
+ *  changeraient : mesuré, 97 devis sur 138 sans la réserve). Le contenu est
+ *  une espace de largeur nulle (U+200B), écrite par son entité. */
+export const LIGNE_RESERVEE = '<p class="marque marque-reservee" aria-hidden="true">&#8203;</p>';
+/** LES DEUX RÈGLES DE LA RÉSERVE, posées juste APRÈS la règle `.marques`
+ *  dans la feuille d'un devis validé (et seulement la sienne) : la ligne
+ *  réservée, et la boîte ENTIÈRE quand aucune marque n'est visible (statut
+ *  autre qu'« essai », hors exemple) — gardée à sa place, invisible, plutôt
+ *  qu'une boîte encadrée vide (CT-7) ou une boîte retirée. */
+export const REGLES_DE_LA_RESERVE = Object.freeze([
+  '.marque-reservee { visibility: hidden; }',
+  '.marques-reservees { visibility: hidden; }',
+]);
 
 /** Une police embarquée ne dépasse pas ce nombre de caractères de base64 :
  *  WebKit lance tôt le chargement d'une police `data:` de moins de 1 Mo
@@ -556,6 +594,19 @@ export function feuilleDe(presentation, largeurs) {
    module ; celle de « Classique », à chaque page (`devisHtml`). */
 const FEUILLES = Object.freeze({ epure: feuilleDe('epure'), compact: feuilleDe('compact') });
 
+/* LA FEUILLE D'UN DEVIS VALIDÉ : celle de sa présentation, et les deux règles
+   de la réserve (`REGLES_DE_LA_RESERVE`) juste APRÈS la règle `.marques` —
+   une place écrite UNE fois, que `verifier-apercu` (K.1) écrit aussi. Une
+   feuille sans exactement une règle `.marques` LÈVE. */
+function avecLaReserve(feuille) {
+  const regles = feuille.split('\n');
+  const k = regles.findIndex((r) => selecteurDe(r) === '.marques');
+  if (k < 0 || regles.filter((r) => selecteurDe(r) === '.marques').length !== 1) {
+    throw new Error('devisHtmlValide : la feuille n’a pas exactement une règle « .marques »');
+  }
+  return [...regles.slice(0, k + 1), ...REGLES_DE_LA_RESERVE, ...regles.slice(k + 1)].join('\n');
+}
+
 /* ================================================================== */
 /*  LE LOGO (M2)                                                       */
 /* ================================================================== */
@@ -834,13 +885,55 @@ export function devisHtml(document, polices, presentation = PRESENTATION_PAR_DEF
   if (!PRESENTATIONS.includes(presentation)) throw new Error(`devisHtml : une présentation inconnue (${String(presentation)})`);
   const d = document;
   if (!d || typeof d !== 'object' || !d.numero || !d.marques || !d.totaux) throw new Error('devisHtml : document absent');
-  /* En 2c-1, aucun numéro n'est remis : la page ne sait écrire QUE la place
-     du rang (2c-3 lui apprendra le rang). */
+  /* LE CHEMIN DE L'APERÇU NE SAIT ÉCRIRE QUE LA PLACE DU RANG : un numéro
+     remis passe par `devisHtmlValide`, à côté (2c-3b-2, cahier §4.2) — ce
+     chemin-ci reste INCAPABLE de produire une page sans « APERÇU ». */
   if (d.numero.enAttente !== true || 'rang' in d.numero) throw new Error('devisHtml : un numéro remis ne passe pas par l’aperçu');
+  return rendreLaPage(d, polices, presentation, null);
+}
+
+/** LA FORME DU RANG d'un devis validé : quatre chiffres au moins. */
+const FORME_DU_RANG = /^[0-9]{4,}$/;
+
+/**
+ * LA PAGE D'UN DEVIS VALIDÉ (2c-3b-2, cahier §4.1, §4.2) — `document` : la
+ * sortie de `documentDuDevisValide` ; `polices` : comme `devisHtml` ;
+ * `presentation` : une clé de `PRESENTATIONS`, OBLIGATOIRE (aucune par
+ * défaut : la présentation est celle du bloc figé, que la composition a
+ * lue). La MÊME page que l'aperçu, sauf :
+ *   - le rang écrit (« 0001 ») à la place des quatre points, dans la même
+ *     boîte (`.rang`, chiffres tabulaires : « 0001 » a l'avance de « 0000 ») ;
+ *   - la ligne RÉSERVÉE à la place de la marque « APERÇU » (`LIGNE_RESERVEE`),
+ *     et la boîte des marques réservée quand aucune marque n'est visible ;
+ *     leurs deux règles juste après `.marques` (`REGLES_DE_LA_RESERVE`) ;
+ *   - le titre de la fenêtre, « Devis DEV-2026-0001 ».
+ * Ses largeurs de « Classique », elle les calcule ELLE-MÊME
+ * (`largeursDeClassique`), jamais reçues du dehors (PT-10). Elle LÈVE sur un
+ * numéro en attente (`enAttente` qui n'est pas exactement `false`), un rang
+ * qui n'a pas la forme `^[0-9]{4,}$`, un numéro affiché qui n'est pas
+ * préfixe + rang, une marque « APERÇU » présente, une présentation inconnue —
+ * et sur tout ce qui fait lever `devisHtml`.
+ */
+export function devisHtmlValide(document, polices, presentation) {
+  if (!PRESENTATIONS.includes(presentation)) throw new Error(`devisHtmlValide : une présentation inconnue (${String(presentation)})`);
+  const d = document;
+  if (!d || typeof d !== 'object' || !d.numero || !d.marques || !d.totaux) throw new Error('devisHtmlValide : document absent');
+  if (d.numero.enAttente !== false) throw new Error('devisHtmlValide : un numéro en attente ne passe pas par la page d’un devis validé');
+  const rang = d.numero.rang;
+  if (typeof rang !== 'string' || !FORME_DU_RANG.test(rang)) throw new Error('devisHtmlValide : un rang qui n’a pas la forme « 0001 »');
+  if (d.marques.apercu != null) throw new Error('devisHtmlValide : la marque « APERÇU » ne va pas sur la page d’un devis validé');
+  return rendreLaPage(d, polices, presentation, { rang });
+}
+
+/* LA PAGE, POUR LES DEUX CHEMINS : `valide` vaut `null` (l'aperçu, la page
+   d'avant 2c-3b-2 au caractère près) ou `{ rang }` déjà jugé par
+   `devisHtmlValide`. */
+function rendreLaPage(d, polices, presentation, valide) {
   const prefixe = chaine(d.numero.prefixe, 'le préfixe du numéro');
   const affiche = chaine(d.numeroAffiche, 'le numéro affiché');
   if (!affiche.startsWith(prefixe)) throw new Error('devisHtml : le numéro affiché ne suit pas son préfixe');
   const points = affiche.slice(prefixe.length);
+  if (valide && points !== valide.rang) throw new Error('devisHtmlValide : le numéro affiché n’est pas le préfixe suivi du rang');
   /* LES MARQUEURS DE LA PAGE (TECH-4) : l'ensemble des textes que la
      composition a posés comme marqueurs, construit UNE fois ici et passé par
      paramètre à ce qui rend un paragraphe. */
@@ -856,7 +949,10 @@ export function devisHtml(document, polices, presentation = PRESENTATION_PAR_DEF
   const contexte = { presentation, colonneTva: titresTva[0] === true };
   /* LA FEUILLE : celle d'Épuré ou de Compact, calculée une fois ; celle de
      « Classique », calculée pour CETTE page, d'après ses valeurs (M1 bis). */
-  const feuille = presentation === 'classique' ? feuilleDe('classique', largeursDeClassique(lignesDuDocument)) : FEUILLES[presentation];
+  const feuilleDeLaPresentation = presentation === 'classique'
+    ? feuilleDe('classique', largeursDeClassique(lignesDuDocument)) : FEUILLES[presentation];
+  /* Un devis validé : les deux règles de la réserve, juste après `.marques`. */
+  const feuille = valide ? avecLaReserve(feuilleDeLaPresentation) : feuilleDeLaPresentation;
   /* LE LOGO (M2) : seulement si le document en porte un — la clé `logo`
      n'existe pas sinon, et la page est alors celle d'avant M2, au caractère
      près. Ses deux règles s'ajoutent APRÈS la feuille, dans la même
@@ -866,8 +962,9 @@ export function devisHtml(document, polices, presentation = PRESENTATION_PAR_DEF
 
   /* L'EN-TÊTE (bloc 2) : l'émetteur à gauche, le devis à droite. */
   const identite = d.emetteur.identite.map((t, k) => p(k === 0 ? 'nom' : 'mention', chaine(t, 'une ligne d’identité'), marqueurs)).join('');
-  const numero = `<p class="numero">${echapper(`${chaine(d.numero.libelle, 'le libellé du numéro')} ${prefixe}`)}`
-    + `<span class="rang"><span class="gabarit">${RANG_GABARIT}</span><span class="points">${echapper(points)}</span></span></p>`;
+  const rangHtml = valide ? `<span class="rang">${echapper(valide.rang)}</span>`
+    : `<span class="rang"><span class="gabarit">${RANG_GABARIT}</span><span class="points">${echapper(points)}</span></span>`;
+  const numero = `<p class="numero">${echapper(`${chaine(d.numero.libelle, 'le libellé du numéro')} ${prefixe}`)}${rangHtml}</p>`;
   const droite = [
     `<p class="titre-devis">${echapper(chaine(d.titre, 'le titre'))}</p>`,
     numero,
@@ -882,9 +979,15 @@ export function devisHtml(document, polices, presentation = PRESENTATION_PAR_DEF
   const logoA = (p) => (presentation === p ? logo : '');
   const entete = div('entete', `${div('emetteur', `${logoA('epure')}${identite}`)}${div('devis', `${logoA('compact')}${droite}`)}`);
 
-  /* LES MARQUES DANS LE FLUX (bloc 3) : en page 1, encadrées. */
-  const marques = div('marques', ['apercu', 'essai', 'exemple'].filter((k) => d.marques[k] != null)
-    .map((k) => p('marque', chaine(d.marques[k], 'une marque'), marqueurs)).join(''));
+  /* LES MARQUES DANS LE FLUX (bloc 3) : en page 1, encadrées. Un devis
+     validé : la ligne RÉSERVÉE d'abord (à la place de « APERÇU »), puis
+     les marques visibles ; et, s'il n'y en a aucune, la boîte entière
+     réservée (2c-3b-2, cahier §4.1). */
+  const marquesVisibles = ['apercu', 'essai', 'exemple'].filter((k) => d.marques[k] != null)
+    .map((k) => p('marque', chaine(d.marques[k], 'une marque'), marqueurs));
+  const marques = valide
+    ? div(marquesVisibles.length ? 'marques' : 'marques marques-reservees', [LIGNE_RESERVEE, ...marquesVisibles].join(''))
+    : div('marques', marquesVisibles.join(''));
 
   /* LE CLIENT (bloc 4) et LE CHANTIER (bloc 5). */
   const client = div('garde-ensemble', `<p class="titre-section">${echapper(chaine(d.titres.client, 'un titre'))}</p>`
@@ -957,6 +1060,7 @@ export function devisHtml(document, polices, presentation = PRESENTATION_PAR_DEF
     blocDeDroit(d.formulaire, `droit ${INVARIANTS_DE_PAGE.classePageAPart}`, marqueurs),
   ].join('');
 
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${echapper(TITRE_DE_LA_FENETRE)}</title>`
+  const titreDeLaFenetre = valide ? titreDUnDevisValide(affiche) : TITRE_DE_LA_FENETRE;
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${echapper(titreDeLaFenetre)}</title>`
     + `<style>${css}</style></head><body>${corps}</body></html>`;
 }

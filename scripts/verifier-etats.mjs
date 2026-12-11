@@ -662,6 +662,9 @@ console.log('\nCe que l’écran dit d’une entreprise : jamais « vérifiée �
        ENTIER (cahier 2c-1 §8.2). */
     'src/lib/instantane-devis.js', 'src/lib/document-devis.js', 'src/lib/devis-html.js', 'src/lib/format-a4.js',
     'src/lib/tampon-apercu.js', 'src/lib/fabrication-apercu.js', 'src/lib/etapes-apercu.js', 'src/lib/reglages-afficheur.js',
+    /* …et, depuis 2c-3b-2 (11/12/2026), le tampon de la page d'un devis
+       validé (son titre « Devis DEV-… », ses marques d'essai). */
+    'src/lib/tampon-valide.js',
     /* …et, depuis l'étape 4 de 2c-1, ce qui la montre : la composition
        partagée, les deux enveloppes de l'impression, l'écran, la carte, les
        deux afficheurs et les exemples (Opus Dev). La liste est comparée à

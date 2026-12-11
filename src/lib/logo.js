@@ -277,6 +277,46 @@ export function faitsDuLogo(base64, { limiteOctets = LIMITE_DU_LOGO_OCTETS } = {
 }
 
 /* ------------------------------------------------------------------ */
+/*  UNE IMAGE ENTIÈRE (2c-3b-2, cahier §4.3 ; PAGE-M2-5)                */
+/* ------------------------------------------------------------------ */
+
+/* La FIN d'une image entière, par type : un PNG finit par son bloc `IEND`
+   et le contrôle de ce bloc (`49 45 4E 44 AE 42 60 82`) ; un JPEG par la
+   marque de fin d'image (`FF D9`). */
+const FINS_D_IMAGE = Object.freeze({
+  'image/png': Object.freeze([0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]),
+  'image/jpeg': Object.freeze([0xff, 0xd9]),
+});
+
+/** L'IMAGE EST-ELLE ENTIÈRE ? — `octets` : un tableau ou un Uint8Array ;
+ *  `type` : `image/png` ou `image/jpeg`. Vrai seulement si les DERNIERS
+ *  octets sont la fin de ce type d'image (`FINS_D_IMAGE`). Un fichier vide,
+ *  plus court que sa fin, tronqué d'un octet, d'un autre type, ou un type
+ *  inconnu : faux. POURQUOI : un logo coupé pendant son téléchargement garde
+ *  son en-tête (sa taille se lit, `faitsDuLogo` l'accepte), mais sa page
+ *  serait imprimée avec une image à moitié noire ; pour un devis VALIDÉ,
+ *  dont la page est figée, Opus refuse de la fabriquer (cahier 2c-3b §4.3).
+ *  L'aperçu ne change pas pour autant (A9 : la page sans logo, avec sa
+ *  phrase). */
+export function imageEntiere(octets, type) {
+  const fin = FINS_D_IMAGE[type];
+  if (!fin || !octets || typeof octets.length !== 'number' || octets.length < fin.length) return false;
+  const debut = octets.length - fin.length;
+  for (let k = 0; k < fin.length; k += 1) if (octets[debut + k] !== fin[k]) return false;
+  return true;
+}
+
+/** LA MÊME QUESTION SUR UN LOGO RANGÉ, lu en base64 : seuls ses DERNIERS
+ *  octets sont décodés (jamais le fichier entier, la règle de ce fichier).
+ *  `type` : celui que `faitsDuLogo` a lu dans ses premiers octets. */
+export function base64Entier(base64, type) {
+  const fin = FINS_D_IMAGE[type];
+  const total = octetsDuBase64Compte(base64);
+  if (!fin || total < fin.length) return false;
+  return imageEntiere(octetsDuBase64(base64, total - fin.length, fin.length), type);
+}
+
+/* ------------------------------------------------------------------ */
 /*  LE PLAN DE LA PRÉPARATION (ce que le téléphone fera, étape 4)       */
 /* ------------------------------------------------------------------ */
 
