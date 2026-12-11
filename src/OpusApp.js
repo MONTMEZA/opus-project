@@ -95,8 +95,10 @@ import DevisScreen from './screens/DevisScreen';
    (au navigateur, Metro prend `devis-pdf.web.js`). Les exemples eux-mêmes ne
    sont chargés qu'au geste. */
 import ApercuDevis from './components/ApercuDevis';
-import { creerSeance, TEXTES_DE_L_ECRAN as TEXTES_APERCU } from './lib/etapes-apercu';
-import { fabriqueDuTelephone, composerPourLApercu } from './lib/devis-pdf';
+import { creerSeance } from './lib/etapes-apercu';
+import {
+  fabriqueDuTelephone, composerPourLApercu, policesDuDevis, effacerLesDevisValides,
+} from './lib/devis-pdf';
 import SaisieDevisScreen from './screens/SaisieDevisScreen';
 /* La base de postes (lot P) : la page, ouverte par deux portes. */
 import PostesScreen from './screens/PostesScreen';
@@ -179,6 +181,17 @@ if (__DEV__) {
   globalThis.__opusPresentationDemo = (cle = null, logo = null) => api.poserPresentationDemo(cle, logo === true
     ? `data:image/png;base64,${require('./data/apercu-exemples').LOGO_DEMO}`
     : (logo === 'illisible' ? 'illisible' : null));
+}
+
+/* LE TITRE DE L'ÉCRAN D'UN EXEMPLE D'APERÇU (2c-3b-2, l'allègement du
+   paquet) : il vit dans `TEXTES_D_OPUS_DEV` (`empreintes-apercu.js`), lu par
+   un `require` écrit DANS la branche « if (__DEV__) { … } » (la règle de M0,
+   H.4) — l'écran des exemples n'existe qu'en `__DEV__`. */
+function titreDeLExempleDev() {
+  if (__DEV__) {
+    return require('./lib/empreintes-apercu').TEXTES_D_OPUS_DEV.titreExemple;
+  }
+  return '';
 }
 
 export default function OpusApp({ onSortie, messageInitial = null }) {
@@ -3234,6 +3247,12 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
       if (typeof Image.clearDiskCache === 'function') await Image.clearDiskCache();
       if (typeof Image.clearMemoryCache === 'function') await Image.clearMemoryCache();
     } catch (e) { /* rien à faire de plus */ }
+    /* LES PAGES DES DEVIS VALIDÉS gardées sur le téléphone (2c-3b-2, cahier
+       2c-3b §4.4) — `Paths.cache/devis-valides/` : un PDF qui porte le nom
+       et l'adresse d'un client ne passe pas au compte suivant, ni ne survit
+       à un compte supprimé (`supprimerMonCompte` passe par ici). La même
+       porte que les autres fichiers du compte ; ne lève jamais. */
+    try { effacerLesDevisValides(); } catch (e) { /* rien à faire de plus */ }
     /* Seul un TEXTE passe : un événement d'appui glissé là par erreur
        ferait planter le bandeau de l'instance suivante. */
     onSortie(typeof message === 'string' ? message : null);
@@ -4369,11 +4388,20 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
    */
   const ouvrirExemple = (fonction) => {
     if (!(__DEV__ && STATUT === 'essai')) return;
+    /* L'EXEMPLE « DEVIS VALIDÉ » (2c-3b-2, cahier 2c-3b §4.8) passe par la
+       SECONDE porte : la composition d'un devis validé (en mode exemple) et
+       le tampon validé, sans « APERÇU ». Les six autres gardent le chemin de
+       l'aperçu, qui ne sait pas produire une page sans « APERÇU ». Son
+       `composer` et sa fabrique vivent dans `empreintes-apercu.js`, chargé
+       dans le `?` d'un ternaire sur `__DEV__` — la forme qui le retire du
+       paquet publié (2c-3b-2, allègement ; M0). */
+    const valide = fonction === 'exempleDevisValide';
+    const outilsDev = __DEV__ ? require('./lib/empreintes-apercu') : null;
     const seance = creerSeance({
       attendreLaFile: async () => ({ ok: true }),
       lire: async () => (__DEV__ ? require('./data/apercu-exemples')[fonction](new Date()) : null),
-      composer: composerPourLApercu,
-      fabrique: fabriqueDuTelephone(),
+      composer: valide ? outilsDev.composerDeLExempleValide(policesDuDevis()) : composerPourLApercu,
+      fabrique: valide ? outilsDev.fabriqueDeLExempleValide(fabriqueDuTelephone()) : fabriqueDuTelephone(),
       maintenant: () => new Date(),
       attendre: (ms) => new Promise((resoudre) => { setTimeout(resoudre, ms); }),
       annoncer: retour.annoncer,
@@ -4847,7 +4875,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
     || screen === 'confidentialite' || screen === 'legal' || screen === 'admin'
     || screen === 'clients' || screen === 'passerPro'
     || screen === 'devis' || screen === 'devisSaisie' || screen === 'postes'
-    || screen === 'apercuExemple'
+    || (__DEV__ && screen === 'apercuExemple')
     || (screen === 'messages' && activeConvId);
 
   const backTitle = screen === 'publication' ? 'Publication'
@@ -4863,7 +4891,10 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
     : screen === 'clients' ? 'Mes clients'
     : screen === 'devis' ? 'Mes devis'
     : screen === 'postes' ? 'Ma base de postes'
-    : screen === 'apercuExemple' ? TEXTES_APERCU.titreExemple
+    /* L'écran des exemples n'existe qu'en Opus Dev : la barre de retour ne
+       le connaît qu'en `__DEV__` (son titre, son retour), et son titre vient
+       de `titreDeLExempleDev` (2c-3b-2, allègement, pistes A et B). */
+    : __DEV__ && screen === 'apercuExemple' ? titreDeLExempleDev()
     /* En saisie, le titre de la PIÈCE quand une carte de ligne est ouverte :
        on ne voit plus les lignes voisines, le titre dit où l'on est. */
     : screen === 'devisSaisie'
@@ -4898,7 +4929,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             if (screen === 'postes') { setScreen(origineMaBase); return; }
             /* L'exemple d'aperçu revient à « Mes devis », d'où il s'ouvre ; le
                corps arrête sa séance en se démontant. */
-            if (screen === 'apercuExemple') { setScreen('devis'); return; }
+            if (__DEV__ && screen === 'apercuExemple') { setScreen('devis'); return; }
             /* On revient d'où l'on vient : la cloche. Repartir sur le
                fil ferait perdre la liste qu'on était en train de lire. */
             if (screen === 'publication') {
@@ -5474,7 +5505,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
           />
         )}
 
-        {screen === 'apercuExemple' && !!seanceExemple && (
+        {__DEV__ && screen === 'apercuExemple' && !!seanceExemple && (
           <ApercuDevis
             key={`exemple-${cleExemple}`}
             seance={seanceExemple}

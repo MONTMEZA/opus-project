@@ -69,6 +69,12 @@ export const TEXTES_DES_ETAPES = Object.freeze({
      rempli par une FONCTION (`texteDeLEtape`), avec le NOM de la
      présentation — jamais sa clé. */
   presentation: 'Présentation « {nom} »…',
+  /* 2c-3b-2 (cahier 2c-3b §4.8, DR-20) : l'étape de la marque d'une page
+     VALIDÉE — celle de l'exemple « devis validé » d'Opus Dev, aujourd'hui.
+     « Marque « APERÇU » sur chaque page… » y serait faux : le tampon validé
+     ne pose pas « APERÇU », il pose le numéro du devis dans le pied de
+     chaque page. Texte d'Opus, à montrer au propriétaire. */
+  marque_valide: 'Numéro du devis sur chaque page…',
 });
 
 /**
@@ -217,7 +223,10 @@ export const TEXTES_DE_L_ECRAN = Object.freeze({
   retour: '‹ Devis',
   retourVoix: 'Revenir au devis',
   depliant: 'Ce que montre cet aperçu',
-  replier: 'Revenir au document',
+  /* `replier` (« Revenir au document ») ne sert qu'au bouton des « Détails
+     de la fabrication », qui n'existe qu'en Opus Dev : il a rejoint
+     `TEXTES_D_OPUS_DEV` (`empreintes-apercu.js`) — 2c-3b-2, allègement
+     (pistes A et B réunies). */
   /* « CE QUE MONTRE CET APERÇU », UN FAIT PAR PHRASE (2c-2, cahier §6.1, EC4,
      D35) : `pasComplet` (« ce qui viendra est marqué dans la page
      « [prochaine version d’Opus : …] » ») a disparu avec les places de
@@ -243,17 +252,15 @@ export const TEXTES_DE_L_ECRAN = Object.freeze({
   rienNeManque: 'Rien ne manque de ce qu’Opus vérifie aujourd’hui.',
   web: 'Au navigateur : ni pages, ni marque sur chaque page, ni numéros de page.',
   bandeWeb: 'APERÇU — ce document n’est pas remis',
-  details: 'Détails de la fabrication',
-  calculEmpreintes: 'Calcul des empreintes…',
-  exemplesTitre: 'Pour les essais de l’aperçu (Opus Dev seulement)',
-  exempleUneLigne: 'Exemple : 1 ligne',
-  exempleCinqPostes: 'Exemple : 5 postes (9 lignes)',
-  exempleSoixanteLignes: 'Exemple : 60 lignes',
-  /* 2c-2 (cahier §7) : deux exemples de plus, fabriqués dans
-     `apercu-exemples.js` (jamais en changeant la démonstration). */
-  exempleToutUrgent: 'Exemple : tout urgent',
-  exempleBatimentNeuf: 'Exemple : bâtiment neuf',
-  titreExemple: 'Exemple d’aperçu',
+  /* LES TEXTES QUI NE SERVENT QU'À OPUS DEV (« Détails de la fabrication »,
+     la ligne et les sept boutons des exemples de « Mes devis », le titre de
+     l'écran des exemples) ont déménagé dans `TEXTES_D_OPUS_DEV`
+     (`empreintes-apercu.js`, chargé seulement dans des branches
+     « if (__DEV__) » ou des ternaires « __DEV__ ? ») — 2c-3b-2, allègement du
+     paquet publié : ils y partaient, et n'y servaient jamais. Restent ici
+     ceux que lisent les fonctions de CE fichier (`exemple`, `exempleValide`,
+     `teteExemple`, `presentation`) : il n'importe rien et `node` le fait
+     tourner, il ne peut pas nommer `__DEV__`. */
   /* LE CHOIX DE LA PRÉSENTATION (M1, cahier §6.2, §6.3, §6.4) : la cible de
      la rangée, son indice pour VoiceOver (fermée, puis ouverte), et chaque
      présentation, son NOM et sa phrase.
@@ -293,8 +300,12 @@ export const TEXTES_DE_L_ECRAN = Object.freeze({
      (§3.7) : l'aperçu ne juge pas l'image imprimée. */
   logoIllisible: 'Votre logo n’a pas pu être lu : cet aperçu est fait sans lui. Fermez cet aperçu et rouvrez-le ; s’il manque '
     + 'encore, renvoyez-le dans « Mon entreprise ».',
-  /* A11 : le sixième exemple d'Opus Dev. */
-  exempleAvecUnLogo: 'Exemple : avec un logo',
+  /* 2c-3b-2 (cahier 2c-3b §4.8) : la phrase du septième exemple — la page
+     d'un devis VALIDÉ (le bloc de « 5 postes », DEV-2026-0001, le
+     10/12/2026, des valeurs inventées) —, mot pour mot : « il ne se remet
+     jamais » (`exemple`) ne dit pas ce qu'il montre. Son NOM (le bouton),
+     comme celui du sixième, est dans `TEXTES_D_OPUS_DEV`. */
+  exempleValide: 'Cet exemple est inventé : il montre la page d’un devis validé, avec un numéro et une date qui ne sont pas réels.',
   presentations: Object.freeze({
     epure: Object.freeze({ nom: 'Épuré', phrase: 'Chaque ligne avec son détail en dessous.' }),
     classique: Object.freeze({
@@ -438,7 +449,7 @@ export const logoIllisible = (faits) => !!faits && typeof faits === 'object' && 
  */
 export function phrasesDeLApercu({
   places = null, faits = null, avisEcran = [], pret = false, policesDuTelephone = false, presentation = null,
-  presentationEnregistree = null, presentationInconnue = false,
+  presentationEnregistree = null, presentationInconnue = false, valide = false,
 } = {}) {
   const p = [];
   const manque = phraseDeCeQuiManque(places);
@@ -455,7 +466,9 @@ export function phrasesDeLApercu({
   if (laPresentation) p.push(laPresentation);
   if (logoIllisible(f)) p.push(TEXTES_DE_L_ECRAN.logoIllisible);
   if (f && f.neuf) p.push(TEXTES_DE_L_ECRAN.neuf);
-  if (f && f.exemple) p.push(TEXTES_DE_L_ECRAN.exemple);
+  /* 2c-3b-2 (cahier 2c-3b §4.8) : l'exemple « devis validé » dit SA phrase
+     (`valide`, la page d'un devis validé). */
+  if (f && f.exemple) p.push(valide === true ? TEXTES_DE_L_ECRAN.exempleValide : TEXTES_DE_L_ECRAN.exemple);
   (Array.isArray(avisEcran) ? avisEcran : []).forEach((a) => {
     const t = a && typeof a === 'object' ? a.texte : a;
     if (typeof t === 'string' && t) p.push(t);
@@ -472,6 +485,32 @@ export const resumeDuDocument = (pages) => `${nombreLocal(pages, 'page', 'pages'
 /** « Aperçu du devis, 3 pages » — la ligne de TEXTE posée avant le document,
  *  pour VoiceOver (aucune étiquette sur la `WebView`, E-m5). */
 export const ligneAvantLeDocument = (pages) => `Aperçu du devis, ${nombreLocal(pages, 'page', 'pages')}`;
+
+/**
+ * LES MARQUES QU'UNE PAGE PORTE RÉELLEMENT (2c-3b-2, cahier 2c-3b §4.8) —
+ * les textes du tampon (`document.marques` : `apercu`, `essai`, `exemple`),
+ * dans leur ordre, sans ceux qui valent `null`. C'est ce que le tampon écrit
+ * en tête de chaque page : le résumé d'une page validée les LIT, il ne les
+ * écrit pas.
+ */
+export function marquesDeLaPage(marques) {
+  const m = marques && typeof marques === 'object' ? marques : {};
+  return ['apercu', 'essai', 'exemple'].map((k) => m[k]).filter((t) => typeof t === 'string' && t !== '');
+}
+
+/** LE RÉSUMÉ D'UNE PAGE VALIDÉE (2c-3b-2, cahier 2c-3b §4.8) : « 3 pages ·
+ *  « Document d’essai — sans valeur » et « Exemple — données inventées »
+ *  sur chaque page » — les marques que la page porte (`marquesDeLaPage`),
+ *  jamais « APERÇU » ; sans marque, le nombre de pages seul. */
+export function resumeDuDocumentValide(pages, marques) {
+  const m = Array.isArray(marques) ? marques.filter((t) => typeof t === 'string' && t !== '') : [];
+  const n = nombreLocal(pages, 'page', 'pages');
+  return m.length ? `${n} · ${enListe(m.map((t) => `« ${t} »`))} sur chaque page` : n;
+}
+
+/* « Exemple de devis validé, 3 pages » — la ligne pour VoiceOver de
+   l'exemple « devis validé » (`ligneAvantLExempleValide`) a déménagé dans
+   `empreintes-apercu.js` (2c-3b-2, allègement) : elle ne sert qu'à Opus Dev. */
 
 /**
  * CE QU'IL MANQUE, DIT PAR L'ÉCRAN (A.2, C-G1 ; 2c-2, cahier §6.1) — depuis
@@ -807,6 +846,12 @@ export function creerSeance({
          pas : un exemple, la démonstration et la version publiée n'en ont
          aucune. */
       ...(controle ? { controle } : {}),
+      /* 2c-3b-2 (cahier 2c-3b §4.8) : une page VALIDÉE (l'exemple « devis
+         validé » d'Opus Dev) — ce que l'écran en dit (le résumé, la ligne
+         pour VoiceOver, la phrase de l'exemple) LIT les marques qu'elle
+         porte. Absentes, les clés n'existent pas : l'état d'un aperçu ne
+         change pas. */
+      ...(c.valide === true ? { valide: true, marques: marquesDeLaPage(doc.marques) } : {}),
     };
 
     /* AU NAVIGATEUR : la page dans le cadre web, sans mise en page ni marque
@@ -826,7 +871,9 @@ export function creerSeance({
       html: c.html,
       textes: doc.marques,
       numeroAffiche: doc.numeroAffiche,
-      surEtape: (nom) => { if (nom === 'marque') etape('marque'); },
+      /* 2c-3b-2 : une page VALIDÉE (l'exemple d'Opus Dev) dit SON étape de
+         marque — jamais « Marque « APERÇU » sur chaque page… ». */
+      surEtape: (nom) => { if (nom === 'marque') etape(c.valide === true ? 'marque_valide' : 'marque'); },
       doitContinuer: () => vivant(n),
     });
     if (!vivant(n)) { if (r && r.ok) effacer(r.uri); return; }
@@ -920,82 +967,7 @@ export function creerSeance({
   };
 }
 
-/**
- * UNE EMPREINTE FNV-1a DE 32 BITS (K9), en huit caractères hexadécimaux :
- * sur les UNITÉS UTF-16 d'une chaîne, ou sur les OCTETS d'un tableau. La même
- * fonction, en JavaScript pur, sous `node` et sous Hermes : si le téléphone
- * rend les mêmes huit caractères que le contrôle, il compose et tamponne
- * comme lui.
- */
-export function empreinteFnv1a(valeur) {
-  let h = 0x811c9dc5;
-  if (typeof valeur === 'string') {
-    for (let k = 0; k < valeur.length; k += 1) { h ^= valeur.charCodeAt(k); h = Math.imul(h, 0x01000193) >>> 0; }
-  } else if (valeur && typeof valeur.length === 'number') {
-    for (let k = 0; k < valeur.length; k += 1) { h ^= valeur[k] & 0xff; h = Math.imul(h, 0x01000193) >>> 0; }
-  } else throw new Error('empreinteFnv1a : ni une chaîne, ni des octets');
-  return (h >>> 0).toString(16).padStart(8, '0');
-}
-
-/**
- * LES DÉTAILS DE LA FABRICATION (D20, `__DEV__` seulement) — des lignes de
- * texte pour l'essai sur l'iPhone. Elle ne reçoit JAMAIS le document : ni nom,
- * ni adresse, ni désignation ne peuvent y passer (C-M13). `etat` : l'état de
- * la séance (`pret` ou `refus`) ; `plateforme` : `{ version }` ;
- * `afficheur` : `{ vue, refusees }` ; `empreintes` : `{ nom: huit caractères }` ;
- * `comparaison` (étape 0 de 2c-3b, TEL-5) : les lignes « Base et téléphone »
- * déjà écrites par `lignesDeLaComparaison` (`empreintes-apercu.js`, chargé
- * dans la branche `__DEV__` de l'écran) — des chaînes, posées telles quelles
- * à leur place ; jamais calculées ici, pour que leur code ne parte pas dans
- * la version publiée.
- */
-export function detailsDeFabrication({ etat = null, plateforme = null, afficheur = null, empreintes = null, comparaison = null } = {}) {
-  const e = etat || {};
-  const lignes = [];
-  const ms = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${v} ms` : '—');
-  lignes.push(`Version d’iOS : ${plateforme && plateforme.version != null ? String(plateforme.version) : 'inconnue'}`);
-  lignes.push(`Étape : ${e.etape === 'refus' ? `refus (${String(e.origine)})` : String(e.etape || 'repos')}`);
-  /* M1 (cahier §6.2) : la présentation, par son NOM — jamais sa clé. */
-  const nom = nomDeLaPresentation(e.presentation);
-  if (nom) lignes.push(`Présentation : ${nom}`);
-  /* M2 (cahier §5.3) : le logo lu (type, pixels, octets) ou la raison de son
-     échec — jamais ses octets, jamais son chemin. */
-  const l = e.logoLu;
-  if (l && typeof l === 'object') {
-    lignes.push(typeof l.echec === 'string' ? `Logo : non lu (${l.echec})`
-      : `Logo : ${String(l.type)} · ${String(l.largeur)} × ${String(l.hauteur)} pixels · ${String(l.octets)} octets`);
-  }
-  /* 2c-3a (cahier §6) : LA BASE ET LE TÉLÉPHONE — les lignes déjà écrites
-     par `lignesDeLaComparaison` (`empreintes-apercu.js`, étape 0 de 2c-3b,
-     TEL-5), à la même place qu'avant. */
-  if (Array.isArray(comparaison)) comparaison.filter((l) => typeof l === 'string' && l).forEach((l) => lignes.push(l));
-  const d = e.durees || {};
-  /* `base` (2c-3a, relecture TEL-1) : l'appel à la base seul — `lecture`
-     compte aussi le logo et, dans Opus Dev, la comparaison. */
-  const NOMS = [['enregistrement', 'enregistrement'], ['lecture', 'lecture'], ['base', 'lecture de la base'], ['logo', 'lecture du logo'],
-    ['composition', 'composition'], ['purge', 'purge'],
-    ['miseEnPage', 'mise en page'], ['relecture', 'relecture du PDF'], ['marque', 'marque'], ['ecriture', 'écriture'],
-    ['total', 'fabrication']];
-  lignes.push(`Durées : ${NOMS.filter(([k]) => d[k] != null).map(([k, nom]) => `${nom} ${ms(d[k])}`).join(' · ') || '—'}`);
-  if (e.etape === 'pret') {
-    lignes.push(`Pages : expo-print ${String(e.pagesTelephone)} · pdf-lib ${String(e.pages)}`);
-    const p = e.polices || {};
-    lignes.push(`Polices d’Opus : ${p.inter && p.oswald ? 'oui' : 'non'}`);
-    if (p.aucune) lignes.push(`Aucune police lue ; ${nombreLocal(p.images || 0, 'image', 'images')}`);
-    else lignes.push(`Polices lues : ${[...(p.noms || []), ...(p.standard || [])].join(', ') || '—'} ; ${nombreLocal(p.images || 0, 'image', 'images')}`);
-    lignes.push(`Poids : ${String(e.octets)} octets`);
-    const m = e.metadonnees || {};
-    lignes.push(`Métadonnées : Creator ${m.createur ?? '—'} · Producer ${m.producteur ?? '—'} · Title ${m.titre ?? '—'}`);
-    lignes.push(`Fichier brut encore là : ${e.brutEncoreLa === true ? 'oui' : (e.brutEncoreLa === false ? 'non' : 'inconnu')}`);
-  }
-  if (afficheur) {
-    lignes.push(`Adresse vue par l’afficheur : ${afficheur.vue ? String(afficheur.vue) : '—'}`);
-    const r = Array.isArray(afficheur.refusees) ? afficheur.refusees : [];
-    lignes.push(`Adresses refusées : ${r.length ? r.map(String).join(', ') : 'aucune'}`);
-  }
-  if (empreintes && typeof empreintes === 'object') {
-    lignes.push(`Empreintes : ${Object.keys(empreintes).map((k) => `${k} ${String(empreintes[k])}`).join(' · ')}`);
-  }
-  if (e.etape === 'refus' && e.detail) lignes.push(`Erreur : ${String(e.detail)}`);
-  return lignes;
-}
+/* L'EMPREINTE FNV-1a (`empreinteFnv1a`) ET LES DÉTAILS DE LA FABRICATION
+   (`detailsDeFabrication`) ont déménagé dans `empreintes-apercu.js` (2c-3b-2,
+   allègement du paquet publié) : ils ne servent qu'à Opus Dev, et partaient
+   dans la version publiée. Leur code est inchangé. */

@@ -69,7 +69,8 @@ import { ChevronRight, ChevronDown } from './icons';
 import AfficheurPdf from './AfficheurPdf';
 import {
   TEXTES_DE_L_ECRAN, BOUTONS, PHRASE_POLICES_DU_TELEPHONE, resumeDuDocument, ligneAvantLeDocument, phrasesDeLApercu,
-  detailsDeFabrication, PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation, teteDuChoix, logoIllisible,
+  PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation, teteDuChoix, logoIllisible,
+  resumeDuDocumentValide,
 } from '../lib/etapes-apercu';
 import { issueDesPolices } from '../lib/tampon-apercu';
 import { empreintesDuTelephone } from '../lib/devis-pdf';
@@ -87,9 +88,24 @@ function comparaisonDev(etat) {
   return [];
 }
 
+/* CE QUI NE SERT QU'À OPUS DEV DANS CET ÉCRAN (2c-3b-2, allègement du
+   paquet publié) : les « Détails de la fabrication » (`detailsDeFabrication`)
+   et leurs textes (`TEXTES_D_OPUS_DEV`) vivent dans `empreintes-apercu.js`,
+   chargé par ce `require` DANS la branche « if (__DEV__) { … } » (M0) ; leur
+   vue ne se rend que sous `__DEV__ &&`, que Metro plie. Dans la version
+   publiée : ni leur code ni leurs phrases dans le `.hbc`. */
+function outilsDev() {
+  if (__DEV__) {
+    return require('../lib/empreintes-apercu');
+  }
+  return null;
+}
+
 /* M1 : l'étape « Présentation « … »… » d'une séance née d'un choix est une
-   attente comme les autres. */
-const ATTENTE = new Set(['repos', 'attente_precedent', 'enregistrement', 'lecture', 'presentation', 'mise_en_page', 'marque']);
+   attente comme les autres ; 2c-3b-2 : celle de la marque d'une page
+   validée aussi. */
+const ATTENTE = new Set(['repos', 'attente_precedent', 'enregistrement', 'lecture', 'presentation', 'mise_en_page', 'marque',
+  'marque_valide']);
 
 /* Les phrases de « Ce que montre cet aperçu » (A.2 ; 2c-2, cahier §6.1) :
    la règle, une phrase par fait et par état, vit dans `etapes-apercu.js`
@@ -105,7 +121,24 @@ const phrasesDeLEtat = (etat) => phrasesDeLApercu({
   presentation: etat.presentation,
   presentationEnregistree: etat.presentationEnregistree,
   presentationInconnue: etat.presentationInconnue,
+  valide: etat.valide === true,
 });
+
+/* 2c-3b-2 (cahier 2c-3b §4.8, DR-20) : le résumé et la ligne pour VoiceOver
+   d'une page VALIDÉE (l'exemple « devis validé » d'Opus Dev) sont les
+   SIENS — « « APERÇU » sur chaque page » y serait faux. Le résumé LIT les
+   marques que la page porte (`etat.marques`). */
+const resumeDeLEtat = (etat) => (etat.valide === true ? resumeDuDocumentValide(etat.pages, etat.marques) : resumeDuDocument(etat.pages));
+/* La ligne de l'exemple « devis validé » (`ligneAvantLExempleValide`) vit
+   dans `empreintes-apercu.js` (2c-3b-2, allègement), lue dans le `?` d'un
+   ternaire sur `__DEV__` : aujourd'hui, seule une séance d'Opus Dev (cet
+   exemple) a une page validée. Dans la version publiée, une page validée
+   retombe sur la ligne de l'aperçu — inatteignable aujourd'hui ; le jour où
+   un vrai devis validé s'affichera (2c-3b-4), il lui faudra SA ligne, que
+   « Exemple de devis validé » n'aurait pas été non plus. */
+const ligneAvantDeLEtat = (etat) => (etat.valide === true
+  ? (__DEV__ ? require('../lib/empreintes-apercu').ligneAvantLExempleValide(etat.pages) : ligneAvantLeDocument(etat.pages))
+  : ligneAvantLeDocument(etat.pages));
 
 /**
  * `seance` : la séance (`creerSeance`) ; `onRevenir()` : « Revenir au devis »
@@ -167,7 +200,7 @@ export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresent
   return (
     <View style={s.pret}>
       {surLeTelephone && (
-        <Text style={s.resume} accessibilityRole="header">{resumeDuDocument(etat.pages)}</Text>
+        <Text style={s.resume} accessibilityRole="header">{resumeDeLEtat(etat)}</Text>
       )}
       {/* DEUX CIBLES SŒURS, jamais l'une dans l'autre (un bouton dans un
           bouton ne s'annonce pas), sur UNE rangée : sa hauteur ne change pas
@@ -237,17 +270,17 @@ export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresent
         </ScrollView>
       )}
 
-      {vue === 'details' && (
+      {__DEV__ && vue === 'details' && (
         <ScrollView style={s.place} contentContainerStyle={s.phrases}>
-          <Text style={s.rangeeTexte} accessibilityRole="header">{TEXTES_DE_L_ECRAN.details}</Text>
-          {detailsDeFabrication({
+          <Text style={s.rangeeTexte} accessibilityRole="header">{outilsDev().TEXTES_D_OPUS_DEV.details}</Text>
+          {outilsDev().detailsDeFabrication({
             etat,
             plateforme: { version: Platform.Version },
             afficheur: adresses,
             empreintes: empreintes && typeof empreintes === 'object' ? empreintes : null,
             comparaison: comparaisonDev(etat),
           }).map((l) => <Text key={l} style={s.detail}>{l}</Text>)}
-          {empreintes === 'calcul' && <Text style={s.detail}>{TEXTES_DE_L_ECRAN.calculEmpreintes}</Text>}
+          {empreintes === 'calcul' && <Text style={s.detail}>{outilsDev().TEXTES_D_OPUS_DEV.calculEmpreintes}</Text>}
         </ScrollView>
       )}
 
@@ -257,7 +290,7 @@ export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresent
           {surLeTelephone && issueDesPolices(etat.polices) === 'telephone' && (
             <Text style={s.phrase}>{PHRASE_POLICES_DU_TELEPHONE}</Text>
           )}
-          {surLeTelephone && <Text style={s.avant}>{ligneAvantLeDocument(etat.pages)}</Text>}
+          {surLeTelephone && <Text style={s.avant}>{ligneAvantDeLEtat(etat)}</Text>}
           {surLeTelephone ? (
             <AfficheurPdf
               key={etat.uri}
@@ -281,10 +314,10 @@ export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresent
             onPress={ouvrirDetails}
             accessibilityRole="button"
             accessibilityState={{ expanded: vue === 'details' }}
-            accessibilityLabel={vue === 'details' ? TEXTES_DE_L_ECRAN.replier : TEXTES_DE_L_ECRAN.details}
+            accessibilityLabel={vue === 'details' ? outilsDev().TEXTES_D_OPUS_DEV.replier : outilsDev().TEXTES_D_OPUS_DEV.details}
             style={({ pressed }) => [s.rangee, s.rangeeSansFilet, pressed && APPUI.discret]}
           >
-            <Text style={s.rangeeTexte}>{vue === 'details' ? TEXTES_DE_L_ECRAN.replier : TEXTES_DE_L_ECRAN.details}</Text>
+            <Text style={s.rangeeTexte}>{vue === 'details' ? outilsDev().TEXTES_D_OPUS_DEV.replier : outilsDev().TEXTES_D_OPUS_DEV.details}</Text>
             <ChevronRight size={16} color={C.accent2} />
           </Pressable>
         </View>

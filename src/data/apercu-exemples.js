@@ -2,7 +2,8 @@
  * LES EXEMPLES DE L'APERÇU — six devis INVENTÉS, pour essayer l'aperçu sur
  * l'iPhone sans toucher un vrai devis (étape 2c-1, cahier §6.4, §7 ; deux de
  * plus à l'étape 2c-2, cahier §7 ; le sixième, avec un logo, à l'étape M2,
- * cahier M2 §5.5).
+ * cahier M2 §5.5) — et un SEPTIÈME, la page d'un devis VALIDÉ (2c-3b-2,
+ * cahier 2c-3b §4.8 : `exempleDevisValide`, tout en bas).
  *
  * DANS OPUS DEV SEULEMENT (`__DEV__ && STATUT === 'essai'`, décidé par
  * l'écran « Mes devis ») : une version publiée ne les montre jamais.
@@ -87,6 +88,7 @@ import { IDENTITE_DEMO_DU_PRO } from './siret-demo.js';
 import { initialClients } from './demo.js';
 import { totauxDevis, totalLigne, avecLesTotauxDeLigne } from '../lib/devis.js';
 import { jourAParis } from '../lib/formats.js';
+import { faitsDuDevis, VERSIONS_DU_RENDU } from '../lib/instantane-devis.js';
 
 const JOUR = 24 * 3600 * 1000;
 
@@ -461,4 +463,49 @@ export async function exempleBatimentNeuf(maintenant) {
       energieTravaux: ['aucun'],
     },
   });
+}
+
+/* L'EXEMPLE « DEVIS VALIDÉ » (2c-3b-2, cahier 2c-3b §4.8) — la page d'un
+   devis VALIDÉ, composée par la SECONDE porte (`composerLeDevisValide`, en
+   mode `exemple`) et marquée par le tampon validé, sans « APERÇU ». Le
+   devis est celui de « 5 postes » ; le BLOC est ce que la base figerait :
+   ses faits (`instantane`, par le miroir `faitsDuDevis`, la forme que rend
+   `instantane_du_devis`), le statut d'essai, les versions de CETTE
+   application (`VERSIONS_DU_RENDU`). Le numéro et la date sont des valeurs
+   INVENTÉES, jamais en base : DEV-2026-0001, et le 10 décembre 2026 à midi,
+   heure de Paris (11 h UTC) — un instant FIXE, lu dans une seule chaîne :
+   la page ne dépend ni du jour ni de l'heure où on l'ouvre (le `maintenant`
+   reçu n'est pas lu), et ses empreintes (Er) non plus. Pas de logo (la
+   fiche de « 5 postes » n'en a pas). */
+const INSTANT_DE_L_EXEMPLE_VALIDE = Date.parse('2026-12-10T11:00:00Z');
+const NUMERO_DE_L_EXEMPLE_VALIDE = 'DEV-2026-0001';
+
+/** « Exemple : devis validé » (2c-3b-2). */
+export async function exempleDevisValide() {
+  const lu = await devisDeLaDemonstration(DEVIS_DEMO_IDS.renovation, INSTANT_DE_L_EXEMPLE_VALIDE);
+  if (!lu || !lu.ok) return PAS_FABRIQUE;
+  const d = lu.donnees;
+  let r;
+  try {
+    r = faitsDuDevis({
+      devisLu: d.devisLu, entreprise: d.entreprise, emetteur: d.emetteur, assurances: d.assurances, tarifs: d.tarifs,
+      preuveTva: d.preuveTva, lieux: d.lieux, labels: d.labels, sousTraitants: d.sousTraitants, client: d.client,
+      maintenant: INSTANT_DE_L_EXEMPLE_VALIDE,
+    });
+  } catch (e) {
+    return PAS_FABRIQUE;
+  }
+  if (!r || !r.ok) return PAS_FABRIQUE;
+  const id = DEVIS_DEMO_IDS.renovation;
+  return {
+    ok: true,
+    donnees: {
+      bloc: {
+        devis_id: id, instantane: r.faits, statut_document: 'essai',
+        composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit,
+      },
+      devis: { id, numero: NUMERO_DE_L_EXEMPLE_VALIDE },
+      logo: null,
+    },
+  };
 }

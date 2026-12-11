@@ -36,7 +36,11 @@
  * points ; deux de plus en 2c-2).
  * Ils ne lisent ni n'écrivent la base : l'exemple est fabriqué en mémoire, au
  * geste (`apercu-exemples.js`, chargé à ce moment-là par OpusApp). Une
- * version publiée ne les montre jamais : `__DEV__` y est faux.
+ * version publiée ne les montre jamais : `__DEV__` y est faux. Leur liste et
+ * leurs noms (`EXEMPLES_APERCU`, `TEXTES_D_OPUS_DEV`) vivent dans
+ * `empreintes-apercu.js` depuis l'allègement de 2c-3b-2 : ils partaient
+ * d'ici dans la version publiée ; ils sont lus dans le `?` d'un ternaire sur
+ * `__DEV__`, la seule forme que Metro retire du paquet publié (M0).
  */
 import React from 'react';
 import {
@@ -54,21 +58,7 @@ import {
   PLAFOND_LISTE, origineLisible, depuisLisible, libelleCarteDevis,
 } from '../lib/devis';
 import { dateFrancaise } from '../lib/entreprise';
-import { TEXTES_DE_L_ECRAN } from '../lib/etapes-apercu';
 import { STATUT } from '../data/legal';
-
-/* Les six exemples (trois depuis 2c-1, deux de plus en 2c-2, le sixième,
-   avec un logo, en M2), dans l'ordre
-   de l'écran et du protocole : la fonction d'`apercu-exemples.js` que l'appui
-   demande, et son nom à l'écran. */
-const EXEMPLES_APERCU = Object.freeze([
-  Object.freeze({ fonction: 'exempleUneLigne', libelle: TEXTES_DE_L_ECRAN.exempleUneLigne }),
-  Object.freeze({ fonction: 'exempleCinqPostes', libelle: TEXTES_DE_L_ECRAN.exempleCinqPostes }),
-  Object.freeze({ fonction: 'exempleSoixanteLignes', libelle: TEXTES_DE_L_ECRAN.exempleSoixanteLignes }),
-  Object.freeze({ fonction: 'exempleToutUrgent', libelle: TEXTES_DE_L_ECRAN.exempleToutUrgent }),
-  Object.freeze({ fonction: 'exempleBatimentNeuf', libelle: TEXTES_DE_L_ECRAN.exempleBatimentNeuf }),
-  Object.freeze({ fonction: 'exempleAvecUnLogo', libelle: TEXTES_DE_L_ECRAN.exempleAvecUnLogo }),
-]);
 
 /* Le fond de la pastille « Brouillon » — son ENCRE se calcule (`surFond`) :
    écrite en dur, elle serait fausse le jour où ce fond change. */
@@ -191,8 +181,10 @@ export default function DevisScreen({
           (relectures « technique » et « écran » du 27/11). */}
       {__DEV__ && STATUT === 'essai' && Platform.OS !== 'android' && !!onExemple && (
         <View style={s.exemples}>
-          <Text style={s.exemplesTitre}>{TEXTES_DE_L_ECRAN.exemplesTitre}</Text>
-          {EXEMPLES_APERCU.map((x) => (
+          <Text style={s.exemplesTitre}>
+            {__DEV__ ? require('../lib/empreintes-apercu').TEXTES_D_OPUS_DEV.exemplesTitre : ''}
+          </Text>
+          {(__DEV__ ? require('../lib/empreintes-apercu').EXEMPLES_APERCU : []).map((x) => (
             <BtnOutline key={x.fonction} label={x.libelle} onPress={() => onExemple(x.fonction)} />
           ))}
         </View>

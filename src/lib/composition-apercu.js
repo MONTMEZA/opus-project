@@ -35,7 +35,9 @@
  *
  * CE FICHIER N'IMPORTE QUE DES FICHIERS PURS : `node` le fait tourner.
  */
-import { instantaneDuDevis, instantaneDeLaBase, VERSION_INSTANTANE } from './instantane-devis.js';
+import {
+  instantaneDuDevis, instantaneDeLaBase, VERSION_INSTANTANE, STATUTS_EDITEUR,
+} from './instantane-devis.js';
 import { documentDuDevis, documentDuDevisValide, LIGNE_DECENNALE, VERSION_COMPOSITION } from './document-devis.js';
 import { OPUS } from '../data/mentions-devis.js';
 import {
@@ -161,6 +163,16 @@ export function composerLApercu(donnees, maintenant, polices, options = {}) {
      `cas-instantane.json` par les deux chemins, et compare les résultats
      entiers. */
   const parLaBase = Object.prototype.hasOwnProperty.call(lu, 'faitsDeLaBase');
+  /* LE STATUT VIENT DE LA BASE depuis 2c-3b-2 (cahier §4.7 : `statut_d_opus()`,
+     rendu par `apercu_du_devis`), plus de `legal.js` : c'est une donnée du
+     RÉSEAU. Un statut que cette version ne connaît pas (une base plus
+     récente, une réponse abîmée) n'est donc plus une faute de programmation
+     qui lève : c'est un refus `forme_base` (« Revenir au devis »), le statut
+     reçu dans le détail. Le mode, lui, est toujours posé par l'application :
+     un mode inconnu reste une faute, qui lève (`instantaneDeLaBase`). */
+  if (parLaBase && !STATUTS_EDITEUR.includes(lu.statut)) {
+    return { ok: false, raison: 'forme_base', detail: `statut de l’éditeur inconnu de cette version : « ${String(lu.statut)} »` };
+  }
   const r = parLaBase
     ? instantaneDeLaBase(lu.faitsDeLaBase, { statut: lu.statut, mode: lu.mode })
     : instantaneDuDevis({ ...entrees, maintenant });
@@ -268,8 +280,25 @@ const refusDuLogo = (cause) => {
  * jamais composé, pas même en partie (§4.3). La présentation se lit dans le
  * BLOC, par la même fonction de choix que l'aperçu : vide → « Épuré »,
  * comme l'aperçu l'a montré ; inconnue → refus, jamais devinée.
+ *
+ * `options` (2c-3b-2, cahier 2c-3b §4.8) : `{ mode, presentation }`, pour
+ * l'EXEMPLE « devis validé » d'Opus Dev SEULEMENT. `mode` : `'apercu'` (par
+ * défaut : un vrai devis validé) ou `'exemple'` (la marque « Exemple —
+ * données inventées » sur chaque page) ; `presentation` : une clé de
+ * `PRESENTATIONS`, permise en mode `exemple` seulement — l'exemple
+ * s'essaie dans les trois présentations ; un vrai devis validé prend celle
+ * de son bloc, jamais une autre (une présentation demandée pour lui LÈVE :
+ * c'est une faute de programmation). Le résultat dit aussi `faits` (ceux de
+ * l'aperçu, `faitsDeLApercu`) et `valide: true` : la séance en tire ses
+ * phrases (le résumé, la ligne pour VoiceOver, l'étape de la marque).
  */
-export function composerLeDevisValide(donnees, polices) {
+export function composerLeDevisValide(donnees, polices, options = {}) {
+  const { mode = 'apercu', presentation: demandee = null } = options && typeof options === 'object' ? options : {};
+  if (mode !== 'apercu' && mode !== 'exemple') throw new Error(`composerLeDevisValide : mode inconnu « ${String(mode)} »`);
+  if (demandee != null && mode !== 'exemple') {
+    throw new Error('composerLeDevisValide : une présentation demandée, pour un devis validé — seul un exemple en change');
+  }
+  if (demandee != null && !PRESENTATIONS.includes(demandee)) return { ok: false, raison: 'presentation_inconnue', presentation: demandee };
   const lu = donnees && typeof donnees === 'object' ? donnees : {};
   if (!Object.prototype.hasOwnProperty.call(lu, 'logo') || lu.logo === undefined) {
     throw new Error('composerLeDevisValide : la clé « logo » manque dans les données — passez le logo lu, ou null');
@@ -302,13 +331,16 @@ export function composerLeDevisValide(donnees, polices) {
   /* L'INSTANTANÉ, jugé comme celui de l'aperçu (la forme, la version, les
      clés imbriquées) ; ce qui distingue un devis validé n'est jamais un mode,
      c'est l'objet `valide` passé à la composition. */
-  const r = instantaneDeLaBase(bloc.instantane, { statut: bloc.statut_document, mode: 'apercu' });
+  const r = instantaneDeLaBase(bloc.instantane, { statut: bloc.statut_document, mode });
   if (!r.ok) return r;
 
-  /* LA PRÉSENTATION, dans le bloc. */
+  /* LA PRÉSENTATION, dans le bloc — ou, pour l'exemple seulement, celle que
+     la séance demande. */
   const choix = presentationDeLaFiche(r.instantane.emetteur);
-  if (choix.inconnue) return { ok: false, raison: 'presentation_inconnue', presentation: r.instantane.emetteur.presentation_devis };
-  const presentation = choix.enregistree || PRESENTATION_PAR_DEFAUT;
+  if (choix.inconnue && demandee == null) {
+    return { ok: false, raison: 'presentation_inconnue', presentation: r.instantane.emetteur.presentation_devis };
+  }
+  const presentation = demandee != null ? demandee : (choix.enregistree || PRESENTATION_PAR_DEFAUT);
 
   /* LE LOGO : le logo figé, lu, ENTIER — ou un refus. */
   const chemin = r.instantane.emetteur ? r.instantane.emetteur.logo_chemin : null;
@@ -343,11 +375,13 @@ export function composerLeDevisValide(donnees, polices) {
   }
   return {
     ok: true,
+    valide: true,
     html,
     document,
     presentation,
     numeroAffiche: document.numeroAffiche,
     textes: document.marques,
+    faits: faitsDeLApercu(r.instantane, document, logo),
   };
 }
 

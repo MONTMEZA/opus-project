@@ -48,8 +48,12 @@
  *     la suppression du compte, et au début de chaque validation et de
  *     chaque « Ranger le document » pour tout fichier qui n'est pas celui
  *     d'un devis encore « à ranger » ; il est GARDÉ après un rangement
- *     échoué, pour être renvoyé tel quel. Ces effacements viennent avec le
- *     geste (2c-3b-4) : rien dans ce fichier ne les fait encore.
+ *     échoué, pour être renvoyé tel quel. Depuis 2c-3b-2, ce fichier fait
+ *     l'effacement de la DÉCONNEXION et de la SUPPRESSION DU COMPTE
+ *     (`effacerLesDevisValides`, appelée par `deconnexion` d'`OpusApp`, la
+ *     même porte que les autres fichiers du compte — la suppression du
+ *     compte y passe) ; les autres (le document rangé, le devis supprimé, le
+ *     début d'une validation) viennent avec le geste (2c-3b-4).
  *   - `Library/Caches` peut être vidé par iOS lui-même (DÉDUIT de la
  *     documentation d'Apple) : on refabrique alors, depuis le bloc figé.
  *
@@ -82,9 +86,12 @@ function modulePdf() {
   return cachePdf;
 }
 
-/* LES POLICES, chargées au premier aperçu, gardées ensuite. */
+/* LES POLICES, chargées au premier aperçu, gardées ensuite. Exportées pour
+   l'exemple « devis validé » d'Opus Dev (2c-3b-2, allègement) : son
+   `composer` vit dans `empreintes-apercu.js`, hors du paquet publié, et
+   reçoit les polices d'ici (`ouvrirExemple`, `OpusApp.js`). */
 let cachePolices = null;
-function policesDuDevis() {
+export function policesDuDevis() {
   if (!cachePolices) cachePolices = require('../data/polices-devis').POLICES_DEVIS;
   return cachePolices;
 }
@@ -179,6 +186,36 @@ export function effacerApercu(uri) {
 export function purgerApercus() {
   try { return fabriqueDuTelephone().purger(); } catch (e) { return 0; }
 }
+
+/**
+ * EFFACER LES PAGES DES DEVIS VALIDÉS de ce téléphone (2c-3b-2, cahier 2c-3b
+ * §4.4) — tout le contenu de `Paths.cache/devis-valides/` : les PDF et leurs
+ * fichiers voisins. Appelée par `deconnexion` (`OpusApp.js`), la même porte
+ * que les autres fichiers du compte : un PDF qui porte le nom et l'adresse
+ * d'un client ne passe pas au compte suivant, ni ne survit à un compte
+ * supprimé (la suppression du compte passe par la déconnexion). Hors de la
+ * fabrique, et sans `Platform` : le dossier est le même sur tout téléphone,
+ * et un dossier absent, c'est « rien ». Ne lève jamais ; rend le nombre
+ * d'entrées trouvées.
+ */
+export function effacerLesDevisValides() {
+  let n = 0;
+  try {
+    for (const uri of listerDossier(new Directory(Paths.cache, 'devis-valides').uri)) {
+      effacerFichier(uri);
+      n += 1;
+    }
+  } catch (e) { /* rien */ }
+  return n;
+}
+
+/* L'EXEMPLE « DEVIS VALIDÉ » D'OPUS DEV (2c-3b-2, cahier 2c-3b §4.8) : son
+   `composer` et sa fabrique (`composerDeLExempleValide`,
+   `fabriqueDeLExempleValide`) vivent dans `empreintes-apercu.js` depuis
+   l'allègement du paquet publié — ils partaient d'ici dans la version
+   publiée. `ouvrirExemple` (`OpusApp.js`) les charge dans un ternaire
+   « __DEV__ ? require(…) : … », et leur passe `policesDuDevis()` et
+   `fabriqueDuTelephone()`. */
 
 /**
  * LES EMPREINTES DE CONTRÔLE (K9, `__DEV__` seulement) — huit caractères

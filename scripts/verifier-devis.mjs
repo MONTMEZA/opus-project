@@ -5862,18 +5862,28 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
      du client — S18, S25, S7 septies du banc). Côté application, UN seul
      appel est permis, sous la forme `supabase.rpc('instantane_du_devis', {
      p_devis: <nom> })`, dans `instantaneDuDevisDeLaBaseSupabase` (cahier
-     §4.2) : il n'existe pas encore (commit 3), et zéro appel est vert. */
+     §4.2) : il n'existe pas encore (commit 3), et zéro appel est vert.
+     DEPUIS 2c-3b-2 (commit 2, cahier 2c-3b §4.7), décidé ici EN LE DISANT :
+     l'aperçu lit `apercu_du_devis` (section 55), qui appelle
+     `instantane_du_devis` et `motifs_refus_remise` dans la MÊME transaction
+     et rend aussi le statut de l'éditeur, les numéros du rendu et
+     l'empreinte. Côté application, son appel est UN seul, sous la forme
+     `supabase.rpc('apercu_du_devis', { p_devis: <nom> })`, dans
+     `apercuDuDevisDeLaBaseSupabase` ; `instantane_du_devis` n'est plus
+     appelée DIRECTEMENT par personne (zéro appel, vérifié plus bas). */
   const blocDevis = decls.map((d) => corpsDeFonction(API, d.nom) || '').join('\n')
     .replace(/supabase\.rpc\(\s*'peut_faire_un_devis'\s*,/g, '')
     .replace(/supabase\.rpc\(\s*'motifs_refus_remise'\s*,\s*\{\s*p_devis:\s*devisId\s*\}\s*\)/g, '')
-    .replace(/supabase\.rpc\(\s*'instantane_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g, '');
+    .replace(/supabase\.rpc\(\s*'instantane_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g, '')
+    .replace(/supabase\.rpc\(\s*'apercu_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g, '');
   const corpsMRR = corpsDe('motifs_refus_remise');
   const corpsInstantane = corpsDe('instantane_du_devis');
   const s49SansMRR = [corpsMRR, corpsInstantane].reduce((s, c) => (c ? s.split(c).join('') : s), S49);
   const mrrCode = sansChaines(corpsMRR || '');
   const LECTURE_DU_REGIME = 'select e.regime_tva into v_regime from public.emetteur e where e.pro_id = v_pro;';
   verifier('aucune fonction SQL nouvelle ne lit l’émetteur ni les tarifs : pas de `.rpc(` dans les fonctions du devis (sauf '
-    + '`peut_faire_un_devis`, qui ne lit que les blocages, `motifs_refus_remise` et `instantane_du_devis` sous leur seule forme), le régime passe par '
+    + '`peut_faire_un_devis`, qui ne lit que les blocages, `motifs_refus_remise`, `instantane_du_devis` et, depuis 2c-3b-2, `apercu_du_devis` '
+    + 'sous leur seule forme), le régime passe par '
     + '`monEmetteur…`, et la section 49 ne nomme ni `emetteur` ni `tarifs_pro` — HORS `motifs_refus_remise`, qui lit de l’émetteur le seul régime, '
     + 'une fois (et, depuis 2b-3, la décennale par `emetteur_assurances`, sous la porte étroite que tient `verifier-emetteur`), '
     + 'et HORS `instantane_du_devis` (2c-3a), dont la forme entière est comparée ci-dessous',
@@ -5921,21 +5931,33 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
      dans `instantaneDuDevisDeLaBaseSupabase` (cahier §4.2). Au commit 1,
      aucun ; DEPUIS LE COMMIT 3 (l'aperçu lit la base), EXACTEMENT UN —
      resserré ici, en le disant : zéro appel voudrait dire que l'aperçu ne
-     lit plus la base, deux qu'un second chemin la lit autrement. */
+     lit plus la base, deux qu'un second chemin la lit autrement.
+     CHANGÉ EN 2c-3b-2 (commit 2, cahier 2c-3b §4.7), EN LE DISANT : l'aperçu
+     lit désormais `apercu_du_devis` en UN appel, qui rend l'instantané ET la
+     liste « Pour le remettre » de la même transaction. Donc : ZÉRO appel
+     direct à `instantane_du_devis` dans `src/` (un second chemin qui la lirait
+     à part ferait diverger l'instantané et la liste), et EXACTEMENT UN appel
+     à `apercu_du_devis`, sous la seule forme `supabase.rpc('apercu_du_devis',
+     { p_devis: <nom> })`, dans `apercuDuDevisDeLaBaseSupabase`. */
   const lsInst = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], { cwd: RACINE, encoding: 'utf8' });
   const appelsInst = [];
+  const appelsApercu = [];
   for (const f of String(lsInst.stdout || '').split(String.fromCharCode(10)).filter((x) => /\.(js|jsx|ts|tsx|mjs)$/.test(x))) {
     const s = sansCommentairesJs(lire(f));
     for (const m of s.matchAll(/\.\s*rpc\s*\(\s*(['"`])instantane_du_devis\1[^)]*\)?/g)) appelsInst.push({ f, texte: sansEspaces(m[0]) });
+    for (const m of s.matchAll(/\.\s*rpc\s*\(\s*(['"`])apercu_du_devis\1[^)]*\)?/g)) appelsApercu.push({ f, texte: sansEspaces(m[0]) });
   }
-  const FORME_APPEL_INST = /^\.rpc\('instantane_du_devis', \{ p_devis: [A-Za-z_$][\w$]* \}\)$/;
-  const dansSaFonction = (corpsDeFonction(API, 'instantaneDuDevisDeLaBaseSupabase') || '')
-    .match(/supabase\.rpc\(\s*'instantane_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g) || [];
-  verifier('l’application appelle `instantane_du_devis` EXACTEMENT UNE FOIS (depuis le commit 3 de 2c-3a), sous la forme '
-    + '`supabase.rpc(\'instantane_du_devis\', { p_devis: … })`, dans `instantaneDuDevisDeLaBaseSupabase`',
-  appelsInst.length === 1 && appelsInst.every((a) => a.f === 'src/lib/api.js' && FORME_APPEL_INST.test(a.texte))
-    && dansSaFonction.length === appelsInst.length,
-  `${appelsInst.length} appel(s) : ${appelsInst.map((a) => `${a.f} « ${a.texte} »`).join(' | ') || '—'} ; dans sa fonction : ${dansSaFonction.length}`);
+  const FORME_APPEL_APERCU = /^\.rpc\('apercu_du_devis', \{ p_devis: [A-Za-z_$][\w$]* \}\)$/;
+  const dansSaFonction = (corpsDeFonction(API, 'apercuDuDevisDeLaBaseSupabase') || '')
+    .match(/supabase\.rpc\(\s*'apercu_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g) || [];
+  verifier('2c-3b-2 : l’application n’appelle plus `instantane_du_devis` directement (zéro appel dans `src/`), et appelle `apercu_du_devis` '
+    + 'EXACTEMENT UNE FOIS, sous la forme `supabase.rpc(\'apercu_du_devis\', { p_devis: … })`, dans `apercuDuDevisDeLaBaseSupabase`',
+  appelsInst.length === 0 && appelsApercu.length === 1
+    && appelsApercu.every((a) => a.f === 'src/lib/api.js' && FORME_APPEL_APERCU.test(a.texte))
+    && dansSaFonction.length === appelsApercu.length,
+  `instantane_du_devis : ${appelsInst.length} appel(s) ${appelsInst.map((a) => `${a.f} « ${a.texte} »`).join(' | ')} ; `
+    + `apercu_du_devis : ${appelsApercu.length} appel(s) : ${appelsApercu.map((a) => `${a.f} « ${a.texte} »`).join(' | ') || '—'} ; `
+    + `dans sa fonction : ${dansSaFonction.length}`);
 
   verifier('la démonstration écrit dans la base de démonstration (`creerBaseDevisDemo`), par la MÊME file — et la déconnexion '
     + 'oublie les files du compte qui s’en va',
@@ -6440,6 +6462,49 @@ console.log('\n  28. la saisie : le bandeau, les claviers, le clavier qui monte,
        ancien, où `screen` serait figé — elle croirait la saisie fermée. */
     && /const ecranRef = useRef\(screen\);\s*useEffect\(\(\) => \{ ecranRef\.current = screen; \}, \[screen\]\);/.test(APP)
     && /onGarde=\{inscrireGarde\}/.test(APP), `portes ratées : ${ratees.join(', ') || '—'}`);
+  /* 2c-3b-2 (commit 2, cahier 2c-3b §4.4) : LES PAGES DES DEVIS VALIDÉS
+     gardées sur le téléphone (`Paths.cache/devis-valides/`) partent avec le
+     compte, par la MÊME porte que les autres fichiers du compte : la
+     déconnexion. Un PDF qui porte le nom et l'adresse d'un client ne doit
+     pas passer au compte suivant, ni survivre à un compte supprimé — et
+     `supprimerMonCompte` ne sort JAMAIS autrement que par `deconnexion` (elle
+     n'appelle pas `onSortie` elle-même ; seule `deconnexion` le fait). On lit
+     ici : l'appel, sous `try`, APRÈS la fermeture de la session et AVANT la
+     sortie ; l'import, et un seul appelant dans tout `src/` ; le corps de
+     `effacerLesDevisValides` (le dossier `devis-valides` de `Paths.cache`,
+     chaque entrée effacée, sous `try`, ne lève jamais) ; et son jumeau du
+     navigateur, qui n'a rien à effacer. */
+  const corpsDeco = sansEspaces(corpsFleche(APP, 'const deconnexion = '));
+  const corpsSuppr = sansEspaces(corpsFleche(APP, 'const supprimerMonCompte = '));
+  const appelEffacer = 'try { effacerLesDevisValides(); } catch (e) { }';
+  const PDFJS = sansCommentairesJs(lire('src/lib/devis-pdf.js'));
+  const PDFWEB = sansCommentairesJs(lire('src/lib/devis-pdf.web.js'));
+  const corpsEffacer = sansEspaces(corpsDeFonction(PDFJS, 'effacerLesDevisValides') || '');
+  const lsEff = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src', 'App.js'], { cwd: RACINE, encoding: 'utf8' });
+  const appelantsEffacer = [];
+  for (const f of String(lsEff.stdout || '').split(String.fromCharCode(10)).filter((x) => /\.(js|jsx|ts|tsx|mjs)$/.test(x))) {
+    const n = (sansCommentairesJs(lire(f)).match(/(?<!function\s+)\beffacerLesDevisValides\(/g) || []).length;
+    if (n) appelantsEffacer.push(`${f}:${n}`);
+  }
+  verifier('2c-3b-2 : la DÉCONNEXION efface `Paths.cache/devis-valides/` (`effacerLesDevisValides`, sous `try`, après `api.signOut` et avant '
+    + '`onSortie`) ; `supprimerMonCompte` ne sort que par elle ; un seul appel dans `src/` ; le corps d’`effacerLesDevisValides` lit le dossier '
+    + '`devis-valides` de `Paths.cache` et efface chaque entrée sans jamais lever ; au navigateur, rien à effacer',
+  corpsDeco.includes(appelEffacer)
+    && corpsDeco.indexOf('api.signOut(') >= 0 && corpsDeco.indexOf('api.signOut(') < corpsDeco.indexOf(appelEffacer)
+    && corpsDeco.indexOf(appelEffacer) < corpsDeco.indexOf('onSortie(')
+    && (APP.match(/\bonSortie\(/g) || []).length === 1
+    && !/\bonSortie\(/.test(corpsSuppr) && (corpsSuppr.match(/await deconnexion\(/g) || []).length === 3
+    /* 2c-3b-2, ALLÈGEMENT (11/12/2026), EN LE DÉCIDANT : le composer et la
+       fabrique de l'exemple « devis validé » ont quitté `devis-pdf.js` pour
+       `empreintes-apercu.js` (Opus Dev seulement) ; OpusApp importe
+       `policesDuDevis` à leur place. */
+    && /^\s*fabriqueDuTelephone, composerPourLApercu, policesDuDevis, effacerLesDevisValides,$/m.test(APP)
+    && json(appelantsEffacer) === json(['src/OpusApp.js:1'])
+    && corpsEffacer === "{ let n = 0; try { for (const uri of listerDossier(new Directory(Paths.cache, 'devis-valides').uri)) { effacerFichier(uri); "
+      + 'n += 1; } } catch (e) { } return n; }'
+    && /^export function effacerLesDevisValides\(\) \{$/m.test(PDFJS)
+    && sansEspaces(corpsDeFonction(PDFWEB, 'effacerLesDevisValides') || '') === '{ return 0; }',
+  `${corpsDeco.slice(corpsDeco.indexOf('Image.clearMemoryCache'), corpsDeco.indexOf('Image.clearMemoryCache') + 220)} | appelants : ${appelantsEffacer.join(', ')} | ${corpsEffacer}`);
   /* Depuis le lot 2a, la retenue — et la réduction, l'acompte, la validité
      — vivent dans la carte « Conditions » : fermer la carte ouverte, QUELLE
      QU'ELLE SOIT, l'enregistre. `enregistrerCarte` doit donc savoir lire les
@@ -10688,7 +10753,11 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
     && /\bfunction fonctionAbsente\(erreur, nom\) \{/.test(API40)
     && (API40.match(/\bfonctionAbsente\(/g) || []).length === 3
     && (API40.match(/\bfonctionAbsente\(error, 'motifs_refus_remise'\)/g) || []).length === 1
-    && (API40.match(/\bfonctionAbsente\(error, 'instantane_du_devis'\)/g) || []).length === 1,
+    && (API40.match(/\bfonctionAbsente\(error, 'apercu_du_devis'\)/g) || []).length === 1
+    /* 2c-3b-2 (commit 2), EN LE DISANT : la lecture de l'aperçu est
+       désormais `apercu_du_devis` ; `instantane_du_devis` n'est plus nommée
+       par `api.js` (ni appel, ni « fonction absente »). */
+    && !/\binstantane_du_devis\b/.test(API40),
   sup.slice(0, 200));
   verifier('…la démonstration fait tourner le MIROIR sur sa propre base, avec la MÊME lecture de l’entreprise que « Mon entreprise » '
     + '(`entreeDesMotifsEmetteurDemo`) ET le RÉGIME de la fiche de démonstration ; un devis inconnu y rend OP027, avec la phrase de la base',
@@ -10712,34 +10781,58 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
      branche `__DEV__` (comme `motifsRefusRemiseDemo` : seules les DONNÉES
      de démonstration y sont chargées), qui fait tourner le MIROIR sur les
      lectures de démonstration — ses listes à `[]`, comme la base qui lit ses
-     propres tables — et rend OP027 avec la phrase de la base. */
-  const supInst = sansEspaces(corpsDeFonction(API40, 'instantaneDuDevisDeLaBaseSupabase') || '');
-  const demoInst = sansEspaces(corpsDeFonction(API40, 'instantaneDuDevisDeLaBaseDemo') || '');
+     propres tables — et rend OP027 avec la phrase de la base.
+     CHANGÉ EN 2c-3b-2 (commit 2, cahier 2c-3b §4.7), EN LE DISANT : la
+     lecture devient `apercuDuDevisDeLaBase`, UN appel à `apercu_du_devis`
+     (section 55), qui rend l'instantané, la liste « Pour le remettre » (par
+     `rowToMotifDeRemise`, la même fonction que `motifsRefusRemise`), le
+     statut de l'éditeur, les numéros du rendu et l'empreinte. Une réponse
+     dont l'INSTANTANÉ n'est pas un objet LÈVE aussi ; une liste qui n'en est
+     pas une vaut `null` (elle ne bloque rien, comme avant) ; `rendus` et
+     `empreinte` de forme inattendue valent `null` (rien ne s'en sert encore :
+     2c-3b-4). La démonstration fait tourner les DEUX miroirs —
+     `faitsDuDevis` et `motifsRefusRemiseDemo` (dont l'échec ne bloque rien) —,
+     son statut est `'essai'` en toutes lettres (des données inventées), et ni
+     `rendus` ni `empreinte`. `instantaneDuDevisDeLaBase` est RETIRÉE : plus
+     personne ne l'appelait. Le corps de la lecture, ENTIER. */
+  const supInst = sansEspaces(corpsDeFonction(API40, 'apercuDuDevisDeLaBaseSupabase') || '');
+  const demoInst = sansEspaces(corpsDeFonction(API40, 'apercuDuDevisDeLaBaseDemo') || '');
   const SUP_INST = sansEspaces(['{',
     'const { data, error } = await lectureDevis(\'La lecture du devis\', (signal) => avecSignal(',
-    '  supabase.rpc(\'instantane_du_devis\', { p_devis: devisId }), signal));',
+    '  supabase.rpc(\'apercu_du_devis\', { p_devis: devisId }), signal));',
     'if (error) {',
-    '  if (fonctionAbsente(error, \'instantane_du_devis\')) error.baseEnRetard = true;',
+    '  if (fonctionAbsente(error, \'apercu_du_devis\')) error.baseEnRetard = true;',
     '  leverLecture(error);',
     '}',
-    'if (!data || typeof data !== \'object\' || Array.isArray(data)) {',
+    'if (!data || typeof data !== \'object\' || Array.isArray(data)',
+    '  || !data.instantane || typeof data.instantane !== \'object\' || Array.isArray(data.instantane)) {',
     '  throw new Error(\'La base d’Opus n’a pas rendu de devis lisible : réessayez.\');',
     '}',
-    'return data;',
+    'return {',
+    '  instantane: data.instantane,',
+    '  motifs: Array.isArray(data.motifs) ? data.motifs.map(rowToMotifDeRemise) : null,',
+    '  statut: data.statut,',
+    '  rendus: Array.isArray(data.rendus) ? data.rendus : null,',
+    '  empreinte: typeof data.empreinte === \'string\' ? data.empreinte : null,',
+    '};',
     '}'].join(' '));
-  verifier('e. 2c-3a : `instantaneDuDevisDeLaBase` (api.js) — la base par `supabase.rpc(\'instantane_du_devis\', { p_devis })`, sous un délai '
+  verifier('e. 2c-3b-2 : `apercuDuDevisDeLaBase` (api.js) — la base par `supabase.rpc(\'apercu_du_devis\', { p_devis })`, sous un délai '
     + '(`lectureDevis`) ; une erreur LÈVE telle quelle (`leverLecture`), la fonction absente le dit (`baseEnRetard`, par SON nom), une '
-    + 'réponse qui n’est pas un objet LÈVE — le corps figé ENTIER ; la démonstration, hors de la branche `__DEV__`, fait tourner le MIROIR '
-    + '(`faitsDuDevis`) sur les lectures de démonstration, ses listes à `[]`, et rend OP027 avec la phrase de la base',
+    + 'réponse — ou son instantané — qui n’est pas un objet LÈVE, la liste passe par `rowToMotifDeRemise` — le corps figé ENTIER ; la '
+    + 'démonstration, hors de la branche `__DEV__`, fait tourner les MIROIRS (`faitsDuDevis`, `motifsRefusRemiseDemo`) sur les lectures de '
+    + 'démonstration, ses listes à `[]`, son statut `essai`, et rend OP027 avec la phrase de la base ; `instantaneDuDevisDeLaBase` retirée',
   supInst === SUP_INST
-    && /^async function instantaneDuDevisDeLaBaseDemo\(devisId\) \{$/m.test(lire('src/lib/api.js'))
+    && /^async function apercuDuDevisDeLaBaseDemo\(devisId\) \{$/m.test(lire('src/lib/api.js'))
     && /^const devisLu = await unDevisDemo\(devisId\); if \(!devisLu \|\| !devisLu\.devis\) throw new ErreurDeLaBase\('OP027', REFUS_REMISE\.OP027\);/.test(demoInst.slice(2))
     && /const me = await monEmetteurDemo\(\); const entreprise = await monEntrepriseDemo\(\);/.test(demoInst)
     && /const client = devisLu\.devis\.clientId \? await ficheDuCarnetDemo\(devisLu\.devis\.clientId\) : null;/.test(demoInst)
     && /const r = faitsDuDevis\(\{ devisLu, entreprise: entreprise \|\| null, emetteur: me\.emetteur \|\| null,/.test(demoInst)
     && ['lieux', 'labels', 'sousTraitants'].every((k) => demoInst.includes(`${k}: Array.isArray(me.${k}) ? me.${k} : [],`))
-    && /maintenant: Date\.now\(\), \}\); if \(!r\.ok\) throw new ErreurDeLaBase\('OP027', REFUS_REMISE\.OP027\); return r\.faits; \}$/.test(demoInst)
-    && /export const instantaneDuDevisDeLaBase = hasSupabase \? instantaneDuDevisDeLaBaseSupabase : instantaneDuDevisDeLaBaseDemo;/.test(API40)
+    && demoInst.endsWith("maintenant: Date.now(), }); if (!r.ok) throw new ErreurDeLaBase('OP027', REFUS_REMISE.OP027); "
+      + 'let motifs = null; try { motifs = await motifsRefusRemiseDemo(devisId); } catch (e) { motifs = null; } '
+      + "return { instantane: r.faits, motifs: Array.isArray(motifs) ? motifs : null, statut: 'essai', rendus: null, empreinte: null }; }")
+    && /export const apercuDuDevisDeLaBase = hasSupabase \? apercuDuDevisDeLaBaseSupabase : apercuDuDevisDeLaBaseDemo;/.test(API40)
+    && !/\binstantaneDuDevisDeLaBase/.test(API40)
     && /^import \{ faitsDuDevis \} from '\.\/instantane-devis';$/m.test(API40),
   `${supInst.slice(0, 160)} | ${demoInst.slice(0, 160)}`);
   /* LES DEUX BROUILLONS DE LA DÉMONSTRATION (cahier §3.4) : l'un où « Ce

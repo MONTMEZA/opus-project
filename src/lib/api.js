@@ -3944,47 +3944,76 @@ async function motifsRefusRemiseDemo(devisId) {
 export const motifsRefusRemise = hasSupabase ? motifsRefusRemiseSupabase : motifsRefusRemiseDemo;
 
 /* --------------------------------------------------------------------------
-   L'INSTANTANÉ D'UN DEVIS, CALCULÉ PAR LA BASE — `instantane_du_devis(p_devis)`,
-   section 49.10 de `schema.sql` (lot 2c, étape 2c-3a).
+   L'APERÇU D'UN DEVIS, EN UN APPEL — `apercu_du_devis(p_devis)`, section 55.6
+   de `schema.sql` (lot 2c, étape 2c-3b-2 ; la fonction existe sur la vraie
+   base depuis la migration 1 de 2c-3b, le 11/12/2026).
 
-   POURQUOI : en 2c-3b, la remise FIGERA ce que la page imprime ; ce qu'on
-   fige doit venir de la base, jamais d'un téléphone (un téléphone modifié
-   figerait un autre total, une autre entreprise, un autre client). Dès 2c-3a,
-   l'aperçu d'un devis lit donc ses FAITS ici, en UN appel, au lieu de cinq
-   lectures : les 14 clés de la base (`version`, `devis`, `lignes`,
-   `entreprise`, `emetteur`, `assurances`, `tarifs`, `preuve_tva`, `lieux`,
-   `labels`, `sous_traitants`, `client`, `jour`, `annee`), que
-   `instantaneDeLaBase` (`instantane-devis.js`) éprouve avant la composition.
+   POURQUOI UN APPEL, ET PLUS DEUX : jusqu'à 2c-3b-1, l'aperçu lisait
+   l'instantané (`instantane_du_devis`) et la liste « Pour le remettre »
+   (`motifs_refus_remise`) par deux appels, donc deux transactions, donc deux
+   horloges : à minuit à Paris, la page et la liste pouvaient juger deux jours
+   différents (relecture TEL-4 de 2c-3a). La base les rend désormais ENSEMBLE,
+   avec ce qu'il faudra pour valider en 2c-3b-4 :
+   `{ instantane, motifs, statut, rendus, empreinte }` —
+     - `instantane` : les FAITS du devis (les 14 clés de `instantane_du_devis`),
+       que `instantaneDeLaBase` (`instantane-devis.js`) éprouve avant la
+       composition, comme en 2c-3a ;
+     - `motifs` : les lignes de `motifs_refus_remise`, dans le même ordre,
+       passées par LA MÊME fonction qu'avant (`rowToMotifDeRemise`) ; une
+       réponse qui n'est pas une liste rend `null` — la liste ne bloque
+       jamais l'aperçu, elle se tait ;
+     - `statut` : celui d'Opus selon la base (`statut_d_opus()`), qui
+       remplace `STATUT` de `legal.js` dans l'aperçu (`verifier-legal` tient
+       les deux égaux : aucune page ne change) ;
+     - `rendus` et `empreinte` : gardés par la séance de l'aperçu, pour le
+       geste « Valider et numéroter » (2c-3b-4) ; rien ne s'en sert encore.
 
-   LA MÊME FORME D'ERREUR QUE `motifsRefusRemise` : un délai et une
+   LA MÊME FORME D'ERREUR QUE les lectures du devis : un délai et une
    annulation (`lectureDevis`), et une lecture ratée LÈVE, telle quelle, son
    code compris — OP027 (le devis d'un autre, ou disparu : la même phrase
-   pour les deux), 42501, 57014 —, pour que l'écran choisisse son bouton.
-   Une base où la section 49.10 n'est pas encore posée le DIT
-   (`baseEnRetard`) : PGRST202, ou un 42883 qui nomme CETTE fonction. Une
-   réponse qui n'est pas un objet n'est pas un devis : elle LÈVE aussi.
+   pour les deux, levée par `instantane_du_devis` que la fonction appelle),
+   42501, 57014 —, pour que l'écran choisisse son bouton. Une base où la
+   fonction n'est pas encore posée le DIT (`baseEnRetard`) : PGRST202, ou un
+   42883 qui nomme CETTE fonction (`apercu_du_devis`). Une réponse qui n'est
+   pas un objet, ou dont l'instantané n'en est pas un, n'est pas un devis :
+   elle LÈVE aussi.
 
-   LA DÉMONSTRATION fait tourner le MIROIR (`faitsDuDevis`) sur ce que lisent
-   déjà les démonstrations du devis, de « Mon entreprise », de l'entreprise
-   et du carnet — comme la base, qui lit ses propres tables : une liste de
-   « Mon entreprise » sans ligne rend `[]`, jamais `null`. Elle vit HORS de
+   LA DÉMONSTRATION passe par le MÊME chemin, nourrie par les MIROIRS : les
+   faits par `faitsDuDevis` (sur les lectures de démonstration du devis, de
+   « Mon entreprise », de l'entreprise et du carnet — une liste de « Mon
+   entreprise » sans ligne rend `[]`, comme la base qui lit ses propres
+   tables), la liste par `motifsRefusRemiseDemo`. Son statut est TOUJOURS
+   `essai` : ce sont des données inventées, et elles portent « Document
+   d’essai — sans valeur » quel que soit le statut d'Opus. Ni `rendus` ni
+   `empreinte` (`null`) : il n'y a pas de base qui accepte ni qui empreinte ;
+   les jumeaux de la validation viendront en 2c-3b-4. Le devis d'un autre, ou
+   un devis inconnu, y rend OP027 avec la phrase de la base. Elle vit HORS de
    la branche `__DEV__`, comme `motifsRefusRemiseDemo` : seules les DONNÉES
-   de démonstration y sont chargées. Le devis d'un autre, ou un devis
-   inconnu, y rend OP027 avec la phrase de la base.
+   de démonstration y sont chargées.
+
+   (`instantaneDuDevisDeLaBase`, la lecture de 2c-3a, est RETIRÉE avec ce
+   changement : plus personne ne l'appelait.)
    -------------------------------------------------------------------------- */
-async function instantaneDuDevisDeLaBaseSupabase(devisId) {
+async function apercuDuDevisDeLaBaseSupabase(devisId) {
   const { data, error } = await lectureDevis('La lecture du devis', (signal) => avecSignal(
-    supabase.rpc('instantane_du_devis', { p_devis: devisId }), signal));
+    supabase.rpc('apercu_du_devis', { p_devis: devisId }), signal));
   if (error) {
-    if (fonctionAbsente(error, 'instantane_du_devis')) error.baseEnRetard = true;
+    if (fonctionAbsente(error, 'apercu_du_devis')) error.baseEnRetard = true;
     leverLecture(error);
   }
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)
+    || !data.instantane || typeof data.instantane !== 'object' || Array.isArray(data.instantane)) {
     throw new Error('La base d’Opus n’a pas rendu de devis lisible : réessayez.');
   }
-  return data;
+  return {
+    instantane: data.instantane,
+    motifs: Array.isArray(data.motifs) ? data.motifs.map(rowToMotifDeRemise) : null,
+    statut: data.statut,
+    rendus: Array.isArray(data.rendus) ? data.rendus : null,
+    empreinte: typeof data.empreinte === 'string' ? data.empreinte : null,
+  };
 }
-async function instantaneDuDevisDeLaBaseDemo(devisId) {
+async function apercuDuDevisDeLaBaseDemo(devisId) {
   const devisLu = await unDevisDemo(devisId);
   if (!devisLu || !devisLu.devis) throw new ErreurDeLaBase('OP027', REFUS_REMISE.OP027);
   const me = await monEmetteurDemo();
@@ -4004,9 +4033,11 @@ async function instantaneDuDevisDeLaBaseDemo(devisId) {
     maintenant: Date.now(),
   });
   if (!r.ok) throw new ErreurDeLaBase('OP027', REFUS_REMISE.OP027);
-  return r.faits;
+  let motifs = null;
+  try { motifs = await motifsRefusRemiseDemo(devisId); } catch (e) { motifs = null; }
+  return { instantane: r.faits, motifs: Array.isArray(motifs) ? motifs : null, statut: 'essai', rendus: null, empreinte: null };
 }
-export const instantaneDuDevisDeLaBase = hasSupabase ? instantaneDuDevisDeLaBaseSupabase : instantaneDuDevisDeLaBaseDemo;
+export const apercuDuDevisDeLaBase = hasSupabase ? apercuDuDevisDeLaBaseSupabase : apercuDuDevisDeLaBaseDemo;
 
 /** Les devis d'une fiche du carnet — 21 au plus : la fiche en montre 20, et
  *  dit qu'il y en a d'autres. */

@@ -125,17 +125,24 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { composerLApercu } from '../src/lib/composition-apercu.js';
+import { composerLApercu, composerLeDevisValide } from '../src/lib/composition-apercu.js';
 import { tamponner } from '../src/lib/tampon-apercu.js';
+import { tamponnerValide } from '../src/lib/tampon-valide.js';
+import { faitsDuDevis, VERSIONS_DU_RENDU } from '../src/lib/instantane-devis.js';
 import * as A4 from '../src/lib/format-a4.js';
 import { totauxDevis, totalLigne } from '../src/lib/devis.js';
 import {
   AVANCES, PALIERS_CLASSIQUE, REGLE_DES_COLONNES, largeursDeClassique, palierDe,
 } from '../src/lib/devis-html.js';
 import { TEXTES_DE_L_ECRAN } from '../src/lib/etapes-apercu.js';
+/* 2c-3b-2, allègement du paquet publié (11/12/2026) : les noms des exemples
+   et le titre de leur écran vivent dans `TEXTES_D_OPUS_DEV`
+   (`empreintes-apercu.js`, Opus Dev seulement). */
+import { TEXTES_D_OPUS_DEV } from '../src/lib/empreintes-apercu.js';
 import { DELAI_ECRITURE } from '../src/lib/file-ecriture.js';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -175,6 +182,9 @@ const REVENIR = 'Revenir au devis';
 const REESSAYER = 'Réessayer';
 const PAS_EN_BASE = 'L’aperçu sera possible dès que ce devis aura une ligne ou un objet.';
 const PRECEDENT = 'Un aperçu précédent se termine encore : réessayez dans quelques secondes.';
+/* 2c-3b-2 (cahier 2c-3b §4.8) : la phrase de l'exemple « devis validé »,
+   recopiée MOT POUR MOT du cahier. */
+const PHRASE_EXEMPLE_VALIDE = 'Cet exemple est inventé : il montre la page d’un devis validé, avec un numéro et une date qui ne sont pas réels.';
 
 /* ------------------------------------------------------------------ */
 /*  Les options, la machine                                             */
@@ -1056,6 +1066,222 @@ verifier(`les ${retenues.size} paliers atteints (lignes simples et à précision
 fautesB.length === 0 && retenues.size > 20, fautesB.slice(0, 6).join(' | '));
 noter('le balayage', `${candidatsDuBalayage.length} pages composées, ${aMesurer.length} mesurées`);
 releve.push({ balayageDesPaliers: relevesB, paliersSansValeur: sansValeur });
+
+/* ================================================================== */
+/*  I quater. LA PAGE D'UN DEVIS VALIDÉ (2c-3b-2, cahier 2c-3b §4.8, §4.9) */
+/* ================================================================== */
+/* L'exemple « devis validé » d'Opus Dev, dans les trois présentations, par
+   LA seconde porte de l'application (`composerLeDevisValide`, mode
+   `exemple`), mis en pages à l'échelle d'iOS, puis le VRAI tampon validé
+   (`tamponnerValide`) : aucun « APERÇU » nulle part, le numéro ÉCRIT et la
+   date du bloc, la tête et le pied de chaque page. Puis le rang à cinq
+   chiffres (rien ne déborde), « 0001 » à la largeur de « 0000 » (indicatif,
+   Chromium), et K.6 : la page validée et l'aperçu ont le MÊME nombre de
+   pages et la MÊME dernière ligne de texte sur chaque page — sur les six
+   exemples et le balayage « 5 postes + 0 à 45 postes », × 3 présentations.
+   Les oracles sont ÉCRITS ICI (K11) : le numéro, la date, les marques. */
+const NUMERO_VALIDE = 'DEV-2026-0001';
+const DATE_VALIDEE = 'Date : 10/12/2026';
+const piedValide = (k, total) => `Devis ${NUMERO_VALIDE} — Page ${k} sur ${total}`;
+/* Le bloc qu'une validation FIGERAIT pour des données d'exemple : ses faits
+   par le miroir de la base (`faitsDuDevis`, au même instant que l'aperçu),
+   le statut de l'exemple, les versions de CETTE application. */
+const blocValideDe = (donnees, maintenant, numero) => {
+  const r = faitsDuDevis({
+    devisLu: donnees.devisLu, entreprise: donnees.entreprise, emetteur: donnees.emetteur, assurances: donnees.assurances,
+    tarifs: donnees.tarifs, preuveTva: donnees.preuveTva, lieux: donnees.lieux, labels: donnees.labels,
+    sousTraitants: donnees.sousTraitants, client: donnees.client, maintenant,
+  });
+  if (!r || !r.ok) throw new Error('les faits de l’exemple ne se composent pas');
+  const id = donnees.devisLu.devis.id;
+  return {
+    bloc: { devis_id: id, instantane: r.faits, statut_document: donnees.statut, composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit },
+    devis: { id, numero },
+    logo: donnees.logo ?? null,
+  };
+};
+
+titre('I quater. La page d’un devis VALIDÉ (2c-3b-2) — l’exemple d’Opus Dev, le rang à cinq chiffres, K.6');
+const EV = await EXEMPLES.exempleDevisValide();
+verifier('l’exemple « devis validé » se fabrique : le bloc de « 5 postes », DEV-2026-0001, le jour du 10/12/2026, sans logo',
+  !!EV && EV.ok === true && EV.donnees.devis.numero === NUMERO_VALIDE && EV.donnees.bloc.instantane.jour === '2026-12-10'
+  && EV.donnees.logo === null && EV.donnees.bloc.statut_document === 'essai',
+  JSON.stringify(EV && EV.ok && { numero: EV.donnees.devis.numero, jour: EV.donnees.bloc.instantane.jour }));
+for (const p of LES_TROIS) {
+  if (!EV || !EV.ok) break;
+  let c;
+  try {
+    c = composerLeDevisValide(EV.donnees, POLICES_DEVIS, { mode: 'exemple', presentation: p });
+  } catch (e) {
+    verifier(`exemple validé, ${NOM_DE[p]} : la seconde porte compose la page`, false, String(e && e.stack));
+    continue;
+  }
+  if (!verifier(`exemple validé, ${NOM_DE[p]} : la seconde porte compose la page, VALIDÉE, dans sa présentation`,
+    !!c && c.ok === true && c.valide === true && c.presentation === p, JSON.stringify(c && { raison: c.raison, detail: c.detail }))) continue;
+  const { document, html } = c;
+  const fichier = path.join(DOSSIER, `valide-${p}`);
+  writeFileSync(`${fichier}.html`, html);
+  verifier(`exemple validé, ${NOM_DE[p]} : la page ne porte ni « APERÇU » ni le numéro en attente ; elle porte le numéro, la date du bloc et la marque d’exemple`,
+    !html.includes('APERÇU') && !html.includes('····') && html.includes('<span class="rang">0001</span>') && html.includes(DATE_VALIDEE)
+    && html.includes(MARQUE_EXEMPLE) && html.includes(MARQUE_ESSAI));
+  const pg = await navigateur.newPage();
+  await pg.setContent(html, { waitUntil: 'load' });
+  await pg.evaluate(() => document.fonts.ready);
+  const brut = Buffer.from(await pg.pdf({ width: A4.A4_MM.largeur, height: A4.A4_MM.hauteur, margin: A4.MARGES_MM, scale: 1.0667 }));
+  await pg.close();
+  let t;
+  try {
+    t = await tamponnerValide(PDFLib, brut, { textes: document.marques, numeroAffiche: document.numeroAffiche, a4: A4 });
+  } catch (e) {
+    verifier(`exemple validé, ${NOM_DE[p]} : le tampon validé se pose`, false, String(e && e.message));
+    continue;
+  }
+  writeFileSync(`${fichier}.pdf`, t.octets);
+  const brutTexte = lancer('pdftotext', ['-enc', 'UTF-8', '-raw', `${fichier}.pdf`, '-']);
+  const pages = brutTexte.split('\f').slice(0, t.pages);
+  const tout = net(brutTexte);
+  const manques = [];
+  pages.forEach((brute, i) => {
+    const k = i + 1;
+    const pp = net(brute);
+    if (!pp.includes(MARQUE_ESSAI) || !pp.includes(MARQUE_EXEMPLE)) manques.push(`tête p. ${k}`);
+    if (!pp.includes(net(piedValide(k, t.pages)))) manques.push(`pied p. ${k}`);
+    if (brute.includes('APERÇU')) manques.push(`« APERÇU » p. ${k}`);
+    if (brute.includes('····')) manques.push(`« ···· » p. ${k}`);
+  });
+  verifier(`exemple validé, ${NOM_DE[p]} : sur CHAQUE page (${t.pages}), la tête (essai, exemple) et le pied « Devis DEV-2026-0001 — Page k sur N », aucune diagonale ni « APERÇU »`,
+    t.pages > 0 && manques.length === 0, manques.join(', '));
+  /* Le rang est une boîte à lui (`.rang`, `position: relative`) : la lecture
+     « brute » le range plus loin ; la lecture À LA PLACE (`-layout`) le lit
+     sur la ligne du numéro, comme un lecteur. */
+  const ligneDuNumero = lancer('pdftotext', ['-enc', 'UTF-8', '-layout', '-f', '1', '-l', '1', `${fichier}.pdf`, '-'])
+    .split('\n').find((l) => l.includes('N° DEV-2026-')) || '';
+  verifier(`exemple validé, ${NOM_DE[p]} : la page 1 dit « N° DEV-2026-0001 » d’un trait, et « ${DATE_VALIDEE} »`,
+    /N°\s*DEV-2026-0001\b/.test(ligneDuNumero) && net(pages[0]).includes(DATE_VALIDEE), ligneDuNumero);
+  const absents = textesEntiers(document).filter((x) => !tout.includes(net(x)));
+  verifier(`exemple validé, ${NOM_DE[p]} : chaque désignation, titre et réserve se lit ENTIER`, absents.length === 0,
+    absents.map((x) => `« ${x} »`).join(' | '));
+  const lignesF = lancer('pdffonts', [`${fichier}.pdf`]).split('\n').slice(2).filter(Boolean);
+  const embarqueeV = (re) => lignesF.some((l) => re.test(l.split(/\s+/)[0]) && /\byes\b/.test(l.split(/\s+/).slice(-5).join(' ')));
+  verifier(`exemple validé, ${NOM_DE[p]} : \`pdffonts\` — Inter et Oswald, embarquées`, embarqueeV(/Inter/i) && embarqueeV(/Oswald/i));
+  noter(`exemple validé, ${NOM_DE[p]} : pages`, String(t.pages));
+}
+
+/* LE RANG À CINQ CHIFFRES, ET « 0001 » À LA LARGEUR DE « 0000 ». La boîte du
+   numéro (`.numero`, `white-space: nowrap`) dans sa colonne, à la largeur
+   d'iOS : un rang de cinq chiffres ne déborde ni de sa colonne ni de la page
+   — refusé sinon. Et la boîte du rang (`.rang`) : « 0001 » (validé) contre
+   le gabarit invisible « 0000 » (aperçu), au centième de px — INDICATIF :
+   Chromium n'est pas l'iPhone. */
+const pageNumero = await navigateur.newPage({ viewport: { width: LARGEUR_IOS_PX, height: 1000 } });
+await pageNumero.emulateMedia({ media: 'print' });
+const mesurerLeNumero = async (html) => {
+  await pageNumero.setContent(html, { waitUntil: 'load' });
+  await pageNumero.evaluate(() => document.fonts.ready);
+  return pageNumero.evaluate(() => {
+    const n = document.querySelector('.numero');
+    const r = document.querySelector('.rang');
+    if (!n || !r) return null;
+    const bn = n.getBoundingClientRect();
+    const parent = n.parentElement;
+    const bp = parent.getBoundingClientRect();
+    return {
+      numero: [bn.left, bn.right], colonne: [bp.left, bp.right], rang: r.getBoundingClientRect().width,
+      deborde: parent.scrollWidth > parent.clientWidth + 0.5 || bn.right > bp.right + 0.5 || bn.left < bp.left - 0.5
+        || bn.right > document.documentElement.clientWidth + 0.5,
+      lignes: new Set([...(() => { const g = document.createRange(); g.selectNodeContents(n); return g.getClientRects(); })()].map((x) => Math.round(x.top))).size,
+    };
+  });
+};
+if (EV && EV.ok) {
+  for (const p of LES_TROIS) {
+    const c5 = composerLeDevisValide({ ...EV.donnees, devis: { ...EV.donnees.devis, numero: 'DEV-2026-12345' } }, POLICES_DEVIS,
+      { mode: 'exemple', presentation: p });
+    const c4 = composerLeDevisValide(EV.donnees, POLICES_DEVIS, { mode: 'exemple', presentation: p });
+    const ca = composerLApercu(E5, MAINTENANT, POLICES_DEVIS, { presentation: p });
+    if (!verifier(`rang à cinq chiffres, ${NOM_DE[p]} : la page se compose (« DEV-2026-12345 »)`,
+      !!c5 && c5.ok && c5.html.includes('<span class="rang">12345</span>') && !!c4 && c4.ok && !!ca && ca.ok)) continue;
+    const m5 = await mesurerLeNumero(c5.html);
+    const m4 = await mesurerLeNumero(c4.html);
+    const ma = await mesurerLeNumero(ca.html);
+    verifier(`rang à cinq chiffres, ${NOM_DE[p]} : le numéro tient d’un trait dans sa colonne et dans la page (à ${LARGEUR_IOS_PX} px, Chromium)`,
+      !!m5 && m5.deborde === false && m5.lignes === 1 && !!m4 && m4.deborde === false, JSON.stringify({ m5, m4 }));
+    if (m4 && ma) {
+      noter(`« 0001 » (validé) contre « 0000 » (le gabarit de l’aperçu), ${NOM_DE[p]}`,
+        `${m4.rang.toFixed(2)} px contre ${ma.rang.toFixed(2)} px (écart ${(m4.rang - ma.rang).toFixed(2)} px ; Chromium, indicatif)`);
+    }
+  }
+}
+
+await pageNumero.close();
+
+/* K.6 — LES COUPURES (cahier 2c-3b §4.5, PT-1). K.1 (`verifier-apercu`)
+   prouve le TEXTE de la page validée ; ceci prouve la PAGE : même nombre de
+   pages, et même dernière ligne de texte sur chaque page (`pdftotext
+   -layout`), entre l'aperçu (`composerLApercu`) et la page validée
+   (`composerLeDevisValide`) des MÊMES données, à l'échelle d'iOS. Les PDF
+   SANS tampon (le tampon écrit dans la marge : il ne déplace rien). Les
+   seules différences de TEXTE attendues — le numéro écrit ou en attente,
+   la date — sont ramenées à une même forme avant de comparer : ce sont les
+   coupures qu'on compare, pas les mots (K.1 les compare). 0 écart attendu
+   (MESURÉ par la v2 du cahier, sous Chromium) ; un écart est un REFUS. */
+const pdfSansTampon = async (pg, html) => {
+  await pg.setContent(html, { waitUntil: 'load' });
+  await pg.evaluate(() => document.fonts.ready);
+  return Buffer.from(await pg.pdf({ width: A4.A4_MM.largeur, height: A4.A4_MM.hauteur, margin: A4.MARGES_MM, scale: 1.0667 }));
+};
+const normaliser = (l) => l.replace(/DEV-\d{4}-(?:\d{4,}|····)/g, 'DEV-NUMERO')
+  .replace(/Date : (?:\d{2}\/\d{2}\/\d{4}|le jour où ce devis sera remis)/g, 'Date : JOUR').replace(/\s+/g, ' ').trim();
+const finsDesPages = (pdf, nom) => {
+  const f = path.join(DOSSIER, `k6-${nom}.pdf`);
+  writeFileSync(f, pdf);
+  const pagesK = lancer('pdftotext', ['-enc', 'UTF-8', '-layout', f, '-']).split('\f');
+  const vraies = pagesK.filter((x, i) => i < pagesK.length - 1 || x.trim());
+  return vraies.map((x) => { const ls = x.split('\n').map(normaliser).filter(Boolean); return ls[ls.length - 1] || ''; });
+};
+const pageK6 = await navigateur.newPage();
+const ecartsK6 = [];
+let casK6 = 0;
+const comparerK6 = async (nom, donnees, p) => {
+  const a = composerLApercu(donnees, MAINTENANT, POLICES_DEVIS, { presentation: p });
+  const v = composerLeDevisValide(blocValideDe(donnees, MAINTENANT, `DEV-${String(new Date(MAINTENANT).getUTCFullYear())}-0001`), POLICES_DEVIS,
+    { mode: donnees.mode, presentation: p });
+  if (!a || !a.ok || !v || !v.ok || v.valide !== true) {
+    ecartsK6.push(`${nom}, ${NOM_DE[p]} : ne se compose pas (${JSON.stringify([a && a.raison, v && (v.raison || v.detail)])})`);
+    return;
+  }
+  casK6 += 1;
+  const cle = `${nom}-${p}`.replace(/[^\w-]+/g, '_');
+  const fa = finsDesPages(await pdfSansTampon(pageK6, a.html), `${cle}-a`);
+  const fv = finsDesPages(await pdfSansTampon(pageK6, v.html), `${cle}-v`);
+  if (fa.length !== fv.length) {
+    ecartsK6.push(`${nom}, ${NOM_DE[p]} : ${fa.length} page(s) pour l’aperçu, ${fv.length} pour la page validée`);
+    return;
+  }
+  const k = fa.findIndex((x, i) => x !== fv[i]);
+  if (k >= 0) ecartsK6.push(`${nom}, ${NOM_DE[p]}, page ${k + 1} : l’aperçu finit par « ${fa[k]} », la page validée par « ${fv[k]} »`);
+};
+const SIX = [['E1', E1], ['E5', E5], ['E60', E60], ['ET', ET], ['EN', EN], ['EL', EL]];
+for (const [nom, d] of SIX) for (const p of LES_TROIS) await comparerK6(nom, d, p);
+const modeleK6 = E5.devisLu.lignes.find((l) => l.type === 'poste');
+for (const p of LES_TROIS) {
+  for (let n = 0; n <= 45; n += 1) {
+    const d = structuredClone(E5);
+    for (let k = 0; k < n; k += 1) {
+      d.devisLu.lignes.push({
+        ...modeleK6, id: `00000000-0000-4000-8000-${String(900000 + k).padStart(12, '0')}`, ordre: 900000 + k,
+        designation: `Poste ajouté ${k + 1} : reprise du support, enduit, ponçage`,
+      });
+    }
+    recalculer(d);
+    await comparerK6(`E5+${n}`, d, p);
+  }
+}
+await pageK6.close();
+verifier(`K.6 : la page validée et l’aperçu ont le MÊME nombre de pages et la MÊME dernière ligne sur chaque page — ${casK6} devis (les six exemples et « 5 postes + 0 à 45 postes », × 3 présentations ; Chromium à l’échelle d’iOS, sans tampon)`,
+  casK6 === 6 * 3 + 46 * 3 && ecartsK6.length === 0, ecartsK6.slice(0, 6).join(' | ') || `${casK6} devis`);
+noter('K.6', `${ecartsK6.length} écart(s) sur ${casK6} devis`);
+releve.push({ k6: { devis: casK6, ecarts: ecartsK6 } });
 await navigateur.close();
 
 /* ================================================================== */
@@ -1237,27 +1463,29 @@ if (SANS_APPLICATION) {
     await appuyer(parLibelle('Mes devis : les brouillons de chiffrage'));
     await page.getByText('Rénovation salle de bains').first().waitFor({ timeout: 8000 });
     await attendre(500);
-    verifier(`la ligne « ${TEXTES_DE_L_ECRAN.exemplesTitre} »`, (await texte()).includes(TEXTES_DE_L_ECRAN.exemplesTitre));
-    const NOMS = [TEXTES_DE_L_ECRAN.exempleUneLigne, TEXTES_DE_L_ECRAN.exempleCinqPostes, TEXTES_DE_L_ECRAN.exempleSoixanteLignes,
-      TEXTES_DE_L_ECRAN.exempleToutUrgent, TEXTES_DE_L_ECRAN.exempleBatimentNeuf, TEXTES_DE_L_ECRAN.exempleAvecUnLogo];
+    verifier(`la ligne « ${TEXTES_D_OPUS_DEV.exemplesTitre} »`, (await texte()).includes(TEXTES_D_OPUS_DEV.exemplesTitre));
+    const NOMS = [TEXTES_D_OPUS_DEV.exempleUneLigne, TEXTES_D_OPUS_DEV.exempleCinqPostes, TEXTES_D_OPUS_DEV.exempleSoixanteLignes,
+      TEXTES_D_OPUS_DEV.exempleToutUrgent, TEXTES_D_OPUS_DEV.exempleBatimentNeuf, TEXTES_D_OPUS_DEV.exempleAvecUnLogo,
+      TEXTES_D_OPUS_DEV.exempleDevisValide];
     const boites = [];
     for (const b of NOMS) boites.push(await bouton(b).boundingBox().catch(() => null));
-    verifier('…six boutons EN COLONNE (2c-2 : deux de plus ; M2 : « avec un logo »), de 44 points au moins, à la même abscisse',
-      boites.length === 6 && boites.every((x) => x && x.height >= 43.5 && x.width >= 43.5)
+    verifier('…sept boutons EN COLONNE (2c-2 : deux de plus ; M2 : « avec un logo » ; 2c-3b-2 : « devis validé »), de 44 points au moins, à la même abscisse',
+      boites.length === 7 && boites.every((x) => x && x.height >= 43.5 && x.width >= 43.5)
       && boites.every((x, k) => k === 0 || x.y > boites[k - 1].y) && boites.every((x) => Math.abs(x.x - boites[0].x) < 1), JSON.stringify(boites.map((x) => x && [Math.round(x.x), Math.round(x.y), Math.round(x.height)])));
     verifier('…et les cartes de brouillon sont toujours cinq (les exemples n’en sont pas)',
       (await page.locator('button[aria-label^="Ouvrir le brouillon "]').count()) === 5);
     await capture('mes-devis');
     const ATTENDUS = { [NOMS[0]]: 'Terrasse', [NOMS[1]]: 'Rénovation', [NOMS[2]]: 'Łukasz',
-      [NOMS[3]]: 'Étaiement d’urgence du mur de façade fissuré', [NOMS[4]]: 'Fondations et dalle de l’extension', [NOMS[5]]: 'Rénovation' };
+      [NOMS[3]]: 'Étaiement d’urgence du mur de façade fissuré', [NOMS[4]]: 'Fondations et dalle de l’extension', [NOMS[5]]: 'Rénovation',
+      [NOMS[6]]: 'Rénovation' };
     for (const b of NOMS) {
       await appuyer(bouton(b));
       const vu = await jusqua(() => page.locator('iframe').count().then((k) => k > 0), 30000);
       await attendre(500);
       const t = await texte();
       const f = await cadre();
-      verifier(`${b} : l’écran « ${TEXTES_DE_L_ECRAN.titreExemple} », la phrase du navigateur et la bande`,
-        !!vu && t.includes(TEXTES_DE_L_ECRAN.titreExemple) && t.includes(PHRASE_WEB) && t.includes(BANDE_WEB));
+      verifier(`${b} : l’écran « ${TEXTES_D_OPUS_DEV.titreExemple} », la phrase du navigateur et la bande`,
+        !!vu && t.includes(TEXTES_D_OPUS_DEV.titreExemple) && t.includes(PHRASE_WEB) && t.includes(BANDE_WEB));
       verifier(`${b} : le cadre est fermé (sandbox=""), il porte la page composée et « ${MARQUE_EXEMPLE} »`,
         !!f && f.sandbox === '' && f.doc.includes(ATTENDUS[b]) && f.doc.includes(MARQUE_EXEMPLE) && !/<script/i.test(f.doc),
         f && `${f.sandbox} ${f.doc.length}`);
@@ -1285,6 +1513,26 @@ if (SANS_APPLICATION) {
           await appuyer(parLibelle(TEXTES_DE_L_ECRAN.depliant));
         } else verifier(`${b} : la rangée « ${TEXTES_DE_L_ECRAN.depliant} » existe sur l’écran d’un exemple`, false);
       }
+      /* 2c-3b-2 (cahier 2c-3b §4.8) : « devis validé » montre la page d'un
+         devis VALIDÉ — sans la marque « APERÇU », le numéro écrit
+         (DEV-2026-0001) et la date du bloc (10/12/2026), la marque d'exemple ;
+         « Ce que montre cet aperçu » dit SA phrase, mot pour mot, et pas celle
+         des autres exemples ; aucun bouton « Valider et numéroter ». */
+      if (b === NOMS[6]) {
+        verifier(`${b} : la page n’a pas la marque « APERÇU » ; elle a le numéro écrit, la date du bloc et la marque d’exemple`, !!f
+          && !f.doc.includes(MARQUE_APERCU) && !f.doc.includes('····') && f.doc.includes('<span class="rang">0001</span>')
+          && f.doc.includes(DATE_VALIDEE) && f.doc.includes(MARQUE_EXEMPLE) && f.doc.includes(MARQUE_ESSAI));
+        verifier(`${b} : aucun bouton « Valider et numéroter » à l’écran`,
+          !(await page.getByRole('button').evaluateAll((bs) => bs.map((x) => x.getAttribute('aria-label') || x.innerText || '')))
+            .some((x) => /valider/i.test(x)) && !t.includes('Valider et numéroter'));
+        if (await parLibelle(TEXTES_DE_L_ECRAN.depliant).count()) {
+          await appuyer(parLibelle(TEXTES_DE_L_ECRAN.depliant));
+          const dv = await texte();
+          verifier(`${b} : « Ce que montre cet aperçu » dit « ${PHRASE_EXEMPLE_VALIDE} », pas la phrase des autres exemples`,
+            dv.includes(PHRASE_EXEMPLE_VALIDE) && !dv.includes('Cet exemple est inventé : il ne se remet jamais.'), dv.slice(0, 400));
+          await appuyer(parLibelle(TEXTES_DE_L_ECRAN.depliant));
+        } else verifier(`${b} : la rangée « ${TEXTES_DE_L_ECRAN.depliant} » existe sur l’écran d’un exemple`, false);
+      }
       /* M2 (cahier §7.9) : seul « avec un logo » porte une image, et elle est
          DESSINÉE dans le cadre ; les cinq autres n'en portent aucune (leurs
          pages, et les codes vus sur l'iPhone, ne bougent pas). */
@@ -1301,7 +1549,42 @@ if (SANS_APPLICATION) {
       await appuyer(parLibelle('Revenir en arrière'));
       await page.getByText('Rénovation salle de bains').first().waitFor({ timeout: 8000 });
     }
-    verifier('« Revenir en arrière » ramène à « Mes devis » après chaque exemple', (await texte()).includes(TEXTES_DE_L_ECRAN.exemplesTitre));
+    verifier('« Revenir en arrière » ramène à « Mes devis » après chaque exemple', (await texte()).includes(TEXTES_D_OPUS_DEV.exemplesTitre));
+
+    /* 2c-3b-2 (cahier 2c-3b §4.7, §4.9) : L'APERÇU EN UN APPEL NE CHANGE PAS
+       LA PAGE. La carte d'un brouillon de démonstration encore intact
+       (« Rénovation salle de bains », avant que II.9 et II.10 ne posent une
+       présentation et un logo) montre EXACTEMENT la page que la chaîne
+       compose sous `node` pour les MÊMES données — le devis de « 5 postes »,
+       relu comme la démonstration le relit, en mode aperçu, au même jour —,
+       relevé par l'empreinte SHA-256 du document du cadre. C'est le chemin
+       d'avant (les données lues, composées par `composerLApercu`) contre le
+       chemin nouveau (`apercuDuDevisDeLaBase`, ses faits et son statut). */
+    titre('II.2 bis Un brouillon de démonstration : la carte montre la page que la chaîne compose (2c-3b-2 : un appel)');
+    await appuyer(page.locator('button[aria-label^="Ouvrir le brouillon "]').filter({ hasText: 'Rénovation salle de bains' }).first());
+    await parLibelle(RANGEE_VOIX).waitFor({ timeout: 8000 });
+    await appuyer(parLibelle(RANGEE_VOIX));
+    await jusqua(() => page.locator('iframe').count().then((k) => k > 0), 30000);
+    await attendre(800);
+    const fRenov = await cadre();
+    const maintenantRenov = Date.now();
+    const dRenov = structuredClone((await EXEMPLES.exempleCinqPostes(maintenantRenov)).donnees);
+    dRenov.mode = 'apercu';
+    /* L'identité de l'entreprise : la MÊME (`IDENTITE_DEMO_DU_PRO`), mais
+       l'exemple la marque `source: 'exemple'` (« Identité inventée pour
+       l'exemple ») quand la démonstration de l'application la garde comme le
+       répertoire la rendrait (`entreprisesDemo`, `api.js`) — la seule
+       différence de DONNÉES entre les deux, relevée le 11/12/2026. */
+    dRenov.entreprise = { ...dRenov.entreprise, source: 'registre' };
+    const cRenov = composerLApercu(dRenov, maintenantRenov, POLICES_DEVIS);
+    const empreinte = (x) => createHash('sha256').update(String(x)).digest('hex');
+    verifier('la carte de « Rénovation salle de bains » montre la page que `composerLApercu` compose pour les mêmes données (empreinte SHA-256 du document du cadre)',
+      !!fRenov && !!cRenov && cRenov.ok === true && empreinte(fRenov.doc) === empreinte(cRenov.html),
+      fRenov && cRenov && cRenov.ok ? `cadre ${empreinte(fRenov.doc).slice(0, 16)} (${fRenov.doc.length}) / node ${empreinte(cRenov.html).slice(0, 16)} (${cRenov.html.length})` : JSON.stringify(cRenov && cRenov.raison));
+    if (fRenov) noter('empreinte de la page de la carte de « Rénovation salle de bains »', empreinte(fRenov.doc));
+    await appuyer(parLibelle(TEXTES_DE_L_ECRAN.retourVoix));
+    await appuyer(parLibelle('Revenir en arrière'));
+    await page.getByText('Rénovation salle de bains').first().waitFor({ timeout: 8000 });
 
     titre('II.3 Un brouillon → « Aperçu du devis (page A4) » : la carte reste ouverte, le cadre web');
     await appuyer(page.locator('button[aria-label^="Ouvrir le brouillon "]').filter({ hasText: 'Terrasse en bois' }).first());
@@ -1671,7 +1954,7 @@ if (SANS_APPLICATION) {
     await pt.getByText('Rénovation salle de bains').first().waitFor({ timeout: 8000 });
 
     /* 1. SUR UN EXEMPLE. */
-    const EX = TEXTES_DE_L_ECRAN.exempleUneLigne;
+    const EX = TEXTES_D_OPUS_DEV.exempleUneLigne;
     await toucherT(pt.getByRole('button', { name: EX, exact: true }).first());
     verifier(`« ${EX} » s’ouvre, en Épuré (aucune case de Classique dans la page)`,
       !!(await jusquaT(() => pt.locator('iframe').count().then((k) => k === 1), 30000))

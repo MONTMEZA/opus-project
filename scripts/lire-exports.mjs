@@ -199,6 +199,18 @@ const MARQUES_DE_DEVELOPPEMENT = [
      4 dans le paquet de développement). Une garde de l'oubli : une copie qui
      changerait ce littéral lui échapperait. */
   { fichier: 'src/lib/empreintes-apercu.js', marque: '(racine)' },
+  /* 2c-3b-2, ALLÈGEMENT DU PAQUET PUBLIÉ (11/12/2026) : ce qui ne servait
+     qu'à Opus Dev dans des fichiers publiés a quitté `etapes-apercu.js`,
+     `devis-pdf.js` et `DevisScreen.js` pour `empreintes-apercu.js`. Deux
+     chaînes de SON code, écrites dans ce seul fichier de `src/` : un nom de
+     durée des Détails de la fabrication (`detailsDeFabrication`), et la
+     ligne des exemples de « Mes devis » (`TEXTES_D_OPUS_DEV`, cherchée en
+     UTF-16 comme Hermes la range). MESURÉ dans un clone : chacune 1 fois dans
+     le `.hbc` iOS d'avant l'allègement, 0 fois après. Les marques plus haut
+     ne voyaient pas ce déménagement : des Détails revenus dans
+     `etapes-apercu.js` les laisseraient au vert. */
+  { fichier: 'src/lib/empreintes-apercu.js', marque: 'relecture du PDF' },
+  { fichier: 'src/lib/empreintes-apercu.js', marque: 'Pour les essais de l’aperçu (Opus Dev seulement)' },
   /* M2 (étape 3, 05/12/2026 ; cahier M2 §7.8, PT-15) : le LOGO DE
      DÉMONSTRATION (`LOGO_DEMO`, `apercu-exemples.js`), une tranche du MILIEU
      de son base64 (les caractères 400 à 448) — jamais son début : tout PNG
@@ -207,6 +219,14 @@ const MARQUES_DE_DEVELOPPEMENT = [
      début ne prouverait rien. Absente du `.hbc` publié, présente dans le
      paquet de développement ; écrite dans ce seul fichier (S84). */
   { fichier: 'src/data/apercu-exemples.js', marque: 'A9KDHwf8Oct3jzDgPt8twoCbbsC7bsOAO303CANu9V0vDLjX' },
+  /* 2c-3b-2 (11/12/2026 ; cahier 2c-3b §4.8) : L'EXEMPLE « DEVIS VALIDÉ »
+     d'Opus Dev (`exempleDevisValide`, `apercu-exemples.js`) — l'instant fixe
+     qui le date, une chaîne de SON code, écrite dans ce seul fichier de
+     `src/` (la date du jour d'un devis validé inventé, jamais en base).
+     Absente du `.hbc` publié, présente dans le paquet de développement : la
+     fonction vit dans le fichier des exemples, chargé dans la branche
+     `__DEV__` d'`OpusApp.js`. */
+  { fichier: 'src/data/apercu-exemples.js', marque: '2026-12-10T11:00:00Z' },
   /* M2 (étape 4, 05/12/2026 ; décision Q4 du propriétaire, 02/12) : LE TEXTE
      INVENTÉ DE LA DÉMONSTRATION (`src/data/demo.js`), chargé par `api.js`
      dans la branche `__DEV__` seulement. Deux données de ce fichier : le

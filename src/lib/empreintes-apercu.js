@@ -2,7 +2,10 @@
  * LES EMPREINTES DE CONTRÔLE D'OPUS DEV (K9, cahier 2c-1 §6.2) — de quoi
  * prouver, sur l'iPhone, que Hermes compose et tamponne comme `node` :
  * l'empreinte FNV-1a (huit caractères) de la page HTML des exemples
- * composés à un instant FIXÉ (le sixième, avec un logo, depuis M2 : El), et celle du tampon posé sur le PDF témoin
+ * composés à un instant FIXÉ (le sixième, avec un logo, depuis M2 : El ; le
+ * septième, un devis validé, depuis 2c-3b-2 : Er), et celle du tampon posé
+ * sur le PDF témoin — celui de l'aperçu, et (Tv, 2c-3b-2) celui d'un devis
+ * validé
  * (`scripts/donnees/apercu-chromium-1.pdf`, recopié dans `pdf-temoin.js`)
  * avec les marques d'essai. `verifier-apercu` (H.6) imprime les valeurs
  * attendues ; les Détails de la fabrication (`__DEV__`) montrent celles du
@@ -46,15 +49,21 @@
  *
  * CE FICHIER N'IMPORTE QUE DES FICHIERS PURS : `node` le fait tourner.
  */
-import { composerLApercu } from './composition-apercu.js';
+import { composerLApercu, composerLeDevisValide } from './composition-apercu.js';
 import { MARQUES, RANG_EN_ATTENTE } from './document-devis.js';
 import { tamponner } from './tampon-apercu.js';
+import { tamponnerValide } from './tampon-valide.js';
 import * as A4 from './format-a4.js';
-import { empreinteFnv1a, controleDe, nombreLocal } from './etapes-apercu.js';
+import { controleDe, nombreLocal, nomDeLaPresentation } from './etapes-apercu.js';
 import { parPointsDeCode } from './instantane-devis.js';
 
 export const MAINTENANT_DES_EMPREINTES = Date.UTC(2026, 10, 26, 9, 30);
 export const MARQUES_DU_TEMOIN = Object.freeze({ apercu: MARQUES.apercu, essai: MARQUES.essai, exemple: null });
+/* Tv (2c-3b-2, cahier 2c-3b §4.8) : le témoin marqué par le tampon d'un
+   devis VALIDÉ — la marque d'essai seule, jamais « APERÇU », et un numéro
+   ÉCRIT (`tamponnerValide` refuse les quatre points de l'aperçu). */
+const MARQUES_DU_TEMOIN_VALIDE = Object.freeze({ apercu: null, essai: MARQUES.essai, exemple: null });
+const NUMERO_DU_TEMOIN_VALIDE = 'DEV-2026-0001';
 
 /* « E1:exempleUneLigne E5:… » → [['E1', 'exempleUneLigne'], ['E5', …], …]. */
 const paires = (texte) => texte.split(' ').map((paire) => paire.split(':'));
@@ -96,10 +105,33 @@ export async function empreintesDeControle({ exemples, temoin, pdfLib, polices }
     return c && c.ok && c.document.logo ? empreinteFnv1a(c.html) : null;
   });
   e.El = suiteLogo.every(Boolean) ? empreinteFnv1a(suiteLogo.join('')) : 'refus';
+  /* 2c-3b-2 (cahier 2c-3b §4.8) : Er, l'exemple « devis validé » — la page
+     d'un devis VALIDÉ, composée par la SECONDE porte
+     (`composerLeDevisValide`, en mode exemple) dans les trois présentations,
+     Épuré, Classique, Compact : l'empreinte de leurs trois empreintes mises
+     bout à bout, comme El. Une page qui ne serait pas validée, qui porterait
+     « APERÇU », ou un refus, rendent « refus » : Er ne prouve que ce
+     qu'elle annonce, que le téléphone compose la page d'un devis validé
+     comme `node`. L'exemple est daté d'un instant fixe (le 10/12/2026) :
+     Er ne dépend pas de `MAINTENANT_DES_EMPREINTES`. */
+  const luValide = typeof exemples.exempleDevisValide === 'function' ? await exemples.exempleDevisValide(MAINTENANT_DES_EMPREINTES) : null;
+  const suiteValide = ['epure', 'classique', 'compact'].map((presentation) => {
+    const c = luValide && luValide.ok ? composerLeDevisValide(luValide.donnees, polices, { mode: 'exemple', presentation }) : null;
+    return c && c.ok && c.valide === true && !c.html.includes(MARQUES.apercu) ? empreinteFnv1a(c.html) : null;
+  });
+  e.Er = suiteValide.every(Boolean) ? empreinteFnv1a(suiteValide.join('')) : 'refus';
   if (!pdfLib || pdfLib.absent || !temoin) e.tampon = 'pdf-lib absent';
   else {
     const t = await tamponner(pdfLib, temoin, { textes: MARQUES_DU_TEMOIN, numeroAffiche: `DEV-2026-${RANG_EN_ATTENTE}`, a4: A4 });
     e.tampon = empreinteFnv1a(t.octets);
+  }
+  /* …et Tv : le MÊME témoin, marqué par le tampon d'un devis validé
+     (`tamponnerValide`) — égale sur l'iPhone, elle dira que Hermes tamponne
+     un devis validé comme `node`. */
+  if (!pdfLib || pdfLib.absent || !temoin) e.Tv = 'pdf-lib absent';
+  else {
+    const t = await tamponnerValide(pdfLib, temoin, { textes: MARQUES_DU_TEMOIN_VALIDE, numeroAffiche: NUMERO_DU_TEMOIN_VALIDE, a4: A4 });
+    e.Tv = empreinteFnv1a(t.octets);
   }
   return e;
 }
@@ -179,4 +211,177 @@ export function lignesDeLaComparaison(controle) {
   }
   if (c && typeof c.echec === 'string') return [`${PREFIXE_BASE_ET_TELEPHONE} : comparaison impossible (${c.echec})`];
   return [];
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * CE QUI NE SERT QU'À OPUS DEV DANS L'APERÇU (2c-3b-2, allègement du paquet
+ * publié, 11/12/2026). Tout ce qui suit vivait dans des fichiers que la
+ * version publiée charge (`etapes-apercu.js`, `devis-pdf.js`,
+ * `DevisScreen.js`), et y partait sans jamais servir : les textes et les
+ * sept boutons des exemples de « Mes devis », le titre de leur écran, les
+ * « Détails de la fabrication » et l'empreinte FNV-1a, la ligne pour
+ * VoiceOver de l'exemple « devis validé », et le `composer` et la fabrique
+ * de cet exemple. Ce fichier n'est chargé que par des `require` écrits DANS
+ * une branche « if (__DEV__) { … } » ou le `?` d'un ternaire
+ * « __DEV__ ? … : … » — la seule forme que Metro retire du paquet publié
+ * (M0) ; `verifier-apercu` (H.4) l'exige, et refuse qu'un de ces noms soit
+ * défini ailleurs. Le CODE est déplacé tel quel : aucune page, aucune
+ * empreinte ne bouge (H.6, en dur).
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+/** LES TEXTES D'OPUS DEV (Annexe A.2 de 2c-1, et leurs suites) — jamais
+ *  dans la page, jamais dans la version publiée. `verifier-apercu` (H.2) les
+ *  compare à son oracle, mot pour mot, comme `TEXTES_DE_L_ECRAN`. */
+export const TEXTES_D_OPUS_DEV = Object.freeze({
+  /* Le bouton des « Détails de la fabrication » : « Revenir au document »
+     quand la vue est ouverte (il vivait dans `TEXTES_DE_L_ECRAN`). */
+  replier: 'Revenir au document',
+  details: 'Détails de la fabrication',
+  calculEmpreintes: 'Calcul des empreintes…',
+  exemplesTitre: 'Pour les essais de l’aperçu (Opus Dev seulement)',
+  exempleUneLigne: 'Exemple : 1 ligne',
+  exempleCinqPostes: 'Exemple : 5 postes (9 lignes)',
+  exempleSoixanteLignes: 'Exemple : 60 lignes',
+  /* 2c-2 (cahier §7) : deux exemples de plus, fabriqués dans
+     `apercu-exemples.js` (jamais en changeant la démonstration). */
+  exempleToutUrgent: 'Exemple : tout urgent',
+  exempleBatimentNeuf: 'Exemple : bâtiment neuf',
+  titreExemple: 'Exemple d’aperçu',
+  /* A11 : le sixième exemple d'Opus Dev. */
+  exempleAvecUnLogo: 'Exemple : avec un logo',
+  /* 2c-3b-2 (cahier 2c-3b §4.8) : le septième — la page d'un devis VALIDÉ
+     (le bloc de « 5 postes », DEV-2026-0001, le 10/12/2026, des valeurs
+     inventées). Sa phrase (`exempleValide`) reste dans
+     `TEXTES_DE_L_ECRAN` : `phrasesDeLApercu` la lit. */
+  exempleDevisValide: 'Exemple : devis validé',
+});
+
+/* Les sept exemples (trois depuis 2c-1, deux de plus en 2c-2, le sixième,
+   avec un logo, en M2, le septième, un devis validé, en 2c-3b-2), dans l'ordre
+   de l'écran et du protocole : la fonction d'`apercu-exemples.js` que l'appui
+   demande, et son nom à l'écran. « Mes devis » (`DevisScreen.js`) les lit
+   dans sa branche Opus Dev ; ils vivaient dans ce fichier-là. */
+export const EXEMPLES_APERCU = Object.freeze([
+  Object.freeze({ fonction: 'exempleUneLigne', libelle: TEXTES_D_OPUS_DEV.exempleUneLigne }),
+  Object.freeze({ fonction: 'exempleCinqPostes', libelle: TEXTES_D_OPUS_DEV.exempleCinqPostes }),
+  Object.freeze({ fonction: 'exempleSoixanteLignes', libelle: TEXTES_D_OPUS_DEV.exempleSoixanteLignes }),
+  Object.freeze({ fonction: 'exempleToutUrgent', libelle: TEXTES_D_OPUS_DEV.exempleToutUrgent }),
+  Object.freeze({ fonction: 'exempleBatimentNeuf', libelle: TEXTES_D_OPUS_DEV.exempleBatimentNeuf }),
+  Object.freeze({ fonction: 'exempleAvecUnLogo', libelle: TEXTES_D_OPUS_DEV.exempleAvecUnLogo }),
+  /* 2c-3b-2 (cahier 2c-3b §4.8) : le septième, la page d'un devis VALIDÉ
+     (inventé : DEV-2026-0001, le 10/12/2026) — aucun bouton « Valider et
+     numéroter » sur un exemple. */
+  Object.freeze({ fonction: 'exempleDevisValide', libelle: TEXTES_D_OPUS_DEV.exempleDevisValide }),
+]);
+
+/**
+ * L'EXEMPLE « DEVIS VALIDÉ » D'OPUS DEV (2c-3b-2, cahier 2c-3b §4.8) — le
+ * `composer` et la fabrique de sa séance, qui vivaient dans `devis-pdf.js`
+ * (`composerPourLExempleValide`, `fabriqueDeLExempleValide`) et partaient
+ * dans la version publiée. Le composer passe par la SECONDE porte
+ * (`composerLeDevisValide`), en mode `exemple` (la marque « Exemple —
+ * données inventées » sur chaque page), avec la présentation que la séance
+ * demande (l'exemple s'essaie dans les trois) ; `polices` : les polices de
+ * l'enveloppe (`policesDuDevis`). La fabrique est celle de l'application,
+ * dont `fabriquer` passe par `fabriquerLeDevisValide` PROVISOIRE (le tampon
+ * validé, sans « APERÇU » ; le fichier avec les aperçus, effacé quand on
+ * ferme, sans fichier voisin) — au navigateur, la fabrique du navigateur
+ * garde `surLeWeb`, et sa `fabriquerLeDevisValide` ne fabrique rien. Le
+ * chemin de l'aperçu, lui, n'est pas touché : il ne peut toujours pas
+ * produire une page sans « APERÇU ». Seul `ouvrirExemple` (`OpusApp.js`,
+ * Opus Dev seulement) les appelle, pour cet exemple-là.
+ */
+export function composerDeLExempleValide(polices) {
+  return (donnees, maintenant, options) => {
+    const presentation = options && typeof options === 'object' ? options.presentation ?? null : null;
+    return composerLeDevisValide(donnees, polices, { mode: 'exemple', presentation });
+  };
+}
+
+export function fabriqueDeLExempleValide(f) {
+  return { ...f, fabriquer: (o) => f.fabriquerLeDevisValide({ ...o, provisoire: true }) };
+}
+
+/** « Exemple de devis validé, 3 pages » — la ligne pour VoiceOver de
+ *  l'exemple « devis validé » (cahier 2c-3b §4.8, DR-20). */
+export const ligneAvantLExempleValide = (pages) => `Exemple de devis validé, ${nombreLocal(pages, 'page', 'pages')}`;
+
+/**
+ * UNE EMPREINTE FNV-1a DE 32 BITS (K9), en huit caractères hexadécimaux :
+ * sur les UNITÉS UTF-16 d'une chaîne, ou sur les OCTETS d'un tableau. La même
+ * fonction, en JavaScript pur, sous `node` et sous Hermes : si le téléphone
+ * rend les mêmes huit caractères que le contrôle, il compose et tamponne
+ * comme lui.
+ */
+export function empreinteFnv1a(valeur) {
+  let h = 0x811c9dc5;
+  if (typeof valeur === 'string') {
+    for (let k = 0; k < valeur.length; k += 1) { h ^= valeur.charCodeAt(k); h = Math.imul(h, 0x01000193) >>> 0; }
+  } else if (valeur && typeof valeur.length === 'number') {
+    for (let k = 0; k < valeur.length; k += 1) { h ^= valeur[k] & 0xff; h = Math.imul(h, 0x01000193) >>> 0; }
+  } else throw new Error('empreinteFnv1a : ni une chaîne, ni des octets');
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
+ * LES DÉTAILS DE LA FABRICATION (D20, `__DEV__` seulement) — des lignes de
+ * texte pour l'essai sur l'iPhone. Elle ne reçoit JAMAIS le document : ni nom,
+ * ni adresse, ni désignation ne peuvent y passer (C-M13). `etat` : l'état de
+ * la séance (`pret` ou `refus`) ; `plateforme` : `{ version }` ;
+ * `afficheur` : `{ vue, refusees }` ; `empreintes` : `{ nom: huit caractères }` ;
+ * `comparaison` (étape 0 de 2c-3b, TEL-5) : les lignes « Base et téléphone »
+ * déjà écrites par `lignesDeLaComparaison` (`empreintes-apercu.js`, chargé
+ * dans la branche `__DEV__` de l'écran) — des chaînes, posées telles quelles
+ * à leur place ; jamais calculées ici, pour que leur code ne parte pas dans
+ * la version publiée.
+ */
+export function detailsDeFabrication({ etat = null, plateforme = null, afficheur = null, empreintes = null, comparaison = null } = {}) {
+  const e = etat || {};
+  const lignes = [];
+  const ms = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${v} ms` : '—');
+  lignes.push(`Version d’iOS : ${plateforme && plateforme.version != null ? String(plateforme.version) : 'inconnue'}`);
+  lignes.push(`Étape : ${e.etape === 'refus' ? `refus (${String(e.origine)})` : String(e.etape || 'repos')}`);
+  /* M1 (cahier §6.2) : la présentation, par son NOM — jamais sa clé. */
+  const nom = nomDeLaPresentation(e.presentation);
+  if (nom) lignes.push(`Présentation : ${nom}`);
+  /* M2 (cahier §5.3) : le logo lu (type, pixels, octets) ou la raison de son
+     échec — jamais ses octets, jamais son chemin. */
+  const l = e.logoLu;
+  if (l && typeof l === 'object') {
+    lignes.push(typeof l.echec === 'string' ? `Logo : non lu (${l.echec})`
+      : `Logo : ${String(l.type)} · ${String(l.largeur)} × ${String(l.hauteur)} pixels · ${String(l.octets)} octets`);
+  }
+  /* 2c-3a (cahier §6) : LA BASE ET LE TÉLÉPHONE — les lignes déjà écrites
+     par `lignesDeLaComparaison` (`empreintes-apercu.js`, étape 0 de 2c-3b,
+     TEL-5), à la même place qu'avant. */
+  if (Array.isArray(comparaison)) comparaison.filter((l) => typeof l === 'string' && l).forEach((l) => lignes.push(l));
+  const d = e.durees || {};
+  /* `base` (2c-3a, relecture TEL-1) : l'appel à la base seul — `lecture`
+     compte aussi le logo et, dans Opus Dev, la comparaison. */
+  const NOMS = [['enregistrement', 'enregistrement'], ['lecture', 'lecture'], ['base', 'lecture de la base'], ['logo', 'lecture du logo'],
+    ['composition', 'composition'], ['purge', 'purge'],
+    ['miseEnPage', 'mise en page'], ['relecture', 'relecture du PDF'], ['marque', 'marque'], ['ecriture', 'écriture'],
+    ['total', 'fabrication']];
+  lignes.push(`Durées : ${NOMS.filter(([k]) => d[k] != null).map(([k, nom]) => `${nom} ${ms(d[k])}`).join(' · ') || '—'}`);
+  if (e.etape === 'pret') {
+    lignes.push(`Pages : expo-print ${String(e.pagesTelephone)} · pdf-lib ${String(e.pages)}`);
+    const p = e.polices || {};
+    lignes.push(`Polices d’Opus : ${p.inter && p.oswald ? 'oui' : 'non'}`);
+    if (p.aucune) lignes.push(`Aucune police lue ; ${nombreLocal(p.images || 0, 'image', 'images')}`);
+    else lignes.push(`Polices lues : ${[...(p.noms || []), ...(p.standard || [])].join(', ') || '—'} ; ${nombreLocal(p.images || 0, 'image', 'images')}`);
+    lignes.push(`Poids : ${String(e.octets)} octets`);
+    const m = e.metadonnees || {};
+    lignes.push(`Métadonnées : Creator ${m.createur ?? '—'} · Producer ${m.producteur ?? '—'} · Title ${m.titre ?? '—'}`);
+    lignes.push(`Fichier brut encore là : ${e.brutEncoreLa === true ? 'oui' : (e.brutEncoreLa === false ? 'non' : 'inconnu')}`);
+  }
+  if (afficheur) {
+    lignes.push(`Adresse vue par l’afficheur : ${afficheur.vue ? String(afficheur.vue) : '—'}`);
+    const r = Array.isArray(afficheur.refusees) ? afficheur.refusees : [];
+    lignes.push(`Adresses refusées : ${r.length ? r.map(String).join(', ') : 'aucune'}`);
+  }
+  if (empreintes && typeof empreintes === 'object') {
+    lignes.push(`Empreintes : ${Object.keys(empreintes).map((k) => `${k} ${String(empreintes[k])}`).join(' · ')}`);
+  }
+  if (e.etape === 'refus' && e.detail) lignes.push(`Erreur : ${String(e.detail)}`);
+  return lignes;
 }

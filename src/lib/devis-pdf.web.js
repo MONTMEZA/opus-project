@@ -19,7 +19,7 @@ import { composerLApercu, composerLeDevisValide } from './composition-apercu.js'
 /* Les polices, chargées au premier aperçu : la page du cadre web les pose
    comme celle du téléphone. */
 let cachePolices = null;
-function policesDuDevis() {
+export function policesDuDevis() {
   if (!cachePolices) cachePolices = require('../data/polices-devis').POLICES_DEVIS;
   return cachePolices;
 }
@@ -55,6 +55,17 @@ export function effacerApercu() {
 export function purgerApercus() {
   return 0;
 }
+
+/** Au navigateur, aucune page de devis validé n'est jamais rangée : rien à
+ *  effacer. */
+export function effacerLesDevisValides() {
+  return 0;
+}
+
+/* L'exemple « devis validé » d'Opus Dev : son `composer` et sa fabrique
+   vivent dans `empreintes-apercu.js` (2c-3b-2, allègement) — la même
+   composition que sur l'iPhone ; au navigateur, la fabrique de l'exemple
+   garde `surLeWeb`, et `fabriquerLeDevisValide` ne fabrique rien. */
 
 /** Les empreintes de contrôle (K9) ne valent que pour l'iPhone : rien ici. */
 export async function empreintesDuTelephone() {

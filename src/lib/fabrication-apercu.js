@@ -54,8 +54,9 @@
  *     versions, la taille) — c'est lui qui dira, avant de renvoyer un fichier
  *     déjà fabriqué, qu'il est bien celui de ce bloc (§4.3).
  * Elle n'efface que le brut d'`expo-print` qu'elle vient de LIRE. Qui efface
- * ces fichiers, et quand (le document rangé, le devis supprimé, la
- * déconnexion), vient avec le geste (2c-3b-4) ; rien ici ne le fait.
+ * ces fichiers, et quand : à la déconnexion et à la suppression du compte,
+ * `effacerLesDevisValides` (`devis-pdf.js`, depuis 2c-3b-2) ; le document
+ * rangé, le devis supprimé, avec le geste (2c-3b-4). Rien ici ne le fait.
  * Un EXEMPLE d'Opus Dev (`provisoire: true`) n'est pas un devis : son fichier
  * va avec les aperçus (`apercu-devis/`, ramassé par la purge suivante), sans
  * fichier voisin.

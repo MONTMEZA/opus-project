@@ -167,7 +167,6 @@ import PourRemettre, { LigneRemise } from '../components/PourRemettre';
 import CarteApercu from '../components/CarteApercu';
 import { creerSeance, TEXTES_DE_L_ECRAN, PHRASES_DE_LA_SEANCE as PHRASES_LECTURE } from '../lib/etapes-apercu';
 import { fabriqueDuTelephone, composerPourLApercu } from '../lib/devis-pdf';
-import { STATUT } from '../data/legal';
 /* 2c-3a : le MIROIR de l'instantané et le diagnostic par chemins — appelés
    SEULEMENT dans la branche « if (__DEV__) { … } » de `lireLApercu` (la
    comparaison d'Opus Dev) ; et la version de la forme que cette application
@@ -2271,44 +2270,51 @@ export default function SaisieDevisScreen({
     return bilan();
   };
 
-  /* LA LECTURE DE L'APERÇU, au moment du geste (2c-3a, cahier §4.1) : les
-     FAITS du devis, calculés par la BASE (`instantane_du_devis` : le devis,
-     ses lignes, « Mon entreprise », l'entreprise, le client, le jour de
-     Paris — en UN appel, une seule photo), et la liste « Pour le remettre »,
-     en parallèle ; puis le logo. La liste ne bloque rien : sans elle,
-     l'aperçu tait le compte des points. AUCUN REPLI vers les anciennes
-     lectures (Q3 de la v1, tranchée sans être posée) : un repli cacherait
-     une divergence derrière une page qui a l'air juste. Le temps de cet
-     appel à la base est rendu à part (`durees.base`, relecture TEL-1) :
-     « lecture », dans « Détails de la fabrication », compte aussi le logo
-     et, dans Opus Dev, la comparaison.
+  /* LA LECTURE DE L'APERÇU, au moment du geste (2c-3a, puis 2c-3b-2,
+     cahier §4.7) : UN appel, `apercu_du_devis`, une seule transaction de la
+     base — les FAITS du devis (le devis, ses lignes, « Mon entreprise »,
+     l'entreprise, le client, le jour de Paris), la liste « Pour le
+     remettre », le STATUT de l'éditeur, les rendus que la base accepte et
+     l'empreinte de cet aperçu, au MÊME instant. Avant 2c-3b-2, deux appels
+     (l'instantané, puis la liste) : deux transactions, deux horloges à
+     cheval sur minuit (TEL-4 de 2c-3a) ; un seul les rend d'une seule
+     photo. Puis le logo. La liste ne bloque rien : sans elle, l'aperçu tait
+     le compte des points ; elle est construite par LA MÊME fonction
+     qu'avant (`rowToMotifDeRemise`, dans `api.js`). Le statut vient de la
+     BASE (`statut_d_opus()`), plus de `legal.js` : c'est lui que la page
+     validée de 2c-3b-4 portera, et l'aperçu doit dire le même. L'empreinte
+     et les rendus sont GARDÉS dans la séance (`donnees.validation`) : rien
+     ne s'en sert encore — c'est le geste de 2c-3b-4 qui les rendra à
+     `valider_devis`. AUCUN REPLI vers les anciennes lectures (Q3 de la v1
+     de 2c-3a) : un repli cacherait une divergence derrière une page qui a
+     l'air juste. Le temps de cet appel à la base est rendu à part
+     (`durees.base`, relecture TEL-1) : « lecture », dans « Détails de la
+     fabrication », compte aussi le logo et, dans Opus Dev, la comparaison.
 
-     LES REFUS, et leur bouton : OP027 (le devis d'un autre, ou disparu),
-     une base pas encore à jour (`baseEnRetard`), une fonction que la base
-     refuse d'exécuter (42501 « permission denied for function » : le plus
-     souvent une session perdue, où le téléphone retombe sur la clé
-     publiable — d'où une phrase qui parle d'abord de la session, TEL-2 et
-     ECR-6), un autre droit refusé (42501) et une requête que la base a
-     arrêtée (57014) — « Revenir au devis » : réessayer tout de suite
-     rendrait la même réponse ; tout le reste (le réseau, le délai du
-     téléphone) — « Réessayer », avec la phrase d'un écran qui n'a RIEN à
-     montrer (`rienAffiche`, ECR-7). Une seule lecture ne peut pas échouer
-     à moitié : un seul préfixe, « [lecture du devis] ». Le détail (Opus Dev
-     seulement) dit le CODE et le MESSAGE de l'erreur, lisibles (ECR-4) :
-     sur un défaut qu'on ne reproduit pas, le message rapporté par
-     l'artisan est la seule donnée dont on dispose. */
+     LES REFUS, et leur bouton (ceux de 2c-3a, gardés) : OP027 (le devis
+     d'un autre, ou disparu), une base pas encore à jour (`baseEnRetard` :
+     `apercu_du_devis` absente), une fonction que la base refuse d'exécuter
+     (42501 « permission denied for function » : le plus souvent une session
+     perdue, où le téléphone retombe sur la clé publiable — d'où une phrase
+     qui parle d'abord de la session, TEL-2 et ECR-6), un autre droit refusé
+     (42501) et une requête que la base a arrêtée (57014) — « Revenir au
+     devis » : réessayer tout de suite rendrait la même réponse ; tout le
+     reste (le réseau, le délai du téléphone) — « Réessayer », avec la
+     phrase d'un écran qui n'a RIEN à montrer (`rienAffiche`, ECR-7). Une
+     seule lecture ne peut pas échouer à moitié : un seul préfixe,
+     « [lecture du devis] ». Le détail (Opus Dev seulement) dit le CODE et
+     le MESSAGE de l'erreur, lisibles (ECR-4) : sur un défaut qu'on ne
+     reproduit pas, le message rapporté par l'artisan est la seule donnée
+     dont on dispose. */
   const lireLApercu = async () => {
     const f = fileRef.current;
     const id = f ? f.devisId() : null;
     if (!id) return { ok: false, phrase: PHRASES_LECTURE.devisAbsent, bouton: 'revenir' };
     const debutBase = Date.now();
-    const [rInstantane, rMotifs] = await Promise.allSettled([
-      api.instantaneDuDevisDeLaBase(id),
-      api.motifsRefusRemise(id),
-    ]);
-    const durees = { base: Date.now() - debutBase };
-    if (rInstantane.status === 'rejected') {
-      const e = rInstantane.reason;
+    let apercu = null;
+    try {
+      apercu = await api.apercuDuDevisDeLaBase(id);
+    } catch (e) {
       const code = String((e && e.code) || '');
       const message = String((e && e.message) || '');
       const detail = `${code ? `${code} ` : ''}${message || String(e)}`;
@@ -2322,7 +2328,8 @@ export default function SaisieDevisScreen({
         ok: false, phrase: `[lecture du devis] ${messageClair(e, '', { rienAffiche: true })}`, bouton: definitif ? 'revenir' : 'reessayer', detail,
       };
     }
-    const faitsDeLaBase = rInstantane.value;
+    const durees = { base: Date.now() - debutBase };
+    const faitsDeLaBase = apercu.instantane;
     /* OPUS DEV SEULEMENT (cahier §4.1, PT-6) : la seule mesure de Hermes, de
        PostgREST, de PostgreSQL 17 et des VRAIES données ensemble. Les
        lectures d'aujourd'hui refaites (avec leurs délais) — EN PARALLÈLE,
@@ -2413,12 +2420,20 @@ export default function SaisieDevisScreen({
       donnees: {
         /* Les FAITS de la base, TELS QUELS : `composerLApercu` les éprouve
            (`instantaneDeLaBase` : la version dans les deux sens, la forme,
-           le régime) et y ajoute le statut, le mode et les versions — que la
-           base ne sait pas encore (2c-3b). */
+           le régime) et y ajoute le statut, le mode et les versions. Le
+           statut est celui de la BASE (`statut_d_opus()`, 2c-3b-2) ; un
+           statut qu'elle ne connaît pas est refusé par la composition, sous
+           « forme de la base ». */
         faitsDeLaBase,
-        statut: STATUT,
+        statut: apercu.statut,
         mode: 'apercu',
-        motifs: rMotifs.status === 'fulfilled' && Array.isArray(rMotifs.value) ? rMotifs.value : null,
+        motifs: Array.isArray(apercu.motifs) ? apercu.motifs : null,
+        /* GARDÉS, inutilisés (cahier §4.7) : l'empreinte de cet aperçu et
+           les rendus que la base accepte, rendus par le même appel. La
+           séance les garde avec le reste (`gardee.donnees`) ; c'est le geste
+           de 2c-3b-4 qui les rendra à `valider_devis`. La composition ne
+           les lit pas. */
+        validation: { empreinte: apercu.empreinte, rendus: apercu.rendus },
         /* M2 (cahier §3.4) : la clé est OBLIGATOIRE pour `composerLApercu` :
            `null` sans logo, `{ chemin, base64 }` lu, `{ chemin, echec }` pas
            pu être lu. */
