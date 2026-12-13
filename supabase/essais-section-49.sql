@@ -1281,6 +1281,13 @@ select t as table_,
 -- RLS tient. Le nom de la colonne de 27a, qui listait les `definer`, ne
 -- peut plus les écrire (63 caractères au plus pour un nom) : la liste est
 -- comparée dans la session, et l'oracle voit un booléen.
+--
+-- ET À 2c-3b-3, second commit (la relecture SEC-2 de 2c-3b-1) : UNE fonction
+-- de plus nomme `devis` — `fige_la_ventilation()`, le déclencheur qui refuse
+-- d'écrire la ventilation d'un devis validé (l'éditeur SQL la récrivait).
+-- Le modèle de `fige_la_ligne_de_devis()` : `security invoker`, une
+-- fonction de déclencheur appelable par personne (section 43). Et 27f
+-- gagne son déclencheur, `devis_tva.trg_fige_la_ventilation`.
 \echo '--- 27a. le motif : qui nomme les tables (prosrc + prosqlbody, guillemets dépliés, commentaires et chaînes retirés, AUCUN regard en avant)'
 with corps as (
   select n.nspname, p.proname, p.prosecdef,
@@ -1296,7 +1303,7 @@ with corps as (
    where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and p.prokind in ('f', 'p')
 )
 select string_agg(nspname || '.' || proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M')
-         = 'public.fige_la_ligne_de_devis, public.fige_le_bloc, public.instantane_du_devis, public.mes_devis_en_liste, public.mes_donnees, public.motifs_refus_remise, public.ranger_le_document, public.recalcule_devis, public.tient_le_devis, public.valider_devis' as liste_fermee_attendu_t,
+         = 'public.fige_la_ligne_de_devis, public.fige_la_ventilation, public.fige_le_bloc, public.instantane_du_devis, public.mes_devis_en_liste, public.mes_donnees, public.motifs_refus_remise, public.ranger_le_document, public.recalcule_devis, public.tient_le_devis, public.valider_devis' as liste_fermee_attendu_t,
        string_agg(nspname || '.' || proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M') as qui_les_nomme,
        string_agg(proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and prosecdef)
          = 'ranger_le_document, recalcule_devis, valider_devis' as definer_trois_attendu_t,
@@ -1361,9 +1368,9 @@ select count(distinct v.oid) as vues_ou_regles_attendu_0
   join pg_class v on v.oid = r.ev_class
  where d.refobjid in ('public.devis'::regclass, 'public.devis_lignes'::regclass, 'public.devis_tva'::regclass)
    and v.oid not in ('public.devis'::regclass, 'public.devis_lignes'::regclass, 'public.devis_tva'::regclass);
-\echo '--- 27f. sans texte : les déclencheurs posés sur les trois tables (hors clés étrangères) — exactement les sept nommés (trg_tient_le_lien_du_devis depuis le lot S-b : un nouveau lien vers la demande d une personne en blocage, OP020 ; trg_recalcule_apres_reduction depuis le lot 2a : la réduction change, la ventilation se refait ; trg_fige_le_devis et trg_fige_la_ligne_de_devis depuis 2c-3b-1 : un devis validé ne se modifie plus, ni ses lignes), et aucune règle sur elles'
+\echo '--- 27f. sans texte : les déclencheurs posés sur les trois tables (hors clés étrangères) — exactement les huit nommés (trg_tient_le_lien_du_devis depuis le lot S-b : un nouveau lien vers la demande d une personne en blocage, OP020 ; trg_recalcule_apres_reduction depuis le lot 2a : la réduction change, la ventilation se refait ; trg_fige_le_devis et trg_fige_la_ligne_de_devis depuis 2c-3b-1 : un devis validé ne se modifie plus, ni ses lignes ; trg_fige_la_ventilation depuis 2c-3b-3 : ni sa ventilation), et aucune règle sur elles'
 select string_agg(c.relname || '.' || t.tgname, ', ' order by c.relname, t.tgname)
-         = 'devis.trg_fige_le_devis, devis.trg_recalcule_apres_reduction, devis.trg_tient_le_devis, devis.trg_tient_le_lien_du_devis, devis_lignes.trg_fige_la_ligne_de_devis, devis_lignes.trg_recalcule_devis, devis_lignes.trg_tient_la_ligne_de_devis' as declencheurs_exacts_attendu_t,
+         = 'devis.trg_fige_le_devis, devis.trg_recalcule_apres_reduction, devis.trg_tient_le_devis, devis.trg_tient_le_lien_du_devis, devis_lignes.trg_fige_la_ligne_de_devis, devis_lignes.trg_recalcule_devis, devis_lignes.trg_tient_la_ligne_de_devis, devis_tva.trg_fige_la_ventilation' as declencheurs_exacts_attendu_t,
        string_agg(c.relname || '.' || t.tgname, ', ' order by c.relname, t.tgname) as declencheurs,
        (select count(*) from pg_rewrite r
          where r.ev_class in ('public.devis'::regclass, 'public.devis_lignes'::regclass, 'public.devis_tva'::regclass)) as regles_sur_elles_attendu_0

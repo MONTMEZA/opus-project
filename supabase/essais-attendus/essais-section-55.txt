@@ -9,7 +9,7 @@ essai: essais-section-55
 
 [partie essai]
 erreurs: 44
-valeurs-jugees: 266
+valeurs-jugees: 292
 [erreurs]
 | @ --- 3 bis. le superutilisateur insère un devis déjà « remis », numéroté : il naît brouillon ou pas du tout (attendu : ERROR OP003)
 |   OP003 Un devis naît brouillon : il ne se valide que par « Valider et numéroter ».
@@ -366,6 +366,32 @@ valeurs-jugees: 266
 | code_attendu_op030 = OP030
 | code_attendu_op028 = OP028
 | code_attendu_aucune = aucune
+| code_attendu_op003 = OP003
+| phrase_attendu_t = t
+| code_attendu_op003 = OP003
+| phrase_attendu_t = t
+| code_attendu_op003 = OP003
+| phrase_attendu_t = t
+| code_attendu_aucune = aucune
+| valide_sans_client_attendu_t = t
+| date_inchangee_attendu_t = t
+| horloge_inchangee_attendu_t = t
+| totaux_inchanges_attendu_t = t
+| reste_identique_attendu_t = t
+| brouillons_dates_attendu_t = t
+| total_garde_attendu_t = t
+| valide_sans_client_attendu_t = t
+| date_de_validation_posee_attendu_t = t
+| p_part_attendu_t = t
+| valide_sans_demande_attendu_t = t
+| date_inchangee_attendu_t = t
+| totaux_inchanges_attendu_t = t
+| ventilation_attendu_0 = 0
+| lignes_attendu_0 = 0
+| bloc_attendu_0 = 0
+| declencheur_attendu_t = t
+| anon_attendu_f = f
+| authenticated_attendu_f = f
 [sortie]
 | NOTICE function public.essai_55_tente(text) does not exist, skipping
 |
@@ -1523,5 +1549,117 @@ valeurs-jugees: 266
 | (1 row)
 |
 | ROLLBACK
+|
+| ##### 24. UN DEVIS VALIDÉ NE BOUGE PLUS QUAND UN LIEN PASSE À VIDE (relecture SEC-2, 2c-3b-3) #####
+| --- 24 a. l éditeur SQL récrit la ventilation de D1, validé (attendu : OP003 | t)
+| BEGIN
+| code_attendu_op003 | phrase_attendu_t
+| ----
+| OP003 | t
+| (1 row)
+|
+| ROLLBACK
+| --- 24 b. l éditeur SQL lui ajoute un taux (attendu : OP003 | t)
+| BEGIN
+| code_attendu_op003 | phrase_attendu_t
+| ----
+| OP003 | t
+| (1 row)
+|
+| ROLLBACK
+| --- 24 c. l éditeur SQL retire sa ventilation, seule (attendu : OP003 | t)
+| BEGIN
+| code_attendu_op003 | phrase_attendu_t
+| ----
+| OP003 | t
+| (1 row)
+|
+| ROLLBACK
+| --- 24 d. la ventilation d un BROUILLON (D3) se récrit toujours par la même voie : le « aucune » qui rend crédibles les trois refus (attendu : aucune)
+| BEGIN
+| code_attendu_aucune
+| ----
+| aucune
+| (1 row)
+|
+| ROLLBACK
+| --- 24 e. la porte D11 : A supprime la fiche C1, celle de D1 validé et de deux brouillons (attendu : DELETE 1)
+| BEGIN
+| SET
+| SET
+| DELETE 1
+| RESET
+| --- 24 e bis. D1 reste validé, son client à vide, et RIEN d autre ne bouge : ni sa date de modification, ni son horloge, ni ses totaux (attendu : t | t | t | t | t)
+| valide_sans_client_attendu_t | date_inchangee_attendu_t | horloge_inchangee_attendu_t | totaux_inchanges_attendu_t | reste_identique_attendu_t
+| ----
+| t | t | t | t | t
+| (1 row)
+|
+| --- 24 e ter. les deux BROUILLONS de la fiche passent, eux, par tout le déclencheur : leur date de modification bouge (attendu : t)
+| brouillons_dates_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 24 f. la ventilation de D1 récrite, son figeage muet le temps d une écriture (attendu : UPDATE 1)
+| BEGIN
+| SET
+| UPDATE 1
+| SET
+| --- 24 f bis. puis la porte D11 : la cascade ne RELIT pas cette ventilation dans D1 validé (attendu : DELETE 1)
+| SET
+| SET
+| DELETE 1
+| RESET
+| --- 24 f ter. le total de D1 reste celui qu il avait, et D1 reste validé, son client à vide (attendu : t | t)
+| total_garde_attendu_t | valide_sans_client_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 24 g. D3, rattaché à la demande de P, validé ; P supprime son compte : D3 reste validé, le lien à vide, sa date et ses totaux intacts — et la validation, elle, a posé sa date (attendu : t | t | t | t | t)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| date_de_validation_posee_attendu_t
+| ----
+| t
+| (1 row)
+|
+| SET
+| p_part_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| valide_sans_demande_attendu_t | date_inchangee_attendu_t | totaux_inchanges_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 24 h. A supprime D1, validé, EN ENTIER (décision Q2) : la cascade de sa ventilation passe le figeage (attendu : DELETE 1)
+| BEGIN
+| SET
+| SET
+| DELETE 1
+| RESET
+| --- 24 h bis. ni ventilation, ni lignes, ni bloc de D1 (attendu : 0 | 0 | 0)
+| ventilation_attendu_0 | lignes_attendu_0 | bloc_attendu_0
+| ----
+| 0 | 0 | 0
+| (1 row)
+|
+| ROLLBACK
+| --- 24 i. trg_fige_la_ventilation : « before insert or update or delete », par ligne, sur devis_tva ; sa fonction, appelable ni par anon ni par authenticated (attendu : t | f | f)
+| declencheur_attendu_t | anon_attendu_f | authenticated_attendu_f
+| ----
+| t | f | f
+| (1 row)
+|
 |
 | FIN — 44 refus attendus

@@ -14227,10 +14227,13 @@ comment on column public.devis.energie_sous_traitants is
 --  Posés par `valider_devis` (section 55) : HORS des `grant` de 49.7, ils
 --  naissent fermés au téléphone (un client qui les envoie rend 42501 sur la
 --  requête ENTIÈRE). Depuis l'éditeur SQL, le figeage (55.5) refuse un
---  passage à `remis` sans bloc figé ET sans compteur qui couvre son rang ;
---  seul un superutilisateur qui fait taire les déclencheurs
---  (`session_replication_role`) passe outre, et `devis_remis_check` garde
---  alors la cohérence du numéro et de la date (relecture SEC-1). Vides sur un
+--  passage à `remis` sans bloc figé, ou sans compteur qui couvre son rang.
+--  C'est une garde contre l'ERREUR, pas contre un geste délibéré : l'éditeur
+--  SQL qui pose AUSSI un bloc et un compteur passe (55.5), comme le
+--  superutilisateur qui fait taire les déclencheurs
+--  (`session_replication_role`) — ce commentaire disait que seul ce dernier
+--  passait outre, c'était faux (corrigé en 2c-3b-3). `devis_remis_check`
+--  garde alors la cohérence du numéro et de la date (relecture SEC-1). Vides sur un
 --  brouillon, tous remplis sur un devis validé (`devis_remis_check`, 49.5).
 --  Les deux index uniques du numéro (49.8) sont PARTIELS, et il le faut.
 -- --------------------------------------------------------------------------
@@ -14892,6 +14895,22 @@ declare
   v_options bigint;
   v_plafond constant integer := 20;   -- devis d'une entreprise par demande, et par urgence (OP017)
 begin
+  -- 0. UN DEVIS VALIDÉ NE BOUGE PLUS (relecture SEC-2 de 2c-3b-1, corrigée
+  --    en 2c-3b-3). `trg_fige_le_devis`, qui passe AVANT ce déclencheur
+  --    (l'ordre alphabétique, 49.6), n'a laissé passer sur un devis validé
+  --    que la porte D11 : un lien qui passe À VIDE pendant une cascade. Il
+  --    n'y a alors rien à nettoyer, rien à poser, rien à relire. Sans ce
+  --    retour (mesuré par la relecture) : `modifie_le` changeait — un devis
+  --    validé remontait en tête d'une liste triée par date le jour où un
+  --    particulier quittait Opus —, et les totaux étaient RELUS dans
+  --    `devis_tva` : une ventilation récrite par l'éditeur SQL passait dans
+  --    le devis validé (100 000 → 1). `old.statut`, jamais `new.statut` : la
+  --    VALIDATION elle-même (brouillon → remis, par `valider_devis`) passe par
+  --    tout ce qui suit, comme avant.
+  if tg_op = 'UPDATE' and old.statut <> 'brouillon' then
+    return new;
+  end if;
+
   -- 1. Les textes : un blanc n'est pas une valeur (la classe de la section 47).
   new.objet := nullif(btrim(coalesce(new.objet, ''), E' \t\r\n\u00a0\u200b\u200c\u200d\u2060\ufeff'), '');
   new.lieu_adresse := nullif(btrim(coalesce(new.lieu_adresse, ''), E' \t\r\n\u00a0\u200b\u200c\u200d\u2060\ufeff'), '');
@@ -15377,7 +15396,8 @@ comment on function public.tient_le_devis() is
   'neuf, 2b-2), fige sa source, refuse un numéro '
   'd''écriture absent ou hors bornes (OP016), une écriture plus ancienne que son horloge (OP015), '
   'un lien vers la fiche ou la demande d''un autre (OP013), un 21e devis pour une même demande ou '
-  'urgence (OP017), et RELIT ses totaux dans devis_tva. Section 49.6.';
+  'urgence (OP017), et RELIT ses totaux dans devis_tva. Sur un devis validé, il ne fait RIEN (2c-3b-3, '
+  'SEC-2) : le figeage n''y laisse passer qu''un lien vers vide. Section 49.6.';
 comment on function public.tient_la_ligne_de_devis() is
   'Refuse un numéro d''écriture absent ou hors bornes (OP016), nettoie une ligne (le blanc n''est '
   'pas une valeur), pose son total et sa date. Section 49.6.';
@@ -19722,7 +19742,8 @@ comment on table public.devis_figes is
 --    - la suppression du devis ENTIER (décision Q2 du 10/12 : aucun
 --      déclencheur `delete` sur `devis` ; lignes, ventilation et bloc partent
 --      en cascade, le compteur reste) ;
---    - la cascade de ses lignes (le devis parent n'est plus visible).
+--    - la cascade de ses lignes, et de sa ventilation depuis 2c-3b-3
+--      (`fige_la_ventilation`, SEC-2) : le devis parent n'est plus visible.
 --  Et à l'INSERTION, un devis naît brouillon — même inséré par l'éditeur SQL
 --  (mesuré, BS-13 : sans cette branche, `postgres` insérait un devis
 --  « validé », sans bloc ni compteur).
@@ -19798,6 +19819,40 @@ $$;
 create or replace trigger trg_fige_la_ligne_de_devis
   before insert or update or delete on public.devis_lignes
   for each row execute function public.fige_la_ligne_de_devis();
+
+/* LA VENTILATION (relecture SEC-2 de 2c-3b-1, corrigée en 2c-3b-3) :
+   `devis_tva` n'avait aucun déclencheur de figeage. Aucun client ne
+   l'écrit (49.7), et le recalcul refuse un devis validé (OP003, 49.6) ;
+   mais l'éditeur SQL récrivait la ventilation d'un devis VALIDÉ sans refus
+   (`UPDATE 1`, mesuré), alors que ses lignes l'étaient. « Plus rien ne
+   bouge » vaut désormais pour le devis, ses lignes ET sa ventilation — le
+   bloc figé garde la photo de toute façon. La cascade passe comme pour les
+   lignes : quand le devis ENTIER est supprimé (décision Q2), ou le compte
+   qui le porte, le devis parent n'est plus visible. Le même modèle que
+   `fige_la_ligne_de_devis`, ancien et nouveau devis compris. La phrase est
+   celle du DEVIS, déjà dans `REFUS_VALIDATION` (src/lib/erreurs.js) :
+   aucun client n'écrit la ventilation, seul l'éditeur SQL la verra, et une
+   phrase nouvelle aurait demandé de toucher l'application. */
+create or replace function public.fige_la_ventilation()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if exists (select 1 from public.devis d
+              where d.id in (case when tg_op = 'INSERT' then new.devis_id else old.devis_id end,
+                             case when tg_op = 'UPDATE' then new.devis_id end)
+                and d.statut <> 'brouillon') then
+    raise exception 'Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.'
+      using errcode = 'OP003';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$$;
+create or replace trigger trg_fige_la_ventilation
+  before insert or update or delete on public.devis_tva
+  for each row execute function public.fige_la_ventilation();
 
 -- --------------------------------------------------------------------------
 --  55.6 L'aperçu en UN appel — l'instantané, la liste « Pour le remettre »

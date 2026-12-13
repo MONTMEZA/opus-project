@@ -111,7 +111,20 @@
 --        `logos` validé, une attestation cherchée dans le BON espace, une
 --        empreinte vide (OP029, jamais 23502), OP030 avant OP029, une
 --        composition hors de la liste (OP028), le blocage d'un TIERS sans
---        effet.
+--        effet ;
+--    24  (2c-3b-3, relecture SEC-2) un devis validé ne bouge plus quand un
+--        lien passe à vide : ni sa date de modification, ni ses totaux — et
+--        sa ventilation ne se récrit plus, même par l'éditeur SQL.
+--
+--  LA GARDE DE MINUIT (relecture CON-5, posée en 2c-3b-3) : le cas 2
+--  COMMITTE la validation de D1, et les cas 5 et 10 attendent les rangs
+--  SUIVANTS « de l'année de Paris ». Si un minuit de Paris tombait entre
+--  eux, D2 recevrait le rang 1 de l'année suivante, et l'essai rougirait sur
+--  un dépôt juste (un e-mail « Run failed » au propriétaire). À moins de
+--  15 s du prochain minuit de Paris, l'essai attend qu'il soit passé de
+--  15 s — le calcul d'`apresMinuitDeParis` (scripts/jouer-essais-sql.mjs),
+--  que les procédures P1 à P4 ont déjà. Sa sortie part dans /dev/null : la
+--  sortie figée ne change pas.
 --
 --  Les SIRET sont FICTIFS (000055004 et 000055012, clés de Luhn justes,
 --  absents de tous les essais) ; les comptes sont préfixés a5500000.
@@ -119,6 +132,12 @@
 
 \set QUIET on
 \pset pager off
+
+\o /dev/null
+select pg_sleep(case when r.reste < 15 then r.reste + 15 else 0 end)
+  from (select extract(epoch from (date_trunc('day', now() at time zone 'Europe/Paris') + interval '1 day')
+                                  - (now() at time zone 'Europe/Paris')) as reste) r;
+\o
 
 \set A       '''a5500000-0000-4000-8000-00000000000a'''
 \set B       '''a5500000-0000-4000-8000-00000000000b'''
@@ -1707,6 +1726,113 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 select t.code as code_attendu_aucune
   from public.essai_55_tente(format('select public.valider_devis(%L, %L, 5, 6)', :D3, :'e3')) t;
 rollback;
+
+-- La relecture SEC-2 de 2c-3b-1 (MESURÉ) : la cascade D11 laissait
+-- `tient_le_devis` poser `modifie_le` sur un devis VALIDÉ, et RELIRE ses
+-- totaux dans `devis_tva`, que l'éditeur SQL pouvait récrire (100 000 → 1).
+-- Corrigé en 2c-3b-3 : un retour en tête de `tient_le_devis` pour un devis
+-- validé (`old.statut`), et `trg_fige_la_ventilation`, qui refuse avec la
+-- phrase du DEVIS (aucun client n'écrit la ventilation : seul l'éditeur SQL
+-- la voit). Chaque refus passe par `essai_55_tente` : aucune erreur de psql
+-- de plus.
+\echo ''
+\echo '##### 24. UN DEVIS VALIDÉ NE BOUGE PLUS QUAND UN LIEN PASSE À VIDE (relecture SEC-2, 2c-3b-3) #####'
+\echo '--- 24 a. l éditeur SQL récrit la ventilation de D1, validé (attendu : OP003 | t)'
+begin;
+select t.code as code_attendu_op003, t.message = :'PH_DEVIS' as phrase_attendu_t
+  from public.essai_55_tente(format('update public.devis_tva set base_centimes = 1 where devis_id = %L', :D1)) t;
+rollback;
+\echo '--- 24 b. l éditeur SQL lui ajoute un taux (attendu : OP003 | t)'
+begin;
+select t.code as code_attendu_op003, t.message = :'PH_DEVIS' as phrase_attendu_t
+  from public.essai_55_tente(format('insert into public.devis_tva (devis_id, taux_tva_centiemes) values (%L, 2000)', :D1)) t;
+rollback;
+\echo '--- 24 c. l éditeur SQL retire sa ventilation, seule (attendu : OP003 | t)'
+begin;
+select t.code as code_attendu_op003, t.message = :'PH_DEVIS' as phrase_attendu_t
+  from public.essai_55_tente(format('delete from public.devis_tva where devis_id = %L', :D1)) t;
+rollback;
+\echo '--- 24 d. la ventilation d un BROUILLON (D3) se récrit toujours par la même voie : le « aucune » qui rend crédibles les trois refus (attendu : aucune)'
+begin;
+select t.code as code_attendu_aucune
+  from public.essai_55_tente(format('update public.devis_tva set nb_lignes = nb_lignes where devis_id = %L', :D3)) t;
+rollback;
+\echo '--- 24 e. la porte D11 : A supprime la fiche C1, celle de D1 validé et de deux brouillons (attendu : DELETE 1)'
+begin;
+\set QUIET on
+select modifie_le::text as m24, generation as g24, total_ht_centimes as h24, total_ttc_centimes as t24,
+       md5((to_jsonb(d) - array['client_id', 'modifie_le'])::text) as r24
+  from public.devis d where id = :D1 \gset
+select max(modifie_le)::text as mb24 from public.devis where id in (:D2, :D3) \gset
+\set QUIET off
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+delete from public.clients where id = :C1;
+reset role;
+\echo '--- 24 e bis. D1 reste validé, son client à vide, et RIEN d autre ne bouge : ni sa date de modification, ni son horloge, ni ses totaux (attendu : t | t | t | t | t)'
+select statut = 'remis' and client_id is null as valide_sans_client_attendu_t,
+       modifie_le = :'m24'::timestamptz as date_inchangee_attendu_t,
+       generation = :g24 as horloge_inchangee_attendu_t,
+       total_ht_centimes = :h24 and total_ttc_centimes = :t24 as totaux_inchanges_attendu_t,
+       md5((to_jsonb(d) - array['client_id', 'modifie_le'])::text) = :'r24' as reste_identique_attendu_t
+  from public.devis d where id = :D1;
+\echo '--- 24 e ter. les deux BROUILLONS de la fiche passent, eux, par tout le déclencheur : leur date de modification bouge (attendu : t)'
+select bool_and(client_id is null and modifie_le > :'mb24'::timestamptz) as brouillons_dates_attendu_t
+  from public.devis where id in (:D2, :D3);
+rollback;
+\echo '--- 24 f. la ventilation de D1 récrite, son figeage muet le temps d une écriture (attendu : UPDATE 1)'
+begin;
+set local session_replication_role = replica;
+update public.devis_tva set base_centimes = 1 where devis_id = :D1;
+set local session_replication_role = origin;
+\echo '--- 24 f bis. puis la porte D11 : la cascade ne RELIT pas cette ventilation dans D1 validé (attendu : DELETE 1)'
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+delete from public.clients where id = :C1;
+reset role;
+\echo '--- 24 f ter. le total de D1 reste celui qu il avait, et D1 reste validé, son client à vide (attendu : t | t)'
+select total_ht_centimes = 100000 as total_garde_attendu_t,
+       statut = 'remis' and client_id is null as valide_sans_client_attendu_t
+  from public.devis where id = :D1;
+rollback;
+\echo '--- 24 g. D3, rattaché à la demande de P, validé ; P supprime son compte : D3 reste validé, le lien à vide, sa date et ses totaux intacts — et la validation, elle, a posé sa date (attendu : t | t | t | t | t)'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+update public.devis set quote_request_id = :QA, generation = 10 where id = :D3;
+\set QUIET on
+select modifie_le::text as mv3 from public.devis where id = :D3 \gset
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+select public.valider_devis(:D3, :'e3', 5, 6)::text as v3 \gset
+select modifie_le::text as m3, total_ttc_centimes as t3 from public.devis where id = :D3 \gset
+\set QUIET off
+select :'m3'::timestamptz > :'mv3'::timestamptz as date_de_validation_posee_attendu_t;
+set local request.jwt.claim.sub = :P;
+select public.preparer_suppression_compte() is not null as p_part_attendu_t;
+reset role;
+select quote_request_id is null and statut = 'remis' as valide_sans_demande_attendu_t,
+       modifie_le = :'m3'::timestamptz as date_inchangee_attendu_t,
+       total_ttc_centimes = :t3 as totaux_inchanges_attendu_t
+  from public.devis where id = :D3;
+rollback;
+\echo '--- 24 h. A supprime D1, validé, EN ENTIER (décision Q2) : la cascade de sa ventilation passe le figeage (attendu : DELETE 1)'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+delete from public.devis where id = :D1;
+reset role;
+\echo '--- 24 h bis. ni ventilation, ni lignes, ni bloc de D1 (attendu : 0 | 0 | 0)'
+select (select count(*) from public.devis_tva where devis_id = :D1) as ventilation_attendu_0,
+       (select count(*) from public.devis_lignes where devis_id = :D1) as lignes_attendu_0,
+       (select count(*) from public.devis_figes where devis_id = :D1) as bloc_attendu_0;
+rollback;
+\echo '--- 24 i. trg_fige_la_ventilation : « before insert or update or delete », par ligne, sur devis_tva ; sa fonction, appelable ni par anon ni par authenticated (attendu : t | f | f)'
+select exists (select 1 from pg_trigger t
+                where t.tgrelid = 'public.devis_tva'::regclass and t.tgname = 'trg_fige_la_ventilation' and not t.tgisinternal
+                  and t.tgtype & 1 = 1 and t.tgtype & 2 = 2 and t.tgtype & 4 = 4 and t.tgtype & 8 = 8 and t.tgtype & 16 = 16
+                  and t.tgfoid = 'public.fige_la_ventilation()'::regprocedure) as declencheur_attendu_t,
+       has_function_privilege('anon', 'public.fige_la_ventilation()', 'execute') as anon_attendu_f,
+       has_function_privilege('authenticated', 'public.fige_la_ventilation()', 'execute') as authenticated_attendu_f;
 
 
 \echo ''

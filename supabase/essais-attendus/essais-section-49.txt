@@ -1412,7 +1412,7 @@ valeurs-jugees: 201
 | --- 27a. le motif : qui nomme les tables (prosrc + prosqlbody, guillemets dépliés, commentaires et chaînes retirés, AUCUN regard en avant)
 | liste_fermee_attendu_t | qui_les_nomme | definer_trois_attendu_t | qui_est_definer | admin_attendu_0
 | ----
-| t | public.fige_la_ligne_de_devis, public.fige_le_bloc, public.instantane_du_devis, public.mes_devis_en_liste, public.mes_donnees, public.motifs_refus_remise, public.ranger_le_document, public.recalcule_devis, public.tient_le_devis, public.valider_devis | t | ranger_le_document, recalcule_devis, valider_devis | 0
+| t | public.fige_la_ligne_de_devis, public.fige_la_ventilation, public.fige_le_bloc, public.instantane_du_devis, public.mes_devis_en_liste, public.mes_donnees, public.motifs_refus_remise, public.ranger_le_document, public.recalcule_devis, public.tient_le_devis, public.valider_devis | t | ranger_le_document, recalcule_devis, valider_devis | 0
 |
 | --- 27b. sans texte : les fonctions security definer EXÉCUTABLES SANS COMPTE (par anon) — il n y en a aucune, et une seule suffit à rougir
 | definer_anon_attendu_aucune
@@ -1439,10 +1439,10 @@ valeurs-jugees: 201
 | ----
 | 0
 |
-| --- 27f. sans texte : les déclencheurs posés sur les trois tables (hors clés étrangères) — exactement les sept nommés (trg_tient_le_lien_du_devis depuis le lot S-b : un nouveau lien vers la demande d une personne en blocage, OP020 ; trg_recalcule_apres_reduction depuis le lot 2a : la réduction change, la ventilation se refait ; trg_fige_le_devis et trg_fige_la_ligne_de_devis depuis 2c-3b-1 : un devis validé ne se modifie plus, ni ses lignes), et aucune règle sur elles
+| --- 27f. sans texte : les déclencheurs posés sur les trois tables (hors clés étrangères) — exactement les huit nommés (trg_tient_le_lien_du_devis depuis le lot S-b : un nouveau lien vers la demande d une personne en blocage, OP020 ; trg_recalcule_apres_reduction depuis le lot 2a : la réduction change, la ventilation se refait ; trg_fige_le_devis et trg_fige_la_ligne_de_devis depuis 2c-3b-1 : un devis validé ne se modifie plus, ni ses lignes ; trg_fige_la_ventilation depuis 2c-3b-3 : ni sa ventilation), et aucune règle sur elles
 | declencheurs_exacts_attendu_t | declencheurs | regles_sur_elles_attendu_0
 | ----
-| t | devis.trg_fige_le_devis, devis.trg_recalcule_apres_reduction, devis.trg_tient_le_devis, devis.trg_tient_le_lien_du_devis, devis_lignes.trg_fige_la_ligne_de_devis, devis_lignes.trg_recalcule_devis, devis_lignes.trg_tient_la_ligne_de_devis | 0
+| t | devis.trg_fige_le_devis, devis.trg_recalcule_apres_reduction, devis.trg_tient_le_devis, devis.trg_tient_le_lien_du_devis, devis_lignes.trg_fige_la_ligne_de_devis, devis_lignes.trg_recalcule_devis, devis_lignes.trg_tient_la_ligne_de_devis, devis_tva.trg_fige_la_ventilation | 0
 |
 |
 | === 28. LES POLITIQUES — trois, les chaînes exactes COMPARÉES ===
@@ -1509,7 +1509,7 @@ valeurs-jugees: 201
 |
 | les_cinq_declencheurs_nommes
 | ----
-| trg_fige_la_ligne_de_devis, trg_fige_le_devis, trg_recalcule_apres_reduction, trg_recalcule_devis, trg_tient_la_ligne_de_devis, trg_tient_le_devis, trg_tient_le_lien_du_devis
+| trg_fige_la_ligne_de_devis, trg_fige_la_ventilation, trg_fige_le_devis, trg_recalcule_apres_reduction, trg_recalcule_devis, trg_tient_la_ligne_de_devis, trg_tient_le_devis, trg_tient_le_lien_du_devis
 |
 |
 | === 32. LA REQUÊTE TARDIVE (49.5 bis) — les formes qui se jouent l une après l autre ===

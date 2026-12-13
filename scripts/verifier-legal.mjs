@@ -943,7 +943,11 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
        (étape 3, 21/10/2026 — `verifier-devis` B-22 tient la liste EXACTE). */
     { tables: DEVIS_NOMME,
       permises: ['tient_le_devis', 'recalcule_devis', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis', 'valider_devis',
-        'fige_la_ligne_de_devis', 'fige_le_bloc', 'ranger_le_document', 'mes_devis_en_liste'] },
+        'fige_la_ligne_de_devis', 'fige_le_bloc', 'ranger_le_document', 'mes_devis_en_liste',
+        /* 2c-3b-3, second commit (la relecture SEC-2) : le déclencheur qui
+           fige la ventilation d'un devis validé lit le statut du devis —
+           `security invoker`, appelable par personne. */
+        'fige_la_ventilation'] },
     /* LA QUATRIÈME, au lot P (section 50) : les phrases et les prix de
        référence de la base de postes. Son déclencheur et l'export, rien
        d'autre — ni une fonction `admin_*`, ni une fonction de la section 49.
