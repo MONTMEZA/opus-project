@@ -48,12 +48,21 @@
 --    2   L'ENVOI : le bon nom passe ; un brouillon, un devis inventé, un
 --        sous-dossier, une extension en majuscules, le dossier d'un autre, B
 --        dans le dossier de A, un particulier, un visiteur — refusés ; un
---        second envoi du même nom, et la sonde « upsert » — refusés ;
+--        second envoi ORDINAIRE du même nom, et la sonde « upsert » d'un nom
+--        qui existe — refusés (une adresse d'envoi SIGNÉE, créée avec
+--        `x-upsert` avant le premier envoi, remplace, elle : c'est
+--        storage-api, hors de portée ici — relecture STO-2 de 2c-3b-3) ;
 --    3   LA LECTURE : A lit SES documents, B les siens, P et un visiteur rien
 --        (sans erreur) ;
 --    4   RIEN NE SE DÉPLACE NI NE SE REMPLACE ; B ne retire pas le document
 --        de A ; un document de `documents` ne glisse pas vers `devis`, et ne
---        se retire pas (D5 tient pour les autres espaces) ;
+--        se retire pas (D5 tient pour les autres espaces). ATTENTION, la
+--        relecture CTL-1 de 2c-3b-3 l'a MESURÉ : un `delete … where` qui lit
+--        des colonnes applique AUSSI la règle de LECTURE ; en nommant le
+--        document de A (4 d, 4 e), B et P sont refusés par elle, quelle que
+--        soit la règle de suppression. C'est 4 d bis (B, SANS `where`) et
+--        4 e bis (P, SANS `where`) qui éprouvent la règle de SUPPRESSION et
+--        son dossier ;
 --    5   RANGER : OP034 pour un brouillon ; OP034 pour un fichier absent, et
 --        pour chaque métadonnée hors de forme (type, taille, eTag) — jamais
 --        une erreur de conversion ni 23514 ; le bon : les quatre colonnes du
@@ -66,7 +75,9 @@
 --        validés ; le plus récent d'abord, puis l'identifiant — 6 a bis),
 --        la ligne ENTIÈRE du devis, « à ranger » quand le fichier a disparu
 --        de `devis`, même si un fichier du même nom est dans un autre espace
---        (6 c bis), la borne
+--        (6 c bis), et quand le fichier sous le nom rangé n'est plus CELUI
+--        qui a été rangé — un autre eTag et la même taille (6 c ter), ou le
+--        même eTag et une autre taille (6 c quater) ; la borne
 --        (201 au plus, 1 au moins), B ne voit que les siens, P rien, un
 --        visiteur 42501 ;
 --    7   LA SUPPRESSION (Q2, le 10/12/2026) : A retire le document de D1
@@ -76,7 +87,8 @@
 --        `est_mon_entreprise`, B lit le chemin du document de A ;
 --    9   le catalogue : exactement trois règles nomment `devis` (envoi,
 --        lecture, suppression), `to authenticated`, par `mes_entreprises()` ;
---        aucune UPDATE ni ALL ; 13 règles sur `storage.objects` ; les deux
+--        aucune UPDATE ni ALL ; leur texte EXACT (9 a bis) ; 13 règles sur
+--        `storage.objects` ; les deux
 --        fonctions (definer ou invoker, volatilité, réglage, droits,
 --        `collate "C"`) ;
 --    10  la non-régression des autres espaces ;
@@ -335,7 +347,7 @@ set local request.jwt.claim.sub = :A;
 insert into storage.objects (bucket_id, name, owner)
 values ('devis', 'a5600000-0000-4000-8000-00000000000a/d5600000-0000-4000-8000-0000000000d4.PDF', :A);
 rollback;
-\echo '--- 2 f. A envoie, dans le dossier de B, le nom du devis validé de B (attendu : ERROR row-level security)'
+\echo '--- 2 f. A envoie, dans le dossier de B, le nom de SON devis validé D4 (attendu : ERROR row-level security)'
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
@@ -362,7 +374,7 @@ set local role anon;
 insert into storage.objects (bucket_id, name)
 values ('devis', 'a5600000-0000-4000-8000-00000000000a/d5600000-0000-4000-8000-0000000000d4.pdf');
 rollback;
-\echo '--- 2 j. A envoie de nouveau le document de D1, déjà là : jamais un remplacement (attendu : ERROR duplicate key)'
+\echo '--- 2 j. A envoie de nouveau le document de D1, déjà là : un second envoi ORDINAIRE ne remplace pas (attendu : ERROR duplicate key)'
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
@@ -430,7 +442,14 @@ set local role authenticated;
 set local request.jwt.claim.sub = :A;
 update storage.objects set metadata = jsonb_build_object('eTag', :ETAG2) where bucket_id = 'devis' and name = :CH1;
 rollback;
-\echo '--- 4 d. B retire le document de A (attendu : DELETE 0)'
+-- 4 d et 4 e NOMMENT le document : leur `where` lit des colonnes, et
+-- PostgreSQL applique alors AUSSI la règle de LECTURE — B et P ne « voient »
+-- pas le document de A, donc rien n'est retiré, QUELLE QUE SOIT la règle de
+-- suppression. La relecture CTL-1 de 2c-3b-3 l'a mesuré : cette règle
+-- élargie (`… or auth.uid() is not null`), les 48 essais restaient verts.
+-- 4 d bis et 4 e bis retirent SANS `where` : seule la règle de suppression
+-- juge, et c'est son DOSSIER qui doit refuser.
+\echo '--- 4 d. B retire le document de A, en le nommant (la règle de LECTURE refuse) (attendu : DELETE 0)'
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :B;
@@ -441,6 +460,23 @@ begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :P;
 delete from storage.objects where bucket_id = 'devis';
+rollback;
+\echo '--- 4 d bis. B retire TOUT ce qu il peut, SANS where : seule la règle de SUPPRESSION juge — son propre document seulement (attendu : DELETE 1)'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :B;
+delete from storage.objects;
+reset role;
+\echo '--- 4 d ter. dans la même transaction : le document de A est toujours là, celui de B est parti (attendu : 1 | 0)'
+select count(*) filter (where name = :CH1) as document_de_a_reste_attendu_1,
+       count(*) filter (where name = :CHB) as document_de_b_parti_attendu_0
+  from storage.objects where bucket_id = 'devis';
+rollback;
+\echo '--- 4 e bis. P retire TOUT ce qu il peut, SANS where : rien (attendu : DELETE 0)'
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :P;
+delete from storage.objects;
 rollback;
 \echo '--- 4 f. un visiteur retire les documents (attendu : DELETE 0)'
 begin;
@@ -752,6 +788,43 @@ select array_agg((l.devis ->> 'id') || ':' || l.etat order by l.n)
          = array[:D1 || ':a_ranger', :D3 || ':a_ranger', :D4 || ':a_ranger', :D2 || ':brouillon'] as autre_espace_a_ranger_attendu_t
   from public.mes_devis_en_liste() with ordinality l(devis, etat, n);
 rollback;
+\echo '--- 6 c ter. A retire le document RANGÉ de D1, puis envoie un AUTRE fichier de la MÊME taille sous le même nom, sans le ranger : D1 repasse « à ranger » ; rangé, « validé » (attendu : DELETE 1, INSERT 0 1, puis t | t | t | t)'
+-- Les relectures SEC-1 et STO-1 de 2c-3b-3 (MESURÉ) : sans l'eTag et la
+-- taille dans la recherche du fichier (56.4), la liste disait « validé »
+-- ici, pendant que le bloc décrivait l'ancien fichier — un rangement qui
+-- n'a pas pu se faire (le fichier envoyé, l'appel coupé) ressemblait à un
+-- rangement fait. L'essai d'avant rendait la MÊME sortie avec et sans la
+-- correction : ce cas et 6 c quater sont sa seule garde de comportement.
+-- La MÊME taille ici, exprès : seul l'eTag distingue les deux fichiers (le
+-- banc de la correction l'a mesuré — avec une autre taille, l'eTag retiré
+-- de la recherche restait vert) ; 6 c quater fait l'inverse.
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+delete from storage.objects where bucket_id = 'devis' and name = :CH1;
+insert into storage.objects (bucket_id, name, owner) values ('devis', :CH1, :A);
+reset role;
+update storage.objects set metadata = jsonb_build_object('eTag', :ETAG2, 'size', 123456, 'mimetype', 'application/pdf')
+ where bucket_id = 'devis' and name = :CH1;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+select (select l.etat from public.mes_devis_en_liste() l where l.devis ->> 'id' = :D1) = 'a_ranger' as autre_fichier_a_ranger_attendu_t,
+       (select f.document_etag = :ETAG and f.document_octets = 123456 from public.devis_figes f where f.devis_id = :D1)
+         as bloc_decrit_l_ancien_attendu_t;
+\set QUIET on
+select public.ranger_le_document(:D1)::text as r6c \gset
+\set QUIET off
+select (:'r6c')::jsonb -> 'deja' = 'false'::jsonb as range_pas_deja_attendu_t,
+       (select l.etat from public.mes_devis_en_liste() l where l.devis ->> 'id' = :D1) = 'valide' as range_valide_attendu_t;
+rollback;
+\echo '--- 6 c quater. le MÊME eTag, une AUTRE taille sous le nom rangé de D1 : « à ranger » — la taille compte aussi (attendu : t)'
+begin;
+update storage.objects set metadata = jsonb_build_object('eTag', :ETAG, 'size', 777, 'mimetype', 'application/pdf')
+ where bucket_id = 'devis' and name = :CH1;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+select (select l.etat from public.mes_devis_en_liste() l where l.devis ->> 'id' = :D1) = 'a_ranger' as autre_taille_a_ranger_attendu_t;
+rollback;
 \echo '--- 6 d. la borne : 205 brouillons de plus — 201, 201, 1, 1, 201, 3 ; à ranger toujours en tête, le validé coupé en fin (attendu : 201 | 201 | 1 | 1 | 201 | 3 | t | t)'
 begin;
 set local role authenticated;
@@ -843,6 +916,24 @@ select count(*) as politiques_attendu_3,
   from pg_policies
  where schemaname = 'storage' and tablename = 'objects'
    and (coalesce(qual, '') || coalesce(with_check, '')) like '%''devis''::text%';
+\echo '--- 9 a bis. le texte EXACT de chacune, blancs réduits : le DOSSIER est dans la suppression et dans la lecture, pas seulement le nom de mes_entreprises() (attendu : t | t | t)'
+-- 9 a ne fait que CHERCHER `mes_entreprises()` : la règle de suppression
+-- élargie (`… or auth.uid() is not null`), ou son dossier remplacé, le
+-- laissaient vert (relecture CTL-1 de 2c-3b-3). Le texte est celui que
+-- rend `pg_policies` sous le `search_path` d'un essai.
+select bool_or(policyname = 'envoi de mes devis' and qual is null
+               and regexp_replace(with_check, '[[:space:]]+', ' ', 'g')
+                   = '((bucket_id = ''devis''::text) AND ((storage.foldername(name))[1] IN ( SELECT (e.e)::text AS e FROM mes_entreprises() e(e))) AND (name ~ ''^[0-9a-f-]{36}/[0-9a-f-]{36}[.]pdf$''::text) AND (EXISTS ( SELECT 1 FROM devis d WHERE ((d.statut = ''remis''::text) AND (((((d.pro_id)::text || ''/''::text) || (d.id)::text) || ''.pdf''::text) = objects.name)))))')
+         as envoi_texte_exact_attendu_t,
+       bool_or(policyname = 'lecture de mes devis' and with_check is null
+               and regexp_replace(qual, '[[:space:]]+', ' ', 'g')
+                   = '((bucket_id = ''devis''::text) AND ((storage.foldername(name))[1] IN ( SELECT (e.e)::text AS e FROM mes_entreprises() e(e))))')
+         as lecture_texte_exact_attendu_t,
+       bool_or(policyname = 'suppression de mes devis' and with_check is null
+               and regexp_replace(qual, '[[:space:]]+', ' ', 'g')
+                   = '((bucket_id = ''devis''::text) AND ((storage.foldername(name))[1] IN ( SELECT (e.e)::text AS e FROM mes_entreprises() e(e))))')
+         as suppression_texte_exact_attendu_t
+  from pg_policies where schemaname = 'storage' and tablename = 'objects';
 \echo '--- 9 b. treize règles sur storage.objects, une seule UPDATE (« remplacement de mes fichiers », fermée) (attendu : 13 | 1)'
 select count(*) as regles_attendu_13,
        count(*) filter (where cmd = 'UPDATE' and qual = 'false' and with_check = 'false') as update_fermee_attendu_1

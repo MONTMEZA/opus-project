@@ -269,7 +269,10 @@ select bool_or(policyname = 'remplacement de mes fichiers' and cmd = 'UPDATE' an
 -- Depuis 2c-3b-3 (section 56), une TROISIÈME : « suppression de mes devis »,
 -- l'exception à D5 décidée le 10/12/2026 (Q2) pour le seul espace `devis` —
 -- un devis validé se supprime EN ENTIER, avec son document. L'essai 56 la
--- tient (son texte, son dossier).
+-- tient : son texte EXACT (9 a bis) et son dossier (4 d bis : B retire SANS
+-- `where` — en NOMMANT le document de A, c'est la règle de LECTURE qui
+-- refuse, quelle que soit celle de suppression : relecture CTL-1 de
+-- 2c-3b-3, qui a corrigé cette phrase).
 \echo '--- B13. le CATALOGUE : les seules règles UPDATE, DELETE ou ALL de storage.objects sont ces trois-là (attendu : remplacement de mes fichiers:UPDATE, suppression de mes devis:DELETE, suppression de mes fichiers:DELETE — avant le lot : les mêmes NOMS sans celle des devis, née en 2c-3b-3 ; c est leur texte qui change, et B12 le lit)'
 select string_agg(policyname || ':' || cmd, ', ' order by policyname) as regles_de_modification
   from pg_policies where schemaname = 'storage' and tablename = 'objects' and cmd in ('UPDATE', 'DELETE', 'ALL');

@@ -196,6 +196,17 @@ function politiques(sql) {
       const f = reste.match(/\bfor\s+(select|insert|update|delete|all)\b/i);
       p.cmd = f ? f[1].toUpperCase() : 'ALL (implicite)';
     }
+    /* LES RÔLES, lus dans l'ÉTAT FINAL (relecture CTL-2 de 2c-3b-3) : la
+       tête de la règle, jusqu'à `using (` ou `with check (`, puis tout ce
+       qui suit `to` — « authenticated, anon » se lit entier. Une règle
+       recréée plus bas (après son `drop`) est celle qui compte au rejeu :
+       l'ancien `tete()` lisait la PREMIÈRE création, et une seconde
+       création `to authenticated, anon` passait avec une coche fausse
+       (MESURÉ). Sans `to`, le rôle est `public`. */
+    const tete = reste.slice(0, (() => { const i = reste.search(/\b(using|with\s+check)\s*\(/i); return i < 0 ? reste.length : i; })());
+    const roles = /\brename\s+to\b/i.test(tete) ? null : tete.match(/\bto\s+([\s\S]+)$/i);
+    if (roles) p.roles = roles[1].replace(/\s+/g, ' ').trim();
+    else if (verbe.toLowerCase() === 'create') p.roles = 'public (implicite)';
     const iu = reste.search(/\busing\s*\(/i);
     if (iu >= 0) p.using = parenthese(reste, reste.indexOf('(', iu)).dedans;
     const ic = reste.search(/\bwith\s+check\s*\(/i);
@@ -259,12 +270,12 @@ console.log('— A bis. L’espace `logos` (M2) : deux politiques, et la forme d
   /* `to authenticated`, OBLIGATOIRE (cahier §2.3, BS5) : écrites `to
      public`, ces politiques feraient ÉCHOUER toute requête d'un visiteur sur
      le stockage, `mes_entreprises()` lui étant retirée. */
-  const tete = (nom) => (schema.match(new RegExp(`create\\s+policy\\s+"${nom}"\\s+on\\s+storage\\.objects\\s+for\\s+(\\w+)\\s+to\\s+(\\w+)\\s`, 'i')) || []);
-  const te = tete('envoi de mes logos');
-  const tl = tete('lecture de mes logos');
-  if (/^insert$/i.test(te[1] || '') && te[2] === 'authenticated' && /^select$/i.test(tl[1] || '') && tl[2] === 'authenticated') {
+  /* Lu dans l'ÉTAT FINAL de `politiques()` (relecture CTL-2 de 2c-3b-3) :
+     une seconde création plus bas, `to authenticated, anon`, rougit. */
+  if (envoi && envoi.cmd === 'INSERT' && envoi.roles === 'authenticated'
+    && lecture && lecture.cmd === 'SELECT' && lecture.roles === 'authenticated') {
     ok('les deux politiques sont `to authenticated` (un visiteur n’appelle jamais `mes_entreprises()`)');
-  } else ko(`les politiques de \`logos\` doivent être \`to authenticated\` : envoi « ${te[2] || '?'} », lecture « ${tl[2] || '?'} »`);
+  } else ko(`les politiques de \`logos\` doivent être \`to authenticated\` : envoi « ${envoi?.roles || '?'} », lecture « ${lecture?.roles || '?'} »`);
   /* LA MÊME FORME QUE LA COLONNE : la politique et `emetteur_logo_chemin_check`
      acceptent le même nom de fichier — sinon un logo envoyé ne pourrait pas
      être enregistré, ou une colonne nommerait un fichier qu'aucun envoi ne
@@ -316,12 +327,13 @@ console.log('— A ter. L’espace `devis` (2c-3b-3) : trois politiques, leurs t
   /* `to authenticated`, OBLIGATOIRE : écrites `to public`, ces politiques
      feraient ÉCHOUER toute requête d'un visiteur sur le stockage,
      `mes_entreprises()` lui étant retirée (la leçon de `logos`, BS5). */
-  const tete = (nom) => (schema.match(new RegExp(`create\\s+policy\\s+"${nom}"\\s+on\\s+storage\\.objects\\s+for\\s+(\\w+)\\s+to\\s+(\\w+)\\s`, 'i')) || []);
-  const tetes = ATTENDUES.map((n) => [n, tete(n)]);
-  const verbes = { 'envoi de mes devis': /^insert$/i, 'lecture de mes devis': /^select$/i, 'suppression de mes devis': /^delete$/i };
-  const fautives = tetes.filter(([n, t]) => !(verbes[n].test(t[1] || '') && t[2] === 'authenticated'));
+  /* Lu dans l'ÉTAT FINAL de `politiques()` (relecture CTL-2 de 2c-3b-3) :
+     l'ancien `tete()` lisait la PREMIÈRE création — une seconde, plus bas,
+     `to authenticated, anon` ou `to public`, passait avec une coche fausse. */
+  const verbes = { 'envoi de mes devis': 'INSERT', 'lecture de mes devis': 'SELECT', 'suppression de mes devis': 'DELETE' };
+  const fautives = ATTENDUES.map((n) => [n, trouver(n)]).filter(([n, p]) => !(p && p.cmd === verbes[n] && p.roles === 'authenticated'));
   if (fautives.length === 0) ok('les trois politiques sont `to authenticated` (un visiteur n’appelle jamais `mes_entreprises()`)');
-  else ko(`les politiques de \`devis\` doivent être \`to authenticated\` : ${fautives.map(([n, t]) => `« ${n} » ${t[1] || '?'} to ${t[2] || '?'}`).join(', ')}`);
+  else ko(`les politiques de \`devis\` doivent être \`to authenticated\` : ${fautives.map(([n, p]) => `« ${n} » ${p?.cmd || '?'} to ${p?.roles || '?'}`).join(', ')}`);
   /* LE MÊME NOM PARTOUT : la politique d'envoi, `ranger_le_document` (qui
      relit l'objet) et `devis_fige_document_check` (qui range le chemin)
      disent `<pro_id>/<devis_id>.pdf`. Sinon un document envoyé ne pourrait

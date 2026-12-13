@@ -20146,7 +20146,11 @@ comment on function public.valider_devis(uuid, text, integer, integer) is
 --  `essais-section-56.sql` — l'envoi (refusé pour un brouillon, un autre
 --  nom, le dossier d'un autre ; accepté pour le bon), le rangement et ses
 --  refus, `deja`, un fichier remplacé, B, `anon`, la liste et sa borne, le
---  catalogue, et la non-régression des dix règles d'avant.
+--  catalogue (il compte les 13 règles de `storage.objects`), et quatre
+--  gestes des autres espaces. Les dix règles d'avant sont tenues par leurs
+--  essais (28, 51a, 54) et par les contrôles de texte (`verifier-stockage`,
+--  `verifier-moderation`) — cette phrase disait « la non-régression des dix
+--  règles d'avant » : elle en disait trop (relecture CTL-5 de 2c-3b-3).
 -- ==========================================================================
 
 -- --------------------------------------------------------------------------
@@ -20162,6 +20166,19 @@ comment on function public.valider_devis(uuid, text, integer, integer) is
 --  `logos`). On n'écrase rien (`on conflict do nothing`), puis on pose les
 --  bornes sur la ligne, qu'elle vienne de naître ou non : `schema.sql` se
 --  rejoue.
+--
+--  UNE HYPOTHÈSE, écrite (relectures SEC-3 et STO-4 de 2c-3b-3) : AUCUN
+--  espace du projet n'est VERSIONNÉ (`versioning_status = 'DISABLED'`, le
+--  défaut de storage-api ; relevé sur la vraie base pour `logos` en M2, à
+--  relever pour `devis` après la migration 2). C'est ce qui donne UNE ligne
+--  par nom dans `storage.objects`, sur quoi `ranger_le_document`,
+--  `mes_devis_en_liste` et l'OP032 de `valider_devis` comptent (ils lisent
+--  « la » ligne d'un nom, sans filtrer de version
+--  archivée ni de marque de suppression) ; et c'est ce qui garde un
+--  déplacement pour une mise à jour (versionné, storage-api le change en
+--  « suppression + envoi », et la règle de suppression de `devis`
+--  l'ouvrirait). Ne jamais activer les versions d'un espace sans relire les
+--  sections 13, 54 et 56.
 -- --------------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('devis', 'devis', false, 10485760, array['application/pdf'])
@@ -20200,10 +20217,18 @@ update storage.buckets
 --  première fois. La preuve du contenu reste le bloc figé.
 --
 --  AUCUNE POLITIQUE DE REMPLACEMENT : « remplacement de mes fichiers » est
---  fermée pour tous les espaces (section 13). Un second envoi du même nom
---  rend « déjà là » (409), jamais un remplacement. AUCUNE POLITIQUE POUR
---  L'ADMINISTRATION : personne d'autre que l'artisan ne lit ses devis par
---  l'application.
+--  fermée pour tous les espaces (section 13). Un second envoi ORDINAIRE du
+--  même nom rend « déjà là » (409). Ce n'est pas « jamais un remplacement » :
+--  une adresse d'envoi SIGNÉE, créée avec `x-upsert` pour un nom encore
+--  libre, remplace le fichier à chaque envoi pendant sa vie — la règle ne
+--  voit que la création de l'adresse, l'envoi passe sous le rôle de
+--  storage-api, sans RLS (relecture STO-2 de 2c-3b-3 : LU dans storage-api
+--  `master`, la sonde MESURÉE ; la version déployée n'est pas lue). Pour
+--  `devis`, cela n'ouvre rien que la suppression (Q2) n'ouvre déjà, et
+--  `mes_devis_en_liste` dit alors « à ranger » (56.4) ; pour les autres
+--  espaces privés, c'est d'avant ce lot (`docs/A-FAIRE.md`). AUCUNE
+--  POLITIQUE POUR L'ADMINISTRATION : personne d'autre que l'artisan ne lit
+--  ses devis par l'application.
 -- --------------------------------------------------------------------------
 drop policy if exists "envoi de mes devis" on storage.objects;
 create policy "envoi de mes devis" on storage.objects
@@ -20329,11 +20354,23 @@ comment on function public.ranger_le_document(uuid) is
 
 -- --------------------------------------------------------------------------
 --  56.4 « Mes devis » triés PAR LA BASE — ce qui attend d'abord (un devis
---  validé dont le document n'est pas rangé, ou dont le fichier a disparu),
---  puis les brouillons, puis les devis validés ; dans chaque groupe, le plus
---  récent d'abord (`remis_le`, sinon `modifie_le`), puis l'identifiant. 201
---  au plus (la borne de « Mes devis », 200, plus un pour savoir qu'il y en a
---  d'autres), 1 au moins.
+--  validé dont le document n'est pas rangé, dont le fichier a disparu, ou
+--  dont le fichier n'est plus CELUI qui a été rangé), puis les brouillons,
+--  puis les devis validés ; dans chaque groupe, le plus récent d'abord
+--  (`remis_le`, sinon `modifie_le`), puis l'identifiant. 201 au plus (la
+--  borne de « Mes devis », 200, plus un pour savoir qu'il y en a d'autres),
+--  1 au moins.
+--
+--  « CELUI qui a été rangé » : le même nom, ET le même eTag ET la même
+--  taille que ceux que `ranger_le_document` a relevés — la règle de son
+--  `deja` (56.3), et la même des deux côtés. Sans elle (relecture SEC-1 et
+--  STO-1 de 2c-3b-3, mesuré) : le document rangé retiré, puis un autre
+--  envoyé sous le même nom sans être rangé (une suppression interrompue,
+--  puis un rangement dont l'appel échoue après l'envoi), la liste disait
+--  « valide » pendant que le bloc décrivait l'ancien fichier — un rangement
+--  qui n'a pas pu se faire ressemblait à un rangement fait. Un doute fait
+--  dire « à ranger », jamais « fait » ; « Ranger le document » récrit
+--  ensuite les colonnes (essai 56, cas 6 c ter et 6 c quater).
 --
 --  `security invoker` : la RLS de `devis`, de `devis_figes` et de
 --  `storage.objects` (« lecture de mes devis ») tient ; un particulier, un
@@ -20354,7 +20391,9 @@ as $$
                       when f.document_chemin is null
                         or not exists (select 1 from storage.objects o
                                         where o.bucket_id = 'devis'
-                                          and o.name collate "C" = f.document_chemin) then 'a_ranger'
+                                          and o.name collate "C" = f.document_chemin
+                                          and o.metadata ->> 'eTag' = f.document_etag
+                                          and o.metadata ->> 'size' = f.document_octets::text) then 'a_ranger'
                       else 'valide' end as etat
             from public.devis d
             left join public.devis_figes f on f.devis_id = d.id

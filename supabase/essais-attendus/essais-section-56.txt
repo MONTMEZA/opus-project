@@ -9,7 +9,7 @@ essai: essais-section-56
 
 [partie essai]
 erreurs: 15
-valeurs-jugees: 124
+valeurs-jugees: 134
 [erreurs]
 | @ --- 2 b. A envoie le document de D2, un BROUILLON (attendu : ERROR row-level security)
 |   42501 new row violates row-level security policy for table "objects"
@@ -19,7 +19,7 @@ valeurs-jugees: 124
 |   42501 new row violates row-level security policy for table "objects"
 | @ --- 2 e. A, le document de D4 en « .PDF » (attendu : ERROR row-level security)
 |   42501 new row violates row-level security policy for table "objects"
-| @ --- 2 f. A envoie, dans le dossier de B, le nom du devis validé de B (attendu : ERROR row-level security)
+| @ --- 2 f. A envoie, dans le dossier de B, le nom de SON devis validé D4 (attendu : ERROR row-level security)
 |   42501 new row violates row-level security policy for table "objects"
 | @ --- 2 g. B envoie le document de D4, dans le dossier de A (attendu : ERROR row-level security)
 |   42501 new row violates row-level security policy for table "objects"
@@ -27,7 +27,7 @@ valeurs-jugees: 124
 |   42501 new row violates row-level security policy for table "objects"
 | @ --- 2 i. un visiteur envoie le document de D4 (attendu : ERROR row-level security)
 |   42501 new row violates row-level security policy for table "objects"
-| @ --- 2 j. A envoie de nouveau le document de D1, déjà là : jamais un remplacement (attendu : ERROR duplicate key)
+| @ --- 2 j. A envoie de nouveau le document de D1, déjà là : un second envoi ORDINAIRE ne remplace pas (attendu : ERROR duplicate key)
 |   23505 duplicate key value violates unique constraint "objects_bucket_nom"
 | @ --- 2 k. A remplace le document de D1 par la sonde « upsert » de storage-api (attendu : ERROR row-level security)
 |   42501 new row violates row-level security policy (USING expression) for table "objects"
@@ -62,6 +62,8 @@ valeurs-jugees: 124
 | b_lit_celui_de_a_attendu_0 = 0
 | p_lit_attendu_0 = 0
 | visiteur_lit_attendu_0 = 0
+| document_de_a_reste_attendu_1 = 1
+| document_de_b_parti_attendu_0 = 0
 | documents_intacts_attendu_2 = 2
 | code_attendu_t = t
 | phrase_attendu_t = t
@@ -121,6 +123,11 @@ valeurs-jugees: 124
 | brouillon_sans_numero_attendu_t = t
 | d1_a_ranger_attendu_t = t
 | autre_espace_a_ranger_attendu_t = t
+| autre_fichier_a_ranger_attendu_t = t
+| bloc_decrit_l_ancien_attendu_t = t
+| range_pas_deja_attendu_t = t
+| range_valide_attendu_t = t
+| autre_taille_a_ranger_attendu_t = t
 | par_defaut_attendu_201 = 201
 | cent_mille_attendu_201 = 201
 | zero_attendu_1 = 1
@@ -145,6 +152,9 @@ valeurs-jugees: 124
 | suppression_attendu_1 = 1
 | par_mes_entreprises_attendu_3 = 3
 | update_ou_all_attendu_0 = 0
+| envoi_texte_exact_attendu_t = t
+| lecture_texte_exact_attendu_t = t
+| suppression_texte_exact_attendu_t = t
 | regles_attendu_13 = 13
 | update_fermee_attendu_1 = 1
 | definer_attendu_t = t
@@ -237,7 +247,7 @@ valeurs-jugees: 124
 | SET
 | ERREUR 42501 new row violates row-level security policy for table "objects"
 | ROLLBACK
-| --- 2 f. A envoie, dans le dossier de B, le nom du devis validé de B (attendu : ERROR row-level security)
+| --- 2 f. A envoie, dans le dossier de B, le nom de SON devis validé D4 (attendu : ERROR row-level security)
 | BEGIN
 | SET
 | SET
@@ -260,7 +270,7 @@ valeurs-jugees: 124
 | SET
 | ERREUR 42501 new row violates row-level security policy for table "objects"
 | ROLLBACK
-| --- 2 j. A envoie de nouveau le document de D1, déjà là : jamais un remplacement (attendu : ERROR duplicate key)
+| --- 2 j. A envoie de nouveau le document de D1, déjà là : un second envoi ORDINAIRE ne remplace pas (attendu : ERROR duplicate key)
 | BEGIN
 | SET
 | SET
@@ -333,13 +343,32 @@ valeurs-jugees: 124
 | SET
 | UPDATE 0
 | ROLLBACK
-| --- 4 d. B retire le document de A (attendu : DELETE 0)
+| --- 4 d. B retire le document de A, en le nommant (la règle de LECTURE refuse) (attendu : DELETE 0)
 | BEGIN
 | SET
 | SET
 | DELETE 0
 | ROLLBACK
 | --- 4 e. P retire le document de A (attendu : DELETE 0)
+| BEGIN
+| SET
+| SET
+| DELETE 0
+| ROLLBACK
+| --- 4 d bis. B retire TOUT ce qu il peut, SANS where : seule la règle de SUPPRESSION juge — son propre document seulement (attendu : DELETE 1)
+| BEGIN
+| SET
+| SET
+| DELETE 1
+| RESET
+| --- 4 d ter. dans la même transaction : le document de A est toujours là, celui de B est parti (attendu : 1 | 0)
+| document_de_a_reste_attendu_1 | document_de_b_parti_attendu_0
+| ----
+| 1 | 0
+| (1 row)
+|
+| ROLLBACK
+| --- 4 e bis. P retire TOUT ce qu il peut, SANS where : rien (attendu : DELETE 0)
 | BEGIN
 | SET
 | SET
@@ -641,6 +670,38 @@ valeurs-jugees: 124
 | (1 row)
 |
 | ROLLBACK
+| --- 6 c ter. A retire le document RANGÉ de D1, puis envoie un AUTRE fichier de la MÊME taille sous le même nom, sans le ranger : D1 repasse « à ranger » ; rangé, « validé » (attendu : DELETE 1, INSERT 0 1, puis t | t | t | t)
+| BEGIN
+| SET
+| SET
+| DELETE 1
+| INSERT 0 1
+| RESET
+| UPDATE 1
+| SET
+| SET
+| autre_fichier_a_ranger_attendu_t | bloc_decrit_l_ancien_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| range_pas_deja_attendu_t | range_valide_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 6 c quater. le MÊME eTag, une AUTRE taille sous le nom rangé de D1 : « à ranger » — la taille compte aussi (attendu : t)
+| BEGIN
+| UPDATE 1
+| SET
+| SET
+| autre_taille_a_ranger_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
 | --- 6 d. la borne : 205 brouillons de plus — 201, 201, 1, 1, 201, 3 ; à ranger toujours en tête, le validé coupé en fin (attendu : 201 | 201 | 1 | 1 | 201 | 3 | t | t)
 | BEGIN
 | SET
@@ -722,6 +783,12 @@ valeurs-jugees: 124
 | politiques_attendu_3 | envoi_attendu_1 | lecture_attendu_1 | suppression_attendu_1 | par_mes_entreprises_attendu_3 | update_ou_all_attendu_0
 | ----
 | 3 | 1 | 1 | 1 | 3 | 0
+| (1 row)
+|
+| --- 9 a bis. le texte EXACT de chacune, blancs réduits : le DOSSIER est dans la suppression et dans la lecture, pas seulement le nom de mes_entreprises() (attendu : t | t | t)
+| envoi_texte_exact_attendu_t | lecture_texte_exact_attendu_t | suppression_texte_exact_attendu_t
+| ----
+| t | t | t
 | (1 row)
 |
 | --- 9 b. treize règles sur storage.objects, une seule UPDATE (« remplacement de mes fichiers », fermée) (attendu : 13 | 1)

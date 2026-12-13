@@ -5951,6 +5951,28 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
     && !/\balter\s+(?:function|routine)\s+(?:public\s*\.\s*)?instantane_du_devis\b/i.test(SQL)
     && defsInst.length === 1 && !defsInst[0].corps.includes(String.fromCharCode(92)));
 
+  /* LA FORME ENTIÈRE DE `mes_devis_en_liste` (section 56.4, 2c-3b-3) —
+     DÉCIDÉE à la correction des relectures SEC-1 et STO-1 de 2c-3b-3, EN LE
+     DISANT : aucune vérification ne comparait la fonction (`verifier-legal`
+     et ce contrôle ne faisaient que la NOMMER dans des listes fermées), et
+     l'essai 56 d'avant rendait la MÊME sortie avec et sans la correction —
+     la recherche du fichier qui exige le même nom, le même eTag ET la même
+     taille que ceux que `ranger_le_document` a relevés. Ses cas 6 c ter et
+     6 c quater tiennent le comportement ; cette forme tient le TEXTE : une
+     seule définition, signature, `returns table`, `sql stable security
+     invoker`, `search_path`, corps compris (commentaires retirés, blancs
+     réduits). Changer son SQL se décide ici, avec l'essai 56. Aucune barre
+     oblique inverse (le transport du connecteur, pour la migration 2). */
+  const FORME_MES_DEVIS_EN_LISTE = String.raw`p_limite integer default 201) returns table (devis jsonb, etat text) language sql stable security invoker set search_path = public $$ select to_jsonb(x.d) as devis, x.etat from (select d, case when d.statut = 'brouillon' then 'brouillon' when f.document_chemin is null or not exists (select 1 from storage.objects o where o.bucket_id = 'devis' and o.name collate "C" = f.document_chemin and o.metadata ->> 'eTag' = f.document_etag and o.metadata ->> 'size' = f.document_octets::text) then 'a_ranger' else 'valide' end as etat from public.devis d left join public.devis_figes f on f.devis_id = d.id where d.pro_id in (select public.mes_entreprises())) x order by case x.etat when 'a_ranger' then 0 when 'brouillon' then 1 else 2 end, coalesce((x.d).remis_le, (x.d).modifie_le) desc, (x.d).id limit least(greatest(coalesce(p_limite, 201), 1), 201) $$`;
+  const defsListe = FONCTIONS.filter((f) => f.nom === 'mes_devis_en_liste');
+  const vuListe = defsListe.length === 1 ? `${sansEspaces(defsListe[0].attributs)} $$ ${sansEspaces(defsListe[0].corps)} $$`
+    : `(${defsListe.length} définition(s) dans le fichier)`;
+  verifier('`mes_devis_en_liste` a EXACTEMENT la forme décidée en 2c-3b-3 (relectures SEC-1 et STO-1) — une seule définition, '
+    + 'signature, `returns table`, `sql stable security invoker`, `search_path`, corps compris : « à ranger » quand le fichier '
+    + 'sous le nom rangé n’a plus l’eTag ET la taille que le bloc décrit, et son corps ne contient aucune barre oblique inverse',
+  vuListe === FORME_MES_DEVIS_EN_LISTE && !vuListe.includes(String.fromCharCode(92)),
+  vuListe.startsWith('(') ? vuListe : ecartForme(vuListe, FORME_MES_DEVIS_EN_LISTE));
+
   /* L'APPEL PAR L'APPLICATION : dans tout `src/` (fichiers suivis ou non,
      commentaires retirés), AU PLUS UN `.rpc('instantane_du_devis'…`, sous la
      seule forme `supabase.rpc('instantane_du_devis', { p_devis: <nom> })`, et

@@ -8006,7 +8006,7 @@ aucun écran ne valide encore un devis (ce sera 2c-3b-4b).
   contradiction). La correction : ne chercher que les fichiers que la page
   cite. Pourquoi ça attend : elle touche `valider_devis` et doit se décider
   avec CONTRE-SEC-1, qui va dans l'autre sens ; avant 2c-3b-4b.
-- [ ] **SEC-2 (mineur)** : quand le lien d'un devis VALIDÉ passe à vide (un
+- [x] **SEC-2 (mineur)** — fait en 2c-3b-3 (`57a98c1`) : quand le lien d'un devis VALIDÉ passe à vide (un
   client qui quitte Opus), sa date « modifié » change — « Mes devis » est
   trié par elle, et la mémoire des prix la cite ; et la ventilation par taux
   d'un devis validé (`devis_tva`) n'est pas figée : l'éditeur SQL la récrit,
@@ -8035,7 +8035,7 @@ aucun écran ne valide encore un devis (ce sera 2c-3b-4b).
   sans un mot (MESURÉ sous l'hypothèse). Et `mes_entreprises()` écrit aussi
   `auth.uid()` en dur : la promesse « une seule fonction à changer » est
   déjà fausse d'une fonction. C'est dit dans le commentaire.
-- [ ] **CON-5 (mineur)** : l'essai 55 n'attend pas que minuit du 31 décembre
+- [x] **CON-5 (mineur)** — fait en 2c-3b-3 (`57a98c1`) : l'essai 55 n'attend pas que minuit du 31 décembre
   à Paris soit passé (les procédures, si) : environ une seconde par an où il
   rougirait sur un dépôt juste (MESURÉ sous une horloge fausse). La
   correction, mesurée par la contradiction, se fera avec la prochaine
@@ -8402,6 +8402,182 @@ d'Opus Dev la montre.
   téléphone : identiques » ?
   (5) En mode avion : la phrase française, puis « Réessayer » qui rouvre
   l'aperçu (c'est aussi la question 4 de 2c-3a, à refaire).
+
+### Après l'étape 2c-3b-3 — ce qui reste (13/12/2026)
+
+L'étape 2c-3b-3 (`1c5aba1`, `57a98c1`, `55767ea`, puis le commit des
+corrections) — le document d'un devis validé : l'espace privé `devis`, ses
+trois règles, `ranger_le_document`, « Mes devis » triés par la base
+(`mes_devis_en_liste`), la fonction `compte` qui vide aussi `devis`, et SEC-2
+(un devis validé ne bouge plus quand son lien passe à vide) — a été relue une
+fois (« Accélérer ») sous trois angles, la sécurité de la base (SEC), le
+stockage (STO) et les contrôles (CTL), un contradicteur par constat. Aucun
+constat grave. **Rien de tout cela n'est encore sur la vraie base** : la
+migration 2 n'est pas faite, et **aucun `git pull` avant elle**. Et rien ne se
+voit sur votre téléphone : les écrans qui s'en servent naissent en 2c-3b-4.
+
+**(a) Corrigé par la relecture (le commit des corrections)**
+
+- [x] **SEC-1 et STO-1 (moyen, le même constat) — « Mes devis » disait
+  « validé » pour un fichier qui n'était plus celui qui avait été rangé.**
+  MESURÉ : le document rangé de D1 retiré (la règle de suppression, Q2), un
+  autre envoyé sous le même nom sans être rangé, `mes_devis_en_liste`
+  répondait « valide » pendant que le bloc décrivait l'ancien fichier
+  (l'eTag, la taille). Le chemin de l'application : une suppression
+  interrompue, puis « Ranger le document » dont l'envoi réussit et l'appel à
+  `ranger_le_document` échoue — un rangement qui n'a pas pu se faire
+  ressemblait à un rangement fait. La liste exige désormais le même nom, le
+  même eTag ET la même taille que ceux que `ranger_le_document` a relevés (la
+  règle de son `deja`). **L'essai d'avant rendait la MÊME sortie avec et sans
+  la correction** (MESURÉ par les deux contradicteurs) : deux cas nouveaux de
+  l'essai 56 la tiennent, 6 c ter (un autre eTag, la MÊME taille) et 6 c
+  quater (le même eTag, une autre taille) — le banc de la correction a
+  d'abord trouvé 6 c ter aveugle à l'eTag (il changeait aussi la taille) ;
+  et sa forme ENTIÈRE est comparée par `verifier-devis` (aucun contrôle ne la
+  comparait : ils ne faisaient que la nommer). **Pour 2c-3b-4** : les jumeaux
+  de démonstration de « Mes devis » (cahier §6.3) devront porter la MÊME
+  règle (le nom, l'eTag, la taille), sinon ils divergeront sans bruit.
+- [x] **CTL-1 (moyen) — la règle de SUPPRESSION de `devis` n'était éprouvée
+  par aucun comportement.** MESURÉ : élargie (`… or auth.uid() is not null`),
+  ou son dossier remplacé, les 48 essais restaient verts. La cause : un
+  `delete … where` qui lit des colonnes applique AUSSI la règle de LECTURE ;
+  en NOMMANT le document de A (cas 4 d, 4 e), B et P sont refusés par elle,
+  quelle que soit la règle de suppression. Trois cas nouveaux retirent SANS
+  `where` (4 d bis, 4 d ter, 4 e bis : seule la règle de suppression juge),
+  et 9 a bis compare le texte EXACT des trois règles de `devis`. Les phrases
+  qui annonçaient cette preuve sans la faire sont corrigées (l'en-tête de
+  l'essai 56, l'essai 51a). La ligne S48 du cahier (§7.2) nommait le mauvais
+  cas comme garde.
+- [x] **CTL-2 (mineur, une ligne) — `verifier-stockage` lisait la PREMIÈRE
+  création d'une règle.** MESURÉ : la lecture de `devis` (ou de `logos`)
+  recréée plus bas `to authenticated, anon` laissait le contrôle vert, avec
+  la coche « to authenticated ». Les rôles se lisent maintenant dans l'état
+  FINAL (`politiques()`), en entier. Les essais 51a, 54 et 56 le voyaient
+  déjà (42501).
+- [x] **CTL-4, CTL-5, STO-2, SEC-3 et STO-4 (des phrases)** : le titre du cas
+  2 f dit ce qui est joué (le nom de D4, un devis de A) ; la section 56 ne dit
+  plus qu'elle mesure « la non-régression des dix règles d'avant » ; 56.2 et
+  le cas 2 j ne disent plus « jamais un remplacement » (voir (c), STO-2) ; et
+  l'hypothèse « aucun espace n'est versionné » est écrite en 56.1.
+
+**(b) Pour la MIGRATION 2 — à lire par celui qui la construira (SEC-2, STO-6)**
+
+- [ ] **Prendre chaque morceau dans `schema.sql`, JAMAIS dans le prototype.**
+  `cahier/proto/construire-m2.py` (dossier de travail) lit le PROTOTYPE
+  `cahier/proto/section-56.sql`, périmé : 46 lignes d'écart avec
+  `schema.sql` (la règle d'envoi sans `objects.name`, `ranger_le_document`
+  sans la garde de l'eTag et avec l'ancienne phrase d'OP034, les
+  commentaires absents ; et, depuis les corrections, `mes_devis_en_liste`
+  sans l'eTag ni la taille). Lancé tel quel, il ne refuserait RIEN et
+  bâtirait une migration fausse.
+- [ ] **Porter aussi SEC-2**, que le prototype ignore : `tient_le_devis`
+  (remplacée) et son commentaire, `fige_la_ventilation` et
+  `trg_fige_la_ventilation` sur `devis_tva`, puis le balayage de la section
+  43 en dernier. `npm run essais-sql` joue `schema.sql`, jamais la
+  migration : il ne dirait pas qu'elle les oublie.
+- [ ] **Le transport du connecteur** : `tient_le_devis` porte 52 barres
+  obliques inverses, dont 26 séquences `\u` ; 24 seront changées en vrais
+  caractères (MESURÉ par simulation de la règle du lot 1 : 13 199 → 13 079
+  caractères, md5 envoyé `a881f719bb5c516fbaf12ed09c7246d4`, reçu
+  `9bdc14482408d9f7102314d2764d814f`). Donc deux fichiers (envoyé, reçu), la
+  garde md5 calculée sur le texte REÇU (sur l'envoyé, elle REFUSE : mesuré),
+  la simulation avec le reçu, la ligne doublée du code postal (deux barres)
+  montrée intacte. Le contrôle « 0 barre » ne vaut plus que pour la section
+  56.
+- [ ] **Le relevé AVANT** lit le `md5(prosrc)` actuel de `tient_le_devis` sur
+  la vraie base (sans doute la forme « reçue » de `6f3b309` — à relever, pas
+  à supposer) ; les index uniques et les colonnes de version de
+  `storage.objects` (SEC-3 : « une ligne par nom » y est supposée). **Le
+  relevé APRÈS** compare la forme REÇUE de `tient_le_devis`, la présence du
+  déclencheur sur `devis_tva`, l'espace `devis` entier (`public`,
+  `file_size_limit`, `allowed_mime_types`, `versioning_status`) et les trois
+  règles par leur texte.
+- [ ] **Les verrous** (MESURÉS) : `storage.objects` ACCESS EXCLUSIVE (et
+  ACCESS SHARE sur `devis`, que la règle d'envoi nomme), `devis_tva` SHARE
+  ROW EXCLUSIVE (le déclencheur) — la migration bloque toute écriture d'une
+  ligne de devis pendant qu'elle attend. Opus fermé sur les DEUX iPhone,
+  `lock_timeout` de 5 s, renvoyer tel quel sur 55P03 ; mettre la partie
+  `storage.objects` en premier réduit le temps où `devis_tva` est tenue.
+- [ ] **L'ordre ne change pas** : la migration, puis la fonction `compte`
+  redéployée et relue par son SHA-256, puis seulement le `git pull`. (STO-5 :
+  sur storage-api `master`, `list()` d'un espace absent rend `[]` SANS
+  erreur — le danger d'un `compte` redéployé avant la migration est un
+  « 0 retiré » silencieux, pas une erreur ; ce qui compte, c'est `compte`
+  redéployée avant le premier document.)
+- [ ] **L'essai sur la vraie base (cahier §10.3) gagne quatre gestes** : un
+  fichier retiré puis renvoyé sans rangement, puis `mes_devis_en_liste`
+  (STO-1, « à ranger ») ; une adresse d'envoi signée `x-upsert` créée pour un
+  nom neuf, deux envois, l'eTag relu (STO-2, SEC-4) ; un envoi
+  `application/pdf; charset=binary` (STO-3) ; `list()` et `remove()` d'un
+  chemin absent, le code et le corps (STO-5).
+
+**(c) Ce qui attend, et pourquoi**
+
+- [ ] **STO-2 pour les AUTRES espaces privés (d'avant ce lot, lot S-a)** :
+  une adresse d'envoi SIGNÉE, créée avec `x-upsert` pour un nom encore libre,
+  remplace le fichier à chaque envoi pendant sa vie (60 s dans storage-api,
+  peut-être 2 h sur l'hébergé : DÉDUIT) — la règle ne voit que la création
+  de l'adresse ; l'envoi passe sous le rôle de storage-api, sans RLS (LU
+  dans `master`, la sonde MESURÉE sur `documents` et `logos`). Sur
+  `documents`, un Kbis ou une attestation VALIDÉS remplacés sous le même nom
+  ne suspendent pas le badge (le déclencheur ne voit que la colonne) ; sur
+  `pieces-jointes`, une pièce remplacée après sa réception. Pour `devis`, rien
+  que la suppression (Q2) n'ouvre déjà, et « Mes devis » dit « à ranger ».
+  La parade (un déclencheur `before update` sur `storage.objects`, que le
+  superutilisateur ne contourne pas) est à éprouver contre TOUTES les
+  écritures de storage-api : un lot de sécurité à part.
+- [ ] **SEC-4 — le premier rangement n'a pas d'histoire** : un second
+  rangement récrit l'eTag, la taille et la date. C'est la décision du cahier
+  (la preuve du contenu est le bloc figé). Pour 2c-4 : garder l'eTag du
+  fichier ENVOYÉ avec l'envoi, et ne pas élargir la suppression d'ici là.
+- [ ] **STO-3 — `ranger_le_document` refuse (OP034) un PDF dont le type
+  porte un paramètre ou des majuscules** (`application/pdf; charset=binary`,
+  `Application/PDF`), que l'espace accepte (storage-api garde l'en-tête brut :
+  LU). L'application ne peut pas le provoquer : elle envoie exactement
+  `application/pdf` (MESURÉ sur `typeDeFichier`). Décidé : la base reste
+  stricte ; **en 2c-3b-4**, l'envoi à part de `devis` pose exactement
+  `contentType: 'application/pdf'`, tenu par un contrôle.
+- [ ] **Pour 2c-3b-4 aussi** : `envoyerFichier` nomme
+  `${userId}/${nom}-${Date.now()}`, que la règle d'envoi de `devis` refuse —
+  l'envoi du document passe par un chemin à part (cahier §6.2).
+- [ ] **STO-4 — les versions** : ne jamais activer le versionnage d'un espace
+  (`devis`, `documents`, `pieces-jointes`, `logos`) sans relire les sections
+  13, 54 et 56 ; relever `versioning_status` de TOUS les espaces après chaque
+  migration du stockage. La garde par `to_jsonb(o) ->> 'archived_at'` dans
+  les deux fonctions n'est pas retenue (disproportionnée).
+- [ ] **STO-5 — trois phrases sur storage-api**, à récrire en disant ce qui
+  est LU et dans quelle version : `compte/index.ts` (l. 53) et la section M2
+  de CLAUDE.md (« `list()` sur un espace absent rendrait une erreur » : sur
+  `master`, `[]` sans erreur) ; le cahier §6.5 (un `remove()` d'un absent
+  rend `200 []`, jamais 404) ; 54.2 et 56.2 (« storage-api relit la ligne
+  qu'il vient d'insérer (RETURNING) » : sur `master`, l'envoi sans `upsert`
+  n'a pas de RETURNING ; seule la sonde « upsert » relit — la règle de
+  lecture reste indispensable pour lister, signer, lire). Pourquoi ça
+  attend : la version DÉPLOYÉE n'est pas lue ; l'essai §10.3 la mesurera.
+- [ ] **CTL-2, la seconde moitié** : `verifier-moderation` ne refuse pas
+  qu'une règle de `storage.objects` soit créée deux fois (il compte des noms
+  dédoublonnés). Faisable sans exception — `schema.sql` crée chacune des 13
+  une seule fois (relevé par la contradiction) ; la coche fausse, elle, est
+  fermée (a).
+- [ ] **CTL-3 — l'avertissement n'est pas dans le SUJET des commits `1c5aba1`
+  et `57a98c1`** (il est dans leur corps ; il est dans le sujet de `55767ea` et
+  du commit des corrections). Non récrit : refaire ces messages changerait les
+  empreintes de trois commits que la relecture, le banc et leurs notes
+  citent. Sans effet tant que la migration passe avant le `git pull`.
+- [ ] **CTL-4, le reste** : un cas « A, dans le dossier de B, avec le nom de
+  DB » n'a pas été ajouté — il ne prouverait rien de plus aujourd'hui
+  (MESURÉ par la contradiction : le dossier ET le lien du nom refusent dans
+  les deux). Et le terme du DOSSIER de la règle d'envoi, retiré seul, n'est vu
+  que par le catalogue (9 a) et la forme (`verifier-stockage`) : une mutation
+  équivalente tant que la RLS de `devis` tient (une défense en profondeur).
+
+**(d) Ce qui n'a PAS été vérifié**
+
+- rien sur la vraie base (la migration 2 n'est pas faite) : la version
+  DÉPLOYÉE de storage-api (index, durée d'une adresse signée, RETURNING), la
+  forme JSON exacte de `size` dans la vraie `metadata`, et qu'un même fichier
+  envoyé deux fois garde le même eTag (DÉDUIT de `master`) ;
+- rien sur l'iPhone (aucun écran ne s'en sert avant 2c-3b-4).
 
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 
