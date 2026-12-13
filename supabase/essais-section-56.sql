@@ -30,7 +30,7 @@
 --  mordent) ; ses MÉTADONNÉES (type, taille, eTag), que storage-api écrit
 --  ENSUITE sous son propre rôle, sont posées ici par le superutilisateur.
 --  Les bornes de l'espace (type, taille) sont appliquées par storage-api :
---  ici, seules leurs VALEURS sont lues (cas 1) ; c'est la relecture de
+--  ici, seules leurs VALEURS sont lues (cas 1 et 1 bis) ; c'est la relecture de
 --  `ranger_le_document` qui est éprouvée (cas 5 c).
 --
 --  AUCUN ORACLE NE PORTE UN NUMÉRO NI UNE ANNÉE (la règle de l'essai 55) :
@@ -42,7 +42,9 @@
 --    0   la donnée EXISTE : A a trois devis validés (D1, D3, D4) et un
 --        brouillon (D2), B un devis validé (DB) ; leurs blocs ; le document
 --        de D1 et celui de DB sont dans l'espace, celui de D3 et de D4 non ;
---    1   l'espace : privé, 10 485 760 octets, PDF seul ;
+--    1   l'espace : privé, 10 485 760 octets, PDF seul ; et s'il existait
+--        déjà, public, sans borne ni type, rejouer schema.sql le remet
+--        ainsi (1 bis, le banc de 2c-3b-3) ;
 --    2   L'ENVOI : le bon nom passe ; un brouillon, un devis inventé, un
 --        sous-dossier, une extension en majuscules, le dossier d'un autre, B
 --        dans le dossier de A, un particulier, un visiteur — refusés ; un
@@ -56,12 +58,15 @@
 --        pour chaque métadonnée hors de forme (type, taille, eTag) — jamais
 --        une erreur de conversion ni 23514 ; le bon : les quatre colonnes du
 --        document, et RIEN d'autre du bloc ; une seconde fois : `deja`, rien
---        de récrit ; un autre fichier sous le même nom : récrit ; l'export ;
+--        de récrit ; un autre fichier sous le même nom : récrit, même de la
+--        même taille (5 f bis : seul l'eTag le distingue) ; l'export ;
 --        OP027 d'abord (B sur un brouillon de A : OP027, pas OP034), pour un
 --        devis inventé, pour un particulier ; un visiteur : 42501 ;
 --    6   « MES DEVIS » : trois états dans l'ordre (à ranger, brouillons,
---        validés ; le plus récent d'abord, puis l'identifiant), la ligne
---        ENTIÈRE du devis, « à ranger » quand le fichier a disparu, la borne
+--        validés ; le plus récent d'abord, puis l'identifiant — 6 a bis),
+--        la ligne ENTIÈRE du devis, « à ranger » quand le fichier a disparu
+--        de `devis`, même si un fichier du même nom est dans un autre espace
+--        (6 c bis), la borne
 --        (201 au plus, 1 au moins), B ne voit que les siens, P rien, un
 --        visiteur 42501 ;
 --    7   LA SUPPRESSION (Q2, le 10/12/2026) : A retire le document de D1
@@ -275,6 +280,23 @@ select public as public_attendu_f,
        allowed_mime_types = array['application/pdf'] as pdf_seul_attendu_t
   from storage.buckets where id = 'devis';
 
+\echo '--- 1 bis. l espace existait DÉJÀ, public, sans borne ni type (créé à la main avant la migration) : rejouer schema.sql le remet privé, borné, PDF seul (attendu : f | 10485760 | t)'
+-- Le banc de 2c-3b-3 (B8c) : sans l'`update` qui suit l'`insert … on
+-- conflict do nothing` (56.1), un espace déjà là gardait ce qu'il avait —
+-- et rien ne le voyait, la base de l'essai étant neuve. `\ir schema.sql`,
+-- jamais une COPIE de 56.1 (la règle de l'essai 55, cas 20) ; ses sorties
+-- sont masquées, une erreur s'afficherait quand même.
+begin;
+update storage.buckets set public = true, file_size_limit = null, allowed_mime_types = null where id = 'devis';
+set local client_min_messages = warning;
+\o /dev/null
+\ir schema.sql
+\o
+select public as public_attendu_f,
+       file_size_limit as taille_attendu_10485760,
+       allowed_mime_types = array['application/pdf'] as pdf_seul_attendu_t
+  from storage.buckets where id = 'devis';
+rollback;
 
 \echo ''
 \echo '##### 2. QUI ENVOIE UN DOCUMENT #####'
@@ -599,6 +621,23 @@ select (:'r1f')::jsonb -> 'deja' = 'false'::jsonb as pas_deja_attendu_t,
        f.document_range_le = now() and f.document_range_le::text <> :'range_d1' as nouvelle_date_attendu_t
   from public.devis_figes f where f.devis_id = :D1;
 rollback;
+\echo '--- 5 f bis. un autre fichier de la MÊME taille sous le même nom : récrit, pas « déjà » — seul l eTag le distingue (attendu : t | t | t)'
+-- Le banc de 2c-3b-3 (B4b) : le cas 5 f change la taille ET l'eTag ; sans
+-- la comparaison de l'eTag dans `deja`, il restait vert, et un document
+-- remplacé par un autre de la même taille n'était jamais rangé de nouveau.
+begin;
+update storage.objects set metadata = jsonb_build_object('eTag', :ETAG2, 'size', 123456, 'mimetype', 'application/pdf')
+ where bucket_id = 'devis' and name = :CH1;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+\set QUIET on
+select public.ranger_le_document(:D1)::text as r1g \gset
+\set QUIET off
+select (:'r1g')::jsonb -> 'deja' = 'false'::jsonb as pas_deja_attendu_t,
+       f.document_etag = :ETAG2 as nouvel_etag_attendu_t,
+       f.document_octets = 123456 as meme_taille_attendu_t
+  from public.devis_figes f where f.devis_id = :D1;
+rollback;
 \echo '--- 5 g. l export de A porte le document rangé de D1 (le bloc est déjà dans `mes_devis_valides`) (attendu : t | t)'
 begin;
 set local role authenticated;
@@ -659,6 +698,25 @@ select array_agg((l.devis ->> 'id') || ':' || l.etat order by l.n)
        count(*) as lignes_attendu_4
   from public.mes_devis_en_liste() with ordinality l(devis, etat, n);
 rollback;
+\echo '--- 6 a bis. dans un groupe, le plus RÉCENT d abord : deux brouillons de plus, écrits l un après l autre — le second, à l identifiant plus GRAND, passe devant le premier, puis D2 (attendu : t)'
+-- Le banc de 2c-3b-3 (B15) : D1, D3 et D4 sont validés dans la même
+-- transaction (la même date), et D2 est seul de son groupe ; l'ordre « le
+-- plus récent d'abord » n'était éprouvé nulle part — trié à l'envers, ou par
+-- l'identifiant seul, la liste restait verte. Deux ordres séparés : deux
+-- `clock_timestamp()` différents.
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+insert into public.devis (id, pro_id, source, objet, generation)
+values ('d5600000-0000-4000-8000-0000000000e1', :A, 'manuelle', 'Brouillon ancien', 1);
+insert into public.devis (id, pro_id, source, objet, generation)
+values ('d5600000-0000-4000-8000-0000000000e2', :A, 'manuelle', 'Brouillon récent', 1);
+select array_agg((l.devis ->> 'id') || ':' || l.etat order by l.n)
+         = array[:D3 || ':a_ranger', :D4 || ':a_ranger',
+                 'd5600000-0000-4000-8000-0000000000e2:brouillon', 'd5600000-0000-4000-8000-0000000000e1:brouillon',
+                 :D2 || ':brouillon', :D1 || ':valide'] as plus_recent_d_abord_attendu_t
+  from public.mes_devis_en_liste() with ordinality l(devis, etat, n);
+rollback;
 \echo '--- 6 b. la ligne ENTIÈRE du devis : toutes ses colonnes, son numéro pour un validé, aucun pour un brouillon (attendu : t | t | t)'
 begin;
 set local role authenticated;
@@ -678,6 +736,20 @@ set local role authenticated;
 set local request.jwt.claim.sub = :A;
 select array_agg((l.devis ->> 'id') || ':' || l.etat order by l.n)
          = array[:D1 || ':a_ranger', :D3 || ':a_ranger', :D4 || ':a_ranger', :D2 || ':brouillon'] as d1_a_ranger_attendu_t
+  from public.mes_devis_en_liste() with ordinality l(devis, etat, n);
+rollback;
+\echo '--- 6 c bis. le fichier de D1 a disparu de `devis`, mais un fichier du MÊME nom est dans un AUTRE espace (`documents`, le dossier de A) : D1 reste « à ranger » (attendu : t)'
+-- Le banc de 2c-3b-3 (B27) : sans `o.bucket_id = 'devis'` dans la
+-- recherche du fichier, ce fichier-là suffisait, et D1 passait « validé »
+-- sans document — rien ne le voyait.
+begin;
+delete from storage.objects where bucket_id = 'devis' and name = :CH1;
+insert into storage.objects (bucket_id, name, owner, metadata)
+values ('documents', :CH1, :A, jsonb_build_object('eTag', :ETAG, 'size', 123456, 'mimetype', 'application/pdf'));
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+select array_agg((l.devis ->> 'id') || ':' || l.etat order by l.n)
+         = array[:D1 || ':a_ranger', :D3 || ':a_ranger', :D4 || ':a_ranger', :D2 || ':brouillon'] as autre_espace_a_ranger_attendu_t
   from public.mes_devis_en_liste() with ordinality l(devis, etat, n);
 rollback;
 \echo '--- 6 d. la borne : 205 brouillons de plus — 201, 201, 1, 1, 201, 3 ; à ranger toujours en tête, le validé coupé en fin (attendu : 201 | 201 | 1 | 1 | 201 | 3 | t | t)'

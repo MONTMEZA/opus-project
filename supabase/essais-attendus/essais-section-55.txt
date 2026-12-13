@@ -9,7 +9,7 @@ essai: essais-section-55
 
 [partie essai]
 erreurs: 44
-valeurs-jugees: 292
+valeurs-jugees: 294
 [erreurs]
 | @ --- 3 bis. le superutilisateur insère un devis déjà « remis », numéroté : il naît brouillon ou pas du tout (attendu : ERROR OP003)
 |   OP003 Un devis naît brouillon : il ne se valide que par « Valider et numéroter ».
@@ -366,6 +366,8 @@ valeurs-jugees: 292
 | code_attendu_op030 = OP030
 | code_attendu_op028 = OP028
 | code_attendu_aucune = aucune
+| code_attendu_op003 = OP003
+| phrase_attendu_t = t
 | code_attendu_op003 = OP003
 | phrase_attendu_t = t
 | code_attendu_op003 = OP003
@@ -1552,6 +1554,14 @@ valeurs-jugees: 292
 |
 | ##### 24. UN DEVIS VALIDÉ NE BOUGE PLUS QUAND UN LIEN PASSE À VIDE (relecture SEC-2, 2c-3b-3) #####
 | --- 24 a. l éditeur SQL récrit la ventilation de D1, validé (attendu : OP003 | t)
+| BEGIN
+| code_attendu_op003 | phrase_attendu_t
+| ----
+| OP003 | t
+| (1 row)
+|
+| ROLLBACK
+| --- 24 a bis. l éditeur SQL DÉPLACE la ventilation de D1, validé, vers D3, brouillon (attendu : OP003 | t)
 | BEGIN
 | code_attendu_op003 | phrase_attendu_t
 | ----

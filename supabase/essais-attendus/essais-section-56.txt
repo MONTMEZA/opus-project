@@ -9,7 +9,7 @@ essai: essais-section-56
 
 [partie essai]
 erreurs: 15
-valeurs-jugees: 116
+valeurs-jugees: 124
 [erreurs]
 | @ --- 2 b. A envoie le document de D2, un BROUILLON (attendu : ERROR row-level security)
 |   42501 new row violates row-level security policy for table "objects"
@@ -50,6 +50,9 @@ valeurs-jugees: 116
 | documents_attendu_2 = 2
 | metadonnees_attendu_2 = 2
 | ni_d2_ni_d3_ni_d4_attendu_t = t
+| public_attendu_f = f
+| taille_attendu_10485760 = 10485760
+| pdf_seul_attendu_t = t
 | public_attendu_f = f
 | taille_attendu_10485760 = 10485760
 | pdf_seul_attendu_t = t
@@ -95,6 +98,9 @@ valeurs-jugees: 116
 | nouvel_etag_attendu_t = t
 | nouvelle_taille_attendu_t = t
 | nouvelle_date_attendu_t = t
+| pas_deja_attendu_t = t
+| nouvel_etag_attendu_t = t
+| meme_taille_attendu_t = t
 | document_exporte_attendu_t = t
 | rien_de_b_attendu_t = t
 | code_attendu_t = t
@@ -109,10 +115,12 @@ valeurs-jugees: 116
 | chemin_de_b_attendu_t = t
 | ordre_attendu_t = t
 | lignes_attendu_4 = 4
+| plus_recent_d_abord_attendu_t = t
 | colonnes_entieres_attendu_t = t
 | numero_attendu_t = t
 | brouillon_sans_numero_attendu_t = t
 | d1_a_ranger_attendu_t = t
+| autre_espace_a_ranger_attendu_t = t
 | par_defaut_attendu_201 = 201
 | cent_mille_attendu_201 = 201
 | zero_attendu_1 = 1
@@ -182,6 +190,16 @@ valeurs-jugees: 116
 | f | 10485760 | t
 | (1 row)
 |
+| --- 1 bis. l espace existait DÉJÀ, public, sans borne ni type (créé à la main avant la migration) : rejouer schema.sql le remet privé, borné, PDF seul (attendu : f | 10485760 | t)
+| BEGIN
+| UPDATE 1
+| SET
+| public_attendu_f | taille_attendu_10485760 | pdf_seul_attendu_t
+| ----
+| f | 10485760 | t
+| (1 row)
+|
+| ROLLBACK
 |
 | ##### 2. QUI ENVOIE UN DOCUMENT #####
 | --- 2 a. A envoie le document de D4, validé, au bon nom, avec returning comme storage-api (attendu : INSERT 0 1)
@@ -502,6 +520,17 @@ valeurs-jugees: 116
 | (1 row)
 |
 | ROLLBACK
+| --- 5 f bis. un autre fichier de la MÊME taille sous le même nom : récrit, pas « déjà » — seul l eTag le distingue (attendu : t | t | t)
+| BEGIN
+| UPDATE 1
+| SET
+| SET
+| pas_deja_attendu_t | nouvel_etag_attendu_t | meme_taille_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| ROLLBACK
 | --- 5 g. l export de A porte le document rangé de D1 (le bloc est déjà dans `mes_devis_valides`) (attendu : t | t)
 | BEGIN
 | SET
@@ -567,6 +596,18 @@ valeurs-jugees: 116
 | (1 row)
 |
 | ROLLBACK
+| --- 6 a bis. dans un groupe, le plus RÉCENT d abord : deux brouillons de plus, écrits l un après l autre — le second, à l identifiant plus GRAND, passe devant le premier, puis D2 (attendu : t)
+| BEGIN
+| SET
+| SET
+| INSERT 0 1
+| INSERT 0 1
+| plus_recent_d_abord_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
 | --- 6 b. la ligne ENTIÈRE du devis : toutes ses colonnes, son numéro pour un validé, aucun pour un brouillon (attendu : t | t | t)
 | BEGIN
 | SET
@@ -583,6 +624,18 @@ valeurs-jugees: 116
 | SET
 | SET
 | d1_a_ranger_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 6 c bis. le fichier de D1 a disparu de `devis`, mais un fichier du MÊME nom est dans un AUTRE espace (`documents`, le dossier de A) : D1 reste « à ranger » (attendu : t)
+| BEGIN
+| DELETE 1
+| INSERT 0 1
+| SET
+| SET
+| autre_espace_a_ranger_attendu_t
 | ----
 | t
 | (1 row)

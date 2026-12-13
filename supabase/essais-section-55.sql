@@ -114,7 +114,8 @@
 --        effet ;
 --    24  (2c-3b-3, relecture SEC-2) un devis validé ne bouge plus quand un
 --        lien passe à vide : ni sa date de modification, ni ses totaux — et
---        sa ventilation ne se récrit plus, même par l'éditeur SQL.
+--        sa ventilation ne se récrit plus, même par l'éditeur SQL, ni ne
+--        s'en va vers un brouillon (24 a bis, le banc de 2c-3b-3).
 --
 --  LA GARDE DE MINUIT (relecture CON-5, posée en 2c-3b-3) : le cas 2
 --  COMMITTE la validation de D1, et les cas 5 et 10 attendent les rangs
@@ -1741,6 +1742,17 @@ rollback;
 begin;
 select t.code as code_attendu_op003, t.message = :'PH_DEVIS' as phrase_attendu_t
   from public.essai_55_tente(format('update public.devis_tva set base_centimes = 1 where devis_id = %L', :D1)) t;
+rollback;
+\echo '--- 24 a bis. l éditeur SQL DÉPLACE la ventilation de D1, validé, vers D3, brouillon (attendu : OP003 | t)'
+-- Le banc de 2c-3b-3 (T3b) : un figeage qui ne regardait que le devis
+-- d'ARRIVÉE laissait sortir la ventilation d'un devis validé vers un
+-- brouillon — l'ANCIEN devis compte aussi. Vers un taux que D3 n'a pas, pour
+-- que seule la règle puisse refuser.
+begin;
+select t.code as code_attendu_op003, t.message = :'PH_DEVIS' as phrase_attendu_t
+  from public.essai_55_tente(format(
+    'update public.devis_tva set devis_id = %L, taux_tva_centiemes = 2000, '
+    || 'tva_centimes = public.devis_tva_de(base_centimes, 2000) where devis_id = %L', :D3, :D1)) t;
 rollback;
 \echo '--- 24 b. l éditeur SQL lui ajoute un taux (attendu : OP003 | t)'
 begin;
