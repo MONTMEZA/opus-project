@@ -176,10 +176,10 @@ valeurs-jugees: 0
 | t | t | t
 | (1 row)
 |
-| --- B13. le CATALOGUE : les seules règles UPDATE, DELETE ou ALL de storage.objects sont ces deux-là (attendu : remplacement de mes fichiers:UPDATE, suppression de mes fichiers:DELETE — avant le lot : les mêmes NOMS ; c est leur texte qui change, et B12 le lit)
+| --- B13. le CATALOGUE : les seules règles UPDATE, DELETE ou ALL de storage.objects sont ces trois-là (attendu : remplacement de mes fichiers:UPDATE, suppression de mes devis:DELETE, suppression de mes fichiers:DELETE — avant le lot : les mêmes NOMS sans celle des devis, née en 2c-3b-3 ; c est leur texte qui change, et B12 le lit)
 | regles_de_modification
 | ----
-| remplacement de mes fichiers:UPDATE, suppression de mes fichiers:DELETE
+| remplacement de mes fichiers:UPDATE, suppression de mes devis:DELETE, suppression de mes fichiers:DELETE
 | (1 row)
 |
 |

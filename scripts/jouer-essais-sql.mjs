@@ -186,6 +186,13 @@ export const ESSAIS = [
     annonce: { motif: /FIN — (\d+) refus attendus/ },
     audit: true,
   },
+  {
+    nom: 'essais-section-56',
+    raison: 'le document d’un devis validé (2c-3b-3) : l’espace privé `devis` et ses trois règles, ranger le '
+      + 'document (OP027, OP034, `deja`), « Mes devis » triés par la base et leur borne, la suppression en entier (Q2)',
+    annonce: { motif: /FIN — (\d+) refus attendus/ },
+    audit: true,
+  },
   { nom: 'essais-suppression-compte', raison: 'le chemin de sortie, que 2c-3 fera passer par des devis figés' },
 ];
 

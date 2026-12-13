@@ -915,6 +915,22 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
          appelables par personne, qui ne rendent aucun prix.
      « Vos tarifs et vos prix » reste vrai : `valider_devis` ne rend AUCUN
      montant (le numéro, la date, l'année, le rang, « déjà »). */
+  /* …ET LA SECTION 56 DEPUIS 2c-3b-3 (décidé au commit du schéma ; cahier
+     2c-3b §5.3 et §5.4) :
+       - `ranger_le_document` entre dans la liste « devis » (elle lit le
+         statut du devis sous sa garde OP027, et ne l'écrit JAMAIS) et dans
+         la liste des blocs figés (elle écrit les quatre colonnes du DOCUMENT
+         du bloc, rien d'autre — `fige_le_bloc` refuse le reste). Elle est
+         `security definer` (aucun client n'écrit le bloc), et l'artisan
+         l'appelle : la SECONDE exception nommée de C16, tenue plus bas aux
+         mêmes cinq conditions que `valider_devis` ;
+       - `mes_devis_en_liste` entre dans les deux mêmes listes : elle lit les
+         devis, leurs blocs et le stockage pour trier « Mes devis » —
+         `security invoker`, la RLS tient, elle ne rend que les devis de
+         l'appelant.
+     « Vos tarifs et vos prix » reste vrai : `ranger_le_document` ne rend
+     AUCUN montant (le chemin, la taille du fichier, « déjà »), et
+     `mes_devis_en_liste` ne rend que les devis de celui qui l'appelle. */
   const LISTES = [
     { tables: /\b(emetteur_assurances|emetteur)\b/,
       permises: ['tient_l_emetteur', 'tient_l_assurance', 'emetteur_incomplet', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis',
@@ -927,7 +943,7 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
        (étape 3, 21/10/2026 — `verifier-devis` B-22 tient la liste EXACTE). */
     { tables: DEVIS_NOMME,
       permises: ['tient_le_devis', 'recalcule_devis', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis', 'valider_devis',
-        'fige_la_ligne_de_devis', 'fige_le_bloc'] },
+        'fige_la_ligne_de_devis', 'fige_le_bloc', 'ranger_le_document', 'mes_devis_en_liste'] },
     /* LA QUATRIÈME, au lot P (section 50) : les phrases et les prix de
        référence de la base de postes. Son déclencheur et l'export, rien
        d'autre — ni une fonction `admin_*`, ni une fonction de la section 49.
@@ -969,7 +985,7 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
        (un devis ne passe « remis » qu'avec son bloc), `valider_devis` (qui
        l'écrit, et lit le bloc d'un devis déjà validé), l'export. */
     { tables: /\bdevis_(figes|compteurs)\b/,
-      permises: ['fige_le_devis', 'valider_devis', 'mes_donnees'] },
+      permises: ['fige_le_devis', 'valider_devis', 'mes_donnees', 'ranger_le_document', 'mes_devis_en_liste'] },
   ];
   const sansCommentairesSql = (t) => {
     let sortie = '';
@@ -1080,8 +1096,11 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
      pouvoir l'appeler. Ce n'est pas une sécurité désactivée : elle est tenue
      ci-dessous à CINQ conditions (la liste exacte, le corps entier, la
      première instruction et la première lecture du devis, ce qu'elle rend,
-     ses droits). `ranger_le_document` la rejoindra en 2c-3b-3. */
-  const EXCEPTIONS_C16 = ['valider_devis'];
+     ses droits). `ranger_le_document` l'a rejointe en 2c-3b-3 (section 56 ;
+     cahier 2c-3b §5.3) : elle écrit les colonnes du DOCUMENT du bloc figé,
+     qu'aucun client n'écrit, et l'artisan l'appelle ; tenue aux mêmes cinq
+     conditions, plus bas. Liste TRIÉE. */
+  const EXCEPTIONS_C16 = ['ranger_le_document', 'valider_devis'];
   const ouvertesBrutes = definer.filter((nom) => {
     const f = fonctions.find((x) => x.nom === nom);
     const suivante = fonctions.find((x) => x.index > f.index);
@@ -1105,8 +1124,8 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
     const reduit = (t) => String(t || '').replace(/\s+/g, ' ').trim();
     /* 1. La liste EXACTE des `definer` exécutables par un client qui nomment
           une table de prix. */
-    verifier('C16, l’exception NOMMÉE (2c-3b-1) : les `security definer` qui nomment une table de prix ET qu’un client peut appeler sont '
-      + 'EXACTEMENT `valider_devis` — une autre, sous n’importe quel nom, rougit',
+    verifier('C16, les exceptions NOMMÉES (2c-3b-1, 2c-3b-3) : les `security definer` qui nomment une table de prix ET qu’un client peut '
+      + 'appeler sont EXACTEMENT `ranger_le_document` et `valider_devis` — une autre, sous n’importe quel nom, rougit',
     JSON.stringify([...ouvertesBrutes].sort()) === JSON.stringify(EXCEPTIONS_C16), JSON.stringify(ouvertesBrutes));
     /* 2. Son corps ENTIER (commentaires retirés, blancs réduits), signature
           et attributs compris. */
@@ -1150,6 +1169,56 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
     /^\s*revoke all on function public\.valider_devis\(uuid, text, integer, integer\) from public, anon;\s*grant execute on function public\.valider_devis\(uuid, text, integer, integer\) to authenticated;/.test(apresF)
       && JSON.stringify(droits) === JSON.stringify(['revoke all on function public.valider_devis(uuid, text, integer, integer) from public, anon;',
         'grant execute on function public.valider_devis(uuid, text, integer, integer) to authenticated;']),
+    JSON.stringify(droits));
+  }
+  /* LA SECONDE EXCEPTION NOMMÉE, `ranger_le_document` (2c-3b-3, section
+     56 ; cahier 2c-3b §5.3), AUX MÊMES CINQ CONDITIONS. Changer l'une se
+     DÉCIDE, dans le même commit que le schéma, avec l'essai 56. */
+  {
+    const f = fonctions.find((x) => x.nom === 'ranger_le_document');
+    const reduit = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+    /* 2. Son corps ENTIER (commentaires retirés, blancs réduits), signature
+          et attributs compris. */
+    const ATTRIBUTS_RANGER = 'p_devis uuid) returns jsonb language plpgsql volatile security definer set search_path = public';
+    const CORPS_RANGER = String.raw`declare d record; f record; v_meta jsonb; v_chemin text; v_octets bigint; begin select x.id, x.pro_id, x.statut into d from public.devis x where x.id = p_devis and public.est_mon_entreprise(x.pro_id) for no key update; if not found then raise exception 'Ce devis n’existe pas, ou il n’est pas le vôtre.' using errcode = 'OP027'; end if; select ff.document_chemin, ff.document_octets, ff.document_etag into f from public.devis_figes ff where ff.devis_id = d.id for update; if d.statut <> 'remis' or not found then raise exception 'Ce devis n’est pas validé : il n’a pas encore de document à ranger.' using errcode = 'OP034'; end if; v_chemin := d.pro_id::text || '/' || d.id::text || '.pdf'; select o.metadata into v_meta from storage.objects o where o.bucket_id = 'devis' and o.name collate "C" = v_chemin; if coalesce(v_meta->>'size', '') ~ '^[1-9][0-9]{0,7}$' then v_octets := (v_meta->>'size')::bigint; end if; if v_meta is null or coalesce(v_meta->>'mimetype', '') <> 'application/pdf' or coalesce(v_octets, 0) not between 1 and 10485760 or coalesce(v_meta->>'eTag', '') !~ '^"?[0-9A-Za-z-]{8,64}"?$' then raise exception 'Le document de ce devis n’est pas arrivé, ou il n’a pas le type d’un PDF : rangez-le de nouveau. Votre devis, lui, reste validé.' using errcode = 'OP034'; end if; if f.document_chemin is not null and f.document_etag = v_meta->>'eTag' and f.document_octets = v_octets then return jsonb_build_object('chemin', f.document_chemin, 'octets', f.document_octets, 'deja', true); end if; update public.devis_figes set document_chemin = v_chemin, document_octets = v_octets, document_etag = v_meta->>'eTag', document_range_le = now() where devis_id = d.id; return jsonb_build_object('chemin', v_chemin, 'octets', v_octets, 'deja', false); end;`;
+    verifier('C16, `ranger_le_document` (2c-3b-3) : son en-tête (signature, `volatile`, `security definer`, `search_path`) et son corps '
+      + 'ENTIER sont égaux à leur copie écrite ici — changer l’un se décide, dans le même commit que le schéma',
+    !!f && reduit(f.attributs) === ATTRIBUTS_RANGER && reduit(f.corps) === CORPS_RANGER
+      && fonctions.filter((x) => x.nom === 'ranger_le_document').length === 1,
+    !f ? 'introuvable' : (() => {
+      const vu = reduit(f.corps); let i = 0;
+      while (i < vu.length && vu[i] === CORPS_RANGER[i]) i += 1;
+      return reduit(f.attributs) !== ATTRIBUTS_RANGER ? `en-tête : « ${reduit(f.attributs)} »`
+        : `diffère au caractère ${i} : « …${vu.slice(Math.max(0, i - 40), i + 80)}… »`;
+    })());
+    /* 3. Sa PREMIÈRE instruction lit le devis sous `est_mon_entreprise` et
+          `for no key update`, et lève OP027 sinon — AVANT tout OP034 : B ne
+          doit pas apprendre qu'un devis de A existe et n'est pas validé
+          (essai 56, cas 5 h). */
+    const apresBegin = reduit(f && f.corps).replace(/^[\s\S]*?\bbegin\s+/i, '');
+    verifier('…sa PREMIÈRE instruction lit le devis sous `public.est_mon_entreprise(x.pro_id)` et `for no key update`, et lève OP027 '
+      + 'sinon — avant tout OP034',
+    /^select [^;]*\bfrom public\.devis x where x\.id = p_devis and public\.est_mon_entreprise\(x\.pro_id\) for no key update; if not found then raise exception '[^']*' using errcode = 'OP027'; end if;/.test(apresBegin)
+      && apresBegin.indexOf("'OP027'") < apresBegin.indexOf("'OP034'"),
+    apresBegin.slice(0, 200));
+    /* 4. Ce qu'elle REND : aucun montant — le chemin, la taille du FICHIER,
+          « déjà ». */
+    const rendus = [...reduit(f && f.corps).matchAll(/\breturn\s+jsonb_build_object\(([^;]*)\);/gi)]
+      .map((m) => [...m[1].matchAll(/'([a-z_]+)'\s*,/g)].map((k) => k[1]).sort().join(','));
+    const tousLesReturn = (reduit(f && f.corps).match(/\breturn\b/gi) || []).length;
+    verifier('…ce qu’elle REND ne contient aucun montant : `chemin`, `octets` (la taille du fichier), `deja` — à chacun de ses `return`',
+    rendus.length === 2 && rendus.length === tousLesReturn && rendus.every((k) => k === 'chemin,deja,octets'),
+    JSON.stringify(rendus));
+    /* 5. Ses droits : `revoke … from public, anon` JUSTE APRÈS elle, `grant
+          execute … to authenticated`, et rien d'autre. */
+    const suivante = f ? fonctions.find((x) => x.index > f.index) : null;
+    const apresF = f ? sqlNu.slice(f.fin, suivante ? suivante.index : sqlNu.length).replace(/^\s*;/, '') : '';
+    const droits = [...sqlNu.matchAll(/\b(?:grant|revoke)\b[^;]*\bfunction\s+(?:public\s*\.\s*)?ranger_le_document\b[^;]*;/gi)].map((m) => reduit(m[0]));
+    verifier('…ses droits : `revoke all … from public, anon` JUSTE APRÈS elle, puis `grant execute … to authenticated` — et aucun '
+      + 'autre droit sur elle dans tout le fichier',
+    /^\s*revoke all on function public\.ranger_le_document\(uuid\) from public, anon;\s*grant execute on function public\.ranger_le_document\(uuid\) to authenticated;/.test(apresF)
+      && JSON.stringify(droits) === JSON.stringify(['revoke all on function public.ranger_le_document(uuid) from public, anon;',
+        'grant execute on function public.ranger_le_document(uuid) to authenticated;']),
     JSON.stringify(droits));
   }
   /* …ET RIEN NE LES REND SANS LES NOMMER (relecture des essais, I-4,

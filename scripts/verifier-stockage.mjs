@@ -19,7 +19,8 @@
  *      ou bucket_id in (…)) au premier niveau de sa condition, pour TOUS les
  *      verbes ; une politique sans « for … » (FOR ALL : quatre portes) ; une
  *      politique UPDATE qui ouvre un espace, ou DELETE hors des trois espaces
- *      publics ; un `or` au premier niveau ;
+ *      publics et de `devis` (l'exception de la décision Q2, 2c-3b-3) ; un
+ *      `or` au premier niveau ;
  *   B. dans src/ : `upsert: true`, un en-tête `x-upsert`, une méthode du
  *      stockage hors de la liste permise, et — le chemin HTTP DIRECT du
  *      téléphone, que les appels du client Supabase ne montrent pas — toute
@@ -41,6 +42,11 @@
  *      l'envoi et la lecture, `to authenticated`, par `mes_entreprises()` ;
  *      l'envoi exige la FORME du nom (`<uuid>/logo-<13 chiffres>.png|jpg`,
  *      critique BS1), la même que `emetteur_logo_chemin_check` ;
+ *   A ter. (2c-3b-3, l'espace `devis`) exactement trois politiques nomment
+ *      `devis` : l'envoi, la lecture et la suppression, `to authenticated`,
+ *      par `mes_entreprises()`, chacune avec ses termes EXACTS ; l'envoi
+ *      exige la forme `<uuid>/<uuid>.pdf` ET un devis VALIDÉ de ce nom, le
+ *      nom que `ranger_le_document` et `devis_fige_document_check` attendent ;
  *   F. (M2) LE MÉNAGE DE COMPTE, FAIT TOURNER : la vraie fonction Edge
  *      `compte`, transpilée et lancée dans un processus à part avec un faux
  *      client Supabase et un faux `Deno` (le modèle de `verifier-tva
@@ -70,18 +76,31 @@ const importer = (f) => import(pathToFileURL(join(RACINE, f)).href);
 const lire = (f) => readFileSync(join(RACINE, f), 'utf8');
 const ESPACES_PUBLICS = ['avatars', 'bannieres', 'publications'];
 /* Les espaces FIGÉS : aucune politique UPDATE ni DELETE ne les nomme.
-   `devis` (2c) et `logos` (M2, l'espace privé du logo de l'entreprise) y
-   sont AVANT d'exister : une politique qui les ouvrirait rougit dès le jour
-   où on l'écrit (étape 0 de M2, cahier M2 §7.1). */
-const ESPACES_FIGES = ['documents', 'pieces-jointes', 'devis', 'logos'];
+   `logos` (M2, l'espace privé du logo de l'entreprise) y était AVANT
+   d'exister : une politique qui l'ouvrirait rougit dès le jour où on l'écrit
+   (étape 0 de M2, cahier M2 §7.1).
+   `devis` y était aussi, et il en SORT avec 2c-3b-3, EN LE DÉCIDANT : la
+   décision Q2 du propriétaire (le 10/12/2026, « Oui, avec confirmation ») —
+   un devis validé se SUPPRIME en entier, avec son document, après une
+   confirmation. Le document doit donc pouvoir partir avec lui : une
+   politique DELETE nomme `devis` (« suppression de mes devis », section
+   56), et c'est la SEULE exception à la règle D5 hors des trois espaces
+   publics. Le REMPLACEMENT reste fermé (UPDATE : personne), et A ter tient
+   la forme exacte des trois politiques. */
+const ESPACES_FIGES = ['documents', 'pieces-jointes', 'logos'];
 const PERMIS = {
   UPDATE: [],                 // option 1 : personne ne remplace un fichier
-  DELETE: ESPACES_PUBLICS,    // option 1 : on retire SES photos publiques
+  /* option 1 : on retire SES photos publiques — et, depuis 2c-3b-3, le
+     document d'un devis validé, quand on supprime le devis EN ENTIER
+     (décision Q2 du 10/12/2026). */
+  DELETE: [...ESPACES_PUBLICS, 'devis'],
 };
 /* Espaces que le ménage de compte a le droit de NE PAS vider, avec la raison.
-   Vide aujourd'hui : chaque espace doit être vidé. Le lot 2 devra y inscrire
-   `devis` S'IL décide qu'un devis remis survit au compte (conservation
-   légale), et le dire. */
+   Vide : chaque espace doit être vidé. 2c-3b-3 l'a décidé pour `devis` : un
+   devis validé ne survit pas au compte (la cascade le supprime, et la
+   fonction `compte` vide l'espace `devis`). Une conservation légale après la
+   fermeture du compte serait une décision du propriétaire, à inscrire ici
+   avec sa raison. */
 const EXCLUS_DU_MENAGE = {};
 const METHODES_PERMISES = new Set(['from', 'upload', 'getPublicUrl', 'createSignedUrl', 'createSignedUrls']);
 
@@ -254,6 +273,66 @@ console.log('— A bis. L’espace `logos` (M2) : deux politiques, et la forme d
   if (colonne === '/logo-[0-9]{13}[.](png|jpg)$' && FORME_DU_NOM.endsWith(`${colonne}'`)) {
     ok('la forme du nom de la politique d’envoi est celle de `emetteur_logo_chemin_check` (`/logo-<13 chiffres>.png|jpg`)');
   } else ko(`\`emetteur_logo_chemin_check\` et la politique d’envoi ne disent pas la même forme : colonne « ${colonne || 'introuvable'} »`);
+}
+
+console.log('— A ter. L’espace `devis` (2c-3b-3) : trois politiques, leurs termes exacts');
+{
+  /* POURQUOI (cahier 2c-3b v2, §5.2) : le document d'un devis validé est la
+     preuve de ce que l'artisan a remis. L'envoi exige la FORME du nom
+     (`<uuid>/<uuid>.pdf`, un seul niveau : ce que vide la fonction `compte`)
+     ET un devis VALIDÉ de ce nom exact — sans ce dernier terme, un client
+     modifié rangeait n'importe quel PDF dans son dossier, sous le nom d'un
+     brouillon. La suppression existe par la décision Q2 (10/12/2026) ; une
+     QUATRIÈME politique (un remplacement, une lecture par
+     l'administration) s'ADDITIONNERAIT aux trois : la liste est FERMÉE. La
+     preuve du comportement est l'essai SQL (`essais-section-56.sql`, cas 2
+     à 4 et 7) ; ici, le texte. */
+  const DOSSIER = '(storage.foldername(name))[1] in (select e::text from public.mes_entreprises() e)';
+  const FORME_DU_NOM = "name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}[.]pdf$'";
+  const UN_DEVIS_VALIDE = "exists (select 1 from public.devis d where d.statut = 'remis' and d.pro_id::text || '/' || d.id::text || '.pdf' = objects.name)";
+  const reduire = (t) => (t || '').replace(/\s+/g, ' ').trim();
+  const termes = (x) => decouper(sansParenthesesExterieures(reduire(x)), 'and').map((t) => sansParenthesesExterieures(t));
+  const ATTENDUES = ['envoi de mes devis', 'lecture de mes devis', 'suppression de mes devis'];
+  const nommentDevis = liste.filter((p) => /'devis'/.test(`${p.using || ''} ${p.check || ''}`)).map((p) => p.nom).sort();
+  if (JSON.stringify(nommentDevis) === JSON.stringify(ATTENDUES)) {
+    ok('exactement trois politiques nomment `devis` : « envoi de mes devis », « lecture de mes devis » et « suppression de mes devis »');
+  } else ko(`politiques qui nomment \`devis\` : ${nommentDevis.join(', ') || 'aucune'} — exactement ${ATTENDUES.map((n) => `« ${n} »`).join(', ')} sont attendues`);
+  const trouver = (nom) => liste.find((p) => p.nom === nom);
+  const envoi = trouver('envoi de mes devis');
+  const lecture = trouver('lecture de mes devis');
+  const suppression = trouver('suppression de mes devis');
+  if (envoi && envoi.cmd === 'INSERT' && envoi.using === null
+    && JSON.stringify(termes(envoi.check)) === JSON.stringify(["bucket_id = 'devis'", DOSSIER, FORME_DU_NOM, UN_DEVIS_VALIDE])) {
+    ok('« envoi de mes devis » : INSERT, son dossier par `mes_entreprises()`, la forme du nom ET un devis validé de ce nom (quatre termes, ni plus ni moins)');
+  } else ko(`« envoi de mes devis » n’a pas sa forme : ${envoi ? `${envoi.cmd} — ${reduire(envoi.check)}` : 'absente'}`);
+  if (lecture && lecture.cmd === 'SELECT' && lecture.check === null
+    && JSON.stringify(termes(lecture.using)) === JSON.stringify(["bucket_id = 'devis'", DOSSIER])) {
+    ok('« lecture de mes devis » : SELECT, son dossier par `mes_entreprises()`');
+  } else ko(`« lecture de mes devis » n’a pas sa forme : ${lecture ? `${lecture.cmd} — ${reduire(lecture.using)}` : 'absente'}`);
+  if (suppression && suppression.cmd === 'DELETE' && suppression.check === null
+    && JSON.stringify(termes(suppression.using)) === JSON.stringify(["bucket_id = 'devis'", DOSSIER])) {
+    ok('« suppression de mes devis » : DELETE, son dossier par `mes_entreprises()` (la décision Q2 du 10/12/2026)');
+  } else ko(`« suppression de mes devis » n’a pas sa forme : ${suppression ? `${suppression.cmd} — ${reduire(suppression.using)}` : 'absente'}`);
+  /* `to authenticated`, OBLIGATOIRE : écrites `to public`, ces politiques
+     feraient ÉCHOUER toute requête d'un visiteur sur le stockage,
+     `mes_entreprises()` lui étant retirée (la leçon de `logos`, BS5). */
+  const tete = (nom) => (schema.match(new RegExp(`create\\s+policy\\s+"${nom}"\\s+on\\s+storage\\.objects\\s+for\\s+(\\w+)\\s+to\\s+(\\w+)\\s`, 'i')) || []);
+  const tetes = ATTENDUES.map((n) => [n, tete(n)]);
+  const verbes = { 'envoi de mes devis': /^insert$/i, 'lecture de mes devis': /^select$/i, 'suppression de mes devis': /^delete$/i };
+  const fautives = tetes.filter(([n, t]) => !(verbes[n].test(t[1] || '') && t[2] === 'authenticated'));
+  if (fautives.length === 0) ok('les trois politiques sont `to authenticated` (un visiteur n’appelle jamais `mes_entreprises()`)');
+  else ko(`les politiques de \`devis\` doivent être \`to authenticated\` : ${fautives.map(([n, t]) => `« ${n} » ${t[1] || '?'} to ${t[2] || '?'}`).join(', ')}`);
+  /* LE MÊME NOM PARTOUT : la politique d'envoi, `ranger_le_document` (qui
+     relit l'objet) et `devis_fige_document_check` (qui range le chemin)
+     disent `<pro_id>/<devis_id>.pdf`. Sinon un document envoyé ne pourrait
+     jamais être rangé, ou un chemin rangé nommerait un objet qu'aucun envoi
+     ne peut poser. */
+  const ranger = (schema.match(/create or replace function public\.ranger_le_document\(p_devis uuid\)[\s\S]*?\$\$;/) || [''])[0];
+  const fige = (schema.match(/add constraint devis_fige_document_check[\s\S]*?;/) || [''])[0];
+  const nomRanger = /v_chemin := d\.pro_id::text \|\| '\/' \|\| d\.id::text \|\| '\.pdf';/.test(ranger);
+  const nomFige = /document_chemin = pro_id::text \|\| '\/' \|\| devis_id::text \|\| '\.pdf'/.test(reduire(fige));
+  if (nomRanger && nomFige) ok('le nom de l’envoi est celui de `ranger_le_document` et de `devis_fige_document_check` (`<pro_id>/<devis_id>.pdf`)');
+  else ko(`le nom du document n’est pas le même partout : ranger_le_document ${nomRanger ? 'oui' : 'NON'}, devis_fige_document_check ${nomFige ? 'oui' : 'NON'}`);
 }
 
 console.log('— B. Les appels au stockage dans src/');
@@ -820,13 +899,14 @@ async function bancCompte() {
     try { json = await rep.json(); } catch { json = null; }
     return { statut: rep.status, json };
   };
-  const ESPACES_ATTENDUS = ['avatars', 'bannieres', 'publications', 'documents', 'pieces-jointes', 'logos'];
+  /* `devis` (2c-3b-3) : le septième, à la fin, dans l'ordre d'`ESPACES`. */
+  const ESPACES_ATTENDUS = ['avatars', 'bannieres', 'publications', 'documents', 'pieces-jointes', 'logos', 'devis'];
   const de = (r, espace) => (r.json && Array.isArray(r.json.fichiers) ? r.json.fichiers.find((f) => f.espace === espace) : null);
 
   /* 1. Des dossiers vides partout. */
   nouvelleScene({});
   let r = await appeler();
-  verifierB('dossiers vides : 200, le compte supprimé, une ligne par espace, `logos` compris, dans l’ordre',
+  verifierB('dossiers vides : 200, le compte supprimé, une ligne par espace, `logos` et `devis` compris, dans l’ordre',
     r.statut === 200 && r.json && r.json.supprime === true && E.comptesSupprimes.join() === MOI
     && JSON.stringify(r.json.fichiers.map((f) => f.espace)) === JSON.stringify(ESPACES_ATTENDUS),
     JSON.stringify(r.json));
@@ -848,6 +928,16 @@ async function bancCompte() {
     E.suppressions.length === 1 && E.suppressions[0].espace === 'logos'
     && JSON.stringify([...E.suppressions[0].chemins].sort()) === JSON.stringify([`${MOI}/logo-1764700000000.png`, `${MOI}/logo-1764700000001.jpg`])
     && (E.fichiers.logos || []).length === 0, JSON.stringify(E.suppressions));
+
+  /* 2 bis. (2c-3b-3) Deux documents de devis validés : le ménage les
+     emporte, comme la cascade emporte leurs devis. */
+  nouvelleScene({ devis: [`${MOI}/d5600000-0000-4000-8000-000000000001.pdf`, `${MOI}/d5600000-0000-4000-8000-000000000002.pdf`] });
+  r = await appeler();
+  verifierB('deux documents de devis : `devis` dit `retires: 2, erreur: null`, et les deux chemins exacts sont retirés',
+    de(r, 'devis') && de(r, 'devis').retires === 2 && de(r, 'devis').erreur === null
+    && E.suppressions.length === 1 && E.suppressions[0].espace === 'devis'
+    && JSON.stringify([...E.suppressions[0].chemins].sort()) === JSON.stringify([`${MOI}/d5600000-0000-4000-8000-000000000001.pdf`, `${MOI}/d5600000-0000-4000-8000-000000000002.pdf`])
+    && (E.fichiers.devis || []).length === 0, JSON.stringify(de(r, 'devis')));
 
   /* 3. Une liste REFUSÉE (S92) : jamais `retires: 0` seul. */
   nouvelleScene({ logos: [`${MOI}/logo-1764700000000.png`] }, { listeEnErreur: ['logos'] });
@@ -934,6 +1024,7 @@ async function bancCompte() {
   verifierB('aucune branche ne rend `tronque: false` avec une liste refusée',
     !/if \(error \|\| !data\) return \{ chemins: \[\], tronque: false/.test(code));
   verifierB('`logos` est dans `ESPACES`', /const ESPACES = \[[^\]]*'logos'[^\]]*\];/.test(code));
+  verifierB('`devis` est dans `ESPACES` (2c-3b-3)', /const ESPACES = \[[^\]]*'devis'[^\]]*\];/.test(code));
 
   ecrire(`BANC ${nb} ${ko2}`);
 }

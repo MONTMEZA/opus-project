@@ -1070,6 +1070,16 @@ const DEFINER_ATTENDUES = [
      instruction prend la fiche de l'appelant `for key share`, sa première
      lecture du devis porte `est_mon_entreprise` (OP027). Essai 55. */
   'valider_devis',
+  /* 2c-3b-3 (section 56, décidé au commit du schéma ; cahier 2c-3b §5.3) :
+     ranger le document d'un devis validé — la SEULE écriture des colonnes
+     du DOCUMENT du bloc figé, après relecture de `storage.objects` (le type
+     annoncé, la taille, l'eTag). La seconde exception NOMMÉE de C16
+     (`verifier-legal`, qui compare son corps entier) ; sa première lecture
+     du devis porte `est_mon_entreprise` (OP027) ; elle ne nomme ni `users`
+     ni une fiche pro. Essai 56. (`mes_devis_en_liste`, sa voisine, est
+     `security invoker` et ne nomme ni `users` ni une fiche pro : elle
+     n'entre dans aucune des deux listes de ce contrôle.) */
+  'ranger_le_document',
 ];
 const definerTrouvees = new Set();
 for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:"?public"?\s*\.\s*)?"?(\w+)"?\s*\(/gi)) {

@@ -52,16 +52,25 @@ const json = (body: unknown, status = 200) =>
  * Elle est redéployée APRÈS la migration qui crée l'espace : avant, `list()`
  * sur un espace absent rendrait une erreur, désormais DITE (plus bas), à
  * chaque suppression de compte.
+ *
+ * `devis` (2c-3b, section 56) : l'espace PRIVÉ des documents des devis
+ * validés, PLAT (`<pro_id>/<devis_id>.pdf`). Le compte qui part emporte ses
+ * devis validés (la cascade de la base) ET leurs documents (ici).
+ * Redéployée APRÈS la migration qui crée l'espace. Un artisan qui aurait
+ * 1 000 devis validés rangés ou plus aurait un ménage incomplet, DIT
+ * (`LIMITE_LISTE`, plus bas) : la pagination par `offset` est à faire avant
+ * qu'un compte approche ce nombre.
  */
-const ESPACES = ['avatars', 'bannieres', 'publications', 'documents', 'pieces-jointes', 'logos'];
+const ESPACES = ['avatars', 'bannieres', 'publications', 'documents', 'pieces-jointes', 'logos', 'devis'];
 
 /**
  * Jusqu'où descendre dans les sous-dossiers.
  *
- * Cinq espaces sur six sont PLATS : « <uid>/fichier.jpg » (`logos` compris,
- * depuis M2). Le sixième, `pieces-jointes`, ne l'est pas — une pièce jointe
- * est rangée sous « <uid>/<conversation>/fichier.pdf » (section 28 de
- * `schema.sql`), parce qu'il faut que DEUX personnes puissent la lire et que
+ * Six espaces sur sept sont PLATS : « <uid>/fichier.jpg » (`logos` compris,
+ * depuis M2, et `devis`, depuis 2c-3b). Le septième, `pieces-jointes`, ne
+ * l'est pas — une pièce jointe est rangée sous
+ * « <uid>/<conversation>/fichier.pdf » (section 28 de `schema.sql`), parce
+ * qu'il faut que DEUX personnes puissent la lire et que
  * la politique de sécurité doive retrouver la conversation.
  *
  * Et `list()` ne descend PAS tout seul : il rend les sous-dossiers comme

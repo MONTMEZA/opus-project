@@ -1,0 +1,747 @@
+# Ce que doit rendre supabase/essais-section-56.sql, joué par `npm run essais-sql`
+# (scripts/jouer-essais-sql.mjs). ENGENDRÉ par
+# `npm run essais-sql -- --figer essais-section-56` : ne s'écrit pas à la main. Un changement
+# se relit dans le diff — [sortie] est la sortie de psql, normalisée, ligne à
+# ligne —, puis se commite avec sa raison. Le compte d’erreurs figé ici doit
+# rester celui que l’essai ANNONCE quand il en annonce un.
+oracle: 2
+essai: essais-section-56
+
+[partie essai]
+erreurs: 15
+valeurs-jugees: 116
+[erreurs]
+| @ --- 2 b. A envoie le document de D2, un BROUILLON (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 c. A, dans son dossier, le nom d un devis inventé (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 d. A, dans son dossier, un sous-dossier (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 e. A, le document de D4 en « .PDF » (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 f. A envoie, dans le dossier de B, le nom du devis validé de B (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 g. B envoie le document de D4, dans le dossier de A (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 h. P, particulier, envoie dans SON dossier (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 i. un visiteur envoie le document de D4 (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy for table "objects"
+| @ --- 2 j. A envoie de nouveau le document de D1, déjà là : jamais un remplacement (attendu : ERROR duplicate key)
+|   23505 duplicate key value violates unique constraint "objects_bucket_nom"
+| @ --- 2 k. A remplace le document de D1 par la sonde « upsert » de storage-api (attendu : ERROR row-level security)
+|   42501 new row violates row-level security policy (USING expression) for table "objects"
+| @ --- 5 a. A range D2, un BROUILLON (attendu : ERROR OP034)
+|   OP034 Ce devis n’est pas validé : il n’a pas encore de document à ranger.
+| @ --- 5 b. A range D3, validé, dont le document n est pas arrivé (attendu : ERROR OP034)
+|   OP034 Le document de ce devis n’est pas arrivé, ou il n’a pas le type d’un PDF : rangez-le de nouveau. Votre devis, lui, reste validé.
+| @ --- 5 h. B range D2, un BROUILLON de A : OP027 d abord, jamais OP034 (attendu : ERROR OP027)
+|   OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
+| @ --- 5 k. un visiteur range D1 (attendu : ERROR permission denied for function ranger_le_document)
+|   42501 permission denied for function ranger_le_document
+| @ --- 6 f. un visiteur (attendu : ERROR permission denied for function mes_devis_en_liste)
+|   42501 permission denied for function mes_devis_en_liste
+[valeurs]
+| valides_a_attendu_3 = 3
+| brouillons_a_attendu_1 = 1
+| valides_b_attendu_1 = 1
+| blocs_attendu_4 = 4
+| ranges_attendu_0 = 0
+| documents_attendu_2 = 2
+| metadonnees_attendu_2 = 2
+| ni_d2_ni_d3_ni_d4_attendu_t = t
+| public_attendu_f = f
+| taille_attendu_10485760 = 10485760
+| pdf_seul_attendu_t = t
+| a_lit_le_sien_attendu_1 = 1
+| a_lit_celui_de_b_attendu_0 = 0
+| b_lit_le_sien_attendu_1 = 1
+| b_lit_celui_de_a_attendu_0 = 0
+| p_lit_attendu_0 = 0
+| visiteur_lit_attendu_0 = 0
+| documents_intacts_attendu_2 = 2
+| code_attendu_t = t
+| phrase_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| bloc_intact_attendu_t = t
+| code_attendu_op034 = OP034
+| phrase_attendu_t = t
+| bloc_intact_attendu_t = t
+| code_attendu_op034 = OP034
+| phrase_attendu_t = t
+| code_attendu_op034 = OP034
+| phrase_attendu_t = t
+| lettres_attendu_op034 = OP034
+| demesuree_attendu_op034 = OP034
+| sans_etag_attendu_op034 = OP034
+| etag_mal_forme_attendu_op034 = OP034
+| code_attendu_op034 = OP034
+| phrase_attendu_t = t
+| autre_espace_attendu_op034 = OP034
+| chemin_attendu_t = t
+| octets_attendu_t = t
+| pas_deja_attendu_t = t
+| colonne_chemin_attendu_t = t
+| taille_et_etag_attendu_t = t
+| range_maintenant_attendu_t = t
+| reste_du_bloc_attendu_t = t
+| devis_pas_recrit_attendu_t = t
+| deja_attendu_t = t
+| meme_chemin_attendu_t = t
+| memes_octets_attendu_t = t
+| date_inchangee_attendu_t = t
+| pas_deja_attendu_t = t
+| nouvel_etag_attendu_t = t
+| nouvelle_taille_attendu_t = t
+| nouvelle_date_attendu_t = t
+| document_exporte_attendu_t = t
+| rien_de_b_attendu_t = t
+| code_attendu_t = t
+| phrase_attendu_t = t
+| b_sur_d1_attendu_op027 = OP027
+| phrase_d1_attendu_t = t
+| b_invente_attendu_op027 = OP027
+| phrase_invente_attendu_t = t
+| p_sur_d1_attendu_op027 = OP027
+| phrase_p_attendu_t = t
+| pas_deja_attendu_t = t
+| chemin_de_b_attendu_t = t
+| ordre_attendu_t = t
+| lignes_attendu_4 = 4
+| colonnes_entieres_attendu_t = t
+| numero_attendu_t = t
+| brouillon_sans_numero_attendu_t = t
+| d1_a_ranger_attendu_t = t
+| par_defaut_attendu_201 = 201
+| cent_mille_attendu_201 = 201
+| zero_attendu_1 = 1
+| negatif_attendu_1 = 1
+| vide_attendu_201 = 201
+| trois_attendu_3 = 3
+| a_ranger_en_tete_attendu_t = t
+| valide_coupe_attendu_t = t
+| b_voit_le_sien_attendu_t = t
+| p_voit_attendu_0 = 0
+| bloc_attendu_0 = 0
+| compteur_reste_attendu_t = t
+| document_de_b_attendu_1 = 1
+| garde_une_fois_attendu_t = t
+| nom_une_fois_attendu_t = t
+| chemin_de_a_fuit_attendu_t = t
+| deja_attendu_t = t
+| vraie_fonction_attendu_op027 = OP027
+| politiques_attendu_3 = 3
+| envoi_attendu_1 = 1
+| lecture_attendu_1 = 1
+| suppression_attendu_1 = 1
+| par_mes_entreprises_attendu_3 = 3
+| update_ou_all_attendu_0 = 0
+| regles_attendu_13 = 13
+| update_fermee_attendu_1 = 1
+| definer_attendu_t = t
+| volatilite_attendu_v = v
+| reglage_attendu_t = t
+| authenticated_attendu_t = t
+| anon_attendu_f = f
+| pas_public_attendu_t = t
+| collate_c_attendu_t = t
+| definer_attendu_f = f
+| volatilite_attendu_s = s
+| reglage_attendu_t = t
+| authenticated_attendu_t = t
+| anon_attendu_f = f
+| pas_public_attendu_t = t
+| collate_c_attendu_t = t
+| a_lit_son_attestation_attendu_1 = 1
+| visiteur_lit_attendu_0 = 0
+| devis_attendu_0 = 0
+| blocs_attendu_0 = 0
+| fichier_reste_attendu_1 = 1
+[sortie]
+| NOTICE function public.essai_56_tente(text) does not exist, skipping
+|
+| ##### 0. LE DÉCOR ET LA DONNÉE #####
+| --- 0 a. A : trois devis validés et un brouillon ; B : un devis validé ; quatre blocs sans document (attendu : 3 | 1 | 1 | 4 | 0)
+| valides_a_attendu_3 | brouillons_a_attendu_1 | valides_b_attendu_1 | blocs_attendu_4 | ranges_attendu_0
+| ----
+| 3 | 1 | 1 | 4 | 0
+| (1 row)
+|
+| --- 0 b. les documents de D1 et de DB sont dans l espace, avec leurs métadonnées ; ni D2, ni D3, ni D4 (attendu : 2 | 2 | t)
+| documents_attendu_2 | metadonnees_attendu_2 | ni_d2_ni_d3_ni_d4_attendu_t
+| ----
+| 2 | 2 | t
+| (1 row)
+|
+|
+| ##### 1. L ESPACE `devis` #####
+| --- 1. privé, 10 485 760 octets, PDF seul (attendu : f | 10485760 | t)
+| public_attendu_f | taille_attendu_10485760 | pdf_seul_attendu_t
+| ----
+| f | 10485760 | t
+| (1 row)
+|
+|
+| ##### 2. QUI ENVOIE UN DOCUMENT #####
+| --- 2 a. A envoie le document de D4, validé, au bon nom, avec returning comme storage-api (attendu : INSERT 0 1)
+| BEGIN
+| SET
+| SET
+| bucket_id | name
+| ----
+| devis | a5600000-0000-4000-8000-00000000000a/d5600000-0000-4000-8000-0000000000d4.pdf
+| (1 row)
+|
+| INSERT 0 1
+| ROLLBACK
+| --- 2 b. A envoie le document de D2, un BROUILLON (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 c. A, dans son dossier, le nom d un devis inventé (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 d. A, dans son dossier, un sous-dossier (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 e. A, le document de D4 en « .PDF » (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 f. A envoie, dans le dossier de B, le nom du devis validé de B (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 g. B envoie le document de D4, dans le dossier de A (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 h. P, particulier, envoie dans SON dossier (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 i. un visiteur envoie le document de D4 (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| ERREUR 42501 new row violates row-level security policy for table "objects"
+| ROLLBACK
+| --- 2 j. A envoie de nouveau le document de D1, déjà là : jamais un remplacement (attendu : ERROR duplicate key)
+| BEGIN
+| SET
+| SET
+| ERREUR 23505 duplicate key value violates unique constraint "objects_bucket_nom"
+| ROLLBACK
+| --- 2 k. A remplace le document de D1 par la sonde « upsert » de storage-api (attendu : ERROR row-level security)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 new row violates row-level security policy (USING expression) for table "objects"
+| ROLLBACK
+|
+| ##### 3. QUI LIT LES DOCUMENTS #####
+| --- 3 a. A lit le document de D1, et pas celui de B (attendu : 1 | 0)
+| BEGIN
+| SET
+| SET
+| a_lit_le_sien_attendu_1 | a_lit_celui_de_b_attendu_0
+| ----
+| 1 | 0
+| (1 row)
+|
+| ROLLBACK
+| --- 3 b. B lit le sien, et pas celui de A (attendu : 1 | 0)
+| BEGIN
+| SET
+| SET
+| b_lit_le_sien_attendu_1 | b_lit_celui_de_a_attendu_0
+| ----
+| 1 | 0
+| (1 row)
+|
+| ROLLBACK
+| --- 3 c. P ne lit aucun document (attendu : 0)
+| BEGIN
+| SET
+| SET
+| p_lit_attendu_0
+| ----
+| 0
+| (1 row)
+|
+| ROLLBACK
+| --- 3 d. un visiteur ne lit aucun document, et SURTOUT sans erreur (attendu : 0)
+| BEGIN
+| SET
+| visiteur_lit_attendu_0
+| ----
+| 0
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 4. RIEN NE SE DÉPLACE NI NE SE REMPLACE ; CHACUN SON DOSSIER #####
+| --- 4 a. A déplace le document de D1 vers un espace public (attendu : UPDATE 0)
+| BEGIN
+| SET
+| SET
+| UPDATE 0
+| ROLLBACK
+| --- 4 b. A renomme le document de D1 en celui de D4 (attendu : UPDATE 0)
+| BEGIN
+| SET
+| SET
+| UPDATE 0
+| ROLLBACK
+| --- 4 c. A change les métadonnées du document de D1 (attendu : UPDATE 0)
+| BEGIN
+| SET
+| SET
+| UPDATE 0
+| ROLLBACK
+| --- 4 d. B retire le document de A (attendu : DELETE 0)
+| BEGIN
+| SET
+| SET
+| DELETE 0
+| ROLLBACK
+| --- 4 e. P retire le document de A (attendu : DELETE 0)
+| BEGIN
+| SET
+| SET
+| DELETE 0
+| ROLLBACK
+| --- 4 f. un visiteur retire les documents (attendu : DELETE 0)
+| BEGIN
+| SET
+| DELETE 0
+| ROLLBACK
+| --- 4 g. A déplace son attestation (`documents`) VERS `devis`, au nom de D4 (attendu : UPDATE 0)
+| BEGIN
+| SET
+| SET
+| UPDATE 0
+| ROLLBACK
+| --- 4 h. A retire son attestation : D5 tient pour `documents` (attendu : DELETE 0)
+| BEGIN
+| SET
+| SET
+| DELETE 0
+| ROLLBACK
+| --- 4 i. après tout cela, les deux documents sont là, avec leurs métadonnées (attendu : 2)
+| documents_intacts_attendu_2
+| ----
+| 2
+| (1 row)
+|
+|
+| ##### 5. RANGER LE DOCUMENT #####
+| --- 5 a. A range D2, un BROUILLON (attendu : ERROR OP034)
+| BEGIN
+| SET
+| SET
+| ERREUR OP034 Ce devis n’est pas validé : il n’a pas encore de document à ranger.
+| ROLLBACK
+| --- 5 a bis. le code et la phrase « pas validé » (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 5 b. A range D3, validé, dont le document n est pas arrivé (attendu : ERROR OP034)
+| BEGIN
+| SET
+| SET
+| ERREUR OP034 Le document de ce devis n’est pas arrivé, ou il n’a pas le type d’un PDF : rangez-le de nouveau. Votre devis, lui, reste validé.
+| ROLLBACK
+| --- 5 b bis. le code, la phrase « pas arrivé », et le bloc de D3 n a pas bougé (attendu : t | t | t)
+| code_attendu_t | phrase_attendu_t | bloc_intact_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| --- 5 c. un type annoncé autre que PDF (attendu : op034 | t | t)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| code_attendu_op034 | phrase_attendu_t | bloc_intact_attendu_t
+| ----
+| OP034 | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 5 c bis. une taille de 0 octet (attendu : op034 | t)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| code_attendu_op034 | phrase_attendu_t
+| ----
+| OP034 | t
+| (1 row)
+|
+| ROLLBACK
+| --- 5 c ter. une taille de 10 485 761 octets, un de trop (attendu : op034 | t)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| code_attendu_op034 | phrase_attendu_t
+| ----
+| OP034 | t
+| (1 row)
+|
+| ROLLBACK
+| --- 5 c quater. une taille qui n est pas un nombre, et une taille démesurée : jamais 22P02 ni 22003 (attendu : op034 | op034)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| lettres_attendu_op034
+| ----
+| OP034
+| (1 row)
+|
+| RESET
+| UPDATE 1
+| SET
+| SET
+| demesuree_attendu_op034
+| ----
+| OP034
+| (1 row)
+|
+| ROLLBACK
+| --- 5 c quinquies. un eTag absent, puis d une autre forme : jamais 23514 (attendu : op034 | op034)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| sans_etag_attendu_op034
+| ----
+| OP034
+| (1 row)
+|
+| RESET
+| UPDATE 1
+| SET
+| SET
+| etag_mal_forme_attendu_op034
+| ----
+| OP034
+| (1 row)
+|
+| ROLLBACK
+| --- 5 c sexies. aucune métadonnée du tout (attendu : op034 | t)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| code_attendu_op034 | phrase_attendu_t
+| ----
+| OP034 | t
+| (1 row)
+|
+| ROLLBACK
+| --- 5 c septies. un document du bon nom, mais dans un AUTRE espace (`documents`) (attendu : op034)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| autre_espace_attendu_op034
+| ----
+| OP034
+| (1 row)
+|
+| ROLLBACK
+| --- 5 d. A range D1 (committé) : le chemin, la taille, pas « déjà » ; les quatre colonnes du document, et RIEN d autre du bloc (attendu : t | t | t | t | t | t | t | t)
+| BEGIN
+| SET
+| SET
+| chemin_attendu_t | octets_attendu_t | pas_deja_attendu_t | colonne_chemin_attendu_t | taille_et_etag_attendu_t | range_maintenant_attendu_t | reste_du_bloc_attendu_t | devis_pas_recrit_attendu_t
+| ----
+| t | t | t | t | t | t | t | t
+| (1 row)
+|
+| COMMIT
+| --- 5 e. une seconde fois, le même fichier : « déjà », la même réponse, rien de récrit (attendu : t | t | t | t)
+| BEGIN
+| SET
+| SET
+| deja_attendu_t | meme_chemin_attendu_t | memes_octets_attendu_t | date_inchangee_attendu_t
+| ----
+| t | t | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 5 f. un AUTRE fichier sous le même nom (retiré, puis envoyé de nouveau) : récrit, pas « déjà » (attendu : t | t | t | t)
+| BEGIN
+| UPDATE 1
+| SET
+| SET
+| pas_deja_attendu_t | nouvel_etag_attendu_t | nouvelle_taille_attendu_t | nouvelle_date_attendu_t
+| ----
+| t | t | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 5 g. l export de A porte le document rangé de D1 (le bloc est déjà dans `mes_devis_valides`) (attendu : t | t)
+| BEGIN
+| SET
+| SET
+| document_exporte_attendu_t | rien_de_b_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 5 h. B range D2, un BROUILLON de A : OP027 d abord, jamais OP034 (attendu : ERROR OP027)
+| BEGIN
+| SET
+| SET
+| ERREUR OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
+| ROLLBACK
+| --- 5 h bis. le code et la phrase (attendu : t | t)
+| code_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 5 i. B sur D1 de A, rangé ; B sur un devis inventé ; P sur D1 : la même phrase, et rien de lu (attendu : op027 | t | op027 | t | op027 | t)
+| BEGIN
+| SET
+| SET
+| b_sur_d1_attendu_op027 | phrase_d1_attendu_t | b_invente_attendu_op027 | phrase_invente_attendu_t
+| ----
+| OP027 | t | OP027 | t
+| (1 row)
+|
+| SET
+| p_sur_d1_attendu_op027 | phrase_p_attendu_t
+| ----
+| OP027 | t
+| (1 row)
+|
+| ROLLBACK
+| --- 5 j. B range SON devis DB : rangé, pas « déjà » (attendu : t | t)
+| BEGIN
+| SET
+| SET
+| pas_deja_attendu_t | chemin_de_b_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 5 k. un visiteur range D1 (attendu : ERROR permission denied for function ranger_le_document)
+| BEGIN
+| SET
+| ERREUR 42501 permission denied for function ranger_le_document
+| ROLLBACK
+|
+| ##### 6. « MES DEVIS », TRIÉS PAR LA BASE #####
+| --- 6 a. A : à ranger d abord (D3, D4 : la même date, l identifiant), puis le brouillon (D2), puis le validé rangé (D1) (attendu : t | 4)
+| BEGIN
+| SET
+| SET
+| ordre_attendu_t | lignes_attendu_4
+| ----
+| t | 4
+| (1 row)
+|
+| ROLLBACK
+| --- 6 b. la ligne ENTIÈRE du devis : toutes ses colonnes, son numéro pour un validé, aucun pour un brouillon (attendu : t | t | t)
+| BEGIN
+| SET
+| SET
+| colonnes_entieres_attendu_t | numero_attendu_t | brouillon_sans_numero_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 6 c. le fichier de D1 a disparu (le ménage, une main) : D1 repasse « à ranger », en tête par sa date et son identifiant (attendu : t)
+| BEGIN
+| DELETE 1
+| SET
+| SET
+| d1_a_ranger_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 6 d. la borne : 205 brouillons de plus — 201, 201, 1, 1, 201, 3 ; à ranger toujours en tête, le validé coupé en fin (attendu : 201 | 201 | 1 | 1 | 201 | 3 | t | t)
+| BEGIN
+| SET
+| SET
+| INSERT 0 205
+| par_defaut_attendu_201 | cent_mille_attendu_201 | zero_attendu_1 | negatif_attendu_1 | vide_attendu_201 | trois_attendu_3 | a_ranger_en_tete_attendu_t | valide_coupe_attendu_t
+| ----
+| 201 | 201 | 1 | 1 | 201 | 3 | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 6 e. B ne voit que le sien (« à ranger » : son document est là, pas rangé) ; P rien (attendu : t | 0)
+| BEGIN
+| SET
+| SET
+| b_voit_le_sien_attendu_t
+| ----
+| t
+| (1 row)
+|
+| SET
+| p_voit_attendu_0
+| ----
+| 0
+| (1 row)
+|
+| ROLLBACK
+| --- 6 f. un visiteur (attendu : ERROR permission denied for function mes_devis_en_liste)
+| BEGIN
+| SET
+| ERREUR 42501 permission denied for function mes_devis_en_liste
+| ROLLBACK
+|
+| ##### 7. LA SUPPRESSION D UN DEVIS VALIDÉ, EN ENTIER (Q2, le 10/12/2026) #####
+| --- 7 a. A retire le document de D1 (attendu : DELETE 1)
+| BEGIN
+| SET
+| SET
+| DELETE 1
+| --- 7 b. puis D1 lui-même (attendu : DELETE 1)
+| DELETE 1
+| --- 7 c. le bloc est parti, le compteur reste, le document de B aussi (attendu : 0 | t | 1)
+| RESET
+| bloc_attendu_0 | compteur_reste_attendu_t | document_de_b_attendu_1
+| ----
+| 0 | t | 1
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 8. CE QUE LA GARDE TIENT VRAIMENT : une copie DÉRIVÉE #####
+| --- 8. dans la vraie fonction, la garde et le nom existent UNE fois chacun (attendu : t | t)
+| garde_une_fois_attendu_t | nom_une_fois_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| BEGIN
+| CREATE FUNCTION
+| GRANT
+| SET
+| SET
+| --- 8 a. la copie SANS la garde : B reçoit le chemin du document de A — il FUIT ; c est ce que la garde protège (attendu : t | t)
+| chemin_de_a_fuit_attendu_t | deja_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 8 b. la VRAIE fonction, dans la même transaction : OP027 (attendu : op027)
+| vraie_fonction_attendu_op027
+| ----
+| OP027
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 9. LE CATALOGUE #####
+| --- 9 a. exactement trois règles nomment l espace `devis` : l envoi, la lecture, la suppression, to authenticated, par mes_entreprises() ; ni UPDATE ni ALL (attendu : 3 | 1 | 1 | 1 | 3 | 0)
+| politiques_attendu_3 | envoi_attendu_1 | lecture_attendu_1 | suppression_attendu_1 | par_mes_entreprises_attendu_3 | update_ou_all_attendu_0
+| ----
+| 3 | 1 | 1 | 1 | 3 | 0
+| (1 row)
+|
+| --- 9 b. treize règles sur storage.objects, une seule UPDATE (« remplacement de mes fichiers », fermée) (attendu : 13 | 1)
+| regles_attendu_13 | update_fermee_attendu_1
+| ----
+| 13 | 1
+| (1 row)
+|
+| --- 9 c. ranger_le_document : definer, volatile, search_path, authenticated seul, `collate "C"` (attendu : t | v | t | t | f | t | t)
+| definer_attendu_t | volatilite_attendu_v | reglage_attendu_t | authenticated_attendu_t | anon_attendu_f | pas_public_attendu_t | collate_c_attendu_t
+| ----
+| t | v | t | t | f | t | t
+| (1 row)
+|
+| --- 9 d. mes_devis_en_liste : invoker, stable, search_path, authenticated seul, `collate "C"` (attendu : f | s | t | t | f | t | t)
+| definer_attendu_f | volatilite_attendu_s | reglage_attendu_t | authenticated_attendu_t | anon_attendu_f | pas_public_attendu_t | collate_c_attendu_t
+| ----
+| f | s | t | t | f | t | t
+| (1 row)
+|
+|
+| ##### 10. NON-RÉGRESSION DES AUTRES ESPACES #####
+| --- 10 a. A lit son attestation (attendu : 1)
+| BEGIN
+| SET
+| SET
+| a_lit_son_attestation_attendu_1
+| ----
+| 1
+| (1 row)
+|
+| ROLLBACK
+| --- 10 b. A envoie un logo dans son dossier (attendu : INSERT 0 1)
+| BEGIN
+| SET
+| SET
+| bucket_id | name
+| ----
+| logos | a5600000-0000-4000-8000-00000000000a/logo-1764700000001.png
+| (1 row)
+|
+| INSERT 0 1
+| ROLLBACK
+| --- 10 c. P envoie un avatar dans son dossier (attendu : INSERT 0 1)
+| BEGIN
+| SET
+| SET
+| bucket_id | name
+| ----
+| avatars | a5600000-0000-4000-8000-00000000000e/avatar-1.jpg
+| (1 row)
+|
+| INSERT 0 1
+| ROLLBACK
+| --- 10 d. un visiteur lit storage.objects : aucune ligne, et SURTOUT aucune erreur (attendu : 0)
+| BEGIN
+| SET
+| visiteur_lit_attendu_0
+| ----
+| 0
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 11. A SUPPRIME SON COMPTE #####
+| --- 11. ses devis et leurs blocs partent, le FICHIER reste — le ménage est à la fonction Edge compte (attendu : 0 | 0 | 1)
+| BEGIN
+| DELETE 1
+| devis_attendu_0 | blocs_attendu_0 | fichier_reste_attendu_1
+| ----
+| 0 | 0 | 1
+| (1 row)
+|
+| ROLLBACK
+|
+| FIN — 15 refus attendus

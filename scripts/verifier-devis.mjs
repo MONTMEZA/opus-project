@@ -4997,8 +4997,16 @@ console.log('\n  22. qui nomme les tables du devis — une liste FERMÉE');
      `security invoker`, appelables par personne. `fige_le_devis` n'y est
      pas : elle ne lit que NEW et OLD. Même liste dans `essais-section-49.sql`
      (cas 27a) et dans `verifier-legal` (liste « devis »). */
-  const FERMEE = ['fige_la_ligne_de_devis', 'fige_le_bloc', 'instantane_du_devis', 'mes_donnees', 'motifs_refus_remise',
-    'recalcule_devis', 'tient_le_devis', 'valider_devis'];
+  /* …ET DEUX DE PLUS DEPUIS 2c-3b-3 (section 56, décidé au commit du
+     schéma ; cahier 2c-3b §5.3 et §5.4). `ranger_le_document` LIT le devis
+     (sous sa garde OP027, `for no key update`) et n'écrit que les colonnes
+     du DOCUMENT du bloc figé — jamais le devis ; `security definer`, la
+     seconde exception nommée de C16, dont `verifier-legal` compare le corps
+     entier, et l'essai 56 la tient. `mes_devis_en_liste` LIT les devis de
+     l'appelant pour les trier : `security invoker`, la RLS tient. Même liste
+     dans `essais-section-49.sql` (cas 27a) et dans `verifier-legal`. */
+  const FERMEE = ['fige_la_ligne_de_devis', 'fige_le_bloc', 'instantane_du_devis', 'mes_devis_en_liste', 'mes_donnees',
+    'motifs_refus_remise', 'ranger_le_document', 'recalcule_devis', 'tient_le_devis', 'valider_devis'];
   const nomment = [...new Set(FONCTIONS.filter((f) => /\bpublic\s*\.\s*devis(_lignes|_tva)?\b/i.test(f.corps)).map((f) => f.nom))].sort();
   const enTrop = nomment.filter((n) => !FERMEE.includes(n));
   const enMoins = FERMEE.filter((n) => !nomment.includes(n));
@@ -5044,9 +5052,10 @@ console.log('\n  22. qui nomme les tables du devis — une liste FERMÉE');
     && /\bpublic\.devis(_lignes|_tva)?\b|\bdevis(_lignes|_tva)?\b/i.test(f.corps)));
   const definer = FONCTIONS.filter((f) => nomment.includes(f.nom) && /security\s+definer/i.test(f.attributs)).map((f) => f.nom);
   /* 2c-3b-1 : et `valider_devis`, l'exception NOMMÉE de C16 (voir la liste
-     fermée ci-dessus). */
-  verifier('…et parmi elles, `recalcule_devis` et `valider_devis` (2c-3b-1) SEULES sont `security definer`',
-    json([...new Set(definer)].sort()) === json(['recalcule_devis', 'valider_devis']), json(definer));
+     fermée ci-dessus) ; 2c-3b-3 : et `ranger_le_document`, la seconde. */
+  verifier('…et parmi elles, `ranger_le_document` (2c-3b-3), `recalcule_devis` et `valider_devis` (2c-3b-1) SEULES sont '
+    + '`security definer`',
+  json([...new Set(definer)].sort()) === json(['ranger_le_document', 'recalcule_devis', 'valider_devis']), json(definer));
 }
 
 console.log('\n  23. la place — la 49 entre la 48 et l’export ; `mes_donnees()` la dernière fonction ; le balayage le dernier bloc');
@@ -5256,9 +5265,11 @@ console.log('\n  26. l’essai et le témoin');
       [/\bp\.prosecdef\s+and\s+has_function_privilege\(\s*'authenticated'\s*,\s*p\.oid\s*,\s*'execute'\s*\)\s*\)/i.test(q), 'la clause `p.prosecdef and has_function_privilege(\'authenticated\', p.oid, \'execute\')` seule'],
       [!/\banon\b/i.test(q) && !/\bor\b/i.test(q), 'ni `anon`, ni `or`'],
       /* 32 depuis 2c-3b-1 : `valider_devis`, l'exception NOMMÉE de C16
-         (section 55, décidé au commit du schéma). */
-      [/\bas\s+definer_ouvertes_attendu_32\b/i.test(q) && noms.length === 32 && new Set(noms).size === 32
-        && noms.includes("'valider_devis'"), `\`definer_ouvertes_attendu_32\` et 32 noms distincts, \`valider_devis\` compris (${noms.length} lus)`],
+         (section 55, décidé au commit du schéma). 33 depuis 2c-3b-3 :
+         `ranger_le_document`, la seconde (section 56). */
+      [/\bas\s+definer_ouvertes_attendu_33\b/i.test(q) && noms.length === 33 && new Set(noms).size === 33
+        && noms.includes("'valider_devis'") && noms.includes("'ranger_le_document'"),
+      `\`definer_ouvertes_attendu_33\` et 33 noms distincts, \`valider_devis\` et \`ranger_le_document\` compris (${noms.length} lus)`],
     ].filter(([ok]) => !ok).map(([, quoi]) => quoi);
     return { ok: pourquoi.length === 0, pourquoi: pourquoi.length ? `manque : ${pourquoi.join(' ; ')}` : 'tenu' };
   })();
@@ -5266,7 +5277,7 @@ console.log('\n  26. l’essai et le témoin');
     [/pg_get_function_sqlbody\s*\(\s*p\.oid\s*\)/i.test(c27) && /\bp\.prosrc\b/i.test(c27), '27a : le corps lu dans `prosrc` ET `prosqlbody`'],
     [c27.length > 0 && !/\(\?!\\s\*\\\(\)/.test(c27), '27a : AUCUN regard en avant `(?!\\s*\\()` dans le motif (il cachait N9)'],
     [anon27b.ok, `27b : les \`definer\` appelables SANS COMPTE (par anon), au prédicat SEUL, en liste fermée VIDE (\`definer_anon_attendu_aucune\`) — ${anon27b.pourquoi}`],
-    [auth27b.ok, `27b bis : les \`definer\` appelables par un compte connecté (authenticated), au prédicat SEUL, en liste fermée de 32 noms (31 jusqu’à 2c-3b-1) — ${auth27b.pourquoi}`],
+    [auth27b.ok, `27b bis : les \`definer\` appelables par un compte connecté (authenticated), au prédicat SEUL, en liste fermée de 33 noms (31 jusqu’à 2c-3b-1, 32 jusqu’à 2c-3b-3) — ${auth27b.pourquoi}`],
     [/definer_fermees_attendu_\d+/.test(c27) && /p\.prosecdef\s+and\s+not\s+\(has_function_privilege\('anon'/i.test(c27), '27c : les `definer` NON appelables (déclencheurs compris), en liste fermée'],
     [/\bpg_rewrite\b/i.test(c27) && /\bpg_depend\b/i.test(c27), '27d-e : dépendances, vues et règles'],
     [/\bpg_trigger\b[\s\S]*?not\s+t\.tgisinternal/i.test(c27), '27f : les déclencheurs posés sur les trois tables'],
@@ -10162,16 +10173,21 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
      2c-3b §3.6) : `valider_devis` lève OP027 sur sa première lecture du
      devis (`est_mon_entreprise`, `for no key update`), la même phrase ;
      `apercu_du_devis` n'en lève pas lui-même — son OP027 vient
-     d'`instantane_du_devis`, qu'il appelle (essai 55, cas 8). */
+     d'`instantane_du_devis`, qu'il appelle (essai 55, cas 8).
+     QUATRE DEPUIS 2c-3b-3 (section 56, décidé au commit du schéma ; cahier
+     2c-3b §5.3) : `ranger_le_document` lève OP027 sur SA première lecture
+     du devis, la même phrase, AVANT tout OP034 — B ne doit pas apprendre
+     qu'un devis de A existe et n'est pas validé (essai 56, cas 5 h). */
   const levees027 = (nom) => [...sansEspaces(corpsDe(nom)).matchAll(/raise exception '((?:[^']|'')*)' using errcode = 'OP027'/gi)]
     .map((m) => m[1].replace(/''/g, "'"));
-  verifier('OP027 : levé TROIS fois dans tout le schéma, une par `motifs_refus_remise`, une par `instantane_du_devis` (2c-3a) et une '
-    + 'par `valider_devis` (2c-3b-1), avec la phrase de `REFUS_REMISE.OP027` (erreurs.js), octet pour octet — « n’existe pas » et '
-    + '« pas le vôtre » dans la MÊME phrase',
-  op027.length === 3 && op027Partout === 3 && op027.every((p) => p === ERR.REFUS_REMISE.OP027)
+  verifier('OP027 : levé QUATRE fois dans tout le schéma, une par `motifs_refus_remise`, une par `instantane_du_devis` (2c-3a), une '
+    + 'par `valider_devis` (2c-3b-1) et une par `ranger_le_document` (2c-3b-3), avec la phrase de `REFUS_REMISE.OP027` (erreurs.js), '
+    + 'octet pour octet — « n’existe pas » et « pas le vôtre » dans la MÊME phrase',
+  op027.length === 4 && op027Partout === 4 && op027.every((p) => p === ERR.REFUS_REMISE.OP027)
     && json(levees027('motifs_refus_remise')) === json([ERR.REFUS_REMISE.OP027])
     && json(levees027('instantane_du_devis')) === json([ERR.REFUS_REMISE.OP027])
     && json(levees027('valider_devis')) === json([ERR.REFUS_REMISE.OP027])
+    && json(levees027('ranger_le_document')) === json([ERR.REFUS_REMISE.OP027])
     && ERR.REFUS_REMISE.OP027 === 'Ce devis n’existe pas, ou il n’est pas le vôtre.' && /\bif not found then raise exception 'Ce devis/.test(sansEspaces(corpsMRRbrut))
     && /\bif not found then raise exception 'Ce devis/.test(sansEspaces(corpsDe('instantane_du_devis'))),
   json(op027));

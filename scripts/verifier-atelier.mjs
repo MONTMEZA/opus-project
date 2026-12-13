@@ -497,8 +497,13 @@ console.log('\nLes essais SQL : une liste fermée, hors de cette commande (étap
      une urgence, la validation ensuite : P4 ne jouait que l'autre ordre, sur
      un devis sans lien, et cet ordre-ci s'interbloquait (40P01, mesuré) tant
      que `preparer_suppression_compte()` ne prenait pas la fiche en premier.
-     47 entrées. */
-  const FIGES = { essais: 36, procedures: 9, parites: 2 };
+     47 entrées.
+     2c-3b-3 (cahier 2c-3b v2, §5.5) : 36 → 37 essais, `essais-section-56`
+     (le document d'un devis validé : l'espace privé `devis` et ses trois
+     règles, `ranger_le_document` et ses refus OP027 et OP034, `deja`,
+     « Mes devis » triés par la base et leur borne, la suppression en entier
+     de la décision Q2) entre dans la liste : 48 entrées. */
+  const FIGES = { essais: 37, procedures: 9, parites: 2 };
   const HORS_LISTE_FIGEE = ['essais-section-49-temoin'];
   verifier(`${FIGES.essais} essais, ${FIGES.procedures} procédures à deux sessions, ${FIGES.parites} parité : `
     + `${FIGES.essais + FIGES.procedures + FIGES.parites} entrées, le nombre figé`,

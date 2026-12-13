@@ -1586,7 +1586,10 @@ create policy "envoi de mes fichiers" on storage.objects
 --  nouveau fichier est un nouveau chemin, et l'application n'envoie que des
 --  chemins horodatés, toujours neufs ; chacun peut retirer SES photos
 --  publiques (avatars, bannières, publications), jamais une pièce jointe, un
---  justificatif ni un devis.
+--  justificatif ni un devis. UNE exception, décidée depuis (Q2, le
+--  10/12/2026) et posée par l'espace lui-même, en section 56 : le document
+--  d'un devis validé se retire avec son devis, quand on supprime le devis
+--  EN ENTIER.
 --
 --  « remplacement » reste écrite, fermée (`using (false)`) : sur la vraie
 --  base, le connecteur refuse un ordre qui commence par `drop`, et une règle
@@ -20058,6 +20061,260 @@ comment on function public.valider_devis(uuid, text, integer, integer) is
   '(OP031), un fichier cité absent (OP032) ; puis donne le numéro par le compteur, fige la photo et '
   'passe le devis à « remis ». Security definer, exception nommée à C16. Section 55.7 (lot 2c, étape '
   '2c-3b-1).';
+
+-- ==========================================================================
+--  56. LE DOCUMENT D'UN DEVIS VALIDÉ — un espace PRIVÉ, `devis`
+--      (lot 2c, étape 2c-3b-3, cahier 2c-3b v2 §5)
+--
+--  Le PDF d'un devis validé est fabriqué par le TÉLÉPHONE (WebKit, la page
+--  de la section 55 recomposée dans ses versions), envoyé dans
+--  `devis/<pro_id>/<devis_id>.pdf`, puis `ranger_le_document` relève dans
+--  `storage.objects` son type, sa taille et son eTag, et les écrit dans les
+--  quatre colonnes du DOCUMENT du bloc figé (55.4). La base ne lit JAMAIS le
+--  PDF : la preuve du CONTENU est le bloc figé et ses versions, pas le PDF.
+--
+--  RIEN NE S'EN SERT ENCORE : les fonctions de l'application qui envoient,
+--  rangent et listent naissent en 2c-3b-4, AVEC leur écran (une fonction
+--  que personne n'appelle est le « bouton §18 »). Cette section pose ce que
+--  la base doit savoir faire AVANT : l'espace, ses trois règles, la relecture
+--  du fichier, et la liste de « Mes devis » triée par la base.
+--
+--  POSÉE ICI, APRÈS LA SECTION 55 : ses règles et ses fonctions nomment
+--  `devis_figes` (55.4) et appellent `mes_entreprises()` (49.7) — une
+--  politique est analysée à sa création. Avant l'export RGPD (42) et le
+--  balayage des portes (43), qui restent les derniers blocs. L'export n'y
+--  gagne rien : les colonnes du document vivent dans `devis_figes`, qu'il
+--  rend déjà (`mes_devis_valides`) ; le FICHIER, lui, ne s'exporte pas plus
+--  qu'un logo ou un justificatif.
+--
+--  CE QUI EST MESURÉ (PostgreSQL 16, grappe privée) :
+--  `essais-section-56.sql` — l'envoi (refusé pour un brouillon, un autre
+--  nom, le dossier d'un autre ; accepté pour le bon), le rangement et ses
+--  refus, `deja`, un fichier remplacé, B, `anon`, la liste et sa borne, le
+--  catalogue, et la non-régression des dix règles d'avant.
+-- ==========================================================================
+
+-- --------------------------------------------------------------------------
+--  56.1 L'espace — privé, PDF seul, borné en taille.
+--
+--  10 Mio (10 485 760 octets) : un devis de 500 lignes de 2 000 caractères,
+--  le pire que la base accepte, fait 401 536 octets (226 pages) sous
+--  Chromium à l'échelle de l'iPhone (mesuré par le cahier, annexe A) ; la
+--  borne laisse un facteur 26. C'est la MÊME borne que la contrainte
+--  `devis_fige_document_check` (55.4) : un fichier que l'espace accepte, le
+--  bloc peut le ranger. Le type est un FILET côté serveur : storage-api ne
+--  lit que le type DÉCLARÉ par l'envoi, pas les octets (mesuré en M2 sur
+--  `logos`). On n'écrase rien (`on conflict do nothing`), puis on pose les
+--  bornes sur la ligne, qu'elle vienne de naître ou non : `schema.sql` se
+--  rejoue.
+-- --------------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('devis', 'devis', false, 10485760, array['application/pdf'])
+on conflict (id) do nothing;
+update storage.buckets
+   set public = false,
+       file_size_limit = 10485760,
+       allowed_mime_types = array['application/pdf']
+ where id = 'devis';
+
+-- --------------------------------------------------------------------------
+--  56.2 Qui envoie, qui lit, qui retire — `to authenticated`, par
+--  `mes_entreprises()` : les raisons de la section 54.2, au mot près (une
+--  sous-requête NON corrélée ; aucune conversion du nom en `uuid` ; `to
+--  authenticated` OBLIGATOIRE, sinon toute requête d'un visiteur sur le
+--  stockage échouerait, `mes_entreprises()` lui étant retirée).
+--
+--  L'ENVOI exige SON dossier, la forme EXACTE du nom (`<pro_id>/<devis_id>
+--  .pdf`, UN niveau : ce que vide la fonction `compte`), ET un devis VALIDÉ
+--  de ce nom-là : on ne range pas le document d'un brouillon, et il n'y a
+--  qu'UN nom possible par devis. La sous-requête lit `devis` sous la RLS de
+--  l'appelant (ses devis seulement) ; `objects.name` y est qualifié, pour
+--  qu'aucune colonne de `devis` ne puisse jamais le capter.
+--
+--  LA LECTURE est INDISPENSABLE MÊME POUR ENVOYER : storage-api relit la
+--  ligne qu'il vient d'insérer (RETURNING ; la note de la section 54.2).
+--
+--  LA SUPPRESSION EST UNE EXCEPTION À D5 (section 13), POUR CE SEUL ESPACE
+--  — décision Q2 du propriétaire, le 10/12/2026 : un devis validé se
+--  supprime EN ENTIER, avec son document. Elle sert un seul geste de
+--  l'application, « Supprimer ce devis » (2c-3b-4), qui retire le PDF PUIS
+--  le devis. Ce qu'elle permet aussi à un client modifié — retirer le PDF
+--  d'un devis qu'il garde, puis en ranger un autre — c'est l'artisan contre
+--  lui-même, et ce n'est pas nouveau : la base ne lit jamais le contenu du
+--  PDF, et un client modifié pouvait déjà envoyer n'importe quel PDF la
+--  première fois. La preuve du contenu reste le bloc figé.
+--
+--  AUCUNE POLITIQUE DE REMPLACEMENT : « remplacement de mes fichiers » est
+--  fermée pour tous les espaces (section 13). Un second envoi du même nom
+--  rend « déjà là » (409), jamais un remplacement. AUCUNE POLITIQUE POUR
+--  L'ADMINISTRATION : personne d'autre que l'artisan ne lit ses devis par
+--  l'application.
+-- --------------------------------------------------------------------------
+drop policy if exists "envoi de mes devis" on storage.objects;
+create policy "envoi de mes devis" on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'devis'
+    and (storage.foldername(name))[1] in (select e::text from public.mes_entreprises() e)
+    and name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}[.]pdf$'
+    and exists (select 1 from public.devis d
+                 where d.statut = 'remis'
+                   and d.pro_id::text || '/' || d.id::text || '.pdf' = objects.name)
+  );
+
+drop policy if exists "lecture de mes devis" on storage.objects;
+create policy "lecture de mes devis" on storage.objects
+  for select to authenticated using (
+    bucket_id = 'devis'
+    and (storage.foldername(name))[1] in (select e::text from public.mes_entreprises() e)
+  );
+
+drop policy if exists "suppression de mes devis" on storage.objects;
+create policy "suppression de mes devis" on storage.objects
+  for delete to authenticated using (
+    bucket_id = 'devis'
+    and (storage.foldername(name))[1] in (select e::text from public.mes_entreprises() e)
+  );
+
+-- --------------------------------------------------------------------------
+--  56.3 Ranger le document — relit `storage.objects`, et n'écrit que les
+--  quatre colonnes du DOCUMENT du bloc figé (`fige_le_bloc` refuse tout le
+--  reste : 55.4).
+--
+--  `security definer` : elle écrit le bloc, qu'aucun client n'écrit. Elle
+--  vérifie elle-même, dans CET ordre :
+--    - OP027 d'abord, la garde `est_mon_entreprise` dans la PREMIÈRE lecture
+--      du devis — la seule barrière : sans elle, B rangerait le document de
+--      A (essai 56, une copie DÉRIVÉE sans la garde) ;
+--    - OP034 si le devis n'est pas validé (ou, cas de l'éditeur SQL, s'il
+--      n'a pas de bloc) ;
+--    - OP034 si l'objet manque, si son type DÉCLARÉ n'est pas
+--      `application/pdf`, si sa taille sort de 1 à 10 485 760 octets, ou si
+--      son eTag n'a pas la forme que `devis_fige_document_check` exige —
+--      sans cette dernière garde, un eTag absent rendrait `deja` aveugle
+--      (deux vides se valent), et un eTag d'une autre forme lèverait 23514,
+--      en anglais. La taille est lue par sa FORME avant d'être convertie :
+--      jamais une erreur de conversion.
+--  La relecture n'est pas une politesse : la COPIE du stockage n'applique ni
+--  les types ni la taille de l'espace d'arrivée (mesuré en M2 sur `logos`).
+--  Elle ne voit que le type ANNONCÉ : un PNG envoyé comme `application/pdf`
+--  est rangé — d'où « n'a pas le type d'un PDF », jamais « n'est pas un
+--  PDF ».
+--
+--  Une seconde fois avec le même objet (même eTag, même taille) : la même
+--  réponse, `deja: true`, et rien n'est récrit. Un autre objet sous le même
+--  nom (retiré, puis envoyé de nouveau) : les colonnes du document sont
+--  récrites. `collate "C"` sur le nom : l'index du stockage est
+--  `(bucket_id, name collate "C")`, et `o.name = x` ne le prend pas (mesuré
+--  par la critique BS, BS-9).
+-- --------------------------------------------------------------------------
+create or replace function public.ranger_le_document(p_devis uuid)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public
+as $$
+declare
+  d        record;
+  f        record;
+  v_meta   jsonb;
+  v_chemin text;
+  v_octets bigint;
+begin
+  select x.id, x.pro_id, x.statut into d
+    from public.devis x
+   where x.id = p_devis
+     and public.est_mon_entreprise(x.pro_id)
+     for no key update;
+  if not found then
+    raise exception 'Ce devis n’existe pas, ou il n’est pas le vôtre.'
+      using errcode = 'OP027';
+  end if;
+  select ff.document_chemin, ff.document_octets, ff.document_etag into f
+    from public.devis_figes ff where ff.devis_id = d.id for update;
+  if d.statut <> 'remis' or not found then
+    raise exception 'Ce devis n’est pas validé : il n’a pas encore de document à ranger.'
+      using errcode = 'OP034';
+  end if;
+  v_chemin := d.pro_id::text || '/' || d.id::text || '.pdf';
+  select o.metadata into v_meta
+    from storage.objects o
+   where o.bucket_id = 'devis' and o.name collate "C" = v_chemin;
+  if coalesce(v_meta->>'size', '') ~ '^[1-9][0-9]{0,7}$' then
+    v_octets := (v_meta->>'size')::bigint;
+  end if;
+  if v_meta is null
+     or coalesce(v_meta->>'mimetype', '') <> 'application/pdf'
+     or coalesce(v_octets, 0) not between 1 and 10485760
+     or coalesce(v_meta->>'eTag', '') !~ '^"?[0-9A-Za-z-]{8,64}"?$' then
+    raise exception 'Le document de ce devis n’est pas arrivé, ou il n’a pas le type d’un PDF : rangez-le de nouveau. Votre devis, lui, reste validé.'
+      using errcode = 'OP034';
+  end if;
+  if f.document_chemin is not null
+     and f.document_etag = v_meta->>'eTag'
+     and f.document_octets = v_octets then
+    return jsonb_build_object('chemin', f.document_chemin, 'octets', f.document_octets, 'deja', true);
+  end if;
+  update public.devis_figes
+     set document_chemin = v_chemin, document_octets = v_octets,
+         document_etag = v_meta->>'eTag', document_range_le = now()
+   where devis_id = d.id;
+  return jsonb_build_object('chemin', v_chemin, 'octets', v_octets, 'deja', false);
+end;
+$$;
+revoke all on function public.ranger_le_document(uuid) from public, anon;
+grant execute on function public.ranger_le_document(uuid) to authenticated;
+
+comment on function public.ranger_le_document(uuid) is
+  'Range le document d’un devis validé : relit dans storage.objects le PDF envoyé dans '
+  'devis/<pro_id>/<devis_id>.pdf (type annoncé, taille, eTag) et l’écrit dans les colonnes du document '
+  'du bloc figé, et rien d’autre. OP027 (pas le vôtre), OP034 (pas validé, ou fichier absent ou '
+  'd’une autre forme) ; une seconde fois avec le même fichier : deja. Ne lit jamais le PDF. Security '
+  'definer, exception nommée à C16. Section 56.3 (lot 2c, étape 2c-3b-3).';
+
+-- --------------------------------------------------------------------------
+--  56.4 « Mes devis » triés PAR LA BASE — ce qui attend d'abord (un devis
+--  validé dont le document n'est pas rangé, ou dont le fichier a disparu),
+--  puis les brouillons, puis les devis validés ; dans chaque groupe, le plus
+--  récent d'abord (`remis_le`, sinon `modifie_le`), puis l'identifiant. 201
+--  au plus (la borne de « Mes devis », 200, plus un pour savoir qu'il y en a
+--  d'autres), 1 au moins.
+--
+--  `security invoker` : la RLS de `devis`, de `devis_figes` et de
+--  `storage.objects` (« lecture de mes devis ») tient ; un particulier, un
+--  autre artisan n'y voient rien. Une fonction et pas une lecture PostgREST :
+--  le tri par état demande `devis_figes` et `storage.objects`, et aucune vue
+--  ne peut nommer `devis` (`verifier-legal`).
+-- --------------------------------------------------------------------------
+create or replace function public.mes_devis_en_liste(p_limite integer default 201)
+returns table (devis jsonb, etat text)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select to_jsonb(x.d) as devis, x.etat
+    from (select d,
+                 case when d.statut = 'brouillon' then 'brouillon'
+                      when f.document_chemin is null
+                        or not exists (select 1 from storage.objects o
+                                        where o.bucket_id = 'devis'
+                                          and o.name collate "C" = f.document_chemin) then 'a_ranger'
+                      else 'valide' end as etat
+            from public.devis d
+            left join public.devis_figes f on f.devis_id = d.id
+           where d.pro_id in (select public.mes_entreprises())) x
+   order by case x.etat when 'a_ranger' then 0 when 'brouillon' then 1 else 2 end,
+            coalesce((x.d).remis_le, (x.d).modifie_le) desc, (x.d).id
+   limit least(greatest(coalesce(p_limite, 201), 1), 201)
+$$;
+revoke all on function public.mes_devis_en_liste(integer) from public, anon;
+grant execute on function public.mes_devis_en_liste(integer) to authenticated;
+
+comment on function public.mes_devis_en_liste(integer) is
+  'Les devis de l’entreprise de l’appelant, chacun avec son état (a_ranger, brouillon, valide), triés '
+  'par la base : à ranger d’abord, puis les brouillons, puis les validés, le plus récent d’abord ; '
+  '201 au plus. Security invoker : la RLS tient. Section 56.4 (lot 2c, étape 2c-3b-3).';
 
 -- --------------------------------------------------------------------------
 --  42. L'EXPORT RGPD — et pourquoi il est le DERNIER

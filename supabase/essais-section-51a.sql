@@ -266,7 +266,11 @@ select bool_or(policyname = 'remplacement de mes fichiers' and cmd = 'UPDATE' an
                and qual = '((bucket_id = ANY (ARRAY[''avatars''::text, ''bannieres''::text, ''publications''::text])) AND ((storage.foldername(name))[1] = (auth.uid())::text))') as liste_a_soi
   from pg_policies where schemaname = 'storage' and tablename = 'objects';
 
-\echo '--- B13. le CATALOGUE : les seules règles UPDATE, DELETE ou ALL de storage.objects sont ces deux-là (attendu : remplacement de mes fichiers:UPDATE, suppression de mes fichiers:DELETE — avant le lot : les mêmes NOMS ; c est leur texte qui change, et B12 le lit)'
+-- Depuis 2c-3b-3 (section 56), une TROISIÈME : « suppression de mes devis »,
+-- l'exception à D5 décidée le 10/12/2026 (Q2) pour le seul espace `devis` —
+-- un devis validé se supprime EN ENTIER, avec son document. L'essai 56 la
+-- tient (son texte, son dossier).
+\echo '--- B13. le CATALOGUE : les seules règles UPDATE, DELETE ou ALL de storage.objects sont ces trois-là (attendu : remplacement de mes fichiers:UPDATE, suppression de mes devis:DELETE, suppression de mes fichiers:DELETE — avant le lot : les mêmes NOMS sans celle des devis, née en 2c-3b-3 ; c est leur texte qui change, et B12 le lit)'
 select string_agg(policyname || ':' || cmd, ', ' order by policyname) as regles_de_modification
   from pg_policies where schemaname = 'storage' and tablename = 'objects' and cmd in ('UPDATE', 'DELETE', 'ALL');
 

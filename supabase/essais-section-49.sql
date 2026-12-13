@@ -1258,7 +1258,7 @@ select t as table_,
 -- ÉCRIT le devis (son numéro, son statut) et lit ses lignes : `security
 -- definer`, parce qu'elle écrit ce qu'aucun client n'écrit (le numéro, le
 -- compteur, le bloc figé), et l'artisan l'appelle — elle entre dans 27b
--- (`definer_ouvertes_attendu_32`), sa garde OP027 écrite dans sa première
+-- (`definer_ouvertes_attendu_32`, 33 depuis 2c-3b-3), sa garde OP027 écrite dans sa première
 -- lecture du devis, sa forme entière tenue par `verifier-legal`, et son
 -- essai est `essais-section-55.sql`. `fige_la_ligne_de_devis()` lit le statut
 -- du devis d'une ligne (un devis validé ne change plus de lignes) et
@@ -1268,6 +1268,19 @@ select t as table_,
 -- `fige_le_devis()` n'y est pas : elle ne lit que NEW et OLD. Et la liste
 -- `definer` de 27a gagne `valider_devis` — trié, désormais, pour que le
 -- nom de la colonne puisse l'écrire.
+--
+-- ET À 2c-3b-3 (section 56, décidé au commit du schéma ; cahier 2c-3b
+-- §5.3 et §5.4) : DEUX fonctions de plus nomment la table `devis`.
+-- `ranger_le_document()` LIT le devis (son statut, la garde OP027 dans sa
+-- première lecture) et ÉCRIT les seules colonnes du document du bloc figé :
+-- `security definer`, parce qu'aucun client n'écrit le bloc, et l'artisan
+-- l'appelle — elle entre dans 27b (33 ouvertes), sa forme entière tenue par
+-- `verifier-legal` (l'exception nommée de C16, comme `valider_devis`), et
+-- son essai est `essais-section-56.sql`. `mes_devis_en_liste()` lit les
+-- devis, leurs blocs et le stockage pour les trier : `security invoker`, la
+-- RLS tient. Le nom de la colonne de 27a, qui listait les `definer`, ne
+-- peut plus les écrire (63 caractères au plus pour un nom) : la liste est
+-- comparée dans la session, et l'oracle voit un booléen.
 \echo '--- 27a. le motif : qui nomme les tables (prosrc + prosqlbody, guillemets dépliés, commentaires et chaînes retirés, AUCUN regard en avant)'
 with corps as (
   select n.nspname, p.proname, p.prosecdef,
@@ -1283,9 +1296,11 @@ with corps as (
    where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and p.prokind in ('f', 'p')
 )
 select string_agg(nspname || '.' || proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M')
-         = 'public.fige_la_ligne_de_devis, public.fige_le_bloc, public.instantane_du_devis, public.mes_donnees, public.motifs_refus_remise, public.recalcule_devis, public.tient_le_devis, public.valider_devis' as liste_fermee_attendu_t,
+         = 'public.fige_la_ligne_de_devis, public.fige_le_bloc, public.instantane_du_devis, public.mes_devis_en_liste, public.mes_donnees, public.motifs_refus_remise, public.ranger_le_document, public.recalcule_devis, public.tient_le_devis, public.valider_devis' as liste_fermee_attendu_t,
        string_agg(nspname || '.' || proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M') as qui_les_nomme,
-       string_agg(proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and prosecdef) as definer_attendu_recalcule_devis_valider_devis,
+       string_agg(proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and prosecdef)
+         = 'ranger_le_document, recalcule_devis, valider_devis' as definer_trois_attendu_t,
+       string_agg(proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and prosecdef) as qui_est_definer,
        count(*) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and proname ~ '^admin_') as admin_attendu_0
   from corps;
 -- 27b EN DEUX LISTES (étape 0 de 2c-3a, C6 de son cahier) : la
@@ -1303,20 +1318,20 @@ select coalesce(string_agg(p.proname, ', ' order by p.proname), '(aucune)') as d
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
  where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and p.prosecdef
    and has_function_privilege('anon', p.oid, 'execute');
-\echo '--- 27b bis. sans texte : les fonctions security definer EXÉCUTABLES par un compte connecté (authenticated), comparées à la liste relevée le 21/10/2026, plus admin_valider_pieces (lot S-a, 25/10/2026 : valider la pièce que l administration a vue) et peut_faire_un_devis (lot S-b, 26/10/2026 : dire AVANT la saisie si un nouveau devis peut se rattacher à une demande, sans rien dire d une demande qui n est pas à l appelant) et remonter_publication (lot S-c, 30/10/2026 : la seule écriture de la remise en avant, et de son historique, que le client ne peut pas écrire), et quatre du lot S-d (30/10/2026) : profil_public (la fiche publique d un particulier, ville aux seuls pros), ma_fiche_pro (SA fiche pro entière, colonnes privées comprises), admin_etat_des_fiches (la suspension, pour l administration seule) et mes_donnees_sans_masquage (ce que la RLS cacherait à tort dans l export, et seulement ce qui concerne l appelant), et une de 2c-3b-1 (10/12/2026) : valider_devis (la seule écriture du numéro, du compteur et du bloc figé d un devis, l exception nommée de C16) — une NOUVELLE, quelle qu elle soit, rougit'
+\echo '--- 27b bis. sans texte : les fonctions security definer EXÉCUTABLES par un compte connecté (authenticated), comparées à la liste relevée le 21/10/2026, plus admin_valider_pieces (lot S-a, 25/10/2026 : valider la pièce que l administration a vue) et peut_faire_un_devis (lot S-b, 26/10/2026 : dire AVANT la saisie si un nouveau devis peut se rattacher à une demande, sans rien dire d une demande qui n est pas à l appelant) et remonter_publication (lot S-c, 30/10/2026 : la seule écriture de la remise en avant, et de son historique, que le client ne peut pas écrire), et quatre du lot S-d (30/10/2026) : profil_public (la fiche publique d un particulier, ville aux seuls pros), ma_fiche_pro (SA fiche pro entière, colonnes privées comprises), admin_etat_des_fiches (la suspension, pour l administration seule) et mes_donnees_sans_masquage (ce que la RLS cacherait à tort dans l export, et seulement ce qui concerne l appelant), et une de 2c-3b-1 (10/12/2026) : valider_devis (la seule écriture du numéro, du compteur et du bloc figé d un devis, l exception nommée de C16), et une de 2c-3b-3 (13/12/2026) : ranger_le_document (la seule écriture des colonnes du document du bloc figé, après relecture du stockage, l exception nommée de C16) — une NOUVELLE, quelle qu elle soit, rougit'
 with ouvertes as (
   select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and p.prosecdef
      and has_function_privilege('authenticated', p.oid, 'execute')
 )
-select count(*) as definer_ouvertes_attendu_32,
+select count(*) as definer_ouvertes_attendu_33,
        coalesce(string_agg(proname, ', ' order by proname) filter (where proname not in (
          'a_deja_une_reponse', 'admin_demandes_pro', 'admin_etat_des_fiches', 'admin_file_verifications', 'admin_metier_demandes', 'admin_refuser_pro',
          'admin_resume', 'admin_retirer_entreprise', 'admin_signalements', 'admin_specialites', 'admin_traiter_demande_pro',
          'admin_traiter_metier_demande', 'admin_traiter_signalement', 'admin_traiter_specialite', 'admin_valider_pieces', 'admin_verifier_pro',
          'annuler_ma_demande_pro', 'completer_ma_demande_pro', 'devenir_pro', 'est_admin', 'est_masque', 'marquer_lus',
          'ma_fiche_pro', 'mes_demandes_recues', 'mes_donnees_sans_masquage', 'mon_compte', 'peut_faire_un_devis',
-         'preparer_suppression_compte', 'profil_public', 'rattacher_mon_siret',
+         'preparer_suppression_compte', 'profil_public', 'ranger_le_document', 'rattacher_mon_siret',
          'remonter_publication', 'valider_devis')), '—') as nouvelles_attendu_tiret
   from ouvertes;
 \echo '--- 27c. sans texte : les fonctions security definer que AUCUN client ne peut appeler (fonctions de déclencheur, recalculs internes), comparées à la liste relevée le 22/10/2026, plus trois du lot S-b (26/10/2026) : maj_nb_reponses_demande (le compteur des réponses d une demande), tait_les_notifications_bloquees (il lit les blocages du DESTINATAIRE) et tient_le_lien_du_devis (il lit les blocages posés par le CLIENT), et une du lot S-d (30/10/2026) : tient_le_signalement (il relève l auteur et l extrait VRAIS de la cible d un signalement, même cachée à celui qui signale), et une du lot 2a (03/11/2026) : recalcule_apres_reduction (il appelle le recalcul quand la réduction sur le total change) — une NOUVELLE rougit, même sans un mot qui nomme les tables (N9 : un déclencheur definer qui écrivait dans le devis d un autre)'
