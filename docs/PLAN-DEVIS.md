@@ -5061,3 +5061,133 @@ Ce que la suite doit savoir :
 
 **La suite** : 2c-3b (numéroter, figer, archiver), ses questions posées au
 début ; puis 2c-4 et 2c-5 (10.28).
+
+### 10.34 Valider et numéroter — 2c-3b-0, -1 et -2 FAITS (10-12/12/2026), 2c-3b-3 et -4 à venir
+
+**Pourquoi cette étape** : un devis remis doit être FIGÉ — un numéro jamais
+redonné à un autre devis de ce compte, et la photo complète de ce que
+l'artisan a vu, gardée
+par la base. 2c-3a a donné à la base le calcul de l'instantané ; 2c-3b le
+fige. Elle se livre en cinq fois, une à la fois (le cahier de la session,
+§0.3) : **2c-3b-0** des gardes, **2c-3b-1** la base sait valider (migration
+1), **2c-3b-2** la page d'un devis validé et l'aperçu en un appel, **2c-3b-3**
+le document rangé (migration 2), **2c-3b-4** le geste, la fiche, « Mes
+devis » et les textes (en deux commits, 4a et 4b). **Une migration passe
+toujours avant le `git pull`.**
+
+**Les décisions du propriétaire** (10/12, vers minuit) :
+**« Valider et numéroter (Recommandé) »** (le nom du bouton ; « Mes devis »
+dira « Validé » ; le nom interne reste `remis`) ; **« Oui, avec
+confirmation (Recommandé) »** (un devis validé se supprime en entier, avec
+son document, après une confirmation qui dit « Vous ne pourrez plus prouver
+ce que vous aviez validé » ; son numéro n'est jamais redonné à un autre
+devis de ce compte) ; **« Phrase
+maintenant, écran après (Recommandé) »** (la phrase des CGU sur ce que
+l'artisan déclare entre avec 2c-3b ; l'écran de ré-acceptation, dans une
+petite étape juste avant le premier vrai devis) ; **« Ta présentation
+seulement (Recommandé) »** (le bouton n'apparaîtra que dans la présentation
+enregistrée dans « Mon entreprise »). Puis « Oui tous est fermer » (11/12,
+la migration 1 et son essai) et « Oui tu peut » (12/12, l'essai de 2c-3b-2).
+
+**Ce qui est fait** :
+
+- **2c-3b-0** (`11630d1`, `3e42dfd`, `7a950ee`, le 10/12) : l'empreinte du
+  code du gabarit dans B.15, gardée par une table écrite EN DUR
+  (`CODES_DU_GABARIT`) ; l'alarme du poids éprouvée par un faux paquet
+  d'un octet de trop ; un allègement de 3 256 octets (TEL-5, ECR-8) ; les
+  refus définitifs étendus à OP003 et OP028 à OP034 (OP027 l'était déjà) :
+  jamais « Réessayer » ;
+- **2c-3b-1** (`f6dd0eb`, `cc40b10`, `6ecc469`, le 10/12) : la section 55 de
+  `schema.sql` (le compteur par entreprise et par année, `statut_d_opus()`,
+  `rendus_acceptes()`, l'empreinte calculée par la base, le bloc figé
+  `devis_figes`, les déclencheurs qui figent, `apercu_du_devis`,
+  `valider_devis`), la section 49 en place (le numéro `DEV-AAAA-NNNN`, le
+  statut `remis`, deux index uniques partiels), l'export, l'essai 55 et cinq
+  procédures à deux sessions (`npm run essais-sql` : 47 entrées). Les codes
+  OP028 à OP033 naissent, OP034 est réservé au rangement ; **le prochain
+  libre est OP035** ;
+- **2c-3b-2** (`7405b0a`, `125e583`, `a50c331`, `550b609`, du 11/12 au soir
+  au 12/12 à 1 h) : la page d'un devis validé, À CÔTÉ de celle de l'aperçu
+  (le numéro, la date du jour de la validation, ni « APERÇU » ni diagonale,
+  « Document d’essai — sans valeur » quand le bloc figé dit « essai » — et
+  pour toujours sur un devis validé pendant l'essai, même quand Opus ne
+  sera plus en essai), `VERSION_GABARIT` 5 → 6 ; un devis validé ne se
+  recompose que
+  dans ses versions, et jamais sans son logo ; l'aperçu en UN appel à
+  `apercu_du_devis` (une seule horloge : TEL-4 de 2c-3a est fermé) ; un
+  septième exemple d'Opus Dev, « Exemple : devis validé », et deux
+  empreintes, Er `542efddb` et Tv `ce041130` ; un allègement de 8 190
+  octets (ce qui ne sert qu'à Opus Dev, sous `if (__DEV__)`).
+
+**Rien ne bouge dans la page de l'aperçu** (B.15 et les deux références
+identiques), et **aucun écran ne valide encore** : le bouton arrive en
+2c-3b-4b.
+
+**Livré dans l'ordre** : 2c-3b-0 poussé ; 2c-3b-1 poussé SANS `git pull`,
+relu, puis **la migration 1 appliquée le 11/12/2026 à 16 h 45** (heure de
+Paris ; `lot_2c_3b_1_valider_devis`, version `20261211154513` en UTC),
+Opus fermé, sous forme gardée (la garde compare le md5 du texte,
+`8a69723d…`), aucune ligne réécrite ;
+**l'essai sur la vraie base** le 11/12 (trois comptes jetables, 161
+vérifications, 160 justes, le seul « ✘ » venant du script) ; puis 2c-3b-2,
+poussé, relu, et **essayé sur la vraie base** le 12/12 (deux comptes
+jetables, 83 vérifications, 81 justes, les deux « ✘ » étant des attentes
+fausses du script). **Les avertissements « NE PAS FAIRE `git pull` AVANT LA
+MIGRATION 2c-3b-1 » des commits `f6dd0eb`, `cc40b10` et `6ecc469` ne valent
+plus.**
+
+**Vérifié** (sur `550b609`) : `npm run verifier` (60 contrôles),
+`npm run essais-sql` (47 entrées), le linter (32), `verifier-apercu`
+(582 vérifications), `mesure-apercu` au navigateur (560 justes ; les
+coupures de 486 devis, 0 écart), les quatre exports et `lire-exports` ;
+GitHub vert. Le `.hbc` iOS publié fait 8 112 711 octets (mesuré par
+GitHub), **15 022 sous l'alarme**. Trois relectures (14, 18 et 27
+constats), aucun grave ; leurs restes sont dans `docs/A-FAIRE.md`, « Après
+l'étape 2c-3b-0 », « -1 » et « -2 ».
+
+**Deux règles de livraison NOUVELLES**, écrites dans CLAUDE.md (section
+2c-3b, et une ligne dans « Comment vérifier ») : (1) une page qui change
+part AVEC une migration d'une ligne qui ajoute le triplet nouveau à
+`rendus_acceptes()`, avant le `git pull` — sinon l'application refusera de
+valider (« La base d’Opus n’est pas encore prête… », avec le bouton en
+2c-3b-4b) et la base refuserait le triplet (OP028). La même règle pour
+`VERSION_COMPOSITION` ; pour `VERSION_INSTANTANE`, que la base écrit
+elle-même (`instantane_du_devis`), c'est une vraie migration de la
+fonction, avec le triplet ajouté dans la même ; (2) avant de monter une
+version de la page, compter les devis « à ranger » (`count(*)` de
+`devis_figes` où `document_chemin is null`), écrire ce nombre dans le
+message du commit, et, s'il n'est pas nul, prévenir le propriétaire AVANT
+le `git pull` — un devis validé non rangé ne se recompose que dans SES
+versions : si son fichier a disparu du téléphone, aucune version future ne
+saura le refaire.
+
+**Ce que la suite doit savoir** :
+
+- **aucun vrai devis ne sera validé pour un vrai client avant la réponse
+  d'un juriste à J-V1** (« Pas encore », 10.33) ; les devis d'essai
+  prennent de vrais numéros de 2026, jamais redonnés à un autre devis du
+  même compte ;
+- **la pièce de l'éditeur SQL** (`preparer_suppression_compte()`, la
+  correction de CON-1 : la validation et la suppression du compte prennent
+  la fiche dans le même ordre) n'est pas collée : le connecteur refuse son
+  corps (18 lignes en `delete from`). Relevé le 12/12 : la vraie base a
+  toujours l'ancienne. **Au plus tard avant 2c-3b-4b** ;
+- **la décision du poids revient au DÉBUT de 2c-3b-4** (15 à 45 Ko de plus,
+  estimés) : sortir la démonstration sans `.env` du paquet publié (environ
+  −103 Ko, MESURÉ le 11/12 dans un clone, avant l'allègement ; un lot à
+  part, une décision de produit), ou relever l'alarme ;
+- **CONTRE-SEC-1, une condition de 2c-3b-4b** : rien n'empêche encore la
+  base de valider un devis dont la page porte un « [à compléter : …] » sans
+  point dans « Pour le remettre » ;
+- **rien de 2c-3b n'a été vu sur l'iPhone** : cinq questions attendent après
+  2c-3b-2 (cahier §10.4), dont Er et Tv, et le mode avion ;
+- au navigateur, la bande « APERÇU » de l'afficheur couvre aussi la page
+  de l'exemple validé, et couvrirait un vrai devis validé ouvert au
+  navigateur (PAGE-7, à régler en 2c-3b-4) ; une connexion temps réel, pour
+  la seconde fois, dont la cause n'est pas établie.
+
+**La suite** : 2c-3b-3 (l'espace privé `devis`, `ranger_le_document`,
+`mes_devis_en_liste`, la migration 2, la fonction `compte` redéployée et
+relue AVANT le `git pull`), puis 2c-3b-4a et 2c-3b-4b, la documentation, et
+le cahier archivé dans `docs/CAHIER-LOT-2C-3B.md` ; puis 2c-4 et 2c-5
+(10.28).

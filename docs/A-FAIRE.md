@@ -7985,7 +7985,9 @@ aucun écran ne valide encore un devis (ce sera 2c-3b-4b).
   lecture le confirmera ensuite. Pourquoi c'est à décider maintenant : sans
   elle, la vraie base garde l'interblocage, et `schema.sql` serait en avance
   sur la base — le défaut que ce projet a déjà payé. Sans effet tant
-  qu'aucun écran ne valide : **au plus tard avant 2c-3b-4b**.
+  qu'aucun écran ne valide : **au plus tard avant 2c-3b-4b**. *Relevé le
+  12/12 à 13 h 11 UTC : pas encore collée* (le md5 du corps vaut toujours
+  `b5267c6b…` ; voir « Après l'étape 2c-3b-2 », (c)).
 - [ ] **CONTRE-SEC-1 (moyen, une décision) — un devis se VALIDE avec
   « [à compléter : …] » sur sa page.** MESURÉ par la contradiction : une RC
   professionnelle échue dont le fichier existe, une liste « Pour le
@@ -8038,9 +8040,9 @@ aucun écran ne valide encore un devis (ce sera 2c-3b-4b).
   rougirait sur un dépôt juste (MESURÉ sous une horloge fausse). La
   correction, mesurée par la contradiction, se fera avec la prochaine
   retouche de l'essai 55.
-- [ ] **CTL-7** : le message de `cc40b10` présente sa liste de trous comme
-  complète ; d'autres ont été mesurés depuis (CTL-1 à CTL-5, fermés ici). À
-  dire dans la documentation de 2c-3b-1 (CLAUDE.md).
+- [x] **CTL-7** : le message de `cc40b10` présente sa liste de trous comme
+  complète ; d'autres ont été mesurés depuis (CTL-1 à CTL-5, fermés ici).
+  C'est dit dans la section 2c-3b de CLAUDE.md (13/12).
 - [ ] **CTL-8 (mineur)** : la phrase d'OP029 (« ce devis a changé depuis
   votre aperçu… ») oublie une cause : une règle d'Opus (le jour où `STATUT`
   quitte `'essai'`, chaque aperçu ouvert avant fera dire à l'artisan qu'il a
@@ -8048,6 +8050,13 @@ aucun écran ne valide encore un devis (ce sera 2c-3b-4b).
   `REFUS_VALIDATION` dans `src/lib/erreurs.js`, `PH_OP029` de l'essai 55, le
   corps copié dans `verifier-legal`, et l'oracle. Elle touche `src/` : avec
   les textes de 2c-3b-4b.
+- [ ] **Un commentaire de `schema.sql` en dit trop (relevé le 13/12 par la
+  relecture de la documentation)** : celui de 49.4 octies dit que « seul un
+  superutilisateur qui fait taire les déclencheurs » passe outre le
+  figeage. C'est faux, et 55.5 le dit juste : l'éditeur SQL qui pose AUSSI
+  un compteur passe lui aussi (MESURÉ, message de `6ecc469`) — une garde
+  contre l'erreur, pas contre un geste délibéré. Un commentaire seulement :
+  à corriger avec la prochaine retouche de `schema.sql` (2c-3b-3).
 - [ ] **Vu en passant (LU)** : « Reprendre le brouillon le plus récent »
   (`devisDeLaDemandeSupabase`, `api.js`) ne filtre pas les devis validés ; le
   jour où un devis lié à une demande sera validé, il serait proposé comme un
@@ -8192,6 +8201,23 @@ d'Opus Dev la montre.
 
 **(b) Ce qui reste**
 
+- [ ] **UNE DÉCISION À PRENDRE AVEC VOUS AU DÉBUT DE 2c-3b-4 : le poids.**
+  Mesuré par GitHub sur `550b609` (le 12/12, le job `verifier`) : le `.hbc`
+  iOS publié fait 8 112 711 octets, **15 022 sous l'alarme** de 8 127 733.
+  2c-3b-4 (la fiche, « Mes devis », le bouton, la chaîne, les textes)
+  ajoutera probablement de 15 à 45 Ko (estimé par le cahier, §8) : il ne
+  restera plus de marge. Deux voies, et le choix est le vôtre :
+  **sortir la démonstration sans `.env` du paquet publié** (environ −103 Ko,
+  MESURÉ le 11/12 dans un clone, avant l'allègement, par l'anatomie du
+  paquet — X5 ; un lot à part, et une décision de produit : Opus publié sans
+  `.env` n'aurait plus de démonstration — que ce mode ne serve plus en
+  version publiée est DÉDUIT), ou **relever l'alarme** — une alarme qu'Opus
+  s'est fixée le 01/12, pas une limite d'Apple : la dépasser ne casse rien.
+  Votre décision du 02/12, « Garder la limite (Recommandé) », tient
+  jusque-là ; la règle « moins de 15 000, on vous prévient AVANT » aussi.
+  (La case suivante dit 15 008 : c'est le même commit, mesuré dans le
+  dépôt ; 14 octets d'écart entre deux machines, dont la cause n'est pas
+  établie.)
 - [ ] **Le poids du paquet publié : il reste 15 008 octets sous l'alarme**
   (MESURÉ dans le dépôt, les quatre exports comme GitHub : le `.hbc` iOS fait
   8 112 725 octets, plafond 8 127 733). **La prochaine retouche de `src/`
@@ -8293,10 +8319,89 @@ d'Opus Dev la montre.
 - [ ] **CTL-4, sa limite** : une copie du code d'Opus Dev qui ne porte
   aucune de ses marques, ou une chaîne coupée en morceaux
   (`'Revenir au ' + 'document'`), ne se voit que par le poids.
-- [ ] **CTL-7** : le message de `7405b0a` dit que l'effacement de
+- [x] **CTL-7** : le message de `7405b0a` dit que l'effacement de
   `devis-valides/` à la déconnexion « viendra avec 2c-3b-4 » ; `125e583`
-  l'ajoute déjà (`effacerLesDevisValides`). Vrai à son heure : à dire dans la
-  documentation de 2c-3b-2 (CLAUDE.md).
+  l'ajoute déjà (`effacerLesDevisValides`). Vrai à son heure : c'est dit dans
+  la section 2c-3b de CLAUDE.md (12/12).
+
+**(c) Essayé sur la vraie base (12/12/2026)**
+
+- [x] **L'essai (§10.2 du cahier)**, avec votre accord (« Oui tu peut »),
+  le 12/12 de 1 h 13 à 1 h 25 (heure de Paris), sur `550b609`, au
+  navigateur et par `curl`, avec deux artisans jetables à Brest inscrits sur
+  les deux preuves SIRET d'essai, réécrites pour eux : 83 vérifications, 81
+  justes, 134 requêtes, aucune reprise (les deux « ✘ » étaient des attentes
+  fausses du script, rejouées justes). À l'ouverture de l'aperçu d'un devis,
+  **un seul** appel à `apercu_du_devis`, et aucun à `instantane_du_devis` ni
+  à `motifs_refus_remise` ; « Base et téléphone : identiques » ; la page,
+  dans les trois présentations, égale à celle du cadre ; la coupure du réseau
+  dit « [lecture du devis] Pas de connexion. Vérifiez votre réseau, puis
+  réessayez. », et « Réessayer » rend la même page ; l'exemple « devis
+  validé » s'ouvre sans aucune requête. Ménage fait, relevé de fin identique
+  au départ (aucun de vos devis touché).
+- [ ] **Au navigateur, la bande « APERÇU — ce document n’est pas remis » est
+  posée au-dessus de l'exemple VALIDÉ aussi** : `AfficheurPdf.web.js` la pose
+  sans condition (l.66-69). Sur l'iPhone, l'afficheur montre le PDF tamponné,
+  sans cette bande (LU). C'est PAGE-7 ci-dessus, vu pour de vrai : à régler
+  avec 2c-3b-4.
+- [ ] **La page de l'exemple validé porte six « [à compléter : …] » et trois
+  « [pour un particulier : …] »**, venus des données de l'exemple « 5 postes ».
+  Sans danger pour un exemple. Mais rien n'empêche encore la base de valider
+  un devis dont la page porte un crochet sans clé : c'est CONTRE-SEC-1
+  (« Après l'étape 2c-3b-1 », (b)), **une condition de 2c-3b-4b**.
+- [ ] **Le `PATCH /rest/v1/professional_profiles` (204) du 12/12 : sa CIBLE
+  est identifiée, pas sa colonne.** Il visait la fiche JETABLE de
+  l'artisan d'essai (le filtre `id=eq.…` est dans l'adresse relevée par les
+  journaux de la base), au moment précis où l'essai fermait la fenêtre
+  « nommer l'agent » par « Plus tard ». La colonne écrite reste DÉDUITE
+  (selon toute vraisemblance `agent_propositions` : elle n'est pas dans les
+  journaux), et rien ne prouve que ce soit le même `PATCH` que celui de M2,
+  vu en ouvrant le profil de l'artisan, « non identifié » depuis.
+- [ ] **Une connexion temps réel, pour la seconde fois** (après le 08/12) :
+  `GET /realtime/v1/websocket`, statut 101, à 00:18:20 UTC, envoyée par
+  HeadlessChrome pendant la connexion de l'essai, absente du journal de
+  l'essai (il ne compte que ce qui passe par `page.route`). Le service temps
+  réel du projet s'est arrêté seul à 00:32:21 UTC, et aucun emplacement de
+  réplication n'est resté (relevé à 12 h 44 UTC). **La cause n'est pas
+  établie.** Une lecture, pas une écriture.
+- [ ] **Le contrôle du journal par un second agent** : « fidèle, avec
+  réserves ». Le journal des requêtes n'a pas d'horodatage ; le code des
+  mesures faites au navigateur n'est pas gardé ; plusieurs vérifications
+  comparent des valeurs recopiées ou passent par construction ; la liste des
+  onze numéros d'écriture est perdue (le fichier d'état a été réécrit) ; et
+  le script des écritures a planté sur SA relecture (une lecture mal
+  appelée, 400) et a été corrigé APRÈS son passage. Son propre relevé de fin
+  (12/12, 12 h 42 UTC) confirme : aucun reste dans les 116 colonnes `uuid`
+  de `public`. Pour le prochain essai : un horodatage par requête, et le
+  code des mesures gardé avec le journal.
+- [ ] **Les deux preuves SIRET d'essai** restent (le connecteur refuse un
+  `delete`) ; elles ont expiré le 12/12/2026 à 15 h 50 UTC (inutilisables,
+  mais présentes). Un fichier d'état
+  de l'essai, dans le dossier de travail de la session (droits 600), garde
+  encore les mots de passe des deux comptes jetables, supprimés depuis.
+- [ ] **Toujours pas collée : la pièce de l'éditeur SQL** (« Après l'étape
+  2c-3b-1 », (b), CON-1). Relevé le 12/12 à 13 h 11 UTC, puis le 13/12 à
+  13 h 55 UTC, par le connecteur de lecture : le corps de
+  `preparer_suppression_compte()` a toujours le md5
+  `b5267c6b8a529d707908d5f4da9a8661` (l'ancien) ; une fois la pièce collée,
+  il doit valoir `771f8a4335f8ace3f8f189ea65127f2b`. **Au plus tard avant
+  2c-3b-4b.**
+- [ ] **Rien de 2c-3b-2 n'a été vu sur votre iPhone.** Les cinq questions
+  (cahier §10.4), après `git pull` et `npx expo start -c`, dans Opus Dev :
+  (1) « Mes devis » → « Exemple : devis validé » : `DEV-2026-0001` en haut
+  à droite, « Date : 10/12/2026 », « Document d’essai — sans valeur » en
+  haut de chaque page, aucun « APERÇU » ni diagonale, et le pied « Devis
+  DEV-2026-0001 — Page 1 sur … » ? (2) Dans les trois présentations : le
+  numéro tient-il sur sa ligne sans rien décaler, et chaque page
+  finit-elle au même endroit que celle d'« Exemple : 5 postes » (le même
+  nombre de pages, la même dernière ligne) ? (3) « Détails de la
+  fabrication » : Er `542efddb` et Tv `ce041130`, et les neuf autres
+  inchangés — E1 `eca09b1c`, E5 `329616fc`, E60 `3c820a3c`, Eu `57b90ad1`,
+  En `eb09f397`, Ec `8d46d808`, Ek `b93f90c3`, El `8421e301`, tampon
+  `04bea5c4` ? (4) Un de vos brouillons : la même page, et « Base et
+  téléphone : identiques » ?
+  (5) En mode avion : la phrase française, puis « Réessayer » qui rouvre
+  l'aperçu (c'est aussi la question 4 de 2c-3a, à refaire).
 
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 

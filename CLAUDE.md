@@ -1279,6 +1279,20 @@ deux se lancent. Voir « Les essais SQL tournent tout seuls ».
 > entrée entre ou sorte de `scripts/jouer-essais-sql.mjs` sans qu'on le
 > décide.
 
+> **Depuis le 10/12/2026 (2c-3b-1) : 47 entrées.** 36 essais (l'essai 55 en
+> plus), 9 procédures à deux sessions (cinq de plus, dont P4 b), 2 parités.
+
+**Deux règles de livraison depuis 2c-3b-2 (11-12/12/2026)** : une page de
+devis qui change (une version de la composition ou du gabarit qui monte)
+part AVEC une migration d'une ligne qui ajoute le triplet nouveau à
+`rendus_acceptes()`, appliquée AVANT le `git pull` — pour la version de
+l'instantané, que la base écrit elle-même, c'est une vraie migration
+d'`instantane_du_devis`, avec le triplet ajouté dans la même ; et avant de
+monter une version, on compte les devis « à ranger » de la vraie base
+(`devis_figes` sans `document_chemin`), le message du commit dit ce nombre,
+et s'il n'est pas nul on prévient le propriétaire AVANT le `git pull`. Voir
+« Valider et numéroter un devis — étape 2c-3b ».
+
 **Un contrôle qui PLANTE ne vérifie rien** — et ça ne se voit pas, puisqu'il
 n'écrit aucun « ✘ ». Constaté le 02/10/2026 : `npm run verifier-montage`
 tombait sur `Cannot find module '.../src/lib/supabase'` depuis le jour où les
@@ -8475,6 +8489,10 @@ pas encore. » Aucun paquet nouveau, aucun module natif : rien à reconstruire.
   qui disparaît garde sa ligne, **remise à zéro** (`nb_lignes = 0`) : aucun
   corps de fonction ne contient d'ordre de suppression, que le connecteur
   refuserait ;
+  > **Depuis 2c-3b-1 (`schema.sql` le 10/12/2026, la vraie base le 11/12),
+  > deux statuts** : `brouillon` et `remis` (« Validé » à l'écran, en
+  > 2c-3b-4) ; un devis remis ne se recalcule plus (OP003). Voir « Valider
+  > et numéroter un devis — étape 2c-3b ».
 - **l'argent en entiers** : montants en centimes (`bigint`), quantités en
   millièmes de l'unité, taux en centièmes de point (`2000` = 20 %) ;
 - **les deux arrondis, écrits UNE fois**, demi vers le haut :
@@ -11296,6 +11314,14 @@ une seconde écriture de la règle. Aucun module natif : `git pull` puis
   garde est écrite DANS la lecture (`est_mon_entreprise`) ; la RLS seule
   rendait un autre code hors du rôle `authenticated`. **Le prochain code
   libre est OP028** (OP027 change de sens par rapport au cahier 2a).
+  > **Depuis le 10/12/2026 dans `schema.sql` (2c-3b-1), et depuis le 11/12
+  > sur la vraie base (migration 1), OP028 à OP033 sont pris** (la
+  > validation d'un devis : la version, l'empreinte, les points qui
+  > manquent, un blocage, un fichier absent, une forme que la base ne sait
+  > pas figer), OP034 est réservé au rangement (2c-3b-3), et **le prochain
+  > code libre est OP035**. Les « `OP028` reste libre » des sections 2b-2 à
+  > 2c-3a étaient vrais à leur heure. Voir « Valider et numéroter un devis —
+  > étape 2c-3b ».
 - **Trois natures, et l'écran dit laquelle** : « La loi » ; « Par
   prudence » (Opus ne sait pas encore, il compte le cas le plus protecteur) ;
   « Règle d'Opus », plus stricte que la loi, choisie par le propriétaire.
@@ -14247,6 +14273,11 @@ change dans Supabase ; **aucune reconstruction** : `expo-print` et
   > de démonstration) et, dans Opus Dev seulement, à la comparaison « Base et
   > téléphone ». Voir « L'instantané d'un devis, calculé par la base — étape
   > 2c-3a ».
+  > **Depuis le 11/12/2026 (2c-3b-2, `125e583`), c'est UN seul appel** :
+  > `apercu_du_devis` rend, dans une seule requête (donc une seule
+  > horloge), l'instantané, la liste « Pour le remettre », le statut d'Opus,
+  > les rendus que la base accepte et l'empreinte de ce que l'artisan voit.
+  > Voir « Valider et numéroter un devis — étape 2c-3b ».
 - **La liste FERMÉE de l'instantané est un FICHIER**,
   `supabase/champs-instantane.json` : 110 champs, chacun avec sa source, s'il
   s'imprime, et ce que 2c-3 en fera (figé en place, copié, posé par la base).
@@ -14284,6 +14315,10 @@ change dans Supabase ; **aucune reconstruction** : `expo-print` et
   > **(30/11/2026, 2c-2) Cinq exemples** : « Exemple : tout urgent » et
   > « Exemple : bâtiment neuf » s'ajoutent, et « Exemple : 60 lignes » est
   > enrichi.
+  > **Six depuis M2 (06/12/2026), sept depuis 2c-3b-2 (11/12/2026,
+  > `125e583`)** :
+  > « Exemple : avec un logo », puis « Exemple : devis validé »
+  > (`DEV-2026-0001`, daté du 10/12/2026).
 - **« Détails de la fabrication »**, Opus Dev seulement : une rangée qui les
   montre À LA PLACE du document — la version d'iOS, le temps de chaque étape,
   les pages, les polices lues, et quatre EMPREINTES de huit caractères que
@@ -14295,6 +14330,10 @@ change dans Supabase ; **aucune reconstruction** : `expo-print` et
   > **(30/11/2026, 2c-2) Six empreintes, et d'autres valeurs** : E1
   > `eca09b1c` · E5 `329616fc` · E60 `3c820a3c` · Eu `57b90ad1` · En
   > `eb09f397` · tampon `04bea5c4`. Les quatre ci-dessus ne valent plus.
+  > **Onze depuis 2c-3b-2 (11/12/2026, `125e583`)** : Ec `8d46d808` (M1, recalculée
+  > par M1 bis), Ek `b93f90c3` (M1), El `8421e301` (M2), puis Er `542efddb`
+  > (l'exemple validé) et Tv `ce041130` (le tampon d'un devis validé), ces
+  > deux-là jamais vues sur l'iPhone.
 - **Ce qui change ailleurs** : `enteteImprimeDetaille` (`emetteur.js`) porte
   la logique de l'en-tête, ligne par ligne, avec la clé de ce qui manque ;
   `enteteImprime` la lit et rend EXACTEMENT ce qu'il rendait (prouvé, plus
@@ -14343,6 +14382,13 @@ change dans Supabase ; **aucune reconstruction** : `expo-print` et
 | 26/11 au soir | le numéro : **« DEV-2026-0001 (Recommandé) »** | DEV, l'année en entier, un rang qui repart à 1 chaque 1er janvier ; l'aperçu montre sa PLACE, « DEV-2026-···· », à la largeur d'un vrai numéro |
 | 27/11 au soir | les seize autres `absoluteFillObject` : **« Tout corriger (Recommandé) »** | `55bdbcc`, la section suivante |
 | 29/11 | il demande « ok est la proposition de 3 design diferent pour les devis avec le logo de l'entreprise » (prévue depuis sa demande du 17/10) ; à la proposition de les placer juste après 2c-2, avant 2c-3 : **« ok juste après 2c-2 on peut commencer les etapes une par une a la suite comme indiquer »** | une étape « modèles et logo » (Classique, Épuré, Compact, prévus depuis le 17/10 : `docs/DEVIS-DU-PROPRIETAIRE.md` §3) entre 2c-2 et 2c-3a, parce que le numéro de 2c-3 fige le modèle. L'ordre : **2c-2 → modèles et logo → 2c-3a → 2c-3b → 2c-4 → 2c-5** |
+
+> **Depuis le 11/12/2026 (2c-3b-2, `125e583`)**, sur un devis réel, la
+> marque « Document d’essai — sans valeur » de l'aperçu suit le statut que
+> rend la BASE (`statut_d_opus()`), plus `STATUT` de `legal.js` (que
+> `verifier-legal` compare toujours au premier) ; et un devis validé garde
+> le statut figé dans son bloc, pour toujours. Voir « Valider et numéroter
+> un devis — étape 2c-3b ».
 
 #### Ce qu'il ne faut pas redécouvrir
 
@@ -14830,6 +14876,10 @@ PC, `git pull`, puis `npx expo start -c` ; Opus Dev n'est pas reconstruit.
   > dans le code sans pouvoir s'afficher (relecture ECR-8) : à retirer, ou à
   > garder exprès, en 2c-3b (`docs/A-FAIRE.md`). Voir « L'instantané d'un
   > devis, calculé par la base — étape 2c-3a ».
+  > **Retirées le 10/12/2026 (2c-3b-0, `3e42dfd`, ECR-8)** : la branche
+  > `liste_non_lue` et ses trois phrases ne sont plus dans le code ;
+  > `listesNecessaires` (`devis.js`), qui n'a plus d'appelant, reste (COD-1,
+  > `docs/A-FAIRE.md`).
 - **« Ce que montre cet aperçu » dit un fait par phrase**
   (`phrasesDeLApercu`) : ce qu'il manque ; le numéro et la date, qui se
   poseront à la remise ; les pièces à joindre, en quatre formes selon ce
@@ -15455,6 +15505,11 @@ poids (TECHNIQUE-1, à prendre avant M2) et une passe typographique
 > c'est une alarme qu'Opus s'est fixée (le dépasser ne casse rien), pour voir
 > arriver un ajout lourd par erreur, comme les données d'Opus Dev que M0 a
 > sorties du paquet publié.
+>
+> **Le 12/12/2026 (2c-3b-2), la marge n'est plus que de 15 022 octets**
+> (mesuré par GitHub sur `550b609`), après un allègement de 8 190 octets ;
+> 2c-3b-4 en coûtera probablement plus. La décision revient au DÉBUT de
+> 2c-3b-4 : voir « Valider et numéroter un devis — étape 2c-3b ».
 
 #### Ce qu'il ne faut pas redécouvrir
 
@@ -16237,6 +16292,8 @@ que dans l'aperçu ; « Document d’essai — sans valeur » reste sur chaque p
   de la fabrication », **El `8421e301`**. Les huit autres n'ont pas bougé :
   E1 `eca09b1c`, E5 `329616fc`, E60 `3c820a3c`, Eu `57b90ad1`, En
   `eb09f397`, Ec `8d46d808`, Ek `b93f90c3`, tampon `04bea5c4`.
+  > **Depuis le 11/12/2026 (2c-3b-2, `125e583`), un septième**, « Exemple : devis
+  > validé », et deux empreintes de plus, Er `542efddb` et Tv `ce041130`.
 - **Les versions** : l'instantané monte SEUL à 3 (étape 2a :
   `presentation_devis` et `logo_chemin` entrent dans l'émetteur, 148
   chemins ; les octets du logo, eux, sont un paramètre de la composition),
@@ -16544,6 +16601,15 @@ section et le code disent vrai) ; sa v1, ses quatre critiques, les bancs et
 la relecture sont dans le dossier de travail de la session, pas dans le
 dépôt. Une seule relecture (« Accélérer »).
 
+> **Depuis le 10/12/2026 (2c-3b-0, TEL-5)**, `cheminsQuiDifferent` ne vit
+> plus dans `instantane-devis.js` : elle a déménagé dans
+> `src/lib/empreintes-apercu.js`, chargé sous `if (__DEV__)`, avec les lignes
+> « Base et téléphone » ; et depuis le 11/12 (2c-3b-2, `125e583`),
+> `instantaneDuDevisDeLaBase` est retirée d'`api.js`, remplacée par
+> `apercuDuDevisDeLaBase`, et `VERSIONS_DU_RENDU` vaut
+> `{ composition: 5, gabarit: 6 }` (la page de l'aperçu, elle, n'a pas
+> changé). Voir « Valider et numéroter un devis — étape 2c-3b ».
+
 **Aucun module natif, aucun paquet nouveau, aucune reconstruction** :
 `git pull`, puis `npx expo start -c`. **Rien n'est numéroté, remis, figé ni
 envoyé** : c'est 2c-3b. **La page ne change pas d'un caractère** :
@@ -16594,6 +16660,12 @@ textes légaux ne changent pas : la base calcule ce qu'elle gardait déjà.
   statut ni les versions, que la base ne sait pas encore tenir (2c-3b).
   **Aucune fonction `security definer`, aucun code `OP` nouveau** (`OP028`
   reste libre), aucune table, aucune colonne, aucune donnée.
+  > **Depuis le 10/12/2026 dans `schema.sql` (2c-3b-1), et depuis le 11/12
+  > sur la vraie base (migration 1), la base les tient** :
+  > `statut_d_opus()` (aujourd'hui `'essai'`) et `rendus_acceptes()`, rendus
+  > avec l'instantané par `apercu_du_devis` ; et OP028 est pris (la
+  > composition et le gabarit d'une validation qu'aucun triplet accepté ne
+  > porte).
 - **L'essai neuf**, `essais-section-49-instantane.sql`, dans la liste fermée
   de `jouer-essais-sql` : B présent dans CHAQUE table que la fonction lit ;
   OP027, code et phrase relus ; `anon` refusé (42501) ; le catalogue ; les
@@ -16629,6 +16701,12 @@ textes légaux ne changent pas : la base calcule ce qu'elle gardait déjà.
   dans les deux sens, puis la forme — les 14 clés, puis les clés de chaque
   objet imbriqué (`CLES_IMBRIQUEES`) — et, sur ce chemin seulement, une
   exception de la composition devient `forme_base` : jamais une page fausse.
+  > **Depuis le 11/12/2026 (2c-3b-2, `125e583`), UN seul appel** :
+  > `apercuDuDevisDeLaBase` (`supabase.rpc('apercu_du_devis', …)`), qui rend
+  > l'instantané et la liste « Pour le remettre » dans la même requête. Mesuré
+  > sur la vraie base le 12/12 : à l'ouverture de l'aperçu, un `POST
+  > apercu_du_devis` et aucun appel à `instantane_du_devis` ni à
+  > `motifs_refus_remise` (plus les lectures de la comparaison d'Opus Dev).
 
 Les refus de la lecture, et leurs boutons :
 
@@ -16690,6 +16768,13 @@ d'utilisation, et quatre plus petites) ne sont pas encore posées
 > (« Document d’essai — sans valeur ») et les numéros de version — reste
 > donné par l'application, pour l'aperçu seulement : 2c-3b décidera où la
 > base les tient.
+>
+> **Décidé par 2c-3b-1 (10/12/2026)** : le statut vient de
+> `statut_d_opus()`, et la base garde la liste des triplets qu'elle accepte
+> (`rendus_acceptes()`) ; le triplet d'un devis validé est celui de
+> l'application qui l'a validé, contrôlé par `valider_devis` (OP028 pour la
+> composition et le gabarit, OP033 pour l'instantané). Voir
+> « Valider et numéroter un devis — étape 2c-3b ».
 
 > **La base fait autorité ; le miroir se prouve sur la sortie de la VRAIE
 > fonction, jamais l'inverse.** Le miroir sert encore la démonstration, le
@@ -16815,6 +16900,10 @@ Et, plus brièvement :
   page venait de l'horloge du TÉLÉPHONE : le risque est passé d'un jour
   entier (un téléphone à l'heure fausse) à la fenêtre de minuit. Une seule
   horloge demanderait un seul appel, donc une migration ;
+  > **Fermé par 2c-3b (la migration 1 et l'application, le 11/12 :
+  > `125e583`)** :
+  > `apercu_du_devis` rend les deux dans une seule requête, donc une seule
+  > horloge ;
 - **le logo n'est lu que pour la version que l'application sait composer**
   (TEL-3) : une base d'une autre version, plus récente ou plus ancienne, est
   refusée sans attendre la lecture du logo ; une forme illisible à version
@@ -16838,6 +16927,7 @@ Et, plus brièvement :
   (ECR-8) : la base lit ses propres tables, la démonstration passe `[]` pour
   une liste absente, les exemples ont leurs listes. Les trois phrases restent dans le code, sans
   pouvoir s'afficher : à retirer, ou à garder exprès, en 2c-3b.
+  > **Retirées le 10/12/2026 (2c-3b-0, `3e42dfd`)**.
 
 #### Vérifié, et comment
 
@@ -17152,6 +17242,652 @@ Vérifié : les 60 contrôles, le linter à 32, l'export iOS lu (`.hbc`
 puis six, tous refusés ; une relecture adverse (deux angles, un
 contradicteur par constat) : 16 constats, aucun grave, deux corrigés
 (`557338e`). **Pas encore revu sur l'iPhone.**
+
+### Valider et numéroter un devis — étape 2c-3b (10-12/12/2026, en cours)
+
+La base : `supabase/schema.sql` section 55 (le compteur, le statut d'Opus,
+les rendus acceptés, l'empreinte, le bloc figé, les trois déclencheurs qui
+figent et celui du compteur, `apercu_du_devis`, `valider_devis`), la
+section 49 EN PLACE (les quatre colonnes du numéro, le statut `remis`, la
+garde du recalcul, les deux index uniques partiels), l'export (section 42),
+le prélude local,
+`supabase/essais-section-55.sql` et cinq procédures à deux sessions. Ce qui
+DÉCIDE, dans des fichiers que `node` fait tourner : `src/lib/document-devis.js`
+(`documentDuDevisValide`), `src/lib/devis-html.js` (`devisHtmlValide`,
+`VERSION_GABARIT` 6), `src/lib/tampon-valide.js` (nouveau),
+`src/lib/composition-apercu.js` (`composerLeDevisValide`, les phrases des
+versions et du logo), `src/lib/logo.js` (`imageEntiere`, `base64Entier`),
+`src/lib/erreurs.js` (`REFUS_VALIDATION`, les refus définitifs),
+`src/lib/fabrication-apercu.js` (`fabriquerLeDevisValide`, la seconde porte
+de la fabrique), `src/lib/etapes-apercu.js` (la séance). Ce qui branche le
+téléphone : `src/lib/devis-pdf.js` (`composerPourLeDevisValide`,
+`effacerLesDevisValides`), `src/lib/api.js` (`apercuDuDevisDeLaBase`),
+`src/screens/SaisieDevisScreen.js`, `src/OpusApp.js` (la déconnexion).
+Opus Dev seulement : `src/lib/empreintes-apercu.js`, chargé sous
+`if (__DEV__)`. Les contrôles : `verifier-apercu` (la section K, nouvelle ;
+B.15, E.2 ter, H.2, H.6), `verifier-devis`, `verifier-legal`,
+`verifier-lectures`, `verifier-emetteur`, `verifier-etats`,
+`verifier-atelier`, `verifier-juge-sql`, `lire-exports`,
+`jouer-essais-sql`, `mesure-apercu`, `mesure-devis`, et
+`essais-section-43.sql` (que lit `verifier-portes`, lui inchangé).
+Commits : **2c-3b-0** `11630d1`, `3e42dfd`, `7a950ee` (le 10/12) ;
+**2c-3b-1** `f6dd0eb`, `cc40b10`,
+`6ecc469` (le 10/12), `b52d727` (le 11/12, la documentation de la
+livraison dans `docs/A-FAIRE.md`) ; **2c-3b-2** `7405b0a`, `125e583`,
+`a50c331`, `550b609` (du 11/12 à 18 h 59 au 12/12 à 0 h 56, heure de
+Paris). Le cahier (sa v1, quatre critiques, la v2), les bancs et les
+relectures sont dans le dossier de travail de la session, pas dans le
+dépôt : le cahier sera archivé dans `docs/CAHIER-LOT-2C-3B.md` après l'essai
+sur l'iPhone de 2c-3b-4. Une relecture par livraison (« Accélérer »).
+
+**Où on en est, le 12/12/2026.** 2c-3b se livre en cinq fois, une à la
+fois, chacune avec sa relecture et ses essais (cahier §0.3) ; **une
+migration passe TOUJOURS avant le `git pull`.**
+
+| livraison | ce qu'elle livre | où elle en est |
+|---|---|---|
+| **2c-3b-0** | des contrôles, le poids, les refus définitifs ; rien de visible | faite, poussée (10/12) |
+| **2c-3b-1** | la base SAIT valider : le statut `remis`, le numéro, le compteur, le bloc figé, `apercu_du_devis`, `valider_devis`, l'export | faite, **migrée le 11/12 à 16 h 45**, essayée sur la vraie base ; **reste une pièce à coller dans l'éditeur SQL** (plus bas) |
+| **2c-3b-2** | la page d'un devis validé (le gabarit 6), à côté de celle de l'aperçu ; l'aperçu en UN appel | faite, poussée (11-12/12), essayée sur la vraie base le 12/12 ; **pas encore vue sur l'iPhone** |
+| **2c-3b-3** | le document rangé : l'espace privé `devis`, `ranger_le_document`, `mes_devis_en_liste` | à faire : la **migration 2**, puis la fonction `compte` redéployée et relue par son empreinte, **puis** seulement le `git pull` |
+| **2c-3b-4a** | la fiche d'un devis validé, « Mes devis », les portes, la suppression (Q2) | à faire ; **arrêt, et le propriétaire prévenu, si la marge du poids passe sous 15 000 octets** |
+| **2c-3b-4b** | le bouton « Valider et numéroter », la confirmation, la chaîne, « Ranger le document », « Rouvrir », les textes légaux et leur `VERSION` | à faire |
+
+> **Aucun écran ne valide encore un devis** : le bouton n'arrive qu'en
+> 2c-3b-4b. Aujourd'hui, la base SAIT valider, et seuls des comptes
+> jetables l'ont fait, par `curl`, pendant les essais. **Et AUCUN vrai devis
+> ne sera validé pour un vrai client avant la réponse d'un juriste à J-V1**
+> (« … un devis de fourniture et pose est-il une vente ou un service ? » —
+> réponse du propriétaire : « Pas encore », cahier 2c-3a §11.1) : tout reste
+> en essai, et chaque page porte « Document d’essai — sans valeur » tant que
+> `statut_d_opus()` vaut `'essai'` — et un devis validé pendant l'essai la
+> garde pour toujours : le statut est figé dans son bloc (55.2). Les devis
+> d'essai prennent pourtant de vrais numéros (`DEV-2026-0001`…), et **un
+> numéro n'est jamais redonné à un autre devis du même compte**, même quand
+> son devis est supprimé (un compte supprimé emporte son compteur : un
+> nouveau compte, même sur le même SIREN, repart de 1).
+
+#### Deux règles de livraison, qui valent pour toute retouche de la page après 2c-3b-2
+
+Un devis validé est FIGÉ : la base garde la photo complète de ce que
+l'artisan a vu (l'instantané, le statut, et les numéros de version de la
+composition et du gabarit). Il ne se recompose QUE dans SES versions —
+celles de l'application qui l'a validé (cahier §4.3). D'où deux règles,
+écrites par le cahier (§9) et qui ne se discutent plus :
+
+1. **Une page qui change part AVEC une migration d'une ligne, appliquée
+   AVANT le `git pull`.** `gabarit_code` (l'empreinte des JETONS de
+   `devis-html.js`, pas de ses blancs ni de ses commentaires) change à
+   chaque retouche du gabarit, et la table `CODES_DU_GABARIT` de
+   `verifier-apercu` exige alors que `VERSION_GABARIT` monte. Or
+   `valider_devis` refuse une composition et un gabarit qu'aucun triplet de
+   `rendus_acceptes()` ne porte (OP028), et l'application ne montrera le
+   bouton que si la base accepte SON triplet. La migration :
+   `create or replace function public.rendus_acceptes()`, qui AJOUTE le
+   triplet nouveau `{"instantane": …, "composition": …, "gabarit": …}` à la
+   liste, en gardant l'ancien (un téléphone qui n'a pas encore fait le
+   `git pull`, ou une « preview » au code figé, envoie encore l'ancien —
+   DÉDUIT ; retirer un triplet de la liste est une décision à part). La
+   même règle pour `VERSION_COMPOSITION`. **Pour `VERSION_INSTANTANE`, ce
+   n'est pas une ligne** : la version de l'instantané est écrite par la
+   base elle-même (`instantane_du_devis`, `'version', 3`), et
+   `valider_devis` refuse un instantané qui n'est pas celui du triplet
+   trouvé (OP033) ; la monter est une vraie migration de la fonction, avec
+   le triplet ajouté dans la même. Sans la migration, après le `git pull`,
+   l'application refusera de valider (« La base d’Opus n’est pas encore
+   prête… », un texte du cahier, §6.1, qui viendra avec le bouton en
+   2c-3b-4b), et la base refuserait le triplet.
+2. **Avant de monter une version de la page, compter les devis « à
+   ranger »**, par la FORME, sur la vraie base :
+   `select count(*) from public.devis_figes where document_chemin is null`.
+   Le message du commit qui monte la version dit ce nombre ; s'il n'est pas
+   nul, le propriétaire est prévenu AVANT le `git pull` : « rangez-les
+   d'abord, ou ils ne pourront plus l'être ». Pourquoi : un devis validé
+   dont le document n'est pas rangé ne se recompose que dans ses versions ;
+   « Ranger le document » renverra d'abord le fichier déjà fabriqué, mais
+   si ce fichier n'est plus là — une déconnexion efface `devis-valides/`
+   (`effacerLesDevisValides`, depuis `125e583`), il n'existe que sur le
+   téléphone qui l'a fabriqué, et iOS peut vider le dossier `Caches`
+   (DÉDUIT de la documentation d'Apple) —, aucune version future ne saura
+   le refaire (PT-6 de la critique du cahier). Relevé le 12/12/2026 à
+   13 h 11 UTC, puis le 13/12 à 13 h 55 UTC : `0` (MESURÉ, connecteur de
+   lecture) — aucun devis n'est encore validé sur la vraie base ; et le
+   corps de `rendus_acceptes()` y porte le seul triplet {instantané 3,
+   composition 5, gabarit 6} (LU dans le catalogue : le rôle de lecture ne
+   peut pas l'exécuter ; sa sortie `jsonb` range les clés autrement,
+   `[{"gabarit": 6, "instantane": 3, "composition": 5}]` — ne la comparez
+   jamais comme une chaîne).
+
+Ces deux règles sont rappelées dans « Comment vérifier ».
+
+#### Les décisions du propriétaire
+
+| date | question | sa réponse, mot pour mot | ce qu'elle a construit |
+|---|---|---|---|
+| 10/12, vers minuit | Q1 — le nom du bouton, et l'état du devis ensuite | **« Valider et numéroter (Recommandé) »** | le bouton s'appellera « Valider et numéroter » ; « Mes devis » affichera « Validé » ; le nom interne reste `remis` ; la liste « Pour le remettre » garde son nom ; plus tard, l'envoi s'appellera « Envoyer à votre client » |
+| 10/12 | Q2 — supprimer un devis validé | **« Oui, avec confirmation (Recommandé) »** | supprimé EN ENTIER avec son document, après une confirmation qui dit « Vous ne pourrez plus prouver ce que vous aviez validé » ; jamais modifié ; son numéro n'est jamais redonné à un autre devis de ce compte (le compteur ne redescend jamais) ; une règle de suppression dans l'espace `devis`, exception à D5 pour ce seul espace (2c-3b-3) |
+| 10/12 | Q3 — les conditions d'utilisation | **« Phrase maintenant, écran après (Recommandé) »** | la phrase « ce que vous déclarez dans Opus s'imprime sur vos devis sous votre responsabilité » entre dans les CGU avec 2c-3b (2c-3b-4b) ; l'écran de ré-acceptation viendra dans une petite étape à part, juste avant le premier vrai devis ; les phrases devenues fausses se corrigent dans 2c-3b |
+| 10/12 | Q4 — la présentation validée | **« Ta présentation seulement (Recommandé) »** | le bouton n'apparaîtra que dans la présentation enregistrée dans « Mon entreprise » ; dans une autre : « Pour valider, revenez à « Épuré », la présentation de vos devis » (avec le nom réel) ; aucune colonne de plus : la présentation est dans le bloc figé, et l'empreinte la couvre |
+| 11/12 | la migration 1 et son essai, Opus fermé | **« Oui tous est fermer »** | la migration 1, ses relevés, l'essai par `curl` |
+| 12/12, vers 1 h | l'essai de 2c-3b-2 sur la vraie base, et réécrire les deux preuves SIRET d'essai | **« Oui tu peut »** | l'essai au navigateur sur la vraie base |
+
+Le reste a été tranché sans question (la synthèse de la session, §6) : la
+« photo » complète (l'instantané entier) plutôt qu'environ 90 colonnes ; le
+rang repart à 1 au 1er janvier ; la date imprimée est le jour de la
+validation, à l'heure de Paris, sans date de fin ; un logo illisible bloque
+la validation ; la validation se fera sur l'iPhone seulement ; l'essai sur
+l'iPhone se fera sur un brouillon d'essai créé exprès. Et le poids : la
+décision du 02/12, **« Garder la limite (Recommandé) »**, tient ; elle
+revient au DÉBUT de 2c-3b-4 (plus bas).
+
+#### 2c-3b-0 — l'étape 0 (10/12/2026)
+
+Rien de visible : des gardes, posées AVANT qu'un devis ne se fige.
+
+- **`CLES_DE_VERSION` et `gabarit_code`** (B.15) : l'empreinte des jetons
+  de `devis-html.js` entre dans l'objet `versions` du fichier figé de B.15
+  (`apercu-empreintes.json`) : un code de gabarit changé sous le même
+  `VERSION_GABARIT` y rougit. La base, elle, ne garde sur un devis validé
+  que les NUMÉROS de version, jamais ce code. Puis
+  la relecture (CTL-1, `7a950ee`) : cette empreinte se rangeait dans
+  `apercu-empreintes.json`, un fichier que `--figer` réécrit — MESURÉ, une
+  ligne de plus dans `echapper` passait par trois chemins sans un « ✘ ».
+  Elle vit désormais dans une table écrite EN DUR, `CODES_DU_GABARIT`
+  (`5: '40fefb0f…'`, puis `6: 'a5266070…'` avec 2c-3b-2), que B.15 compare
+  avec et sans `--figer`. **Monter `VERSION_GABARIT`, c'est AJOUTER son
+  entrée** (le refus imprime le code à recopier) — et, depuis 2c-3b-2,
+  livrer la migration de la règle 1.
+- **Le plafond du poids éprouvé par un faux dossier** (CTL-2 du cahier) :
+  `verifier-atelier` lance `lire-exports` sur deux faux dossiers d'export,
+  dont le `.hbc` iOS fait 8 127 734 octets (le plafond plus un) puis
+  8 127 733, et juge la ligne du plafond : « ✘ » au premier, « ✔ » au
+  second ; dans les deux cas le code vaut 1 (le faux dossier n'a pas le
+  reste). Puis la relecture (CTL-4, `7a950ee`) : chaque « ✘ » doit compter
+  un échec, et le plafond + 1 en donner exactement un de plus ; le faux
+  `.hbc` commence par l'en-tête Hermes (une alarme qui écrivait « ✘ » sans
+  compter d'échec rendait 0, MESURÉ).
+- **L'allègement préventif (TEL-5, ECR-8)** : `cheminsQuiDifferent` (de
+  `instantane-devis.js`) et les lignes « Base et téléphone » de « Détails
+  de la fabrication » (de `etapes-apercu.js`) quittent leurs fichiers pour
+  `empreintes-apercu.js`, chargé sous `if (__DEV__)` ; la branche
+  `liste_non_lue` et ses trois phrases sont retirées (2c-3a les avait laissées sans pouvoir s'afficher). MESURÉ : le
+  `.hbc` iOS passe de 8 090 486 à 8 087 230 octets (−3 256), marge 40 503.
+  Deux marques de plus dans `lire-exports` : « chemins diffèrent »
+  (`3e42dfd`), et « (racine) » (`7a950ee`), qui refuse une copie de
+  `cheminsQuiDifferent` revenue dans un fichier publié.
+- **Les refus définitifs** (`estUnRefusDefinitif`, `erreurs.js`)
+  s'étendent à OP003 et OP028 à OP034 (OP027 l'était déjà) : ils ne
+  proposent jamais « Réessayer », qui rendrait la même réponse.
+- Vérifié : `npm run verifier` (60), le linter à 32, `npm run essais-sql`
+  (41 entrées), les quatre exports lus ; une relecture sous deux angles
+  (contrôles, code), un contradicteur par constat : 14 constats, aucun
+  grave au sens d'« Accélérer » (CTL-1, marqué « grave » par sa relecture,
+  ramené à « moyen » par sa contradiction, est corrigé). Le reste :
+  `docs/A-FAIRE.md`, « Après l'étape 2c-3b-0 ».
+
+#### 2c-3b-1 — la base sait valider (10-11/12/2026)
+
+**Ce qui est construit** (`f6dd0eb`, puis les corrections du banc
+`cc40b10` et de la relecture `6ecc469`) :
+
+- **En place dans la section 49** : quatre colonnes sur `devis`, `annee`,
+  `rang`, `numero`, `remis_le` (49.4 octies), que seule `valider_devis`
+  pose ; `devis_statut_check` accepte `brouillon` et `remis` ;
+  `devis_remis_check` : un brouillon n'a aucune des quatre ; un devis
+  remis a sa date, un rang d'au moins 1, l'année de Paris de sa date, et un
+  numéro de la forme exacte ; le recalcul
+  refuse un devis validé (OP003) ; deux index uniques PARTIELS,
+  `idx_devis_numero` et `idx_devis_rang` (un index ordinaire fait
+  interbloquer la validation et une ligne écrite au même moment, 40P01 :
+  MESURÉ par la critique BS du cahier, procédure P3 ; la migration refuse
+  tout si un index de ce nom existe sans être celui attendu — sa garde
+  CON-4, hors du dépôt).
+- **La section 55** : `devis_compteurs` (une ligne par entreprise et par
+  année, le dernier rang donné ; il ne redescend JAMAIS, OP003) ;
+  `statut_d_opus()` (aujourd'hui `'essai'`) ; `rendus_acceptes()` (les
+  triplets que la base accepte) ; `empreinte_de_l_apercu(instantane,
+  statut)` (un md5, calculé par la BASE des deux côtés, jamais par le
+  téléphone) ; `devis_figes`, le bloc figé (l'instantané entier,
+  l'empreinte, le statut, la composition, le gabarit, et quatre colonnes
+  du document — chemin, octets, etag, date —, vides jusqu'à 2c-3b-3 ; clé
+  étrangère composée `(devis_id, pro_id)`, `on delete cascade`) ; les
+  trois déclencheurs qui figent (`fige_le_bloc`, `fige_le_devis`,
+  `fige_la_ligne_de_devis`), et celui du compteur
+  (`tient_le_compteur_de_devis`, qui ne fige rien : il interdit au compteur
+  de reculer) ; OP003, une phrase par cas (« Ce devis est validé : il ne se
+  modifie plus. Rien n’a été enregistré. » pour le devis, « … ses lignes ne
+  se modifient plus… » pour une ligne, d'autres pour le bloc) ;
+  **`apercu_du_devis`** (55.6, `security invoker`) ; **`valider_devis`** (55.7, `security
+  definer`, une exception NOMMÉE à la règle C16 de `verifier-legal`, sa
+  forme entière y est comparée).
+- **`valider_devis(p_devis, p_empreinte, p_composition, p_gabarit)`**, UNE
+  transaction, UNE horloge : la fiche de l'appelant `for key share` AVANT
+  tout (la suppression du compte la prend `for update` : CON-1), le devis
+  `for no key update`, puis, dans cet ordre, OP027 (pas le vôtre, ou
+  inventé) ; déjà validé (la même empreinte rend le même numéro avec
+  `deja: true`, une autre lève OP003 en nommant le numéro) ; OP028 (la
+  composition et le gabarit envoyés ne sont dans aucun triplet de
+  `rendus_acceptes()`) ; OP033 (l'instantané de la base n'est pas celui du
+  triplet trouvé, ou n'a pas ses 14 clés : « La base d’Opus a préparé ce
+  devis sous une forme qu’elle ne sait pas figer », une erreur d'Opus) ;
+  OP030 (des points de « Pour le remettre » restent) ;
+  OP029 (l'empreinte a changé depuis l'aperçu) ; OP031 (un blocage, avec le
+  client d'une demande ou d'une urgence liée — une politesse, SEC-4) ;
+  OP032 (un fichier que la page cite — le logo, une attestation
+  d'assurance, le certificat d'un signe de qualité, le justificatif d'un
+  sous-traitant — absent du stockage, vide, ou, pour le logo, de plus de
+  2 097 152 octets ou d'un autre type que PNG et JPEG) ; puis le compteur,
+  le bloc, le devis. Elle rend `{numero, remis_le, annee, rang, deja}` ; le numéro s'écrit
+  `'DEV-' || annee || '-' || lpad(rang, greatest(4, …), '0')`.
+- **L'export** : `mes_devis_valides` et `numerotation_de_mes_devis`.
+- **Les codes** : OP028 à OP033 naissent ; OP034 est réservé au rangement
+  (2c-3b-3, sa phrase est déjà dans `erreurs.js`) ; **le prochain code
+  libre est OP035**. Les phrases sont dans `REFUS_VALIDATION`.
+- **L'essai 55** (44 refus annoncés, 266 valeurs jugées) et **cinq
+  procédures à deux sessions** de plus (`validation-meme-devis`,
+  `validation-deux-devis`, `validation-contre-ligne`,
+  `validation-contre-suppression`, `validation-apres-suppression`) :
+  `npm run essais-sql` passe à **47 entrées** (36 essais, 9 procédures, 2
+  parités ; `FIGES` de `verifier-atelier`). `cas-remise.json` (237 cas) et
+  `cas-instantane.json` (36) régénérés par la vraie fonction.
+
+**Les relectures.** Le banc (`cc40b10`) a trouvé et fermé ses trous
+(l'empreinte calculée sans le statut ni le jour, une procédure qui ne jouait
+plus rien, l'attente d'une session endormie, les lecteurs du bloc figé) —
+son message présente cette liste comme complète : d'autres trous ont été
+mesurés depuis, CTL-1 à CTL-5, fermés par `6ecc469` (relecture CTL-7) ; la
+relecture unique (sécurité, concurrence, contrôles ; un contradicteur par
+constat : 18 constats, aucun grave) a fait `6ecc469` : SEC-1 (l'éditeur
+SQL validait un devis HORS de `valider_devis`, avec un numéro que le
+compteur ignorait — la validation suivante échouait en 23505 anglais ; le
+figeage exige désormais le bloc ET un compteur qui couvre le rang : une
+garde contre l'erreur, pas contre un geste délibéré — l'éditeur SQL qui
+pose AUSSI un compteur passe, MESURÉ, et qui fait taire les déclencheurs
+aussi), CON-1 (la validation et la suppression du compte
+s'interbloquaient — corrigé dans `preparer_suppression_compte()`, qui
+prend la fiche en PREMIER, et éprouvé par la procédure P4 b), CTL-1 à
+CTL-6 et CTL-9 (des cas de l'essai 55, un libellé, un en-tête), et, en
+commentaire, SEC-4, CON-2 et CON-3 ; CON-4 (la garde des index) vit dans
+la migration, hors du dépôt. Le reste : `docs/A-FAIRE.md`, « Après
+l'étape 2c-3b-1 ».
+
+**La migration 1**, construite par un script qui PREND chaque morceau dans
+`schema.sql` : 63 ordres, 48 663 octets (md5
+`8a69723d2542cee3b24da68b3fc98934`), aucune ligne qui commence par `drop`,
+`delete` ou `truncate`, aucune barre oblique inverse, aucun rattrapage
+(aucune ligne réécrite) ; forme GARDÉE de 49 131 octets. Simulée sur une
+imitation de la vraie base : `pg_dump --schema-only` identique à une base
+neuve, avec la pièce de l'éditeur (plus bas) ; sans elle, une ligne
+diffère, `preparer_suppression_compte` — c'est l'état de la vraie base ;
+trois sabotages refusés par la garde ; une autre session qui tient un
+verrou sur `devis`, même une simple LECTURE, ou qui écrit une fiche pro, la
+fait renoncer en 5 s environ (55P03), sans rien appliquer. **Appliquée
+le 11/12/2026 à 16 h 45 (heure de Paris)** — migration
+`lot_2c_3b_1_valider_devis`, version `20261211154513` en UTC —, avec
+l'accord du propriétaire, Opus fermé sur les deux iPhone. Relevé avant puis
+après, par la forme : identique à la simulation, sauf les écarts prévus
+(quatre lignes : PostgreSQL 17 ; le droit MAINTAIN de `postgres` et
+`service_role` sur chacune des deux tables neuves ;
+`preparer_suppression_compte`, ci-dessous) ; aucune
+ligne réécrite (les 3 devis du propriétaire, leurs 11 lignes, `emetteur` et
+les fiches pro gardent leurs empreintes `id:xmin`) ; aucune fonction de déclencheur ni
+aucune `security definer` ouverte à `anon`.
+
+> **La pièce de l'éditeur SQL n'est PAS encore collée.** La correction de
+> CON-1 vit dans `preparer_suppression_compte()`, dont le corps porte 18
+> lignes qui commencent par `delete from` : le connecteur refuse un tel
+> texte, même dans un corps de fonction (DÉDUIT de la règle mesurée le
+> 03/10, pas réessayé sur cette fonction). La fonction seule est construite
+> à part, `m1-editeur.sql` (3 982 octets, md5 du fichier
+> `dae2e98b192847c1f75739139780fc33`, aucune barre oblique), dans le
+> dossier de travail de la session (`construction-1/migration/v3/sortie/`),
+> à coller par le propriétaire dans Supabase → SQL Editor. Si ce fichier a
+> disparu, il se refait depuis la définition de
+> `preparer_suppression_compte()` dans `schema.sql` (13.6) ; le md5 du
+> corps attendu dit si c'est la bonne. Relevé le 12/12/2026 à 13 h 11 UTC,
+> puis le 13/12 à 13 h 55 UTC : le corps de la vraie fonction a toujours le
+> md5 `b5267c6b8a529d707908d5f4da9a8661` (l'ancienne) ; après la pièce, il
+> doit valoir `771f8a4335f8ace3f8f189ea65127f2b`, à relire par le
+> connecteur de lecture. Sans elle, la vraie base garde l'interblocage —
+> sans effet tant qu'aucun écran ne valide : **au plus tard avant
+> 2c-3b-4b**.
+
+**Les avertissements des commits `f6dd0eb`, `cc40b10` et `6ecc469` (« NE PAS
+FAIRE `git pull` AVANT LA MIGRATION 2c-3b-1 ») ne valent plus** depuis le
+11/12 à 16 h 45. Un message de commit ne se récrit pas ; c'est ici qu'on le
+dit.
+
+**L'essai sur la vraie base**, le 11/12 de 16 h 55 à 17 h 04 (heure de
+Paris), par `curl` (la clé publiable et le jeton de chaque compte), avec
+trois comptes jetables à Brest (un artisan A sur la preuve SIRET d'essai
+qui porte un n° de TVA publié par l'annuaire, pour ne pas appeler VIES ; un
+artisan B ; un particulier P) ; les deux preuves SIRET d'essai déjà en
+base (SIRET fictifs), réécrites pour leurs adresses avant l'essai, vers
+16 h 50 — elles ont expiré depuis, et restent : le connecteur refuse un
+`delete` — **161 vérifications, 160 justes, 186 requêtes, aucune
+reprise** ; le seul « ✘ » venait du script (une
+acceptation écrite sans `Prefer: return=representation`, qui rend 204 au
+lieu de 200), revérifiée à part :
+
+| | résultat |
+|---|---|
+| A valide son devis | `DEV-2026-0001` ; la même validation, rejouée, rend le même numéro avec `deja: true` |
+| un visiteur · B, sur l'aperçu du devis de A (`apercu_du_devis`) | 401 · 42501 · 400 · OP027, la phrase exacte |
+| B lit le bloc figé de A | `[]` |
+| un triplet hors de la liste · des points restants · l'empreinte changée | OP028 · OP030 (avant OP029) · OP029 |
+| un client qui a bloqué A | OP031 |
+| un logo absent ; un logo de 2 281 168 octets, entré dans `logos` par la COPIE du stockage | OP032 ×2 |
+| toute retouche du devis validé ou de ses lignes | OP003 |
+| écrire `statut`, le numéro, la date, l'année, le rang ou un total (sur un brouillon), ou les deux tables neuves | 403 · 42501, la requête entière |
+| la fiche du client supprimée sous un devis validé | le devis reste, `client_id` vide |
+| `0001` supprimé (`0002` restant) | le compteur gardé à 2 : le suivant a pris `0003` |
+| l'export | les deux clés neuves |
+| le ménage | `preparer_suppression_compte` (l'ANCIENNE, la pièce n'étant pas collée) puis la fonction `compte`, sans erreur, avec deux devis validés |
+
+Relevé de fin identique au départ. Contrôlé par un second agent : « fidèle
+avec réserves » (41 vérifications comparent deux relevés recopiés, d'autres
+ne portent qu'un booléen, le journal des requêtes n'a pas d'horodatage) ;
+son propre relevé de fin confirme. Et il a vu, sans rapport avec l'essai, un
+fichier de 70 octets dans `avatars`, déposé le 29/09, sous un dossier qui
+n'appartient plus à aucun compte (`docs/A-FAIRE.md`).
+
+#### 2c-3b-2 — la page d'un devis validé, et l'aperçu en un appel (11-12/12/2026)
+
+**Ce qui est construit** (`7405b0a`, `125e583`, `a50c331`, `550b609`) :
+
+- **Un chemin « validé », À CÔTÉ de celui de l'aperçu**, qui reste
+  incapable de produire une page sans « APERÇU » :
+  `documentDuDevisValide(instantane, reglages, valide)`,
+  `devisHtmlValide(document, polices, presentation)`, un tampon à lui
+  (`tamponnerValide`, `tampon-valide.js`, qui importe les morceaux de
+  `tampon-apercu.js` sans en changer une ligne), `composerLeDevisValide` et
+  `fabriquerLeDevisValide`. La page validée :
+
+  | élément | l'aperçu (inchangé) | un devis validé |
+  |---|---|---|
+  | le numéro | `N° DEV-2026-····` | `N° DEV-2026-0001`, aussi dans « Bon pour accord sur le devis n° … » |
+  | la date | « Date : le jour où ce devis sera remis » | « Date : 10/12/2026 » — le jour de Paris de la validation, posé par la base ; aucune date de fin |
+  | les marques | « APERÇU — ce document n’est pas remis », la diagonale | aucune ; la ligne « APERÇU » est remplacée par une ligne VIDE et invisible de même hauteur, pour que les coupures de page ne bougent pas ; « Document d’essai — sans valeur » tant que le bloc dit `essai` |
+  | le pied, le titre | « Devis DEV-2026-···· — Page 2 sur 4 », « Aperçu du devis » | « Devis DEV-2026-0001 — Page 2 sur 4 », « Devis DEV-2026-0001 » |
+  | le fichier | `apercu-devis/`, purgé à chaque fabrication | `Paths.cache/devis-valides/<devis_id>-<n>.pdf` et son voisin `.json`, un nom neuf par fabrication, jamais purgés par l'aperçu, effacés à la déconnexion (`effacerLesDevisValides`, depuis `125e583`) |
+
+- **Un devis validé ne se recompose que dans SES versions** (cahier §4.3) ;
+  sinon une phrase : `PHRASE_DES_VERSIONS` (le bloc est plus ancien que
+  l'application, texte du cahier) ou `PHRASE_DES_VERSIONS_PLUS_RECENTES`
+  (plus récent : « … mettez Opus à jour pour refaire ce document… », texte
+  de la relecture, PAGE-3). Et **un logo illisible REFUSE la composition**,
+  jamais la page sans logo, qui ne serait pas la page validée : trois
+  phrases, une par cause (`PHRASES_DU_LOGO_VALIDE`) ; l'image doit être
+  ENTIÈRE (`imageEntiere`, un PNG finit par `IEND`, un JPEG par `FF D9`).
+  Les deux phrases des versions et les trois du logo sont à montrer au
+  propriétaire.
+- **Les versions** : `VERSION_GABARIT` 5 → 6 (`CODES_DU_GABARIT`, entrée
+  `6: 'a5266070…'`) ; `VERSION_COMPOSITION` 5 et `VERSION_INSTANTANE` 3 ne
+  bougent pas ; `VERSIONS_DU_RENDU` `{ composition: 5, gabarit: 6 }`. **La
+  page de l'aperçu ne change pas d'un caractère** : les documents et les
+  pages de B.15, et les deux références des pages, sont identiques ; B.15 a
+  été refigé pour ses seules versions (gabarit 6, `gabarit_code`,
+  `tampon_valide`) et l'empreinte de l'instantané qui les porte. Le tampon
+  validé a sa table EN DUR (`CODES_DU_TAMPON_VALIDE`, `6: '0e372564…'`, `a50c331`) et sa clé
+  `tampon_valide` dans B.15.
+- **L'aperçu lit `apercu_du_devis`, en UN appel** : l'instantané, la liste
+  « Pour le remettre » (dans son ordre), le statut d'Opus, les rendus
+  acceptés et l'empreinte, dans une seule requête — donc une seule horloge,
+  ce qui ferme TEL-4 de 2c-3a (à cheval sur minuit à Paris, la page et la
+  liste jugeaient deux jours différents). `instantaneDuDevisDeLaBase` est
+  retirée d'`api.js` ; `apercuDuDevisDeLaBase` la remplace. **La marque
+  « Document d’essai — sans valeur » de l'aperçu suit désormais
+  `statut_d_opus()` rendu par la base**, plus `STATUT` de `legal.js` ; un
+  statut que cette version ne connaît pas, rendu par la base ou lu dans un
+  bloc figé, est refusé en `forme_base` (J.9, PAGE-5), jamais composé sans
+  marque.
+- **Un septième exemple d'Opus Dev**, « Exemple : devis validé »
+  (`DEV-2026-0001`, daté du 10/12/2026), et deux empreintes de plus dans
+  « Détails de la fabrication » : **Er `542efddb`** (l'exemple) et **Tv
+  `ce041130`** (le tampon validé sur le PDF témoin), **jamais vues sur
+  l'iPhone**. Les neuf autres n'ont pas bougé (E1 `eca09b1c`, E5
+  `329616fc`, E60 `3c820a3c`, Eu `57b90ad1`, En `eb09f397`, Ec `8d46d808`,
+  Ek `b93f90c3`, El `8421e301`, tampon `04bea5c4`).
+- **La section K de `verifier-apercu`** (K.1 à K.5, K.7, K.8 ; K.6 vit
+  dans `mesure-apercu`) : K.1, la page validée égale à l'aperçu à cinq
+  remplacements près ; K.1 bis, la référence écrite EN DUR
+  (`apercu-pages-validees.json` et `EMPREINTE_DES_PAGES_VALIDEES`) ; K.2
+  les versions, K.3 le logo, K.4 la date, K.5 `rendus_acceptes()` ; K.7
+  compose le MÊME bloc sous les quatre statuts que la base permet (PAGE-1
+  de la relecture : la marque d'essai n'était éprouvée qu'en statut
+  « essai ») ; K.8, un rang à 4 et à 5 chiffres (CTL-1) ; et, hors de
+  `npm run verifier`, K.6 dans `mesure-apercu` (les coupures de page de 486
+  devis, dans quatre variantes : 0 écart). Avec elle, des jumeaux de
+  contrôles de l'aperçu : C.6 bis, C.7 bis, E.2 bis, E.2 ter, E.4 bis, F.8,
+  F.9.
+
+**L'allègement, et la marge.** Avec 2c-3b-2, le `.hbc` iOS publié montait à
+8 120 270 octets (MESURÉ), 7 463 sous l'alarme de 8 127 733. Sont partis
+dans `empreintes-apercu.js`, chargé sous `if (__DEV__)`, ce qui ne sert
+qu'à Opus Dev : la composition et la fabrique de l'exemple validé,
+`EXEMPLES_APERCU`, `detailsDeFabrication`, `empreinteFnv1a`, et douze
+textes d'Opus Dev (`TEXTES_D_OPUS_DEV`, que H.2 refuse dans un fichier
+publié). Après `125e583` : 8 112 080 octets, 15 653 de marge ; après les
+corrections de la relecture, **8 112 711 octets, 15 022 de marge, MESURÉ
+par GitHub sur `550b609`** (8 112 725 et 15 008 dans le dépôt : 14 octets
+d'écart entre deux machines ; la cause n'est pas établie — la taille du
+`.hbc` n'est pas additive et suit les conditions de l'export,
+TECHNIQUE-1). L'alarme n'est pas relevée.
+
+> **La décision du poids revient au DÉBUT de 2c-3b-4**, qui ajoutera
+> probablement 15 à 45 Ko (estimé par le cahier, §8) : il ne restera plus de
+> marge. Deux voies, à lui présenter : **sortir la démonstration sans `.env`
+> du paquet publié** (environ −103 Ko, MESURÉ le 11/12 dans un clone,
+> avant l'allègement, par l'anatomie du paquet — X5, dans le dossier de
+> travail de la session ; un lot à part, et une décision de produit : Opus
+> publié sans `.env` n'aurait plus de démonstration — que ce mode ne serve
+> plus en version publiée est DÉDUIT), ou **relever l'alarme** — une
+> alarme qu'Opus s'est fixée, pas une limite d'Apple. Le dépasser ne casse rien.
+
+**Les avertissements.** `7405b0a` disait : « L'effacement de
+devis-valides/ à la déconnexion et à la suppression du compte viendra avec
+le geste de 2c-3b-4. » `125e583` l'ajoute déjà, quelques heures plus tard
+(constaté par la relecture, CTL-7) : la suppression du compte passe par la
+déconnexion. Vrai à son heure. Et aucun commit de 2c-3b-2 ne demandait
+d'attendre une migration : ils supposent la migration 1, appliquée
+quelques heures avant le premier d'entre eux (le 11/12 à 16 h 45).
+
+**L'essai sur la vraie base**, le 12/12 de 1 h 13 à 1 h 25 (heure de
+Paris), sur `550b609`, au navigateur et par `curl`, avec deux artisans
+jetables (A, plaquiste, et B), inscrits sur les deux preuves SIRET d'essai
+réécrites pour eux (« Oui tu peut ») ; le régime réel déclaré avant le
+premier poste ; onze écritures aux numéros croissants, en millisecondes ;
+`enregistrer_vues` neutralisé — **83 vérifications, 81 justes, 134
+requêtes, aucune reprise**. Les deux « ✘ » étaient MES attentes (l'ordre des
+clés de `rendus` comparé comme une chaîne ; une empreinte attendue en 64
+caractères alors qu'un md5 en fait 32), rejouées justes :
+
+| | résultat |
+|---|---|
+| le devis de A | TTC 1 717,50 € (HT 1 475,00 ; TVA 20 % 190,00 ; TVA 10 % 52,50 ; toutes options 1 933,50), aucun point restant |
+| A appelle `apercu_du_devis` | 200, cinq clés ; `statut` `essai` ; `rendus` `[{3, 5, 6}]` ; l'empreinte, un md5 de 32 caractères, stable d'un appel à l'autre |
+| B sur le devis de A · un visiteur | 400 · OP027, la phrase exacte · 401 · 42501 |
+| **au navigateur**, A ouvre l'aperçu | **un seul** `POST apercu_du_devis` (200), aucun `instantane_du_devis` ni `motifs_refus_remise` (plus les dix lectures de la comparaison d'Opus Dev) ; « Base et téléphone : identiques » ; « Durées : enregistrement 38 ms · lecture 1674 ms · lecture de la base 730 ms · composition 6 ms » |
+| la page | le même HTML que le cadre, en Épuré, Classique et Compact (trois SHA-256 relevés) |
+| la route de la fonction coupée, puis rétablie | « [lecture du devis] Pas de connexion. Vérifiez votre réseau, puis réessayez. », puis « Réessayer » rend la même page |
+| changer de présentation | aucune requête |
+| l'exemple « devis validé » | aucune requête ; `DEV-2026-0001` deux fois, « Date : 10/12/2026 », aucun « APERÇU », aucun « ···· » |
+| le ménage | `preparer_suppression_compte` et `compte` 200 ×2, reconnexion refusée ×2 ; relevé de fin identique au départ |
+
+Ce que l'essai a vu, et qui reste (`docs/A-FAIRE.md`, « Après l'étape
+2c-3b-2 ») :
+
+- **au navigateur, la bande « APERÇU — ce document n’est pas remis »** est
+  posée sans condition par `AfficheurPdf.web.js` au-dessus du cadre, AUSSI
+  sur l'exemple validé, et le serait sur un vrai devis validé ouvert au
+  navigateur. Sur l'iPhone, l'afficheur montre le PDF tamponné,
+  sans cette bande (LU). À régler avec 2c-3b-4 (PAGE-7) ;
+- **la page de l'exemple validé porte six « [à compléter : …] » et trois
+  « [pour un particulier : …] »**, hérités des données de l'exemple
+  « 5 postes ». Sans danger pour un exemple ; mais rien n'empêche encore la
+  base de valider un devis dont la page porte un crochet sans clé
+  (CONTRE-SEC-1, une condition de 2c-3b-4b) ;
+- **un `PATCH professional_profiles` (204)** à la connexion : sa CIBLE est
+  identifiée côté serveur — il visait la fiche JETABLE de A (le filtre
+  `id=eq.…` est dans l'adresse des journaux de la base), au moment où
+  l'essai fermait la fenêtre « nommer l'agent » par « Plus tard » — donc,
+  selon toute vraisemblance, `agent_propositions` (DÉDUIT, la colonne
+  n'est pas dans les journaux) ; et rien ne prouve que ce soit le même
+  `PATCH` qu'en M2, vu en ouvrant le profil de l'artisan ;
+- **une connexion temps réel**, `GET /realtime/v1/websocket` au statut 101,
+  à 00:18:20 UTC, envoyée par HeadlessChrome, absente du journal de l'essai
+  (qui ne compte que ce qui passe par `page.route`) ; le service temps
+  réel du projet s'est arrêté à 00:32:21 UTC, et aucun emplacement de
+  réplication n'est resté (relevé à 12 h 44 UTC). **La
+  cause n'est pas établie** — c'est la seconde fois (voir « Ce que ça ne
+  couvre pas ») ;
+- le contrôle du journal par un second agent : « fidèle, avec réserves » —
+  le journal des requêtes n'a pas d'horodatage ; le code des mesures au
+  navigateur n'est pas gardé ; plusieurs vérifications comparent des
+  recopies ou passent par construction ; la liste des numéros d'écriture
+  est perdue ; un script a été corrigé APRÈS son passage. Son propre relevé
+  de fin (12/12, 12 h 42 UTC) confirme : aucun reste dans les 116 colonnes
+  `uuid` de `public`. Les deux preuves SIRET d'essai ont expiré le 12/12 à
+  15 h 50 UTC (inutilisables, mais présentes : le connecteur refuse un
+  `delete`).
+
+#### Ce qu'il ne faut pas redécouvrir
+
+> **On valide ce qu'on a VU, et c'est la base qui le prouve.** L'empreinte
+> que `valider_devis` compare est calculée par la BASE, des deux côtés (à
+> l'aperçu, sous la RLS ; à la validation, en `security definer`), jamais
+> par le téléphone : un téléphone modifié qui enverrait l'empreinte d'une
+> autre page ne ferait rien valider de plus que ce que la base a calculé.
+> Et le bloc figé est l'instantané entier, gardé tel quel en `jsonb`, au
+> lieu d'environ 90 colonnes figées : un fait nouveau entre par une version
+> de l'instantané (`VERSION_INSTANTANE` qui monte, `instantane_du_devis` et
+> `champs-instantane.json` changés, et la migration de la règle 1), jamais
+> par une colonne de plus dans `devis_figes`.
+
+> **Un numéro ne se redonne JAMAIS à un autre devis du même compte.** Le
+> compteur ne redescend pas, même quand un devis validé est supprimé
+> (MESURÉ sur la vraie base le 11/12 : `0001` et `0002` validés, `0001`
+> supprimé, le compteur resté à 2, le suivant a pris `0003`). Seule la
+> cascade du COMPTE l'emporte : un compte supprimé emporte son compteur, et
+> un nouveau compte repart de 1 (55.1). Les devis d'essai consomment donc
+> de vrais rangs de 2026 : c'est voulu, et c'est à dire au propriétaire (la
+> synthèse de la session, §5 ; rien ne trace qu'il l'ait lu).
+
+> **La validation et la suppression du compte prennent la FICHE dans le
+> même ordre** (CON-1). La validation la prend `for key share` avant tout ;
+> `preparer_suppression_compte()` la prend `for update` en PREMIER. Dans
+> l'autre ordre, deux opérations s'interbloquaient (40P01, MESURÉ), et
+> PostgreSQL en annulait une. La procédure P4 b le rejoue à chaque
+> `npm run essais-sql` — mais la VRAIE base ne l'a pas encore (la pièce de
+> l'éditeur SQL).
+
+> **Un index unique d'un numéro se fait PARTIEL**, sur les seuls devis qui
+> en ont un : un index ordinaire fait interbloquer la validation et une
+> ligne écrite au même moment (40P01, MESURÉ par la critique BS du cahier,
+> procédure P3) — un `UPDATE` qui touche une colonne d'un index unique non
+> partiel prend `FOR UPDATE` au lieu de `FOR NO KEY UPDATE`. Et
+> `for no key update`, pas `for update` : il ne gêne pas les clés
+> étrangères qui visent le devis.
+
+> **Le chemin de l'aperçu reste INCAPABLE de produire une page sans
+> « APERÇU »** ; le chemin validé est À CÔTÉ, avec ses propres gardes (un
+> numéro en attente, la marque APERÇU, `enAttente: true` le font LEVER), et
+> ses contrôles jumeaux (C.6 bis, C.7 bis, E.2 bis, E.2 ter, E.4 bis, F.8,
+> F.9, la section K). Un bug de l'un ne fait jamais passer une page
+> d'aperçu pour une page validée.
+
+> **Un document se fige dans SES versions, d'où les deux règles de
+> livraison** (plus haut). `gabarit_code` (`devis-html.js`) et
+> `tampon_valide` (les deux tampons, `format-a4.js`, la version de
+> `pdf-lib`) ne tiennent que le gabarit et les tampons : un changement de
+> page venu d'un AUTRE des fichiers qui composent la page (`document-devis.js`, `devis.js`, `mentions-devis.js`…)
+> ne monte aucune version de lui-même, et n'est vu que par B.15 et les
+> références, sur LEUR corpus (cahier §4.3, PT-9). Ce qui le bornera : le
+> fichier déjà fabriqué sera renvoyé tel quel (« Ranger le document »,
+> 2c-3b-4b), et un devis rangé (2c-3b-3) ne se recomposera jamais.
+
+> **Ce que l'éditeur SQL ne passe pas par le connecteur, le propriétaire le
+> colle — et on le RELIT.** Une migration qui remplace une fonction au corps
+> plein de `delete from` ne part pas par le connecteur (la règle du 03/10).
+> Une migration « appliquée » n'est donc complète que quand chaque objet
+> remplacé a été relu sur la vraie base, par son md5.
+
+> **Une alarme de poids qui sonne sans compter ne sert à rien** (CTL-4 de
+> 2c-3b-0) : un contrôle s'éprouve par son COMPORTEMENT, ici un faux
+> paquet d'un octet de trop.
+
+#### Vérifié, et comment
+
+| | relevé |
+|---|---|
+| `npm run verifier` | 60 sur 60, code 0, à chaque commit (101,7 s sur `a50c331`) |
+| `npm run essais-sql` | 41 entrées à 2c-3b-0, puis 46 (`f6dd0eb`), puis **47** (`6ecc469`), vertes |
+| l'essai 55 | 35 refus et 218 valeurs (`f6dd0eb`), 40 et 234 (`cc40b10`), **44 et 266** (`6ecc469`) |
+| le linter | 32, le cliquet |
+| `verifier-apercu` | 582 vérifications sur `550b609` ; la page de l'aperçu identique au caractère près (B.15, les deux références) |
+| `mesure-apercu`, au navigateur | 560 justes ; K.6 : 486 devis, 0 écart (`550b609`) |
+| le paquet iOS | 8 112 711 octets sur `550b609`, mesuré par GitHub, 15 022 sous l'alarme |
+| les bancs | 2c-3b-0 : chaque correction éprouvée par ses sabotages ; 2c-3b-1 : 22 sabotages après la relecture, chacun refusé par le cas qui le vise, sauf deux variantes de l'export que seule `verifier-lectures` voit ; 2c-3b-2 : 17 sabotages refusés (`7405b0a`, S29 à S40, S44 et quatre du constructeur), 15 (`125e583`), trois trous fermés (`a50c331`), 13 sabotages des corrections refusés (`550b609`) ; et, à chaque commit de 2c-3b-2, des NEUTRALISATIONS restées vertes — la vérification retirée y est la SEULE garde de son défaut (en `7405b0a` : S34 à S37, S39, le bloc d'un autre devis ; en `125e583`, cinq sur six ; en `a50c331`, leur liste ; en `550b609`, six sur huit) |
+| les relectures | 2c-3b-0 : deux angles, 14 constats ; 2c-3b-1 : trois angles, 18 constats ; 2c-3b-2 : trois angles (la page, le téléphone, les contrôles), 27 constats ; aucun grave au sens d'« Accélérer » ; les moyens corrigés, le reste dans `docs/A-FAIRE.md` |
+| la vraie base | la migration 1 (11/12) ; deux essais (161 et 83 vérifications) ; relevé du 12/12 à 13 h 11 UTC, puis du 13/12 à 13 h 55 UTC : le corps de `rendus_acceptes()` porte le seul triplet {3, 5, 6} (LU : le rôle de lecture ne peut pas l'exécuter), 0 bloc figé, 0 devis « à ranger », 0 devis validé ; `preparer_suppression_compte` toujours l'ancienne |
+| GitHub | « Vérifier » vert sur `550b609`, les deux jobs |
+
+#### PAS ENCORE ESSAYÉ SUR L'IPHONE
+
+Rien de 2c-3b n'a été vu sur un téléphone. Les cinq questions de 2c-3b-2
+(cahier §10.4), à poser après `git pull` et `npx expo start -c` :
+
+1. « Mes devis » → « Exemple : devis validé » : la page porte-t-elle
+   `DEV-2026-0001` en haut à droite, « Date : 10/12/2026 », « Document
+   d’essai — sans valeur » en haut de chaque page, AUCUN « APERÇU » ni
+   diagonale, et « Devis DEV-2026-0001 — Page 1 sur … » en bas ?
+2. La même page dans les trois présentations : le numéro tient-il sur sa
+   ligne, sans rien décaler par rapport à l'aperçu ? Et chaque page
+   finit-elle au même endroit que celle d'« Exemple : 5 postes » (le même
+   nombre de pages, la même dernière ligne en bas de chaque page) ? C'est
+   ce que K.6 mesure au navigateur ; seule la mise en page de l'iPhone fait
+   foi.
+3. « Détails de la fabrication » : Er `542efddb` et Tv `ce041130`, et les
+   neuf autres inchangés ?
+4. Un de ses brouillons : la même page qu'avant, et « Base et téléphone :
+   identiques » ?
+5. En mode avion : « [lecture du devis] Pas de connexion. Vérifiez votre
+   réseau, puis réessayez. », puis « Réessayer » ouvre l'aperçu (c'est aussi
+   la question 4 de 2c-3a, à refaire depuis la correction du fetch d'Expo).
+
+#### Ce qui n'a PAS été vérifié
+
+- **rien sur l'iPhone** (ci-dessus) : ni la page validée imprimée par
+  WebKit, ni la largeur de `0001` dans la place réservée par `0000` sous
+  WebKit (MESURÉE à 0,00 px sous Chromium seulement, indicatif ; DÉDUITE
+  pour l'iPhone des chiffres tabulaires d'Inter), ni Er et Tv sous
+  Hermes ;
+- **sur la vraie base** : OP033 et OP003 « déjà validé (n° …) » avec une
+  autre empreinte ; OP032 pour une attestation absente ; un devis inventé,
+  et B sur `valider_devis` (OP027 n'y a été vu que sur `apercu_du_devis`) ;
+  un devis lié à une urgence ; deux validations simultanées ; le passage
+  d'une année ; les colonnes du document rangé (2c-3b-3) ;
+- **sur la vraie base, au navigateur (12/12)** : l'exemple validé ouvert en
+  « Épuré » seulement ; aucune liste « Pour le remettre » NON vide par
+  l'appel unique ; les refus autres que la coupure réseau (OP027 et 42501
+  par l'API seulement ; ni 57014 ni PGRST202) ; aucun logo ; une seule
+  heure (TEL-4 est fermé par construction — une requête, une horloge —,
+  pas mesuré à minuit) ; le régime franchise ; et `mesure-devis` n'a pas
+  été rejoué en passage complet depuis `550b609` ;
+- **la pièce de l'éditeur SQL** : pas collée, donc la correction de CON-1
+  n'existe pas sur la vraie base ;
+- **la page validée composée depuis un VRAI bloc figé** : aucun devis n'est
+  validé sur la vraie base, et seul l'exemple la montre ;
+- **les deux connexions temps réel** (le 08/12 et le 12/12) : leur cause ;
+- **la colonne du `PATCH professional_profiles`** : DÉDUITE ;
+- **Android** : exporté seulement ;
+- **le droit** : J-V1 attend un juriste ; la phrase des CGU (Q3) et les
+  textes de 2c-3b-4b ne sont pas encore écrits.
+
+La suite : `docs/A-FAIRE.md`, « Après l'étape 2c-3b-0 », « -1 » et « -2 » ;
+`docs/PLAN-DEVIS.md` 10.34. L'étape suivante est **2c-3b-3**, le document
+rangé, avec la migration 2 et la fonction `compte` redéployée AVANT le
+`git pull`.
 
 ## L'icône d'Opus — le logo du propriétaire (02/11/2026)
 
