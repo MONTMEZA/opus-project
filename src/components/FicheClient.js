@@ -29,7 +29,7 @@ import { CLAVIER } from '../lib/clavier';
 import {
   TYPES_CLIENT, LONGUEUR_MAX, validerClient, clientsDuMemeNom, siretPropre,
 } from '../lib/clients';
-import { depuisLisible } from '../lib/devis';
+import { ligneDeSesDevis, libelleDeSesDevis, phraseDesDevisDuClient } from '../lib/devis';
 import { PHRASE_POSTES_D_UN_CLIENT } from '../lib/postes';
 
 /* « Ses devis » en montre 20 au plus : la lecture en demande 21, pour SAVOIR
@@ -445,11 +445,14 @@ export default function FicheClient({
                   style={s.unDevis}
                   onPress={() => onOuvrirDevis && onOuvrirDevis(d)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Ouvrir le devis ${d.objet || 'sans objet'}`}
+                  /* 2c-3b-4a (DR-3) : un devis validé se dit « Validé · DEV-…
+                     · le … », jamais « Brouillon » ; la porte unique choisit sa
+                     fiche ou la saisie selon son statut. */
+                  accessibilityLabel={libelleDeSesDevis(d)}
                 >
                   <View style={s.unDevisTextes}>
                     <Text style={s.unDevisObjet} numberOfLines={2}>{d.objet || 'Sans objet'}</Text>
-                    <Text style={s.aide}>{`Brouillon · modifié ${depuisLisible(d.modifieLe)}`}</Text>
+                    <Text style={s.aide}>{ligneDeSesDevis(d)}</Text>
                   </View>
                   <Montant centimes={d.totalTtcCentimes} />
                 </Pressable>
@@ -555,13 +558,13 @@ export default function FicheClient({
                   un devis garde l'adresse des travaux — souvent le domicile —
                   et ce que l'artisan y a écrit. Le taire, ce serait laisser
                   croire que les données de ce client sont parties. Et un
-                  échec de lecture ne cache pas ce risque. */}
+                  échec de lecture ne cache pas ce risque. Depuis 2c-3b-4a, la
+                  phrase (une seule, `phraseDesDevisDuClient`) dit aussi qu'un
+                  devis VALIDÉ garde une copie de ce que la fiche disait de ce
+                  client — l'adresse des travaux, le nom, figés. */}
               {confirmeSuppression && !!sesDevis && sesDevis.etat === 'ok' && sesDevis.liste.length > 0 && (
                 <Text style={s.erreur}>
-                  {`Ce client a ${sesDevis.liste.length > SES_DEVIS_MAX ? `plus de ${SES_DEVIS_MAX}` : sesDevis.liste.length} `
-                    + `devis : ${sesDevis.liste.length > 1 ? 'ils resteront, détachés' : 'il restera, détaché'} de sa fiche, `
-                    + 'avec l’adresse des travaux et ce que vous y avez écrit. Pour effacer ses données, supprimez '
-                    + 'aussi ces devis — ou archivez la fiche pour garder le lien.'}
+                  {phraseDesDevisDuClient(sesDevis.liste, SES_DEVIS_MAX)}
                 </Text>
               )}
               {confirmeSuppression && !!sesDevis && sesDevis.etat !== 'ok' && (

@@ -1,5 +1,6 @@
 /**
- * « MES DEVIS » — la liste des brouillons (lot 1 du module devis, 22/10/2026).
+ * « MES DEVIS » — la liste des devis (lot 1 du module devis, 22/10/2026 ;
+ * les devis validés depuis 2c-3b-4a).
  *
  * Ouverte depuis « Mon profil », au même rang que « Mes clients » et « Mon
  * entreprise » : un outil de travail se trouve sans fouiller. Pour un compte
@@ -15,10 +16,17 @@
  *     le dit aussi : « la base n'est pas à jour » ;
  *   - BORNÉE À 200, et elle le DIT au-delà : une liste coupée en silence
  *     cache du travail ;
- *   - TRIÉE PAR DATE, et c'est honnête AU LOT 1 SEULEMENT : il n'y a qu'un
- *     statut (« Brouillon »). Le jour où un devis pourra attendre une
- *     réponse, ce qui attend devra passer devant, côté base —
- *     `verifier-devis` l'exigera ;
+ *   - DANS L'ORDRE DE LA BASE (2c-3b-4a, cahier §6.6) : `mes_devis_en_liste`
+ *     range d'abord ce qui attend — un devis validé dont le document n'est
+ *     pas rangé (« Document à ranger ») —, puis les brouillons, puis les
+ *     devis validés ; chacun du plus récent au plus ancien. TROIS
+ *     pastilles : « Brouillon », « Validé », « Document à ranger » ; le
+ *     compte en tête les dit, accordés (« 2 brouillons · 2 validés, dont 1
+ *     document à ranger », `compteDesDevis`) ;
+ *   - UN APPUI OUVRE LE BON ÉCRAN : un brouillon ouvre la SAISIE, un devis
+ *     validé sa FICHE — la carte rend le DEVIS (son statut et son état),
+ *     jamais un identifiant seul : la porte unique (`ouvrirUnDevis`,
+ *     `OpusApp`) choisit selon le statut lu ;
  *   - « Total TTC » au régime réel, « Total » en franchise ou quand le
  *     régime n'est pas connu : un artisan en franchise ne facture pas de
  *     TVA, et un régime qu'on n'a pas pu lire ne permet pas de nommer la
@@ -55,45 +63,70 @@ import {
 import { FileText, ChevronRight } from '../components/icons';
 import { CLAVIER } from '../lib/clavier';
 import {
-  PLAFOND_LISTE, origineLisible, depuisLisible, libelleCarteDevis,
+  PLAFOND_LISTE, origineLisible, depuisLisible, libelleCarteDevis, libelleCarteDevisValide,
+  TEXTES_DE_LA_VALIDATION, compteDesDevis, titreDeLaListe, etatDansMesDevis, pastilleDeLaListe, jourDeValidation, remplirTexte,
 } from '../lib/devis';
 import { dateFrancaise } from '../lib/entreprise';
 import { STATUT } from '../data/legal';
 
-/* Le fond de la pastille « Brouillon » — son ENCRE se calcule (`surFond`) :
-   écrite en dur, elle serait fausse le jour où ce fond change. */
-const FOND_BROUILLON = C.accent2;
+/* Le fond de chaque pastille — son ENCRE se calcule (`surFond`) : écrite en
+   dur, elle serait fausse le jour où ce fond change. Les fonds du cahier
+   (§6.4) : le bleu acier pour « Brouillon » (inchangé) ET pour « Validé »,
+   l'orange pâle pour ce qui attend (« Document à ranger »). Le TEXTE de la
+   pastille dit l'état, jamais la couleur seule. Exporté : la fiche d'un
+   devis validé (`FicheDevisValide`, étape C) prend les MÊMES fonds, écrits
+   ici une seule fois. */
+export const FOND_PAR_ETAT = Object.freeze({ brouillon: C.accent2, valide: C.accent2, a_ranger: C.accentBg });
 
-/* Une carte par devis, mémorisée : elle ne reçoit que des VALEURS. */
+/* Une carte par devis, mémorisée : elle ne reçoit que des VALEURS. Un devis
+   VALIDÉ (2c-3b-4a) : son numéro puis son objet, « validé le … » à la place
+   de « commencé le … », et AUCUNE ligne de client sans lien (jamais « Client
+   à choisir » : il en a un, figé dans le devis). */
 const CarteDevis = React.memo(function CarteDevis({
-  id, objet, client, origine, total, libelleTotal, reduction = false, modifie, commence, onOuvrir,
+  id, etat = 'brouillon', numero = null, valideLe = null, objet, client, origine, total, libelleTotal, reduction = false,
+  modifie, commence, onOuvrir,
 }) {
+  const valide = etat === 'valide' || etat === 'a_ranger';
+  const fond = FOND_PAR_ETAT[etat] || FOND_PAR_ETAT.brouillon;
   return (
     <Pressable
       onPress={() => onOuvrir(id)}
       accessibilityRole="button"
       /* Sur iOS, cette étiquette REMPLACE celles des enfants : elle dit donc
          aussi le total et « réduction comprise », écrits dessous (relecture
-         ÉCRAN-14 du lot 2a). */
-      accessibilityLabel={libelleCarteDevis({
-        objet, client, libelleTotal, total, reduction,
-      })}
+         ÉCRAN-14 du lot 2a). Un devis validé a son préfixe à lui : « Ouvrir
+         le brouillon » ne compte que les brouillons. */
+      accessibilityLabel={valide
+        ? libelleCarteDevisValide({
+          numero, objet, client, libelleTotal, total, reduction, aRanger: etat === 'a_ranger',
+        })
+        : libelleCarteDevis({
+          objet, client, libelleTotal, total, reduction,
+        })}
       style={({ pressed }) => [s.carte, pressed && APPUI.discret]}
     >
       <View style={s.haut}>
-        <View style={[s.pastille, { backgroundColor: FOND_BROUILLON }]}>
-          <Text style={[s.pastilleTexte, { color: surFond(FOND_BROUILLON) }]}>Brouillon</Text>
+        <View style={[s.pastille, { backgroundColor: fond }]}>
+          <Text style={[s.pastilleTexte, { color: surFond(fond) }]}>{pastilleDeLaListe({ etat })}</Text>
         </View>
-        <Text style={s.modifie} numberOfLines={1}>{modifie ? `modifié ${modifie}` : ''}</Text>
+        <Text style={s.modifie} numberOfLines={1}>{!valide && modifie ? `modifié ${modifie}` : ''}</Text>
       </View>
       <View style={s.corps}>
         <View style={s.textes}>
+          {valide && <Text style={s.numero} numberOfLines={1}>{numero || TEXTES_DE_LA_VALIDATION.sansNumero}</Text>}
           <Text style={s.objet} numberOfLines={2}>{objet || 'Sans objet'}</Text>
-          <Text style={s.client} numberOfLines={1}>{client || 'Client à choisir'}</Text>
+          {valide
+            ? (!!client && <Text style={s.client} numberOfLines={1}>{client}</Text>)
+            : <Text style={s.client} numberOfLines={1}>{client || 'Client à choisir'}</Text>}
           {!!origine && <Text style={s.meta} numberOfLines={1}>{origine}</Text>}
           {/* « Commencé le … » : la date de CRÉATION du brouillon, jamais une
-              date de rédaction — celle-là sera la date de remise (lot 2). */}
-          {!!commence && <Text style={s.meta} numberOfLines={1}>{`commencé le ${commence}`}</Text>}
+              date de rédaction. Un devis validé dit le JOUR de sa validation,
+              celui que sa page imprime (le jour de Paris). */}
+          {valide
+            ? (!!valideLe && (
+              <Text style={s.meta} numberOfLines={1}>{remplirTexte(TEXTES_DE_LA_VALIDATION.valideLe, valideLe)}</Text>
+            ))
+            : (!!commence && <Text style={s.meta} numberOfLines={1}>{`commencé le ${commence}`}</Text>)}
         </View>
         <View style={s.droite}>
           <Text style={s.libelle}>{libelleTotal}</Text>
@@ -117,7 +150,13 @@ export default function DevisScreen({
   onRecharger, onOuvrir, onNouveau, onMaBase = null, onExemple = null,
 }) {
   const libelleTotal = regime === 'reel' ? 'Total TTC' : 'Total';
-  const ouvrir = React.useCallback((id) => onOuvrir && onOuvrir(id), [onOuvrir]);
+  /* L'appui rend le DEVIS LU (son statut, son état, son numéro), jamais un
+     identifiant seul : la porte unique choisit la saisie ou la fiche. */
+  const parId = React.useMemo(() => new Map(devis.map((d) => [String(d.id), d])), [devis]);
+  const ouvrir = React.useCallback((id) => {
+    const d = parId.get(String(id));
+    if (d && onOuvrir) onOuvrir(d);
+  }, [parId, onOuvrir]);
 
   if ((etat === 'chargement' || etat === 'vide') && devis.length === 0) {
     return (
@@ -146,7 +185,7 @@ export default function DevisScreen({
         titre="Aucun devis pour le moment"
         action={onNouveau ? { label: 'Nouveau devis', onPress: onNouveau } : null}
       >
-        Vos brouillons resteront ici. Rien ne part chez un client tant que vous ne l’avez pas décidé.
+        {TEXTES_DE_LA_VALIDATION.listeVide}
       </EmptyState>
     );
 
@@ -160,12 +199,16 @@ export default function DevisScreen({
 
   /* LE COMPTE NE SE DIT QUE D'UNE LECTURE RÉUSSIE : au-dessus de « Lecture
      impossible », « 0 brouillon » disait exactement « Aucun devis » — ce que
-     la règle interdit (B2). */
+     la règle interdit (B2). Depuis 2c-3b-4a, il dit les trois états, chaque
+     morceau seulement s'il n'est pas nul ; sinon le titre — « Mes devis »
+     dès qu'un devis validé est dans la liste gardée, « Mes brouillons »
+     autrement. */
+  const compte = etat === 'ok' ? compteDesDevis(devis) : '';
   const entete = (
     <View style={s.entete}>
       <View style={s.ligneHaut}>
         <Text style={s.compte}>
-          {etat === 'ok' ? `${devis.length} ${devis.length > 1 ? 'brouillons' : 'brouillon'}` : 'Mes brouillons'}
+          {compte || titreDeLaListe(devis)}
         </Text>
         <BtnMain label="Nouveau devis" onPress={onNouveau} />
       </View>
@@ -217,6 +260,9 @@ export default function DevisScreen({
       renderItem={({ item }) => (
         <CarteDevis
           id={item.id}
+          etat={etatDansMesDevis(item) || 'brouillon'}
+          numero={item.numero}
+          valideLe={jourDeValidation(item)}
           objet={item.objet}
           client={item.client && item.client.nom}
           origine={origineLisible(item)}
@@ -268,6 +314,8 @@ const s = StyleSheet.create({
   corps: { flexDirection: 'row', alignItems: 'center', gap: S.sm },
   textes: { flex: 1, minWidth: 0 },
   objet: { fontFamily: F.oswald6, fontSize: T.corps, color: C.ink },
+  /* Le numéro d'un devis validé, avant son objet. */
+  numero: { fontFamily: F.oswald6, fontSize: T.corps, color: C.ink, letterSpacing: 0.5 },
   client: { fontFamily: F.inter, fontSize: T.petit, color: C.ink, marginTop: S.xs },
   meta: { fontFamily: F.inter, fontSize: T.petit, color: C.muted, lineHeight: interligne(T.petit) },
   droite: { alignItems: 'flex-end' },

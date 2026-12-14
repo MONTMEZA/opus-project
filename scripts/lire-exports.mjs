@@ -242,6 +242,16 @@ const MARQUES_DE_DEVELOPPEMENT = [
      du `.hbc` publié, présentes dans le paquet de développement. */
   { fichier: 'src/data/demo.js', marque: 'Quintavel Serrurerie' },
   { fichier: 'src/data/demo.js', marque: 'On attaque les murs la semaine prochaine' },
+  /* 2c-3b-4a (14/12/2026 ; plan de 4a, D.3) : LES JUMEAUX DE LA VALIDATION
+     (`src/data/devis-demo.js`, chargé par `api.js` dans la branche `__DEV__`
+     seulement, comme `demo.js`) — deux chaînes de SON code, écrites dans ce
+     seul fichier de `src/` : un nom de ce que `valider` exige qu'on lui
+     injecte (`exigerValidation`), et l'identifiant de la graine « Validé »
+     (`DEVIS_DEMO_IDS.valide`). Sans elles, rien ne voyait les jumeaux
+     revenir dans le paquet publié : aucune marque ne visait ce fichier.
+     Absentes du `.hbc` publié, présentes dans le paquet de développement. */
+  { fichier: 'src/data/devis-demo.js', marque: 'fichierAbsentDe' },
+  { fichier: 'src/data/devis-demo.js', marque: 'de000006-0000-4000-8000-000000000006' },
 ];
 /* LES RECETTES DES MENTIONS, SORTIES DE `src/` (étape 0 bis de M2,
    05/12/2026) : `commeImprime` et `PAIRES` ne servent qu'aux contrôles ;

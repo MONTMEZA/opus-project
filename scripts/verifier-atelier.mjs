@@ -502,8 +502,15 @@ console.log('\nLes essais SQL : une liste fermée, hors de cette commande (étap
      (le document d'un devis validé : l'espace privé `devis` et ses trois
      règles, `ranger_le_document` et ses refus OP027 et OP034, `deja`,
      « Mes devis » triés par la base et leur borne, la suppression en entier
-     de la décision Q2) entre dans la liste : 48 entrées. */
-  const FIGES = { essais: 37, procedures: 9, parites: 2 };
+     de la décision Q2) entre dans la liste : 48 entrées.
+     2c-3b-4a (étape A, plan A.4) : les parités 2 → 3,
+     `parite-cas-validation` (`valider_devis`, `ranger_le_document` et
+     `mes_devis_en_liste` jouées sur une suite de gestes : les refus et leurs
+     phrases, « déjà », les rangs, l'ordre et les états de la liste, rangés
+     dans supabase/cas-validation.json, dont verifier-devis fait tourner les
+     jumeaux de démonstration) entre dans la liste : 49 entrées. Le cahier
+     (§5.7) disait « 48 » : il comptait avant 2c-3b-3 (écart É-3 du plan). */
+  const FIGES = { essais: 37, procedures: 9, parites: 3 };
   const HORS_LISTE_FIGEE = ['essais-section-49-temoin'];
   verifier(`${FIGES.essais} essais, ${FIGES.procedures} procédures à deux sessions, ${FIGES.parites} parité : `
     + `${FIGES.essais + FIGES.procedures + FIGES.parites} entrées, le nombre figé`,

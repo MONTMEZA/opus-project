@@ -69,6 +69,8 @@ import {
   choisirChamps, CHAMPS_DEVIS, CHAMPS_LIGNE, PAIRES_DEVIS, PLAFOND_LISTE, MEMOIRE_MAX, decouperListe,
   texteDUrgence, LIENS_DU_DEVIS, LIENS_DU_DEVIS_OUVERT, rowToDevis, totauxDepuisBase, ligneDepuisBase, colonnesDuRefus,
   motifsDeRemise, rowToMotifDeRemise, avecLesTotauxDeLigne,
+  LIENS_DE_LA_LISTE, avecLesLiens, DEVIS_PAR_DEMANDE_MAX, totauxDevis,
+  cheminDuDocument,
 } from './devis';
 /* L'instantané d'un devis (lot 2c, étape 2c-3a). `instantane-devis.js`
    n'importe que deux fichiers purs (`devis.js`, `formats.js`) : aucun cycle
@@ -3634,10 +3636,46 @@ const PAUSE_ECRITURE_DEMO = 300;
 function demandeRecueDemo(genre, id) {
   return DEMANDES_RECUES_DEMO.find((d) => d.genre === genre && d.id === id) || null;
 }
+/* LA PHOTO D'UNE GRAINE VALIDÉE (2c-3b-4a, plan A.2 et B.6) : ce que la
+   base aurait figé le jour de sa validation — le miroir `faitsDuDevis`,
+   nourri de « Mon entreprise », de l'entreprise et du carnet de
+   démonstration, comme `apercuDuDevisDeLaBaseDemo`, à l'instant de la
+   validation (le jour imprimé est celui-là). Synchrone : la base de
+   démonstration fige ses graines à sa création. Une photo impossible lève :
+   une graine sans photo n'existerait qu'à moitié. */
+function instantaneDeGraineDemo(devis, lignes, remisLe) {
+  const moi = String(devis.proId);
+  const f = copieEmetteur(ficheEmetteurDemo(moi));
+  const preuve = preuvesTvaDemo[moi];
+  const e = entreprisesDemo[moi];
+  const c = devis.clientId ? initialClients.find((x) => String(x.id) === String(devis.clientId)) : null;
+  const t = totauxDevis(lignes, choisirChamps(devis, CHAMPS_DEVIS));
+  const instant = Date.parse(remisLe);
+  const r = faitsDuDevis({
+    devisLu: { devis, lignes: avecLesTotauxDeLigne(lignes), ventilation: t.ok ? t.ventilation.filter((v) => v.nbLignes > 0) : [] },
+    entreprise: e && !e.retiree_le ? { ...e } : null,
+    emetteur: f.emetteur || null,
+    assurances: f.assurances,
+    tarifs: f.tarifs || null,
+    preuveTva: preuve ? { ...preuve } : null,
+    lieux: f.lieux,
+    labels: f.labels,
+    sousTraitants: f.sousTraitants,
+    client: c ? { ...c } : null,
+    maintenant: Number.isFinite(instant) ? instant : Date.now(),
+  });
+  if (!r.ok) throw new Error(`La graine validée ${devis.id} n’a pas de photo : ${r.raison}.`);
+  return r.faits;
+}
+/* LES DEVIS VALIDÉS DE DÉMONSTRATION (plan B.6) : allumés ICI, pour que
+   « Mes devis » montre ses trois états sans `.env` — « Document à
+   ranger », « Brouillon », « Validé ». Les autres jumeaux (`verifier-postes`,
+   le rejeu des contrôles) gardent leur base sans eux. */
 function baseDevisDeDemo() {
   if (!baseDevisDemo) {
     baseDevisDemo = creerBaseDevisDemo({
       demandeDe: demandeRecueDemo, lienFerme: lienFermeDemo, pauseMs: PAUSE_ECRITURE_DEMO,
+      avecValidesDeDemonstration: true, instantaneDesGraines: instantaneDeGraineDemo,
     });
   }
   return baseDevisDemo;
@@ -3784,11 +3822,11 @@ export function fileExistante(devisId) {
 /* --------------------------------------------------------------------------
    LIRE
 
-   « Mes devis » : bornée à 200, triée par date — il n'y a qu'un statut au
-   lot 1. 201 lignes demandées pour SAVOIR s'il y en a plus de 200 : la
-   liste le DIT (`tronque`), une liste coupée en silence cache du travail.
-   Le jour où un second statut existe, ce qui attend passe devant, côté
-   base — `verifier-devis` l'exigera.
+   « Mes devis » : bornée à 200. 201 lignes demandées pour SAVOIR s'il y en
+   a plus de 200 : la liste le DIT (`tronque`), une liste coupée en silence
+   cache du travail. Au lot 1 il n'y avait qu'un statut, et elle était
+   triée par date ; depuis 2c-3b-4a, ce qui attend passe devant, côté base
+   (`mes_devis_en_liste`, ci-dessous) — et `verifier-devis` l'exige.
    -------------------------------------------------------------------------- */
 /* `LIENS_DU_DEVIS` et `LIENS_DU_DEVIS_OUVERT` vivent dans `devis.js`, avec
    leur lecture. UN DEVIS OUVERT montre aussi ce que le client a demandé :
@@ -3796,19 +3834,47 @@ export function fileExistante(devisId) {
    laisse l'artisan lire ce qui lui est adressé —, et seulement pour le devis
    ouvert : une liste de 200 devis n'a pas à transporter 200 textes. */
 
+/* « MES DEVIS » DEPUIS 2c-3b-4a (étape B, cahier §6.6) : l'ORDRE et l'ÉTAT
+   viennent de la BASE, `mes_devis_en_liste` (56.4) — « à ranger » d'abord,
+   puis les brouillons, puis les devis validés ; l'état « à ranger » relit le
+   stockage, ce que le téléphone ne sait pas faire. Elle ne rend que la ligne
+   du devis (`to_jsonb(d)`) : les LIENS que la carte affiche (le nom du
+   client, la date de la demande ou de l'urgence) se lisent à part, par
+   paquets de 50 identifiants, en parallèle (`LIENS_DE_LA_LISTE`, écrits
+   dans `devis.js`). Un échec de l'une OU de l'autre lecture est « Lecture
+   impossible » — jamais une carte qui dirait « client à choisir » à tort.
+   Une fonction absente (une base pas encore à jour) le DIT (`baseEnRetard`). */
+const PAQUET_DES_LIENS = 50;
 async function mesDevisSupabase() {
   const { data, error } = await lectureDevis('La lecture de vos devis', (signal) => avecSignal(
-    supabase.from('devis')
-      .select(LIENS_DU_DEVIS)
-      .eq('pro_id', currentUserId)
-      .order('modifie_le', { ascending: false })
-      .order('id')
-      .limit(PLAFOND_LISTE + 1), signal));
-  if (error) leverLecture(error);
-  return decouperListe((data || []).map(rowToDevis));
+    supabase.rpc('mes_devis_en_liste', { p_limite: PLAFOND_LISTE + 1 }), signal));
+  if (error) {
+    if (fonctionAbsente(error, 'mes_devis_en_liste')) error.baseEnRetard = true;
+    leverLecture(error);
+  }
+  if (!Array.isArray(data)) {
+    throw new Error('la base n’a pas rendu de liste lisible. Ce n’est pas que vous n’ayez aucun devis : réessayez.');
+  }
+  const ids = data.map((x) => x && x.devis && x.devis.id).filter(Boolean);
+  const paquets = [];
+  for (let i = 0; i < ids.length; i += PAQUET_DES_LIENS) paquets.push(ids.slice(i, i + PAQUET_DES_LIENS));
+  const liens = await Promise.all(paquets.map(async (paquet) => {
+    const r = await lectureDevis('La lecture de vos devis', (signal) => avecSignal(
+      supabase.from('devis')
+        .select(LIENS_DE_LA_LISTE)
+        .eq('pro_id', currentUserId)
+        .in('id', paquet), signal));
+    if (r.error) leverLecture(r.error);
+    return r.data || [];
+  }));
+  return decouperListe(avecLesLiens(data, liens.flat()).map((d) => ({ ...rowToDevis(d), etat: d.etat })));
 }
 async function mesDevisDemo() {
-  return decouperListe(await baseDevisDeDemo().liste(moiEnDemo()));
+  const base = baseDevisDeDemo();
+  const moi = moiEnDemo();
+  const lignes = await base.enListe(moi, PLAFOND_LISTE + 1);
+  const liens = await base.liensDe(moi, lignes.map((x) => x.devis.id));
+  return decouperListe(avecLesLiens(lignes, liens));
 }
 export const mesDevis = hasSupabase ? mesDevisSupabase : mesDevisDemo;
 
@@ -3849,6 +3915,98 @@ async function unDevisDemo(id) {
   return r ? { ...r, lignes: avecLesTotauxDeLigne(r.lignes) } : r;
 }
 export const unDevis = hasSupabase ? unDevisSupabase : unDevisDemo;
+
+/* --------------------------------------------------------------------------
+   2c-3b-4a — LA FICHE D'UN DEVIS VALIDÉ, ET SA SUPPRESSION (étape C,
+   cahier §6.4 et §6.5)
+
+   LIRE. La fiche ne lit que le devis — ses quatre colonnes du numéro, son
+   statut, son horloge — et son BLOC figé (`devis_figes`, section 55.2) :
+   tout ce qu'elle affiche vient du bloc, jamais de la fiche client ni de
+   « Mon entreprise » d'aujourd'hui. DEUX lectures en parallèle, jamais un
+   embarquement : `devis_figes` porte une clé COMPOSÉE `(devis_id, pro_id)`,
+   et l'embarquement PostgREST d'un un-à-un par clé composée n'est pas
+   éprouvé ici (DÉDUIT, prudent). `null` si le devis n'existe plus (ou
+   n'est pas à moi) ; `{ devis, bloc }` sinon — `bloc` vide se DIT dans la
+   fiche (« Lecture impossible »), il ne s'invente pas.
+
+   SUPPRIMER (décision Q2, 10/12/2026). Dans CET ordre :
+     1. le document, TOUJOURS par son chemin CALCULÉ (`cheminDuDocument`,
+        `<entreprise>/<devis>.pdf`) — jamais `document_chemin`, et MÊME pour
+        un devis « à ranger » : un envoi réussi dont le rangement a échoué a
+        laissé le fichier là, et le devis supprimé l'aurait laissé orphelin
+        (BS-4, DR-5). Un objet absent n'est pas un échec : le stockage rend
+        la liste de ce qu'il a retiré, vide (MESURÉ sur la vraie base le
+        14/12 : 200 et une liste vide, STO-5). Une erreur : rien d'autre
+        n'est tenté (`etape: 'document'`) ;
+     2. le devis, par le SEUL écrivain (`ecrireDevis`, `generation < N`) :
+        la cascade emporte ses lignes, sa ventilation et son bloc ; le
+        COMPTEUR reste — un numéro n'est jamais redonné (55.1). Une erreur :
+        `etape: 'devis'` (le document est parti, le devis reste validé) ;
+     3. `{ ok: true }`.
+   Le fichier LOCAL (`Paths.cache/devis-valides/`) n'est pas l'affaire de ce
+   fichier : la fiche l'efface ensuite (`effacerLesFichiersDuDevis`,
+   `devis-pdf.js`). L'entreprise est le compte connecté (un compte = une
+   entreprise) : sans session, rien n'est tenté — « Le document a été retiré,
+   mais pas le devis » serait faux. Ne lève jamais.
+   -------------------------------------------------------------------------- */
+const COLONNES_DU_DEVIS_VALIDE = 'id, pro_id, statut, numero, annee, rang, remis_le, generation, objet';
+const COLONNES_DU_BLOC = 'devis_id, instantane, statut_document, composition, gabarit, empreinte, document_chemin, '
+  + 'document_octets, document_etag, document_range_le';
+async function unDevisValideSupabase(id) {
+  const [rd, rb] = await Promise.all([
+    lectureDevis('La lecture de ce devis', (signal) => avecSignal(
+      supabase.from('devis').select(COLONNES_DU_DEVIS_VALIDE).eq('id', id).maybeSingle(), signal)),
+    lectureDevis('La lecture de ce devis', (signal) => avecSignal(
+      supabase.from('devis_figes').select(COLONNES_DU_BLOC).eq('devis_id', id).maybeSingle(), signal)),
+  ]);
+  if (rd.error) leverLecture(rd.error);
+  if (rb.error) leverLecture(rb.error);
+  if (!rd.data) return null;
+  return { devis: rowToDevis(rd.data), bloc: rb.data || null };
+}
+async function unDevisValideDemo(id) {
+  return baseDevisDeDemo().unValide(moiEnDemo(), id);
+}
+export const unDevisValide = hasSupabase ? unDevisValideSupabase : unDevisValideDemo;
+
+async function supprimerDevisValideSupabase({ devisId, generation } = {}) {
+  if (!currentUserId || !devisId) return { ok: false, etape: 'document', erreur: null };
+  try {
+    const { error } = await avecDelai(supabase.storage.from('devis').remove([cheminDuDocument(currentUserId, devisId)]),
+      DELAI_ECRITURE, 'Le retrait du document');
+    if (error) return { ok: false, etape: 'document', erreur: error };
+  } catch (e) {
+    return { ok: false, etape: 'document', erreur: e };
+  }
+  try {
+    await avecDelai(ecrireDevis({ quoi: 'devis', action: 'supprimer', id: devisId, generationMax: Number(generation) + 1 }),
+      DELAI_ECRITURE, 'La suppression du devis');
+  } catch (e) {
+    return { ok: false, etape: 'devis', erreur: e };
+  }
+  return { ok: true };
+}
+/* La démonstration : le jumeau (`supprimerValide`, `devis-demo.js`), qui
+   suit le même ordre. Son échec simulé dit son étape ; un refus du devis
+   (OP015, OP016) arrive APRÈS le document. */
+async function supprimerDevisValideDemo({ devisId, generation } = {}) {
+  try {
+    await baseDevisDeDemo().supprimerValide(moiEnDemo(), devisId, { generationMax: Number(generation) + 1 });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, etape: e && e.etape === 'document' ? 'document' : 'devis', erreur: e };
+  }
+}
+export const supprimerDevisValide = hasSupabase ? supprimerDevisValideSupabase : supprimerDevisValideDemo;
+
+/** Le crochet de démonstration des deux échecs de la suppression (`'document'`,
+ *  `'devis'` ou `null`) — pour les mesures au navigateur. Inerte sur la
+ *  vraie base. */
+export function poserEchecSuppressionDemo(etape) {
+  if (hasSupabase) return;
+  baseDevisDeDemo().poserEchecSuppression(etape);
+}
 
 /* --------------------------------------------------------------------------
    CE QU'IL MANQUE POUR REMETTRE CE DEVIS — `motifs_refus_remise(p_devis)`,
@@ -4060,20 +4218,27 @@ async function devisDuClientDemo(clientId) {
 }
 export const devisDuClient = hasSupabase ? devisDuClientSupabase : devisDuClientDemo;
 
-/** Les brouillons déjà ouverts depuis une demande ou une urgence — pour
- *  « Reprendre » au lieu d'en commencer un second sans le savoir. 5 au plus. */
+/** Les devis déjà faits depuis une demande ou une urgence — pour
+ *  « Reprendre » le brouillon au lieu d'en commencer un second sans le
+ *  savoir, et « Ouvrir » un devis validé. Depuis 2c-3b-4a (DR-4), chacun
+ *  porte son STATUT, son numéro et sa date de validation : la rangée ne dit
+ *  jamais « brouillon » d'un devis validé. Vingt au plus — le plafond de la
+ *  base par demande (OP017) : le compte est exact. */
 async function devisDeLaDemandeSupabase(genre, id) {
   const colonne = genre === 'sos' ? 'sos_request_id' : 'quote_request_id';
   const { data, error } = await lectureDevis('La lecture des devis de cette demande', (signal) => avecSignal(
     supabase.from('devis')
-      .select('id, objet, modifie_le')
+      .select('id, objet, modifie_le, statut, numero, remis_le')
       .eq('pro_id', currentUserId)
       .eq(colonne, id)
       .order('modifie_le', { ascending: false })
       .order('id')
-      .limit(5), signal));
+      .limit(DEVIS_PAR_DEMANDE_MAX), signal));
   if (error) leverLecture(error);
-  return (data || []).map((d) => ({ id: d.id, objet: d.objet ?? null, modifieLe: d.modifie_le ?? null }));
+  return (data || []).map((d) => ({
+    id: d.id, objet: d.objet ?? null, modifieLe: d.modifie_le ?? null,
+    statut: d.statut, numero: d.numero ?? null, remisLe: d.remis_le ?? null,
+  }));
 }
 async function devisDeLaDemandeDemo(genre, id) {
   return baseDevisDeDemo().deLaDemande(moiEnDemo(), genre, id);

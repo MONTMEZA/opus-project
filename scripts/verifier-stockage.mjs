@@ -103,6 +103,15 @@ const PERMIS = {
    avec sa raison. */
 const EXCLUS_DU_MENAGE = {};
 const METHODES_PERMISES = new Set(['from', 'upload', 'getPublicUrl', 'createSignedUrl', 'createSignedUrls']);
+/* UNE PERMISSION NOMMÉE, ET ÉTROITE (2c-3b-4a, étape C, écart É-4 du plan
+   de 4a) : `remove` n'entre PAS dans la liste permise. Il n'est permis
+   qu'à UN endroit — la suppression d'un devis validé (décision Q2 du
+   10/12/2026), qui retire son document de l'espace `devis` AVANT le devis —,
+   par `storage.from('devis').remove(…)`, une seule fois dans tout `src/`,
+   dans le corps de `supprimerDevisValideSupabase` (`src/lib/api.js`).
+   Ailleurs, sur un autre espace, par une variable, ou une seconde fois : il
+   rougit. La politique DELETE de l'espace (section 56) est tenue par A. */
+const REMOVE_PERMIS = Object.freeze({ fichier: 'src/lib/api.js', fonction: 'supprimerDevisValideSupabase', espace: "'devis'" });
 
 /* LE BANC DE `compte` (partie F) tourne dans un processus À PART : il
    remplace `Deno`, `console` et le client Supabase du processus, et ne doit
@@ -357,14 +366,40 @@ const fichiers = [];
   }
 }(join(RACINE, 'src')));
 let appels = 0;
+const retraits = [];
+/** Le corps (entre ses accolades) de la fonction `nom` dans `code`, en
+ *  indices — ou `null`. */
+function bornesDeFonction(code, nomFn) {
+  const m = new RegExp(`(?:async\\s+)?function\\s+${nomFn}\\s*\\(`).exec(code);
+  if (!m) return null;
+  /* Les paramètres d'abord (une déstructuration y porte des accolades). */
+  let p = 1;
+  let i = m.index + m[0].length;
+  for (; i < code.length && p > 0; i += 1) { if (code[i] === '(') p += 1; else if (code[i] === ')') p -= 1; }
+  const debut = code.indexOf('{', i);
+  if (debut < 0) return null;
+  let n = 0;
+  for (let i = debut; i < code.length; i += 1) {
+    if (code[i] === '{') n += 1;
+    else if (code[i] === '}') { n -= 1; if (n === 0) return { debut, fin: i }; }
+  }
+  return null;
+}
 for (const f of fichiers) {
   const code = sansCommentaires(readFileSync(f, 'utf8'));
   const nom = f.replace(RACINE + '/', '');
   if (/\bupsert\s*:\s*true\b/.test(code) && /storage/.test(code)) ko(`${nom} : « upsert: true » dans un fichier qui parle au stockage`);
   if (/['"]x-upsert['"]/i.test(code)) ko(`${nom} : en-tête x-upsert`);
-  for (const m of code.matchAll(/\.storage\s*\.\s*from\([^)]*\)\s*\.\s*([A-Za-z]+)/g)) {
+  for (const m of code.matchAll(/\.storage\s*\.\s*from\(([^)]*)\)\s*\.\s*([A-Za-z]+)/g)) {
     appels += 1;
-    if (!METHODES_PERMISES.has(m[1])) ko(`${nom} : storage.${m[1]}() n'est pas dans la liste permise`);
+    if (m[2] === 'remove') {
+      const bornes = nom === REMOVE_PERMIS.fichier ? bornesDeFonction(code, REMOVE_PERMIS.fonction) : null;
+      retraits.push({
+        nom, espace: m[1].trim(), dedans: !!bornes && m.index > bornes.debut && m.index < bornes.fin,
+      });
+      continue;
+    }
+    if (!METHODES_PERMISES.has(m[2])) ko(`${nom} : storage.${m[2]}() n'est pas dans la liste permise`);
   }
   /* SECOND PASSAGE (relecture « écran », E8) : `const espace =
      supabase.storage.from('x')` puis `espace.remove(…)` échappait au premier.
@@ -381,6 +416,15 @@ for (const f of fichiers) {
 }
 if (appels === 0) ko('aucun appel au stockage trouvé : le contrôle ne lit rien');
 else ok(`${appels} appels au stockage, tous dans la liste permise (ou signalés ci-dessus)`);
+{
+  const r = retraits[0] || null;
+  if (retraits.length === 1 && r.nom === REMOVE_PERMIS.fichier && r.dedans && r.espace === REMOVE_PERMIS.espace) {
+    ok(`un seul \`storage.from('devis').remove(…)\` dans src/, dans \`${REMOVE_PERMIS.fonction}\` (${REMOVE_PERMIS.fichier}) : la permission nommée (décision Q2)`);
+  } else {
+    ko(`\`remove\` du stockage : ${retraits.length} appel(s) — permis UNE fois, sur l'espace 'devis', dans \`${REMOVE_PERMIS.fonction}\` `
+      + `(${REMOVE_PERMIS.fichier}) seulement : ${retraits.map((x) => `${x.nom} [${x.espace}]${x.dedans ? '' : ' hors de la fonction'}`).join(' ; ') || 'aucun'}`);
+  }
+}
 
 console.log('— B ter. Le logo de « Mon entreprise » (M2, étape 4) : envoyé et lu dans `logos`, et nulle part ailleurs');
 {

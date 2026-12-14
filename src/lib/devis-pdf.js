@@ -52,8 +52,10 @@
  *     l'effacement de la DÉCONNEXION et de la SUPPRESSION DU COMPTE
  *     (`effacerLesDevisValides`, appelée par `deconnexion` d'`OpusApp`, la
  *     même porte que les autres fichiers du compte — la suppression du
- *     compte y passe) ; les autres (le document rangé, le devis supprimé, le
- *     début d'une validation) viennent avec le geste (2c-3b-4).
+ *     compte y passe) ; depuis 2c-3b-4a (étape C), celui du devis supprimé
+ *     (`effacerLesFichiersDuDevis`, appelée par la fiche d'un devis validé
+ *     une fois la suppression faite) ; les autres (le document rangé, le
+ *     début d'une validation) viennent avec le geste (2c-3b-4b).
  *   - `Library/Caches` peut être vidé par iOS lui-même (DÉDUIT de la
  *     documentation d'Apple) : on refabrique alors, depuis le bloc figé.
  *
@@ -202,6 +204,31 @@ export function effacerLesDevisValides() {
   let n = 0;
   try {
     for (const uri of listerDossier(new Directory(Paths.cache, 'devis-valides').uri)) {
+      effacerFichier(uri);
+      n += 1;
+    }
+  } catch (e) { /* rien */ }
+  return n;
+}
+
+/**
+ * EFFACER LES PAGES D'UN SEUL DEVIS VALIDÉ de ce téléphone (2c-3b-4a, étape
+ * C, cahier 2c-3b §6.5) — après sa suppression : ses PDF
+ * (`<devis_id>-<n>.pdf`) et leurs fichiers voisins (`<devis_id>-<n>.json`)
+ * dans `Paths.cache/devis-valides/`. Le devis n'existe plus en base : un
+ * document qui porte le nom et l'adresse d'un client n'a plus à rester sur
+ * le téléphone. Seuls les fichiers dont le nom COMMENCE par l'identifiant du
+ * devis suivi d'un tiret partent (un identifiant est un UUID : il ne peut pas
+ * être le début d'un autre). Un identifiant vide n'efface rien. Ne lève
+ * jamais ; rend le nombre de fichiers effacés.
+ */
+export function effacerLesFichiersDuDevis(devisId) {
+  if (typeof devisId !== 'string' || !devisId) return 0;
+  let n = 0;
+  try {
+    for (const uri of listerDossier(new Directory(Paths.cache, 'devis-valides').uri)) {
+      const nom = String(uri).replace(/\/+$/, '').split('/').pop() || '';
+      if (!nom.startsWith(`${devisId}-`) || !/\.(pdf|json)$/.test(nom)) continue;
       effacerFichier(uri);
       n += 1;
     }

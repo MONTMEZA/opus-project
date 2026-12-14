@@ -1,0 +1,585 @@
+#!/usr/bin/env node
+/**
+ * Engendre le fichier de la troisième parité (`supabase/`, voir `SORTIE`) :
+ * ce que la BASE rend quand on VALIDE, qu'on RANGE le document et qu'on
+ * LISTE ses devis — `valider_devis` (section 55.7), `ranger_le_document`
+ * (56.3), `mes_devis_en_liste` (56.4), et les déclencheurs qui figent un
+ * devis validé (55.5) —, sur une SUITE fermée de gestes joués l'un après
+ * l'autre (lot 2c, étape 2c-3b-4a, plan A.3).
+ *
+ * POURQUOI CE FICHIER EXISTE
+ * --------------------------
+ * Sans fichier `.env`, la démonstration doit faire VIVRE la validation —
+ * le numéro, « déjà validé », le refus de toute écriture, le document à
+ * ranger, l'ordre de « Mes devis » — sans base. Ce sont des JUMEAUX, écrits
+ * dans `src/data/devis-demo.js`. Deux écritures d'une règle finissent par
+ * diverger, sauf si l'une est éprouvée sur la sortie de l'autre : ce script
+ * fait jouer chaque geste par les VRAIES fonctions, sur un PostgreSQL local,
+ * et range ce qu'elles rendent ; `verifier-devis` (section « Les jumeaux
+ * rejoués ») rejoue la MÊME suite sur les jumeaux et exige la même issue,
+ * geste par geste : le refus (son code ET sa phrase), « déjà », le rang,
+ * la forme du numéro, l'état et l'ORDRE de la liste. C'est le procédé des
+ * deux autres parités (`generer-cas-remise.mjs`,
+ * `generer-cas-instantane.mjs`).
+ *
+ *   node scripts/generer-cas-validation.mjs               # écrit le fichier
+ *   node scripts/generer-cas-validation.mjs --verifier    # compare, n'écrit rien
+ *
+ * Le script CRÉE SES PROPRES BASES (`cas_validation_<n° du processus>`, puis
+ * deux copies `…_1`, `…_2` de celle-ci), y joue `local-prelude.sql` puis
+ * `schema.sql` DEUX fois, et les SUPPRIME à la fin, même en cas d'échec. Il
+ * lui faut un PostgreSQL joignable (par défaut `-h /tmp -p 5433 -U
+ * postgres`, ou `PGHOST`, `PGPORT`, `PGUSER`) — JAMAIS LA VRAIE BASE : il
+ * écrit dans `auth.users` et dans `storage.objects`. D'où la garde de
+ * `PGHOST` (BS-8), la même que celle des deux autres générateurs.
+ *
+ * CE QUE LA PARITÉ JUGE, ET CE QU'ELLE NE JUGE PAS
+ * -------------------------------------------------
+ * Les jumeaux ne calculent ni les points de « Pour le remettre » (tenus par
+ * la parité de « Pour le remettre »), ni l'instantané (tenu par celle de
+ * l'instantané), ni l'empreinte de l'aperçu (un md5 que seule la base
+ * calcule) : ils les REÇOIVENT. Ce fichier range donc, pour chaque
+ * validation, les FAITS que le geste a rencontrés dans la base — le nombre
+ * de points (lu par `apercu_du_devis`, dans la même transaction), les
+ * rendus acceptés, un blocage, un fichier cité absent —, et le rejeu les
+ * donne aux jumeaux. La parité juge l'ORDRE des refus, leurs phrases, le
+ * compteur qui ne recule jamais (même après une suppression), « déjà » de
+ * la validation et du rangement, le refus de toute écriture d'un devis
+ * validé, les trois états de la liste, leur ordre et sa borne. OP033 (une
+ * forme d'instantané que la base ne sait pas figer, une erreur d'Opus) n'est
+ * PAS jouée : les jumeaux n'ont pas d'instantané à juger.
+ *
+ * AUCUN NUMÉRO NI AUCUNE ANNÉE EN CLAIR (critique CT-2) : le numéro imprime
+ * l'année, et un fichier « DEV-2026-0001 » rougirait le 01/01/2027 sur un
+ * dépôt immobile. Le script VÉRIFIE, dans la même transaction, que le numéro
+ * rendu vaut `DEV-` + l'année de Paris lue par PostgreSQL + le rang sur
+ * quatre chiffres au moins, puis il ne range que sa FORME (`DEV-AAAA-0001`),
+ * y compris dans la phrase « déjà validé (n° …) ». Les identifiants sont
+ * rendus SYMBOLIQUES (`A`, `D1`, `L1`…) ; aucun horodatage n'est rangé (la
+ * garde des horodatages proches le vérifie).
+ *
+ * L'ORDRE DE LA LISTE se juge sur la SUITE : chaque geste est sa propre
+ * transaction, l'un après l'autre ; les devis du décor naissent un par un
+ * (D1 le plus ancien). La base range par `coalesce(remis_le, modifie_le)` ;
+ * le rejeu donne aux jumeaux une horloge qui avance à chaque lecture, et
+ * refait les MÊMES écritures dans le même ordre.
+ *
+ * LA STABILITÉ : la suite est jouée DEUX fois, sur deux copies neuves de la
+ * base préparée ; les deux textes doivent être identiques.
+ *
+ * À RELANCER, et le fichier à COMMITER, dès que l'une de ces fonctions ou
+ * les jumeaux changent. Son entrée dans `PARITES` (`jouer-essais-sql.mjs`)
+ * le rejoue à chaque `npm run essais-sql`, et sur GitHub.
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RACINE = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SORTIE = join(RACINE, 'supabase', 'cas-validation.json');
+const VERIFIER = process.argv.includes('--verifier');
+
+const HOTE = process.env.PGHOST || '/tmp';
+const PORT = process.env.PGPORT || '5433';
+const QUI = process.env.PGUSER || 'postgres';
+const BASE = `cas_validation_${process.pid}`;
+
+/* LA GARDE DE L'HÔTE (BS-8) : « jamais la vraie base » ne doit pas être
+   qu'un commentaire. */
+{
+  const local = HOTE.startsWith('/') || HOTE.startsWith('@') || HOTE === 'localhost' || HOTE === '127.0.0.1';
+  if (!local || HOTE.includes(',') || process.env.PGHOSTADDR || process.env.PGSERVICE) {
+    console.error(`✘ PGHOST « ${HOTE} » refusé : ce script écrit dans auth.users et dans storage.objects ; il ne joue que sur un `
+      + 'PostgreSQL local (une socket par un chemin absolu, une socket abstraite @…, localhost ou 127.0.0.1), sans PGHOSTADDR ni PGSERVICE.');
+    process.exit(2);
+  }
+}
+
+const psql = (args, input) => execFileSync('psql',
+  ['-X', '-h', HOTE, '-p', PORT, '-U', QUI, '-v', 'ON_ERROR_STOP=1', ...args],
+  { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 1e8 });
+
+/* La barre oblique inverse des méta-commandes de psql (`set`, `gset`),
+   écrite par son point de code : aucune barre dans ce fichier — l'outil
+   d'édition en a déjà changé en route (CLAUDE.md, lot 1). */
+const BS = String.fromCharCode(92);
+
+/* Les littéraux SQL : une apostrophe se double ; rien d'autre n'est écrit
+   tel quel dans une chaîne. */
+const q = (v) => (v === null || v === undefined ? 'null' : typeof v === 'number' ? String(v)
+  : typeof v === 'boolean' ? String(v) : `'${String(v).split("'").join("''")}'`);
+
+/* ---------------------------------------------------------------------------
+   LES IDENTIFIANTS, TOUS ÉCRITS EN DUR, ET LEUR NOM SYMBOLIQUE.
+   --------------------------------------------------------------------------- */
+// A : l'artisan dont on valide les devis ; B : un autre artisan ; P : un
+// particulier (sa demande, adressée à A et acceptée, porte D7). Les SIRET
+// sont ceux de l'essai 55 (absents du répertoire Sirene).
+const IDS = {
+  A: 'a7a00000-0000-4000-8000-00000000000a',
+  B: 'a7a00000-0000-4000-8000-00000000000b',
+  P: 'a7a00000-0000-4000-8000-00000000000e',
+  C1: 'c7a00000-0000-4000-8000-0000000000c1',
+  QA: 'e7a00000-0000-4000-8000-00000000a0a1',
+  INVENTE: 'd7a00000-0000-4000-8000-0000000000ff',
+  LX: 'f7a00000-0000-4000-8000-0000000000e1',
+};
+// Neuf devis de A, nés dans cet ordre (D1 le plus ancien) :
+//   D1, D2, D4, D5, D6, D8 : complets (« Pour le remettre » est vide) ;
+//   D3 : un point manque (la validité) ; D9 : deux (le délai, la validité) ;
+//   D7 : complet, rattaché à la demande de P.
+for (let k = 1; k <= 9; k += 1) {
+  IDS[`D${k}`] = `d7a00000-0000-4000-8000-0000000000d${k}`;
+  IDS[`L${k}`] = `f7a00000-0000-4000-8000-0000000000d${k}`;
+}
+const SYMBOLE = new Map(Object.entries(IDS).map(([s, id]) => [id, s]));
+const symbole = (id) => {
+  if (!SYMBOLE.has(id)) throw new Error(`identifiant inattendu dans la sortie : ${id}`);
+  return SYMBOLE.get(id);
+};
+/* Le chemin d'un document, rendu symbolique (`A/D1.pdf`). */
+const cheminSymbolique = (c) => {
+  const m = /^([0-9a-f-]{36})[/]([0-9a-f-]{36})[.]pdf$/.exec(String(c));
+  if (!m) throw new Error(`chemin de document inattendu : ${c}`);
+  return `${symbole(m[1])}/${symbole(m[2])}.pdf`;
+};
+/* Un numéro d'écriture plus grand que tout ce que le décor a écrit, et la
+   borne de la base (49.5 bis). */
+const ECRITURE = 9000000000000001;
+const BORNE = 9007199254740991;
+/* Les deux fichiers PDF du stockage : ce que storage-api range (une taille,
+   un type, un eTag). Le second a un autre eTag : le « même nom, autre
+   fichier » de SEC-1/STO-1. */
+const PDF1 = { mimetype: 'application/pdf', octets: 123456, etag: '"0123456789abcdef0123456789abcdef"' };
+const PDF2 = { mimetype: 'application/pdf', octets: 123456, etag: '"fedcba9876543210fedcba9876543210"' };
+const PNG = { mimetype: 'image/png', octets: 2345, etag: '"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' };
+
+/* ---------------------------------------------------------------------------
+   LE DÉCOR — celui de l'essai 55 : A complet (fiche, entreprise, « Mon
+   entreprise » en franchise, tarifs, une décennale et son fichier, une fiche
+   client), B (une fiche), P (sa demande à A, acceptée). En superutilisateur,
+   comme l'éditeur SQL ; puis les neuf devis de A, chacun DANS SA
+   TRANSACTION et par le chemin d'un client (droits de colonne,
+   déclencheurs, recalcul).
+   --------------------------------------------------------------------------- */
+let decor = `${BS}set QUIET on
+set timezone to 'UTC';
+insert into public.preuves_siret
+  (siret, denomination, est_ei, forme_juridique, est_siege, tva, adresse, code_postal, commune,
+   statut_diffusion, maj_insee, source, expire_le, pour_email) values
+  ('00005500400014', 'CAS VALIDATION A', false, '5499', true, null,
+   '1 RUE DE L ESSAI 13410 LAMBESC', '13410', 'LAMBESC', 'O', '2026-09-02',
+   'registre', now() + interval '1 hour', null),
+  ('00005501200017', 'CAS VALIDATION B', false, '5499', true, null,
+   '2 RUE DE L ESSAI 13100 AIX-EN-PROVENCE', '13100', 'AIX-EN-PROVENCE', 'O', '2026-09-02',
+   'registre', now() + interval '1 hour', null);
+begin;
+insert into auth.users (id, email, raw_user_meta_data) values
+ (${q(IDS.A)}, 'a-validation@exemple-opus.test', jsonb_build_object('type', 'pro', 'siret', '00005500400014', 'nom', 'A Validation',
+   'entreprise', 'A Validation', 'metiers', jsonb_build_array('macon'), 'ville', 'Lambesc (13)')),
+ (${q(IDS.B)}, 'b-validation@exemple-opus.test', jsonb_build_object('type', 'pro', 'siret', '00005501200017', 'nom', 'B Validation',
+   'entreprise', 'B Validation', 'metiers', jsonb_build_array('plombier'), 'ville', 'Aix (13)')),
+ (${q(IDS.P)}, 'p-validation@exemple-opus.test', jsonb_build_object('type', 'particulier', 'nom', 'P Validation', 'ville', 'Lambesc (13)'));
+insert into public.clients (id, pro_id, type, nom, adresse, code_postal, ville) values
+ (${q(IDS.C1)}, ${q(IDS.A)}, 'particulier', 'Client de validation', '4 rue de l''Essai', '13410', 'Lambesc');
+insert into public.quote_requests (id, client_id, professional_id, metier, description, ville, budget, statut) values
+ (${q(IDS.QA)}, ${q(IDS.P)}, ${q(IDS.A)}, 'macon', 'Refaire la salle de bain', 'Lambesc', 'environ 2 000 €', 'accepte');
+insert into public.emetteur
+    (pro_id, registre, greffe_ville, capital_centimes, telephone, email, regime_tva,
+     mediateur_nom, mediateur_adresse, mediateur_site, garantie_legale_texte,
+     modalites_paiement_texte, modalites_execution_texte, reclamations_texte)
+  values
+    (${q(IDS.A)}, 'rcs', 'Aix-en-Provence', 100000, '04 42 00 00 00', 'contact@exemple-opus.test', 'franchise',
+     'Médiateur d’essai', '1 rue de l’Essai, 13410 Lambesc', 'https://mediateur.exemple-opus.test',
+     'Garantie de parfait achèvement, biennale et décennale.',
+     'Paiement à réception de facture.', 'Travaux réalisés aux dates convenues.',
+     'Par écrit, réponse sous quinze jours.');
+insert into public.tarifs_pro (pro_id, frais_deplacement_centimes) values (${q(IDS.A)}, 3500);
+insert into public.emetteur_assurances (id, pro_id, nature, assureur_nom, assureur_coordonnees, couverture,
+                                        attestation_chemin, valide_jusquau) values
+ ('4a7a0000-0000-4000-8000-000000000001', ${q(IDS.A)}, 'decennale', 'Assureur d’essai', '1 rue de l’Essai, 13410 Lambesc',
+  'France métropolitaine', ${q(`${IDS.A}/attestation.pdf`)}, '2999-12-31');
+insert into storage.objects (bucket_id, name, metadata) values
+ ('documents', ${q(`${IDS.A}/attestation.pdf`)}, '{"size": 1234, "mimetype": "application/pdf"}');
+/* LA FONCTION DE CE SCRIPT qui ATTRAPE une erreur et rend son code et sa
+   phrase — ou, sans erreur, ce que l'ordre a rendu. security invoker :
+   l'ordre s'exécute sous le rôle de l'appelant. */
+create function public.cas_tente(p_sql text)
+returns jsonb
+language plpgsql
+as $f$
+declare
+  r jsonb;
+  c text;
+  m text;
+begin
+  execute p_sql into r;
+  return jsonb_build_object('code', null, 'rendu', r);
+exception when others then
+  get stacked diagnostics c = returned_sqlstate, m = message_text;
+  return jsonb_build_object('code', c, 'phrase', m);
+end;
+$f$;
+commit;
+`;
+const COLONNES = 'id, pro_id, source, quote_request_id, client_id, objet, lieu_adresse, lieu_code_postal, lieu_ville, '
+  + 'delai_execution, validite_jours, pour_qui, pour_qui_client, cout_devis_centimes, dechets_concerne, energie_travaux, generation';
+for (let k = 1; k <= 9; k += 1) {
+  const D = IDS[`D${k}`];
+  const delai = k === 9 ? null : 'Dans les 30 jours suivant la signature';
+  const validite = k === 3 || k === 9 ? null : 30;
+  const source = k === 7 ? 'demande' : 'manuelle';
+  const demande = k === 7 ? IDS.QA : null;
+  decor += `begin;
+set local role authenticated;
+set local request.jwt.claim.sub = ${q(IDS.A)};
+insert into public.devis (${COLONNES}) values
+ (${q(D)}, ${q(IDS.A)}, ${q(source)}, ${q(demande)}, ${q(IDS.C1)}, ${q(`Devis ${k}`)}, '4 rue de l''Essai', '13410', 'Lambesc',
+  ${q(delai)}, ${q(validite)}, 'consommateur', ${q(IDS.C1)}, 0, false, array['aucun'], 1);
+insert into public.devis_lignes (id, devis_id, ordre, type, designation, quantite_milliemes, unite, prix_unitaire_centimes,
+                                 taux_tva_centiemes, offert, generation) values
+ (${q(IDS[`L${k}`])}, ${q(D)}, 1000, 'poste', 'Ligne d’essai', 1000, 'forfait', 100000, 0, false, 2);
+commit;
+`;
+}
+
+/* ---------------------------------------------------------------------------
+   LA SUITE — chaque geste, dans l'ordre. `faits` : ce que le geste DÉCLARE
+   (un blocage posé, un fichier retiré) ; le nombre de points et les rendus
+   acceptés sont LUS dans la base, au moment du geste.
+   --------------------------------------------------------------------------- */
+const VALIDES = { composition: 5, gabarit: 6 };
+const SUITE = [
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'valider', acteur: 'A', devis: 'D1', args: { empreinte: 'apercu', ...VALIDES } },
+  { geste: 'valider', acteur: 'A', devis: 'D1', args: { empreinte: 'figee', ...VALIDES } },
+  { geste: 'valider', acteur: 'A', devis: 'D1', args: { empreinte: 'autre', ...VALIDES } },
+  { geste: 'valider', acteur: 'B', devis: 'D1', args: { empreinte: 'autre', ...VALIDES } },
+  { geste: 'valider', acteur: 'P', devis: 'D1', args: { empreinte: 'autre', ...VALIDES } },
+  { geste: 'valider', acteur: 'A', devis: 'INVENTE', args: { empreinte: 'autre', ...VALIDES } },
+  { geste: 'valider', acteur: 'A', devis: 'D2', args: { empreinte: 'apercu', composition: 0, gabarit: 0 } },
+  { geste: 'valider', acteur: 'A', devis: 'D3', args: { empreinte: 'autre', ...VALIDES } },
+  { geste: 'valider', acteur: 'A', devis: 'D9', args: { empreinte: 'apercu', ...VALIDES } },
+  { geste: 'valider', acteur: 'A', devis: 'D4', args: { empreinte: 'autre', ...VALIDES } },
+  { geste: 'valider', acteur: 'A', devis: 'D4', args: { empreinte: 'aucune', ...VALIDES } },
+  { geste: 'valider', acteur: 'A', devis: 'D5', args: { empreinte: 'apercu', ...VALIDES }, faits: { fichier: 'votre logo' },
+    avant: `update public.emetteur set logo_chemin = ${q(`${IDS.A}/logo-1234567890123.png`)} where pro_id = ${q(IDS.A)};` },
+  { geste: 'valider', acteur: 'A', devis: 'D5', args: { empreinte: 'apercu', ...VALIDES }, faits: { fichier: 'une attestation d’assurance' },
+    avant: `delete from storage.objects where bucket_id = 'documents' and name = ${q(`${IDS.A}/attestation.pdf`)};` },
+  { geste: 'bloquer', acteur: 'P' },
+  { geste: 'valider', acteur: 'A', devis: 'D7', args: { empreinte: 'apercu', ...VALIDES }, faits: { blocage: true } },
+  { geste: 'ecrire', acteur: 'A', devis: 'D1', args: { quoi: 'devis', action: 'modifier', generation: ECRITURE, valeurs: { objet: 'Objet changé' } } },
+  { geste: 'ecrire', acteur: 'A', devis: 'D1', args: { quoi: 'ligne', action: 'inserer', ligne: 'LX', generation: ECRITURE + 1,
+    valeurs: { ordre: 2000, type: 'poste', designation: 'Ligne ajoutée', quantiteMilliemes: 1000, unite: 'forfait',
+      prixUnitaireCentimes: 1000, tauxTvaCentiemes: 0, offert: false } } },
+  { geste: 'ecrire', acteur: 'A', devis: 'D1', args: { quoi: 'ligne', action: 'modifier', ligne: 'L1', generation: ECRITURE + 2,
+    valeurs: { designation: 'Ligne changée' } } },
+  { geste: 'ecrire', acteur: 'A', devis: 'D1', args: { quoi: 'ligne', action: 'supprimer', ligne: 'L1', generationMax: BORNE } },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'ranger', acteur: 'A', devis: 'D2' },
+  { geste: 'ranger', acteur: 'B', devis: 'D1' },
+  { geste: 'ranger', acteur: 'A', devis: 'INVENTE' },
+  { geste: 'ranger', acteur: 'A', devis: 'D1' },
+  { geste: 'poser_objet', acteur: 'A', devis: 'D1', args: PNG },
+  { geste: 'ranger', acteur: 'A', devis: 'D1' },
+  { geste: 'poser_objet', acteur: 'A', devis: 'D1', args: PDF1 },
+  { geste: 'ranger', acteur: 'A', devis: 'D1' },
+  { geste: 'ranger', acteur: 'A', devis: 'D1' },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'poser_objet', acteur: 'A', devis: 'D1', args: PDF2 },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'ranger', acteur: 'A', devis: 'D1' },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'valider', acteur: 'A', devis: 'D4', args: { empreinte: 'apercu', ...VALIDES } },
+  { geste: 'supprimer', acteur: 'A', devis: 'D4', args: { generationMax: BORNE } },
+  { geste: 'valider', acteur: 'A', devis: 'D6', args: { empreinte: 'apercu', ...VALIDES } },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'supprimer', acteur: 'A', devis: 'D1', args: { generationMax: BORNE } },
+  { geste: 'valider', acteur: 'A', devis: 'D8', args: { empreinte: 'apercu', ...VALIDES } },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'liste', acteur: 'A', args: { limite: 1 } },
+  { geste: 'liste', acteur: 'A', args: { limite: 0 } },
+  { geste: 'liste', acteur: 'B', args: { limite: 201 } },
+];
+
+/* Les noms de l'application (ceux de la file d'écriture) vers ceux de la
+   base, pour les seules colonnes que la suite écrit. */
+const COLONNE = {
+  objet: 'objet', ordre: 'ordre', type: 'type', designation: 'designation', quantiteMilliemes: 'quantite_milliemes',
+  unite: 'unite', prixUnitaireCentimes: 'prix_unitaire_centimes', tauxTvaCentiemes: 'taux_tva_centiemes', offert: 'offert',
+};
+const colonne = (c) => {
+  if (!COLONNE[c]) throw new Error(`colonne non écrite par la suite : ${c}`);
+  return COLONNE[c];
+};
+const tente = (sql) => `public.cas_tente(${q(sql)})`;
+const commeClient = (qui) => `set local role authenticated;${'\n'}set local request.jwt.claim.sub = ${q(IDS[qui])};${'\n'}`;
+const ligneDeSortie = (n, corps) => `select 'CAS|${n}|' || (${corps})::text;${'\n'}`;
+/* L'année de Paris, lue par PostgreSQL dans la MÊME transaction que la
+   validation : c'est elle que le numéro doit porter (figée dans
+   `verifier-juge-sql`, comme `jourParLaBase` de l'autre générateur — jamais
+   `jourAParis`). */
+function anneeDeParisEnSql() {
+  return "extract(year from (now() at time zone 'Europe/Paris'))::int";
+}
+const anneeParis = anneeDeParisEnSql();
+
+let suite = `${BS}set QUIET on${'\n'}${BS}pset format unaligned${'\n'}${BS}pset tuples_only on${'\n'}set timezone to 'UTC';${'\n'}`;
+SUITE.forEach((g, k) => {
+  const n = k + 1;
+  const D = g.devis ? IDS[g.devis] : null;
+  let s = 'begin;\n';
+  if (g.avant) s += `${g.avant}\n`;
+  if (g.geste === 'valider') {
+    const aLui = g.acteur === 'A' && g.devis !== 'INVENTE';
+    s += `select coalesce((select f.empreinte from public.devis_figes f where f.devis_id = ${q(D)}), '') as figee ${BS}gset\n`;
+    s += 'select public.rendus_acceptes()::text as rendus ' + `${BS}gset\n`;
+    s += commeClient(g.acteur);
+    if (aLui) {
+      s += `select jsonb_array_length(r -> 'motifs') as nmotifs, r ->> 'empreinte' as emp from (select public.apercu_du_devis(${q(D)}) as r) x ${BS}gset\n`;
+    } else {
+      s += `select 0 as nmotifs, '' as emp ${BS}gset\n`;
+    }
+    const emp = { apercu: ":'emp'", figee: ":'figee'", autre: "'autre-empreinte'", aucune: 'null' }[g.args.empreinte];
+    if (!emp) throw new Error(`empreinte inconnue : ${g.args.empreinte}`);
+    s += ligneDeSortie(n, `jsonb_build_object('motifs', :nmotifs, 'rendus', :'rendus'::jsonb, 'annee_paris', ${anneeParis}, `
+      + `'tente', public.cas_tente(format('select public.valider_devis(%L::uuid, %L, %s, %s)', ${q(D)}, ${emp}, `
+      + `${g.args.composition}, ${g.args.gabarit})))`);
+  } else if (g.geste === 'liste') {
+    s += commeClient(g.acteur);
+    s += ligneDeSortie(n, `jsonb_build_object('liste', coalesce((select jsonb_agg(jsonb_build_object('id', l.devis ->> 'id', 'etat', l.etat) `
+      + `order by l.n) from public.mes_devis_en_liste(${g.args.limite}) with ordinality as l(devis, etat, n)), '[]'::jsonb))`);
+  } else if (g.geste === 'ranger') {
+    s += commeClient(g.acteur);
+    s += ligneDeSortie(n, `jsonb_build_object('tente', ${tente(`select public.ranger_le_document(${q(D)}::uuid)`)})`);
+  } else if (g.geste === 'ecrire') {
+    let ordre;
+    const a = g.args;
+    if (a.quoi === 'devis' && a.action === 'modifier') {
+      const sets = Object.entries(a.valeurs).map(([c, v]) => `${colonne(c)} = ${q(v)}`).join(', ');
+      ordre = `with w as (update public.devis set ${sets}, generation = ${a.generation} where id = ${q(D)} returning 1) `
+        + 'select to_jsonb(count(*)) from w';
+    } else if (a.quoi === 'ligne' && a.action === 'inserer') {
+      const cols = Object.keys(a.valeurs);
+      ordre = `with w as (insert into public.devis_lignes (id, devis_id, ${cols.map(colonne).join(', ')}, generation) values `
+        + `(${q(IDS[a.ligne])}, ${q(D)}, ${cols.map((c) => q(a.valeurs[c])).join(', ')}, ${a.generation}) returning 1) `
+        + 'select to_jsonb(count(*)) from w';
+    } else if (a.quoi === 'ligne' && a.action === 'modifier') {
+      const sets = Object.entries(a.valeurs).map(([c, v]) => `${colonne(c)} = ${q(v)}`).join(', ');
+      ordre = `with w as (update public.devis_lignes set ${sets}, generation = ${a.generation} where id = ${q(IDS[a.ligne])} returning 1) `
+        + 'select to_jsonb(count(*)) from w';
+    } else if (a.quoi === 'ligne' && a.action === 'supprimer') {
+      ordre = `with w as (delete from public.devis_lignes where id = ${q(IDS[a.ligne])} and generation < ${a.generationMax} returning 1) `
+        + 'select to_jsonb(count(*)) from w';
+    } else {
+      throw new Error(`écriture inconnue : ${a.quoi} / ${a.action}`);
+    }
+    s += commeClient(g.acteur);
+    s += ligneDeSortie(n, `jsonb_build_object('tente', ${tente(ordre)})`);
+  } else if (g.geste === 'supprimer') {
+    /* Le chemin de l'application : le document par son chemin CALCULÉ
+       (storage-api, ici en superutilisateur), puis le devis entier. */
+    s += `delete from storage.objects where bucket_id = 'devis' and name = ${q(`${IDS.A}/${D}.pdf`)};\n`;
+    s += commeClient(g.acteur);
+    s += ligneDeSortie(n, `jsonb_build_object('tente', ${tente(`with w as (delete from public.devis where id = ${q(D)} `
+      + `and generation < ${g.args.generationMax} returning 1) select to_jsonb(count(*)) from w`)})`);
+  } else if (g.geste === 'poser_objet') {
+    /* Ce que storage-api ferait d'un envoi : la ligne de storage.objects et
+       ses métadonnées. Le même nom une seconde fois REMPLACE le fichier (le
+       superutilisateur le peut ; STO-2 l'a mesuré sur la vraie base). */
+    const nom = `${IDS.A}/${D}.pdf`;
+    s += `delete from storage.objects where bucket_id = 'devis' and name = ${q(nom)};\n`;
+    s += `insert into storage.objects (bucket_id, name, owner, metadata) values ('devis', ${q(nom)}, ${q(IDS.A)}, `
+      + `jsonb_build_object('eTag', ${q(g.args.etag)}, 'size', ${g.args.octets}, 'mimetype', ${q(g.args.mimetype)}));\n`;
+    s += ligneDeSortie(n, "jsonb_build_object('fait', true)");
+  } else if (g.geste === 'bloquer') {
+    s += `insert into public.blocages (bloqueur_id, bloque_id) values (${q(IDS.P)}, ${q(IDS.A)});\n`;
+    s += ligneDeSortie(n, "jsonb_build_object('fait', true)");
+  } else {
+    throw new Error(`geste inconnu : ${g.geste}`);
+  }
+  s += 'reset role;\n';
+  s += g.avant ? 'rollback;\n' : 'commit;\n';
+  suite += s;
+});
+
+/* ---------------------------------------------------------------------------
+   LES BASES JETABLES : une base PRÉPARÉE (le prélude, le schéma deux fois,
+   le décor), puis deux copies, une par passage de la suite — supprimées
+   quoi qu'il arrive.
+   --------------------------------------------------------------------------- */
+const sorties = [];
+const COPIES = [`${BASE}_1`, `${BASE}_2`];
+psql(['-d', 'postgres', '-q', '-c', `drop database if exists ${BASE}`, '-c', `create database ${BASE}`]);
+try {
+  psql(['-d', BASE, '-q', '-f', join(RACINE, 'supabase', 'local-prelude.sql')]);
+  psql(['-d', BASE, '-q', '-f', join(RACINE, 'supabase', 'schema.sql')]);
+  psql(['-d', BASE, '-q', '-f', join(RACINE, 'supabase', 'schema.sql')]);
+  psql(['-d', BASE, '-q'], decor);
+  for (const copie of COPIES) {
+    psql(['-d', 'postgres', '-q', '-c', `drop database if exists ${copie}`, '-c', `create database ${copie} template ${BASE}`]);
+    sorties.push(psql(['-d', copie], suite));
+    psql(['-d', 'postgres', '-q', '-c', `drop database if exists ${copie}`]);
+  }
+} finally {
+  for (const copie of COPIES) psql(['-d', 'postgres', '-q', '-c', `drop database if exists ${copie}`]);
+  psql(['-d', 'postgres', '-q', '-c', `drop database if exists ${BASE}`]);
+}
+
+/* ---------------------------------------------------------------------------
+   UN PASSAGE → ses cas. Le numéro et l'année sont VÉRIFIÉS ici, puis réduits
+   à leur forme.
+   --------------------------------------------------------------------------- */
+/* Le numéro que la base a rendu vaut `DEV-<année de Paris>-<rang sur
+   quatre chiffres au moins>`, et sa date est là : vérifié AVANT d'être
+   réduit à sa forme (figée dans `verifier-juge-sql`). */
+function numeroDeLaBase(n, rendu, anneeDeParis) {
+  const attendu = `DEV-${rendu.annee}-${String(rendu.rang).padStart(Math.max(4, String(rendu.rang).length), '0')}`;
+  if (rendu.numero !== attendu || rendu.annee !== anneeDeParis || typeof rendu.remis_le !== 'string') {
+    throw new Error(`geste ${n} : le numéro « ${rendu.numero} » n’est pas DEV-<année de Paris>-<rang> (année de Paris : ${anneeDeParis})`);
+  }
+  return rendu.numero;
+}
+const formeDuNumero = (t) => String(t).replace(/DEV-([0-9]{4})-([0-9]{4,})/g, (_, a, r) => `DEV-AAAA-${r}`);
+const casDe = (sortieBrute) => {
+  const lu = {};
+  for (const l of sortieBrute.split('\n')) {
+    const m = /^CAS[|]([0-9]+)[|](.*)$/.exec(l);
+    if (m) {
+      if (lu[m[1]]) throw new Error(`deux lignes pour le geste ${m[1]}`);
+      lu[m[1]] = JSON.parse(m[2]);
+    }
+  }
+  const annees = new Set();
+  return SUITE.map((g, k) => {
+    const n = k + 1;
+    const r = lu[n];
+    if (!r) throw new Error(`le geste ${n} n’a rien rendu`);
+    const c = { n, geste: g.geste, acteur: g.acteur };
+    if (g.devis) c.devis = g.devis;
+    if (g.args) c.args = g.args;
+    if (g.geste === 'valider') {
+      c.faits = { motifs: r.motifs, rendus: r.rendus, blocage: !!(g.faits && g.faits.blocage),
+        fichier: (g.faits && g.faits.fichier) || null };
+    }
+    if (g.geste === 'liste') {
+      c.attendu = { liste: r.liste.map((x) => ({ devis: symbole(x.id), etat: x.etat })) };
+      return c;
+    }
+    if (g.geste === 'poser_objet' || g.geste === 'bloquer') {
+      if (r.fait !== true) throw new Error(`geste ${n} : le décor n’a pas été posé`);
+      c.attendu = { fait: true };
+      return c;
+    }
+    const t = r.tente;
+    if (t.code) {
+      const phrase = formeDuNumero(t.phrase);
+      if (phrase !== t.phrase) {
+        const m = /DEV-([0-9]{4})-/.exec(t.phrase);
+        if (Number(m[1]) !== r.annee_paris) throw new Error(`geste ${n} : le numéro de la phrase n’est pas de l’année de Paris`);
+        annees.add(Number(m[1]));
+      }
+      c.attendu = { ok: false, code: t.code, phrase };
+      return c;
+    }
+    const rendu = t.rendu;
+    if (g.geste === 'valider') {
+      numeroDeLaBase(n, rendu, r.annee_paris);
+      annees.add(rendu.annee);
+      if (annees.size > 1) throw new Error('la suite a traversé le changement d’année à Paris : relancez le script');
+      c.attendu = { ok: true, deja: rendu.deja, rang: rendu.rang, numeroForme: formeDuNumero(rendu.numero) };
+    } else if (g.geste === 'ranger') {
+      c.attendu = { ok: true, deja: rendu.deja, chemin: cheminSymbolique(rendu.chemin), octets: rendu.octets };
+    } else {
+      c.attendu = { ok: true, lignes: rendu };
+    }
+    return c;
+  });
+};
+const cas = casDe(sorties[0]);
+const casBis = casDe(sorties[1]);
+
+/* ---------------------------------------------------------------------------
+   LES GARDES DE COUVERTURE (le procédé de 2b-5) : le script REFUSE de
+   s'arrêter vert si une branche n'est pas atteinte.
+   --------------------------------------------------------------------------- */
+{
+  const gardes = [];
+  const garde = (quoi, ok) => { if (!ok) gardes.push(quoi); };
+  const refus = (code, debut) => cas.some((c) => c.attendu && c.attendu.ok === false && c.attendu.code === code
+    && c.attendu.phrase.startsWith(debut));
+  garde('OP027 (le devis d’un autre, ou inventé)', refus('OP027', 'Ce devis n’existe pas'));
+  garde('OP028 (une version que la base n’accepte pas)', refus('OP028', 'Cette version'));
+  garde('OP030, un point', refus('OP030', 'Il manque encore 1 point'));
+  garde('OP030, deux points', refus('OP030', 'Il manque encore 2 points'));
+  garde('OP029 (une autre empreinte)', refus('OP029', 'Ce devis a changé'));
+  garde('OP031 (un blocage)', refus('OP031', 'Ce devis est rattaché'));
+  garde('OP032, le logo', refus('OP032', 'Votre logo'));
+  garde('OP032, une attestation', refus('OP032', 'Un fichier que ce devis cite'));
+  garde('OP003, déjà validé (n° …)', refus('OP003', 'Ce devis est déjà validé (n° DEV-AAAA-'));
+  garde('OP003, le devis', refus('OP003', 'Ce devis est validé : il ne se modifie plus'));
+  garde('OP003, ses lignes', cas.filter((c) => c.attendu && c.attendu.ok === false && c.attendu.code === 'OP003'
+    && c.attendu.phrase.startsWith('Ce devis est validé : ses lignes')).length === 3);
+  garde('OP034, pas validé', refus('OP034', 'Ce devis n’est pas validé'));
+  garde('OP034, le document', cas.filter((c) => c.attendu && c.attendu.code === 'OP034'
+    && c.attendu.phrase.startsWith('Le document de ce devis')).length === 2);
+  garde('une validation « déjà »', cas.some((c) => c.geste === 'valider' && c.attendu.ok && c.attendu.deja === true));
+  garde('un rangement « déjà »', cas.some((c) => c.geste === 'ranger' && c.attendu.ok && c.attendu.deja === true));
+  garde('les rangs 1, 2, 3, 4, jamais redonnés après deux suppressions',
+    JSON.stringify(cas.filter((c) => c.geste === 'valider' && c.attendu.ok && !c.attendu.deja).map((c) => c.attendu.rang))
+      === JSON.stringify([1, 2, 3, 4]));
+  const etats = new Set(cas.filter((c) => c.geste === 'liste').flatMap((c) => c.attendu.liste.map((x) => x.etat)));
+  garde('les trois états de la liste', ['a_ranger', 'brouillon', 'valide'].every((e) => etats.has(e)));
+  garde('la borne de la liste (1, et 0 ramené à 1)', cas.filter((c) => c.geste === 'liste' && c.args.limite <= 1)
+    .every((c) => c.attendu.liste.length === 1));
+  garde('B ne voit aucun devis de A', cas.some((c) => c.geste === 'liste' && c.acteur === 'B' && c.attendu.liste.length === 0));
+  garde('chaque validation de A lit au moins un rendu accepté', cas.filter((c) => c.geste === 'valider')
+    .every((c) => Array.isArray(c.faits.rendus) && c.faits.rendus.length >= 1));
+  if (gardes.length) throw new Error(`branches non atteintes : ${gardes.join(' | ')}`);
+}
+
+const LISEZ_MOI = 'Engendré par scripts/generer-cas-validation.mjs : ce que valider_devis (schema.sql, section 55.7), '
+  + 'ranger_le_document (56.3), mes_devis_en_liste (56.4) et les déclencheurs qui figent un devis validé (55.5) rendent, sur une SUITE '
+  + 'de gestes jouée l’un après l’autre par la VRAIE base (le décor de l’essai 55 en superutilisateur ; les devis, les validations, '
+  + 'les écritures, les rangements et les listes par le chemin d’un client, session en UTC). Chaque cas : { n, geste, acteur, devis '
+  + '(symbolique), args, faits (pour une validation : le nombre de points et les rendus acceptés LUS dans la base, un blocage ou un '
+  + 'fichier absent DÉCLARÉS par le geste), attendu (un refus : son code et sa phrase ; une validation : deja, rang et la FORME du '
+  + 'numéro ; un rangement : deja, chemin symbolique, octets ; une écriture : le nombre de lignes ; une liste : les devis et leur '
+  + 'état, dans l’ordre) }. Aucun numéro ni aucune année en clair, aucun horodatage, aucun identifiant réel. verifier-devis (les '
+  + 'jumeaux rejoués) rejoue la suite sur les jumeaux de src/data/devis-demo.js et exige la même issue, geste par geste. À relancer '
+  + 'et commiter dès que l’une de ces fonctions ou les jumeaux changent.';
+const texte = `{"_lisez_moi": ${JSON.stringify(LISEZ_MOI)},\n"cas": [\n${cas.map((c) => JSON.stringify(c)).join(',\n')}\n]}\n`;
+
+/* LA STABILITÉ : deux passages, un seul texte. */
+if (casBis.map((c) => JSON.stringify(c)).join(',\n') !== cas.map((c) => JSON.stringify(c)).join(',\n')) {
+  console.error('✘ deux passages rendent deux textes : une issue dépend d’un tirage ou de l’horloge.');
+  process.exit(1);
+}
+
+/* LA GARDE D'ÉCRITURE : aucun horodatage, aucun numéro, aucune année en
+   clair, aucun identifiant réel. */
+{
+  const ecarts = [];
+  if (/[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}/.test(texte)) ecarts.push('un horodatage');
+  if (/DEV-[0-9]{4}-/.test(texte)) ecarts.push('un numéro en clair');
+  if (Object.values(IDS).some((id) => texte.includes(id))) ecarts.push('un identifiant réel');
+  if (ecarts.length) {
+    console.error(`✘ le fichier porterait ${ecarts.join(', ')} : réduisez-le à sa forme.`);
+    process.exit(1);
+  }
+}
+
+if (VERIFIER) {
+  let actuel = '';
+  try { actuel = readFileSync(SORTIE, 'utf8'); } catch { /* absent : écart */ }
+  if (actuel !== texte) {
+    console.error('✘ supabase/cas-validation.json ne correspond plus à ce que la base rend : relancez '
+      + '`node scripts/generer-cas-validation.mjs`, relisez le diff, et commitez-le.');
+    process.exit(1);
+  }
+  console.log(`✔ supabase/cas-validation.json correspond à ce que la base rend (${cas.length} cas)`);
+} else {
+  writeFileSync(SORTIE, texte);
+  console.log(`${cas.length} cas écrits dans supabase/cas-validation.json`);
+}

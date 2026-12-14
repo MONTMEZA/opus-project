@@ -515,6 +515,53 @@ const GENERATEURS_FIGES = {
     },
     sansSrc: true,
   },
+  /* 2c-3b-4a (étape A, plan A.4) : le générateur de la troisième parité —
+     ses déclarations et son bloc, comme les deux autres. Il n'importe RIEN
+     de `src/` : les jumeaux ne peuvent pas s'y glisser pour se juger
+     eux-mêmes. */
+  'scripts/generer-cas-validation.mjs': {
+    declarations: [
+      "const SORTIE = join(RACINE, 'supabase', 'cas-validation.json');",
+      "const VERIFIER = process.argv.includes('--verifier');",
+      "const texte = `{\"_lisez_moi\": ${JSON.stringify(LISEZ_MOI)},\\n\"cas\": [\\n${cas.map((c) => JSON.stringify(c)).join(',\\n')}\\n]}\\n`;",
+    ],
+    bloc: [
+      "if (VERIFIER) {",
+      "let actuel = '';",
+      "try { actuel = readFileSync(SORTIE, 'utf8'); } catch { }",
+      "if (actuel !== texte) {",
+      "console.error('✘ supabase/cas-validation.json ne correspond plus à ce que la base rend : relancez '",
+      "+ '`node scripts/generer-cas-validation.mjs`, relisez le diff, et commitez-le.');",
+      "process.exit(1);",
+      "}",
+      "console.log(`✔ supabase/cas-validation.json correspond à ce que la base rend (${cas.length} cas)`);",
+      "} else {",
+      "writeFileSync(SORTIE, texte);",
+      "console.log(`${cas.length} cas écrits dans supabase/cas-validation.json`);",
+      "}",
+    ],
+    /* L'année de Paris vient de la BASE, dans la transaction de la
+       validation, et le numéro est vérifié contre elle avant d'être réduit
+       à sa forme : sans ces deux fonctions, le fichier ne changerait pas
+       d'un octet, et seule leur forme figée garde la vérification. */
+    fonctions: {
+      anneeDeParisEnSql: [
+        "function anneeDeParisEnSql() {",
+        "return \"extract(year from (now() at time zone 'Europe/Paris'))::int\";",
+        "}",
+      ],
+      numeroDeLaBase: [
+        "function numeroDeLaBase(n, rendu, anneeDeParis) {",
+        "const attendu = `DEV-${rendu.annee}-${String(rendu.rang).padStart(Math.max(4, String(rendu.rang).length), '0')}`;",
+        "if (rendu.numero !== attendu || rendu.annee !== anneeDeParis || typeof rendu.remis_le !== 'string') {",
+        "throw new Error(`geste ${n} : le numéro « ${rendu.numero} » n’est pas DEV-<année de Paris>-<rang> (année de Paris : ${anneeDeParis})`);",
+        "}",
+        "return rendu.numero;",
+        "}",
+      ],
+    },
+    sansSrc: true,
+  },
 };
 
 console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
@@ -918,6 +965,13 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
       const corps = df < 0 || ff < 0 ? '' : forme(src.slice(df + 1, ff + 2));
       verifier(`${p.script} : sa fonction \`${nom}\` : forme figée`, corps !== '' && corps === fige(lignes),
         corps === '' ? `\`function ${nom}(\` introuvable en tête de ligne, ou là deux fois` : ecart(corps, fige(lignes)));
+      /* 2c-3b-4a (étape A) : une fonction figée que plus rien n'APPELLE ne
+         garde rien — l'appel retiré, le générateur restait vert (mesuré sur
+         `numeroDeLaBase`). Hors commentaires de ligne, son nom suivi d'une
+         parenthèse doit paraître hors de sa déclaration. */
+      const appels = (sans.replace(/^[ \t]*\/\/.*$/gm, '').match(new RegExp(`\\b${nom}\\(`, 'g')) || []).length;
+      verifier(`${p.script} : sa fonction \`${nom}\` est APPELÉE (une fonction figée qu’on n’appelle plus ne garde rien)`,
+        appels >= 2, `${appels} occurrence(s) de « ${nom}( », déclaration comprise`);
     }
     /* Banc final de 2c-3a (XGEN1) : hors de la déclaration de `SORTIE` et de
        son bloc `if (VERIFIER)` figé, le générateur ne LIT aucun fichier et ne

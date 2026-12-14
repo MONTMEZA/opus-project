@@ -26,7 +26,8 @@
  *     (la leçon des demandes de démonstration du 04/10).
  *
  * Ce fichier n'importe que des fichiers purs (`devis.js`, `postes.js`,
- * `erreurs.js`, `demo.js`) : `verifier-devis` et `verifier-postes` le FONT
+ * `erreurs.js`, `demo.js`, `emetteur-demo.js`, et depuis 2c-3b-4a
+ * `instantane-devis.js`) : `verifier-devis` et `verifier-postes` le FONT
  * TOURNER sous `node` — il écrit des lignes et des postes, en refuse, en
  * retire, et compare ce qu'il rend à ce que la base rendrait. Et il ne
  * retouche AUCUNE donnée de démonstration existante : `initialDemandesRecues`,
@@ -124,10 +125,19 @@ import {
   nettoyerDevis, validerDevis, nettoyerLigne, validerLigne, totauxDevis, trierLignes, trierDevis,
   devisDepuisClient, choisirChamps, CHAMPS_DEVIS, CHAMPS_LIGNE, TYPES_CHIFFRES, LIGNES_MAX,
   DEVIS_PAR_DEMANDE_MAX, PLAFOND_LISTE, MEMOIRE_MAX, DELAI_PAR_DEFAUT, cleDeLigne, demandeDuDevis,
+  cheminDuDocument, trierCommeLaBase,
 } from '../lib/devis.js';
 import { nettoyerPoste, validerPoste, POSTES_MAX } from '../lib/postes.js';
-import { REFUS_DEVIS, SUPPRESSION_DEPASSEE, REFUS_POSTES, REFUS_DEMANDES } from '../lib/erreurs.js';
+import {
+  REFUS_DEVIS, SUPPRESSION_DEPASSEE, REFUS_POSTES, REFUS_DEMANDES, REFUS_VALIDATION,
+} from '../lib/erreurs.js';
+/* 2c-3b-4a : la composition et le gabarit que figent les graines — un
+   fichier pur, que `node` fait tourner (il n'importe que `devis.js` et
+   `formats.js`). */
+import { VERSIONS_DU_RENDU } from '../lib/instantane-devis.js';
 import { initialClients } from './demo.js';
+/* 2c-3b-4a : l'année de Paris d'une graine validée (`formats.js` n'importe rien). */
+import { jourAParis } from '../lib/formats.js';
 /* 2b-5 : l'identifiant du lieu de dépôt de démonstration — `emetteur-demo.js`
    n'importe RIEN : ce fichier reste ouvrable par `node`. */
 import { LIEU_DEPOT_DEMO_ID } from './emetteur-demo.js';
@@ -150,6 +160,11 @@ export const DEVIS_DEMO_IDS = Object.freeze({
   terrasse: 'de000004-0000-4000-8000-000000000004',
   /* 2b-6 (cahier T14) : le cinquième, pour le rang 14 et l'avis du label. */
   isolation: 'de000005-0000-4000-8000-000000000005',
+  /* 2c-3b-4a (plan A.2) : les deux GRAINES validées — versées dans la base
+     de démonstration par le seul drapeau `avecValidesDeDemonstration`
+     (`fabriquerDevisValidesDemo`, plus bas). */
+  valide: 'de000006-0000-4000-8000-000000000006',
+  aRanger: 'de000007-0000-4000-8000-000000000007',
 });
 
 /* Le devis d'une ligne de démonstration, par son numéro (1 à 5). */
@@ -670,12 +685,109 @@ export function fabriquerPostesDemo(maintenant = new Date()) {
   ];
 }
 
+/**
+ * LES DEUX GRAINES VALIDÉES de la démonstration (2c-3b-4a, plan A.2) : sans
+ * elles, « Mes devis » ne montrerait jamais un devis validé ni un document à
+ * ranger sans `.env`. Elles ne sont versées dans la base de démonstration
+ * QUE par le drapeau `avecValidesDeDemonstration` de `creerBaseDevisDemo` :
+ * `fabriquerDevisDemo` rend toujours les CINQ brouillons, que d'autres
+ * contrôles comptent, et les exemples d'Opus Dev ne bougent pas.
+ *
+ *   - « Remplacement du ballon d'eau chaude » (Mme Martin) : validé, son
+ *     document RANGÉ — l'état « Validé » ;
+ *   - « Reprise d'un enduit de façade » (M. Rossi) : validé, son document
+ *     PAS rangé — l'état « À ranger ».
+ *
+ * Validées par le geste de l'éditeur SQL, pas par « Valider et numéroter » :
+ * l'entreprise de démonstration a des points « Pour le remettre » EXPRÈS,
+ * et la validation les refuserait. Le compteur les couvre (la règle SEC-1 :
+ * un rang que le compteur ne couvre pas ne se fige pas). Le statut figé :
+ * « essai ». Aucun lien vers une demande ni une urgence.
+ *
+ * Rend `{ devis, lignes, validations }` : les devis ENCORE brouillons (la
+ * base les fige au chargement), leurs lignes, et, pour chacun, la date de
+ * sa validation, son empreinte, et son document quand il est rangé.
+ */
+export function fabriquerDevisValidesDemo(maintenant = new Date()) {
+  const t = maintenant.getTime();
+  const il = (ms) => new Date(t - ms).toISOString();
+  const num = (ms) => t - ms;
+  const client = (id) => initialClients.find((c) => c.id === id) || { id };
+  const graine = (id, c, objet, age) => ({
+    ...videDevis(),
+    ...devisDepuisClient(c),
+    id,
+    proId: PRO_DEMO_DEVIS,
+    quoteRequestId: null,
+    sosRequestId: null,
+    statut: 'brouillon',
+    objet,
+    delaiExecution: DELAI_PAR_DEFAUT.texte,
+    validiteJours: 30,
+    pourQui: 'consommateur',
+    pourQuiClient: c.id,
+    engageDecennale: false,
+    coutDevisCentimes: 0,
+    ...dechets({ concerne: false }),
+    ...energie({ travaux: ['aucun'] }),
+    generation: num(age),
+    createdAt: il(age + 2 * JOUR),
+    modifieLe: il(age),
+  });
+  const poste = (devisNo, rang, valeurs, age) => ({
+    ...videLigne(),
+    id: idLigne(devisNo, rang),
+    devisId: valeurs.devisId,
+    ordre: rang * 1000,
+    type: 'poste',
+    offert: false,
+    mainOeuvre: false,
+    fournitureNonComprise: false,
+    urgence: false,
+    ...valeurs,
+    generation: num(age) - 1,
+    modifieLe: il(age),
+  });
+  const V = DEVIS_DEMO_IDS.valide;
+  const R = DEVIS_DEMO_IDS.aRanger;
+  return {
+    devis: [
+      graine(V, client('cl-martin'), 'Remplacement du ballon d’eau chaude', 8 * JOUR),
+      graine(R, client('cl-ancien'), 'Reprise d’un enduit de façade', 3 * HEURE),
+    ],
+    lignes: [
+      poste(6, 1, {
+        devisId: V, designation: 'Chauffe-eau électrique de 200 litres, fourni et posé', unite: 'u',
+        quantiteMilliemes: 1000, prixUnitaireCentimes: 98000, tauxTvaCentiemes: 1000,
+      }, 8 * JOUR),
+      poste(6, 2, {
+        devisId: V, designation: 'Dépose et évacuation de l’ancien ballon', unite: 'forfait',
+        quantiteMilliemes: 1000, prixUnitaireCentimes: 12000, tauxTvaCentiemes: 1000,
+      }, 8 * JOUR),
+      poste(7, 1, {
+        devisId: R, designation: 'Reprise d’enduit de façade à la chaux', unite: 'm2',
+        quantiteMilliemes: 14000, prixUnitaireCentimes: 5200, tauxTvaCentiemes: 1000,
+      }, 3 * HEURE),
+    ],
+    validations: [
+      {
+        devisId: V, remisLe: il(6 * JOUR), empreinte: '0000000000000000000000000000de06',
+        document: { octets: 98765, etag: '"0000000000000000000000000000de06"', mimetype: 'application/pdf' },
+      },
+      { devisId: R, remisLe: il(2 * HEURE), empreinte: '0000000000000000000000000000de07', document: null },
+    ],
+  };
+}
+
 /* ================================================================== */
 /*  LA BASE DE DÉMONSTRATION                                            */
 /* ================================================================== */
 
 /* Le plus grand numéro d'écriture que la base accepte (49.5 bis, OP016). */
 const NUMERO_MAX = 9007199254740991;
+/* La plus grande taille d'un document rangé (`ranger_le_document`, 56.3 ;
+   la limite de l'espace `devis`, 56.1). */
+const OCTETS_MAX_DU_DOCUMENT = 10485760;
 const numeroValable = (g) => Number.isSafeInteger(g) && g >= 1 && g <= NUMERO_MAX;
 /* Une colonne `integer` : au-delà, PostgreSQL rend 22003. */
 const ENTIER_MAX = 2147483647;
@@ -784,12 +896,41 @@ export function creerBaseDevisDemo({
   lienFerme = () => false,
   pauseMs = 0,
   donnees = null,
+  validation = null,
+  avecValidesDeDemonstration = false,
+  instantaneDesGraines = null,
 } = {}) {
   const jeu = donnees || fabriquerDevisDemo(maintenant());
   const devis = new Map();
   const lignes = new Map();
   (jeu.devis || []).forEach((d) => devis.set(d.id, copieListes(d)));
   (jeu.lignes || []).forEach((l) => lignes.set(l.id, { ...l }));
+
+  /* 2c-3b-4a — LES JUMEAUX DE LA VALIDATION (plan A.1). Trois états de
+     plus, dans la fermeture : le BLOC figé de chaque devis validé (les noms
+     de `devis_figes`, section 55.2), le COMPTEUR des numéros par entreprise
+     et par année (`devis_compteurs`, 55.1 : il ne recule JAMAIS, même quand
+     un devis validé est supprimé), et le STOCKAGE de l'espace `devis`
+     (`chemin → { octets, etag, mimetype }`, ce que storage-api range). */
+  const blocs = new Map();
+  const compteurs = new Map();
+  const objets = new Map();
+  let echecSuppression = null;
+
+  /* LES GRAINES VALIDÉES (plan A.2), versées par le SEUL drapeau. Sans la
+     photo figée de chacune, elles n'existeraient qu'à moitié : la fiche d'un
+     devis validé recompose sa page depuis le bloc. */
+  const graines = avecValidesDeDemonstration
+    ? ((donnees && donnees.valides) || fabriquerDevisValidesDemo(maintenant()))
+    : null;
+  if (graines && typeof instantaneDesGraines !== 'function') {
+    throw new Error('Les devis validés de démonstration demandent `instantaneDesGraines` : sans lui, ils n’auraient pas de photo '
+      + 'figée.');
+  }
+  if (graines) {
+    (graines.devis || []).forEach((d) => devis.set(d.id, copieListes(d)));
+    (graines.lignes || []).forEach((l) => lignes.set(l.id, { ...l }));
+  }
 
   const lignesDe = (devisId) => [...lignes.values()].filter((l) => l.devisId === devisId);
   const horodatage = () => maintenant().toISOString();
@@ -814,6 +955,178 @@ export function creerBaseDevisDemo({
   });
 
   const pause = () => (pauseMs > 0 ? new Promise((r) => { setTimeout(r, pauseMs); }) : Promise.resolve());
+
+  /* ---------------------------------------------------------------- */
+  /*  LA VALIDATION — les jumeaux des sections 55 et 56 (2c-3b-4a)      */
+  /*                                                                    */
+  /*  Chacun suit l'ORDRE de la vraie fonction, et rend ses mots         */
+  /*  (`REFUS_VALIDATION`). `scripts/generer-cas-validation.mjs` fait     */
+  /*  jouer une suite de gestes par la VRAIE base, et `verifier-devis`   */
+  /*  la rejoue ici : la même issue, geste par geste.                    */
+  /* ---------------------------------------------------------------- */
+
+  /* Une validation, un rangement à la fois — comme la base, où la ligne du
+     devis est verrouillée : la seconde voit la première faite. */
+  let fileValidation = Promise.resolve();
+  const enSerie = (f) => {
+    const r = fileValidation.then(f, f);
+    fileValidation = r.then(() => {}, () => {});
+    return r;
+  };
+
+  /* Ce que les jumeaux ne CALCULENT pas, ils le REÇOIVENT (injecté, le
+     modèle de `demandeDe`) : l'aperçu que la base aurait rendu
+     (`apercu_du_devis` : ses points « Pour le remettre », son empreinte,
+     son statut, son instantané), les rendus acceptés, un blocage, un
+     fichier cité absent. Sans eux, la démonstration ne sait pas valider —
+     et le DIT : ce n'est pas un refus de la base, c'est un oubli d'Opus. */
+  const exigerValidation = () => {
+    const v = validation || {};
+    const manque = ['apercuDe', 'rendusAcceptes', 'blocageDe', 'fichierAbsentDe'].filter((k) => typeof v[k] !== 'function');
+    if (manque.length) {
+      throw new Error(`La démonstration ne sait pas encore valider un devis : il lui manque ${manque.join(', ')}.`);
+    }
+    return v;
+  };
+
+  /* Le numéro, comme la base : `DEV-<année>-<rang sur quatre chiffres au
+     moins>`. */
+  const numeroDuDevis = (annee, rang) => `DEV-${annee}-${String(rang).padStart(4, '0')}`;
+
+  /* Le compteur (55.1) : le rang suivant de l'année, et il ne recule pas. */
+  function prendreUnRang(proId, annee) {
+    const cle = `${String(proId)}:${annee}`;
+    const rang = (compteurs.get(cle) || 0) + 1;
+    compteurs.set(cle, rang);
+    return rang;
+  }
+
+  /* FIGER : le bloc, puis le devis qui passe à « remis ». La MÊME fonction
+     pour `valider` (après ses refus) et pour les graines (sans eux : le
+     geste de l'éditeur SQL). */
+  function figer(d, bloc, annee, rang, remisLe) {
+    blocs.set(d.id, {
+      devis_id: d.id,
+      pro_id: d.proId,
+      instantane: bloc.instantane ?? null,
+      empreinte: bloc.empreinte ?? null,
+      statut_document: bloc.statut ?? null,
+      composition: bloc.composition,
+      gabarit: bloc.gabarit,
+      document_chemin: null,
+      document_octets: null,
+      document_etag: null,
+      document_range_le: null,
+    });
+    Object.assign(d, {
+      statut: 'remis', annee, rang, numero: numeroDuDevis(annee, rang), remisLe, generation: d.generation + 1, modifieLe: remisLe,
+    });
+  }
+
+  /* LA PHOTO TIENT-ELLE ? Le document posé au chemin du devis est-il CELUI
+     qui a été rangé (même eTag, même taille) — sinon « à ranger » (SEC-1,
+     STO-1). */
+  function etatDe(d) {
+    if (d.statut === 'brouillon') return 'brouillon';
+    const b = blocs.get(d.id);
+    const o = b && b.document_chemin != null ? objets.get(b.document_chemin) : null;
+    return o && o.etag === b.document_etag && String(o.octets) === String(b.document_octets) ? 'valide' : 'a_ranger';
+  }
+
+  /* `valider_devis` (55.7), dans son ordre : OP027 → déjà validé (la même
+     empreinte : `deja`, une autre : OP003 avec le numéro) → OP028 → OP033
+     (le SEUL cas que le jumeau sait voir : un instantané sans année, qu'il
+     ne saurait pas numéroter) → OP030 → OP029 → OP031 → OP032 → le
+     compteur, le bloc, le devis. */
+  async function valider(proId, { devisId, empreinte = null, composition, gabarit } = {}) {
+    await pause();
+    return enSerie(async () => {
+      const d = devis.get(devisId);
+      if (!estAMoi(d, proId)) throw refus('OP027', REFUS_VALIDATION.OP027);
+      if (d.statut !== 'brouillon') {
+        const b = blocs.get(d.id);
+        if (b && (b.empreinte ?? null) === (empreinte ?? null)) {
+          return { numero: d.numero, remis_le: d.remisLe, annee: d.annee, rang: d.rang, deja: true };
+        }
+        throw refus('OP003', REFUS_VALIDATION.OP003_deja.replace('%', d.numero));
+      }
+      const v = exigerValidation();
+      const rendus = await v.rendusAcceptes();
+      const rendu = (Array.isArray(rendus) ? rendus : []).find((r) => r
+        && Number(r.composition) === Number(composition) && Number(r.gabarit) === Number(gabarit));
+      if (!rendu) throw refus('OP028', REFUS_VALIDATION.OP028);
+      const a = (await v.apercuDe(proId, copie(d))) || {};
+      const annee = a.instantane && typeof a.instantane === 'object' ? Number(a.instantane.annee) : NaN;
+      if (!Number.isInteger(annee)) throw refus('OP033', REFUS_VALIDATION.OP033);
+      const n = Array.isArray(a.motifs) ? a.motifs.length : (Number(a.motifs) || 0);
+      if (n === 1) throw refus('OP030', REFUS_VALIDATION.OP030_un);
+      if (n > 1) throw refus('OP030', REFUS_VALIDATION.OP030_plusieurs.replace('%', String(n)));
+      if (empreinte == null || empreinte !== a.empreinte) throw refus('OP029', REFUS_VALIDATION.OP029);
+      if (await v.blocageDe(copie(d))) throw refus('OP031', REFUS_VALIDATION.OP031);
+      const quoi = await v.fichierAbsentDe(copie(d), a);
+      if (quoi === 'votre logo') throw refus('OP032', REFUS_VALIDATION.OP032_logo);
+      if (quoi) throw refus('OP032', REFUS_VALIDATION.OP032_fichier.replace('%', String(quoi)));
+      const rang = prendreUnRang(d.proId, annee);
+      const remisLe = horodatage();
+      figer(d, { instantane: a.instantane, empreinte, statut: a.statut ?? null, composition, gabarit }, annee, rang, remisLe);
+      return { numero: d.numero, remis_le: remisLe, annee, rang, deja: false };
+    });
+  }
+
+  /* `ranger_le_document` (56.3), dans son ordre : OP027 → OP034 « pas
+     validé » → OP034 « le document » (absent, autre type que PDF, taille
+     hors de 1 à 10 485 760, eTag d'une autre forme) → le même fichier :
+     `deja` ; sinon les quatre colonnes du document. */
+  async function ranger(proId, devisId) {
+    await pause();
+    return enSerie(async () => {
+      const d = devis.get(devisId);
+      if (!estAMoi(d, proId)) throw refus('OP027', REFUS_VALIDATION.OP027);
+      const b = blocs.get(d.id);
+      if (d.statut !== 'remis' || !b) throw refus('OP034', REFUS_VALIDATION.OP034_non_valide);
+      const chemin = cheminDuDocument(d.proId, d.id);
+      const o = objets.get(chemin);
+      const octets = o && /^[1-9][0-9]{0,7}$/.test(String(o.octets)) ? Number(o.octets) : null;
+      if (!o || o.mimetype !== 'application/pdf' || octets === null || octets > OCTETS_MAX_DU_DOCUMENT
+        || !/^"?[0-9A-Za-z-]{8,64}"?$/.test(String(o.etag ?? ''))) {
+        throw refus('OP034', REFUS_VALIDATION.OP034_document);
+      }
+      if (b.document_chemin != null && b.document_etag === o.etag && b.document_octets === octets) {
+        return { chemin: b.document_chemin, octets: b.document_octets, deja: true };
+      }
+      Object.assign(b, { document_chemin: chemin, document_octets: octets, document_etag: o.etag, document_range_le: horodatage() });
+      return { chemin, octets, deja: false };
+    });
+  }
+
+  /* Un échec simulé de la suppression d'un devis validé (pour la mesure des
+     deux phrases d'échec au navigateur) : celui d'un réseau coupé. Il dit
+     À QUELLE ÉTAPE il est arrivé (étape C) : `api.supprimerDevisValide` en
+     fait l'issue de la vraie fonction — `{ ok: false, etape }`. */
+  const echecReseau = (etape) => Object.assign(new TypeError('Failed to fetch'), { etape });
+
+  /* LES GRAINES, FIGÉES au chargement, dans l'ordre de leurs validations :
+     le compteur de chaque année les couvre, et le document de celle qui est
+     rangée est posé au chemin calculé, avec la même taille et le même eTag
+     que son bloc. */
+  if (graines) {
+    [...(graines.validations || [])].sort((x, y) => (x.remisLe < y.remisLe ? -1 : 1)).forEach((g) => {
+      const d = devis.get(g.devisId);
+      const annee = Number(String(jourAParis(g.remisLe)).slice(0, 4));
+      const instantane = instantaneDesGraines(copie(d), trierLignes(lignesDe(d.id).map(copie)), g.remisLe);
+      figer(d, {
+        instantane, empreinte: g.empreinte, statut: 'essai',
+        composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit,
+      }, annee, prendreUnRang(d.proId, annee), g.remisLe);
+      if (g.document) {
+        const chemin = cheminDuDocument(d.proId, d.id);
+        objets.set(chemin, { ...g.document });
+        Object.assign(blocs.get(d.id), {
+          document_chemin: chemin, document_octets: g.document.octets, document_etag: g.document.etag, document_range_le: g.remisLe,
+        });
+      }
+    });
+  }
 
   /* Une fiche du carnet est-elle à moi ? Le carnet de démonstration est
      VIVANT (`api.js` y ajoute, en modifie, en retire). */
@@ -909,6 +1222,10 @@ export function creerBaseDevisDemo({
   function modifierDevis(proId, op) {
     const d = devis.get(op.id);
     if (!estAMoi(d, proId)) throw introuvable();
+    /* UN DEVIS VALIDÉ NE SE MODIFIE PLUS (2c-3b-4a, `fige_le_devis`,
+       55.5) : le déclencheur qui fige passe AVANT celui qui tient le devis
+       (OP016, OP015) — l'ordre alphabétique de PostgreSQL. */
+    if (d.statut !== 'brouillon') throw refus('OP003', REFUS_VALIDATION.OP003_devis);
     if (!numeroValable(op.generation)) throw refus('OP016', REFUS_DEVIS.OP016_devis);
     /* Une écriture DIRECTE du devis fait monter l'horloge, ou elle est
        refusée — y compris la « levée » sans valeur (49.5 bis, point 13). */
@@ -949,6 +1266,9 @@ export function creerBaseDevisDemo({
     const d = devis.get(op.id);
     if (estAMoi(d, proId) && d.generation < op.generationMax) {
       lignesDe(d.id).forEach((l) => lignes.delete(l.id));   // la cascade
+      /* …le bloc figé d'un devis validé aussi (décision Q2) ; le COMPTEUR,
+         lui, reste : un numéro n'est jamais redonné (55.1). */
+      blocs.delete(d.id);
       devis.delete(d.id);
       viderLeLienDOrigine(d.id);
       return;
@@ -960,6 +1280,12 @@ export function creerBaseDevisDemo({
 
   function insererLigne(proId, op) {
     const v = op.valeurs || {};
+    /* Les lignes d'un devis validé ne se modifient plus (`fige_la_ligne_de_
+       devis`, 55.5) : AVANT le numéro d'écriture (OP016), la règle d'accès et
+       les contraintes. Seulement pour MON devis : celui d'un autre est
+       invisible au déclencheur, comme sous la règle d'accès. */
+    const cible = devis.get(v.devisId);
+    if (estAMoi(cible, proId) && cible.statut !== 'brouillon') throw refus('OP003', REFUS_VALIDATION.OP003_lignes);
     if (!numeroValable(op.generation)) throw refus('OP016', REFUS_DEVIS.OP016_ligne);
     const x = nettoyerLigne({ ...videLigne(), ...choisirChamps(v, CHAMPS_LIGNE) });
     const d = devis.get(v.devisId);
@@ -978,6 +1304,7 @@ export function creerBaseDevisDemo({
     const l = lignes.get(op.id);
     const d = l && devis.get(l.devisId);
     if (!l || !estAMoi(d, proId)) throw introuvable();
+    if (d.statut !== 'brouillon') throw refus('OP003', REFUS_VALIDATION.OP003_lignes);
     if (!numeroValable(op.generation)) throw refus('OP016', REFUS_DEVIS.OP016_ligne);
     const x = nettoyerLigne({ ...choisirChamps(l, CHAMPS_LIGNE), ...choisirChamps(op.valeurs, CHAMPS_LIGNE) });
     verifierOrdre(x);
@@ -994,6 +1321,7 @@ export function creerBaseDevisDemo({
     const l = lignes.get(op.id);
     const d = l && devis.get(l.devisId);
     if (l && estAMoi(d, proId) && l.generation < op.generationMax) {
+      if (d.statut !== 'brouillon') throw refus('OP003', REFUS_VALIDATION.OP003_lignes);
       const t = recalculer(d, null, lignesDe(d.id).filter((y) => y.id !== l.id));
       lignes.delete(l.id);
       appliquerAuDevis(d, t, null);
@@ -1273,11 +1601,83 @@ export function creerBaseDevisDemo({
         .slice(0, 21).map(avecLiens);
     },
 
-    /** Les brouillons déjà ouverts depuis une demande (« Reprendre ») : 5 au plus. */
+    /** Les devis déjà faits depuis une demande (« Reprendre », « Ouvrir ») :
+     *  leur statut, leur numéro et leur date de validation (2c-3b-4a, DR-4) —
+     *  vingt au plus, le plafond de la base par demande (OP017) : le compte
+     *  est exact. */
     async deLaDemande(proId, genre, id) {
       const col = genre === 'sos' ? 'sosRequestId' : 'quoteRequestId';
       return trierDevis([...devis.values()].filter((d) => estAMoi(d, proId) && d[col] === id))
-        .slice(0, 5).map((d) => ({ id: d.id, objet: d.objet, modifieLe: d.modifieLe }));
+        .slice(0, DEVIS_PAR_DEMANDE_MAX).map((d) => ({
+          id: d.id, objet: d.objet, modifieLe: d.modifieLe, statut: d.statut, numero: d.numero ?? null, remisLe: d.remisLe ?? null,
+        }));
+    },
+
+    /** Les LIENS des devis de « Mes devis » (2c-3b-4a, étape B) : la seconde
+     *  lecture de la vraie base (`LIENS_DE_LA_LISTE`), qui joint le client, la
+     *  demande et l'urgence que `mes_devis_en_liste` ne rend pas. Aux noms de
+     *  la base pour la ligne (`id`), aux noms de l'application pour les liens,
+     *  comme `avecLiens`. Un identifiant qui n'est pas le mien ne rend rien. */
+    async liensDe(proId, ids) {
+      const voulus = new Set((Array.isArray(ids) ? ids : []).map(String));
+      return [...devis.values()].filter((d) => estAMoi(d, proId) && voulus.has(String(d.id)))
+        .map((d) => {
+          const l = avecLiens(d);
+          return { id: d.id, client: l.client, demande: l.demande, urgence: l.urgence };
+        });
+    },
+
+    /* LA VALIDATION (2c-3b-4a) — les jumeaux de `valider_devis`,
+       `ranger_le_document` et `mes_devis_en_liste`, et la suppression d'un
+       devis validé par le chemin de l'application (le document, puis le
+       devis). */
+    valider,
+    ranger,
+
+    /** « Mes devis », comme `mes_devis_en_liste` (56.4) : `[{ devis, etat }]`,
+     *  rangés par `trierCommeLaBase`, `limite` ramenée entre 1 et 201 (vide :
+     *  201). Les devis aux noms de l'application, sans jointure — la base
+     *  n'en fait pas. */
+    async enListe(proId, limite = PLAFOND_LISTE + 1) {
+      const borne = Math.min(Math.max(Number.isFinite(limite) ? Math.trunc(limite) : PLAFOND_LISTE + 1, 1), PLAFOND_LISTE + 1);
+      return trierCommeLaBase([...devis.values()].filter((d) => estAMoi(d, proId))
+        .map((d) => ({ devis: copie(d), etat: etatDe(d) }))).slice(0, borne);
+    },
+
+    /** Un devis validé et son bloc figé (aux noms de `devis_figes`), ou `null`. */
+    async unValide(proId, devisId) {
+      const d = devis.get(devisId);
+      const b = d && blocs.get(d.id);
+      if (!estAMoi(d, proId) || d.statut === 'brouillon' || !b) return null;
+      return { devis: avecLiens(d), bloc: JSON.parse(JSON.stringify(b)) };
+    },
+
+    /** Supprimer un devis validé (décision Q2) : le document au chemin
+     *  CALCULÉ d'abord (absent : pas un échec), puis le devis entier, par le
+     *  MÊME chemin que `devis:supprimer` (OP016, OP015, la cascade). Le
+     *  compteur reste. */
+    async supprimerValide(proId, devisId, { generationMax } = {}) {
+      await pause();
+      if (echecSuppression === 'document') throw echecReseau('document');
+      const d = devis.get(devisId);
+      if (estAMoi(d, proId)) objets.delete(cheminDuDocument(d.proId, d.id));
+      if (echecSuppression === 'devis') throw echecReseau('devis');
+      supprimerDevis(proId, { id: devisId, generationMax });
+      return true;
+    },
+
+    /** Le crochet de démonstration : `'document'`, `'devis'` ou `null`. */
+    poserEchecSuppression(etape) {
+      echecSuppression = etape === 'document' || etape === 'devis' ? etape : null;
+    },
+
+    /** Ce que storage-api range d'un envoi dans l'espace `devis` (le rejeu,
+     *  les graines) — jamais appelé par un écran en 2c-3b-4a. */
+    poserObjet(proId, chemin, { octets, etag, mimetype = 'application/pdf' } = {}) {
+      objets.set(String(chemin), { octets, etag, mimetype });
+    },
+    retirerObjet(chemin) {
+      objets.delete(String(chemin));
     },
 
     /* La base de postes (lot P) — voir plus haut. Chaque fonction prend

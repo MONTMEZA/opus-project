@@ -66,7 +66,7 @@
 import { centimesLisibles, versCentimes } from './centimes.js';
 import { dateFrancaise, isoLisible } from './entreprise.js';
 import { cleDeRapprochement, aPlat } from './rapprochement.js';
-import { joursEntre } from './formats.js';
+import { joursEntre, jourAParis, nombreDe } from './formats.js';
 import { memeValeur } from './meme-valeur.js';
 import { TRAVAUX_ENERGIE } from '../data/travaux-energie.js';
 import { MENTION_FRANCHISE } from '../data/mentions-devis.js';
@@ -8971,4 +8971,396 @@ export function listesNecessaires(devis, valable = pourQuiValable(devis)) {
   const d = devis || {};
   const energie = energieConcerne(valable) && travauxCoches(d).length > 0;
   return Object.freeze({ lieux: d.dechetsConcerne !== false, labels: energie, sousTraitants: energie });
+}
+
+/* ================================================================== */
+/*  2c-3b-4a — LE DOCUMENT D'UN DEVIS VALIDÉ, ET L'ORDRE DE « MES DEVIS » */
+/* ================================================================== */
+
+/**
+ * LE CHEMIN DU DOCUMENT d'un devis validé, dans l'espace privé `devis` :
+ * `<entreprise>/<devis>.pdf`. La règle d'envoi de la section 56.2 n'accepte
+ * que ce nom, et `ranger_le_document` (56.3) ne lit que lui. Écrit UNE fois :
+ * la suppression d'un devis validé retire son document par ce chemin
+ * CALCULÉ — un devis « à ranger » n'a pas encore de chemin en base, mais il
+ * peut avoir un fichier envoyé. (Le paramètre ne s'appelle pas comme la
+ * colonne de l'appartenance : `verifier-postes` compte qui la lit.)
+ */
+export function cheminDuDocument(entreprise, devisId) {
+  return `${String(entreprise)}/${String(devisId)}.pdf`;
+}
+
+/** Les trois états d'un devis dans « Mes devis », dans l'ordre où la base
+ *  les range (`mes_devis_en_liste`, 56.4). */
+export const ETATS_DE_LA_LISTE = Object.freeze(['a_ranger', 'brouillon', 'valide']);
+
+/**
+ * L'ORDRE DE « MES DEVIS », TEL QUE LA BASE LE DONNE (`mes_devis_en_liste`,
+ * 56.4) : l'état d'abord (à ranger, brouillon, validé), puis
+ * `coalesce(remis_le, modifie_le)` du plus récent au plus ancien, puis
+ * l'identifiant. Une date illisible passe EN TÊTE, comme une valeur vide
+ * dans un tri décroissant de PostgreSQL (« nulls first »). Chaque élément :
+ * `{ devis, etat }`, `devis` aux noms de l'application (`remisLe`,
+ * `modifieLe`, `id`). Rend une copie triée ; ne coupe rien.
+ */
+export function trierCommeLaBase(liste) {
+  const rang = (e) => {
+    const i = ETATS_DE_LA_LISTE.indexOf(e);
+    return i < 0 ? ETATS_DE_LA_LISTE.length : i;
+  };
+  const date = (d) => {
+    const t = horodatage(d && (d.remisLe ?? d.modifieLe));
+    return t === -Infinity ? Infinity : t;
+  };
+  return [...(liste || [])].sort((a, b) => {
+    const r = rang(a && a.etat) - rang(b && b.etat);
+    if (r !== 0) return r;
+    const d = date(b && b.devis) - date(a && a.devis);
+    if (d !== 0 && Number.isFinite(d)) return d;
+    if (d === Infinity || d === -Infinity) return d > 0 ? 1 : -1;
+    return comparerIds(a && a.devis && a.devis.id, b && b.devis && b.devis.id);
+  });
+}
+
+/* ================================================================== */
+/*  2c-3b-4a — « MES DEVIS » ET LES PORTES : CE QU'ELLES AFFICHENT      */
+/* ================================================================== */
+
+/**
+ * LES LIENS DE LA LISTE « MES DEVIS » (2c-3b-4a, étape B) : `mes_devis_en_liste`
+ * (56.4) ne rend que la ligne du devis (`to_jsonb(d)`) — ni le nom du client,
+ * ni la date de la demande ou de l'urgence que la carte affiche. Une seconde
+ * lecture les joint, par identifiant ; elle lit EXACTEMENT les liens de
+ * `LIENS_DU_DEVIS`, sans la ligne elle-même. Écrite EN TOUTES LETTRES, et
+ * pas calculée : `verifier-lectures` relit chaque liste de colonnes que
+ * l'application demande à la base, et ne sait pas exécuter un `replace`.
+ * `verifier-devis` exige qu'elle égale `LIENS_DU_DEVIS` sans son étoile,
+ * précédée de l'`id` — deux écritures, tenues ensemble.
+ */
+export const LIENS_DE_LA_LISTE = 'id, client:client_id(nom), demande:quote_request_id(created_at, budget), '
+  + 'urgence:sos_request_id(created_at)';
+
+/**
+ * LES TEXTES DE LA VALIDATION — « Mes devis », « Ses devis », « Pour moi »
+ * (cahier 2c-3b §6.6). Écrits UNE fois ; un « % » marque la place d'une
+ * valeur, que `remplirTexte` pose sans jamais passer un texte tapé par le
+ * second argument d'un `replace` (« $& », « $' » : la leçon de 2b-6).
+ * `verifier-devis` en garde une copie en toutes lettres.
+ */
+export const TEXTES_DE_LA_VALIDATION = Object.freeze({
+  pastilleBrouillon: 'Brouillon',
+  pastilleValide: 'Validé',
+  pastilleARanger: 'Document à ranger',
+  titreDevis: 'Mes devis',
+  titreBrouillons: 'Mes brouillons',
+  listeVide: 'Vos devis restent ici, en brouillon ou validés. Rien ne part chez un client : l’envoi viendra dans une prochaine version d’Opus.',
+  valideLe: 'validé le %',
+  carteValide: 'Ouvrir le devis validé %, %',
+  carteARanger: ', document à ranger',
+  sansNumero: 'Devis validé',
+  sesDevisValide: 'Validé · % · le %',
+  sesDevisValideSansDate: 'Validé · %',
+  sesDevisLibelleValide: 'Ouvrir le devis validé %, %',
+  copieFigee: ' — et chaque devis validé garde une copie de ce que la fiche disait de ce client le jour de sa validation',
+  unValide: 'Devis validé : %',
+  plusieursValides: '% devis validés, le dernier : %',
+  ouvrirLeValide: 'Ouvrir',
+  ouvrirLeValideLibelle: 'Ouvrir le devis validé le plus récent pour cette demande',
+  /* La fiche d'un devis validé (cahier §6.4, étape C) : tout ce qu'elle
+     montre vient du BLOC figé et des quatre colonnes du numéro. « valable N
+     jours à compter de cette date » : `validite_jours` du bloc, jamais une
+     date de fin calculée (la règle de calcul est au juriste). La phrase de
+     l'essai suit le statut FIGÉ dans le bloc, jamais celui d'Opus
+     d'aujourd'hui (DR-9). « Son document n’est pas encore rangé… » : un
+     FAIT, et aucun geste promis — « Ranger le document » vient en 4b (texte
+     de 2c-3b-4a, à montrer au propriétaire, É-5). */
+  ficheTitre: 'DEVIS %',
+  ficheValideLe: 'Validé le %',
+  ficheValable: ' · valable % à compter de cette date',
+  ficheFige: 'Ce devis est validé : il ne se modifie plus. Rien n’a été envoyé à votre client.',
+  ficheEssai: 'Il a été validé pendant l’essai d’Opus : ses pages portent « Document d’essai — sans valeur », et le garderont.',
+  ficheARanger: 'Son document n’est pas encore rangé dans votre espace privé.',
+  ficheLecture: 'Lecture du devis…',
+  ficheLectureImpossible: 'Lecture impossible',
+  ficheSansBloc: 'la copie figée de ce devis n’a pas pu être lue : réessayez.',
+  ficheReessayer: 'Réessayer',
+  ficheRevenir: 'Revenir',
+  /* Supprimer un devis validé (cahier §6.5, décision Q2 du 10/12/2026) :
+     le document d'abord, par son chemin CALCULÉ, le devis ensuite. Le
+     bouton, la feuille, le bandeau, et les deux phrases d'échec — mot pour
+     mot. « de ce compte » : le compteur part avec le compte (DR-M7). */
+  supprimer: 'Supprimer ce devis',
+  suppressionTitre: 'Supprimer ce devis validé ?',
+  suppressionCorps: 'Il partira en entier, avec son document. Vous ne pourrez plus prouver ce que vous aviez validé. Son numéro (%) ne sera redonné à aucun autre devis de ce compte.',
+  suppressionConfirmer: 'Supprimer définitivement',
+  suppressionAnnuler: 'Annuler',
+  suppressionEnCours: 'Suppression…',
+  suppressionFaite: 'Devis % supprimé. Son numéro ne sera redonné à aucun autre devis de ce compte.',
+  suppressionEchecDocument: 'Le document de ce devis n’a pas pu être retiré : rien n’a été supprimé. Réessayez.',
+  suppressionEchecDevis: 'Le document a été retiré, mais pas le devis : il reste validé, et son document est à ranger. Réessayez la suppression.',
+});
+
+/** Pose les valeurs aux places « % » d'un texte, dans l'ordre. Un texte tapé
+ *  n'y est jamais un motif : on coupe, on recolle. */
+export function remplirTexte(modele, ...valeurs) {
+  const morceaux = String(modele).split('%');
+  return morceaux.reduce((s, m, i) => s + (i > 0 ? String(valeurs[i - 1] ?? '') : '') + m, '');
+}
+
+/** Un devis de la liste est-il VALIDÉ ? L'état lu par la base l'emporte
+ *  (« à ranger » EST validé, DR-M11) ; sans état, le statut. */
+export function estValide(devis) {
+  const d = devis || {};
+  if (d.etat === 'valide' || d.etat === 'a_ranger') return true;
+  if (d.etat === 'brouillon') return false;
+  return d.statut === 'remis';
+}
+
+/**
+ * L'ÉTAT D'UN DEVIS DANS « MES DEVIS » : celui que la base a lu
+ * (`mes_devis_en_liste`) ; à défaut — un brouillon rangé par la saisie —
+ * celui de son statut. Un devis validé dont l'état n'a pas été lu est
+ * « validé » (DÉDUIT de la règle de la base : il n'est « à ranger » que si
+ * son fichier n'est pas celui qui a été rangé ; la fiche le relira).
+ */
+export function etatDansMesDevis(devis) {
+  const d = devis || {};
+  if (ETATS_DE_LA_LISTE.includes(d.etat)) return d.etat;
+  if (d.statut === 'brouillon') return 'brouillon';
+  if (d.statut === 'remis') return 'valide';
+  return null;
+}
+
+/**
+ * LE COMPTE DE « MES DEVIS », en tête (cahier §6.6, DR-M11, DR-M2) :
+ * « 2 brouillons · 2 validés, dont 1 document à ranger » — chaque morceau
+ * seulement s'il n'est pas nul, toujours accordé, jamais « (s) ». Une liste
+ * vide rend une chaîne vide : l'écran dit alors son titre.
+ */
+export function compteDesDevis(liste) {
+  const l = Array.isArray(liste) ? liste : [];
+  const etats = l.map(etatDansMesDevis);
+  const brouillons = etats.filter((e) => e === 'brouillon').length;
+  const aRanger = etats.filter((e) => e === 'a_ranger').length;
+  const valides = etats.filter((e) => e === 'valide').length + aRanger;
+  const morceaux = [];
+  if (brouillons > 0) morceaux.push(nombreDe(brouillons, 'brouillon', 'brouillons'));
+  if (valides > 0) {
+    morceaux.push(`${nombreDe(valides, 'validé', 'validés')}`
+      + `${aRanger > 0 ? `, dont ${nombreDe(aRanger, 'document à ranger', 'documents à ranger')}` : ''}`);
+  }
+  return morceaux.join(' · ');
+}
+
+/** Le titre de « Mes devis » quand rien n'est compté : « Mes devis » s'il y
+ *  a un devis validé dans la liste gardée, sinon « Mes brouillons ». */
+export function titreDeLaListe(liste) {
+  const l = Array.isArray(liste) ? liste : [];
+  return l.some(estValide) ? TEXTES_DE_LA_VALIDATION.titreDevis : TEXTES_DE_LA_VALIDATION.titreBrouillons;
+}
+
+/** La pastille d'un devis de la liste, selon son état. */
+export function pastilleDeLaListe(devis) {
+  const e = etatDansMesDevis(devis);
+  if (e === 'a_ranger') return TEXTES_DE_LA_VALIDATION.pastilleARanger;
+  if (e === 'valide') return TEXTES_DE_LA_VALIDATION.pastilleValide;
+  return TEXTES_DE_LA_VALIDATION.pastilleBrouillon;
+}
+
+/**
+ * LE JOUR DE LA VALIDATION, tel que la page l'imprime : le jour de PARIS de
+ * `remis_le` (`jourAParis`), jamais l'heure du téléphone (É-9). « 10/12/2026 »,
+ * ou `null` si la date ne se lit pas.
+ */
+export function jourDeValidation(devis) {
+  const jour = jourAParis(devis && devis.remisLe);
+  return jour ? dateFrancaise(jour) : null;
+}
+
+/**
+ * CE QUE VOICEOVER DIT D'UN DEVIS VALIDÉ DANS « MES DEVIS » — un préfixe à
+ * lui (« Ouvrir le devis validé »), pour que « Ouvrir le brouillon » ne
+ * compte que les brouillons. Sans client lié, aucune mention du client
+ * (jamais « client à choisir » pour un devis validé, qui en a un, figé).
+ */
+export function libelleCarteDevisValide({
+  numero = null, objet = null, client = null, libelleTotal = 'Total', total = null, reduction = false, aRanger = false,
+} = {}) {
+  const T = TEXTES_DE_LA_VALIDATION;
+  const montant = present(total) ? centimesLisibles(total) : 'montant inconnu';
+  return `${remplirTexte(T.carteValide, numero || T.sansNumero, objet || 'sans objet')}`
+    + `${client ? `, ${client}` : ''}, ${libelleTotal} ${montant}`
+    + `${reduction ? ', réduction comprise' : ''}${aRanger ? T.carteARanger : ''}`;
+}
+
+/**
+ * LA LIGNE D'UN DEVIS DANS « SES DEVIS » (la fiche d'un client, DR-3) : un
+ * brouillon, « Brouillon · modifié … » ; un devis validé, « Validé ·
+ * DEV-2026-0001 · le 10/12/2026 » (« à ranger » n'y est pas dit, exprès :
+ * la fiche du devis le dit). JAMAIS « Brouillon » pour un devis validé
+ * (S63 bis) ; un statut non lu ne se dit ni l'un ni l'autre.
+ */
+export function ligneDeSesDevis(devis, maintenant = Date.now()) {
+  const d = devis || {};
+  const T = TEXTES_DE_LA_VALIDATION;
+  if (d.statut === 'remis') {
+    const jour = jourDeValidation(d);
+    return jour ? remplirTexte(T.sesDevisValide, d.numero || T.sansNumero, jour)
+      : remplirTexte(T.sesDevisValideSansDate, d.numero || T.sansNumero);
+  }
+  if (d.statut === 'brouillon') return `${T.pastilleBrouillon} · modifié ${depuisLisible(d.modifieLe, maintenant)}`;
+  return `Modifié ${depuisLisible(d.modifieLe, maintenant)}`;
+}
+
+/** Ce que VoiceOver dit d'une ligne de « Ses devis ». */
+export function libelleDeSesDevis(devis) {
+  const d = devis || {};
+  if (d.statut === 'remis') {
+    return remplirTexte(TEXTES_DE_LA_VALIDATION.sesDevisLibelleValide,
+      d.numero || TEXTES_DE_LA_VALIDATION.sansNumero, d.objet || 'sans objet');
+  }
+  return `Ouvrir le devis ${d.objet || 'sans objet'}`;
+}
+
+/**
+ * LA PHRASE DE LA CONFIRMATION de suppression d'une fiche client qui a des
+ * devis — UNE phrase, écrite une fois, avec et sans le morceau de 2c-3b
+ * (« — et chaque devis validé garde une copie… », DR-3), posé après « ce que
+ * vous y avez écrit » (É-11). `max` : ce que la fiche lit au plus (au-delà,
+ * « plus de N »).
+ */
+export function phraseDesDevisDuClient(liste, max) {
+  const l = Array.isArray(liste) ? liste : [];
+  const n = l.length;
+  const valide = l.some((d) => d && d.statut === 'remis');
+  return `Ce client a ${n > max ? `plus de ${max}` : n} `
+    + `devis : ${n > 1 ? 'ils resteront, détachés' : 'il restera, détaché'} de sa fiche, `
+    + `avec l’adresse des travaux et ce que vous y avez écrit${valide ? TEXTES_DE_LA_VALIDATION.copieFigee : ''}. `
+    + 'Pour effacer ses données, supprimez aussi ces devis — ou archivez la fiche pour garder le lien.';
+}
+
+/**
+ * LA RANGÉE « FAIRE UN DEVIS » DE « POUR MOI » (DR-4) : les devis déjà faits
+ * pour cette demande, rangés par statut. S'il y a des brouillons, « Brouillon
+ * en cours, modifié … » / « N brouillons en cours, modifié … » et le plus
+ * récent DES BROUILLONS (« Reprendre ») ; s'il y a des devis validés, « Devis
+ * validé : DEV-2026-0001 » / « N devis validés, le dernier : DEV-2026-000N »
+ * et le plus récent par `remisLe` (« Ouvrir », la fiche). Jamais
+ * « brouillon » pour un devis validé ; un statut non lu n'est rangé nulle
+ * part. Chaque élément : `{ id, objet, statut, numero, remisLe, modifieLe }`.
+ */
+export function ligneDesDevisDeLaDemande(liste, maintenant = Date.now()) {
+  const l = (Array.isArray(liste) ? liste : []).filter(Boolean);
+  const T = TEXTES_DE_LA_VALIDATION;
+  const brouillons = trierDevis(l.filter((d) => d.statut === 'brouillon'));
+  const valides = [...l.filter((d) => d.statut === 'remis')].sort((a, b) => {
+    const d = horodatage(b.remisLe) - horodatage(a.remisLe);
+    if (d !== 0 && Number.isFinite(d)) return d;
+    return comparerIds(a.id, b.id);
+  });
+  return {
+    brouillons: brouillons.length === 0 ? null : {
+      texte: `${brouillons.length > 1 ? `${brouillons.length} brouillons en cours` : 'Brouillon en cours'}, `
+        + `modifié ${depuisLisible(brouillons[0].modifieLe, maintenant)}`,
+      devis: brouillons[0],
+    },
+    valides: valides.length === 0 ? null : {
+      texte: valides.length > 1
+        ? remplirTexte(T.plusieursValides, valides.length, valides[0].numero || T.sansNumero)
+        : remplirTexte(T.unValide, valides[0].numero || T.sansNumero),
+      devis: valides[0],
+    },
+  };
+}
+
+/**
+ * LA FUSION DE « MES DEVIS » : les lignes de `mes_devis_en_liste`
+ * (`{ devis, etat }`, `devis` la ligne de la base) et les liens lus à part
+ * (`{ id, client, demande, urgence }`). Une ligne dont le lien n'a pas été
+ * relu — le devis supprimé entre les deux lectures — part : on ne montre pas
+ * une carte dont on ne sait plus rien. Rend des lignes de la base, avec
+ * leurs liens et leur `etat`, dans l'ordre de la base.
+ */
+export function avecLesLiens(lignes, liens) {
+  const parId = new Map((Array.isArray(liens) ? liens : []).filter(Boolean).map((x) => [String(x.id), x]));
+  return (Array.isArray(lignes) ? lignes : []).filter((x) => x && x.devis && parId.has(String(x.devis.id)))
+    .map((x) => {
+      const lien = parId.get(String(x.devis.id));
+      return { ...x.devis, client: lien.client ?? null, demande: lien.demande ?? null, urgence: lien.urgence ?? null, etat: x.etat };
+    });
+}
+
+/* ================================================================== */
+/*  2c-3b-4a — LA FICHE D'UN DEVIS VALIDÉ, ET SA SUPPRESSION (étape C)  */
+/* ================================================================== */
+
+/**
+ * L'ÉTAT D'UN DEVIS VALIDÉ dans sa fiche — « valide » (son document est
+ * rangé) ou « a_ranger ». L'état LU par « Mes devis » l'emporte :
+ * `mes_devis_en_liste` relit l'objet du stockage, ce que le téléphone ne
+ * sait pas faire. Sans lui (« Ses devis », « Pour moi », la passation de la
+ * saisie), le bloc : un document rangé a son chemin dans le bloc. DÉDUIT :
+ * identique à la base, sauf si l'objet a été retiré ou remplacé hors de
+ * l'application (STO-2) — « Rouvrir le document » (4b) le rattrapera (É-7).
+ */
+export function etatDuDevisValide({ etatLu = null, bloc = null } = {}) {
+  if (etatLu === 'valide' || etatLu === 'a_ranger') return etatLu;
+  return bloc && bloc.document_chemin ? 'valide' : 'a_ranger';
+}
+
+/**
+ * CE QUE MONTRE LA FICHE D'UN DEVIS VALIDÉ (cahier §6.4) — tout vient du
+ * BLOC figé (`devis_figes`, aux noms de la base) et des quatre colonnes du
+ * numéro (`devis`, aux noms de l'application) ; JAMAIS de la fiche client ni
+ * de « Mon entreprise » d'aujourd'hui. Le jour : celui de l'instantané (une
+ * DATE « AAAA-MM-JJ », lue comme une chaîne — le jour que la page imprime),
+ * à défaut le jour de Paris de `remisLe`. Le total : `total_ttc_centimes`
+ * du bloc, et son libellé selon le régime FIGÉ (« Total TTC » au réel,
+ * « Total » en franchise ou quand il ne se lit pas). Rend des TEXTES, prêts
+ * à afficher.
+ */
+export function ficheDuDevisValide({ devis = null, bloc = null, etatLu = null } = {}) {
+  const T = TEXTES_DE_LA_VALIDATION;
+  const d = devis || {};
+  const inst = bloc && bloc.instantane && typeof bloc.instantane === 'object' ? bloc.instantane : {};
+  const dv = inst.devis && typeof inst.devis === 'object' ? inst.devis : {};
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(inst.jour ?? ''));
+  const jour = m ? `${m[3]}/${m[2]}/${m[1]}` : jourDeValidation(d);
+  const n = Number(dv.validite_jours);
+  const validite = Number.isInteger(n) && n > 0 ? remplirTexte(T.ficheValable, nombreDe(n, 'jour', 'jours')) : '';
+  const etat = etatDuDevisValide({ etatLu, bloc });
+  const regime = inst.emetteur && typeof inst.emetteur === 'object' ? inst.emetteur.regime_tva : undefined;
+  const total = present(dv.total_ttc_centimes) && Number.isFinite(Number(dv.total_ttc_centimes))
+    ? centimesLisibles(Number(dv.total_ttc_centimes)) : null;
+  return Object.freeze({
+    numero: d.numero || T.sansNumero,
+    titre: d.numero ? remplirTexte(T.ficheTitre, d.numero) : T.sansNumero,
+    date: jour ? `${remplirTexte(T.ficheValideLe, jour)}${validite}` : null,
+    client: inst.client && typeof inst.client === 'object' && inst.client.nom ? String(inst.client.nom) : null,
+    objet: dv.objet ? String(dv.objet) : 'Sans objet',
+    libelleTotal: libellesDesTotaux(regime).total,
+    total,
+    etat,
+    pastille: pastilleDeLaListe({ etat }),
+    essai: !!bloc && bloc.statut_document === 'essai',
+    aRanger: etat === 'a_ranger',
+  });
+}
+
+/**
+ * CE QUE DIT LA FICHE APRÈS UN « Supprimer définitivement » (cahier §6.5).
+ * `r` : ce que rend `api.supprimerDevisValide` — `{ ok: true }`, ou
+ * `{ ok: false, etape: 'document' | 'devis' }`. Le document part d'ABORD :
+ * un échec au document n'a rien supprimé ; un échec au devis laisse un
+ * devis VALIDÉ dont le document est à ranger (la fiche le dit alors). Une
+ * réponse qu'on ne sait pas lire est traitée comme l'échec le plus prudent
+ * — « rien n'a été supprimé » —, jamais comme une réussite.
+ */
+export function issueDeLaSuppression(r, numero = null) {
+  const T = TEXTES_DE_LA_VALIDATION;
+  if (r && r.ok === true) {
+    return Object.freeze({ ok: true, phrase: remplirTexte(T.suppressionFaite, numero || T.sansNumero), aRanger: false });
+  }
+  if (r && r.etape === 'devis') return Object.freeze({ ok: false, phrase: T.suppressionEchecDevis, aRanger: true });
+  return Object.freeze({ ok: false, phrase: T.suppressionEchecDocument, aRanger: false });
 }

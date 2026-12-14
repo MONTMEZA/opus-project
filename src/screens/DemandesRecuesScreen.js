@@ -47,7 +47,7 @@ import { METIERS_SOS } from '../data/urgences';
    brouillon existe déjà pour cette demande. */
 import * as api from '../lib/api';
 import { REFUS_DEMANDES } from '../lib/erreurs';
-import { peutFaireUnDevis, depuisLisible } from '../lib/devis';
+import { peutFaireUnDevis, ligneDesDevisDeLaDemande, TEXTES_DE_LA_VALIDATION } from '../lib/devis';
 import { issueDeFaireUnDevis } from '../lib/transitions-demandes';
 
 /**
@@ -396,6 +396,15 @@ function Demande({
     if (issue.etat === 'ouvrir') { await nouveauDevis(); return; }
     setBrouillons(issue);
   };
+  /* CE QUE LA RANGÉE DIT DES DEVIS DÉJÀ FAITS (2c-3b-4a, DR-4) : les
+     brouillons d'un côté (« Reprendre » le plus récent DES BROUILLONS), les
+     devis validés de l'autre (« Ouvrir » le plus récent, sa fiche) — jamais
+     « brouillon » pour un devis validé. Calculé à chaque rendu, depuis la
+     liste lue (`ligneDesDevisDeLaDemande`, `devis.js`, que `verifier-devis`
+     fait tourner). */
+  const rangee = brouillons && brouillons.etat === 'trouve' ? ligneDesDevisDeLaDemande(brouillons.liste) : null;
+  /* Les deux appuis passent le DEVIS LU (son statut) à la porte unique. */
+  const ouvrirLeDevis = (devis) => { setBrouillons(null); onFaireDevis(d, { devis }); };
   /* Le verrou contre le double appui : accepter deux fois une urgence
      enverrait deux fois l'artisan. Même famille de défaut que le bouton
      « Choisir » du SOS. */
@@ -548,24 +557,33 @@ function Demande({
           </View>
         )}
 
-        {!!brouillons && brouillons.etat === 'trouve' && (
+        {!!rangee && (
           <View style={s.brouillon}>
-            <Text style={s.brouillonTexte}>
-              {`${brouillons.liste.length > 1 ? `${brouillons.liste.length} brouillons en cours` : 'Brouillon en cours'}, `
-                + `modifié ${depuisLisible(brouillons.liste[0].modifieLe)}`}
-            </Text>
+            {!!rangee.brouillons && <Text style={s.brouillonTexte}>{rangee.brouillons.texte}</Text>}
+            {!!rangee.valides && <Text style={s.brouillonTexte}>{rangee.valides.texte}</Text>}
             <View style={s.boutons}>
               {/* 44 points PAR LA BOÎTE (`s.cible`) : cette rangée est à elle,
                   aucune voisine dont il faudrait garder la hauteur — la seule
                   exception nommée du lot est « Faire un devis », à côté
                   d'« Ajouter à mes clients ». Mesuré par `mesure-devis` le
                   22/10/2026 : 36 de haut avant. */}
-              <BtnMini
-                label="Reprendre"
-                accessibilityLabel="Reprendre le brouillon le plus récent pour cette demande"
-                style={s.cible}
-                onPress={() => { const id = brouillons.liste[0].id; setBrouillons(null); onFaireDevis(d, { devisId: id }); }}
-              />
+              {!!rangee.brouillons && (
+                <BtnMini
+                  label="Reprendre"
+                  accessibilityLabel="Reprendre le brouillon le plus récent pour cette demande"
+                  style={s.cible}
+                  onPress={() => ouvrirLeDevis(rangee.brouillons.devis)}
+                />
+              )}
+              {!!rangee.valides && (
+                <BtnMini
+                  outline={!!rangee.brouillons}
+                  label={TEXTES_DE_LA_VALIDATION.ouvrirLeValide}
+                  accessibilityLabel={TEXTES_DE_LA_VALIDATION.ouvrirLeValideLibelle}
+                  style={s.cible}
+                  onPress={() => ouvrirLeDevis(rangee.valides.devis)}
+                />
+              )}
               {brouillons.nouveauPermis !== false && (
                 <BtnMini
                   outline

@@ -32,6 +32,10 @@ import {
 import { adresseDUrgence } from '../src/lib/adresse.js';
 import { initialClients, proProfiles } from '../src/data/demo.js';
 import { messageClair, MESSAGES_CONTRAINTE } from '../src/lib/erreurs.js';
+/* 2c-3b-4a (étape B) : la phrase de la suppression d'une fiche qui a des
+   devis vit dans `devis.js` (`phraseDesDevisDuClient`), un fichier que
+   `node` sait ouvrir. */
+import * as D from '../src/lib/devis.js';
 
 let echecs = 0;
 const verifier = (nom, ok, detail = '') => {
@@ -705,9 +709,18 @@ verifier('« Faire un devis » : pour une fiche existante et NON archivée',
   /* LA SUPPRESSION DIT CE QUI RESTE (critique « droit » I5) : l'adresse des
      travaux et le texte de l'artisan restent dans ses devis. */
   const bloc = forme.slice(forme.indexOf('confirmeSuppression && !!sesDevis'), forme.indexOf('confirmeSuppression && !!sesDevis') + 1200);
-  verifier('la suppression d’une fiche qui a des devis dit « l’adresse des travaux », et jamais « sans nom de client »',
-    bloc.length > 200 && /adresse des travaux/.test(bloc) && !/sans nom de client/i.test(forme)
-    && /archivez la fiche pour garder le lien/.test(bloc),
+  /* Depuis 2c-3b-4a (étape B, cahier §6.6, DR-3, EN LE DISANT) : la phrase
+     des devis LUS est écrite UNE fois, `phraseDesDevisDuClient`
+     (`devis.js`), et gagne « — et chaque devis validé garde une copie … »
+     quand un devis lu est validé. On la FAIT TOURNER au lieu de la lire
+     dans la fiche — un fichier qui n'importe que des fichiers purs. */
+  const phrase = D.phraseDesDevisDuClient([{ statut: 'brouillon' }, { statut: 'remis' }], 20);
+  verifier('la suppression d’une fiche qui a des devis dit « l’adresse des travaux », et jamais « sans nom de client » — la phrase des '
+    + 'devis lus vient de `phraseDesDevisDuClient(sesDevis.liste, SES_DEVIS_MAX)`, faite tourner',
+    bloc.length > 200 && /\{phraseDesDevisDuClient\(sesDevis\.liste, SES_DEVIS_MAX\)\}/.test(bloc) && !/sans nom de client/i.test(forme)
+    && /adresse des travaux/.test(phrase) && /archivez la fiche pour garder le lien/.test(phrase)
+    && /chaque devis validé garde une copie de ce que la fiche disait de ce client/.test(phrase)
+    && /adresse des\s+travaux/.test(forme.slice(forme.indexOf("sesDevis.etat !== 'ok'"), forme.indexOf("sesDevis.etat !== 'ok'") + 1200)),
     'Les devis gardent le lieu des travaux — souvent le domicile — et ce que l’artisan y a écrit.');
 }
 

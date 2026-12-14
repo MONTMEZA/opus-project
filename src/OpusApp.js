@@ -103,8 +103,12 @@ import SaisieDevisScreen from './screens/SaisieDevisScreen';
 /* La base de postes (lot P) : la page, ouverte par deux portes. */
 import PostesScreen from './screens/PostesScreen';
 import {
-  devisDepuisClient, devisDepuisDemande, devisDepuisDemandeEtFiche, trierDevis,
+  devisDepuisClient, devisDepuisDemande, devisDepuisDemandeEtFiche, trierCommeLaBase, etatDansMesDevis,
+  issueDeLaSuppression,
 } from './lib/devis';
+/* La fiche d'un devis validé (2c-3b-4a) : l'écran que la porte unique ouvre
+   pour un devis dont le statut est « remis ». */
+import FicheDevisValide from './screens/FicheDevisValide';
 import { etatAuDepartDeLaLecture, issueDeLaLecture } from './lib/postes';
 import { maFiche } from './lib/ma-fiche';
 import { CONVERSATION_IMPOSSIBLE } from './lib/profil-public';
@@ -181,6 +185,12 @@ if (__DEV__) {
   globalThis.__opusPresentationDemo = (cle = null, logo = null) => api.poserPresentationDemo(cle, logo === true
     ? `data:image/png;base64,${require('./data/apercu-exemples').LOGO_DEMO}`
     : (logo === 'illisible' ? 'illisible' : null));
+  /* LE CROCHET DES DEUX ÉCHECS DE LA SUPPRESSION D'UN DEVIS VALIDÉ (2c-3b-4a,
+     étape C) — pour les mesures au navigateur : `'document'` (le retrait du
+     document échoue : rien n'est supprimé), `'devis'` (le document part, le
+     devis reste), ou `null` (plus d'échec). L'échec posé vaut jusqu'à
+     ce qu'on pose `null`. Inerte sur la vraie base. */
+  globalThis.__opusSuppressionDemo = (etape = null) => api.poserEchecSuppressionDemo(etape);
 }
 
 /* LE TITRE DE L'ÉCRAN D'UN EXEMPLE D'APERÇU (2c-3b-2, l'allègement du
@@ -4104,6 +4114,11 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
   const [cleDevis, setCleDevis] = useState(0);
   /* D'où l'on vient, pour y revenir : la liste, le carnet, « Pour moi ». */
   const [origineDevis, setOrigineDevis] = useState('devis');
+  /* LE DEVIS VALIDÉ OUVERT (2c-3b-4a) : celui que la porte unique a reçu —
+     son identifiant, son numéro, son objet, sa date de validation, et l'état
+     que « Mes devis » a lu (« valide » ou « a_ranger »), quand il vient
+     d'elle. Sa fiche (`FicheDevisValide`) relira le reste. */
+  const [devisValideOuvert, setDevisValideOuvert] = useState(null);
   /* Le titre de la pièce quand une carte de ligne est ouverte (le titre du
      retour). */
   const [titreCarteDevis, setTitreCarteDevis] = useState(null);
@@ -4447,6 +4462,12 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
    */
   const ouvrirDevis = async (quoi, depuis = 'devis') => {
     if (!quoi) return;
+    /* UN DEVIS EN BASE N'OUVRE LA SAISIE QUE S'IL EST UN BROUILLON LU
+       (2c-3b-4a, cahier §6.6) : la porte unique, `ouvrirUnDevis`, lui passe
+       le statut qu'elle a lu ; un devis validé ouvre sa FICHE, et un devis
+       dont on n'a pas lu le statut n'ouvre rien. Un brouillon NEUF (`{
+       valeurs, … }`) n'a pas d'identifiant : il s'ouvre toujours. */
+    if (quoi.id && quoi.statut !== 'brouillon') return;
     /* UNE SIXIÈME PORTE, trouvée par la relecture « écran » des étapes 4 à 7
        (bloquant A1) : depuis la saisie, « Nouveau client » → un nom déjà
        pris → « Ouvrir sa fiche » → « Faire un devis » changeait la clé de
@@ -4466,14 +4487,22 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
   };
 
   /** Une seule porte pour RANGER un devis dans « Mes devis » — le modèle de
-   *  `rangerClient`. `retire` : il n'existe plus. */
+   *  `rangerClient`. `retire` : il n'existe plus. Depuis 2c-3b-4a, dans
+   *  l'ORDRE DE LA BASE (`trierCommeLaBase`, le miroir de
+   *  `mes_devis_en_liste`) : un brouillon enregistré ne passe pas devant un
+   *  « Document à ranger ». L'état d'un devis rangé : celui qu'il porte,
+   *  sinon celui de son statut, sinon celui qu'il avait. */
   const rangerDevis = useCallback((d, { retire = false } = {}) => setDevis((liste) => {
     const autres = liste.filter((x) => String(x.id) !== String(d.id));
     if (retire) return autres;
     const avant = liste.find((x) => String(x.id) === String(d.id)) || {};
     /* L'heure de la BASE quand on la connaît (les totaux relus la portent) ;
        sinon celle du téléphone, jusqu'à la prochaine lecture de la liste. */
-    return trierDevis([{ ...avant, ...d, modifieLe: d.modifieLe || new Date().toISOString() }, ...autres]);
+    const range = { ...avant, ...d, modifieLe: d.modifieLe || new Date().toISOString() };
+    const etat = (d.etat !== undefined ? d.etat : null) || (d.statut ? etatDansMesDevis({ statut: d.statut }) : null)
+      || avant.etat || etatDansMesDevis(range);
+    return trierCommeLaBase([{ ...range, etat }, ...autres].map((x) => ({ devis: x, etat: x.etat })))
+      .map((x) => x.devis);
   }), []);
 
   /* Revenir d'où l'on vient — APRÈS la garde. */
@@ -4516,6 +4545,70 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
     revenirDuDevis();
   };
 
+  /* Un devis VALIDÉ supprimé depuis sa fiche (2c-3b-4a, étape C, décision
+     Q2) : la fiche a retiré le document PUIS le devis, et effacé ses
+     fichiers sur le téléphone. Il sort de la liste, le bandeau du cahier
+     (§6.5) le dit avec son numéro — qui ne sera redonné à aucun autre devis
+     de ce compte —, et l'on revient d'où l'on venait (la liste est relue). */
+  const devisValideSupprime = (id, numero) => {
+    rangerDevis({ id }, { retire: true });
+    showBanner(issueDeLaSuppression({ ok: true }, numero).phrase);
+    revenirDuDevis();
+  };
+
+  /**
+   * LA PORTE UNIQUE D'UN DEVIS EN BASE (2c-3b-4a, cahier §6.6) — « Mes
+   * devis », « Ses devis » de la fiche d'un client, « Reprendre » et
+   * « Ouvrir » de « Pour moi » passent TOUS par elle. Elle choisit selon le
+   * STATUT LU : un brouillon ouvre la SAISIE (par `ouvrirDevis`, et sa
+   * garde) ; un devis validé ouvre sa FICHE ; un statut qu'on n'a pas lu
+   * n'ouvre rien — jamais la saisie d'un devis figé, que la base refuserait
+   * d'écrire, et dont l'écran mentirait.
+   */
+  const ouvrirUnDevis = async (devis, depuis = 'devis') => {
+    if (!devis || !devis.id) return;
+    if (devis.statut === 'brouillon') {
+      await ouvrirDevis({ id: devis.id, statut: 'brouillon' }, depuis);
+      return;
+    }
+    if (devis.statut === 'remis') await ouvrirFicheDuDevis(devis, depuis);
+  };
+
+  /* LA FICHE D'UN DEVIS VALIDÉ — posée SANS la garde par la passation de la
+     saisie (`devisDevenuValide`), où il n'y a plus rien à garder ; ouverte
+     par la porte unique APRÈS la garde, comme la saisie (une saisie en cours
+     ne se démonte pas sans avoir été lue). */
+  const poserFicheDuDevis = (devis, depuis) => {
+    setOrigineDevis(depuis);
+    setTitreCarteDevis(null);
+    setDevisValideOuvert({
+      id: devis.id,
+      numero: devis.numero ?? null,
+      objet: devis.objet ?? null,
+      remisLe: devis.remisLe ?? null,
+      etatLu: devis.etat === 'valide' || devis.etat === 'a_ranger' ? devis.etat : null,
+    });
+    setScreen('devisValide');
+  };
+  const ouvrirFicheDuDevis = async (devis, depuis = 'devis') => {
+    if (!devis || !devis.id) return;
+    if (!(await quitterSaisieDevis())) return;
+    poserFicheDuDevis(devis, depuis);
+  };
+
+  /* LA PASSATION DE LA SAISIE (2c-3b-4a, cahier §6.6) : le devis ouvert est
+     validé — lu tel à l'ouverture (un autre appareil l'a validé), ou une
+     écriture refusée par la base (OP003). La saisie se ferme et la fiche
+     s'ouvre, SANS la garde : la base refuse toute écriture, il n'y a plus
+     rien à garder (le précédent : `devisSupprime`). La phrase de la base se
+     dit quand il y en a une ; à l'ouverture, la fiche le dit elle-même. */
+  const devisDevenuValide = (devis, phrase) => {
+    if (phrase) showErreur(phrase);
+    if (!devis || !devis.id) { revenirDuDevis(); return; }
+    rangerDevis({ ...devis, statut: 'remis' });
+    poserFicheDuDevis(devis, origineDevis);
+  };
+
   /**
    * « FAIRE UN DEVIS » SUR UNE DEMANDE OU UNE URGENCE ACCEPTÉE — la fiche du
    * client d'abord, le devis ensuite (décision du propriétaire, 29/10/2026 :
@@ -4544,8 +4637,10 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
    * crée en créerait une seconde.
    */
   const devisDemandeEnCours = useRef(false);
-  const faireDevisDepuisDemande = async (demande, { devisId = null } = {}) => {
-    if (devisId) { ouvrirDevis({ id: devisId }, 'decouvrir'); return 'ouvert'; }
+  const faireDevisDepuisDemande = async (demande, { devis = null } = {}) => {
+    /* « Reprendre » un brouillon, « Ouvrir » un devis validé : la porte
+       unique, avec le devis LU (son statut) — 2c-3b-4a. */
+    if (devis) { ouvrirUnDevis(devis, 'decouvrir'); return 'ouvert'; }
     if (!devisDepuisDemande(demande)) return null;
     /* Un geste à la fois — et le second appui le SAIT : la carte dit « déjà
        en cours » au lieu de ne rien faire (relecture du 29/10/2026). */
@@ -4671,7 +4766,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
   };
   const ouvrirDevisDepuisFiche = (d) => {
     setFicheClient(null);
-    ouvrirDevis({ id: d.id }, screen);
+    ouvrirUnDevis(d, screen);
   };
   /* LA FICHE D'UN AUTRE CLIENT, OUVERTE DEPUIS LA SAISIE (l'avertissement
      « vous avez déjà un client de ce nom ») : elle hérite de la saisie — ni
@@ -4874,7 +4969,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
     || screen === 'mesPublications' || screen === 'gererPortfolio'
     || screen === 'confidentialite' || screen === 'legal' || screen === 'admin'
     || screen === 'clients' || screen === 'passerPro'
-    || screen === 'devis' || screen === 'devisSaisie' || screen === 'postes'
+    || screen === 'devis' || screen === 'devisSaisie' || screen === 'devisValide' || screen === 'postes'
     || (__DEV__ && screen === 'apercuExemple')
     || (screen === 'messages' && activeConvId);
 
@@ -4899,6 +4994,9 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
        on ne voit plus les lignes voisines, le titre dit où l'on est. */
     : screen === 'devisSaisie'
     ? (titreCarteDevis || (devisOuvert && devisOuvert.devisId ? 'Devis' : 'Nouveau devis'))
+    /* La fiche d'un devis validé : son numéro quand il est lu. */
+    : screen === 'devisValide'
+    ? ((devisValideOuvert && devisValideOuvert.numero) || 'Devis validé')
     : screen === 'passerPro' ? 'Passer en compte professionnel'
     : screen === 'legal' ? (TITRES_LEGAUX[texteLegal] || 'Informations légales')
     : screen === 'creer' ? 'Publier'
@@ -4924,6 +5022,9 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
               return;
             }
             if (screen === 'devis') { setScreen('profil'); return; }
+            /* La fiche d'un devis validé revient d'où on l'a ouverte (« Mes
+               devis » relit sa liste) — aucune garde : rien ne s'y écrit. */
+            if (screen === 'devisValide') { revenirDuDevis(); return; }
             /* On revient d'où l'on a ouvert la base : « Mes devis » ou le
                profil. */
             if (screen === 'postes') { setScreen(origineMaBase); return; }
@@ -5498,7 +5599,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             enRetard={devisEnRetard}
             regime={monRegime}
             onRecharger={chargerDevis}
-            onOuvrir={(id) => ouvrirDevis({ id }, 'devis')}
+            onOuvrir={(d) => ouvrirUnDevis(d, 'devis')}
             onNouveau={() => ouvrirDevis({ valeurs: { source: 'manuelle' } }, 'devis')}
             onMaBase={ouvrirMaBase}
             onExemple={ouvrirExemple}
@@ -5512,6 +5613,10 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             onRevenir={() => setScreen('devis')}
             onChoisirPresentation={changerPresentationExemple}
           />
+        )}
+
+        {screen === 'devisValide' && !!devisValideOuvert && (
+          <FicheDevisValide devis={devisValideOuvert} onSupprime={devisValideSupprime} onRevenir={revenirDuDevis} />
         )}
 
         {screen === 'postes' && (
@@ -5561,6 +5666,9 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             onCarte={setTitreCarteDevis}
             onRanger={rangerDevis}
             onSupprime={devisSupprime}
+            /* 2c-3b-4a : le devis ouvert est validé (lu tel, ou OP003) — la
+               saisie se ferme, sa fiche s'ouvre, SANS la garde. */
+            onDevisValide={devisDevenuValide}
             onErreur={showErreur}
             /* La base de postes (lot P) : lue et rangée ICI, jamais par la
                saisie elle-même — et aucune de ces fonctions ne change

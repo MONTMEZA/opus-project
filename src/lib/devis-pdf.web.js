@@ -62,6 +62,12 @@ export function effacerLesDevisValides() {
   return 0;
 }
 
+/** Au navigateur, aucune page d'un devis validé n'est fabriquée : rien à
+ *  effacer après sa suppression. */
+export function effacerLesFichiersDuDevis() {
+  return 0;
+}
+
 /* L'exemple « devis validé » d'Opus Dev : son `composer` et sa fabrique
    vivent dans `empreintes-apercu.js` (2c-3b-2, allègement) — la même
    composition que sur l'iPhone ; au navigateur, la fabrique de l'exemple

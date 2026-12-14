@@ -107,6 +107,7 @@ import { createHash } from 'node:crypto';
 import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
+import ts from 'typescript';
 
 const ICI = fileURLToPath(import.meta.url);
 const RACINE = path.resolve(path.dirname(ICI), '..');
@@ -1226,7 +1227,11 @@ console.log('\n  5. les lignes rangées, les demandes, le régime, les phrases d
     /* 2c-1 (cahier §8.2) : l'aperçu d'un devis — la carte (le cadre) et le
        corps, partagé avec l'écran des exemples. `verifier-apercu` (I.1)
        compare la liste à la fermeture des imports de l'aperçu. */
-    'src/components/ApercuDevis.js', 'src/components/CarteApercu.js'];
+    'src/components/ApercuDevis.js', 'src/components/CarteApercu.js',
+    /* 2c-3b-4a (étape B) : la fiche d'un devis validé, où mène la porte
+       unique de « Mes devis » — un écran d'attente à l'étape B, la fiche
+       entière à l'étape C, au MÊME chemin. */
+    'src/screens/FicheDevisValide.js'];
   /* LA LISTE EST COMPLÈTE : tout fichier de `src/components` et de
      `src/screens` dont le nom finit par `Devis.js`, ou qui importe
      `../lib/devis`, y est — relevé par `git ls-files` (les fichiers suivis,
@@ -1526,16 +1531,22 @@ console.log('\n  8. une seule écriture des montants');
      de franchise écrite UNE fois, dans le fichier des textes imprimés, que
      ce fichier réexporte (`export { MENTION_FRANCHISE };`) au lieu de la
      réécrire. Il n'importe RIEN (vérifié juste en dessous). Un huitième
-     fichier rougit, et une seconde copie de la mention aussi (S68). */
+     fichier rougit, et une seconde copie de la mention aussi (S68).
+     Depuis 2c-3b-4a (étape B, DÉCIDÉ ICI, en le disant) : DEUX noms de plus
+     tirés de `./formats.js`, le MÊME fichier qui n'importe rien —
+     `jourAParis`, pour dire « validé le … » au jour de PARIS de la
+     validation (le jour que la base a imprimé sur le devis, jamais celui du
+     téléphone), et `nombreDe`, pour accorder « 2 brouillons · 1 validé »
+     sans écrire « (s) ». Aucun fichier de plus : toujours sept. */
   verifier('`devis.js` importe EXACTEMENT `./centimes.js` (`centimesLisibles`, `versCentimes` — lot 2a), `./entreprise.js` (`dateFrancaise`, `isoLisible`), '
-    + '`./rapprochement.js` (`aPlat`, `cleDeRapprochement` — lot P), `./formats.js` (`joursEntre` — 2b-4), `./meme-valeur.js` '
+    + '`./rapprochement.js` (`aPlat`, `cleDeRapprochement` — lot P), `./formats.js` (`joursEntre` — 2b-4 ; `jourAParis`, `nombreDe` — 2c-3b-4a), `./meme-valeur.js` '
     + '(`memeValeur` — 2b-5), `../data/travaux-energie.js` (`TRAVAUX_ENERGIE` — 2b-6) et `../data/mentions-devis.js` '
     + '(`MENTION_FRANCHISE` — 2c-2, D16) — sept instructions, aucune autre forme (ni import nu, ni réexportation `from`, ni `import()`)',
   imps.length === 7 && json(imps.find((x) => x.de === './centimes.js')) === json({ de: './centimes.js', noms: ['centimesLisibles', 'versCentimes'] })
     && json(imps.find((x) => x.de === '../data/mentions-devis.js')) === json({ de: '../data/mentions-devis.js', noms: ['MENTION_FRANCHISE'] })
     && json(imps.find((x) => x.de === './entreprise.js')) === json({ de: './entreprise.js', noms: ['dateFrancaise', 'isoLisible'] })
     && json(imps.find((x) => x.de === './rapprochement.js')) === json({ de: './rapprochement.js', noms: ['aPlat', 'cleDeRapprochement'] })
-    && json(imps.find((x) => x.de === './formats.js')) === json({ de: './formats.js', noms: ['joursEntre'] })
+    && json(imps.find((x) => x.de === './formats.js')) === json({ de: './formats.js', noms: ['jourAParis', 'joursEntre', 'nombreDe'] })
     && json(imps.find((x) => x.de === './meme-valeur.js')) === json({ de: './meme-valeur.js', noms: ['memeValeur'] })
     && json(imps.find((x) => x.de === '../data/travaux-energie.js')) === json({ de: '../data/travaux-energie.js', noms: ['TRAVAUX_ENERGIE'] })
     && json(modulesDe(srcDevis).sort()) === json(['../data/mentions-devis.js', '../data/travaux-energie.js', './centimes.js',
@@ -4525,12 +4536,15 @@ console.log('\n  19. le statut, et le tri de la liste');
      `mes_devis_en_liste`, en 2c-3b-4 : d'ici là `mesDevis()` trie par
      `modifie_le` — et la borne de 200 peut laisser un brouillon ancien derrière
      200 devis validés plus récents. C'est su, et daté : la vérification
-     redevient celle d'avant (le tri côté base) le jour où la fonction existe. */
+     redevient celle d'avant (le tri côté base) le jour où la fonction existe.
+     CE JOUR EST 2c-3b-4a (étape B) : `mesDevis()` lit `mes_devis_en_liste`,
+     qui trie côté base (« à ranger », brouillons, validés) — et ne trie plus
+     rien elle-même (aucun `.order(`). La forme de l'appel est tenue en 27. */
   const mesDevisEnListe = /create\s+(?:or\s+replace\s+)?function\s+(?:public\s*\.\s*)?mes_devis_en_liste\s*\(/i.test(SQL);
   verifier('`devis_statut_check` porte EXACTEMENT deux valeurs, `brouillon` et `remis` (2c-3b-1) ; le tri de « Mes devis » par statut '
-    + 'viendra de `mes_devis_en_liste` (2c-3b-4) — d’ici là `mesDevis()` trie par `modifie_le` seule',
+    + 'vient de `mes_devis_en_liste` (2c-3b-4a), que `mesDevis()` appelle — sans trier elle-même',
     json(statuts) === json(['brouillon', 'remis'])
-      && (mesDevisEnListe || !/order\(\s*['"]statut/.test(mesDevis)),
+      && mesDevisEnListe && /\.rpc\(\s*'mes_devis_en_liste'/.test(mesDevis) && !/\.order\(/.test(mesDevis),
     `lu : ${json(statuts)} — la borne de 200 n’est honnête qu’avec le tri : ce qui attend doit passer devant, côté base`);
 }
 
@@ -5657,17 +5671,44 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
   `mal faits : ${malFaits.join(', ') || '—'} ; exports manquants : ${manquants.join(', ') || '—'}`);
 
   const mesDevis = corpsDeFonction(API, 'mesDevisSupabase') || '';
-  /* LA BORNE N'EST HONNÊTE QU'AVEC LE TRI, et le tri AVANT elle : sans
-     `.order('modifie_le', …)`, la borne garde 200 devis au hasard de l'`id`
-     et le pied « les plus anciens ne sont pas affichés » ment (relecture
-     « conformité » des étapes 4 à 7, I3 : le sabotage passait). */
-  const iTri = mesDevis.search(/\.order\(\s*'modifie_le'\s*,\s*\{\s*ascending:\s*false\s*\}\s*\)\s*\.order\(\s*'id'\s*\)/);
-  const iBorne = mesDevis.search(/\.limit\(\s*(?:201|PLAFOND_LISTE\s*\+\s*1)\s*\)/);
-  verifier('`mesDevis` demande 201 lignes TRIÉES — `.order(\'modifie_le\', { ascending: false })` PUIS `.order(\'id\')` AVANT '
-    + '`limit(PLAFOND_LISTE + 1)` — et les découpe par `decouperListe()`, la démonstration aussi : pour SAVOIR s’il y en a plus '
-    + 'de 200, et le dire', D.PLAFOND_LISTE === 200 && iTri >= 0 && iBorne > iTri
-    && /decouperListe\(/.test(mesDevis) && /decouperListe\(/.test(corpsDeFonction(API, 'mesDevisDemo') || ''),
-  `tri à ${iTri}, borne à ${iBorne}`);
+  const mesDevisD = corpsDeFonction(API, 'mesDevisDemo') || '';
+  /* LA BORNE N'EST HONNÊTE QU'AVEC LE TRI, et le tri AVANT elle (relecture
+     « conformité » des étapes 4 à 7, I3). Jusqu'à 2c-3b-4a, le tri était
+     `.order('modifie_le', …).order('id')` écrit ici. DEPUIS 2c-3b-4a (étape
+     B, cahier §6.6, EN LE DISANT) : l'ORDRE et l'ÉTAT viennent de la BASE,
+     `mes_devis_en_liste` (56.4) — « à ranger » d'abord, puis les
+     brouillons, puis les devis validés, chacun du plus récent au plus
+     ancien —, et la borne est SON paramètre (`p_limite`), appliquée APRÈS
+     son tri. La démonstration lit son jumeau (`enListe`, que la parité de
+     l'étape A compare à la vraie fonction). Une réponse qui n'est pas une
+     liste LÈVE (jamais « aucun devis ») ; les liens (le client, la demande,
+     l'urgence) se lisent à part, par identifiants, et seulement les MIENS. */
+  verifier('`mesDevis` lit `mes_devis_en_liste` (la base TRIE, l’état « à ranger » relit le stockage) avec `p_limite: PLAFOND_LISTE + 1`, '
+    + 'LÈVE sur une réponse qui n’est pas une liste, lit les liens à part (`LIENS_DE_LA_LISTE`, `.eq(\'pro_id\', currentUserId)`, '
+    + '`.in(\'id\', …)`) et découpe par `decouperListe()` — la démonstration aussi, par son jumeau `enListe` : pour SAVOIR s’il y en a '
+    + 'plus de 200, et le dire',
+  D.PLAFOND_LISTE === 200
+    && /supabase\.rpc\(\s*'mes_devis_en_liste'\s*,\s*\{\s*p_limite:\s*PLAFOND_LISTE\s*\+\s*1\s*\}\s*\)/.test(mesDevis)
+    && /if \(fonctionAbsente\(error, 'mes_devis_en_liste'\)\) error\.baseEnRetard = true;\s*leverLecture\(error\);/.test(mesDevis)
+    && /if \(!Array\.isArray\(data\)\) \{\s*throw new Error\(/.test(mesDevis)
+    && /\.select\(LIENS_DE_LA_LISTE\)\s*\.eq\('pro_id', currentUserId\)\s*\.in\('id', paquet\)/.test(mesDevis)
+    && /if \(r\.error\) leverLecture\(r\.error\);/.test(mesDevis)
+    && /return decouperListe\(avecLesLiens\(data, liens\.flat\(\)\)\.map\(\(d\) => \(\{ \.\.\.rowToDevis\(d\), etat: d\.etat \}\)\)\);/.test(mesDevis)
+    && !/\.order\(/.test(mesDevis) && !/return \[\]/.test(mesDevis) && !/catch\s*\(/.test(mesDevis)
+    && /\.enListe\(moi, PLAFOND_LISTE \+ 1\)/.test(mesDevisD) && /decouperListe\(avecLesLiens\(lignes, liens\)\)/.test(mesDevisD),
+  mesDevis.slice(0, 160));
+  /* LES LIENS DE LA LISTE : la forme de `LIENS_DU_DEVIS` sans l'étoile —
+     l'`id`, puis les mêmes jointures, écrites UNE fois dans `devis.js`. Et
+     `avecLesLiens` ne garde QUE les devis dont les liens sont lus : un devis
+     rendu par la base mais absent de la seconde lecture (supprimé entre les
+     deux) ne s'affiche pas avec « client à choisir » à tort. Faite tourner. */
+  const avecL = D.avecLesLiens([{ devis: { id: 'a', objet: 'A' }, etat: 'brouillon' }, { devis: { id: 'b' }, etat: 'valide' }],
+    [{ id: 'a', client: { nom: 'X' }, demande: null, urgence: null }]);
+  verifier('`LIENS_DE_LA_LISTE` est `LIENS_DU_DEVIS` sans l’étoile (l’`id` puis les mêmes jointures) ; `avecLesLiens` ne garde que les devis '
+    + 'dont les liens sont lus, avec leur état',
+  D.LIENS_DE_LA_LISTE === `id, ${D.LIENS_DU_DEVIS.replace(/^\*, /, '')}` && /^\*, /.test(D.LIENS_DU_DEVIS)
+    && json(avecL) === json([{ id: 'a', objet: 'A', client: { nom: 'X' }, demande: null, urgence: null, etat: 'brouillon' }]),
+  `${D.LIENS_DE_LA_LISTE} ; ${json(avecL)}`);
 
   /* LA LISTE FERMÉE, FAITE TOURNER. */
   const fonctionComplete = (src, nom) => {
@@ -5896,8 +5937,15 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
      l'empreinte. Côté application, son appel est UN seul, sous la forme
      `supabase.rpc('apercu_du_devis', { p_devis: <nom> })`, dans
      `apercuDuDevisDeLaBaseSupabase` ; `instantane_du_devis` n'est plus
-     appelée DIRECTEMENT par personne (zéro appel, vérifié plus bas). */
+     appelée DIRECTEMENT par personne (zéro appel, vérifié plus bas).
+     DEPUIS 2c-3b-4a (étape B, cahier §6.6), décidé ici EN LE DISANT : « Mes
+     devis » lit `mes_devis_en_liste` (section 56.4), `security invoker`, qui
+     ne lit QUE `devis`, `devis_figes` et `storage.objects` (l'état « à
+     ranger ») — jamais l'émetteur ni les tarifs. UN appel, sous la forme
+     `supabase.rpc('mes_devis_en_liste', { p_limite: PLAFOND_LISTE + 1 })`,
+     dans `mesDevisSupabase` (sa forme est vérifiée plus haut). */
   const blocDevis = decls.map((d) => corpsDeFonction(API, d.nom) || '').join('\n')
+    .replace(/supabase\.rpc\(\s*'mes_devis_en_liste'\s*,\s*\{\s*p_limite:\s*PLAFOND_LISTE\s*\+\s*1\s*\}\s*\)/g, '')
     .replace(/supabase\.rpc\(\s*'peut_faire_un_devis'\s*,/g, '')
     .replace(/supabase\.rpc\(\s*'motifs_refus_remise'\s*,\s*\{\s*p_devis:\s*devisId\s*\}\s*\)/g, '')
     .replace(/supabase\.rpc\(\s*'instantane_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g, '')
@@ -5908,8 +5956,8 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
   const mrrCode = sansChaines(corpsMRR || '');
   const LECTURE_DU_REGIME = 'select e.regime_tva into v_regime from public.emetteur e where e.pro_id = v_pro;';
   verifier('aucune fonction SQL nouvelle ne lit l’émetteur ni les tarifs : pas de `.rpc(` dans les fonctions du devis (sauf '
-    + '`peut_faire_un_devis`, qui ne lit que les blocages, `motifs_refus_remise`, `instantane_du_devis` et, depuis 2c-3b-2, `apercu_du_devis` '
-    + 'sous leur seule forme), le régime passe par '
+    + '`peut_faire_un_devis`, qui ne lit que les blocages, `motifs_refus_remise`, `instantane_du_devis`, depuis 2c-3b-2, `apercu_du_devis`, '
+    + 'et, depuis 2c-3b-4a, `mes_devis_en_liste`, sous leur seule forme), le régime passe par '
     + '`monEmetteur…`, et la section 49 ne nomme ni `emetteur` ni `tarifs_pro` — HORS `motifs_refus_remise`, qui lit de l’émetteur le seul régime, '
     + 'une fois (et, depuis 2b-3, la décennale par `emetteur_assurances`, sous la porte étroite que tient `verifier-emetteur`), '
     + 'et HORS `instantane_du_devis` (2c-3a), dont la forme entière est comparée ci-dessous',
@@ -6076,8 +6124,18 @@ console.log('\n  27 bis. la base de démonstration refuse AVEC LES MOTS DE LA BA
     await ecrire({ quoi: 'devis', action: 'inserer', id: ID(100 + k), valeurs: { source: 'demande', quoteRequestId: 'dr-devis-1' }, generation: n() });
   }
   const e8 = await essayer(() => ecrire({ quoi: 'devis', action: 'inserer', id: ID(200), valeurs: { source: 'demande', quoteRequestId: 'dr-devis-1' }, generation: n() }));
-  verifier(`e. OP017 : le ${D.DEVIS_PAR_DEMANDE_MAX + 1}e devis pour une même demande est refusé, avec la phrase de la base`,
-    vaut(e8, 'OP017', ERR.REFUS_DEVIS.OP017_demande) && (await base.deLaDemande('1', 'devis', 'dr-devis-1')).length === 5);
+  /* `deLaDemande` rendait les cinq plus récents (« Reprendre ») ; depuis
+     2c-3b-4a (DR-4, étape B, EN LE DISANT), il rend TOUS les devis de la
+     demande — vingt au plus, le plafond même qu'OP017 tient —, chacun avec
+     son statut, son numéro et sa date de validation : « Reprendre » vise le
+     plus récent des BROUILLONS, et la rangée compte les devis validés. */
+  const deLaDemande = await base.deLaDemande('1', 'devis', 'dr-devis-1');
+  verifier(`e. OP017 : le ${D.DEVIS_PAR_DEMANDE_MAX + 1}e devis pour une même demande est refusé, avec la phrase de la base ; `
+    + `\`deLaDemande\` les rend tous (${D.DEVIS_PAR_DEMANDE_MAX}), avec \`statut\`, \`numero\` et \`remisLe\``,
+    vaut(e8, 'OP017', ERR.REFUS_DEVIS.OP017_demande) && deLaDemande.length === D.DEVIS_PAR_DEMANDE_MAX
+    && deLaDemande.every((x) => json(Object.keys(x)) === json(['id', 'objet', 'modifieLe', 'statut', 'numero', 'remisLe'])
+      && x.statut === 'brouillon' && x.numero === null && x.remisLe === null),
+  `${deLaDemande.length} rendus ; ${json(deLaDemande[0])}`);
   /* e bis. UN NOUVEAU LIEN SOUS BLOCAGE (OP020, lot S-b) — la démonstration
      ne le refusait pas (relecture du 26/10). APRÈS « pas à vous » : une
      demande qui n'est pas adressée à l'artisan reste OP013, jamais OP020. */
@@ -6761,8 +6819,16 @@ console.log('\n  28. la saisie : le bandeau, les claviers, le clavier qui monte,
 console.log('\n  29. « Mes devis » : la pastille, la troncature, l’échec');
 {
   const APP29 = sansCommentairesJs(lire('src/OpusApp.js'));
-  verifier('la pastille « Brouillon » prend son encre par `surFond(` — et aucun blanc écrit à la main',
-    /color: surFond\(FOND_BROUILLON\)/.test(ECR.liste) && !/'#fff'|'#FFFFFF'|'#ffffff'/i.test(ECR.liste));
+  /* Depuis 2c-3b-4a (étape B, cahier §6.4 et §6.6, EN LE DISANT) : trois
+     pastilles, « Brouillon », « Validé », « Document à ranger » — leurs
+     fonds écrits UNE fois (`FOND_PAR_ETAT`, ceux du cahier), leur encre
+     toujours calculée, leur TEXTE par `pastilleDeLaListe`. */
+  verifier('la pastille prend son encre par `surFond(` sur le fond de son ÉTAT (`FOND_PAR_ETAT` : `C.accent2` pour « Brouillon » et '
+    + '« Validé », `C.accentBg` pour « Document à ranger ») — et aucun blanc écrit à la main',
+    /color: surFond\(fond\)/.test(ECR.liste) && /const fond = FOND_PAR_ETAT\[etat\] \|\| FOND_PAR_ETAT\.brouillon;/.test(ECR.liste)
+    && /const FOND_PAR_ETAT = Object\.freeze\(\{ brouillon: C\.accent2, valide: C\.accent2, a_ranger: C\.accentBg \}\);/.test(ECR.liste)
+    && /\{pastilleDeLaListe\(\{ etat \}\)\}/.test(ECR.liste)
+    && !/'#fff'|'#FFFFFF'|'#ffffff'/i.test(ECR.liste));
   /* LA TRONCATURE SE DIT DE CE QUE LA LECTURE A RENDU (`tronque`), jamais
      d'un compte de cartes — et le sabotage « `const pied = false && …` »
      passait (relecture « conformité » des étapes 4 à 7, I3). */
@@ -6781,7 +6847,11 @@ console.log('\n  29. « Mes devis » : la pastille, la troncature, l’échec');
   verifier('le compte de brouillons ne se dit QUE d’une lecture réussie (`etat === \'ok\'`) ; une relecture ratée GARDE la liste '
     + 'déjà lue, sous « Liste non actualisée » et un vrai « Réessayer » ; et `OpusApp` dit si une liste a déjà été lue — '
     + 'au bandeau aussi (`rienAffiche: !devisLus` : sans liste à l’écran, il ne promet pas « ce qui est affiché reste lisible »)',
-  /\{etat === 'ok' \? `\$\{devis\.length\}/.test(ECR.liste) && /const garderLaListe = echec && lus;/.test(ECR.liste)
+  /* Depuis 2c-3b-4a (étape B), le compte se dit par `compteDesDevis`
+     (« 2 brouillons · 2 validés, dont 1 document à ranger »), TOUJOURS
+     d'une lecture réussie : la même règle, une autre écriture. */
+  /const compte = etat === 'ok' \? compteDesDevis\(devis\) : '';/.test(ECR.liste) && /\{compte \|\| titreDeLaListe\(devis\)\}/.test(ECR.liste)
+    && /const garderLaListe = echec && lus;/.test(ECR.liste)
     && /data=\{echec && !garderLaListe \? \[\] : devis\}/.test(ECR.liste) && /Liste non actualisée/.test(ECR.liste)
     && /garderLaListe && \([\s\S]{0,700}label="Réessayer"/.test(ECR.liste) && /lus=\{devisLus\}/.test(APP29)
     && /setDevisLus\(true\)/.test(APP29)
@@ -6799,11 +6869,27 @@ console.log('\n  30. la fiche d’un client, « Pour moi », « Pour qui ? »');
     .map((m) => ({ op: m[1], texte: m[0] }));
   const lue = branchesSupp.find((b) => b.op === '===');
   const illisible = branchesSupp.find((b) => b.op === '!==');
+  /* Depuis 2c-3b-4a (étape B, cahier §6.6, DR-3, EN LE DISANT) : la phrase
+     de la branche « lus » est écrite UNE fois, `phraseDesDevisDuClient`
+     (`devis.js`), FAITE TOURNER ici — sans devis validé, la phrase d'avant
+     au caractère près ; avec un devis validé, le morceau du cahier
+     (« — et chaque devis validé garde une copie … »). */
+  const phraseUn = D.phraseDesDevisDuClient([{ statut: 'brouillon' }], 20);
+  const phraseDeux = D.phraseDesDevisDuClient([{ statut: 'brouillon' }, { statut: 'remis' }], 20);
+  const phrasePlus = D.phraseDesDevisDuClient(Array.from({ length: 21 }, () => ({ statut: 'brouillon' })), 20);
   verifier('la fiche d’un client montre « Ses devis », et sa suppression dit « l’adresse des travaux » DANS LES DEUX BRANCHES (devis '
-    + 'lus, et devis illisibles) — jamais « sans nom de client »',
+    + 'lus, par `phraseDesDevisDuClient(sesDevis.liste, SES_DEVIS_MAX)`, et devis illisibles) — jamais « sans nom de client » ; la phrase '
+    + 'gagne « — et chaque devis validé garde une copie … » quand un devis lu est validé, et seulement alors',
   /Ses devis/.test(FC) && branchesSupp.length === 2 && !!lue && !!illisible
-    && /adresse des travaux/.test(lue.texte) && /adresse des\s+travaux/.test(illisible.texte) && /pas pu être lus/.test(illisible.texte)
-    && !/sans nom de client/i.test(FC), `${branchesSupp.length} branche(s)`);
+    && /\{phraseDesDevisDuClient\(sesDevis\.liste, SES_DEVIS_MAX\)\}/.test(lue.texte)
+    && phraseUn === 'Ce client a 1 devis : il restera, détaché de sa fiche, avec l’adresse des travaux et ce que vous y avez écrit. '
+      + 'Pour effacer ses données, supprimez aussi ces devis — ou archivez la fiche pour garder le lien.'
+    && phraseDeux === 'Ce client a 2 devis : ils resteront, détachés de sa fiche, avec l’adresse des travaux et ce que vous y avez écrit — '
+      + 'et chaque devis validé garde une copie de ce que la fiche disait de ce client le jour de sa validation. '
+      + 'Pour effacer ses données, supprimez aussi ces devis — ou archivez la fiche pour garder le lien.'
+    && /^Ce client a plus de 20 devis : ils resteront/.test(phrasePlus) && !/copie/.test(phrasePlus)
+    && /adresse des\s+travaux/.test(illisible.texte) && /pas pu être lus/.test(illisible.texte)
+    && !/sans nom de client/i.test(FC), `${branchesSupp.length} branche(s) ; ${phraseDeux}`);
   const DR = sansCommentairesJs(lire('src/screens/DemandesRecuesScreen.js'));
   const boutons = balises(DR, 'BtnMini').filter((b) => /Faire un devis/.test(b));
   const gardes = boutons.every((b) => /\{peutFaireUnDevis\(d\) && !!onFaireDevis && \(\s*$/.test(DR.slice(Math.max(0, DR.indexOf(b) - 120), DR.indexOf(b))));
@@ -7771,7 +7857,14 @@ console.log('\n  35. le lot 2a — les conditions, FAITES TOURNER');
       n(D.libelleCarteDevis({ objet: 'Salle de bains', client: 'Mme Martin', libelleTotal: 'Total TTC', total: 137910, reduction: true }))
         === 'Ouvrir le brouillon Salle de bains, Mme Martin, Total TTC 1 379,10 €, réduction comprise'
       && n(D.libelleCarteDevis({ total: 0 })) === 'Ouvrir le brouillon sans objet, client à choisir, Total 0,00 €'
-      && /accessibilityLabel=\{libelleCarteDevis\(\{\s*objet, client, libelleTotal, total, reduction,\s*\}\)\}/.test(ecranDevis));
+      /* Depuis 2c-3b-4a (étape B, plan B.2, EN LE DISANT) : la carte d'un
+         devis VALIDÉ a son propre libellé, au préfixe distinct (« Ouvrir le
+         devis validé … ») — « Ouvrir le brouillon » ne compte que les
+         brouillons, et `mesure-devis` en dépend. */
+      && /accessibilityLabel=\{valide\s*\?\s*libelleCarteDevisValide\(\{\s*numero, objet, client, libelleTotal, total, reduction, aRanger: etat === 'a_ranger',\s*\}\)\s*:\s*libelleCarteDevis\(\{\s*objet, client, libelleTotal, total, reduction,\s*\}\)\}/.test(ecranDevis)
+      && n(D.libelleCarteDevisValide({ numero: 'DEV-2026-0001', objet: 'Ballon', client: 'M. X', libelleTotal: 'Total TTC', total: 151630, aRanger: true }))
+        === 'Ouvrir le devis validé DEV-2026-0001, Ballon, M. X, Total TTC 1 516,30 €, document à ranger'
+      && n(D.libelleCarteDevisValide({ numero: 'DEV-2026-0002', objet: 'Enduit', total: 0 })) === 'Ouvrir le devis validé DEV-2026-0002, Enduit, Total 0,00 €');
   }
 
   /* LES PAIRES, par la FILE : une écriture partie sans réponse a peut-être
@@ -8772,7 +8865,22 @@ console.log('\n  37. le lot 2a — la reprise « écran » : le refus définitif
     && /const e = etatDeLOption\(o\);/.test(basDuDevis)
     && /etatDeLOption=\{\(o\) => proprietesDeLaRangee\(o, \{ etats, erreurs, phrasesEchec, definitifs \}\)\}/.test(S)
     && !/Réessayer|onReessayer\(/.test(rangee));
-  const ecouter = corpsFleche(S, 'const ecouter = (ev) =>');
+  const ecouterEntier = corpsFleche(S, 'const ecouter = (ev) =>');
+  /* L'EXCEPTION NOMMÉE (2c-3b-4a, étape B, plan B.5, EN LE DISANT) : une
+     écriture refusée par OP003 (le devis est VALIDÉ, `fige_le_devis`,
+     `fige_la_ligne_de_devis`) n'a pas de chemin à corriger — rien ne
+     s'écrira plus sur ce devis. La saisie passe la main à sa fiche
+     (`passerALaFiche`) avec la phrase de la BASE, `messageClair(ev.erreur)`,
+     et ne pose ni état, ni refus. Ce bloc, et lui seul, est retiré avant de
+     juger le reste de l'écoute — sa forme est exigée telle quelle. */
+  const BLOC_OP003 = /if \(ev\.type === 'etat' && ev\.etat === 'echec' && ev\.erreur && ev\.erreur\.code === 'OP003'\) \{\s*passerALaFiche\(\{ \.\.\.devisRef\.current, statut: 'remis' \}, messageClair\(ev\.erreur\)\);\s*return;\s*\}/;
+  const ecouter = ecouterEntier.replace(BLOC_OP003, '');
+  verifier('…l’écoute de la file : un refus OP003 (le devis est validé) passe la main à la fiche (`passerALaFiche`, avec la phrase de la '
+    + 'base), AVANT tout état — une fois, et seulement sur OP003',
+  BLOC_OP003.test(ecouterEntier) && ecouter.length < ecouterEntier.length
+    && ecouterEntier.search(BLOC_OP003) < ecouterEntier.indexOf("if (ev.type === 'etat') {")
+    && (ecouterEntier.match(/passerALaFiche\(/g) || []).length === 1
+    && /if \(passationFaite\.current\) return;\s*passationFaite\.current = true;/.test(corpsFleche(S, 'const passerALaFiche = (devisVu, phrase) =>')));
   const brancheEtat = (ecouter.match(/if \(ev\.type === 'etat'\) \{[\s\S]*?\n {6}\} else if \(ev\.type === 'totaux'\)/) || [])[0] || '';
   const brancheTotaux = (ecouter.match(/\} else if \(ev\.type === 'totaux'\) \{[\s\S]*?\n {6}\} else if/) || [])[0] || '';
   const brancheSupprimee = (ecouter.match(/\} else if \(ev\.type === 'supprimee' && ev\.cle !== 'devis'\) \{[\s\S]*?\n {6}\}/) || [])[0] || '';
@@ -10804,7 +10912,11 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
       + "const message = String(erreur.message || ''); return erreur.code === '42883' && typeof nom === 'string' && nom !== '' "
       + "&& (message.includes(`function ${nom}(`) || message.includes(`function public.${nom}(`)); }"
     && /\bfunction fonctionAbsente\(erreur, nom\) \{/.test(API40)
-    && (API40.match(/\bfonctionAbsente\(/g) || []).length === 3
+    /* 2c-3b-4a (étape B, EN LE DISANT) : un troisième appel, « Mes
+       devis » (`mes_devis_en_liste`) — une base pas encore à jour le DIT,
+       comme l'aperçu. Quatre occurrences : la définition et trois appels. */
+    && (API40.match(/\bfonctionAbsente\(/g) || []).length === 4
+    && (API40.match(/\bfonctionAbsente\(error, 'mes_devis_en_liste'\)/g) || []).length === 1
     && (API40.match(/\bfonctionAbsente\(error, 'motifs_refus_remise'\)/g) || []).length === 1
     && (API40.match(/\bfonctionAbsente\(error, 'apercu_du_devis'\)/g) || []).length === 1
     /* 2c-3b-2 (commit 2), EN LE DISANT : la lecture de l'aperçu est
@@ -17716,6 +17828,879 @@ console.log('\n  2c-2 bis. un second appui RETIRE l’échéance, et « Rien de 
     + 'voit) ; sa section est à sa place (après « quand le client paie », avant l’invariant des sections 2b-3), et ses vérifications '
     + 'sont écrites telles quelles — le second appui relu VIDE, la phrase pour « pour son entreprise », pas sur une réponse qui ne vaut '
     + 'plus, pas pour un particulier', f1 && f2 && f3, json({ copie, f1, f2, f3 }));
+}
+
+/* ================================================================== */
+/*  2c-3b-4a — LES JUMEAUX REJOUÉS (plan A.5)                           */
+/*                                                                      */
+/*  `supabase/cas-validation.json` range ce que la VRAIE base rend sur   */
+/*  une suite de gestes (`scripts/generer-cas-validation.mjs`, la         */
+/*  troisième parité de `npm run essais-sql`). On rejoue la MÊME suite    */
+/*  sur les jumeaux de `devis-demo.js`, dans une base de démonstration    */
+/*  NEUVE, et on exige la même issue, geste par geste : le refus (son    */
+/*  code ET sa phrase), « déjà », le rang, la forme du numéro, l'état et  */
+/*  l'ordre de la liste. Les jumeaux reçoivent les FAITS que la base a    */
+/*  lus (le nombre de points, les rendus acceptés) ou que le geste a      */
+/*  posés (un blocage, un fichier retiré) ; une horloge qui avance à      */
+/*  chaque lecture, et les MÊMES écritures dans le même ordre, donnent    */
+/*  l'ordre de la liste.                                                  */
+/* ================================================================== */
+console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la base rend');
+{
+  const CASV = JSON.parse(lire('supabase/cas-validation.json')).cas;
+  /* Les identifiants du générateur, écrits ici en toutes lettres : le
+     fichier n'en porte que les noms (`A`, `D1`…). */
+  const IDV = {
+    A: 'a7a00000-0000-4000-8000-00000000000a', B: 'a7a00000-0000-4000-8000-00000000000b',
+    P: 'a7a00000-0000-4000-8000-00000000000e', INVENTE: 'd7a00000-0000-4000-8000-0000000000ff',
+    LX: 'f7a00000-0000-4000-8000-0000000000e1',
+  };
+  for (let k = 1; k <= 9; k += 1) {
+    IDV[`D${k}`] = `d7a00000-0000-4000-8000-0000000000d${k}`;
+    IDV[`L${k}`] = `f7a00000-0000-4000-8000-0000000000d${k}`;
+  }
+  const SYMV = new Map(Object.entries(IDV).map(([s, id]) => [id, s]));
+  const formeV = (t) => String(t).replace(/DEV-([0-9]{4})-([0-9]{4,})/g, (_, a, r) => `DEV-AAAA-${r}`);
+  const essayerV = async (f) => { try { return { r: await f() }; } catch (e) { return { e }; } };
+  /* Le décor du générateur : neuf devis de A, nés un par un, une ligne
+     chacun. */
+  const nouvelleBaseV = async (plus = {}) => {
+    let t = Date.UTC(2026, 5, 15, 10, 0, 0);
+    const etat = { faits: null };
+    const base = DEMO.creerBaseDevisDemo({
+      maintenant: () => new Date((t += 1000)),
+      donnees: { devis: [], lignes: [], postes: [] },
+      validation: {
+        apercuDe: async (pro, d) => ({ motifs: etat.faits.motifs, empreinte: `apercu:${d.id}`, statut: 'essai', instantane: { annee: 2026 } }),
+        rendusAcceptes: async () => etat.faits.rendus,
+        blocageDe: async () => etat.faits.blocage,
+        fichierAbsentDe: async () => etat.faits.fichier,
+      },
+      ...plus,
+    });
+    let g = 1;
+    for (let k = 1; k <= 9; k += 1) {
+      await base.ecrire(IDV.A, { quoi: 'devis', action: 'inserer', id: IDV[`D${k}`], generation: g++,
+        valeurs: { source: 'manuelle', objet: `Devis ${k}` } });
+      await base.ecrire(IDV.A, { quoi: 'ligne', action: 'inserer', id: IDV[`L${k}`], generation: g++, valeurs: {
+        devisId: IDV[`D${k}`], ordre: 1000, type: 'poste', designation: 'Ligne d’essai', quantiteMilliemes: 1000, unite: 'forfait',
+        prixUnitaireCentimes: 100000, tauxTvaCentiemes: 0, offert: false } });
+    }
+    return { base, etat };
+  };
+  /* UN geste, sur les jumeaux : ce qu'ils rendent, à la forme du fichier. */
+  const jouerV = async (base, etat, c) => {
+    const pro = IDV[c.acteur];
+    const id = c.devis ? IDV[c.devis] : null;
+    if (c.geste === 'liste') {
+      const l = await base.enListe(pro, c.args.limite);
+      return { liste: l.map((x) => ({ devis: SYMV.get(x.devis.id), etat: x.etat })) };
+    }
+    if (c.geste === 'poser_objet') {
+      base.poserObjet(pro, D.cheminDuDocument(pro, id), c.args);
+      return { fait: true };
+    }
+    if (c.geste === 'bloquer') return { fait: true };
+    let x;
+    if (c.geste === 'valider') {
+      etat.faits = c.faits;
+      const fig = await base.unValide(pro, id);
+      const emp = { apercu: `apercu:${id}`, figee: fig ? fig.bloc.empreinte : '', autre: 'autre-empreinte', aucune: null }[c.args.empreinte];
+      x = await essayerV(() => base.valider(pro, { devisId: id, empreinte: emp, composition: c.args.composition, gabarit: c.args.gabarit }));
+      if (x.r) x.r = { ok: true, deja: x.r.deja, rang: x.r.rang, numeroForme: formeV(x.r.numero) };
+    } else if (c.geste === 'ranger') {
+      x = await essayerV(() => base.ranger(pro, id));
+      if (x.r) {
+        const m = /^(.*)[/](.*)[.]pdf$/.exec(x.r.chemin) || [];
+        x.r = { ok: true, deja: x.r.deja, chemin: `${SYMV.get(m[1])}/${SYMV.get(m[2])}.pdf`, octets: x.r.octets };
+      }
+    } else if (c.geste === 'ecrire') {
+      const a = c.args;
+      const op = { quoi: a.quoi, action: a.action, id: a.quoi === 'devis' ? id : IDV[a.ligne], generation: a.generation,
+        generationMax: a.generationMax, valeurs: a.action === 'inserer' ? { ...a.valeurs, devisId: id } : a.valeurs };
+      x = await essayerV(() => base.ecrire(pro, op));
+      if (x.r) x.r = { ok: true, lignes: 1 };
+    } else if (c.geste === 'supprimer') {
+      x = await essayerV(() => base.supprimerValide(pro, id, { generationMax: c.args.generationMax }));
+      if (x.r) x.r = { ok: true, lignes: (await base.relireUn(pro, { quoi: 'devis', id })) ? 0 : 1 };
+    } else {
+      return { geste_inconnu: c.geste };
+    }
+    return x.e ? { ok: false, code: x.e.code, phrase: formeV(x.e.message) } : x.r;
+  };
+
+  const { base: bV, etat: eV } = await nouvelleBaseV();
+  const ecartsV = [];
+  for (const c of CASV) {
+    const recu = await jouerV(bV, eV, c);
+    if (json(recu) !== json(c.attendu)) ecartsV.push(`geste ${c.n} (${c.geste}) : attendu ${json(c.attendu)}, reçu ${json(recu)}`);
+  }
+  verifier(`a. les ${CASV.length} gestes de la suite rendent, sur les jumeaux, EXACTEMENT ce que la base a rendu (le refus et sa `
+    + 'phrase, « déjà », le rang, la forme du numéro, le chemin du document, l’état et l’ordre de la liste)',
+  CASV.length >= 40 && ecartsV.length === 0, ecartsV.slice(0, 4).join(' | ') || `${CASV.length} gestes`);
+
+  /* b. CE QUE LA SUITE COUVRE — une suite vidée ne prouverait rien. */
+  const codesV = new Set(CASV.filter((c) => c.attendu && c.attendu.ok === false).map((c) => c.attendu.code));
+  const rangsV = CASV.filter((c) => c.geste === 'valider' && c.attendu.ok && !c.attendu.deja).map((c) => c.attendu.rang);
+  const etatsV = new Set(CASV.filter((c) => c.geste === 'liste').flatMap((c) => c.attendu.liste.map((x) => x.etat)));
+  verifier('b. la suite couvre les huit codes (OP003, OP027 à OP032, OP034), « déjà » d’une validation et d’un rangement, les trois '
+    + 'états de la liste, et des rangs 1, 2, 3, 4 — deux devis validés supprimés entre-temps : aucun rang n’est redonné (S63)',
+  ['OP003', 'OP027', 'OP028', 'OP029', 'OP030', 'OP031', 'OP032', 'OP034'].every((k) => codesV.has(k))
+    && CASV.some((c) => c.geste === 'valider' && c.attendu.deja === true) && CASV.some((c) => c.geste === 'ranger' && c.attendu.deja === true)
+    && ['a_ranger', 'brouillon', 'valide'].every((e) => etatsV.has(e)) && json(rangsV) === json([1, 2, 3, 4])
+    && CASV.filter((c) => c.geste === 'supprimer').length === 2,
+  json({ codes: [...codesV], rangs: rangsV, etats: [...etatsV] }));
+
+  /* c. LE COMPTEUR NE RECULE PAS, HORS DE LA SUITE AUSSI : trois devis
+        validés, tous supprimés, puis un quatrième — rang 4 (S63). */
+  {
+    const { base: b, etat: e } = await nouvelleBaseV();
+    e.faits = { motifs: 0, rendus: [{ instantane: 3, composition: 5, gabarit: 6 }], blocage: false, fichier: null };
+    const rangs = [];
+    for (const k of [1, 2, 3]) {
+      rangs.push((await b.valider(IDV.A, { devisId: IDV[`D${k}`], empreinte: `apercu:${IDV[`D${k}`]}`, composition: 5, gabarit: 6 })).rang);
+      await b.supprimerValide(IDV.A, IDV[`D${k}`], { generationMax: 9007199254740991 });
+    }
+    const quatre = await b.valider(IDV.A, { devisId: IDV.D4, empreinte: `apercu:${IDV.D4}`, composition: 5, gabarit: 6 });
+    const restants = (await b.enListe(IDV.A)).map((x) => SYMV.get(x.devis.id));
+    verifier('c. trois devis validés puis supprimés (le document, puis le devis entier) : le quatrième prend le rang 4 — le compteur ne '
+      + 'recule jamais — et la liste ne les montre plus', json(rangs) === json([1, 2, 3]) && quatre.rang === 4
+      && quatre.numero === 'DEV-2026-0004' && !restants.some((s) => ['D1', 'D2', 'D3'].includes(s)) && restants[0] === 'D4',
+    json({ rangs, quatre, restants }));
+  }
+
+  /* d. SANS CE QU'ON LEUR DONNE, les jumeaux ne valident pas — et le DISENT
+        (une erreur d'Opus, pas un refus de la base) ; « déjà validé » et
+        OP027 se disent sans eux. */
+  {
+    const b = DEMO.creerBaseDevisDemo({ donnees: { devis: [], lignes: [], postes: [] } });
+    await b.ecrire('p1', { quoi: 'devis', action: 'inserer', id: 'dv-1', generation: 1, valeurs: { source: 'manuelle', objet: 'Essai' } });
+    const sans = await essayerV(() => b.valider('p1', { devisId: 'dv-1', empreinte: 'x', composition: 5, gabarit: 6 }));
+    const autre = await essayerV(() => b.valider('p2', { devisId: 'dv-1', empreinte: 'x', composition: 5, gabarit: 6 }));
+    verifier('d. sans `validation` injectée, valider un brouillon lève une ERREUR qui nomme ce qui manque (aucun code de la base) ; le '
+      + 'devis d’un autre reste OP027', !!sans.e && !sans.e.code && /apercuDe/.test(sans.e.message) && autre.e && autre.e.code === 'OP027',
+    json({ sans: sans.e && sans.e.message, autre: autre.e && autre.e.code }));
+  }
+
+  /* e. LES GRAINES (plan A.2) : versées par le SEUL drapeau. Éteint, rien
+        ne change (les cinq brouillons) ; allumé, « Validé » et « À ranger »
+        se voient, le compteur les couvre, et le suivant prend le rang 3. */
+  {
+    const M = new Date(Date.UTC(2026, 5, 15, 12, 0, 0));
+    let t = M.getTime();
+    const horloge = () => new Date((t += 1000));
+    const eteint = DEMO.creerBaseDevisDemo({ maintenant: horloge });
+    const l0 = await eteint.enListe(DEMO.PRO_DEMO_DEVIS);
+    const sansPhoto = await essayerV(async () => DEMO.creerBaseDevisDemo({ maintenant: horloge, avecValidesDeDemonstration: true }));
+    const photos = [];
+    const allume = DEMO.creerBaseDevisDemo({
+      maintenant: horloge,
+      avecValidesDeDemonstration: true,
+      instantaneDesGraines: (d, l) => { photos.push([d.id, l.length]); return { annee: 2026, version: 3, devis: { id: d.id } }; },
+      validation: {
+        apercuDe: async (pro, d) => ({ motifs: [], empreinte: `apercu:${d.id}`, statut: 'essai', instantane: { annee: 2026 } }),
+        rendusAcceptes: async () => [{ instantane: 3, composition: 5, gabarit: 6 }],
+        blocageDe: async () => false,
+        fichierAbsentDe: async () => null,
+      },
+    });
+    const l1 = await allume.enListe(DEMO.PRO_DEMO_DEVIS);
+    const V = DEMO.DEVIS_DEMO_IDS.valide;
+    const R = DEMO.DEVIS_DEMO_IDS.aRanger;
+    const fiche = await allume.unValide(DEMO.PRO_DEMO_DEVIS, V);
+    const suivant = await allume.valider(DEMO.PRO_DEMO_DEVIS, { devisId: DEMO.DEVIS_DEMO_IDS.muret,
+      empreinte: `apercu:${DEMO.DEVIS_DEMO_IDS.muret}`, composition: 5, gabarit: 6 });
+    const etatDe = (l, id) => (l.find((x) => x.devis.id === id) || {}).etat;
+    verifier('e. les graines : drapeau éteint, « Mes devis » de démonstration = les cinq brouillons, rien d’autre ; allumé sans photo, '
+      + 'une erreur ; allumé, « À ranger » en tête, « Validé » en dernier, DEV-2026-0001 et -0002, la photo de chacune, le document '
+      + 'de la rangée posé au chemin calculé — et la validation suivante prend le rang 3',
+    l0.length === 5 && l0.every((x) => x.etat === 'brouillon') && DEMO.fabriquerDevisDemo(M).devis.length === 5
+      && !!sansPhoto.e && !sansPhoto.e.code && l1.length === 7 && l1[0].devis.id === R && etatDe(l1, R) === 'a_ranger'
+      && l1[6].devis.id === V && etatDe(l1, V) === 'valide' && fiche && fiche.devis.numero === 'DEV-2026-0001'
+      && fiche.bloc.document_chemin === D.cheminDuDocument(DEMO.PRO_DEMO_DEVIS, V) && fiche.bloc.statut_document === 'essai'
+      && fiche.bloc.instantane && fiche.bloc.instantane.devis.id === V
+      && (await allume.unValide(DEMO.PRO_DEMO_DEVIS, R)).devis.numero === 'DEV-2026-0002' && photos.length === 2
+      && suivant.rang === 3 && suivant.numero === 'DEV-2026-0003',
+    json({ l0: l0.length, l1: l1.map((x) => `${x.devis.objet}:${x.etat}`), suivant, photos }));
+  }
+
+  /* e bis. LES GRAINES SONT DES DEVIS COMME LES AUTRES (plan A.2) : la règle
+        des cinq brouillons de démonstration (plus haut : aucun total écrit,
+        recevables, un total non nul), jouée sur les deux devis validés. */
+  {
+    const g = DEMO.fabriquerDevisValidesDemo(new Date(Date.UTC(2026, 5, 15, 12, 0, 0)));
+    const srcG = corpsDeFonction(sansCommentairesJs(lire('src/data/devis-demo.js')), 'fabriquerDevisValidesDemo') || '';
+    const ecrits = [...g.devis, ...g.lignes].flatMap((x) => Object.keys(x).filter((k) => /total/i.test(k)));
+    const tots = g.devis.map((d) => D.totauxDevis(g.lignes.filter((l) => l.devisId === d.id)));
+    verifier('e bis. les deux graines : aucun total écrit (ni rendu, ni dans le texte de `fabriquerDevisValidesDemo`), chacune '
+      + 'recevable et d’un total non nul, aucune liée à une demande ou à une urgence, leurs identifiants ceux de `DEVIS_DEMO_IDS`',
+    srcG.length > 300 && !/total/i.test(srcG) && ecrits.length === 0 && g.devis.length === 2
+      && tots.every((t) => t.ok && t.ttc > 0) && g.devis.every((d) => !d.quoteRequestId && !d.sosRequestId)
+      && json(g.devis.map((d) => d.id).sort()) === json([DEMO.DEVIS_DEMO_IDS.valide, DEMO.DEVIS_DEMO_IDS.aRanger].sort()),
+    tots.map((t) => (t.ok ? t.ttc : t.contrainte)).join(' ; '));
+  }
+
+  /* f. LES DEUX FONCTIONS PURES de `devis.js` que les jumeaux, et demain
+        « Mes devis », emploient. */
+  {
+    const tri = D.trierCommeLaBase([
+      { etat: 'valide', devis: { id: 'b', remisLe: '2026-06-02T10:00:00Z', modifieLe: '2026-06-10T10:00:00Z' } },
+      { etat: 'brouillon', devis: { id: 'c', modifieLe: '2026-06-01T10:00:00Z' } },
+      { etat: 'a_ranger', devis: { id: 'd', remisLe: '2026-05-01T10:00:00Z' } },
+      { etat: 'brouillon', devis: { id: 'a', modifieLe: '2026-06-01T10:00:00Z' } },
+      { etat: 'valide', devis: { id: 'e', remisLe: '2026-06-03T10:00:00Z' } },
+      { etat: 'brouillon', devis: { id: 'f', modifieLe: 'illisible' } },
+    ]).map((x) => x.devis.id).join('');
+    verifier('f. `trierCommeLaBase` : l’état d’abord (à ranger, brouillon, validé), puis `remisLe` sinon `modifieLe` du plus récent '
+      + 'au plus ancien (une date illisible en tête, comme « nulls first »), puis l’identifiant ; `cheminDuDocument` : '
+      + '`<entreprise>/<devis>.pdf`', tri === 'dfaceb' && D.cheminDuDocument(1, 'x-y') === '1/x-y.pdf'
+      && json(D.ETATS_DE_LA_LISTE) === json(['a_ranger', 'brouillon', 'valide']), tri);
+  }
+}
+
+/* ================================================================== */
+/*  2c-3b-4a, ÉTAPE B — « MES DEVIS », LA PORTE UNIQUE, CE QUE LES      */
+/*  PORTES AFFICHENT (cahier §6.4, §6.6 ; plan B et D.1, points 1 à 4   */
+/*  et 7)                                                               */
+/*                                                                      */
+/*  Les textes en toutes lettres ; les fonctions pures FAITES TOURNER ; */
+/*  la porte unique (S60) et ce que « Ses devis » et « Pour moi »       */
+/*  disent d'un devis validé (S63 bis) ; la passation de la saisie.     */
+/* ================================================================== */
+console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que les portes affichent');
+{
+  const T = D.TEXTES_DE_LA_VALIDATION;
+  const nb = (t) => String(t == null ? '' : t).replace(/[\u00a0\u202f]/g, ' ');
+  /* 1. LES TEXTES, EN TOUTES LETTRES — une copie ici, que la constante doit
+        égaler clé pour clé. Changer un de ces textes se DÉCIDE : la
+        constante et cette copie, dans le même lot. */
+  const COPIE = {
+    pastilleBrouillon: 'Brouillon',
+    pastilleValide: 'Validé',
+    pastilleARanger: 'Document à ranger',
+    titreDevis: 'Mes devis',
+    titreBrouillons: 'Mes brouillons',
+    listeVide: 'Vos devis restent ici, en brouillon ou validés. Rien ne part chez un client : l’envoi viendra dans une prochaine version d’Opus.',
+    valideLe: 'validé le %',
+    carteValide: 'Ouvrir le devis validé %, %',
+    carteARanger: ', document à ranger',
+    sansNumero: 'Devis validé',
+    sesDevisValide: 'Validé · % · le %',
+    sesDevisValideSansDate: 'Validé · %',
+    sesDevisLibelleValide: 'Ouvrir le devis validé %, %',
+    copieFigee: ' — et chaque devis validé garde une copie de ce que la fiche disait de ce client le jour de sa validation',
+    unValide: 'Devis validé : %',
+    plusieursValides: '% devis validés, le dernier : %',
+    ouvrirLeValide: 'Ouvrir',
+    ouvrirLeValideLibelle: 'Ouvrir le devis validé le plus récent pour cette demande',
+    /* Étape C (la fiche d'un devis validé, et sa suppression, cahier §6.4
+       et §6.5, décision Q2) : les clés de la fiche et de la feuille. Les
+       phrases de la feuille, du bandeau et des deux échecs sont celles du
+       cahier, mot pour mot ; « Son document n’est pas encore rangé… »
+       (É-5), les états de lecture et « Suppression… » sont de 4a, à montrer
+       au propriétaire. */
+    ficheTitre: 'DEVIS %',
+    ficheValideLe: 'Validé le %',
+    ficheValable: ' · valable % à compter de cette date',
+    ficheFige: 'Ce devis est validé : il ne se modifie plus. Rien n’a été envoyé à votre client.',
+    ficheEssai: 'Il a été validé pendant l’essai d’Opus : ses pages portent « Document d’essai — sans valeur », et le garderont.',
+    ficheARanger: 'Son document n’est pas encore rangé dans votre espace privé.',
+    ficheLecture: 'Lecture du devis…',
+    ficheLectureImpossible: 'Lecture impossible',
+    ficheSansBloc: 'la copie figée de ce devis n’a pas pu être lue : réessayez.',
+    ficheReessayer: 'Réessayer',
+    ficheRevenir: 'Revenir',
+    supprimer: 'Supprimer ce devis',
+    suppressionTitre: 'Supprimer ce devis validé ?',
+    suppressionCorps: 'Il partira en entier, avec son document. Vous ne pourrez plus prouver ce que vous aviez validé. Son numéro (%) ne sera redonné à aucun autre devis de ce compte.',
+    suppressionConfirmer: 'Supprimer définitivement',
+    suppressionAnnuler: 'Annuler',
+    suppressionEnCours: 'Suppression…',
+    suppressionFaite: 'Devis % supprimé. Son numéro ne sera redonné à aucun autre devis de ce compte.',
+    suppressionEchecDocument: 'Le document de ce devis n’a pas pu être retiré : rien n’a été supprimé. Réessayez.',
+    suppressionEchecDevis: 'Le document a été retiré, mais pas le devis : il reste validé, et son document est à ranger. Réessayez la suppression.',
+  };
+  verifier('B.1 `TEXTES_DE_LA_VALIDATION` égale, clé pour clé, sa copie écrite ici (cahier §6.4 et §6.6) — et rien d’autre',
+    json(Object.keys(T)) === json(Object.keys(COPIE)) && Object.keys(COPIE).every((k) => T[k] === COPIE[k]) && Object.isFrozen(T),
+    Object.keys(COPIE).filter((k) => T[k] !== COPIE[k]).join(', ') || 'conforme');
+  /* …et UNE phrase, UN endroit : les textes longs ne s'écrivent nulle part
+     ailleurs dans `src/` (commentaires retirés). */
+  const relevesB = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], { cwd: RACINE, encoding: 'utf8' });
+  const fichiersB = (relevesB.status === 0 ? relevesB.stdout : '').split('\n').filter((f) => /\.js$/.test(f) && f !== 'src/lib/devis.js');
+  const longs = ['listeVide', 'copieFigee', 'ficheFige', 'ouvrirLeValideLibelle', 'pastilleARanger', 'carteValide', 'plusieursValides',
+    /* étape C */
+    'ficheEssai', 'ficheARanger', 'ficheSansBloc', 'suppressionTitre', 'suppressionCorps', 'suppressionConfirmer', 'suppressionFaite',
+    'suppressionEchecDocument', 'suppressionEchecDevis'];
+  const ailleurs = [];
+  for (const f of fichiersB) {
+    const src = sansCommentairesJs(lire(f));
+    for (const k of longs) {
+      const morceau = COPIE[k].split('%')[0].trim();
+      if (morceau.length >= 12 && src.includes(morceau)) ailleurs.push(`${f} (${k})`);
+    }
+  }
+  verifier('B.1 bis …et ces textes ne sont écrits qu’UNE fois : aucun autre fichier de `src/` ne les recopie (une phrase, un endroit)',
+    relevesB.status === 0 && fichiersB.length > 50 && ailleurs.length === 0, ailleurs.join(' ; ') || `${fichiersB.length} fichiers relus`);
+
+  /* 2. LES FONCTIONS PURES, FAITES TOURNER. */
+  const B = (etat, extra = {}) => ({ etat, statut: etat === 'brouillon' ? 'brouillon' : 'remis', ...extra });
+  const cas2 = [
+    [[], ''],
+    [[B('brouillon')], '1 brouillon'],
+    [[B('brouillon'), B('brouillon')], '2 brouillons'],
+    [[B('valide')], '1 validé'],
+    [[B('a_ranger')], '1 validé, dont 1 document à ranger'],
+    [[B('brouillon'), B('brouillon'), B('valide'), B('a_ranger')], '2 brouillons · 2 validés, dont 1 document à ranger'],
+    [[B('a_ranger'), B('a_ranger'), B('valide'), B('valide')], '4 validés, dont 2 documents à ranger'],
+    [[{ statut: 'remis' }, { statut: 'brouillon' }], '1 brouillon · 1 validé'],
+  ];
+  const fauxCompte = cas2.filter(([l, attendu]) => D.compteDesDevis(l) !== attendu);
+  verifier('B.2 `compteDesDevis` : chaque morceau seulement s’il n’est pas nul, toujours accordé, jamais « (s) » ; un devis « à ranger » '
+    + 'EST validé (« 1 validé, dont 1 document à ranger ») ; une liste vide rend une chaîne vide',
+    fauxCompte.length === 0 && cas2.every(([l]) => !/\(s\)/.test(D.compteDesDevis(l))),
+    fauxCompte.map(([l]) => D.compteDesDevis(l)).join(' | ') || 'conforme');
+  verifier('B.2 bis `titreDeLaListe` (« Mes devis » dès qu’un devis validé est dans la liste, sinon « Mes brouillons ») ; '
+    + '`pastilleDeLaListe` (« Document à ranger », « Validé », « Brouillon ») ; `etatDansMesDevis` (l’état lu l’emporte, sinon le statut, '
+    + 'sinon rien)',
+    D.titreDeLaListe([]) === 'Mes brouillons' && D.titreDeLaListe([B('brouillon')]) === 'Mes brouillons'
+    && D.titreDeLaListe([B('brouillon'), B('a_ranger')]) === 'Mes devis'
+    && D.pastilleDeLaListe({ etat: 'a_ranger' }) === 'Document à ranger' && D.pastilleDeLaListe({ etat: 'valide' }) === 'Validé'
+    && D.pastilleDeLaListe({ etat: 'brouillon' }) === 'Brouillon' && D.pastilleDeLaListe({ statut: 'remis' }) === 'Validé'
+    && D.etatDansMesDevis({ etat: 'a_ranger', statut: 'remis' }) === 'a_ranger' && D.etatDansMesDevis({ statut: 'remis' }) === 'valide'
+    && D.etatDansMesDevis({ statut: 'brouillon' }) === 'brouillon' && D.etatDansMesDevis({}) === null);
+  /* « validé le … » : le jour de PARIS de `remis_le` — à 23 h 30 UTC le 10,
+     Paris est déjà le 11. */
+  verifier('B.2 ter `jourDeValidation` : le jour de PARIS de `remisLe` (le jour imprimé sur le devis), jamais celui d’UTC ; `null` sur '
+    + 'une date illisible',
+    D.jourDeValidation({ remisLe: '2026-12-10T10:00:00Z' }) === '10/12/2026'
+    && D.jourDeValidation({ remisLe: '2026-12-10T23:30:00Z' }) === '11/12/2026'
+    && D.jourDeValidation({ remisLe: 'illisible' }) === null && D.jourDeValidation({}) === null,
+    `${D.jourDeValidation({ remisLe: '2026-12-10T23:30:00Z' })}`);
+  verifier('B.2 quater `remplirTexte` pose les valeurs aux places « % », dans l’ordre — un texte tapé n’y est jamais un motif '
+    + '(« $& », « % » dans un objet restent tels quels)',
+    D.remplirTexte('a % b %', 'X', 'Y') === 'a X b Y' && D.remplirTexte('« % »', '$& 50 %') === '« $& 50 % »'
+    && D.remplirTexte('%', undefined) === '');
+
+  /* 3. CE QUE LES PORTES AFFICHENT (DR-3, DR-4, S63 bis) — 0/1/N
+        brouillons × 0/1/N validés. */
+  const MAINTENANT = Date.parse('2026-12-14T12:00:00Z');
+  const br = (k, jours) => ({ id: `b${k}`, objet: `Brouillon ${k}`, statut: 'brouillon', numero: null, remisLe: null,
+    modifieLe: new Date(MAINTENANT - jours * 86400000).toISOString() });
+  const va = (k, jour) => ({ id: `v${k}`, objet: `Validé ${k}`, statut: 'remis', numero: `DEV-2026-000${k}`,
+    remisLe: `2026-12-${String(jour).padStart(2, '0')}T10:00:00Z`, modifieLe: '2026-12-01T10:00:00Z' });
+  const listesB = [[], [br(1, 2)], [br(1, 5), br(2, 1), br(3, 9)]];
+  const listesV = [[], [va(1, 3)], [va(1, 3), va(3, 9), va(2, 5)]];
+  const fautes = [];
+  for (const lb of listesB) {
+    for (const lv of listesV) {
+      const r = D.ligneDesDevisDeLaDemande([...lv, ...lb, { id: 'x', statut: undefined }], MAINTENANT);
+      if (lb.length === 0 ? r.brouillons !== null : !(r.brouillons && r.brouillons.devis.id === (lb.length > 1 ? 'b2' : 'b1')
+        && (lb.length > 1 ? r.brouillons.texte.startsWith('3 brouillons en cours, modifié ') : r.brouillons.texte.startsWith('Brouillon en cours, modifié ')))) {
+        fautes.push(`${lb.length}×${lv.length} brouillons`);
+      }
+      if (lv.length === 0 ? r.valides !== null : !(r.valides && r.valides.devis.id === (lv.length > 1 ? 'v3' : 'v1')
+        && r.valides.texte === (lv.length > 1 ? '3 devis validés, le dernier : DEV-2026-0003' : 'Devis validé : DEV-2026-0001')
+        && !/rouillon/i.test(r.valides.texte))) {
+        fautes.push(`${lb.length}×${lv.length} validés`);
+      }
+    }
+  }
+  verifier('B.3 `ligneDesDevisDeLaDemande` (« Pour moi », DR-4), 0/1/N brouillons × 0/1/N validés : « Reprendre » vise le plus récent DES '
+    + 'BROUILLONS, « Ouvrir » le plus récent des validés (par `remisLe`) ; « Devis validé : DEV-… » ou « N devis validés, le dernier : … » — '
+    + 'JAMAIS « brouillon » pour un devis validé ; un statut non lu n’est rangé nulle part',
+    fautes.length === 0, fautes.join(', ') || '9 cas');
+  const sesDevis = [br(1, 0), va(1, 10), { id: 'x', objet: 'X', modifieLe: '2026-12-01T10:00:00Z' }]
+    .map((d) => ({ ligne: nb(D.ligneDeSesDevis(d, MAINTENANT)), libelle: D.libelleDeSesDevis(d) }));
+  verifier('B.3 bis « Ses devis » (DR-3, S63 bis) : un brouillon « Brouillon · modifié … » ; un devis validé « Validé · DEV-2026-0001 · le '
+    + '10/12/2026 » et « Ouvrir le devis validé DEV-2026-0001, <objet> » ; un statut non lu, ni l’un ni l’autre',
+    /^Brouillon · modifié /.test(sesDevis[0].ligne) && sesDevis[0].libelle === 'Ouvrir le devis Brouillon 1'
+    && sesDevis[1].ligne === 'Validé · DEV-2026-0001 · le 10/12/2026' && sesDevis[1].libelle === 'Ouvrir le devis validé DEV-2026-0001, Validé 1'
+    && !/rouillon|alidé/.test(sesDevis[2].ligne) && D.ligneDeSesDevis({ statut: 'remis', numero: 'DEV-2026-0009' }) === 'Validé · DEV-2026-0009',
+    json(sesDevis));
+  const FC = sansCommentairesJs(lire('src/components/FicheClient.js'));
+  const DRB = sansCommentairesJs(lire('src/screens/DemandesRecuesScreen.js'));
+  verifier('B.3 ter les écrans LISENT ces fonctions : « Ses devis » par `ligneDeSesDevis(d)` et `libelleDeSesDevis(d)`, sans « Brouillon · » '
+    + 'écrit à la main ; « Pour moi » par `ligneDesDevisDeLaDemande(brouillons.liste)`, « Reprendre » et « Ouvrir » sur le DEVIS LU',
+    /\{ligneDeSesDevis\(d\)\}/.test(FC) && /accessibilityLabel=\{libelleDeSesDevis\(d\)\}/.test(FC) && !/Brouillon · /.test(FC)
+    && /const rangee = brouillons && brouillons\.etat === 'trouve' \? ligneDesDevisDeLaDemande\(brouillons\.liste\) : null;/.test(DRB)
+    && /const ouvrirLeDevis = \(devis\) => \{ setBrouillons\(null\); onFaireDevis\(d, \{ devis \}\); \};/.test(DRB)
+    && /onPress=\{\(\) => ouvrirLeDevis\(rangee\.brouillons\.devis\)\}/.test(DRB) && /onPress=\{\(\) => ouvrirLeDevis\(rangee\.valides\.devis\)\}/.test(DRB)
+    && /label=\{TEXTES_DE_LA_VALIDATION\.ouvrirLeValide\}/.test(DRB) && !/devisId:/.test(DRB) && !/brouillons\.liste\[0\]/.test(DRB));
+  const API_B = sansCommentairesJs(lire('src/lib/api.js'));
+  const ddlS = corpsDeFonction(API_B, 'devisDeLaDemandeSupabase') || '';
+  const ddlD = sansCommentairesJs(lire('src/data/devis-demo.js'));
+  verifier('B.3 quater `devisDeLaDemande` lit le STATUT, le numéro et la date de validation (Supabase ET démonstration), vingt au plus '
+    + '(`DEVIS_PAR_DEMANDE_MAX`, le plafond d’OP017 : le compte est exact)',
+    /\.select\('id, objet, modifie_le, statut, numero, remis_le'\)/.test(ddlS) && /\.limit\(DEVIS_PAR_DEMANDE_MAX\)/.test(ddlS)
+    && /statut: d\.statut, numero: d\.numero \?\? null, remisLe: d\.remis_le \?\? null,/.test(ddlS)
+    && /\.slice\(0, DEVIS_PAR_DEMANDE_MAX\)\.map\(\(d\) => \(\{\s*id: d\.id, objet: d\.objet, modifieLe: d\.modifieLe, statut: d\.statut, numero: d\.numero \?\? null, remisLe: d\.remisLe \?\? null,\s*\}\)\)/.test(ddlD)
+    && D.DEVIS_PAR_DEMANDE_MAX === 20);
+
+  /* 4. LA PORTE UNIQUE (S60) — dans `OpusApp`. */
+  const APP_B = sansCommentairesJs(lire('src/OpusApp.js'));
+  const corpsOuvrirUn = corpsFleche(APP_B, 'const ouvrirUnDevis = async (devis, depuis = \'devis\') =>');
+  const corpsOuvrir = corpsFleche(APP_B, 'const ouvrirDevis = async (quoi, depuis = \'devis\') =>');
+  const corpsFiche = corpsFleche(APP_B, 'const ouvrirFicheDuDevis = async (devis, depuis = \'devis\') =>');
+  const appelsId = [...APP_B.matchAll(/ouvrirDevis\(\{\s*id\b/g)].map((m) => m.index);
+  const iUn = APP_B.indexOf(corpsOuvrirUn);
+  verifier('B.4 LA PORTE UNIQUE (S60) : `ouvrirDevis({ id` n’est appelée QUE par `ouvrirUnDevis`, avec le statut « brouillon » ; '
+    + '`ouvrirDevis` refuse un `id` qui n’est pas un brouillon LU, AVANT la garde ; `ouvrirUnDevis` ouvre la fiche d’un devis `remis` '
+    + 'et RIEN pour un statut non lu ; la fiche attend la garde (`quitterSaisieDevis`) avant de se poser',
+    corpsOuvrirUn.length > 40 && appelsId.length === 1 && appelsId[0] > iUn && appelsId[0] < iUn + corpsOuvrirUn.length
+    && /if \(devis\.statut === 'brouillon'\) \{\s*await ouvrirDevis\(\{ id: devis\.id, statut: 'brouillon' \}, depuis\);\s*return;\s*\}/.test(corpsOuvrirUn)
+    && /if \(devis\.statut === 'remis'\) await ouvrirFicheDuDevis\(devis, depuis\);\s*\}$/.test(corpsOuvrirUn.trim())
+    && /if \(quoi\.id && quoi\.statut !== 'brouillon'\) return;/.test(corpsOuvrir)
+    && corpsOuvrir.indexOf("if (quoi.id && quoi.statut !== 'brouillon') return;") < corpsOuvrir.indexOf('quitterSaisieDevis()')
+    && /if \(!\(await quitterSaisieDevis\(\)\)\) return;\s*poserFicheDuDevis\(devis, depuis\);/.test(corpsFiche),
+    `${appelsId.length} appel(s) de \`ouvrirDevis({ id\``);
+  const DEVS = sansCommentairesJs(lire('src/screens/DevisScreen.js'));
+  verifier('B.4 bis chaque porte passe par `ouvrirUnDevis` : « Mes devis » (`onOuvrir`, avec le DEVIS lu, son statut), « Ses devis » '
+    + '(`ouvrirDevisDepuisFiche`), « Reprendre » et « Ouvrir » de « Pour moi » (`faireDevisDepuisDemande(…, { devis })`)',
+    /onOuvrir=\{\(d\) => ouvrirUnDevis\(d, 'devis'\)\}/.test(APP_B)
+    && /const ouvrirDevisDepuisFiche = \(d\) => \{\s*setFicheClient\(null\);\s*ouvrirUnDevis\(d, screen\);\s*\};/.test(APP_B)
+    && /const faireDevisDepuisDemande = async \(demande, \{ devis = null \} = \{\}\) => \{\s*if \(devis\) \{ ouvrirUnDevis\(devis, 'decouvrir'\); return 'ouvert'; \}/.test(APP_B)
+    && !/devisId: id\b/.test(APP_B)
+    && /const ouvrir = React\.useCallback\(\(id\) => \{\s*const d = parId\.get\(String\(id\)\);\s*if \(d && onOuvrir\) onOuvrir\(d\);\s*\}, \[parId, onOuvrir\]\);/.test(DEVS));
+  /* Étape C : la fiche reçoit ses deux gestes — la suppression faite
+     (`devisValideSupprime`, le bandeau et le retour) et « Revenir » (un
+     devis qui n'existe plus) —, et rien d'autre. */
+  verifier('B.4 ter l’écran `devisValide` : la fiche (`FicheDevisValide`) ne s’affiche qu’avec son devis, la barre de retour dit le '
+    + 'NUMÉRO, et le retour passe par `revenirDuDevis` (la liste est relue)',
+    /\{screen === 'devisValide' && !!devisValideOuvert && \(\s*<FicheDevisValide devis=\{devisValideOuvert\} onSupprime=\{devisValideSupprime\} onRevenir=\{revenirDuDevis\} \/>\s*\)\}/.test(APP_B)
+    && /if \(screen === 'devisValide'\) \{ revenirDuDevis\(\); return; \}/.test(APP_B)
+    && /\(devisValideOuvert && devisValideOuvert\.numero\) \|\| 'Devis validé'/.test(APP_B));
+
+  /* 7. LA PASSATION DE LA SAISIE (plan B.5) : `onDevisValide` sur un devis
+        lu `remis` à l'ouverture, et sur OP003 (tenu en 28, l'écoute) ;
+        `OpusApp` pose la fiche SANS la garde — l'exception NOMMÉE : la base
+        refuse toute écriture, il n'y a plus rien à garder. */
+  const SB = sansCommentairesJs(lire('src/screens/SaisieDevisScreen.js'));
+  const corpsDevenu = corpsFleche(APP_B, 'const devisDevenuValide = (devis, phrase) =>');
+  verifier('B.7 la passation : à l’ouverture, un devis lu `remis` n’ouvre NI file NI carte (`passerALaFiche(r.devis, null)`, ou la phrase '
+    + 'de la base sans `OpusApp`) ; `OpusApp` (`onDevisValide={devisDevenuValide}`) dit la phrase quand il y en a une, range le devis '
+    + 'validé et pose sa fiche SANS la garde (l’exception nommée, voulue)',
+    /if \(r\.devis && r\.devis\.statut === 'remis'\) \{\s*if \(rappels\.current\.onDevisValide\) passerALaFiche\(r\.devis, null\);\s*else \{\s*setErreurLecture\(REFUS_VALIDATION\.OP003_devis\);\s*setEtat\('echec'\);\s*\}\s*return;\s*\}/.test(SB)
+    && SB.search(/if \(r\.devis && r\.devis\.statut === 'remis'\)/) < SB.search(/f = api\.fileDuDevis\(/)
+    && /onDevisValide=\{devisDevenuValide\}/.test(APP_B)
+    && /if \(phrase\) showErreur\(phrase\);/.test(corpsDevenu) && /rangerDevis\(\{ \.\.\.devis, statut: 'remis' \}\);/.test(corpsDevenu)
+    && /poserFicheDuDevis\(devis, origineDevis\);/.test(corpsDevenu) && !/quitterSaisieDevis/.test(corpsDevenu)
+    && ERR.REFUS_VALIDATION.OP003_devis === 'Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.');
+}
+
+/* ================================================================== */
+/*  2c-3b-4a, ÉTAPE D — CE QUE L'ARBRE SYNTAXIQUE DIT DE LA PORTE        */
+/*  UNIQUE ET DE LA SUPPRESSION, LA FICHE FAITE TOURNER, L'ORDRE DE LA   */
+/*  LISTE (cahier §6.4 à §6.6, §7.1 et §7.2 : S58, S60, S63 bis,         */
+/*  S63 ter ; plan D.1, points 2 à 6)                                    */
+/*                                                                      */
+/*  Les sections A et B lisent des FORMES (une expression régulière sur  */
+/*  un texte) : une porte écrite autrement — un objet rangé dans une     */
+/*  variable, `ouvrirDevis` passé comme valeur, une condition posée      */
+/*  autour du retrait du document — leur échapperait. Ici, on lit        */
+/*  l'ARBRE (`typescript`, déjà dépendance : `verifier-imports`) et on   */
+/*  juge des PROPRIÉTÉS : où un devis en base peut ouvrir la saisie, ce   */
+/*  qui précède le retrait d'un document, ce que la fiche peut afficher. */
+/* ================================================================== */
+console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues dans l’arbre, la fiche, l’ordre de la liste');
+{
+  const K = ts.SyntaxKind;
+  const arbreDe = (f) => ts.createSourceFile(f, lire(f), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+  const parcourir = (n, f) => { f(n); ts.forEachChild(n, (c) => parcourir(c, f)); };
+  const tous = (racine, pred) => { const r = []; if (racine) parcourir(racine, (n) => { if (pred(n)) r.push(n); }); return r; };
+  /* Le texte d'un nœud, SANS ses commentaires, espaces réduits. */
+  const netAst = (sf, n) => sansCommentairesJs(n.getText(sf)).replace(/\s+/g, ' ').trim();
+  const dans = (n, c) => !!n && !!c && n.getStart() >= c.getStart() && n.getEnd() <= c.getEnd();
+  const ligneDe = (sf, n) => sf.getLineAndCharacterOfPosition(n.getStart()).line + 1;
+  const ancetres = (n, jusqua = null) => { const r = []; for (let a = n.parent; a && a !== jusqua; a = a.parent) r.push(a); return r; };
+  /* Une fonction fléchée (ou une expression de fonction) rangée dans `const nom = …`. */
+  const fleches = (sf, nom) => tous(sf, (n) => ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === nom
+    && !!n.initializer && (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer))).map((n) => n.initializer);
+  const declarees = (sf, nom) => tous(sf, (n) => ts.isFunctionDeclaration(n) && !!n.name && n.name.text === nom);
+  const proprietes = (o) => (o && ts.isObjectLiteralExpression(o) ? [...o.properties] : []);
+  const nomsDe = (o) => proprietes(o).map((p) => (ts.isSpreadAssignment(p) ? '...' : (p.name && (p.name.text ?? p.name.getText()))));
+  const valeurDe = (sf, o, nom) => {
+    const p = proprietes(o).find((x) => ts.isPropertyAssignment(x) && x.name && x.name.text === nom);
+    return p ? netAst(sf, p.initializer) : null;
+  };
+  /* Ce qui CONDITIONNE un nœud : un `if`, un ternaire, un `&&` / `||` /
+     `??`, un `switch`, une boucle, un `catch`, un `?.`. */
+  const conditionne = (a) => ts.isIfStatement(a) || ts.isConditionalExpression(a) || ts.isSwitchStatement(a) || ts.isCaseClause(a)
+    || ts.isForStatement(a) || ts.isForOfStatement(a) || ts.isForInStatement(a) || ts.isWhileStatement(a) || ts.isDoStatement(a)
+    || ts.isCatchClause(a)
+    || (ts.isBinaryExpression(a) && [K.AmpersandAmpersandToken, K.BarBarToken, K.QuestionQuestionToken].includes(a.operatorToken.kind))
+    || !!a.questionDotToken;
+  const appelsDe = (racine, nom) => tous(racine, (n) => ts.isCallExpression(n)
+    && ((ts.isIdentifier(n.expression) && n.expression.text === nom)
+      || (ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === nom)));
+  const relevesD = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], { cwd: RACINE, encoding: 'utf8' });
+  const fichiersD = (relevesD.status === 0 ? relevesD.stdout : '').split('\n').filter((f) => /\.js$/.test(f));
+
+  /* ---------------------------------------------------------------- */
+  /* D.1 LA PORTE UNIQUE, PAR L'ARBRE (S60, cahier §6.6 : « refuser un  */
+  /*     setScreen vers la saisie avec un devis dont on n'a pas lu le    */
+  /*     statut »).                                                      */
+  /* ---------------------------------------------------------------- */
+  const SF_APP = arbreDe('src/OpusApp.js');
+  const [corpsOD = null] = fleches(SF_APP, 'ouvrirDevis');
+  const [corpsOUD = null] = fleches(SF_APP, 'ouvrirUnDevis');
+  /* `ouvrirDevis` n'apparaît que DÉCLARÉE ou APPELÉE : passée comme valeur
+     (`onOuvrir={ouvrirDevis}`, `const o = ouvrirDevis`), elle ouvrirait la
+     saisie sans que personne ne lise ce qu'on lui passe. */
+  const refsOD = tous(SF_APP, (n) => ts.isIdentifier(n) && n.text === 'ouvrirDevis');
+  const commeValeur = refsOD.filter((n) => !(ts.isVariableDeclaration(n.parent) && n.parent.name === n)
+    && !(ts.isCallExpression(n.parent) && n.parent.expression === n));
+  const appelsOD = refsOD.filter((n) => ts.isCallExpression(n.parent) && n.parent.expression === n).map((n) => n.parent);
+  const fautesOD = [];
+  let enBase = 0;
+  for (const c of appelsOD) {
+    const a0 = c.arguments[0];
+    const l = ligneDe(SF_APP, c);
+    if (!a0 || !ts.isObjectLiteralExpression(a0)) { fautesOD.push(`l.${l} : son argument n’est pas un objet ÉCRIT là (une variable porterait n’importe quoi)`); continue; }
+    const noms = nomsDe(a0);
+    if (noms.includes('id') || noms.includes('...')) {
+      enBase += 1;
+      const si = ancetres(c).find((x) => ts.isIfStatement(x));
+      const bon = dans(c, corpsOUD) && !!si && dans(si, corpsOUD) && netAst(SF_APP, si.expression) === "devis.statut === 'brouillon'"
+        && json([...noms].sort()) === json(['id', 'statut']) && valeurDe(SF_APP, a0, 'id') === 'devis.id'
+        && valeurDe(SF_APP, a0, 'statut') === "'brouillon'";
+      if (!bon) fautesOD.push(`l.${l} : un devis EN BASE ouvert hors de la porte unique, ou sans le statut LU (« ${netAst(SF_APP, a0).slice(0, 60)} »)`);
+    } else if (!noms.includes('valeurs')) {
+      fautesOD.push(`l.${l} : ni un brouillon NEUF (« valeurs »), ni la porte unique`);
+    }
+  }
+  /* La garde de `ouvrirDevis` : un `id` qui n'est pas un brouillon LU sort,
+     AVANT la garde de sortie et avant que la saisie ne se pose. */
+  const garde = tous(corpsOD, ts.isIfStatement).find((x) => netAst(SF_APP, x.expression) === "quoi.id && quoi.statut !== 'brouillon'"
+    && ts.isReturnStatement(x.thenStatement) && !x.thenStatement.expression);
+  const [quitter = null] = appelsDe(corpsOD, 'quitterSaisieDevis');
+  /* L'écran de la saisie ne se pose qu'à UN endroit de `src/` : le littéral
+     `'devisSaisie'` n'est ailleurs que COMPARÉ (`===`, `!==`) — jamais rangé
+     dans une variable, jamais passé à une autre fonction. */
+  const poses = [];
+  for (const f of fichiersD) {
+    if (!lire(f).includes('devisSaisie')) continue;
+    const sf = f === 'src/OpusApp.js' ? SF_APP : arbreDe(f);
+    tous(sf, (n) => (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && n.text === 'devisSaisie')
+      .filter((n) => !(ts.isBinaryExpression(n.parent) && [K.EqualsEqualsEqualsToken, K.ExclamationEqualsEqualsToken].includes(n.parent.operatorToken.kind)))
+      .forEach((n) => poses.push({ f, n, ligne: ligneDe(sf, n) }));
+  }
+  const pose = poses[0] && poses[0].n;
+  const poseBonne = poses.length === 1 && poses[0].f === 'src/OpusApp.js' && ts.isCallExpression(pose.parent)
+    && ts.isIdentifier(pose.parent.expression) && pose.parent.expression.text === 'setScreen' && dans(pose, corpsOD)
+    && !!garde && pose.getStart() > garde.getEnd();
+  /* …et le devis qu'elle ouvre (`setDevisOuvert(…)`, autre que `null`) :
+     UNE fois, dans `ouvrirDevis`, après la garde ; `setDevisOuvert` n'est
+     jamais passé comme valeur. */
+  const posesDO = appelsDe(SF_APP, 'setDevisOuvert').filter((c) => !(c.arguments.length === 1 && c.arguments[0].kind === K.NullKeyword));
+  const sdoValeur = tous(SF_APP, (n) => ts.isIdentifier(n) && n.text === 'setDevisOuvert')
+    .filter((n) => !(ts.isCallExpression(n.parent) && n.parent.expression === n) && !ts.isBindingElement(n.parent));
+  verifier('D.1 LA PORTE UNIQUE, lue dans l’arbre (S60) : `ouvrirDevis` n’est que déclarée ou APPELÉE, avec un objet écrit là ; un devis '
+    + 'EN BASE (un `id`) ne lui est passé QUE par `ouvrirUnDevis`, sous `if (devis.statut === \'brouillon\')`, avec `{ id: devis.id, statut: '
+    + '\'brouillon\' }` ; tout autre appel est un brouillon NEUF (`valeurs`) ; la garde (`quoi.id && quoi.statut !== \'brouillon\'`) sort AVANT '
+    + '`quitterSaisieDevis` ; `\'devisSaisie\'` n’est posé qu’une fois dans `src/` (`setScreen`, dans `ouvrirDevis`, après la garde), ailleurs '
+    + 'seulement comparé ; `setDevisOuvert(…)` aussi',
+  !!corpsOD && !!corpsOUD && commeValeur.length === 0 && appelsOD.length >= 3 && enBase === 1 && fautesOD.length === 0
+    && !!garde && !!quitter && garde.getEnd() <= quitter.getStart() && poseBonne
+    && posesDO.length === 1 && dans(posesDO[0], corpsOD) && posesDO[0].getStart() > garde.getEnd() && sdoValeur.length === 0,
+  [...fautesOD, ...commeValeur.map((n) => `l.${ligneDe(SF_APP, n)} : \`ouvrirDevis\` passée comme valeur`),
+    ...(poseBonne ? [] : [`'devisSaisie' posé ${poses.length} fois : ${poses.map((p) => `${p.f}:${p.ligne}`).join(', ')}`]),
+    ...(garde ? [] : ['la garde du statut manque dans `ouvrirDevis`']),
+    ...(posesDO.length === 1 ? [] : [`setDevisOuvert(…) posé ${posesDO.length} fois`])].join(' ; ')
+    || `${appelsOD.length} appels de \`ouvrirDevis\`, dont 1 pour un devis en base`);
+  /* …et ce qu'on passe à la porte unique est un devis LU, jamais un objet
+     fabriqué qui porterait un statut écrit à la main ; les trois écrans
+     qui ouvrent un devis n'écrivent aucun `statut:` eux-mêmes. */
+  const appelsOUD = appelsDe(SF_APP, 'ouvrirUnDevis');
+  const fabriques = appelsOUD.filter((c) => !c.arguments[0] || !ts.isIdentifier(c.arguments[0]));
+  const ecransPortes = ['src/screens/DevisScreen.js', 'src/components/FicheClient.js', 'src/screens/DemandesRecuesScreen.js'];
+  const statutsEcrits = ecransPortes.flatMap((f) => tous(arbreDe(f), (n) => ts.isPropertyAssignment(n) && n.name && n.name.text === 'statut')
+    .map(() => f));
+  verifier('D.1 bis la porte unique reçoit un devis LU (un nom, jamais un objet écrit là — « { id, statut: \'brouillon\' } » forcerait la saisie '
+    + 'd’un devis validé), à chacun de ses appels ; « Mes devis », « Ses devis » et « Pour moi » n’écrivent aucun `statut:`',
+  appelsOUD.length >= 3 && fabriques.length === 0 && statutsEcrits.length === 0,
+  [...fabriques.map((c) => `l.${ligneDe(SF_APP, c)} : « ${netAst(SF_APP, c).slice(0, 60)} »`), ...statutsEcrits].join(' ; ')
+    || `${appelsOUD.length} appels`);
+
+  /* ---------------------------------------------------------------- */
+  /* D.2 LA SUPPRESSION D'UN DEVIS VALIDÉ, PAR L'ARBRE (S58, S63 ter ;  */
+  /*     cahier §6.5, BS-4, DR-5) : le document TOUJOURS d'abord, par    */
+  /*     son chemin CALCULÉ — jamais `document_chemin`, même pour un     */
+  /*     devis « à ranger » — ; le devis ensuite, par le seul écrivain.  */
+  /* ---------------------------------------------------------------- */
+  const SF_API = arbreDe('src/lib/api.js');
+  const [fSupp = null] = declarees(SF_API, 'supprimerDevisValideSupabase');
+  const corpsSupp = fSupp && fSupp.body;
+  const retraits = appelsDe(corpsSupp, 'remove');
+  const ecritures = appelsDe(corpsSupp, 'ecrireDevis');
+  const rm = retraits[0] || null;
+  const ec = ecritures[0] || null;
+  const rmRecepteur = rm && ts.isPropertyAccessExpression(rm.expression) ? netAst(SF_API, rm.expression.expression) : '';
+  const rmArg = rm && rm.arguments.length === 1 && ts.isArrayLiteralExpression(rm.arguments[0]) && rm.arguments[0].elements.length === 1
+    ? rm.arguments[0].elements[0] : null;
+  const rmArgBon = !!rmArg && ts.isCallExpression(rmArg) && ts.isIdentifier(rmArg.expression) && rmArg.expression.text === 'cheminDuDocument'
+    && rmArg.arguments.length === 2 && netAst(SF_API, rmArg.arguments[0]) === 'currentUserId' && netAst(SF_API, rmArg.arguments[1]) === 'devisId';
+  const ecArg = ec && ec.arguments[0];
+  const ecBon = !!ecArg && ts.isObjectLiteralExpression(ecArg) && valeurDe(SF_API, ecArg, 'quoi') === "'devis'"
+    && valeurDe(SF_API, ecArg, 'action') === "'supprimer'" && valeurDe(SF_API, ecArg, 'id') === 'devisId'
+    && nomsDe(ecArg).includes('generationMax') && !nomsDe(ecArg).includes('...');
+  /* Rien ne CONDITIONNE le retrait ni l'écriture (hors du `try` qui les
+     porte) : ni un `if`, ni un ternaire, ni un `&&`, ni un `?.`. */
+  const condRm = rm ? ancetres(rm, corpsSupp).filter(conditionne) : [null];
+  const condEc = ec ? ancetres(ec, corpsSupp).filter(conditionne) : [null];
+  const chaineSansQ = rm ? !/\?\./.test(netAst(SF_API, rm.expression)) : false;
+  /* Avant le retrait : une SEULE sortie possible, la garde de la session
+     (« rien n'est tenté », `etape: 'document'`). Toute autre sortie, ou un
+     `if` de plus, le rendrait conditionnel (un devis « à ranger » qui
+     sauterait le retrait). */
+  const ifsAvant = rm ? tous(corpsSupp, ts.isIfStatement).filter((x) => x.getStart() < rm.getStart() && !dans(rm, x)) : [];
+  const gardeSession = ifsAvant.length === 1 && netAst(SF_API, ifsAvant[0].expression) === '!currentUserId || !devisId'
+    && /etape: 'document'/.test(netAst(SF_API, ifsAvant[0].thenStatement));
+  const retours = tous(corpsSupp, ts.isReturnStatement);
+  const retoursAvantEc = ec ? retours.filter((r) => r.getStart() < ec.getStart()) : [];
+  const retoursApresEc = ec ? retours.filter((r) => r.getStart() > ec.getEnd()) : [];
+  const sorties = retoursAvantEc.every((r) => /etape: 'document'/.test(netAst(SF_API, r)) && !/ok: true/.test(netAst(SF_API, r)))
+    && retoursApresEc.length === 2 && /etape: 'devis'/.test(netAst(SF_API, retoursApresEc[0]))
+    && netAst(SF_API, retoursApresEc[1]) === 'return { ok: true };';
+  const texteSupp = corpsSupp ? netAst(SF_API, corpsSupp) : '';
+  const paramsSupp = fSupp ? fSupp.parameters.map((p) => netAst(SF_API, p)).join(', ') : '';
+  verifier('D.2 LA SUPPRESSION d’un devis validé, lue dans l’arbre (`supprimerDevisValideSupabase`, S58, S63 ter) : UN retrait, '
+    + '`supabase.storage.from(\'devis\').remove([cheminDuDocument(currentUserId, devisId)])` — le chemin CALCULÉ —, PUIS UNE écriture '
+    + '`ecrireDevis({ quoi: \'devis\', action: \'supprimer\', id: devisId, generationMax })` ; rien ne les conditionne ; avant le retrait, la '
+    + 'seule sortie est la garde de la session ; avant l’écriture, aucune sortie ne dit « réussi » ; ni `document_chemin`, ni `documentChemin`, '
+    + 'ni le bloc dans la fonction',
+  !!fSupp && retraits.length === 1 && ecritures.length === 1 && rmRecepteur === "supabase.storage.from('devis')" && rmArgBon && ecBon
+    && rm.getEnd() <= ec.getStart() && condRm.length === 0 && condEc.length === 0 && chaineSansQ && gardeSession && sorties
+    && !/document_chemin|documentChemin|\bbloc\b/.test(texteSupp) && paramsSupp === '{ devisId, generation } = {}',
+  json({
+    retraits: retraits.length, ecritures: ecritures.length, recepteur: rmRecepteur, chemin: rmArgBon, ecrire: ecBon,
+    ordre: !!rm && !!ec && rm.getEnd() <= ec.getStart(), conditions: [...condRm, ...condEc].map((a) => (a ? ts.SyntaxKind[a.kind] : 'absent')),
+    ifsAvant: ifsAvant.map((x) => netAst(SF_API, x.expression)), sorties, params: paramsSupp,
+  }));
+  verifier('D.2 bis la démonstration rend la MÊME issue : `supprimerDevisValideDemo` dit `etape: \'document\'` seulement pour un échec au '
+    + 'document, sinon `\'devis\'` (le document est déjà parti)',
+  /return \{ ok: false, etape: e && e\.etape === 'document' \? 'document' : 'devis', erreur: e \};/
+    .test(sansCommentairesJs(corpsDeFonction(sansCommentairesJs(lire('src/lib/api.js')), 'supprimerDevisValideDemo') || '')));
+
+  /* D.2 ter LE JUMEAU, FAIT TOURNER : le même ordre, observé. Un échec au
+     document ne retire RIEN ; un échec au devis a déjà retiré le document
+     (la liste dit « à ranger ») ; et le retrait vise le chemin CALCULÉ même
+     quand le bloc n'a aucun `document_chemin` (S63 ter) — un PDF envoyé
+     sans avoir été rangé ne reste pas orphelin. La preuve : après un échec
+     au devis, ce PDF ne se RANGE plus (OP034), alors que, posé de même sur
+     une base témoin, il se range. */
+  {
+    const PRO = DEMO.PRO_DEMO_DEVIS;
+    const V = DEMO.DEVIS_DEMO_IDS.valide;
+    const R = DEMO.DEVIS_DEMO_IDS.aRanger;
+    let t = Date.UTC(2026, 5, 15, 12, 0, 0);
+    const nouvelle = () => DEMO.creerBaseDevisDemo({
+      maintenant: () => new Date((t += 1000)),
+      avecValidesDeDemonstration: true,
+      instantaneDesGraines: (d) => ({ annee: 2026, version: 3, devis: { id: d.id } }),
+      validation: {
+        apercuDe: async (pro, d) => ({ motifs: [], empreinte: `apercu:${d.id}`, statut: 'essai', instantane: { annee: 2026 } }),
+        rendusAcceptes: async () => [{ instantane: 3, composition: 5, gabarit: 6 }],
+        blocageDe: async () => false,
+        fichierAbsentDe: async () => null,
+      },
+    });
+    const essayer = async (f) => { try { return { r: await f() }; } catch (e) { return { e }; } };
+    const etatDe = async (b, id) => ((await b.enListe(PRO)).find((x) => x.devis.id === id) || {}).etat || null;
+    const PDF = { octets: 4321, etag: '"0123456789abcdef"' };
+    /* 1. Un échec au DOCUMENT : rien ne part. */
+    const b1 = nouvelle();
+    b1.poserEchecSuppression('document');
+    const e1 = await essayer(() => b1.supprimerValide(PRO, V, { generationMax: Number.MAX_SAFE_INTEGER }));
+    const reste1 = !!(await b1.unValide(PRO, V)) && (await etatDe(b1, V)) === 'valide';
+    /* 2. Un échec au DEVIS : le document est déjà parti, le devis reste — « à ranger ». */
+    const b2 = nouvelle();
+    b2.poserEchecSuppression('devis');
+    const e2 = await essayer(() => b2.supprimerValide(PRO, V, { generationMax: Number.MAX_SAFE_INTEGER }));
+    const reste2 = !!(await b2.unValide(PRO, V)) && (await etatDe(b2, V)) === 'a_ranger';
+    /* 3. S63 ter : le devis « à ranger » n'a pas de `document_chemin` ; un PDF
+          posé au chemin calculé est retiré quand même. Témoin : il se range. */
+    const temoin = nouvelle();
+    temoin.poserObjet(PRO, D.cheminDuDocument(PRO, R), PDF);
+    const rangeTemoin = await essayer(() => temoin.ranger(PRO, R));
+    const b3 = nouvelle();
+    const sansChemin = (await b3.unValide(PRO, R)).bloc.document_chemin === null;
+    b3.poserObjet(PRO, D.cheminDuDocument(PRO, R), PDF);
+    b3.poserEchecSuppression('devis');
+    const e3 = await essayer(() => b3.supprimerValide(PRO, R, { generationMax: Number.MAX_SAFE_INTEGER }));
+    const range3 = await essayer(() => b3.ranger(PRO, R));
+    /* 4. Sans échec : le devis part en entier, et la liste ne le montre plus. */
+    const b4 = nouvelle();
+    const ok4 = await essayer(() => b4.supprimerValide(PRO, V, { generationMax: Number.MAX_SAFE_INTEGER }));
+    const parti4 = !(await b4.unValide(PRO, V)) && !(await b4.enListe(PRO)).some((x) => x.devis.id === V);
+    verifier('D.2 ter le jumeau, FAIT TOURNER, dans le même ordre : un échec au document ne retire rien (« Validé ») ; un échec au devis a '
+      + 'déjà retiré le document (« à ranger ») ; un devis « à ranger », SANS `document_chemin`, voit quand même son PDF retiré au chemin '
+      + 'calculé (il ne se range plus — le témoin, lui, se range) ; sans échec, le devis part',
+    !!e1.e && e1.e.etape === 'document' && reste1 && !!e2.e && e2.e.etape === 'devis' && reste2
+      && !!rangeTemoin.r && rangeTemoin.r.deja === false && sansChemin && !!e3.e && e3.e.etape === 'devis'
+      && !!range3.e && range3.e.code === 'OP034' && !!ok4.r && parti4,
+    json({ e1: e1.e && e1.e.etape, reste1, e2: e2.e && e2.e.etape, reste2, temoin: rangeTemoin.r || (rangeTemoin.e && rangeTemoin.e.code),
+      sansChemin, e3: e3.e && e3.e.etape, range3: range3.r || (range3.e && range3.e.code), parti4 }));
+  }
+
+  /* D.2 quater LA FICHE : `api.supprimerDevisValide` UNE fois ; les
+     fichiers du téléphone effacés APRÈS, et seulement sur la réussite
+     (`if (issue.ok)`) — un devis encore en base garde son document local,
+     que « Ranger le document » (4b) renverra. La fiche n'écrit rien
+     d'autre : ni `ecrireDevis`, ni un `remove`, ni la suppression d'un
+     brouillon. */
+  const SF_FICHE = arbreDe('src/screens/FicheDevisValide.js');
+  const suppFiche = appelsDe(SF_FICHE, 'supprimerDevisValide');
+  const effFiche = appelsDe(SF_FICHE, 'effacerLesFichiersDuDevis');
+  const siEff = effFiche[0] ? ancetres(effFiche[0]).find((x) => ts.isIfStatement(x)) : null;
+  const [corpsSupprimer = null] = tous(SF_FICHE, (n) => ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'supprimer')
+    .map((n) => n.initializer);
+  const issueDe = tous(corpsSupprimer, (n) => ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'issue')
+    .map((n) => netAst(SF_FICHE, n.initializer));
+  const autresEcritures = ['ecrireDevis', 'remove', 'supprimerDevis', 'fileDuDevis', 'laisserFileDuDevis']
+    .filter((nom) => appelsDe(SF_FICHE, nom).length > 0);
+  verifier('D.2 quater la fiche : `api.supprimerDevisValide` UNE fois, puis `effacerLesFichiersDuDevis` UNE fois, APRÈS elle et sous '
+    + '`if (issue.ok)` (l’issue de `issueDeLaSuppression(r, numero)`) ; aucune autre écriture (ni `ecrireDevis`, ni `remove`, ni la '
+    + 'suppression d’un brouillon, ni la file)',
+  suppFiche.length === 1 && effFiche.length === 1 && dans(effFiche[0], corpsSupprimer) && dans(suppFiche[0], corpsSupprimer)
+    && effFiche[0].getStart() > suppFiche[0].getEnd() && !!siEff && netAst(SF_FICHE, siEff.expression) === 'issue.ok'
+    && json(issueDe) === json(['issueDeLaSuppression(r, numero)']) && autresEcritures.length === 0,
+  json({ supp: suppFiche.length, eff: effFiche.length, si: siEff && netAst(SF_FICHE, siEff.expression), issueDe, autresEcritures }));
+
+  /* ---------------------------------------------------------------- */
+  /* D.3 LA FICHE D'UN DEVIS VALIDÉ, FAITE TOURNER (cahier §6.4) : tout */
+  /*     vient du BLOC ; la phrase de l'essai suit le statut FIGÉ ; le   */
+  /*     libellé du total suit le régime FIGÉ ; l'état lu l'emporte.     */
+  /* ---------------------------------------------------------------- */
+  {
+    const nb = (t) => String(t == null ? '' : t).replace(/[\u00a0\u202f]/g, ' ');
+    const blocDe = ({ statut = 'essai', chemin = 'p/d.pdf', regime = 'reel', validite = 30, jour = '2026-12-10', client = 'Mme Figée' } = {}) => ({
+      statut_document: statut, document_chemin: chemin,
+      instantane: {
+        jour,
+        devis: { validite_jours: validite, objet: 'Objet figé', total_ttc_centimes: 151630 },
+        client: client === null ? null : { nom: client },
+        emetteur: { regime_tva: regime },
+      },
+    });
+    /* Le devis d'AUJOURD'HUI porte un autre objet : la fiche ne doit pas le
+       lire. Sa date de validation, à 23 h 30 UTC, est le 11 à Paris : le
+       jour de l'instantané (le 10) l'emporte, puisque c'est celui de la page. */
+    const devisAuj = { numero: 'DEV-2026-0001', objet: 'Objet d’aujourd’hui', remisLe: '2026-12-10T23:30:00Z', clientNom: 'Autre' };
+    const f1 = D.ficheDuDevisValide({ devis: devisAuj, bloc: blocDe() });
+    const f2 = D.ficheDuDevisValide({ devis: devisAuj, bloc: blocDe({ statut: 'reel', regime: 'franchise', validite: 1 }) });
+    const f3 = D.ficheDuDevisValide({ devis: devisAuj, bloc: blocDe({ chemin: null, validite: null, jour: null, client: null }) });
+    const f4 = D.ficheDuDevisValide({ devis: devisAuj, bloc: blocDe(), etatLu: 'a_ranger' });
+    const f5 = D.ficheDuDevisValide({ devis: devisAuj, bloc: blocDe({ chemin: null }), etatLu: 'valide' });
+    verifier('D.3 `ficheDuDevisValide`, faite tourner : « DEVIS DEV-2026-0001 » ; « Validé le 10/12/2026 · valable 30 jours à compter de cette '
+      + 'date » (le jour de l’INSTANTANÉ, pas celui de `remisLe` à Paris ; « 1 jour » au singulier ; rien sans validité) ; le client et '
+      + 'l’objet FIGÉS (jamais ceux d’aujourd’hui) ; « Total TTC » au réel, « Total » en franchise ; la phrase de l’essai seulement si le bloc '
+      + 'dit `essai` ; sans jour figé, le jour de Paris de `remisLe` ; l’état lu l’emporte sur le chemin du document',
+    f1.titre === 'DEVIS DEV-2026-0001' && nb(f1.date) === 'Validé le 10/12/2026 · valable 30 jours à compter de cette date'
+      && f1.client === 'Mme Figée' && f1.objet === 'Objet figé' && f1.libelleTotal === 'Total TTC' && nb(f1.total) === '1 516,30 €'
+      && f1.etat === 'valide' && f1.pastille === 'Validé' && f1.essai === true && f1.aRanger === false
+      && f2.libelleTotal === 'Total' && f2.essai === false && nb(f2.date) === 'Validé le 10/12/2026 · valable 1 jour à compter de cette date'
+      && f3.date === 'Validé le 11/12/2026' && f3.client === null && f3.etat === 'a_ranger' && f3.aRanger === true
+      && f3.pastille === 'Document à ranger' && f4.etat === 'a_ranger' && f4.aRanger === true && f5.etat === 'valide' && f5.aRanger === false
+      && Object.isFrozen(f1),
+    json([f1, f2, f3].map((f) => ({ date: f.date, client: f.client, total: f.libelleTotal, essai: f.essai, etat: f.etat }))));
+    const T = D.TEXTES_DE_LA_VALIDATION;
+    const i1 = D.issueDeLaSuppression({ ok: true }, 'DEV-2026-0007');
+    const i2 = D.issueDeLaSuppression({ ok: false, etape: 'document' }, 'DEV-2026-0007');
+    const i3 = D.issueDeLaSuppression({ ok: false, etape: 'devis' }, 'DEV-2026-0007');
+    const i4 = D.issueDeLaSuppression(undefined, 'DEV-2026-0007');
+    const i5 = D.issueDeLaSuppression({ ok: 'oui' }, 'DEV-2026-0007');
+    verifier('D.3 bis `issueDeLaSuppression`, faite tourner : la réussite dit le bandeau AVEC le numéro ; un échec au document « rien n’a été '
+      + 'supprimé » ; un échec au devis « il reste validé, et son document est à ranger » (et la fiche passe « à ranger ») ; une réponse '
+      + 'illisible est l’échec le plus prudent, jamais une réussite',
+    i1.ok === true && i1.phrase === 'Devis DEV-2026-0007 supprimé. Son numéro ne sera redonné à aucun autre devis de ce compte.'
+      && i2.ok === false && i2.phrase === T.suppressionEchecDocument && i2.aRanger === false
+      && i3.ok === false && i3.phrase === T.suppressionEchecDevis && i3.aRanger === true
+      && i4.ok === false && i4.phrase === T.suppressionEchecDocument && i5.ok === false && i5.phrase === T.suppressionEchecDocument,
+    json([i1, i2, i3, i4, i5].map((i) => [i.ok, i.aRanger])));
+  }
+  /* D.3 ter CE QUE LA FICHE NE FAIT PAS EN 4a : ni « Rouvrir », ni
+     « Ranger », ni valider ; elle ne lit pas le devis par `api.unDevis`
+     (la SAISIE) ; elle ne lit pas le statut d'Opus d'aujourd'hui ; aucun
+     texte écrit à la main (tout vient de `TEXTES_DE_LA_VALIDATION` ou de
+     `ficheDuDevisValide`) ; la phrase de l'essai et celle du « à ranger »
+     ne s'affichent que par `fiche.essai` et `fiche.aRanger`. */
+  {
+    const src = sansCommentairesJs(lire('src/screens/FicheDevisValide.js'));
+    const textesJsx = tous(SF_FICHE, (n) => n.kind === K.JsxText && /\p{L}/u.test(n.text)).map((n) => n.text.trim());
+    const interdits = [/Rouvrir/, /Ranger le document/, /\branger\b\s*\(/, /rangerLeDocument|ranger_le_document/, /valider_devis|validerDevis|Valider et numéroter/,
+      /api\.unDevis\(/, /\bSTATUT\b|statutDOpus|statut_d_opus|data\/legal/].filter((re) => re.test(src)).map(String);
+    verifier('D.3 ter la fiche ne fait pas, en 4a, ce qui vient en 4b : ni « Rouvrir », ni « Ranger le document », ni valider ; elle lit le devis '
+      + 'par `api.unDevisValide` (jamais `api.unDevis`, la saisie), jamais le statut d’Opus d’aujourd’hui ; AUCUN texte écrit à la main dans '
+      + 'son JSX ; ses phrases conditionnelles par `fiche.essai` et `fiche.aRanger` ; et UNE mise en texte, `ficheDuDevisValide`',
+    interdits.length === 0 && textesJsx.length === 0 && appelsDe(SF_FICHE, 'unDevisValide').length === 1
+      && /\{fiche\.essai && <Text style=\{s\.phrase\}>\{TX\.ficheEssai\}<\/Text>\}/.test(src)
+      && /\{fiche\.aRanger && <Text style=\{s\.phrase\}>\{TX\.ficheARanger\}<\/Text>\}/.test(src)
+      && appelsDe(SF_FICHE, 'ficheDuDevisValide').length === 1,
+    [...interdits, ...textesJsx.map((t) => `texte écrit : « ${t} »`)].join(' ; ') || 'conforme');
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* D.4 L'ORDRE DE « MES DEVIS » : celui de la BASE. `trierCommeLaBase` */
+  /*     (le miroir) range une liste mélangée exactement comme le jumeau */
+  /*     `enListe` (tenu, lui, par `cas-validation.json`) ; `avecLesLiens`*/
+  /*     garde l'ordre de la base quel que soit l'ordre des liens ; et    */
+  /*     ni l'écran ni la lecture ne retrient.                            */
+  /* ---------------------------------------------------------------- */
+  {
+    let t = Date.UTC(2026, 5, 15, 12, 0, 0);
+    const base = DEMO.creerBaseDevisDemo({
+      maintenant: () => new Date((t += 1000)), avecValidesDeDemonstration: true,
+      instantaneDesGraines: (d) => ({ annee: 2026, version: 3, devis: { id: d.id } }),
+    });
+    const l = await base.enListe(DEMO.PRO_DEMO_DEVIS);
+    const ids = l.map((x) => x.devis.id);
+    const rang = { a_ranger: 0, brouillon: 1, valide: 2 };
+    const melanges = [[...l].reverse(), [...l.slice(3), ...l.slice(0, 3)], [l[1], l[6], l[0], l[4], l[2], l[5], l[3]].filter(Boolean)];
+    const retries = melanges.map((m) => D.trierCommeLaBase(m).map((x) => x.devis.id));
+    const liens = l.map((x) => ({ id: x.devis.id, client: null, demande: null, urgence: null })).reverse();
+    const lies = D.avecLesLiens(l, liens).map((d) => d.id);
+    const APIS = sansCommentairesJs(lire('src/lib/api.js'));
+    const lectures = ['mesDevisSupabase', 'mesDevisDemo'].map((n) => corpsDeFonction(APIS, n) || '');
+    const ecran = sansCommentairesJs(lire('src/screens/DevisScreen.js'));
+    const retri = [...lectures, ecran].filter((s) => /\.sort\(|\.reverse\(|\.order\(|trierDevis\(|trierCommeLaBase\(/.test(s));
+    verifier('D.4 l’ordre de « Mes devis » est celui de la BASE : la démonstration (sept devis : « à ranger », les cinq brouillons, « Validé ») '
+      + 'rangée par le jumeau ; `trierCommeLaBase` rend ce MÊME ordre depuis trois mélanges ; `avecLesLiens` le garde quel que soit '
+      + 'l’ordre des liens ; et ni `mesDevis` (Supabase et démonstration) ni l’écran ne retrient',
+    l.length === 7 && l[0].etat === 'a_ranger' && l[6].etat === 'valide' && l.slice(1, 6).every((x) => x.etat === 'brouillon')
+      && l.every((x, i) => i === 0 || rang[l[i - 1].etat] <= rang[x.etat])
+      && retries.every((r) => json(r) === json(ids)) && json(lies) === json(ids)
+      && lectures.every((s) => s.length > 100) && retri.length === 0,
+    json({ etats: l.map((x) => x.etat), retri: retri.length }));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* D.5 « SES DEVIS » N'ÉCRIT JAMAIS « Brouillon · » POUR UN DEVIS      */
+  /*     VALIDÉ (S63 bis, DR-3) — sur toutes les formes qu'un devis lu   */
+  /*     peut prendre : avec ou sans numéro, avec, sans ou avec une date */
+  /*     illisible, quel que soit l'état qu'il porte.                    */
+  /* ---------------------------------------------------------------- */
+  {
+    const M = Date.parse('2026-12-14T12:00:00Z');
+    const formes = [];
+    for (const numero of ['DEV-2026-0003', null, undefined]) {
+      for (const remisLe of ['2026-12-10T10:00:00Z', null, 'illisible']) {
+        for (const etat of [undefined, 'valide', 'a_ranger', 'brouillon']) {
+          formes.push({ statut: 'remis', numero, remisLe, etat, objet: 'O', modifieLe: '2026-12-01T10:00:00Z' });
+        }
+      }
+    }
+    const mauvaises = formes.filter((d) => {
+      const lg = D.ligneDeSesDevis(d, M);
+      const lb = D.libelleDeSesDevis(d);
+      return /rouillon/i.test(lg) || !/^Validé · /.test(lg) || !/^Ouvrir le devis validé /.test(lb);
+    });
+    const brouillons = ['2026-12-10T10:00:00Z', null].map((modifieLe) => ({ statut: 'brouillon', modifieLe, objet: 'O', numero: 'DEV-2026-0009' }));
+    const brOk = brouillons.every((d) => /^Brouillon · modifié /.test(D.ligneDeSesDevis(d, M)) && !/alidé/.test(D.ligneDeSesDevis(d, M)));
+    verifier(`D.5 « Ses devis » (S63 bis), ${formes.length} formes d’un devis validé : jamais « Brouillon », toujours « Validé · … » et `
+      + '« Ouvrir le devis validé … » — même s’il porte un état « brouillon » (incohérent) ; un brouillon, même avec un numéro écrit, reste '
+      + '« Brouillon · modifié … »',
+    mauvaises.length === 0 && brOk, mauvaises.slice(0, 3).map((d) => D.ligneDeSesDevis(d, M)).join(' | ') || 'conforme');
+  }
 }
 
 console.log('');

@@ -236,6 +236,18 @@ export const PARITES = [
     raison: 'la moitié « base » de la parité de l’instantané : la vraie fonction rejouée sur les situations de '
       + 'supabase/cas-instantane.json, dont verifier-apercu fait tourner le miroir',
   },
+  /* 2c-3b-4a (étape A, plan A.4) : la troisième parité — les fonctions de
+     la base `valider_devis`, `ranger_le_document` et `mes_devis_en_liste`,
+     jouées sur une SUITE de gestes, contre leurs jumeaux de démonstration
+     (`devis-demo.js`). */
+  {
+    nom: 'parite-cas-validation',
+    script: 'scripts/generer-cas-validation.mjs',
+    fichier: 'supabase/cas-validation.json',
+    raison: 'la moitié « base » de la parité de la validation : les vraies fonctions rejouées sur la suite de gestes de '
+      + 'supabase/cas-validation.json (refus et phrases, « déjà », rangs, ordre et états de la liste), dont verifier-devis '
+      + 'fait tourner les jumeaux',
+  },
 ];
 
 /* La famille D (critique M1) : les procédures à DEUX sessions de l'en-tête

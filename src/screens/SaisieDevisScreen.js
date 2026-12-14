@@ -119,6 +119,7 @@ import * as retour from '../lib/retour';
 import { CLAVIER } from '../lib/clavier';
 import {
   messageClair, messageDeContrainte, estUnRefusDefinitif, messageDEcritureDuDevis, avecDelai, estUneRequeteArreteeParLaBase,
+  REFUS_VALIDATION,
 } from '../lib/erreurs';
 import { DELAI_ECRITURE } from '../lib/file-ecriture';
 import { nouvelIdentifiant, IDENTIFIANT_IMPOSSIBLE } from '../lib/identifiant';
@@ -840,6 +841,11 @@ export default function SaisieDevisScreen({
   lieux,
   onRelireRegime, onMonEntreprise, onChargerClients, onNouveauClient,
   onCarte, onRanger, onSupprime, onErreur,
+  /* 2c-3b-4a — LA PASSATION (cahier §6.6) : le devis ouvert est VALIDÉ — lu
+     tel à l'ouverture (un autre appareil l'a validé), ou une écriture
+     refusée par la base (OP003, un devis figé). `OpusApp` ferme la saisie et
+     ouvre sa fiche, avec la phrase de la base quand il y en a une. */
+  onDevisValide = null,
   /* LA BASE DE POSTES (lot P) : lue par `OpusApp` — à la première carte
      chiffrée, comme la mémoire —, rangée par `OpusApp` (`onRangerPoste`).
      `regimeDeclareLe` : une référence fixée avant la déclaration du régime
@@ -1034,9 +1040,12 @@ export default function SaisieDevisScreen({
   const rappels = useRef({});
   useEffect(() => {
     rappels.current = {
-      onRanger, onSupprime, onErreur, onCarte, onNouveauClient,
+      onRanger, onSupprime, onErreur, onCarte, onNouveauClient, onDevisValide,
     };
   });
+  /* La passation ne se fait qu'UNE fois : plusieurs écritures en échec
+     peuvent rapporter OP003 l'une après l'autre. */
+  const passationFaite = useRef(false);
 
   /* Les lignes, dans l'état ET dans une référence : les gestionnaires
      (« Poste suivant », la garde) ont besoin des lignes du moment, pas de
@@ -1261,8 +1270,23 @@ export default function SaisieDevisScreen({
     if (!devisIdInitial) return undefined;
     let vivant = true;
     let desabonner = null;
+    /* 2c-3b-4a — LA PASSATION, une fois (`passationFaite`). */
+    const passerALaFiche = (devisVu, phrase) => {
+      if (passationFaite.current) return;
+      passationFaite.current = true;
+      if (rappels.current.onDevisValide) rappels.current.onDevisValide(devisVu, phrase);
+    };
     const ecouter = (ev) => {
       if (!vivant) return;
+      /* 2c-3b-4a : UNE ÉCRITURE REFUSÉE PARCE QUE LE DEVIS EST VALIDÉ
+         (OP003, `fige_le_devis`, `fige_la_ligne_de_devis`) — une version
+         ancienne de l'application, deux appareils. Rien ne s'écrira plus
+         sur ce devis : la saisie se ferme et sa fiche s'ouvre, avec la
+         phrase de la base. */
+      if (ev.type === 'etat' && ev.etat === 'echec' && ev.erreur && ev.erreur.code === 'OP003') {
+        passerALaFiche({ ...devisRef.current, statut: 'remis' }, messageClair(ev.erreur));
+        return;
+      }
       if (ev.type === 'etat') {
         setEtats((x) => ({ ...x, [ev.cle]: ev.etat }));
         /* LA PHRASE DE SON CHEMIN (point 3) : une ligne, une option et
@@ -1378,6 +1402,19 @@ export default function SaisieDevisScreen({
         }
         if (!vivant) return;
         if (!r) { setEtat('absent'); return; }
+        /* 2c-3b-4a : UN DEVIS VALIDÉ NE S'OUVRE PAS ICI — ni file, ni carte
+           d'édition : sa fiche le montre (la porte unique l'y envoie ; un
+           autre appareil a pu le valider entre-temps). Sans passation
+           (aucune version d'`OpusApp` ne l'omet), la saisie ne s'ouvre pas
+           pour autant : elle dit la phrase de la base. */
+        if (r.devis && r.devis.statut === 'remis') {
+          if (rappels.current.onDevisValide) passerALaFiche(r.devis, null);
+          else {
+            setErreurLecture(REFUS_VALIDATION.OP003_devis);
+            setEtat('echec');
+          }
+          return;
+        }
         f = api.fileDuDevis({
           devisId: r.devis.id, devis: r.devis, devisEnBase: true, lignesEnBase: r.lignes, horloge: r.devis.generation,
         });
