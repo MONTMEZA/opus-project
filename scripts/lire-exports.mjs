@@ -145,8 +145,16 @@ const MAGIE_HERMES = Buffer.from([0xc6, 0x1f, 0xbc, 0x03, 0xc1, 0x03, 0x19, 0x1f
    sur le téléphone de chaque utilisateur, et rien ne le tenait — à 2c-2 il
    ne restait que 11 707 octets sans que personne ne l'ait vu venir. LE
    RELEVER EST UNE DÉCISION DU PROPRIÉTAIRE, PAS UN RÉGLAGE : on cherche
-   d'abord ce qui a grossi. */
-const PLAFOND_HBC_IOS = 8127733;
+   d'abord ce qui a grossi.
+   RELEVÉ UNE FOIS, de 100 000 octets, le 14/12/2026 (décision du
+   propriétaire, « Relever l'alarme », au début de 2c-3b-4) : il ne restait
+   que 15 023 octets de marge (mesuré par GitHub sur `83813ff`, après
+   l'allègement de 2c-3b-2), et 2c-3b-4 en coûte probablement 15 à 50 000.
+   Le gros levier qui restait — sortir la démonstration sans `.env` du
+   paquet publié, environ −103 Ko — est un lot à part, pas décidé.
+   8 127 733 + 100 000 = 8 227 733. La règle « prévenir sous 15 000 octets
+   de marge » ne change pas. */
+const PLAFOND_HBC_IOS = 8227733;
 /* LE SEUIL OÙ L'ON PRÉVIENT, en octets de marge sous le plafond — la
    décision du propriétaire du 02/12/2026 (« Garder la limite », TECHNIQUE-1
    de M1) : plus de budget par étape ; le plafond reste la seule limite, et

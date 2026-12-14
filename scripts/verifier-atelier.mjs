@@ -231,7 +231,7 @@ console.log('\nCe qui tourne tout seul');
        02/12/2026, « Garder la limite » ; étape 0 de M2) : `lire-exports` ne
        tourne que dans GitHub, après les exports — rien de cette commande ne
        tenait ses deux nombres. Ils sont écrits ICI en dur : relever le
-       plafond (8 127 733 octets) ou toucher au seuil (15 000 octets de
+       plafond (8 227 733 octets, relevé de 100 000 le 14/12/2026) ou toucher au seuil (15 000 octets de
        marge) se DÉCIDE, dans les deux fichiers et le même commit. Et la
        ligne « ⚠ » PRÉVIENT, elle ne refuse pas : elle est un `console.log`
        sous un `if` qui compare la marge au seuil, jamais un `verifier(` ; le
@@ -240,8 +240,8 @@ console.log('\nCe qui tourne tout seul');
     const declarations = (nom) => (lecteurSans.match(new RegExp(`\\b(?:const|let|var)\\s+${nom}\\b[^;]*;`, 'g')) || []);
     const plafond = declarations('PLAFOND_HBC_IOS');
     const seuil = declarations('SEUIL_POUR_PREVENIR');
-    verifier('…et `lire-exports` a son plafond du .hbc iOS en dur, une seule fois : 8 127 733 octets (le relever est une décision du propriétaire)',
-      plafond.length === 1 && plafond[0] === 'const PLAFOND_HBC_IOS = 8127733;', plafond.join(' | ') || 'aucune déclaration');
+    verifier('…et `lire-exports` a son plafond du .hbc iOS en dur, une seule fois : 8 227 733 octets (le relever est une décision du propriétaire)',
+      plafond.length === 1 && plafond[0] === 'const PLAFOND_HBC_IOS = 8227733;', plafond.join(' | ') || 'aucune déclaration');
     const usages = (lecteurSans.match(/\bSEUIL_POUR_PREVENIR\b/g) || []).length;
     const iSi = lecteurSans.indexOf('if (PLAFOND_HBC_IOS - taille < SEUIL_POUR_PREVENIR) {');
     const blocSi = iSi < 0 ? '' : lecteurSans.slice(iSi, lecteurSans.indexOf('\n  }', iSi) + 4);
@@ -364,7 +364,7 @@ console.log('\nLe plafond du .hbc iOS, éprouvé par deux faux paquets (2c-3b, �
      et, dans `paquet-ios/`, `metadata.json` et UN `.hbc` sous
      `_expo/static/js/ios/`. Ce `.hbc` est un fichier CREUX (`ftruncateSync` :
      aucun octet écrit, le disque ne bouge pas), de taille exacte : le
-     plafond + 1 (8 127 734) dans le premier, le plafond (8 127 733) dans le
+     plafond + 1 (8 227 734) dans le premier, le plafond (8 227 733) dans le
      second. Puis `node scripts/lire-exports.mjs --dans <dossier>` sur chacun.
 
      CE QU'ON JUGE : la LIGNE du plafond, jamais le code de sortie. Il vaut 1
@@ -372,8 +372,8 @@ console.log('\nLe plafond du .hbc iOS, éprouvé par deux faux paquets (2c-3b, �
      pas les textes du tampon, les autres exports manquent) ; la ligne du
      plafond s'imprime quand même, que les autres vérifications passent ou
      non. Exigé : exactement UNE ligne « … ne dépasse pas le plafond de … »
-     par passage ; en « ✘ » avec 8 127 734 puis 8 127 733 pour le premier, en
-     « ✔ » avec 8 127 733 deux fois pour le second (les chiffres lus sans les
+     par passage ; en « ✘ » avec 8 227 734 puis 8 227 733 pour le premier, en
+     « ✔ » avec 8 227 733 deux fois pour le second (les chiffres lus sans les
      séparateurs de milliers, qui sont l'affaire de `enOctets`). Le dossier
      temporaire est retiré dans un `finally`, par son chemin rendu par
      `mkdtempSync`, et rien d'autre.
@@ -383,7 +383,7 @@ console.log('\nLe plafond du .hbc iOS, éprouvé par deux faux paquets (2c-3b, �
      d'échec — le `verifier(…)` du plafond remplacé par un `console.error`
      qui écrit la même ligne « ✘ » : `lire-exports` rendait 0 et « ✔ Les
      quatre paquets se lisent comme il faut » sur un vrai `.hbc` de
-     8 127 734 octets, et ce contrôle restait vert. D'où, pour chaque faux
+     8 227 734 octets, et ce contrôle restait vert. D'où, pour chaque faux
      paquet : le bilan « ✘ N vérification(s) en échec » existe, N vaut le
      nombre de lignes « ✘ » écrites, le code de sortie vaut 1 ; et
      N(plafond + 1) = N(plafond) + 1 — un octet de plus, un échec COMPTÉ de
@@ -391,7 +391,7 @@ console.log('\nLe plafond du .hbc iOS, éprouvé par deux faux paquets (2c-3b, �
      l'en-tête Hermes (`MAGIE_HERMES` de `lire-exports`, écrite ici en toutes
      lettres) : une comparaison qui exempterait le vrai bytecode passerait
      sinon, puisqu'un faux paquet sans cet en-tête n'en est pas. */
-  const PLAFOND = 8127733;
+  const PLAFOND = 8227733;
   const chiffres = (t) => [...t].filter((c) => c >= '0' && c <= '9').join('');
   const passer = (taille) => {
     const dossier = mkdtempSync(path.join(tmpdir(), 'atelier-plafond-'));
@@ -432,11 +432,11 @@ console.log('\nLe plafond du .hbc iOS, éprouvé par deux faux paquets (2c-3b, �
      d'échecs qu'il y a de lignes « ✘ », et le code vaut 1. */
   const compte = (o) => o.annonce !== null && o.annonce === o.croix && o.annonce > 0 && o.r && o.r.status === 1;
   const auDela = passer(PLAFOND + 1);
-  verifier('un faux paquet iOS dont le .hbc fait le plafond + 1 (8 127 734 octets) donne la ligne « ✘ le .hbc iOS (8 127 734 octets) ne '
-    + 'dépasse pas le plafond de 8 127 733 octets » — la comparaison de lire-exports au plafond, éprouvée (CTL-2)',
+  verifier('un faux paquet iOS dont le .hbc fait le plafond + 1 (8 227 734 octets) donne la ligne « ✘ le .hbc iOS (8 227 734 octets) ne '
+    + 'dépasse pas le plafond de 8 227 733 octets » — la comparaison de lire-exports au plafond, éprouvée (CTL-2)',
   auDela.creux === PLAFOND + 1 && juger(auDela, '✘', `${PLAFOND + 1}${PLAFOND}`), detail(auDela));
   const pile = passer(PLAFOND);
-  verifier('…et un faux paquet dont le .hbc fait EXACTEMENT le plafond (8 127 733 octets) donne la même ligne en « ✔ » : le plafond est '
+  verifier('…et un faux paquet dont le .hbc fait EXACTEMENT le plafond (8 227 733 octets) donne la même ligne en « ✔ » : le plafond est '
     + 'permis, un octet de plus ne l’est pas',
   pile.creux === PLAFOND && juger(pile, '✔', `${PLAFOND}${PLAFOND}`), detail(pile));
   verifier('…et la ligne du plafond COMPTE : pour chaque faux paquet, le bilan « ✘ N vérification(s) en échec » annonce autant d’échecs '
