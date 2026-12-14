@@ -7228,7 +7228,7 @@ ne lit vos brouillons. Les sept questions du cahier (§10.2) :
   1er janvier 2027 à Paris, il deviendra « DEV-2027-···· » : c'est voulu.)
 - [x] 3. **Oui (09/12).** Les trois présentations (Épuré, Classique, Compact), et votre logo
   s'il y en a un : rien n'a bougé ?
-- [x] 4. **Non (09/12) : « sa marche pas sans wifi mais le message et en anglais », puis « tout en anglais », avec une capture. Un vrai défaut, corrigé le jour même : voir « Après la correction du 09/12 — l'erreur réseau d'Expo », juste en dessous. À REFAIRE après `git pull`.** Le mode avion, Opus Dev resté OUVERT : ouvrez un aperçu → un
+- [x] 4. **Non (09/12) : « sa marche pas sans wifi mais le message et en anglais », puis « tout en anglais », avec une capture. Un vrai défaut, corrigé le jour même : voir « Après la correction du 09/12 — l'erreur réseau d'Expo », juste en dessous. À REFAIRE après `git pull`. Refaite le 14/12/2026 (question 5 de 2c-3b-2) : oui.** Le mode avion, Opus Dev resté OUVERT : ouvrez un aperçu → un
   message « [lecture du devis] … » et « Réessayer » ? Retirez le mode
   avion, touchez « Réessayer » → l'aperçu s'ouvre ? (Une bande
   « Disconnected » ou une fenêtre « Could not connect to development
@@ -7676,7 +7676,7 @@ Nommés dans ses comptes rendus :
 **(a) À vous, quand vous pourrez** (vous l'avez dit le 09/12 : « je testerai
 plus tard »)
 
-- [ ] Refaire la question 4 de 2c-3a : un brouillon, le mode avion,
+- [x] **Fait le 14/12/2026 (question 5 de 2c-3b-2) : oui.** Refaire la question 4 de 2c-3a : un brouillon, le mode avion,
   « Aperçu du devis ». En gros et en rouge : « [lecture du devis] Pas de
   connexion. Vérifiez votre réseau, puis réessayez. » La petite ligne grise
   en dessous reste en anglais : c'est voulu, elle n'existe que dans Opus
@@ -8386,7 +8386,11 @@ d'Opus Dev la montre.
   `b5267c6b8a529d707908d5f4da9a8661` (l'ancien) ; une fois la pièce collée,
   il doit valoir `771f8a4335f8ace3f8f189ea65127f2b`. **Au plus tard avant
   2c-3b-4b.**
-- [ ] **Rien de 2c-3b-2 n'a été vu sur votre iPhone.** Les cinq questions
+- [x] **2c-3b-2 essayé sur votre iPhone le 14/12/2026 : « 1 oui / 2 oui /
+  3 oui / 4 oui / 5 oui ».** Fait après un `git pull` jusqu'à `1ee4489`,
+  AVANT la migration 2 : une exception vérifiée (le seul changement pour le
+  téléphone, `'devis'` dans `ESPACES_PRIVES`, ne sert à rien avant
+  2c-3b-4 ; CLAUDE.md, « ESSAYÉ SUR L'IPHONE le 14/12/2026 »). Les cinq questions
   (cahier §10.4), après `git pull` et `npx expo start -c`, dans Opus Dev :
   (1) « Mes devis » → « Exemple : devis validé » : `DEV-2026-0001` en haut
   à droite, « Date : 10/12/2026 », « Document d’essai — sans valeur » en

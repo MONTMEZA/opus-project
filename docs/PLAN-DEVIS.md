@@ -5179,8 +5179,10 @@ saura le refaire.
 - **CONTRE-SEC-1, une condition de 2c-3b-4b** : rien n'empêche encore la
   base de valider un devis dont la page porte un « [à compléter : …] » sans
   point dans « Pour le remettre » ;
-- **rien de 2c-3b n'a été vu sur l'iPhone** : cinq questions attendent après
-  2c-3b-2 (cahier §10.4), dont Er et Tv, et le mode avion ;
+- **2c-3b-2 essayé sur l'iPhone le 14/12/2026** : « oui » aux cinq questions
+  (cahier §10.4), dont Er et Tv égales sous Hermes, les coupures de page de
+  l'exemple validé égales à celles d'« Exemple : 5 postes », et le mode
+  avion ;
 - au navigateur, la bande « APERÇU » de l'afficheur couvre aussi la page
   de l'exemple validé, et couvrirait un vrai devis validé ouvert au
   navigateur (PAGE-7, à régler en 2c-3b-4) ; une connexion temps réel, pour

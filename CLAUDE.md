@@ -17102,6 +17102,9 @@ d'erreur se relève sur l'appareil, jamais de mémoire.**
 après `git pull` (e45b6cd et 557338e). Il doit voir en gros « [lecture du
 devis] Pas de connexion. Vérifiez votre réseau, puis réessayez. » ; la
 petite ligne grise en dessous reste en anglais, exprès (Opus Dev seulement).
+**Refaite le 14/12/2026, avec la question 5 de 2c-3b-2 : « oui »** — la
+phrase française, puis « Réessayer » qui rouvre l'aperçu (voir « Valider et
+numéroter un devis — étape 2c-3b », « ESSAYÉ SUR L'IPHONE le 14/12/2026 »).
 
 Les sept questions, telles qu'il les a reçues :
 
@@ -17241,7 +17244,12 @@ Vérifié : les 60 contrôles, le linter à 32, l'export iOS lu (`.hbc`
 8 090 465 octets, la nouvelle phrase de la bande dedans), sept sabotages
 puis six, tous refusés ; une relecture adverse (deux angles, un
 contradicteur par constat) : 16 constats, aucun grave, deux corrigés
-(`557338e`). **Pas encore revu sur l'iPhone.**
+(`557338e`). **Revu sur l'iPhone le 14/12/2026** (question 5 de 2c-3b-2,
+par le propriétaire, dans Opus Dev) : en mode avion, l'aperçu dit
+« [lecture du devis] Pas de connexion. Vérifiez votre réseau, puis
+réessayez. », puis « Réessayer » le rouvre. **La bande du haut au
+démarrage sans réseau, elle, n'a pas été revue**, ni les envois de
+fichiers hors ligne.
 
 ### Valider et numéroter un devis — étape 2c-3b (10-12/12/2026, en cours)
 
@@ -17280,7 +17288,7 @@ relectures sont dans le dossier de travail de la session, pas dans le
 dépôt : le cahier sera archivé dans `docs/CAHIER-LOT-2C-3B.md` après l'essai
 sur l'iPhone de 2c-3b-4. Une relecture par livraison (« Accélérer »).
 
-**Où on en est, le 12/12/2026.** 2c-3b se livre en cinq fois, une à la
+**Où on en est, le 12/12/2026 (mis à jour le 14/12).** 2c-3b se livre en cinq fois, une à la
 fois, chacune avec sa relecture et ses essais (cahier §0.3) ; **une
 migration passe TOUJOURS avant le `git pull`.**
 
@@ -17289,7 +17297,7 @@ migration passe TOUJOURS avant le `git pull`.**
 | **2c-3b-0** | des contrôles, le poids, les refus définitifs ; rien de visible | faite, poussée (10/12) |
 | **2c-3b-1** | la base SAIT valider : le statut `remis`, le numéro, le compteur, le bloc figé, `apercu_du_devis`, `valider_devis`, l'export | faite, **migrée le 11/12 à 16 h 45**, essayée sur la vraie base ; **reste une pièce à coller dans l'éditeur SQL** (plus bas) |
 | **2c-3b-2** | la page d'un devis validé (le gabarit 6), à côté de celle de l'aperçu ; l'aperçu en UN appel | faite, poussée (11-12/12), essayée sur la vraie base le 12/12 ; **pas encore vue sur l'iPhone** |
-| **2c-3b-3** | le document rangé : l'espace privé `devis`, `ranger_le_document`, `mes_devis_en_liste` | à faire : la **migration 2**, puis la fonction `compte` redéployée et relue par son empreinte, **puis** seulement le `git pull` |
+| **2c-3b-3** | le document rangé : l'espace privé `devis`, `ranger_le_document`, `mes_devis_en_liste` | construite et poussée (13/12 : `1c5aba1`, `57a98c1`, `55767ea`, `1ee4489`) ; reste la **migration 2**, puis la fonction `compte` redéployée et relue par son empreinte. Le `git pull` est déjà fait, par EXCEPTION mesurée (plus bas) |
 | **2c-3b-4a** | la fiche d'un devis validé, « Mes devis », les portes, la suppression (Q2) | à faire ; **arrêt, et le propriétaire prévenu, si la marge du poids passe sous 15 000 octets** |
 | **2c-3b-4b** | le bouton « Valider et numéroter », la confirmation, la chaîne, « Ranger le document », « Rouvrir », les textes légaux et leur `VERSION` | à faire |
 
@@ -17832,10 +17840,43 @@ Ce que l'essai a vu, et qui reste (`docs/A-FAIRE.md`, « Après l'étape
 | la vraie base | la migration 1 (11/12) ; deux essais (161 et 83 vérifications) ; relevé du 12/12 à 13 h 11 UTC, puis du 13/12 à 13 h 55 UTC : le corps de `rendus_acceptes()` porte le seul triplet {3, 5, 6} (LU : le rôle de lecture ne peut pas l'exécuter), 0 bloc figé, 0 devis « à ranger », 0 devis validé ; `preparer_suppression_compte` toujours l'ancienne |
 | GitHub | « Vérifier » vert sur `550b609`, les deux jobs |
 
-#### PAS ENCORE ESSAYÉ SUR L'IPHONE
+#### ESSAYÉ SUR L'IPHONE le 14/12/2026 (2c-3b-2)
 
-Rien de 2c-3b n'a été vu sur un téléphone. Les cinq questions de 2c-3b-2
-(cahier §10.4), à poser après `git pull` et `npx expo start -c` :
+Par le propriétaire, dans Opus Dev, après `cd C:\dev\opus`, `git pull` et
+`npx expo start -c`. Ses réponses, mot pour mot : **« 1 oui / 2 oui /
+3 oui / 4 oui / 5 oui »**.
+
+> **Ce `git pull` est allé jusqu'à `1ee4489`, c'est-à-dire 2c-3b-3 compris,
+> AVANT la migration 2** — contre l'ordre écrit plus haut et contre le titre
+> des commits `55767ea` et `1ee4489` (« NE PAS FAIRE git pull AVANT LA
+> MIGRATION 2c-3b-3 »). **Une exception MESURÉE, pas une règle nouvelle** :
+> vérifié juste avant (`git diff 550b609 1ee4489 -- src App.js index.js
+> app.json app.config.js package.json package-lock.json`), le seul
+> changement pour le téléphone est le mot `'devis'` ajouté à
+> `ESPACES_PRIVES` (`storage.js`), lu seulement par `envoyerFichier` et
+> `adresseTemporaire` pour cet espace — qu'aucun écran n'utilise avant
+> 2c-3b-4 ; aucun paquet nouveau, donc pas de `npm ci`. Le danger que
+> l'ordre garde (un document envoyé dans `devis` avant que la fonction
+> `compte` sache le retirer) ne peut pas arriver tant qu'il n'y a pas de
+> bouton : la migration 2 et la fonction `compte` doivent donc être en place
+> AVANT 2c-3b-4, pas avant ce `git pull`. Le prochain `git pull` qui
+> touchera la base reprend la règle.
+
+| question | ce que la réponse établit |
+|---|---|
+| 1 | la page validée de l'exemple, imprimée par WebKit et tamponnée par `tamponnerValide` sous Hermes, porte `DEV-2026-0001`, « Date : 10/12/2026 », « Document d’essai — sans valeur » sur chaque page, aucun « APERÇU », et le pied numéroté |
+| 2 | dans les trois présentations, le numéro tient sur sa ligne et **les pages coupent au même endroit que celles d'« Exemple : 5 postes »** : la ligne vide et invisible qui remplace « APERÇU » tient les coupures sous WebKit, comme K.6 le mesurait sous Chromium. VU à l'œil, pour cet exemple seulement |
+| 3 | **Er `542efddb` et Tv `ce041130` égales sous Hermes**, les neuf autres inchangées : le téléphone compose la page validée et la tamponne octet pour octet comme `node` |
+| 4 | sur un de ses brouillons, la même page qu'avant et « Base et téléphone : identiques », par l'appel UNIQUE à `apercu_du_devis` (Hermes, PostgREST, PostgreSQL 17, ses vraies données) |
+| 5 | la correction du fetch d'Expo (`e45b6cd`, `557338e`) tient sur l'iPhone : en mode avion, la phrase française, puis « Réessayer » rouvre l'aperçu. C'était aussi la question 4 de 2c-3a, à refaire depuis le 09/12 |
+
+Ce que ces réponses ne disent PAS : VoiceOver ; la page validée d'un VRAI
+devis (aucun n'est validé : seul l'exemple la montre) ; un numéro à cinq
+chiffres ; la largeur de `0001` dans la place de `0000` MESURÉE (elle est
+vue, pas mesurée) ; le temps d'ouverture ; la bande du haut au démarrage
+sans réseau.
+
+Les cinq questions, telles qu'il les a reçues (cahier §10.4) :
 
 1. « Mes devis » → « Exemple : devis validé » : la page porte-t-elle
    `DEV-2026-0001` en haut à droite, « Date : 10/12/2026 », « Document
@@ -17857,11 +17898,10 @@ Rien de 2c-3b n'a été vu sur un téléphone. Les cinq questions de 2c-3b-2
 
 #### Ce qui n'a PAS été vérifié
 
-- **rien sur l'iPhone** (ci-dessus) : ni la page validée imprimée par
-  WebKit, ni la largeur de `0001` dans la place réservée par `0000` sous
-  WebKit (MESURÉE à 0,00 px sous Chromium seulement, indicatif ; DÉDUITE
-  pour l'iPhone des chiffres tabulaires d'Inter), ni Er et Tv sous
-  Hermes ;
+- **sur l'iPhone, le détail** (l'essai du 14/12 l'a vu en bloc, ci-dessus) :
+  VoiceOver ; la largeur de `0001` dans la place réservée par `0000` sous
+  WebKit, MESURÉE à 0,00 px sous Chromium seulement, et seulement VUE sur
+  l'iPhone ; un numéro à cinq chiffres ; la page validée d'un vrai devis ;
 - **sur la vraie base** : OP033 et OP003 « déjà validé (n° …) » avec une
   autre empreinte ; OP032 pour une attestation absente ; un devis inventé,
   et B sur `valider_devis` (OP027 n'y a été vu que sur `apercu_du_devis`) ;
@@ -17885,9 +17925,10 @@ Rien de 2c-3b n'a été vu sur un téléphone. Les cinq questions de 2c-3b-2
   textes de 2c-3b-4b ne sont pas encore écrits.
 
 La suite : `docs/A-FAIRE.md`, « Après l'étape 2c-3b-0 », « -1 » et « -2 » ;
-`docs/PLAN-DEVIS.md` 10.34. L'étape suivante est **2c-3b-3**, le document
-rangé, avec la migration 2 et la fonction `compte` redéployée AVANT le
-`git pull`.
+`docs/PLAN-DEVIS.md` 10.34. **2c-3b-3**, le document rangé, est construit
+et poussé (13/12) ; ce qui reste est sa migration 2 et la fonction `compte`
+redéployée et relue par son empreinte — AVANT 2c-3b-4 (le `git pull` de
+2c-3b-3 est déjà fait, par l'exception du 14/12, plus haut).
 
 ## L'icône d'Opus — le logo du propriétaire (02/11/2026)
 
