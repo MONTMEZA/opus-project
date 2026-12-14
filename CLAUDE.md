@@ -1282,6 +1282,9 @@ deux se lancent. Voir « Les essais SQL tournent tout seuls ».
 > **Depuis le 10/12/2026 (2c-3b-1) : 47 entrées.** 36 essais (l'essai 55 en
 > plus), 9 procédures à deux sessions (cinq de plus, dont P4 b), 2 parités.
 
+> **Depuis le 13/12/2026 (2c-3b-3) : 48 entrées.** 37 essais (l'essai 56 en
+> plus), 9 procédures, 2 parités.
+
 **Deux règles de livraison depuis 2c-3b-2 (11-12/12/2026)** : une page de
 devis qui change (une version de la composition ou du gabarit qui monte)
 part AVEC une migration d'une ligne qui ajoute le triplet nouveau à
@@ -17288,7 +17291,7 @@ relectures sont dans le dossier de travail de la session, pas dans le
 dépôt : le cahier sera archivé dans `docs/CAHIER-LOT-2C-3B.md` après l'essai
 sur l'iPhone de 2c-3b-4. Une relecture par livraison (« Accélérer »).
 
-**Où on en est, le 12/12/2026 (mis à jour le 14/12).** 2c-3b se livre en cinq fois, une à la
+**Où on en est, le 12/12/2026 (mis à jour le 14/12 au soir).** 2c-3b se livre en cinq fois, une à la
 fois, chacune avec sa relecture et ses essais (cahier §0.3) ; **une
 migration passe TOUJOURS avant le `git pull`.**
 
@@ -17296,8 +17299,8 @@ migration passe TOUJOURS avant le `git pull`.**
 |---|---|---|
 | **2c-3b-0** | des contrôles, le poids, les refus définitifs ; rien de visible | faite, poussée (10/12) |
 | **2c-3b-1** | la base SAIT valider : le statut `remis`, le numéro, le compteur, le bloc figé, `apercu_du_devis`, `valider_devis`, l'export | faite, **migrée le 11/12 à 16 h 45**, essayée sur la vraie base ; **reste une pièce à coller dans l'éditeur SQL** (plus bas) |
-| **2c-3b-2** | la page d'un devis validé (le gabarit 6), à côté de celle de l'aperçu ; l'aperçu en UN appel | faite, poussée (11-12/12), essayée sur la vraie base le 12/12 ; **pas encore vue sur l'iPhone** |
-| **2c-3b-3** | le document rangé : l'espace privé `devis`, `ranger_le_document`, `mes_devis_en_liste` | construite et poussée (13/12 : `1c5aba1`, `57a98c1`, `55767ea`, `1ee4489`) ; reste la **migration 2**, puis la fonction `compte` redéployée et relue par son empreinte. Le `git pull` est déjà fait, par EXCEPTION mesurée (plus bas) |
+| **2c-3b-2** | la page d'un devis validé (le gabarit 6), à côté de celle de l'aperçu ; l'aperçu en UN appel | faite, poussée (11-12/12), essayée sur la vraie base le 12/12, **vue sur l'iPhone le 14/12** (« oui » aux cinq questions) |
+| **2c-3b-3** | le document rangé : l'espace privé `devis`, `ranger_le_document`, `mes_devis_en_liste` | faite (13/12 : `1c5aba1`, `57a98c1`, `55767ea`, `1ee4489`), **migrée le 14/12 à 19 h 41**, la fonction `compte` en version 7 (19 h 44), essayée sur la vraie base (119 vérifications justes) ; rien à refaire sur le PC : le `git pull` était déjà fait, par EXCEPTION mesurée (plus bas) |
 | **2c-3b-4a** | la fiche d'un devis validé, « Mes devis », les portes, la suppression (Q2) | à faire ; **arrêt, et le propriétaire prévenu, si la marge du poids passe sous 15 000 octets** |
 | **2c-3b-4b** | le bouton « Valider et numéroter », la confirmation, la chaîne, « Ranger le document », « Rouvrir », les textes légaux et leur `VERSION` | à faire |
 
@@ -17553,7 +17556,8 @@ aucune `security definer` ouverte à `anon`.
 > disparu, il se refait depuis la définition de
 > `preparer_suppression_compte()` dans `schema.sql` (13.6) ; le md5 du
 > corps attendu dit si c'est la bonne. Relevé le 12/12/2026 à 13 h 11 UTC,
-> puis le 13/12 à 13 h 55 UTC : le corps de la vraie fonction a toujours le
+> puis le 13/12 à 13 h 55 UTC, et le 14/12 avant et après la migration 2 :
+> le corps de la vraie fonction a toujours le
 > md5 `b5267c6b8a529d707908d5f4da9a8661` (l'ancienne) ; après la pièce, il
 > doit valoir `771f8a4335f8ace3f8f189ea65127f2b`, à relire par le
 > connecteur de lecture. Sans elle, la vraie base garde l'interblocage —
@@ -17759,6 +17763,188 @@ Ce que l'essai a vu, et qui reste (`docs/A-FAIRE.md`, « Après l'étape
   15 h 50 UTC (inutilisables, mais présentes : le connecteur refuse un
   `delete`).
 
+#### 2c-3b-3 — le document rangé (13-14/12/2026)
+
+**Ce qui est construit** (`1c5aba1`, `57a98c1`, `55767ea`, `1ee4489`, le
+13/12) — rien qu'un écran utilise encore : le geste « Ranger le document »
+naît en 2c-3b-4.
+
+- **La section 56 de `schema.sql`** : l'espace PRIVÉ `devis` (PDF seulement,
+  10 485 760 octets au plus, sans versions) ; trois règles sur
+  `storage.objects`, `to authenticated`, par `mes_entreprises()` — « envoi de
+  mes devis » (son dossier, le nom exact `<pro_id>/<devis_id>.pdf`, ET un
+  devis VALIDÉ de ce nom), « lecture de mes devis », « suppression de mes
+  devis » (la décision Q2 : une exception à D5 pour ce seul espace) ;
+  **aucune règle de remplacement** ;
+- **`ranger_le_document(p_devis)`** (`security definer`) : OP027 d'abord,
+  puis OP034 (pas validé ; document absent, autre type que PDF, taille hors
+  de 1 à 10 485 760, eTag d'une autre forme) ; elle relit le fichier dans
+  `storage.objects` et n'écrit que les quatre colonnes du document du bloc
+  figé (chemin, octets, eTag, date) ; le même fichier rangé deux fois rend
+  `deja: true` ;
+- **`mes_devis_en_liste(p_limite)`** (`security invoker`) : trois états,
+  `a_ranger` (validé, et le fichier présent n'est pas celui qui a été rangé
+  — le même nom, le même eTag ET la même taille, depuis SEC-1/STO-1), puis
+  `brouillon`, puis `valide`, le plus récent d'abord ; 201 au plus ;
+- **SEC-2** : un devis validé ne bouge plus quand son lien passe à vide
+  (un retour en tête de `tient_le_devis`), et sa ventilation ne s'écrit plus
+  (`fige_la_ventilation`, OP003, sur `devis_tva`) ;
+- **la fonction `compte`** vide aussi `devis` (sept espaces) ;
+  `ESPACES_PRIVES` (`storage.js`) gagne `devis` — la seule ligne de `src/`
+  qui change ; l'export ne change pas (les colonnes du document sortent avec
+  `mes_devis_valides`) ;
+- l'essai 56 (15 refus ; 116 valeurs jugées, 124 après le banc, 134 après
+  les corrections), le groupe 24 de l'essai 55 ; `npm run essais-sql` passe à
+  **48 entrées**.
+
+Le banc (64 sabotages) a fermé cinq trous ; la relecture unique (SEC, STO,
+CTL, un contradicteur par constat) n'a trouvé aucun grave, et ses moyens
+sont corrigés par `1ee4489` (SEC-1/STO-1, CTL-1). Le reste :
+`docs/A-FAIRE.md`, « Après l'étape 2c-3b-3 ».
+
+**La migration 2**, construite par un script qui PREND chaque morceau dans
+`schema.sql` (md5 `b077f648455dd5812b7e9e7ee887353a`, HEAD `d2f539a`), jamais
+dans le prototype du cahier : 20 ordres, le stockage d'abord ; aucune ligne
+qui commence par `drop`, `delete` ou `truncate` ; les règles créées SOUS
+CONDITION dans des blocs `do` ; aucun rattrapage. **Le transport du
+connecteur compte, comme aux migrations des lots 1 (22/10) et 2a (04/11)** :
+`tient_le_devis` porte 52 barres obliques inverses, dont 26 séquences `\u`,
+dont le connecteur change 24 en vrais caractères — les 2 de la ligne du code postal, à deux barres, arrivent intactes (la règle du lot 1 : n barres
+suivies de `uXXXX`, n impair → n − 1 barres et le caractère ; n pair →
+intact). D'où trois fichiers : le texte ENVOYÉ (21 678 octets, md5
+`34f9afc9…`), le texte REÇU (21 602 octets, md5
+`863e4eb216be6f3f811f47eec6536862`), et la forme GARDÉE (22 146 octets), un
+bloc `do` qui compare le md5 du texte REÇU — calculée sur l'envoyé, la garde
+REFUSE (MESURÉ). Le corps de `tient_le_devis` déjà sur la vraie base,
+`94d05810…`, est bien la forme reçue du corps brut de `6ecc469`
+(`3d652a5f…`) : la règle du transport le prédit au caractère près.
+
+Simulée deux fois sur une imitation de la vraie base (avec la forme reçue de
+`tient_le_devis` et l'ancienne `preparer_suppression_compte`) ; un second
+regard indépendant : « conforme avec réserves », quatre mineures ; les
+trois premières levées avant l'envoi (le relevé après a gagné le verdict
+98 : les six anciens espaces, les dix anciennes règles, seize fonctions
+voisines et neuf déclencheurs, inchangés ; et le lisez-moi nomme la
+migration), la quatrième — les md5 attendus des règles neuves, mesurés sur
+PostgreSQL 16 et seulement DÉDUITS pour la 17 — tranchée par le relevé
+après (verdict 99 vrai). Les verrous (MESURÉS sur PostgreSQL 16, dans la simulation ; jamais sur la 17) : une lecture de `storage.objects`, une
+écriture d'une ligne de devis (`devis_tva`) ou un envoi en cours la font renoncer en 5 s
+(55P03), d'où Opus fermé sur les deux iPhone.
+
+**Appliquée le 14/12/2026 à 19 h 41 (heure de Paris)** — migration
+`lot_2c_3b_3_document_range`, version `20261214184122` en UTC —, avec
+l'accord du propriétaire (« Oui c'est fermé sur les deux, vas-y »), en UN
+envoi, la garde acceptant le md5 reçu. Relevé AVANT, par la forme : 0
+requête active, 0 transaction ouverte, 0 session illisible ; `tient_le_devis`
+`94d05810…` ; 10 règles sur `storage.objects`, 6 espaces, 133 fonctions,
+aucun devis validé. Relevé APRÈS, identique à la simulation :
+`tient_le_devis` `d980c2a5…` ; `ranger_le_document` (`32303e54…`, definer),
+`mes_devis_en_liste` (`47dcd223…`), `fige_la_ventilation` (`8e4f4e0a…`) et son
+déclencheur sur `devis_tva` ; l'espace `devis` privé, 10 485 760 octets,
+`application/pdf`, `DISABLED`, `STANDARD`, vide ; 13 règles ; 136 fonctions ;
+aucune fonction de déclencheur ni aucune `security definer` ouverte à
+`anon` ; et **aucune ligne réécrite** (les empreintes `id:xmin` des devis,
+des lignes, des ventilations, d'`emetteur`, des fiches pro et des objets du
+stockage, inchangées). `preparer_suppression_compte` reste l'ancienne
+(`b5267c6b…`) : la pièce de l'éditeur de 2c-3b-1 n'est toujours pas collée.
+
+**La fonction `compte`, version 7**, déployée à 19 h 44 (`verify_jwt` faux,
+inchangé) et RELUE : `index.ts`, 10 666 octets, SHA-256
+`4e7d7cb85321d4492413ddb8f5a22d8886e3b639b7e7abc1a59df89cd2e29658`, celui du
+dépôt. L'outil de relecture (`relire_compte.py`, dossier de travail) a d'abord
+pris pour la réponse du connecteur… son propre code source, imprimé plus haut
+dans le transcript (il cherche `"slug":"compte"` et `"files"`, que son code
+contient) : relu à part, conforme. Un outil qui cherche un motif dans un
+transcript doit chercher la DERNIÈRE réponse de l'outil, pas le premier texte
+qui lui ressemble.
+
+**Les avertissements des commits `1c5aba1`, `57a98c1`, `55767ea` et
+`1ee4489` (« NE PAS FAIRE git pull AVANT LA MIGRATION 2c-3b-3 ») ne valent
+plus** depuis le 14/12 à 19 h 44 (la migration, puis `compte`). Le `git pull`
+était déjà fait, par l'exception mesurée du 14/12 (plus bas) : il n'y a rien
+à refaire sur le PC.
+
+**L'essai sur la vraie base**, le 14/12 de 19 h 45 à 19 h 46 (heure de
+Paris), par `curl` (la clé publiable et le jeton de chaque compte), avec
+trois comptes jetables à Brest — un artisan A (sur la preuve SIRET d'essai
+qui porte un n° de TVA publié, pour ne pas appeler VIES), un artisan B, un
+particulier P —, les deux preuves SIRET d'essai réécrites pour eux avec
+l'accord du propriétaire ; quatre devis de A (D1, D4, D5 validés,
+`DEV-2026-0001` à `0003` ; D2 brouillon), chaque écriture avec un numéro en
+millisecondes strictement croissant, aucune OP015 ni OP016 — **119
+vérifications justes, 0 en échec, 26 observations, 185 requêtes, aucune
+reprise** :
+
+| | résultat |
+|---|---|
+| un visiteur, sur les deux fonctions | 401 · 42501 |
+| `ranger_le_document` d'un brouillon · d'un devis validé avant tout envoi | 400 · OP034 « pas validé » · « pas arrivé » |
+| un PNG déclaré `image/png` · 10 Mio + 1 octet | 400 · 415 · 400 · 413 |
+| un vrai PDF au nom d'un brouillon, dans le dossier de B, dans un sous-dossier, en `.html` | 400 · 403 ×4 (la règle d'envoi) |
+| A envoie le document de D1, puis le même nom une seconde fois | 200 · puis 400 · 409 : rien de remplacé |
+| A le relit (directement, puis par une adresse signée) | 200, les octets envoyés (SHA-256) |
+| `ranger_le_document(D1)`, deux fois | 200 `deja: false`, puis `deja: true` ; le bloc figé porte le chemin, la taille et l'eTag RELEVÉS dans le stockage |
+| B et P : télécharger, signer, lister, retirer le document de A ; `ranger_le_document(D1)` | 400 · 404 · 400 · 404 · `[]` · rien de retiré · 400 · OP027 ; « Mes devis » vide pour eux |
+| « vider l'espace » (B, puis A) · un `DELETE` de `storage.objects` par l'API REST | 403 « Invalid role » · 406 PGRST106 (schéma non exposé) ; **aucun objet de A retiré** |
+| un PNG annoncé `application/pdf`, au nom de D4 | 200, et `ranger_le_document` l'ACCEPTE (la base ne lit que le type annoncé) |
+| un fichier rangé retiré, puis un autre envoyé au même nom sans être rangé | « Mes devis » : D4 « à ranger » (STO-1) |
+| un second rangement de D4 | 200, `deja: false` : le bloc est RÉCRIT (eTag, taille, date) — SEC-4, voulu |
+| un fichier d'exactement 10 485 760 octets | accepté par l'espace, et rangé |
+| D5 supprimé par le chemin de l'application (le document, puis le devis) · D1 aussi | 0 objet restant, le devis parti ; « Mes devis » à jour ; le compteur de A reste à 3 |
+| le ménage (P, B, A) | `preparer_suppression_compte` puis la fonction `compte` : A portait 1 document dans `devis`, retiré, aucune erreur ; reconnexions refusées |
+
+Les mesures de stockage que l'essai a enfin faites sur la version DÉPLOYÉE
+de storage-api (elles n'étaient que LUES dans `master`) :
+
+- **l'eTag d'un fichier est son MD5** (D1, D4), et un même fichier envoyé
+  sous deux noms (D1 puis D5) a le même eTag (renvoyé sous le MÊME nom après « vider » : pas joué) ;
+- **STO-2 est réel** : une adresse d'envoi SIGNÉE, créée avec `x-upsert`
+  pour un nom libre, accepte un second envoi qui REMPLACE le fichier (une
+  autre version, l'eTag du second fichier dans la liste, et, dans les
+  journaux du stockage, « ObjectCreated:Put » puis l'effacement de l'ancien).
+  Sur un nom déjà pris, l'adresse ne se crée pas (409 sans `x-upsert`, 403
+  avec). L'application ne crée jamais d'adresse d'envoi signée (lu dans
+  `src/`) ;
+- **STO-3** : `application/pdf; charset=binary` et `Application/PDF` sont
+  acceptés par l'espace et gardés TELS QUELS ; `ranger_le_document` les
+  refuse (OP034), comme décidé ;
+- **STO-5** : `list()` d'un dossier absent et `remove()` d'un chemin absent
+  rendent 200 et une liste vide (un ESPACE absent n'a pas été mesuré) ;
+- un artisan ne lit pas la fiche de l'espace (`GET /storage/v1/bucket/devis` :
+  400, « Bucket not found »).
+
+> **Un téléchargement authentifié peut venir du CACHE du réseau de
+> diffusion, sans toucher au stockage.** Le téléchargement fait juste après
+> le remplacement de STO-2 a rendu l'ANCIEN fichier : les journaux du
+> serveur disent `cf_cache_status = HIT`, et le stockage n'a jamais reçu la
+> requête. **Cinq des sept téléchargements authentifiés de A** ont été servis
+> ainsi (mesuré par le contrôle du journal) ; ceux de B, de P et du visiteur,
+> eux, ont été renvoyés au stockage et refusés (aucune fuite), et l'adresse
+> SIGNÉE neuve a été servie par le stockage. D'où deux règles : **un essai ne
+> conclut jamais d'une relecture authentifiée qu'un fichier est, ou n'est
+> plus, là** — il lit la liste, ou les journaux du stockage ; et
+> **l'application ouvre un document par une adresse signée neuve**, ce
+> qu'elle fait déjà. Les conclusions de l'essai tiennent, par la liste et
+> les eTags.
+
+**Relevé ensuite par sa forme, deux fois** : la base revenue exactement à son
+état de départ (14 comptes, 8 fiches, 3 devis dont 0 validé, 11 lignes, 4
+ventilations, 0 bloc figé, 0 compteur, 96 objets du stockage dont 0 dans
+`devis`, 7 espaces ; les empreintes `id:xmin` des devis, des lignes, des
+ventilations, d'`emetteur` et des fiches pro identiques), sauf les deux
+preuves SIRET d'essai, encore valables quelques heures (le connecteur refuse
+un `delete`) ; et aux identifiants de l'essai, 0 partout, aucune ligne dans
+les 116 colonnes `uuid` de `public`.
+
+Le journal a été contrôlé par un second agent, sans faire confiance à
+l'auteur : **fidèle avec réserves**, aucune grave. Il a recoupé les 182
+requêtes `curl` avec les journaux du serveur (famille par famille, statut
+par statut), 19 erreurs PostgreSQL toutes attendues (aucune OP015, OP016,
+40P01 ni 55P03), aucune connexion temps réel, et la fonction `compte` sans
+aucune ligne « Ménage incomplet ». Sa réserve principale est le cache
+ci-dessus ; les autres sont dans `docs/A-FAIRE.md`, « Après l'étape
+2c-3b-3 », (e).
+
 #### Ce qu'il ne faut pas redécouvrir
 
 > **On valide ce qu'on a VU, et c'est la base qui le prouve.** L'empreinte
@@ -17837,7 +18023,7 @@ Ce que l'essai a vu, et qui reste (`docs/A-FAIRE.md`, « Après l'étape
 | le paquet iOS | 8 112 711 octets sur `550b609`, mesuré par GitHub, 15 022 sous l'alarme |
 | les bancs | 2c-3b-0 : chaque correction éprouvée par ses sabotages ; 2c-3b-1 : 22 sabotages après la relecture, chacun refusé par le cas qui le vise, sauf deux variantes de l'export que seule `verifier-lectures` voit ; 2c-3b-2 : 17 sabotages refusés (`7405b0a`, S29 à S40, S44 et quatre du constructeur), 15 (`125e583`), trois trous fermés (`a50c331`), 13 sabotages des corrections refusés (`550b609`) ; et, à chaque commit de 2c-3b-2, des NEUTRALISATIONS restées vertes — la vérification retirée y est la SEULE garde de son défaut (en `7405b0a` : S34 à S37, S39, le bloc d'un autre devis ; en `125e583`, cinq sur six ; en `a50c331`, leur liste ; en `550b609`, six sur huit) |
 | les relectures | 2c-3b-0 : deux angles, 14 constats ; 2c-3b-1 : trois angles, 18 constats ; 2c-3b-2 : trois angles (la page, le téléphone, les contrôles), 27 constats ; aucun grave au sens d'« Accélérer » ; les moyens corrigés, le reste dans `docs/A-FAIRE.md` |
-| la vraie base | la migration 1 (11/12) ; deux essais (161 et 83 vérifications) ; relevé du 12/12 à 13 h 11 UTC, puis du 13/12 à 13 h 55 UTC : le corps de `rendus_acceptes()` porte le seul triplet {3, 5, 6} (LU : le rôle de lecture ne peut pas l'exécuter), 0 bloc figé, 0 devis « à ranger », 0 devis validé ; `preparer_suppression_compte` toujours l'ancienne |
+| la vraie base | la migration 1 (11/12) et la migration 2 (14/12, « 2c-3b-3 — le document rangé », plus haut) ; trois essais (161, 83 et 119 vérifications) ; relevé du 12/12 à 13 h 11 UTC, puis du 13/12 à 13 h 55 UTC : le corps de `rendus_acceptes()` porte le seul triplet {3, 5, 6} (LU : le rôle de lecture ne peut pas l'exécuter), 0 bloc figé, 0 devis « à ranger », 0 devis validé ; `preparer_suppression_compte` toujours l'ancienne |
 | GitHub | « Vérifier » vert sur `550b609`, les deux jobs |
 
 #### ESSAYÉ SUR L'IPHONE le 14/12/2026 (2c-3b-2)
@@ -17860,7 +18046,9 @@ Par le propriétaire, dans Opus Dev, après `cd C:\dev\opus`, `git pull` et
 > `compte` sache le retirer) ne peut pas arriver tant qu'il n'y a pas de
 > bouton : la migration 2 et la fonction `compte` doivent donc être en place
 > AVANT 2c-3b-4, pas avant ce `git pull`. Le prochain `git pull` qui
-> touchera la base reprend la règle.
+> touchera la base reprend la règle. **Elles y sont depuis le 14/12 au soir**
+> (la migration 2 à 19 h 41, `compte` en version 7 à 19 h 44 : « 2c-3b-3 —
+> le document rangé », plus haut).
 
 | question | ce que la réponse établit |
 |---|---|
@@ -17906,7 +18094,8 @@ Les cinq questions, telles qu'il les a reçues (cahier §10.4) :
   autre empreinte ; OP032 pour une attestation absente ; un devis inventé,
   et B sur `valider_devis` (OP027 n'y a été vu que sur `apercu_du_devis`) ;
   un devis lié à une urgence ; deux validations simultanées ; le passage
-  d'une année ; les colonnes du document rangé (2c-3b-3) ;
+  d'une année (les colonnes du document rangé, elles, ont été écrites et
+  relues sur la vraie base le 14/12 : « 2c-3b-3 — le document rangé ») ;
 - **sur la vraie base, au navigateur (12/12)** : l'exemple validé ouvert en
   « Épuré » seulement ; aucune liste « Pour le remettre » NON vide par
   l'appel unique ; les refus autres que la coupure réseau (OP027 et 42501
@@ -17924,11 +18113,12 @@ Les cinq questions, telles qu'il les a reçues (cahier §10.4) :
 - **le droit** : J-V1 attend un juriste ; la phrase des CGU (Q3) et les
   textes de 2c-3b-4b ne sont pas encore écrits.
 
-La suite : `docs/A-FAIRE.md`, « Après l'étape 2c-3b-0 », « -1 » et « -2 » ;
-`docs/PLAN-DEVIS.md` 10.34. **2c-3b-3**, le document rangé, est construit
-et poussé (13/12) ; ce qui reste est sa migration 2 et la fonction `compte`
-redéployée et relue par son empreinte — AVANT 2c-3b-4 (le `git pull` de
-2c-3b-3 est déjà fait, par l'exception du 14/12, plus haut).
+La suite : `docs/A-FAIRE.md`, « Après l'étape 2c-3b-0 », « -1 », « -2 » et
+« -3 » ; `docs/PLAN-DEVIS.md` 10.34. **2c-3b-3 est faite, migrée et essayée
+sur la vraie base (14/12)** ; l'étape suivante est **2c-3b-4a**, qui commence
+par la décision du poids (une marge de 15 022 octets, mesurée par GitHub) — et, avant
+2c-3b-4b au plus tard, la pièce de l'éditeur SQL
+(`preparer_suppression_compte`, plus haut).
 
 ## L'icône d'Opus — le logo du propriétaire (02/11/2026)
 

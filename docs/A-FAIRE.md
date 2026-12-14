@@ -8420,6 +8420,14 @@ constat grave. **Rien de tout cela n'est encore sur la vraie base** : la
 migration 2 n'est pas faite, et **aucun `git pull` avant elle**. Et rien ne se
 voit sur votre téléphone : les écrans qui s'en servent naissent en 2c-3b-4.
 
+> **Depuis le 14/12/2026 au soir, tout cela EST sur la vraie base** : la
+> migration 2 appliquée à 19 h 41 (`lot_2c_3b_3_document_range`), la fonction
+> `compte` en version 7 à 19 h 44, relue par son empreinte, et l'essai sur la
+> vraie base : 119 vérifications justes, 0 en échec (CLAUDE.md, « 2c-3b-3 —
+> le document rangé »). Le `git pull` était déjà fait (l'exception du 14/12) :
+> rien à refaire sur votre PC. Ce que l'essai a montré, et qui reste, est en
+> (e).
+
 **(a) Corrigé par la relecture (le commit des corrections)**
 
 - [x] **SEC-1 et STO-1 (moyen, le même constat) — « Mes devis » disait
@@ -8466,7 +8474,14 @@ voit sur votre téléphone : les écrans qui s'en servent naissent en 2c-3b-4.
 
 **(b) Pour la MIGRATION 2 — à lire par celui qui la construira (SEC-2, STO-6)**
 
-- [ ] **Prendre chaque morceau dans `schema.sql`, JAMAIS dans le prototype.**
+Tout est FAIT le 14/12 (CLAUDE.md, « 2c-3b-3 — le document rangé ») : la
+migration prise dans `schema.sql` (md5 `b077f648…`), SEC-2 compris ; le
+transport prédit au caractère près (la vraie `tient_le_devis` d'avant,
+`94d05810…`, était la forme reçue de `3d652a5f…`) ; la garde sur le texte
+REÇU (`863e4eb2…`) ; les relevés avant et après, puis `compte` v7 relue ;
+l'essai, avec ses quatre gestes de plus.
+
+- [x] **Prendre chaque morceau dans `schema.sql`, JAMAIS dans le prototype.**
   `cahier/proto/construire-m2.py` (dossier de travail) lit le PROTOTYPE
   `cahier/proto/section-56.sql`, périmé : 46 lignes d'écart avec
   `schema.sql` (la règle d'envoi sans `objects.name`, `ranger_le_document`
@@ -8474,12 +8489,12 @@ voit sur votre téléphone : les écrans qui s'en servent naissent en 2c-3b-4.
   commentaires absents ; et, depuis les corrections, `mes_devis_en_liste`
   sans l'eTag ni la taille). Lancé tel quel, il ne refuserait RIEN et
   bâtirait une migration fausse.
-- [ ] **Porter aussi SEC-2**, que le prototype ignore : `tient_le_devis`
+- [x] **Porter aussi SEC-2**, que le prototype ignore : `tient_le_devis`
   (remplacée) et son commentaire, `fige_la_ventilation` et
   `trg_fige_la_ventilation` sur `devis_tva`, puis le balayage de la section
   43 en dernier. `npm run essais-sql` joue `schema.sql`, jamais la
   migration : il ne dirait pas qu'elle les oublie.
-- [ ] **Le transport du connecteur** : `tient_le_devis` porte 52 barres
+- [x] **Le transport du connecteur** : `tient_le_devis` porte 52 barres
   obliques inverses, dont 26 séquences `\u` ; 24 seront changées en vrais
   caractères (MESURÉ par simulation de la règle du lot 1 : 13 199 → 13 079
   caractères, md5 envoyé `a881f719bb5c516fbaf12ed09c7246d4`, reçu
@@ -8488,7 +8503,7 @@ voit sur votre téléphone : les écrans qui s'en servent naissent en 2c-3b-4.
   la simulation avec le reçu, la ligne doublée du code postal (deux barres)
   montrée intacte. Le contrôle « 0 barre » ne vaut plus que pour la section
   56.
-- [ ] **Le relevé AVANT** lit le `md5(prosrc)` actuel de `tient_le_devis` sur
+- [x] **Le relevé AVANT** lit le `md5(prosrc)` actuel de `tient_le_devis` sur
   la vraie base (sans doute la forme « reçue » de `6f3b309` — à relever, pas
   à supposer) ; les index uniques et les colonnes de version de
   `storage.objects` (SEC-3 : « une ligne par nom » y est supposée). **Le
@@ -8496,19 +8511,19 @@ voit sur votre téléphone : les écrans qui s'en servent naissent en 2c-3b-4.
   déclencheur sur `devis_tva`, l'espace `devis` entier (`public`,
   `file_size_limit`, `allowed_mime_types`, `versioning_status`) et les trois
   règles par leur texte.
-- [ ] **Les verrous** (MESURÉS) : `storage.objects` ACCESS EXCLUSIVE (et
+- [x] **Les verrous** (MESURÉS) : `storage.objects` ACCESS EXCLUSIVE (et
   ACCESS SHARE sur `devis`, que la règle d'envoi nomme), `devis_tva` SHARE
   ROW EXCLUSIVE (le déclencheur) — la migration bloque toute écriture d'une
   ligne de devis pendant qu'elle attend. Opus fermé sur les DEUX iPhone,
   `lock_timeout` de 5 s, renvoyer tel quel sur 55P03 ; mettre la partie
   `storage.objects` en premier réduit le temps où `devis_tva` est tenue.
-- [ ] **L'ordre ne change pas** : la migration, puis la fonction `compte`
-  redéployée et relue par son SHA-256, puis seulement le `git pull`. (STO-5 :
+- [x] **L'ordre ne change pas** : la migration, puis la fonction `compte`
+  redéployée et relue par son SHA-256 (fait le 14/12, 19 h 41 puis 19 h 44) ; le `git pull`, lui, avait déjà été fait le 14/12 AVANT la migration, par l'exception mesurée (CLAUDE.md, « ESSAYÉ SUR L'IPHONE le 14/12/2026 (2c-3b-2) »). (STO-5 :
   sur storage-api `master`, `list()` d'un espace absent rend `[]` SANS
   erreur — le danger d'un `compte` redéployé avant la migration est un
   « 0 retiré » silencieux, pas une erreur ; ce qui compte, c'est `compte`
   redéployée avant le premier document.)
-- [ ] **L'essai sur la vraie base (cahier §10.3) gagne quatre gestes** : un
+- [x] **L'essai sur la vraie base (cahier §10.3) gagne quatre gestes** : un
   fichier retiré puis renvoyé sans rangement, puis `mes_devis_en_liste`
   (STO-1, « à ranger ») ; une adresse d'envoi signée `x-upsert` créée pour un
   nom neuf, deux envois, l'eTag relu (STO-2, SEC-4) ; un envoi
@@ -8529,7 +8544,12 @@ voit sur votre téléphone : les écrans qui s'en servent naissent en 2c-3b-4.
   que la suppression (Q2) n'ouvre déjà, et « Mes devis » dit « à ranger ».
   La parade (un déclencheur `before update` sur `storage.objects`, que le
   superutilisateur ne contourne pas) est à éprouver contre TOUTES les
-  écritures de storage-api : un lot de sécurité à part.
+  écritures de storage-api : un lot de sécurité à part. **MESURÉ sur la
+  version DÉPLOYÉE le 14/12** (l'essai, sur `devis`) : le second envoi par la
+  même adresse rend 200 et REMPLACE le fichier (une autre version, l'eTag du
+  second fichier dans la liste) ; sur un nom déjà pris, l'adresse ne se crée
+  pas (409 sans `x-upsert`, 403 avec). Et la lecture faite juste après a
+  rendu l'ANCIEN contenu : voir (e).
 - [ ] **SEC-4 — le premier rangement n'a pas d'histoire** : un second
   rangement récrit l'eTag, la taille et la date. C'est la décision du cahier
   (la preuve du contenu est le bloc figé). Pour 2c-4 : garder l'eTag du
@@ -8558,6 +8578,10 @@ voit sur votre téléphone : les écrans qui s'en servent naissent en 2c-3b-4.
   n'a pas de RETURNING ; seule la sonde « upsert » relit — la règle de
   lecture reste indispensable pour lister, signer, lire). Pourquoi ça
   attend : la version DÉPLOYÉE n'est pas lue ; l'essai §10.3 la mesurera.
+  **MESURÉ le 14/12 sur la version déployée** : `list()` d'un DOSSIER absent
+  et `remove()` d'un chemin absent rendent 200 et `[]` (le code et le corps).
+  `list()` d'un ESPACE absent n'a pas été mesuré (`devis` existait déjà) :
+  les phrases restent à récrire en le disant.
 - [ ] **CTL-2, la seconde moitié** : `verifier-moderation` ne refuse pas
   qu'une règle de `storage.objects` soit créée deux fois (il compte des noms
   dédoublonnés). Faisable sans exception — `schema.sql` crée chacune des 13
@@ -8577,11 +8601,78 @@ voit sur votre téléphone : les écrans qui s'en servent naissent en 2c-3b-4.
 
 **(d) Ce qui n'a PAS été vérifié**
 
-- rien sur la vraie base (la migration 2 n'est pas faite) : la version
-  DÉPLOYÉE de storage-api (index, durée d'une adresse signée, RETURNING), la
-  forme JSON exacte de `size` dans la vraie `metadata`, et qu'un même fichier
-  envoyé deux fois garde le même eTag (DÉDUIT de `master`) ;
+- ~~rien sur la vraie base~~ — **mesuré le 14/12** : l'eTag est le MD5 du
+  fichier, un même fichier envoyé sous deux noms (D1 puis D5) a le même eTag (renvoyé sous le même nom : pas joué), et
+  `ranger_le_document` lit la taille de la vraie `metadata` (un fichier de
+  10 485 760 octets rangé avec sa taille ; 10 Mio + 1 octet refusé en 413 par l'ESPACE, à l'envoi). Restent : la durée de
+  vie d'une adresse d'envoi signée (60 s dans `master`, peut-être 2 h sur
+  l'hébergé : DÉDUIT), le RETURNING de l'envoi, `list()` d'un espace absent ;
 - rien sur l'iPhone (aucun écran ne s'en sert avant 2c-3b-4).
+
+**(e) Ce que l'essai du 14/12 a montré, et qui reste**
+
+- [ ] **Un téléchargement authentifié peut venir du CACHE du réseau de
+  diffusion (Cloudflare), pas du stockage.** Juste après le second envoi par
+  l'adresse signée `x-upsert` (STO-2), le téléchargement authentifié de ce
+  nom a rendu l'ANCIEN contenu ; les journaux disent `cf_cache_status = HIT`,
+  et le stockage n'a jamais reçu la requête (il notait, lui, le
+  remplacement). Cinq des sept téléchargements authentifiés de A ont été
+  servis ainsi ; B, P et le visiteur ont été renvoyés au stockage et refusés
+  (aucune fuite) ; une adresse SIGNÉE neuve a été servie par le stockage
+  (tout MESURÉ par le contrôle du journal). **Pour 2c-4** : ouvrir un document, et le transmettre au client, par une adresse de LECTURE signée neuve (c'est ainsi que l'application ouvre déjà les documents privés et les pièces jointes ; aucun écran n'ouvre encore un document de devis, et l'application ne crée jamais d'adresse d'ENVOI signée), et ne jamais prendre un fichier relu pour le fichier rangé
+  sans comparer son empreinte à l'eTag du bloc. **Pour les essais** : ne
+  jamais conclure d'une relecture authentifiée qu'un fichier est là ou n'y
+  est plus ; lire la liste, ou les journaux du stockage. La durée de ce
+  cache n'est pas mesurée.
+- [ ] **Un PNG annoncé `application/pdf` est accepté par l'espace ET rangé
+  par `ranger_le_document`** (MESURÉ) : le stockage croit le type ANNONCÉ, et
+  la base ne lit que ce type, jamais le contenu. Seul un client modifié peut
+  le faire, et seulement sur SES devis ; l'application n'envoie que ce que sa
+  fabrique imprime. La même famille que la copie vers `logos` (M2, (b)).
+  Une signature lue par la base demanderait de lire le stockage depuis
+  PostgreSQL : à décider avec le lot de sécurité de STO-2.
+- [ ] **« Vider l'espace » est refusé à TOUT compte connecté** (403
+  « Access denied: Invalid role », pour B comme pour A sur ses propres
+  fichiers), MESURÉ pour B et pour A ; qu'il soit réservé au rôle de service est DÉDUIT du message « Invalid role » (le rôle de service n'a pas été essayé). La
+  contre-épreuve prévue (« A vide ses propres fichiers ») n'a donc pas
+  éprouvé la règle de suppression ; elle l'est par l'essai 56 (4 d bis, 4 d
+  ter, 4 e bis, sans `where`). Et un `DELETE` de `storage.objects` par l'API
+  REST : 406 PGRST106 (le schéma n'est pas exposé).
+- [ ] **L'outil de relecture de `compte`** (`relire_compte.py`, dans le
+  dossier de travail, hors du dépôt) a d'abord pris son PROPRE code source,
+  imprimé plus haut dans le transcript, pour la réponse du connecteur (il
+  cherche `"slug":"compte"` et `"files"`, que son code contient). Relu à
+  part : conforme. À corriger avant la prochaine relecture d'une fonction :
+  chercher la DERNIÈRE réponse de l'outil, jamais le premier texte qui lui
+  ressemble.
+- [ ] **Le contrôle du journal de l'essai** (un second agent, 14/12) :
+  « fidèle avec réserves », aucune grave. Ses réserves, pour les prochains
+  essais : le cache ci-dessus (moyenne) ; l'observation de STO-2 mettait
+  côte à côte « relu = l'ancien » et « eTag = le nouveau » sans conclure (le
+  serveur tranche : remplacé ; moyenne aussi) ; la contre-épreuve « A vide ses propres
+  fichiers » ne départageait rien (refusée par le RÔLE) et « un même fichier
+  renvoyé après vider » n'a donc pas été joué ; cinq vérifications tirent
+  l'attendu et le reçu de la même source (n° 17 à 19, refaites par lui à
+  part ; n° 57 et 96, l'ordre recalculé sur la même réponse) ; quelques
+  attendus sont des étiquettes calculées par le script, chacune adossée à un
+  statut au journal, sauf la forme de l'eTag (n° 52), que l'observation 9 mesure à part ; le journal ne garde ni le `statusCode` interne du
+  stockage ni le corps des listes (recoupés par lui dans les journaux du
+  serveur) ; et le balayage de fin ne couvre que les colonnes `uuid`, pas les
+  deux colonnes `uuid[]` (`devis.dechets_lieux`,
+  `devis.energie_sous_traitants`) ni `storage.objects.owner_id` — relevées
+  par lui : 0 partout. Le recoupement : 182 requêtes `curl` au serveur = 182
+  au journal, famille par famille et statut par statut ; 19 erreurs
+  PostgreSQL, toutes attendues ; aucune connexion temps réel ; la fonction
+  `compte`, trois appels, aucune ligne « Ménage incomplet ».
+- [ ] **Les deux preuves SIRET d'essai restent valables trois heures après
+  l'essai** (jusqu'au 14/12 vers 22 h 45, heure de Paris), liées aux deux
+  adresses jetables de l'essai, dont les comptes sont supprimés. Comme aux
+  essais d'avant : le connecteur refuse un `delete`, elles expirent
+  d'elles-mêmes.
+- [ ] **La pièce de l'éditeur SQL de 2c-3b-1** (`preparer_suppression_compte`,
+  md5 attendu `771f8a43…`) n'est TOUJOURS PAS collée (relevé le 14/12, avant
+  et après la migration 2 : `b5267c6b…`). L'essai l'a utilisée telle quelle
+  pour son ménage, sans erreur. **Au plus tard avant 2c-3b-4b.**
 
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 
