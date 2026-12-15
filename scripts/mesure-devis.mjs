@@ -11397,8 +11397,8 @@ await section('2c-3b-4a : « Mes devis » — les devis validés parmi les broui
   /* L'ORDRE DE LA BASE (`mes_devis_en_liste`) : « à ranger », puis les
      brouillons, puis « Validé ». */
   verifier('l’ordre de la base : « DEV-2026-0002 » (document à ranger) d’abord, les brouillons ensuite, « DEV-2026-0001 » (validé) en dernier',
-    /^Ouvrir le devis validé DEV-2026-0002, Reprise d’un enduit de façade, M\. Rossi, Total TTC 800,80 €, document à ranger$/.test(net(cartes[0].libelle))
-    && /^Ouvrir le devis validé DEV-2026-0001, Remplacement du ballon d’eau chaude, Mme Martin, Total TTC 1 210,00 €$/.test(net(cartes[cartes.length - 1].libelle))
+    /^Ouvrir le devis validé DEV-2026-0002, Reprise d’un enduit de façade, Total TTC 800,80 €, document à ranger$/.test(net(cartes[0].libelle))
+    && /^Ouvrir le devis validé DEV-2026-0001, Remplacement du ballon d’eau chaude, Total TTC 1 210,00 €$/.test(net(cartes[cartes.length - 1].libelle))
     && cartes.slice(1, -1).every((c) => c.libelle.startsWith('Ouvrir le brouillon ')),
   cartes.map((c) => net(c.libelle)).join(' | '));
   /* LES PASTILLES : le texte dit l'état ; leur encre se calcule (`surFond`). */
@@ -11420,6 +11420,12 @@ await section('2c-3b-4a : « Mes devis » — les devis validés parmi les broui
     + 'ni « Client à choisir »',
   t0.includes(`validé le ${JOUR_A_RANGER_4A}`) && tN.includes(`validé le ${JOUR_VALIDE_4A}`)
     && ![t0, tN].some((x) => /modifié|Client à choisir|commencé le/.test(x)), `${t0} || ${tN}`);
+  /* LE NOM DU CARNET N'EST PAS SUR LA CARTE D'UN DEVIS VALIDÉ (relecture
+     ÉCRAN-1) : la fiche du client peut avoir été renommée depuis la
+     validation ; la carte n'imprime que ce que le devis a figé. */
+  verifier('aucun nom du carnet (« M. Rossi », « Mme Martin ») sur la carte ni dans le libellé d’un devis validé',
+    valides.length === 2 && valides.every((c) => !/Rossi|Martin/.test(`${c.texte} ${c.libelle}`)),
+  valides.map((c) => `${net(c.texte)} || ${net(c.libelle)}`).join(' | '));
   await jugerMontants('« Mes devis » avec les devis validés');
   await jugerCibles('« Mes devis » avec les devis validés');
   await capture('4a-01-mes-devis');
@@ -11503,6 +11509,7 @@ await section('2c-3b-4a : « Ses devis » de Mme Martin — « Validé · DEV-20
 });
 
 await section('2c-3b-4a : supprimer un devis validé — la feuille et son numéro, « Annuler », l’échec au document, l’échec au devis (« à ranger »), puis la réussite, son bandeau, et le compte à jour (cahier §6.5, S58)', async () => {
+  const TAILLE_4A = page.viewportSize();
   try {
     await allerAMesDevis();
     await ouvrirLaFicheDepuisMesDevis('DEV-2026-0001');
@@ -11519,7 +11526,11 @@ await section('2c-3b-4a : supprimer un devis validé — la feuille et son numé
     await toucher(boutonDeLaFeuille('Annuler'));
     await attendreModales(0);
     verifier('« Annuler » referme la feuille, et le devis est toujours là', (await texteLu()).includes('DEVIS DEV-2026-0001'));
-    /* L'ÉCHEC AU DOCUMENT : rien n'est supprimé. */
+    /* L'ÉCHEC AU DOCUMENT : rien n'est supprimé. Joué à 320 × 568, le plus
+       petit écran : la phrase doit se LIRE au-dessus du bouton, jamais
+       dessous, sous la barre d'onglets (relecture ÉCRAN-2). */
+    await page.setViewportSize({ width: 320, height: 568 });
+    await attendre(400);
     await page.evaluate(() => globalThis.__opusSuppressionDemo('document'));
     await oublierAnnonces();
     await ouvrirLaFeuille();
@@ -11529,7 +11540,19 @@ await section('2c-3b-4a : supprimer un devis validé — la feuille et son numé
     verifier('un échec au DOCUMENT : la phrase, la feuille refermée, la fiche toujours « Validé » (rien n’a été supprimé), annoncée à VoiceOver',
       vuD && (await modales()) === 0 && t.includes('DEVIS DEV-2026-0001') && !t.includes('Document à ranger')
       && (await annonces()).includes(ECHEC_DOCUMENT_4A), t.slice(0, 300));
+    const phraseD = page.getByText(ECHEC_DOCUMENT_4A, { exact: true }).first();
+    const bE = await phraseD.boundingBox().catch(() => null);
+    const bB = await bouton('Supprimer ce devis').boundingBox().catch(() => null);
+    const visibleD = await phraseD.evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      const sous = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!sous && (sous === e || e.contains(sous));
+    }).catch(() => false);
+    verifier('à 320 × 568, la phrase d’échec est AU-DESSUS de « Supprimer ce devis », et c’est elle qu’on voit à sa place (rien ne la recouvre)',
+      !!bE && !!bB && bE.y + bE.height <= bB.y + 0.5 && bE.y >= 0 && visibleD, JSON.stringify({ bE, bB, visibleD }));
     await capture('4a-06-echec-document');
+    await page.setViewportSize(TAILLE_4A);
+    await attendre(400);
     /* L'ÉCHEC AU DEVIS : le document est parti, le devis reste — « à ranger ». */
     await page.evaluate(() => globalThis.__opusSuppressionDemo('devis'));
     await oublierAnnonces();
@@ -11557,6 +11580,7 @@ await section('2c-3b-4a : supprimer un devis validé — la feuille et son numé
     await capture('4a-08-supprime');
   } finally {
     await page.evaluate(() => { if (globalThis.__opusSuppressionDemo) globalThis.__opusSuppressionDemo(null); }).catch(() => {});
+    await page.setViewportSize(TAILLE_4A).catch(() => {});
   }
 });
 

@@ -74,6 +74,7 @@ import { creerFabrique } from './fabrication-apercu.js';
 import * as A4 from './format-a4.js';
 import { composerLApercu, composerLeDevisValide } from './composition-apercu.js';
 import { nouvelIdentifiant } from './identifiant.js';
+import { estUnFichierDuDevis } from './devis.js';
 
 /* LE MODULE PDF, chargé au geste (D29). La forme est exacte : le `require`
    est la première instruction du bloc du `try`. */
@@ -228,7 +229,9 @@ export function effacerLesFichiersDuDevis(devisId) {
   try {
     for (const uri of listerDossier(new Directory(Paths.cache, 'devis-valides').uri)) {
       const nom = String(uri).replace(/\/+$/, '').split('/').pop() || '';
-      if (!nom.startsWith(`${devisId}-`) || !/\.(pdf|json)$/.test(nom)) continue;
+      /* La décision, écrite une fois et FAITE TOURNER par `verifier-devis`
+         (`estUnFichierDuDevis`, relecture CTL-6 de 2c-3b-4a). */
+      if (!estUnFichierDuDevis(nom, devisId)) continue;
       effacerFichier(uri);
       n += 1;
     }

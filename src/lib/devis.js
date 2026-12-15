@@ -9053,6 +9053,11 @@ export const TEXTES_DE_LA_VALIDATION = Object.freeze({
   pastilleARanger: 'Document à ranger',
   titreDevis: 'Mes devis',
   titreBrouillons: 'Mes brouillons',
+  /* La liste COUPÉE à 200 (relecture CODE-2 de 2c-3b-4a) : elle dit l'ordre
+     RÉEL de la base — à ranger, puis brouillons, puis validés —, jamais
+     « vos 200 devis les plus récents », faux dès que la liste est coupée.
+     Texte de la relecture, à montrer au propriétaire. */
+  piedTronque: 'Opus n’affiche que % devis : d’abord les documents à ranger, puis les brouillons, puis les devis validés, les plus récents d’abord dans chaque groupe. Les autres ne sont pas affichés.',
   listeVide: 'Vos devis restent ici, en brouillon ou validés. Rien ne part chez un client : l’envoi viendra dans une prochaine version d’Opus.',
   valideLe: 'validé le %',
   carteValide: 'Ouvrir le devis validé %, %',
@@ -9098,6 +9103,12 @@ export const TEXTES_DE_LA_VALIDATION = Object.freeze({
   suppressionFaite: 'Devis % supprimé. Son numéro ne sera redonné à aucun autre devis de ce compte.',
   suppressionEchecDocument: 'Le document de ce devis n’a pas pu être retiré : rien n’a été supprimé. Réessayez.',
   suppressionEchecDevis: 'Le document a été retiré, mais pas le devis : il reste validé, et son document est à ranger. Réessayez la suppression.',
+  /* Une issue INCONNUE (relecture CODE-4 de 2c-3b-4a) : un délai dépassé ou
+     une connexion coupée ne disent pas si le serveur a fait le geste, et la
+     relecture qui devait le dire a échoué aussi. Textes de la relecture, à
+     montrer au propriétaire. */
+  suppressionInconnueDocument: 'La connexion a été coupée : Opus ne sait pas si le document a été retiré. Réessayez la suppression.',
+  suppressionInconnueDevis: 'La connexion a été coupée : Opus ne sait pas si ce devis a été supprimé. Réessayez la suppression.',
 });
 
 /** Pose les valeurs aux places « % » d'un texte, dans l'ordre. Un texte tapé
@@ -9299,9 +9310,17 @@ export function avecLesLiens(lignes, liens) {
  * rangé) ou « a_ranger ». L'état LU par « Mes devis » l'emporte :
  * `mes_devis_en_liste` relit l'objet du stockage, ce que le téléphone ne
  * sait pas faire. Sans lui (« Ses devis », « Pour moi », la passation de la
- * saisie), le bloc : un document rangé a son chemin dans le bloc. DÉDUIT :
- * identique à la base, sauf si l'objet a été retiré ou remplacé hors de
- * l'application (STO-2) — « Rouvrir le document » (4b) le rattrapera (É-7).
+ * saisie), le bloc : un document rangé a son chemin dans le bloc.
+ *
+ * CE N'EST PAS TOUJOURS L'ÉTAT DE LA BASE, et l'APPLICATION ELLE-MÊME peut
+ * produire l'écart (relecture CODE-3 de 2c-3b-4a, mesuré sur le jumeau — É-7
+ * le disait à tort impossible depuis l'application) : une suppression qui
+ * échoue à l'étape du devis a retiré le document, et le bloc garde son
+ * chemin. « Mes devis » relit alors « à ranger », mais la fiche rouverte
+ * par une autre porte dit « Validé ». Aussi quand l'objet a été retiré ou
+ * remplacé hors de l'application (STO-2). À corriger au plus tard en 4b,
+ * quand cet état commandera « Ranger le document » : la fiche relira
+ * l'objet de son dossier (docs/A-FAIRE.md).
  */
 export function etatDuDevisValide({ etatLu = null, bloc = null } = {}) {
   if (etatLu === 'valide' || etatLu === 'a_ranger') return etatLu;
@@ -9362,5 +9381,123 @@ export function issueDeLaSuppression(r, numero = null) {
     return Object.freeze({ ok: true, phrase: remplirTexte(T.suppressionFaite, numero || T.sansNumero), aRanger: false });
   }
   if (r && r.etape === 'devis') return Object.freeze({ ok: false, phrase: T.suppressionEchecDevis, aRanger: true });
+  /* Une issue INCONNUE, que la relecture n'a pas pu trancher (CODE-4) : la
+     fiche ne passe PAS « à ranger » sans avoir relu. */
+  if (r && r.etape === 'document_inconnu') return Object.freeze({ ok: false, phrase: T.suppressionInconnueDocument, aRanger: false });
+  if (r && r.etape === 'devis_inconnu') return Object.freeze({ ok: false, phrase: T.suppressionInconnueDevis, aRanger: false });
   return Object.freeze({ ok: false, phrase: T.suppressionEchecDocument, aRanger: false });
+}
+
+/**
+ * UNE ISSUE INCONNUE (relecture CODE-4 de 2c-3b-4a) : un délai dépassé
+ * (`avecDelai` ne fait que courir contre la requête, il ne l'annule pas :
+ * le serveur a pu faire le geste), une connexion coupée — le stockage le
+ * dit par `StorageUnknownError`, rendue et jamais levée —, une erreur du
+ * réseau sans code ni statut. Une erreur qui porte un code (PostgREST,
+ * PostgreSQL, OP015…) ou un statut HTTP (`StorageApiError`) vient d'un
+ * serveur qui a RÉPONDU : c'est un refus, son issue est connue. Sans erreur
+ * (la garde de la session : rien n'a été tenté), l'issue est connue.
+ */
+export function issueInconnueDeLaSuppression(e) {
+  if (!e || typeof e !== 'object') return false;
+  if (e.name === 'AbortError' || e.name === 'StorageUnknownError') return true;
+  return !e.code && !e.status && !e.statusCode;
+}
+
+/**
+ * RELIRE AVANT DE RÉPONDRE, QUAND L'ISSUE D'UNE SUPPRESSION EST INCONNUE
+ * (relecture CODE-4 de 2c-3b-4a) — comme la file le fait déjà pour un
+ * brouillon (« le délai dépassé : la suppression a PU passer. On relit. »).
+ * `r` : ce que rend la suppression (`{ ok: true }` ou `{ ok: false, etape,
+ * erreur }`). `relireDocument()` rend VRAI si le document est encore dans
+ * l'espace privé ; `relireDevis()` VRAI si le devis est encore en base ; une
+ * relecture qui échoue LÈVE. `supprimerLeDevis()` fait l'étape du DEVIS
+ * seule, et rend `{ ok: true }` ou `{ ok: false, etape: 'devis', erreur }`.
+ * Rend un `r` dont l'étape dit la VÉRITÉ :
+ *   - au document, encore là : « rien n'a été supprimé » (inchangé) ; absent
+ *     — retiré par la requête coupée, ou jamais rangé : en 4a, AUCUN devis
+ *     validé de la vraie base n'a de document — : ce n'est pas un échec
+ *     (cahier §6.5, « aucun objet au chemin calculé … on passe au devis ») :
+ *     on fait l'étape du devis, UNE fois, et son issue se relit à son tour.
+ *     Sans `supprimerLeDevis`, rien n'est tenté : « rien n'a été supprimé »
+ *     reste vrai. (L'épreuve de la relecture : l'étape du devis rendue SANS
+ *     l'avoir tentée faisait dire « Le document a été retiré, mais pas le
+ *     devis » d'un devis qui n'en avait jamais eu — MESURÉ au navigateur.) ;
+ *   - au devis, encore là : inchangé ; parti : la suppression est FAITE ;
+ *   - la relecture a échoué : `document_inconnu` ou `devis_inconnu` — on le
+ *     DIT, sans prétendre savoir.
+ * Une issue connue (un refus, une réussite) passe telle quelle.
+ */
+export async function relireLaSuppression(r, { relireDocument, relireDevis, supprimerLeDevis } = {}) {
+  if (!r || r.ok === true || !issueInconnueDeLaSuppression(r.erreur)) return r;
+  if (r.etape === 'document') {
+    let present;
+    try {
+      present = await relireDocument();
+    } catch (e) {
+      return { ok: false, etape: 'document_inconnu', erreur: r.erreur };
+    }
+    if (present || typeof supprimerLeDevis !== 'function') return r;
+    let suite;
+    try {
+      suite = await supprimerLeDevis();
+    } catch (e) {
+      suite = { ok: false, etape: 'devis', erreur: e };
+    }
+    if (suite && suite.ok === true) return { ok: true };
+    return relireLaSuppression({ ok: false, etape: 'devis', erreur: suite ? suite.erreur : null }, { relireDocument, relireDevis });
+  }
+  if (r.etape === 'devis') {
+    let present;
+    try {
+      present = await relireDevis();
+    } catch (e) {
+      return { ok: false, etape: 'devis_inconnu', erreur: r.erreur };
+    }
+    return present ? r : { ok: true };
+  }
+  return r;
+}
+
+/**
+ * UN FICHIER DE CE DEVIS, PARMI CEUX DE `devis-valides/` sur le téléphone
+ * (relecture CTL-6 de 2c-3b-4a) : ses PDF (`<devis_id>-<n>.pdf`) et leurs
+ * voisins (`<devis_id>-<n>.json`), `n` en chiffres — le nom que la fabrique
+ * leur donne (`fabrication-apercu.js`, `nouveauN`). EXACTEMENT cette forme :
+ * l'identifiant, un tiret, des chiffres, l'extension — un identifiant qui
+ * serait le début d'un autre (« 11111111 » face à « 11111111-2222-… »)
+ * ne désigne pas les fichiers de l'autre. Un identifiant vide ne désigne
+ * rien. Écrit ICI, et pas dans `devis-pdf.js` (que `node` ne sait pas
+ * ouvrir) : c'est la seule chose qui empêche la suppression d'UN devis
+ * d'effacer les pages de TOUS les autres — dont le document « à ranger »
+ * d'un autre devis, la seule copie que « Ranger le document » (4b)
+ * renverra. `verifier-devis` la fait tourner.
+ */
+export function estUnFichierDuDevis(nom, devisId) {
+  if (typeof devisId !== 'string' || !devisId) return false;
+  const n = String(nom == null ? '' : nom);
+  return n.startsWith(`${devisId}-`) && /^[0-9]+[.](pdf|json)$/.test(n.slice(devisId.length + 1));
+}
+
+/**
+ * RANGER UN DEVIS DANS « MES DEVIS » (relectures CTL-3 et CTL-5 de
+ * 2c-3b-4a) — la règle de `rangerDevis` (`OpusApp`), sortie ici pour être
+ * FAITE TOURNER : `retire`, il part ; sinon il remplace sa ligne (ou entre),
+ * avec l'heure de la base quand on la connaît (`d.modifieLe`), sinon
+ * `maintenant` ; son état : celui qu'il porte, sinon celui de son statut,
+ * sinon celui qu'il avait ; et la liste reprend l'ORDRE DE LA BASE
+ * (`trierCommeLaBase`) — un brouillon enregistré ne passe pas devant un
+ * « Document à ranger ». Rend une copie.
+ */
+export function rangerDansMesDevis(liste, d, { retire = false, maintenant = null } = {}) {
+  const l = Array.isArray(liste) ? liste : [];
+  if (!d || d.id == null) return l;
+  const autres = l.filter((x) => String(x.id) !== String(d.id));
+  if (retire) return autres;
+  const avant = l.find((x) => String(x.id) === String(d.id)) || {};
+  const range = { ...avant, ...d, modifieLe: d.modifieLe || maintenant };
+  const etat = (d.etat !== undefined ? d.etat : null) || (d.statut ? etatDansMesDevis({ statut: d.statut }) : null)
+    || avant.etat || etatDansMesDevis(range);
+  return trierCommeLaBase([{ ...range, etat }, ...autres].map((x) => ({ devis: x, etat: x.etat })))
+    .map((x) => x.devis);
 }

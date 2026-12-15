@@ -103,7 +103,7 @@ import SaisieDevisScreen from './screens/SaisieDevisScreen';
 /* La base de postes (lot P) : la page, ouverte par deux portes. */
 import PostesScreen from './screens/PostesScreen';
 import {
-  devisDepuisClient, devisDepuisDemande, devisDepuisDemandeEtFiche, trierCommeLaBase, etatDansMesDevis,
+  devisDepuisClient, devisDepuisDemande, devisDepuisDemandeEtFiche, rangerDansMesDevis,
   issueDeLaSuppression,
 } from './lib/devis';
 /* La fiche d'un devis validé (2c-3b-4a) : l'écran que la porte unique ouvre
@@ -4488,22 +4488,14 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
 
   /** Une seule porte pour RANGER un devis dans « Mes devis » — le modèle de
    *  `rangerClient`. `retire` : il n'existe plus. Depuis 2c-3b-4a, dans
-   *  l'ORDRE DE LA BASE (`trierCommeLaBase`, le miroir de
-   *  `mes_devis_en_liste`) : un brouillon enregistré ne passe pas devant un
-   *  « Document à ranger ». L'état d'un devis rangé : celui qu'il porte,
-   *  sinon celui de son statut, sinon celui qu'il avait. */
-  const rangerDevis = useCallback((d, { retire = false } = {}) => setDevis((liste) => {
-    const autres = liste.filter((x) => String(x.id) !== String(d.id));
-    if (retire) return autres;
-    const avant = liste.find((x) => String(x.id) === String(d.id)) || {};
-    /* L'heure de la BASE quand on la connaît (les totaux relus la portent) ;
-       sinon celle du téléphone, jusqu'à la prochaine lecture de la liste. */
-    const range = { ...avant, ...d, modifieLe: d.modifieLe || new Date().toISOString() };
-    const etat = (d.etat !== undefined ? d.etat : null) || (d.statut ? etatDansMesDevis({ statut: d.statut }) : null)
-      || avant.etat || etatDansMesDevis(range);
-    return trierCommeLaBase([{ ...range, etat }, ...autres].map((x) => ({ devis: x, etat: x.etat })))
-      .map((x) => x.devis);
-  }), []);
+   *  l'ORDRE DE LA BASE (le miroir de `mes_devis_en_liste`) : un brouillon
+   *  enregistré ne passe pas devant un « Document à ranger ». La règle vit
+   *  dans `rangerDansMesDevis` (`devis.js`), que `verifier-devis` fait
+   *  tourner (relectures CTL-3 et CTL-5) ; l'heure du téléphone n'y sert
+   *  que sans l'heure de la BASE, jusqu'à la prochaine lecture de la liste. */
+  const rangerDevis = useCallback((d, { retire = false } = {}) => {
+    setDevis((liste) => rangerDansMesDevis(liste, d, { retire, maintenant: new Date().toISOString() }));
+  }, []);
 
   /* Revenir d'où l'on vient — APRÈS la garde. */
   const revenirDuDevis = () => {
@@ -4601,11 +4593,19 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
      écriture refusée par la base (OP003). La saisie se ferme et la fiche
      s'ouvre, SANS la garde : la base refuse toute écriture, il n'y a plus
      rien à garder (le précédent : `devisSupprime`). La phrase de la base se
-     dit quand il y en a une ; à l'ouverture, la fiche le dit elle-même. */
+     dit quand il y en a une ; à l'ouverture, la fiche le dit elle-même.
+     « MES DEVIS » EST RELU, jamais rangé depuis la saisie (relecture
+     ÉCRAN-7, mesuré) : la saisie ne connaît ni le numéro, ni la date, ni
+     l'état du document, et son objet est celui qu'elle a ENVOYÉ — refusé
+     par la base. Rangé tel quel, il s'affichait « Validé » sans date, avec
+     l'objet refusé, et le compte se trompait jusqu'à la relecture. Relu
+     seulement si une liste a DÉJÀ été lue : sinon « Mes devis » se lira à
+     son ouverture (`ouvrirMesDevis`), et un échec de lecture ne s'annonce
+     pas sur la fiche, à quelqu'un qui n'a pas ouvert « Mes devis ». */
   const devisDevenuValide = (devis, phrase) => {
     if (phrase) showErreur(phrase);
     if (!devis || !devis.id) { revenirDuDevis(); return; }
-    rangerDevis({ ...devis, statut: 'remis' });
+    if (devisLus && devisEtat !== 'chargement') chargerDevis();
     poserFicheDuDevis(devis, origineDevis);
   };
 

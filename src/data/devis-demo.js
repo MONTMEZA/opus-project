@@ -1264,7 +1264,12 @@ export function creerBaseDevisDemo({
   function supprimerDevis(proId, op) {
     if (!numeroValable(op.generationMax)) throw refus('OP016', REFUS_DEVIS.OP016_devis);
     const d = devis.get(op.id);
-    if (estAMoi(d, proId) && d.generation < op.generationMax) {
+    /* « Supprimer ce brouillon » ne supprime qu'un BROUILLON (relecture
+       CODE-1) : la condition `statut = 'brouillon'` que pose `api.js`. Un
+       devis validé n'est pas touché, et la base le DIT — sa phrase (OP003),
+       comme le déclencheur qui refuse toute écriture d'un devis validé. */
+    const brouillonVise = !op.brouillonSeulement || (d && d.statut === 'brouillon');
+    if (estAMoi(d, proId) && d.generation < op.generationMax && brouillonVise) {
       lignesDe(d.id).forEach((l) => lignes.delete(l.id));   // la cascade
       /* …le bloc figé d'un devis validé aussi (décision Q2) ; le COMPTEUR,
          lui, reste : un numéro n'est jamais redonné (55.1). */
@@ -1275,6 +1280,7 @@ export function creerBaseDevisDemo({
     }
     /* Rien de supprimé : déjà parti, ou retouché depuis par une écriture
        plus récente — et ça, il faut le DIRE. */
+    if (estAMoi(d, proId) && op.brouillonSeulement && d.statut === 'remis') throw refus('OP003', REFUS_VALIDATION.OP003_devis);
     if (estAMoi(d, proId)) throw refus('OP015', SUPPRESSION_DEPASSEE.devis);
   }
 
@@ -1655,15 +1661,28 @@ export function creerBaseDevisDemo({
     /** Supprimer un devis validé (décision Q2) : le document au chemin
      *  CALCULÉ d'abord (absent : pas un échec), puis le devis entier, par le
      *  MÊME chemin que `devis:supprimer` (OP016, OP015, la cascade). Le
-     *  compteur reste. */
-    async supprimerValide(proId, devisId, { generationMax } = {}) {
+     *  compteur reste. `depuisLeDevis` : l'étape du devis SEULE — après une
+     *  issue inconnue au document, relu absent (la relecture CODE-4). */
+    async supprimerValide(proId, devisId, { generationMax, depuisLeDevis = false } = {}) {
       await pause();
-      if (echecSuppression === 'document') throw echecReseau('document');
       const d = devis.get(devisId);
-      if (estAMoi(d, proId)) objets.delete(cheminDuDocument(d.proId, d.id));
+      if (!depuisLeDevis) {
+        if (echecSuppression === 'document') throw echecReseau('document');
+        if (estAMoi(d, proId)) objets.delete(cheminDuDocument(d.proId, d.id));
+      }
       if (echecSuppression === 'devis') throw echecReseau('devis');
       supprimerDevis(proId, { id: devisId, generationMax });
       return true;
+    },
+
+    /** Le document de CE devis est-il encore dans l'espace `devis` ? La
+     *  relecture d'une suppression dont l'issue est inconnue (relecture
+     *  CODE-4) — le jumeau de l'adresse signée d'`api.js`. Seulement pour MON
+     *  devis : celui d'un autre n'a pas de document visible. */
+    async aLeDocument(proId, devisId) {
+      const d = devis.get(devisId);
+      if (d && !estAMoi(d, proId)) return false;
+      return objets.has(cheminDuDocument(String(proId), String(devisId)));
     },
 
     /** Le crochet de démonstration : `'document'`, `'devis'` ou `null`. */

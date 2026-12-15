@@ -301,6 +301,14 @@ const SUITE = [
   { geste: 'liste', acteur: 'A', args: { limite: 1 } },
   { geste: 'liste', acteur: 'A', args: { limite: 0 } },
   { geste: 'liste', acteur: 'B', args: { limite: 201 } },
+  /* « Supprimer ce brouillon » (relecture CODE-1 de 2c-3b-4a) : la file ne
+     supprime qu'un BROUILLON (`brouillonSeulement`, la condition
+     `statut = 'brouillon'` d'`api.js`). Sur un devis validé ailleurs, rien
+     n'est supprimé, et l'application le dit par la phrase de la base
+     (OP003) ; sur un brouillon, il part. */
+  { geste: 'ecrire', acteur: 'A', devis: 'D6', args: { quoi: 'devis', action: 'supprimer', brouillonSeulement: true, generationMax: BORNE } },
+  { geste: 'ecrire', acteur: 'A', devis: 'D9', args: { quoi: 'devis', action: 'supprimer', brouillonSeulement: true, generationMax: BORNE } },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
 ];
 
 /* Les noms de l'application (ceux de la file d'écriture) vers ceux de la
@@ -355,6 +363,7 @@ SUITE.forEach((g, k) => {
     s += ligneDeSortie(n, `jsonb_build_object('tente', ${tente(`select public.ranger_le_document(${q(D)}::uuid)`)})`);
   } else if (g.geste === 'ecrire') {
     let ordre;
+    let relireApres = false;
     const a = g.args;
     if (a.quoi === 'devis' && a.action === 'modifier') {
       const sets = Object.entries(a.valeurs).map(([c, v]) => `${colonne(c)} = ${q(v)}`).join(', ');
@@ -372,11 +381,30 @@ SUITE.forEach((g, k) => {
     } else if (a.quoi === 'ligne' && a.action === 'supprimer') {
       ordre = `with w as (delete from public.devis_lignes where id = ${q(IDS[a.ligne])} and generation < ${a.generationMax} returning 1) `
         + 'select to_jsonb(count(*)) from w';
+    } else if (a.quoi === 'devis' && a.action === 'supprimer' && a.brouillonSeulement === true) {
+      /* La suppression d'un BROUILLON par la file (CODE-1) : la condition
+         d'`api.js`, puis, comme lui, une relecture du devis ; s'il est encore
+         là ET validé, la phrase de la BASE, celle d'une écriture refusée sur
+         un devis validé (`fige_le_devis`). */
+      ordre = `with w as (delete from public.devis where id = ${q(D)} and generation < ${a.generationMax} `
+        + "and statut = 'brouillon' returning 1) select to_jsonb(count(*)) from w";
+      relireApres = true;
     } else {
       throw new Error(`écriture inconnue : ${a.quoi} / ${a.action}`);
     }
     s += commeClient(g.acteur);
-    s += ligneDeSortie(n, `jsonb_build_object('tente', ${tente(ordre)})`);
+    if (relireApres) {
+      const refus = `with w as (update public.devis set objet = objet, generation = ${ECRITURE + 9} where id = ${q(D)} returning 1) `
+        + 'select to_jsonb(count(*)) from w';
+      s += `select ${tente(ordre)}::text as tente_supp ${BS}gset
+`;
+      s += `select coalesce((select d.statut from public.devis d where d.id = ${q(D)}), '') as statut_apres ${BS}gset
+`;
+      s += ligneDeSortie(n, `jsonb_build_object('tente', :'tente_supp'::jsonb, 'statut', :'statut_apres', 'refus', `
+        + `case when :'statut_apres' = 'remis' then ${tente(refus)} end)`);
+    } else {
+      s += ligneDeSortie(n, `jsonb_build_object('tente', ${tente(ordre)})`);
+    }
   } else if (g.geste === 'supprimer') {
     /* Le chemin de l'application : le document par son chemin CALCULÉ
        (storage-api, ici en superutilisateur), puis le devis entier. */
@@ -472,6 +500,22 @@ const casDe = (sortieBrute) => {
       c.attendu = { fait: true };
       return c;
     }
+    /* La suppression d'un brouillon par la file (CODE-1) : rien de supprimé
+       parce que le devis est VALIDÉ, c'est OP003 et la phrase de la base ;
+       un brouillon supprimé, une ligne. Tout autre cas n'est pas modélisé :
+       le script le refuse. */
+    if (g.geste === 'ecrire' && g.args.quoi === 'devis' && g.args.action === 'supprimer') {
+      const ts = r.tente;
+      if (ts.code) throw new Error(`geste ${n} : la suppression d’un brouillon refusée (${ts.code}) n’est pas modélisée`);
+      if (ts.rendu === 0 && r.statut === 'remis') {
+        if (!r.refus || r.refus.code !== 'OP003') throw new Error(`geste ${n} : un devis validé, mais la base ne dit pas OP003`);
+        c.attendu = { ok: false, code: r.refus.code, phrase: r.refus.phrase };
+        return c;
+      }
+      if (ts.rendu !== 1 || r.statut !== '') throw new Error(`geste ${n} : une suppression de brouillon que l’application ne sait pas dire`);
+      c.attendu = { ok: true, lignes: 1 };
+      return c;
+    }
     const t = r.tente;
     if (t.code) {
       const phrase = formeDuNumero(t.phrase);
@@ -524,6 +568,10 @@ const casBis = casDe(sorties[1]);
   garde('OP034, pas validé', refus('OP034', 'Ce devis n’est pas validé'));
   garde('OP034, le document', cas.filter((c) => c.attendu && c.attendu.code === 'OP034'
     && c.attendu.phrase.startsWith('Le document de ce devis')).length === 2);
+  garde('« Supprimer ce brouillon » sur un devis validé : rien de supprimé, OP003 (CODE-1)', cas.some((c) => c.geste === 'ecrire'
+    && c.args.quoi === 'devis' && c.args.action === 'supprimer' && c.attendu.ok === false && c.attendu.code === 'OP003'));
+  garde('« Supprimer ce brouillon » sur un brouillon : supprimé (CODE-1)', cas.some((c) => c.geste === 'ecrire'
+    && c.args.quoi === 'devis' && c.args.action === 'supprimer' && c.attendu.ok === true && c.attendu.lignes === 1));
   garde('une validation « déjà »', cas.some((c) => c.geste === 'valider' && c.attendu.ok && c.attendu.deja === true));
   garde('un rangement « déjà »', cas.some((c) => c.geste === 'ranger' && c.attendu.ok && c.attendu.deja === true));
   garde('les rangs 1, 2, 3, 4, jamais redonnés après deux suppressions',

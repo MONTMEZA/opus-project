@@ -64,7 +64,8 @@ import { FileText, ChevronRight } from '../components/icons';
 import { CLAVIER } from '../lib/clavier';
 import {
   PLAFOND_LISTE, origineLisible, depuisLisible, libelleCarteDevis, libelleCarteDevisValide,
-  TEXTES_DE_LA_VALIDATION, compteDesDevis, titreDeLaListe, etatDansMesDevis, pastilleDeLaListe, jourDeValidation, remplirTexte,
+  TEXTES_DE_LA_VALIDATION, compteDesDevis, titreDeLaListe, etatDansMesDevis, estValide, pastilleDeLaListe, jourDeValidation,
+  remplirTexte,
 } from '../lib/devis';
 import { dateFrancaise } from '../lib/entreprise';
 import { STATUT } from '../data/legal';
@@ -247,9 +248,14 @@ export default function DevisScreen({
 
   /* LA TRONCATURE SE DIT — et elle se dit de ce que la LECTURE a rendu
      (`tronque` : la base avait plus de PLAFOND_LISTE devis), jamais d'un
-     compte de cartes : 200 devis exactement ne sont pas une liste coupée. */
+     compte de cartes : 200 devis exactement ne sont pas une liste coupée.
+     ET ELLE DIT L'ORDRE RÉEL (relecture CODE-2 de 2c-3b-4a) : depuis 4a, la
+     base range d'abord ce qui est à ranger, puis TOUS les brouillons, puis
+     les devis validés — « vos 200 devis les plus récents » était faux dès
+     que la liste était coupée (des brouillons anciens montrés, des devis
+     validés récents cachés). */
   const pied = tronque
-    ? <Text style={s.pied}>{`Vos ${PLAFOND_LISTE} devis les plus récents. Les plus anciens ne sont pas affichés.`}</Text>
+    ? <Text style={s.pied}>{remplirTexte(TEXTES_DE_LA_VALIDATION.piedTronque, PLAFOND_LISTE)}</Text>
     : null;
 
   return (
@@ -264,7 +270,13 @@ export default function DevisScreen({
           numero={item.numero}
           valideLe={jourDeValidation(item)}
           objet={item.objet}
-          client={item.client && item.client.nom}
+          /* LE NOM DU CARNET NE VA QU'AUX BROUILLONS (relecture ÉCRAN-1 de
+             2c-3b-4a) : celui d'un devis validé est FIGÉ dans son bloc, et
+             la fiche du carnet peut avoir été renommée depuis — la carte
+             aurait dit un autre nom que la fiche du même devis. Le cahier
+             (§6.6) ne met sur la carte d'un devis validé que son numéro,
+             son objet et « validé le … ». */
+          client={estValide(item) ? null : (item.client && item.client.nom)}
           origine={origineLisible(item)}
           total={item.totalTtcCentimes}
           libelleTotal={libelleTotal}

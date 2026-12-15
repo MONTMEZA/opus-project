@@ -35,7 +35,7 @@ import {
 import { NOM_ENTREPRISE_MAX } from './entreprise';
 import {
   issueDeVerification, avecDelai, REFUS_DEVIS, SUPPRESSION_DEPASSEE, ErreurPoste, REFUS_DEMANDES, ErreurDeLaBase, REPONSE_FERMEE,
-  REFUS_REMISE,
+  REFUS_REMISE, REFUS_VALIDATION,
 } from './erreurs';
 import { GENRES_DEMANDE, refusDeTransition } from './transitions-demandes';
 import { reponseDemo, IDENTITE_DEMO_DU_PRO } from '../data/siret-demo';
@@ -70,7 +70,7 @@ import {
   texteDUrgence, LIENS_DU_DEVIS, LIENS_DU_DEVIS_OUVERT, rowToDevis, totauxDepuisBase, ligneDepuisBase, colonnesDuRefus,
   motifsDeRemise, rowToMotifDeRemise, avecLesTotauxDeLigne,
   LIENS_DE_LA_LISTE, avecLesLiens, DEVIS_PAR_DEMANDE_MAX, totauxDevis,
-  cheminDuDocument,
+  cheminDuDocument, relireLaSuppression,
 } from './devis';
 /* L'instantané d'un devis (lot 2c, étape 2c-3a). `instantane-devis.js`
    n'importe que deux fichiers purs (`devis.js`, `formats.js`) : aucun cycle
@@ -3590,7 +3590,7 @@ function leverLecture(error) {
    fonction : `verifier-devis` le tient.
    -------------------------------------------------------------------------- */
 async function ecrireDevisSupabase(op) {
-  const { quoi, action, id, valeurs = {}, signal = null, generation, generationMax } = op || {};
+  const { quoi, action, id, valeurs = {}, signal = null, generation, generationMax, brouillonSeulement = false } = op || {};
   if (quoi !== 'devis' && quoi !== 'ligne') throw new Error(`Écriture de devis inconnue : ${quoi}.`);
   const table = quoi === 'devis' ? 'devis' : 'devis_lignes';
   let requete;
@@ -3611,6 +3611,12 @@ async function ecrireDevisSupabase(op) {
       throw refusDeLaBase('OP016', quoi === 'devis' ? REFUS_DEVIS.OP016_devis : REFUS_DEVIS.OP016_ligne);
     }
     requete = supabase.from(table).delete().eq('id', id).lt('generation', generationMax).select('id');
+    /* `brouillonSeulement` (relecture CODE-1) : « Supprimer ce brouillon »
+       ne supprime qu'un BROUILLON. Sans cette condition, un devis validé
+       entre-temps sur un autre appareil partait avec son bloc figé et son
+       numéro, sans la confirmation de sa fiche, et son document restait
+       dans l'espace privé (MESURÉ par la relecture). */
+    if (quoi === 'devis' && brouillonSeulement) requete = requete.eq('statut', 'brouillon');
   } else {
     throw new Error(`Écriture de devis inconnue : ${action}.`);
   }
@@ -3624,6 +3630,12 @@ async function ecrireDevisSupabase(op) {
        par une écriture plus récente. Le second cas se DIT (OP015 : la file
        relit l'horloge, et « Réessayer » repart au-dessus). */
     const encore = await relireUnDevisSupabase({ quoi, id });
+    /* Rien de supprimé parce que ce n'est plus un brouillon : il a été
+       validé ailleurs. La phrase de la base (OP003), et l'écran passe à sa
+       fiche — jamais « Le brouillon a été supprimé ». */
+    if (encore && brouillonSeulement && encore.statut === 'remis') {
+      throw refusDeLaBase('OP003', REFUS_VALIDATION.OP003_devis);
+    }
     if (encore) throw refusDeLaBase('OP015', quoi === 'devis' ? SUPPRESSION_DEPASSEE.devis : SUPPRESSION_DEPASSEE.ligne);
   }
   return true;
@@ -3998,7 +4010,60 @@ async function supprimerDevisValideDemo({ devisId, generation } = {}) {
     return { ok: false, etape: e && e.etape === 'document' ? 'document' : 'devis', erreur: e };
   }
 }
-export const supprimerDevisValide = hasSupabase ? supprimerDevisValideSupabase : supprimerDevisValideDemo;
+/* RELIRE AVANT DE RÉPONDRE (relecture CODE-4 de 2c-3b-4a). Une issue
+   INCONNUE — un délai dépassé (`avecDelai` court contre la requête, il ne
+   l'annule pas), une connexion coupée — ne dit pas si le geste a eu lieu :
+   le document a PU partir, le devis a PU être supprimé. On relit donc, avant
+   de répondre (`relireLaSuppression`, `devis.js`, que `verifier-devis` fait
+   tourner) : le document par une ADRESSE SIGNÉE neuve — jamais un
+   téléchargement, qu'un réseau de diffusion peut servir de son cache
+   (MESURÉ sur la vraie base le 14/12) ; un objet absent rend 404 (DÉDUIT :
+   le même refus que pour l'objet d'un autre, mesuré le 06/12 et le 14/12) ;
+   le devis par son identifiant. Une relecture qui échoue se DIT
+   (`document_inconnu`, `devis_inconnu`), sans prétendre savoir. */
+async function documentDuDevisEncoreLa(devisId) {
+  if (!hasSupabase) return baseDevisDeDemo().aLeDocument(moiEnDemo(), devisId);
+  try {
+    await avecDelai(adresseTemporaire(cheminDuDocument(currentUserId, devisId), 60, 'devis'),
+      DELAI_ECRITURE, 'La relecture du document');
+    return true;
+  } catch (e) {
+    if (e && (String(e.statusCode) === '404' || e.status === 404)) return false;
+    throw e;
+  }
+}
+/* L'ÉTAPE DU DEVIS SEULE — quand la relecture trouve le document ABSENT
+   après une issue inconnue (l'épreuve de la relecture CODE-4) : ce n'est pas
+   un échec (cahier §6.5), on passe au devis, par le MÊME chemin que la
+   seconde étape de `supprimerDevisValideSupabase` (et du jumeau). */
+async function supprimerLeDevisValideSeul({ devisId, generation } = {}) {
+  if (!hasSupabase) {
+    try {
+      await baseDevisDeDemo().supprimerValide(moiEnDemo(), devisId, { generationMax: Number(generation) + 1, depuisLeDevis: true });
+    } catch (e) {
+      return { ok: false, etape: 'devis', erreur: e };
+    }
+    return { ok: true };
+  }
+  try {
+    await avecDelai(ecrireDevis({ quoi: 'devis', action: 'supprimer', id: devisId, generationMax: Number(generation) + 1 }),
+      DELAI_ECRITURE, 'La suppression du devis');
+  } catch (e) {
+    return { ok: false, etape: 'devis', erreur: e };
+  }
+  return { ok: true };
+}
+async function supprimerDevisValideEnRelisant(args = {}) {
+  const devisId = args && args.devisId;
+  const r = hasSupabase ? await supprimerDevisValideSupabase(args) : await supprimerDevisValideDemo(args);
+  return relireLaSuppression(r, {
+    relireDocument: () => documentDuDevisEncoreLa(devisId),
+    relireDevis: async () => !!(await avecDelai(relireUnDevis({ quoi: 'devis', id: devisId }),
+      DELAI_ECRITURE, 'La relecture du devis')),
+    supprimerLeDevis: () => supprimerLeDevisValideSeul(args),
+  });
+}
+export const supprimerDevisValide = supprimerDevisValideEnRelisant;
 
 /** Le crochet de démonstration des deux échecs de la suppression (`'document'`,
  *  `'devis'` ou `null`) — pour les mesures au navigateur. Inerte sur la

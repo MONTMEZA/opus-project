@@ -6,4 +6,4 @@
 # rester celui que l’essai ANNONCE quand il en annonce un.
 oracle: 2
 parite: parite-cas-validation
-cas: 45
+cas: 48

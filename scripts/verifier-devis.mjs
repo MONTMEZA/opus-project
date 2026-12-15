@@ -2889,6 +2889,14 @@ process.on('unhandledRejection', (e) => { plantagesDeLaFile.push((e && e.stack) 
       + 'retouche est REFUSÉE — elle ne recrée ni ne resupprime rien', json(resume(b)) === json(['supprimer devis'])
       && !b.devis.has('D1') && f.etatDe('devis') === null && json(evenements) === json(['devis']) && /supprimé/.test(refus || '')
       && /supprimé/.test(refusLigne || '') && f.devisEnBase() === false, `${json(resume(b))} ${refus}`);
+    /* RELECTURE CODE-1 de 2c-3b-4a : la suppression que la FILE envoie ne
+       vise qu'un BROUILLON. Sans ce drapeau, un devis validé entre-temps sur
+       un autre appareil partait avec son numéro, sans la confirmation de sa
+       fiche (mesuré par la relecture). */
+    const suppr = b.journal.filter((o) => o.quoi === 'devis' && o.action === 'supprimer');
+    verifier('s bis. la suppression envoyée par la file porte `brouillonSeulement: true` (relecture CODE-1) : « Supprimer ce '
+      + 'brouillon » ne supprime jamais un devis validé ailleurs', suppr.length === 1 && suppr[0].brouillonSeulement === true,
+    json(suppr.map((o) => o.brouillonSeulement)));
   });
   /* t. …et elle attend la FIN de la requête en vol, si longue soit-elle :
      elle ne s'écrit jamais par-dessus (P3, l'attente de 16 s pouvait
@@ -6832,9 +6840,18 @@ console.log('\n  29. « Mes devis » : la pastille, la troncature, l’échec');
   /* LA TRONCATURE SE DIT DE CE QUE LA LECTURE A RENDU (`tronque`), jamais
      d'un compte de cartes — et le sabotage « `const pied = false && …` »
      passait (relecture « conformité » des étapes 4 à 7, I3). */
-  verifier('le pied de troncature dépend de `tronque` (ce que la lecture a rendu), et le DIT avec `PLAFOND_LISTE`',
-    /const pied = tronque\s*\?/.test(ECR.liste) && /PLAFOND_LISTE/.test(ECR.liste)
-    && /Les plus anciens ne sont pas affichés/.test(ECR.liste) && /ListFooterComponent=\{pied\}/.test(ECR.liste));
+  /* Relecture CODE-2 de 2c-3b-4a : depuis 4a, la base range « à ranger »,
+     puis TOUS les brouillons, puis les devis validés — « Vos 200 devis les
+     plus récents. Les plus anciens ne sont pas affichés. » était FAUX dès que
+     la liste était coupée. Le pied dit l'ORDRE RÉEL, par
+     `TEXTES_DE_LA_VALIDATION.piedTronque` (sa copie, en toutes lettres, en
+     B.1), avec `PLAFOND_LISTE` ; l'ancienne phrase ne revient pas. */
+  verifier('le pied de troncature dépend de `tronque` (ce que la lecture a rendu), et le DIT avec `PLAFOND_LISTE` — par '
+    + '`piedTronque`, qui dit l’ordre RÉEL de la base (CODE-2), jamais « vos 200 devis les plus récents »',
+    /const pied = tronque\s*\?\s*<Text style=\{s\.pied\}>\{remplirTexte\(TEXTES_DE_LA_VALIDATION\.piedTronque, PLAFOND_LISTE\)\}<\/Text>\s*:\s*null;/
+      .test(sansCommentairesJs(ECR.liste))
+    && !/plus récents\. Les plus anciens|Les plus anciens ne sont pas affichés/.test(sansCommentairesJs(ECR.liste))
+    && /ListFooterComponent=\{pied\}/.test(ECR.liste));
   const iVide = ECR.liste.indexOf("const vide = etat === 'echec'");
   const iSecond = iVide >= 0 ? ECR.liste.indexOf('<EmptyState', ECR.liste.indexOf('<EmptyState', iVide) + 5) : -1;
   const branche = iVide >= 0 && iSecond > iVide ? ECR.liste.slice(iVide, iSecond) : '';
@@ -8875,9 +8892,14 @@ console.log('\n  37. le lot 2a — la reprise « écran » : le refus définitif
      juger le reste de l'écoute — sa forme est exigée telle quelle. */
   const BLOC_OP003 = /if \(ev\.type === 'etat' && ev\.etat === 'echec' && ev\.erreur && ev\.erreur\.code === 'OP003'\) \{\s*passerALaFiche\(\{ \.\.\.devisRef\.current, statut: 'remis' \}, messageClair\(ev\.erreur\)\);\s*return;\s*\}/;
   const ecouter = ecouterEntier.replace(BLOC_OP003, '');
+  /* Relecture CTL-5 de 2c-3b-4a : « AVANT le premier `if (ev.type ===
+     'etat')` » laissait passer un `return` glissé juste avant le bloc, qui
+     AVALAIT l'OP003 (une ligne refusée restait « en cours », sans passation).
+     Le bloc est la PREMIÈRE instruction après `if (!vivant) return;`. */
   verifier('…l’écoute de la file : un refus OP003 (le devis est validé) passe la main à la fiche (`passerALaFiche`, avec la phrase de la '
-    + 'base), AVANT tout état — une fois, et seulement sur OP003',
+    + 'base), AVANT tout état — la PREMIÈRE instruction après `if (!vivant) return;` (CTL-5) —, une fois, et seulement sur OP003',
   BLOC_OP003.test(ecouterEntier) && ecouter.length < ecouterEntier.length
+    && /^=> \{\s*if \(!vivant\) return;\s*if \(ev\.type === 'etat' && ev\.etat === 'echec' && ev\.erreur && ev\.erreur\.code === 'OP003'\) \{/.test(ecouterEntier)
     && ecouterEntier.search(BLOC_OP003) < ecouterEntier.indexOf("if (ev.type === 'etat') {")
     && (ecouterEntier.match(/passerALaFiche\(/g) || []).length === 1
     && /if \(passationFaite\.current\) return;\s*passationFaite\.current = true;/.test(corpsFleche(S, 'const passerALaFiche = (devisVu, phrase) =>')));
@@ -17917,7 +17939,9 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
     } else if (c.geste === 'ecrire') {
       const a = c.args;
       const op = { quoi: a.quoi, action: a.action, id: a.quoi === 'devis' ? id : IDV[a.ligne], generation: a.generation,
-        generationMax: a.generationMax, valeurs: a.action === 'inserer' ? { ...a.valeurs, devisId: id } : a.valeurs };
+        generationMax: a.generationMax, valeurs: a.action === 'inserer' ? { ...a.valeurs, devisId: id } : a.valeurs,
+        /* « Supprimer ce brouillon » (relecture CODE-1) : la condition de la file. */
+        ...(a.brouillonSeulement === undefined ? {} : { brouillonSeulement: a.brouillonSeulement }) };
       x = await essayerV(() => base.ecrire(pro, op));
       if (x.r) x.r = { ok: true, lignes: 1 };
     } else if (c.geste === 'supprimer') {
@@ -17950,6 +17974,21 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
     && ['a_ranger', 'brouillon', 'valide'].every((e) => etatsV.has(e)) && json(rangsV) === json([1, 2, 3, 4])
     && CASV.filter((c) => c.geste === 'supprimer').length === 2,
   json({ codes: [...codesV], rangs: rangsV, etats: [...etatsV] }));
+  /* b bis. « SUPPRIMER CE BROUILLON » SUR UN DEVIS VALIDÉ (relecture CODE-1) :
+        la base ne supprime RIEN et l'application dit sa phrase (OP003) ; sur
+        un brouillon, il part. Les deux joués par la VRAIE base, puis par les
+        jumeaux (a.). */
+  const supprBrouillon = CASV.filter((c) => c.geste === 'ecrire' && c.args.quoi === 'devis' && c.args.action === 'supprimer');
+  verifier('b bis. la suite joue « Supprimer ce brouillon » (`brouillonSeulement`) sur un devis VALIDÉ — rien de supprimé, OP003, la '
+    + 'phrase de `REFUS_VALIDATION.OP003_devis` — puis sur un brouillon — supprimé ; et la liste qui suit garde le devis validé',
+  supprBrouillon.length === 2 && supprBrouillon.every((c) => c.args.brouillonSeulement === true)
+    && supprBrouillon[0].attendu.ok === false && supprBrouillon[0].attendu.code === 'OP003'
+    && supprBrouillon[0].attendu.phrase === ERR.REFUS_VALIDATION.OP003_devis
+    && json(supprBrouillon[1].attendu) === json({ ok: true, lignes: 1 })
+    && CASV.some((c) => c.n > supprBrouillon[1].n && c.geste === 'liste' && c.acteur === 'A'
+      && c.attendu.liste.some((x) => x.devis === supprBrouillon[0].devis)
+      && !c.attendu.liste.some((x) => x.devis === supprBrouillon[1].devis)),
+  json(supprBrouillon.map((c) => c.attendu)));
 
   /* c. LE COMPTEUR NE RECULE PAS, HORS DE LA SUITE AUSSI : trois devis
         validés, tous supprimés, puis un quatrième — rang 4 (S63). */
@@ -18080,6 +18119,9 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
     pastilleARanger: 'Document à ranger',
     titreDevis: 'Mes devis',
     titreBrouillons: 'Mes brouillons',
+    /* Relecture CODE-2 de 2c-3b-4a (texte de la relecture, à montrer au
+       propriétaire) : le pied d'une liste coupée dit l'ordre RÉEL. */
+    piedTronque: 'Opus n’affiche que % devis : d’abord les documents à ranger, puis les brouillons, puis les devis validés, les plus récents d’abord dans chaque groupe. Les autres ne sont pas affichés.',
     listeVide: 'Vos devis restent ici, en brouillon ou validés. Rien ne part chez un client : l’envoi viendra dans une prochaine version d’Opus.',
     valideLe: 'validé le %',
     carteValide: 'Ouvrir le devis validé %, %',
@@ -18119,6 +18161,11 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
     suppressionFaite: 'Devis % supprimé. Son numéro ne sera redonné à aucun autre devis de ce compte.',
     suppressionEchecDocument: 'Le document de ce devis n’a pas pu être retiré : rien n’a été supprimé. Réessayez.',
     suppressionEchecDevis: 'Le document a été retiré, mais pas le devis : il reste validé, et son document est à ranger. Réessayez la suppression.',
+    /* Relecture CODE-4 de 2c-3b-4a (textes de la relecture, à montrer au
+       propriétaire) : une suppression dont l'issue reste inconnue après
+       relecture le DIT. */
+    suppressionInconnueDocument: 'La connexion a été coupée : Opus ne sait pas si le document a été retiré. Réessayez la suppression.',
+    suppressionInconnueDevis: 'La connexion a été coupée : Opus ne sait pas si ce devis a été supprimé. Réessayez la suppression.',
   };
   verifier('B.1 `TEXTES_DE_LA_VALIDATION` égale, clé pour clé, sa copie écrite ici (cahier §6.4 et §6.6) — et rien d’autre',
     json(Object.keys(T)) === json(Object.keys(COPIE)) && Object.keys(COPIE).every((k) => T[k] === COPIE[k]) && Object.isFrozen(T),
@@ -18130,7 +18177,9 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
   const longs = ['listeVide', 'copieFigee', 'ficheFige', 'ouvrirLeValideLibelle', 'pastilleARanger', 'carteValide', 'plusieursValides',
     /* étape C */
     'ficheEssai', 'ficheARanger', 'ficheSansBloc', 'suppressionTitre', 'suppressionCorps', 'suppressionConfirmer', 'suppressionFaite',
-    'suppressionEchecDocument', 'suppressionEchecDevis'];
+    'suppressionEchecDocument', 'suppressionEchecDevis',
+    /* relecture de 4a (CODE-2, CODE-4) */
+    'piedTronque', 'suppressionInconnueDocument', 'suppressionInconnueDevis'];
   const ailleurs = [];
   for (const f of fichiersB) {
     const src = sansCommentairesJs(lire(f));
@@ -18276,15 +18325,52 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
         refuse toute écriture, il n'y a plus rien à garder. */
   const SB = sansCommentairesJs(lire('src/screens/SaisieDevisScreen.js'));
   const corpsDevenu = corpsFleche(APP_B, 'const devisDevenuValide = (devis, phrase) =>');
+  /* Relectures ÉCRAN-7 et CTL-5 de 2c-3b-4a, PAR L'ARBRE : le corps de
+     `devisDevenuValide` est EXACTEMENT ces quatre instructions, dans cet
+     ordre, chacune DIRECTE (une condition glissée autour de
+     `poserFicheDuDevis` laissait la saisie figée sur « Lecture du devis… »,
+     et passait le motif). « Mes devis » est RELU, jamais rangé depuis la
+     saisie : rangé tel quel, il disait « Validé » sans date, avec l'objet
+     que la base venait de refuser (MESURÉ par la relecture). */
+  const sfApp = ts.createSourceFile('OpusApp.js', lire('src/OpusApp.js'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+  const declDevenu = [];
+  (function chercher(n) {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'devisDevenuValide' && n.initializer
+      && ts.isArrowFunction(n.initializer)) declDevenu.push(n.initializer);
+    ts.forEachChild(n, chercher);
+  }(sfApp));
+  const instrDevenu = declDevenu.length === 1 && ts.isBlock(declDevenu[0].body)
+    ? declDevenu[0].body.statements.map((st) => sansCommentairesJs(st.getText(sfApp)).replace(/\s+/g, ' ').trim()) : [];
+  const ATTENDU_DEVENU = [
+    'if (phrase) showErreur(phrase);',
+    'if (!devis || !devis.id) { revenirDuDevis(); return; }',
+    "if (devisLus && devisEtat !== 'chargement') chargerDevis();",
+    'poserFicheDuDevis(devis, origineDevis);',
+  ];
   verifier('B.7 la passation : à l’ouverture, un devis lu `remis` n’ouvre NI file NI carte (`passerALaFiche(r.devis, null)`, ou la phrase '
-    + 'de la base sans `OpusApp`) ; `OpusApp` (`onDevisValide={devisDevenuValide}`) dit la phrase quand il y en a une, range le devis '
-    + 'validé et pose sa fiche SANS la garde (l’exception nommée, voulue)',
+    + 'de la base sans `OpusApp`) ; `OpusApp` (`onDevisValide={devisDevenuValide}`) dit la phrase quand il y en a une, RELIT « Mes devis » '
+    + '(jamais `rangerDevis` depuis la saisie, ÉCRAN-7) et pose sa fiche SANS la garde (l’exception nommée, voulue) — le corps, lu dans '
+    + 'l’arbre, est exactement ses quatre instructions, `poserFicheDuDevis` DIRECTE (CTL-5)',
     /if \(r\.devis && r\.devis\.statut === 'remis'\) \{\s*if \(rappels\.current\.onDevisValide\) passerALaFiche\(r\.devis, null\);\s*else \{\s*setErreurLecture\(REFUS_VALIDATION\.OP003_devis\);\s*setEtat\('echec'\);\s*\}\s*return;\s*\}/.test(SB)
     && SB.search(/if \(r\.devis && r\.devis\.statut === 'remis'\)/) < SB.search(/f = api\.fileDuDevis\(/)
     && /onDevisValide=\{devisDevenuValide\}/.test(APP_B)
-    && /if \(phrase\) showErreur\(phrase\);/.test(corpsDevenu) && /rangerDevis\(\{ \.\.\.devis, statut: 'remis' \}\);/.test(corpsDevenu)
-    && /poserFicheDuDevis\(devis, origineDevis\);/.test(corpsDevenu) && !/quitterSaisieDevis/.test(corpsDevenu)
-    && ERR.REFUS_VALIDATION.OP003_devis === 'Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.');
+    && json(instrDevenu) === json(ATTENDU_DEVENU)
+    && !/rangerDevis|quitterSaisieDevis/.test(corpsDevenu)
+    && ERR.REFUS_VALIDATION.OP003_devis === 'Ce devis est validé : il ne se modifie plus. Rien n’a été enregistré.',
+  json(instrDevenu));
+  /* B.7 bis « SUPPRIMER CE BROUILLON » D'UN DEVIS VALIDÉ AILLEURS (relecture
+     CODE-1) : la base ne supprime RIEN et le dit (OP003, la file le fait
+     remonter tel quel) ; la saisie fait la MÊME passation, une fois — jamais
+     « Le brouillon a été supprimé » (`onSupprime`) sur ce refus. */
+  const corpsSupprimer = corpsFleche(SB, 'const supprimer = async () =>');
+  const iCatch = corpsSupprimer.indexOf('} catch (e) {');
+  const apresCatch = iCatch >= 0 ? corpsSupprimer.slice(iCatch) : '';
+  verifier('B.7 bis « Supprimer ce brouillon » refusé par OP003 (validé ailleurs, CODE-1) : la saisie passe à la fiche par `onDevisValide`, '
+    + 'avec la phrase de la base, UNE fois (`passationFaite`), puis sort — AVANT le message d’erreur générique, jamais par `onSupprime`',
+    /if \(e && e\.code === 'OP003' && rappels\.current\.onDevisValide\) \{\s*if \(!passationFaite\.current\) \{\s*passationFaite\.current = true;\s*rappels\.current\.onDevisValide\(\{ \.\.\.devisRef\.current, statut: 'remis' \}, messageClair\(e\)\);\s*\}\s*return;\s*\}/.test(apresCatch)
+    && apresCatch.search(/e\.code === 'OP003'/) < apresCatch.indexOf('rappels.current.onErreur')
+    && !/onSupprime/.test(apresCatch),
+  apresCatch.slice(0, 160));
 }
 
 /* ================================================================== */
@@ -18413,12 +18499,32 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
   const appelsOUD = appelsDe(SF_APP, 'ouvrirUnDevis');
   const fabriques = appelsOUD.filter((c) => !c.arguments[0] || !ts.isIdentifier(c.arguments[0]));
   const ecransPortes = ['src/screens/DevisScreen.js', 'src/components/FicheClient.js', 'src/screens/DemandesRecuesScreen.js'];
-  const statutsEcrits = ecransPortes.flatMap((f) => tous(arbreDe(f), (n) => ts.isPropertyAssignment(n) && n.name && n.name.text === 'statut')
-    .map(() => f));
+  /* Relecture CTL-2 de 2c-3b-4a : `statut: …` n'est pas la seule façon
+     d'ÉCRIRE un statut — `{ ...d, statut }` (le raccourci), `{ ['statut']:
+     … }` (une clé calculée), ou la chaîne `'statut'` passée à quoi que ce
+     soit passaient. On les compte toutes. */
+  const ecritStatut = (n) => (ts.isPropertyAssignment(n) && n.name && (n.name.text === 'statut'
+      || (ts.isComputedPropertyName(n.name) && (ts.isStringLiteral(n.name.expression) || ts.isNoSubstitutionTemplateLiteral(n.name.expression))
+        && n.name.expression.text === 'statut')))
+    || (ts.isShorthandPropertyAssignment(n) && n.name.text === 'statut')
+    || ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && n.text === 'statut');
+  const statutsEcrits = ecransPortes.flatMap((f) => tous(arbreDe(f), ecritStatut).map((n) => `${f} (« ${n.getText().slice(0, 30)} »)`));
+  /* …et ce que les cartes passent est l'élément LU de la liste, tel quel :
+     « Ses devis » le prend dans `sesDevis.liste`, « Mes devis » le retrouve
+     par son identifiant dans la liste lue (`parId`). Une copie (`{ ...d }`,
+     `d.map(…)`) pourrait porter autre chose que ce que la base a rendu. */
+  const formesLues = [
+    ['src/components/FicheClient.js', 'sesDevis.liste.slice(0, SES_DEVIS_MAX).map((d) => ('],
+    ['src/screens/DevisScreen.js', 'const parId = React.useMemo(() => new Map(devis.map((d) => [String(d.id), d])), [devis]);'],
+  ];
+  const formesAbsentes = formesLues.filter(([f, forme]) => !sansCommentairesJs(lire(f)).replace(/\s+/g, ' ').includes(forme))
+    .map(([f]) => `${f} : la forme lue manque`);
   verifier('D.1 bis la porte unique reçoit un devis LU (un nom, jamais un objet écrit là — « { id, statut: \'brouillon\' } » forcerait la saisie '
-    + 'd’un devis validé), à chacun de ses appels ; « Mes devis », « Ses devis » et « Pour moi » n’écrivent aucun `statut:`',
-  appelsOUD.length >= 3 && fabriques.length === 0 && statutsEcrits.length === 0,
-  [...fabriques.map((c) => `l.${ligneDe(SF_APP, c)} : « ${netAst(SF_APP, c).slice(0, 60)} »`), ...statutsEcrits].join(' ; ')
+    + 'd’un devis validé), à chacun de ses appels ; « Mes devis », « Ses devis » et « Pour moi » n’écrivent aucun statut — ni `statut:`, ni '
+    + 'le raccourci `{ statut }`, ni une clé calculée, ni la chaîne `\'statut\'` (CTL-2) — et « Ses devis » et « Mes devis » passent '
+    + 'l’élément LU de leur liste (`sesDevis.liste…map((d) =>`, `parId`)',
+  appelsOUD.length >= 3 && fabriques.length === 0 && statutsEcrits.length === 0 && formesAbsentes.length === 0,
+  [...fabriques.map((c) => `l.${ligneDe(SF_APP, c)} : « ${netAst(SF_APP, c).slice(0, 60)} »`), ...statutsEcrits, ...formesAbsentes].join(' ; ')
     || `${appelsOUD.length} appels`);
 
   /* ---------------------------------------------------------------- */
@@ -18476,6 +18582,44 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
     ordre: !!rm && !!ec && rm.getEnd() <= ec.getStart(), conditions: [...condRm, ...condEc].map((a) => (a ? ts.SyntaxKind[a.kind] : 'absent')),
     ifsAvant: ifsAvant.map((x) => netAst(SF_API, x.expression)), sorties, params: paramsSupp,
   }));
+  /* D.2 (CTL-1, relecture de 2c-3b-4a) : `storage…remove()` ne LÈVE pas, il
+     REND `{ error }` — une panne réseau comprise (`StorageUnknownError`,
+     lu dans storage-js, `handleOperation`). Une erreur rendue mais pas LUE,
+     ou les deux appels lancés ENSEMBLE (`Promise.all`), et le devis partait
+     alors que le PDF restait dans l'espace privé, sans devis pour le
+     retrouver : MESURÉ, tout restait vert. Le corps est donc EXACTEMENT
+     ses quatre instructions — la garde de la session, le `try` du document,
+     le `try` du devis, la réussite —, les deux `try` SŒURS, dans cet ordre,
+     chaque appel attendu directement, et l'erreur rendue lue AUSSITÔT. */
+  const instrSupp = corpsSupp && ts.isBlock(corpsSupp) ? [...corpsSupp.statements] : [];
+  const texteDe = (n) => (n ? netAst(SF_API, n) : '');
+  const essais = instrSupp.filter((x) => ts.isTryStatement(x));
+  const FORME_SUPP = {
+    kinds: ['IfStatement', 'TryStatement', 'TryStatement', 'ReturnStatement'],
+    essai1: [
+      "const { error } = await avecDelai(supabase.storage.from('devis').remove([cheminDuDocument(currentUserId, devisId)]), DELAI_ECRITURE, 'Le retrait du document');",
+      "if (error) return { ok: false, etape: 'document', erreur: error };",
+    ],
+    rattrape1: ["return { ok: false, etape: 'document', erreur: e };"],
+    essai2: [
+      "await avecDelai(ecrireDevis({ quoi: 'devis', action: 'supprimer', id: devisId, generationMax: Number(generation) + 1 }), DELAI_ECRITURE, 'La suppression du devis');",
+    ],
+    rattrape2: ["return { ok: false, etape: 'devis', erreur: e };"],
+  };
+  const formeSupp = {
+    kinds: instrSupp.map((x) => ts.SyntaxKind[x.kind]),
+    essai1: essais[0] ? essais[0].tryBlock.statements.map(texteDe) : [],
+    rattrape1: essais[0] && essais[0].catchClause ? essais[0].catchClause.block.statements.map(texteDe) : [],
+    essai2: essais[1] ? essais[1].tryBlock.statements.map(texteDe) : [],
+    rattrape2: essais[1] && essais[1].catchClause ? essais[1].catchClause.block.statements.map(texteDe) : [],
+  };
+  verifier('D.2 (CTL-1) l’erreur RENDUE par le stockage est LUE aussitôt (`const { error } = await avecDelai(…remove…)`, puis '
+    + '`if (error) return { …etape: \'document\'… }`), et le retrait et l’écriture vivent dans deux `try` SŒURS, dans cet ordre, '
+    + 'chacun attendu directement — jamais `Promise.` (ensemble), jamais le même `try` ; l’écriture ne porte pas `brouillonSeulement` '
+    + '(la fiche supprime un devis VALIDÉ, CODE-1)',
+  json(formeSupp) === json(FORME_SUPP) && !/\bPromise\./.test(texteSupp)
+    && !!ecArg && json(nomsDe(ecArg)) === json(['quoi', 'action', 'id', 'generationMax']),
+  json(formeSupp));
   verifier('D.2 bis la démonstration rend la MÊME issue : `supprimerDevisValideDemo` dit `etape: \'document\'` seulement pour un échec au '
     + 'document, sinon `\'devis\'` (le document est déjà parti)',
   /return \{ ok: false, etape: e && e\.etape === 'document' \? 'document' : 'devis', erreur: e \};/
@@ -18671,6 +18815,316 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
       && retries.every((r) => json(r) === json(ids)) && json(lies) === json(ids)
       && lectures.every((s) => s.length > 100) && retri.length === 0,
     json({ etats: l.map((x) => x.etat), retri: retri.length }));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* D.4 bis LA LISTE QU'`OpusApp` POSE (relectures CTL-3 et CTL-5 de   */
+  /*     2c-3b-4a) : D.4 ne lisait que `mesDevis` et l'écran ; un retri */
+  /*     au CHARGEMENT, ou un devis rangé posé EN TÊTE par              */
+  /*     `rangerDevis`, cassaient l'ordre de la base sans un rouge      */
+  /*     (MESURÉ). `chargerDevis` pose la liste TELLE QUE LUE ;          */
+  /*     `rangerDevis` n'est que `rangerDansMesDevis` (`devis.js`),     */
+  /*     FAITE TOURNER ici.                                              */
+  /* ---------------------------------------------------------------- */
+  {
+    const APPD = sansCommentairesJs(lire('src/OpusApp.js'));
+    const corpsCharger = corpsFleche(APPD, 'const chargerDevis = async () =>');
+    const corpsRanger = corpsFleche(APPD, 'const rangerDevis = useCallback((d, { retire = false } = {}) =>');
+    const posesListe = [...APPD.matchAll(/\bsetDevis\(/g)].length;
+    const net1 = (x) => x.replace(/\s+/g, ' ').trim();
+    const R = (id, etat, quand, extra = {}) => ({ id, etat, statut: etat === 'brouillon' ? 'brouillon' : 'remis',
+      ...(etat === 'brouillon' ? { modifieLe: quand } : { remisLe: quand, modifieLe: quand }), ...extra });
+    const liste = [
+      R('A', 'a_ranger', '2026-12-12T10:00:00Z'),
+      R('B1', 'brouillon', '2026-12-13T10:00:00Z'),
+      R('B2', 'brouillon', '2026-12-13T09:00:00Z'),
+      R('V', 'valide', '2026-12-14T10:00:00Z'),
+    ];
+    const ids = (l) => l.map((x) => x.id).join(',');
+    const MAINTENANT = '2026-12-15T08:00:00Z';
+    /* 1. un brouillon NEUF, plus récent que tout : il va en tête des
+          BROUILLONS, jamais devant « à ranger » (le sabotage K6 le posait en tête). */
+    const r1 = D.rangerDansMesDevis(liste, { id: 'B3', statut: 'brouillon', modifieLe: '2026-12-15T07:00:00Z' }, { maintenant: MAINTENANT });
+    /* 2. un brouillon EXISTANT retouché : il remonte parmi les brouillons, garde
+          ce qu'il avait (son objet), et prend l'heure du téléphone sans celle de la base. */
+    const avecObjet = liste.map((x) => (x.id === 'B2' ? { ...x, objet: 'Garde' } : x));
+    const r2 = D.rangerDansMesDevis(avecObjet, { id: 'B2', statut: 'brouillon' }, { maintenant: MAINTENANT });
+    const b2 = r2.find((x) => x.id === 'B2') || {};
+    /* 3. un devis rangé avec le statut `remis` : son état devient « valide » (K35
+          le forçait à « brouillon »), il va avec les validés. */
+    const r3 = D.rangerDansMesDevis(liste, { id: 'B1', statut: 'remis', remisLe: '2026-12-15T07:30:00Z' }, { maintenant: MAINTENANT });
+    /* 4. sans statut ni état : celui qu'il avait. */
+    const r4 = D.rangerDansMesDevis(liste, { id: 'A', objet: 'x' }, { maintenant: MAINTENANT });
+    /* 5. retiré. 6. un état porté l'emporte. */
+    const r5 = D.rangerDansMesDevis(liste, { id: 'B1' }, { retire: true });
+    const r6 = D.rangerDansMesDevis(liste, { id: 'V', etat: 'a_ranger' }, { maintenant: MAINTENANT });
+    const gele = Object.isFrozen(liste) || ids(liste) === 'A,B1,B2,V';
+    verifier('D.4 bis la liste qu’`OpusApp` pose : `chargerDevis` la pose TELLE QUE LUE (`setDevis(r.devis || []);`, aucun retri), '
+      + '`rangerDevis` n’est que `rangerDansMesDevis` (CTL-3, CTL-5) — et `rangerDansMesDevis`, faite tourner : un brouillon neuf va en tête '
+      + 'des BROUILLONS (jamais devant « à ranger ») en gardant l’heure de la base qu’il porte, un brouillon retouché garde ce qu’il avait et '
+      + 'prend l’heure du téléphone sans celle de la base, un statut `remis` le range « valide », sans statut il garde son état, `retire` l’enlève, un état porté l’emporte',
+    /setDevis\(r\.devis \|\| \[\]\);/.test(corpsCharger) && !/\.sort\(|\.reverse\(|trierCommeLaBase\(|\.toSorted\(/.test(corpsCharger)
+      && net1(corpsRanger) === '=> { setDevis((liste) => rangerDansMesDevis(liste, d, { retire, maintenant: new Date().toISOString() })); }'
+      && posesListe === 2
+      && ids(r1) === 'A,B3,B1,B2,V' && (r1.find((x) => x.id === 'B3') || {}).etat === 'brouillon'
+      /* l'heure de la BASE, quand le devis la porte, l'emporte sur celle du
+         téléphone (l'épreuve de la relecture, K3e : `maintenant || d.modifieLe`
+         passait tout, l'ordre restant le même) */
+      && (r1.find((x) => x.id === 'B3') || {}).modifieLe === '2026-12-15T07:00:00Z'
+      && ids(r2) === 'A,B2,B1,V' && b2.objet === 'Garde' && b2.modifieLe === MAINTENANT && b2.etat === 'brouillon'
+      && ids(r3) === 'A,B2,B1,V' && (r3.find((x) => x.id === 'B1') || {}).etat === 'valide'
+      && (r4.find((x) => x.id === 'A') || {}).etat === 'a_ranger' && ids(r4) === 'A,B1,B2,V'
+      && ids(r5) === 'A,B2,V' && ids(r6) === 'V,A,B1,B2' && gele,
+    json({ charger: corpsCharger.slice(0, 120), ranger: net1(corpsRanger), poses: posesListe, r1: ids(r1), r2: ids(r2), r3: ids(r3), r5: ids(r5), r6: ids(r6) }));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* D.6 « MES DEVIS » NE MET PAS LE NOM DU CARNET SUR UN DEVIS VALIDÉ  */
+  /*     (relecture ÉCRAN-1 de 2c-3b-4a, MESURÉ) : la fiche du carnet   */
+  /*     renommée après la validation, la carte disait un AUTRE nom que */
+  /*     la fiche figée du même devis. Le cahier (§6.6) ne met sur la    */
+  /*     carte d'un devis validé que son numéro, son objet et « validé   */
+  /*     le … ». Le nom du carnet ne va qu'aux brouillons.               */
+  /* ---------------------------------------------------------------- */
+  {
+    const DEVS6 = sansCommentairesJs(lire('src/screens/DevisScreen.js')).replace(/\s+/g, ' ');
+    const props = (DEVS6.match(/\bclient=\{[^}]*\}/g) || []);
+    const libV = D.libelleCarteDevisValide({ numero: 'DEV-2026-0001', objet: 'O', client: null, libelleTotal: 'Total TTC', total: 100 });
+    verifier('D.6 la carte d’un devis VALIDÉ ne reçoit pas le nom du carnet (ÉCRAN-1) : `client={estValide(item) ? null : (item.client && '
+      + 'item.client.nom)}`, une seule fois ; et sans client, son libellé ne nomme personne',
+    props.length === 1 && props[0] === 'client={estValide(item) ? null : (item.client && item.client.nom)}'
+      && libV.replace(/\s+/g, ' ') === 'Ouvrir le devis validé DEV-2026-0001, O, Total TTC 1,00 €',
+    json({ props, libV }));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* D.7 LA FICHE : L'ÉCHEC SE LIT, ET LA FICHE NE LIT QUE SA COPIE      */
+  /*     FIGÉE (relectures ÉCRAN-2 et CTL-4 de 2c-3b-4a).                */
+  /* ---------------------------------------------------------------- */
+  {
+    const srcF = sansCommentairesJs(lire('src/screens/FicheDevisValide.js'));
+    const ECHEC = '{!!echec && <Text style={s.erreur}>{echec}</Text>}';
+    const iEchec = srcF.indexOf(ECHEC);
+    const iBouton = srcF.search(/<Pressable\s+onPress=\{ouvrirFeuille\}/);
+    verifier('D.7 l’échec de la suppression s’écrit AU-DESSUS de « Supprimer ce devis » (ÉCRAN-2, MESURÉ à 320 × 568 : dessous, il tombait '
+      + 'sous la barre d’onglets), une seule fois, entre la dernière phrase de la fiche et le bouton',
+    iEchec > 0 && srcF.indexOf(ECHEC, iEchec + 1) < 0 && iBouton > iEchec
+      && /\{fiche\.aRanger && <Text style=\{s\.phrase\}>\{TX\.ficheARanger\}<\/Text>\}\s*\{!!echec && <Text style=\{s\.erreur\}>\{echec\}<\/Text>\}\s*<Pressable\s+onPress=\{ouvrirFeuille\}/.test(srcF),
+    `échec à ${iEchec}, bouton à ${iBouton}`);
+    /* CTL-4 : la fiche ne montre QUE ce que `ficheDuDevisValide` a mis en
+       textes (`fiche`), ses textes (`TX`, `REFUS_VALIDATION`,
+       `remplirTexte`) et son état local. Une expression qui lirait le devis
+       VIVANT (`devis.client.nom`, le carnet d'aujourd'hui, renommable après
+       la validation) ou la lecture brute (`lu.devis.objet`) passait tout,
+       mesure comprise : en démonstration, les deux noms sont les mêmes. Une
+       LISTE FERMÉE des noms qu'une expression enfant du JSX peut employer —
+       les attributs imbriqués et les noms de balises mis à part. */
+    const PERMIS = new Set(['fiche', 'TX', 'REFUS_VALIDATION', 'remplirTexte', 'erreur', 'echec', 'occupe', 'onRevenir', 'feuille']);
+    const employes = new Map();
+    const relever = (n, expr) => {
+      if (ts.isJsxAttribute(n) || ts.isJsxAttributes(n)) return;
+      if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxClosingElement(n))) {
+        if (!ts.isJsxClosingElement(n)) relever(n.attributes, expr);
+        return;
+      }
+      if (ts.isIdentifier(n) && !(n.parent && ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)
+        && !(n.parent && ts.isPropertyAssignment(n.parent) && n.parent.name === n)) {
+        employes.set(n.text, (employes.get(n.text) || []).concat(netAst(SF_FICHE, expr).slice(0, 50)));
+      }
+      ts.forEachChild(n, (c) => relever(c, expr));
+    };
+    const enfants = tous(SF_FICHE, (n) => ts.isJsxExpression(n) && !!n.expression && n.parent
+      && (ts.isJsxElement(n.parent) || ts.isJsxFragment(n.parent)));
+    enfants.forEach((x) => relever(x.expression, x));
+    /* …et ce que VoiceOver lit (l'épreuve de la relecture, K4c) :
+       `accessibilityLabel={lu.devis.objet}` passait, les attributs étant mis
+       à part. Les attributs `accessibility…` et `aria-…` sont lus avec la
+       MÊME liste fermée. */
+    const attrsAcc = tous(SF_FICHE, (n) => ts.isJsxAttribute(n)
+      && /^(accessibility|aria-)/.test(String(n.name.escapedText || n.name.text || ''))
+      && !!n.initializer && ts.isJsxExpression(n.initializer) && !!n.initializer.expression);
+    attrsAcc.forEach((a) => relever(a.initializer.expression, a.initializer));
+    const horsListe = [...employes.keys()].filter((k) => !PERMIS.has(k));
+    verifier('D.7 bis la fiche ne lit, dans ses expressions JSX, que sa mise en texte (`fiche`), ses textes et son état local — une LISTE '
+      + 'FERMÉE de noms (CTL-4), ses attributs `accessibility…` compris (K4c) : jamais le devis vivant (`devis`, le carnet d’aujourd’hui) '
+      + 'ni la lecture brute (`lu`)',
+    enfants.length >= 15 && attrsAcc.length >= 2 && horsListe.length === 0 && employes.has('fiche'),
+    horsListe.map((k) => `${k} (« ${employes.get(k)[0]} »)`).join(' ; ') || `${enfants.length} expressions`);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* D.8 UNE ISSUE INCONNUE SE RELIT AVANT DE SE DIRE (relecture CODE-4 */
+  /*     de 2c-3b-4a) : `avecDelai` court contre la requête, il ne      */
+  /*     l'annule pas — le serveur a PU retirer le document, ou         */
+  /*     supprimer le devis. FAITE TOURNER, sur des relectures simulées.*/
+  /* ---------------------------------------------------------------- */
+  {
+    const T = D.TEXTES_DE_LA_VALIDATION;
+    const delai = Object.assign(new Error('Le retrait du document ne répond pas (plus de 8 secondes).'), { name: 'AbortError' });
+    const coupure = { message: 'TypeError: fetch failed: La connexion Internet semble interrompue.', details: '', hint: '', code: '' };
+    const inconnueStockage = Object.assign(new Error('fetch failed'), { name: 'StorageUnknownError' });
+    const refusStockage = Object.assign(new Error('Object not found'), { name: 'StorageApiError', status: 400, statusCode: '404' });
+    const refusBase = Object.assign(new Error('Ce devis a été modifié'), { code: 'OP015' });
+    const inc = [delai, coupure, inconnueStockage].map((e) => D.issueInconnueDeLaSuppression(e));
+    const con = [refusStockage, refusBase, null, undefined].map((e) => D.issueInconnueDeLaSuppression(e));
+    /* `suite` : ce que rend l'étape du devis SEULE (`supprimerLeDevis`), une
+       erreur qu'elle LÈVE, ou `'absente'` (aucune fonction passée). */
+    const jouer = async (r, { doc = null, devis = null, suite = 'absente' } = {}) => {
+      const appels = [];
+      const relire = {
+        relireDocument: async () => { appels.push('document'); if (doc instanceof Error) throw doc; return doc; },
+        relireDevis: async () => { appels.push('devis'); if (devis instanceof Error) throw devis; return devis; },
+      };
+      if (suite !== 'absente') {
+        relire.supprimerLeDevis = async () => { appels.push('suite'); if (suite instanceof Error) throw suite; return suite; };
+      }
+      const issue = await D.relireLaSuppression(r, relire);
+      return { issue, appels };
+    };
+    const ok = await jouer({ ok: true }, { doc: true, devis: true });
+    const refuseDoc = await jouer({ ok: false, etape: 'document', erreur: refusStockage }, { doc: false });
+    const docLa = await jouer({ ok: false, etape: 'document', erreur: delai }, { doc: true });
+    /* le document ABSENT après une issue inconnue (retiré par la requête
+       coupée, ou jamais rangé) : l'étape du devis se FAIT, une fois (cahier
+       §6.5) — l'épreuve de la relecture a MESURÉ « Le document a été retiré,
+       mais pas le devis » d'un devis qui n'en avait jamais eu, sans que la
+       suppression du devis soit tentée. */
+    const docParti = await jouer({ ok: false, etape: 'document', erreur: inconnueStockage }, { doc: false, suite: { ok: true } });
+    const docPartiRefus = await jouer({ ok: false, etape: 'document', erreur: delai }, { doc: false, suite: { ok: false, etape: 'devis', erreur: refusBase } });
+    const docPartiSuiteLa = await jouer({ ok: false, etape: 'document', erreur: delai }, { doc: false, devis: true, suite: { ok: false, etape: 'devis', erreur: coupure } });
+    const docPartiSuitePartie = await jouer({ ok: false, etape: 'document', erreur: coupure }, { doc: false, devis: false, suite: { ok: false, etape: 'devis', erreur: delai } });
+    const docPartiSuiteInconnue = await jouer({ ok: false, etape: 'document', erreur: delai }, { doc: false, devis: new Error('toujours coupé'), suite: { ok: false, etape: 'devis', erreur: delai } });
+    const docPartiSuiteLeve = await jouer({ ok: false, etape: 'document', erreur: delai }, { doc: false, devis: true, suite: new TypeError('fetch failed: coupé') });
+    const docPartiSansSuite = await jouer({ ok: false, etape: 'document', erreur: inconnueStockage }, { doc: false });
+    const docLaSansSuite = await jouer({ ok: false, etape: 'document', erreur: delai }, { doc: true, suite: { ok: true } });
+    const docInconnu = await jouer({ ok: false, etape: 'document', erreur: delai }, { doc: new Error('toujours coupé') });
+    const devLa = await jouer({ ok: false, etape: 'devis', erreur: coupure }, { devis: true });
+    const devParti = await jouer({ ok: false, etape: 'devis', erreur: delai }, { devis: false });
+    const devInconnu = await jouer({ ok: false, etape: 'devis', erreur: coupure }, { devis: new Error('toujours coupé') });
+    const refuseDev = await jouer({ ok: false, etape: 'devis', erreur: refusBase }, { devis: false });
+    const session = await jouer({ ok: false, etape: 'document', erreur: null }, { doc: false });
+    const ph = (j) => D.issueDeLaSuppression(j.issue, 'DEV-2026-0007');
+    const attendu = [
+      [ok, [], true, null, false],
+      [refuseDoc, [], false, T.suppressionEchecDocument, false],
+      [docLa, ['document'], false, T.suppressionEchecDocument, false],
+      [docParti, ['document', 'suite'], true, null, false],
+      [docPartiRefus, ['document', 'suite'], false, T.suppressionEchecDevis, true],
+      [docPartiSuiteLa, ['document', 'suite', 'devis'], false, T.suppressionEchecDevis, true],
+      [docPartiSuitePartie, ['document', 'suite', 'devis'], true, null, false],
+      [docPartiSuiteInconnue, ['document', 'suite', 'devis'], false, T.suppressionInconnueDevis, false],
+      [docPartiSuiteLeve, ['document', 'suite', 'devis'], false, T.suppressionEchecDevis, true],
+      [docPartiSansSuite, ['document'], false, T.suppressionEchecDocument, false],
+      [docLaSansSuite, ['document'], false, T.suppressionEchecDocument, false],
+      [docInconnu, ['document'], false, T.suppressionInconnueDocument, false],
+      [devLa, ['devis'], false, T.suppressionEchecDevis, true],
+      [devParti, ['devis'], true, null, false],
+      [devInconnu, ['devis'], false, T.suppressionInconnueDevis, false],
+      [refuseDev, [], false, T.suppressionEchecDevis, true],
+      [session, [], false, T.suppressionEchecDocument, false],
+    ];
+    const ecarts = attendu.filter(([j, appels, okAttendu, phrase, aRanger]) => {
+      const i = ph(j);
+      return json(j.appels) !== json(appels) || i.ok !== okAttendu || (phrase !== null && i.phrase !== phrase) || i.aRanger !== aRanger;
+    }).map(([j]) => json({ issue: j.issue && j.issue.etape, appels: j.appels }));
+    verifier('D.8 une issue INCONNUE (un délai dépassé, une coupure du stockage ou de PostgREST) se RELIT avant de se dire (CODE-4) : au '
+      + 'document, encore là « rien n’a été supprimé », ABSENT l’étape du devis se FAIT une fois et son issue se relit à son tour (cahier '
+      + '§6.5 — jamais « le document a été retiré, mais pas le devis » sans l’avoir tentée), la relecture '
+      + 'impossible « Opus ne sait pas si le document a été retiré » ; au devis, encore là « il reste validé », parti la RÉUSSITE, relecture '
+      + 'impossible « Opus ne sait pas si ce devis a été supprimé » — jamais « à ranger » sans avoir relu ; un refus (un code, un statut) '
+      + 'et la réussite passent tels quels, SANS relecture',
+    json(inc) === json([true, true, true]) && json(con) === json([false, false, false, false]) && ecarts.length === 0,
+    ecarts.join(' ; ') || json({ inc, con }));
+    /* …et c'est CE chemin que la fiche appelle : `api.supprimerDevisValide`
+       relit (la Supabase ET la démonstration), le document par une adresse
+       SIGNÉE neuve — jamais un téléchargement, qu'un réseau de diffusion
+       sert de son cache (MESURÉ le 14/12) —, un 404 voulant dire « absent ». */
+    const APIR = sansCommentairesJs(lire('src/lib/api.js'));
+    const enRelisant = corpsDeFonction(APIR, 'supprimerDevisValideEnRelisant') || '';
+    const encoreLa = corpsDeFonction(APIR, 'documentDuDevisEncoreLa') || '';
+    const seul = corpsDeFonction(APIR, 'supprimerLeDevisValideSeul') || '';
+    verifier('D.8 bis `api.supprimerDevisValide` est `supprimerDevisValideEnRelisant` : la suppression (Supabase ou démonstration), puis '
+      + '`relireLaSuppression` avec le document (`documentDuDevisEncoreLa` : une ADRESSE SIGNÉE de l’espace `devis`, au chemin CALCULÉ ; '
+      + 'un 404 → absent ; toute autre erreur LÈVE), le devis (`relireUnDevis`, sous délai), et l’étape du devis SEULE '
+      + '(`supprimerLeDevisValideSeul` : la MÊME écriture que la seconde étape, et le jumeau `depuisLeDevis`)',
+    /export const supprimerDevisValide = supprimerDevisValideEnRelisant;/.test(APIR)
+      && (APIR.match(/export const supprimerDevisValide\b/g) || []).length === 1
+      && /const r = hasSupabase \? await supprimerDevisValideSupabase\(args\) : await supprimerDevisValideDemo\(args\);\s*return relireLaSuppression\(r, \{/.test(enRelisant)
+      && /relireDocument: \(\) => documentDuDevisEncoreLa\(devisId\)/.test(enRelisant)
+      && /relireDevis: async \(\) => !!\(await avecDelai\(relireUnDevis\(\{ quoi: 'devis', id: devisId \}\)/.test(enRelisant)
+      && /supprimerLeDevis: \(\) => supprimerLeDevisValideSeul\(args\),\s*\}\);\s*\}?$/.test(enRelisant.trim())
+      && /try \{\s*await avecDelai\(ecrireDevis\(\{ quoi: 'devis', action: 'supprimer', id: devisId, generationMax: Number\(generation\) \+ 1 \}\),\s*DELAI_ECRITURE, 'La suppression du devis'\);\s*\} catch \(e\) \{\s*return \{ ok: false, etape: 'devis', erreur: e \};\s*\}\s*return \{ ok: true \};\s*\}?$/.test(seul.trim())
+      && /await baseDevisDeDemo\(\)\.supprimerValide\(moiEnDemo\(\), devisId, \{ generationMax: Number\(generation\) \+ 1, depuisLeDevis: true \}\);/.test(seul)
+      && /await avecDelai\(adresseTemporaire\(cheminDuDocument\(currentUserId, devisId\), 60, 'devis'\)/.test(encoreLa)
+      && /if \(e && \(String\(e\.statusCode\) === '404' \|\| e\.status === 404\)\) return false;\s*throw e;/.test(encoreLa)
+      && !/download\(|fetch\(/.test(encoreLa),
+    `${enRelisant.slice(-160)} || ${encoreLa.slice(0, 120)} || ${seul.slice(-200)}`);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* D.9 « SUPPRIMER CE BROUILLON » NE SUPPRIME QU'UN BROUILLON          */
+  /*     (relecture CODE-1 de 2c-3b-4a, MESURÉ sur PostgreSQL 16) :      */
+  /*     validé ailleurs, il partait avec son numéro et son bloc, sans  */
+  /*     la confirmation de sa fiche, et son document restait dans      */
+  /*     l'espace privé. `api.js` pose la condition, et dit OP003.      */
+  /* ---------------------------------------------------------------- */
+  {
+    const APIC = sansCommentairesJs(lire('src/lib/api.js'));
+    const ecrire = corpsDeFonction(APIC, 'ecrireDevisSupabase') || '';
+    const iCond = ecrire.indexOf("if (quoi === 'devis' && brouillonSeulement) requete = requete.eq('statut', 'brouillon');");
+    const iSupp = ecrire.indexOf("requete = supabase.from(table).delete().eq('id', id).lt('generation', generationMax).select('id');");
+    const iSignal = ecrire.indexOf('if (signal) requete = requete.abortSignal(signal);');
+    const iOp003 = ecrire.indexOf("if (encore && brouillonSeulement && encore.statut === 'remis') {");
+    const iOp015 = ecrire.indexOf("if (encore) throw refusDeLaBase('OP015'");
+    verifier('D.9 « Supprimer ce brouillon » (`brouillonSeulement`, posé par la FILE seule) : `ecrireDevisSupabase` ajoute '
+      + '`.eq(\'statut\', \'brouillon\')` à la suppression, AVANT le signal ; rien de supprimé et le devis relu VALIDÉ → OP003 (la phrase '
+      + 'de la base, `REFUS_VALIDATION.OP003_devis`), AVANT OP015 — la saisie passe alors à la fiche (B.7 bis), jamais « Le brouillon a été '
+      + 'supprimé »',
+    /brouillonSeulement = false \} = op \|\| \{\};/.test(ecrire) && iSupp > 0 && iCond > iSupp && iSignal > iCond
+      && iOp003 > 0 && iOp015 > iOp003
+      && /if \(encore && brouillonSeulement && encore\.statut === 'remis'\) \{\s*throw refusDeLaBase\('OP003', REFUS_VALIDATION\.OP003_devis\);\s*\}/.test(ecrire),
+    json({ iSupp, iCond, iSignal, iOp003, iOp015 }));
+    /* …et `encore.statut` doit EXISTER (l'épreuve de la relecture, C1f) :
+       une relecture réduite à quelques colonnes (`select('id, generation')`)
+       rendait un statut vide — OP003 devenait OP015, sans passation à la
+       fiche. La relecture lit la ligne ENTIÈRE, et `rowToDevis` garde le
+       statut d'une ligne `remis` (FAIT TOURNER). */
+    const relire = corpsDeFonction(APIC, 'relireUnDevisSupabase') || '';
+    const relu = D.rowToDevis({ id: 'X', pro_id: 'P', statut: 'remis', generation: 5, numero: 'DEV-2026-0001' }) || {};
+    verifier('D.9 bis la relecture après une suppression vide (`relireUnDevisSupabase`) lit la ligne ENTIÈRE du devis '
+      + '(`select(\'*\')`), et `rowToDevis` en garde le statut (`remis`) : sans lui, OP003 devient OP015 (C1f)',
+    /supabase\.from\('devis'\)\.select\('\*'\)\.eq\('id', id\)\.maybeSingle\(\);\s*if \(error\) throw error;\s*return rowToDevis\(data\);/.test(relire)
+      && relu.statut === 'remis',
+    `${relire.slice(0, 160)} || statut ${relu.statut}`);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* D.10 LES FICHIERS D'UN DEVIS SUR LE TÉLÉPHONE (relecture CTL-6 de   */
+  /*     2c-3b-4a) : le filtre de `effacerLesFichiersDuDevis` n'était    */
+  /*     gardé par rien — sans lui, supprimer UN devis effaçait les     */
+  /*     pages de TOUS les autres, dont le document « à ranger » d'un    */
+  /*     autre (la seule copie que « Ranger le document » renverra).    */
+  /*     La décision, `estUnFichierDuDevis`, FAITE TOURNER.             */
+  /* ---------------------------------------------------------------- */
+  {
+    const ID = '11111111-2222-4333-8444-555555555555';
+    const AUTRE = '11111111-2222-4333-8444-555555555556';
+    const cas = [
+      [`${ID}-1.pdf`, ID, true], [`${ID}-17.json`, ID, true], [`${AUTRE}-1.pdf`, ID, false], [`${ID}.pdf`, ID, false],
+      [`${ID}-1.png`, ID, false], [`${ID}-1.pdf.tmp`, ID, false], [`x${ID}-1.pdf`, ID, false], [`${ID}-1.pdf`, '', false],
+      [`${ID}-1.pdf`, null, false], ['-1.pdf', '', false], [null, ID, false], [`${ID.slice(0, 8)}-1.pdf`, ID.slice(0, 8), true],
+      /* un identifiant qui est le DÉBUT d'un autre ne désigne pas ses fichiers */
+      [`${ID}-1.pdf`, ID.slice(0, 8), false], [`${ID}-1786000000000.pdf`, ID, true], [`${ID}-a1.pdf`, ID, false],
+      [`${ID}--1.pdf`, ID, false],
+    ];
+    const faux = cas.filter(([nom, id, attendu]) => D.estUnFichierDuDevis(nom, id) !== attendu).map(([nom, id]) => `${nom} / ${id}`);
+    const PDFX = sansCommentairesJs(lire('src/lib/devis-pdf.js'));
+    const eff = corpsDeFonction(PDFX, 'effacerLesFichiersDuDevis') || '';
+    verifier('D.10 `estUnFichierDuDevis` (CTL-6), faite tourner : `<id>-<n>.pdf` et `.json` de CE devis, rien d’autre (un autre devis, '
+      + '`<id>.pdf`, une autre extension, un préfixe, un identifiant vide) ; et `effacerLesFichiersDuDevis` ne retire QUE ce qu’elle désigne',
+    faux.length === 0 && /if \(!estUnFichierDuDevis\(nom, devisId\)\) continue;\s*effacerFichier\(uri\);/.test(eff)
+      && (eff.match(/effacerFichier\(/g) || []).length === 1 && !/startsWith\(/.test(eff),
+    faux.join(' ; ') || eff.slice(0, 160));
   }
 
   /* ---------------------------------------------------------------- */

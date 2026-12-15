@@ -2211,6 +2211,19 @@ export default function SaisieDevisScreen({
     } catch (e) {
       retour.echec();
       setConfirmeSuppression(false);
+      /* LE DEVIS A ÉTÉ VALIDÉ AILLEURS (relecture CODE-1) : la base ne
+         supprime qu'un brouillon, n'a rien supprimé, et le dit (OP003). La
+         MÊME passation que pour une écriture refusée (l'écoute de la file,
+         plus haut) : la saisie se ferme, la fiche du devis validé s'ouvre,
+         avec la phrase de la base — jamais « Le brouillon a été supprimé ».
+         Une fois (`passationFaite`). */
+      if (e && e.code === 'OP003' && rappels.current.onDevisValide) {
+        if (!passationFaite.current) {
+          passationFaite.current = true;
+          rappels.current.onDevisValide({ ...devisRef.current, statut: 'remis' }, messageClair(e));
+        }
+        return;
+      }
       if (rappels.current.onErreur) rappels.current.onErreur(messageClair(e, 'Ce brouillon n’a pas pu être supprimé'));
     }
   };

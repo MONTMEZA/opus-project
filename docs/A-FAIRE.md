@@ -8674,6 +8674,76 @@ l'essai, avec ses quatre gestes de plus.
   et après la migration 2 : `b5267c6b…`). L'essai l'a utilisée telle quelle
   pour son ménage, sans erreur. **Au plus tard avant 2c-3b-4b.**
 
+### Après l'étape 2c-3b-4a — ce que la relecture laisse ouvert (15/12/2026)
+
+L'étape 2c-3b-4a (`0a46ed1` : la fiche d'un devis validé, « Mes devis » avec
+ses trois états, les portes, la suppression d'un devis validé) a été relue
+une fois (« Accélérer »). Ses constats graves et moyens sont corrigés dans le
+commit qui suit `0a46ed1` (la liste, et ce qui les éprouve, sont dans son
+message). Ce qui reste, et ce qui est à vous montrer :
+
+- [ ] **CODE-3 (moyen) — l'état « à ranger » d'une fiche ouverte par une
+  autre porte que « Mes devis » peut être faux, et c'est l'APPLICATION
+  elle-même qui peut produire l'écart.** Une suppression qui échoue à
+  l'étape du devis retire le document, mais le bloc figé garde son chemin :
+  « Mes devis » relit alors « à ranger » (la base relit l'objet du stockage),
+  la fiche rouverte depuis « Ses devis » ou « Pour moi » dit « Validé »
+  (`etatDuDevisValide`, `devis.js`, MESURÉ sur le jumeau par la relecture).
+  Le commentaire le dit désormais. **À corriger au plus tard en 4b**, quand
+  cet état commandera « Ranger le document » : la fiche relira l'objet de
+  son dossier, comme `mes_devis_en_liste`.
+- [ ] **CODE-2 (grave, corrigé à l'écran seulement) — une liste coupée à
+  200 ne garde pas de place aux devis validés.** L'ordre de la base est « à
+  ranger », puis les brouillons, puis « Validé » : avec plus de 200 devis,
+  des devis validés récents peuvent ne pas s'afficher pendant que des
+  brouillons anciens s'affichent. Le pied le DIT désormais (`piedTronque`) ;
+  lui réserver des places demanderait une migration de
+  `mes_devis_en_liste`, interdite en 4a : **une décision pour 4b**.
+- [ ] **Trois textes écrits par la relecture, à vous montrer** :
+  `piedTronque` (« Opus n’affiche que 200 devis : d’abord les documents à
+  ranger, puis les brouillons, puis les devis validés, les plus récents
+  d’abord dans chaque groupe. Les autres ne sont pas affichés. ») ;
+  `suppressionInconnueDocument` et `suppressionInconnueDevis` (« La
+  connexion a été coupée : Opus ne sait pas si … Réessayez la
+  suppression. »), quand la relecture qui suit une connexion coupée échoue
+  elle aussi.
+- [ ] **ÉCRAN-1 change ce que le plan de 4a disait (décision 7) : la carte
+  d'un devis VALIDÉ ne montre plus le nom du carnet**, ni dans son texte ni
+  dans ce que VoiceOver lit. Le carnet peut avoir été renommé depuis la
+  validation, et la carte aurait dit un autre nom que la page validée. La
+  FICHE du devis, elle, dit le nom FIGÉ (lu dans le bloc, `ficheDuDevisValide`).
+  Le remettre sur la carte demanderait de lire le bloc figé de chaque devis
+  dans la liste : une décision, pas un défaut.
+- [ ] **ÉCRAN-7 : après une validation venue d'ailleurs, « Mes devis » se
+  relit seulement s'il a déjà été lu** (et pas déjà en cours de lecture) ;
+  sinon il se lira à sa prochaine ouverture. Plus aucun rangement à la main
+  dans la liste à ce moment-là.
+- [ ] **L'épreuve des corrections (15/12) a trouvé un défaut NOUVEAU,
+  corrigé dans le même commit** : après une connexion coupée au moment de
+  retirer le document, si la relecture trouvait le document ABSENT, la fiche
+  disait « Le document a été retiré, mais pas le devis » — sans avoir tenté
+  de supprimer le devis, et d'un devis qui n'avait jamais eu de document
+  (en 4a, aucun devis validé de la vraie base n'en a ; MESURÉ au navigateur,
+  en démonstration). Désormais, un document absent n'est pas un échec
+  (cahier §6.5) : la suppression du devis se fait, une fois, et son issue
+  se relit à son tour (`relireLaSuppression`, `supprimerLeDevis`). Trois
+  trous de contrôle trouvés par la même épreuve sont fermés (D.9 bis, D.4
+  bis, D.7 bis). **Ce qui reste, mineur** : quand la suppression du devis
+  échoue ensuite par un REFUS (OP015, une écriture plus récente), la phrase
+  reste « Le document a été retiré, mais pas le devis… », même pour un
+  devis qui n'avait pas de document ; c'était déjà le cas sans coupure
+  (le retrait d'un chemin absent répond 200). Une phrase qui ne parle pas
+  du document dans ce cas est à écrire avec 4b.
+- [ ] **Même famille qu'ÉCRAN-1, pas corrigé (DÉDUIT)** : sur la carte d'un
+  devis validé, le libellé « Total TTC » ou « Total » suit le régime de TVA
+  d'AUJOURD'HUI (décision 8 du plan), alors que la fiche suit celui du bloc
+  figé. À régler avec la décision sur ÉCRAN-1.
+- [ ] **Rien de tout cela n'a été vu sur l'iPhone** : la phrase d'échec
+  au-dessus de « Supprimer ce devis » à 320 × 568, le pied d'une liste
+  coupée (la démonstration n'en a pas), les deux phrases d'une issue
+  inconnue (la démonstration ne les produit pas : MESURÉ par `verifier-devis`
+  D.8, qui fait tourner la relecture, pas à l'écran).
+
 ### L'icône d'Opus — votre logo, posé le 02/11/2026
 
 Votre image (le casque et « OPUS », noir sur orange) est devenue l'icône de

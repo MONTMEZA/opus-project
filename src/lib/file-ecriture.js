@@ -1077,7 +1077,15 @@ export function creerFileEcriture({
           enVol = DEVIS;
           poser(d, 'en_cours');
           try {
-            await envoyer({ quoi: 'devis', action: 'supprimer', id: d.voulu.id, generationMax: prochainNumero() });
+            /* `brouillonSeulement` (relecture CODE-1, 2c-3b-4a) : la file ne
+               supprime qu'un BROUILLON. Un devis validé entre-temps sur un
+               autre appareil n'est jamais emporté par ce geste-ci — la base
+               ne supprime alors rien, et l'écran passe à sa fiche (OP003).
+               Seule la fiche d'un devis validé, avec sa confirmation,
+               supprime un devis validé. */
+            await envoyer({
+              quoi: 'devis', action: 'supprimer', id: d.voulu.id, generationMax: prochainNumero(), brouillonSeulement: true,
+            });
           } catch (err) {
             /* Un autre appareil a écrit dans ce devis avec un numéro plus
                grand (OP015) : on reprend son horloge, comme pour une ligne

@@ -25,8 +25,9 @@
  * geste à la fois (une référence, pas l'état : deux appuis rapprochés
  * partiraient tous les deux avant le rendu suivant). Le bandeau de la
  * réussite est posé par `OpusApp` (`onSupprime`), qui retire aussi la ligne
- * de « Mes devis » ; un échec se dit ICI, en rouge, sous le bouton, et
- * VoiceOver l'annonce.
+ * de « Mes devis » ; un échec se dit ICI, en rouge, AU-DESSUS du bouton
+ * (dessous, il tombait sous la barre d'onglets sur un petit écran — relecture
+ * ÉCRAN-2), et VoiceOver l'annonce.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -200,6 +201,10 @@ export default function FicheDevisValide({ devis, onSupprime, onRevenir }) {
         <Text style={s.phrase}>{TX.ficheFige}</Text>
         {fiche.essai && <Text style={s.phrase}>{TX.ficheEssai}</Text>}
         {fiche.aRanger && <Text style={s.phrase}>{TX.ficheARanger}</Text>}
+        {/* L'ÉCHEC SE LIT AU-DESSUS DU BOUTON (relecture ÉCRAN-2 de 2c-3b-4a,
+            mesuré à 320 × 568) : posé dessous, il tombait sous la barre
+            d'onglets, coupé ou invisible, et seule la pastille changeait. */}
+        {!!echec && <Text style={s.erreur}>{echec}</Text>}
         <Pressable
           onPress={ouvrirFeuille}
           disabled={occupe}
@@ -210,7 +215,6 @@ export default function FicheDevisValide({ devis, onSupprime, onRevenir }) {
         >
           <Text style={s.supprimerTexte}>{occupe ? TX.suppressionEnCours : TX.supprimer}</Text>
         </Pressable>
-        {!!echec && <Text style={s.erreur}>{echec}</Text>}
       </ScrollView>
       {feuille && (
         <FeuilleBas titre={TX.suppressionTitre} onFermer={fermerFeuille}>
