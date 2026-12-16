@@ -9108,7 +9108,70 @@ export const TEXTES_DE_LA_VALIDATION = Object.freeze({
      relecture qui devait le dire a échoué aussi. Textes de la relecture, à
      montrer au propriétaire. */
   suppressionInconnueDocument: 'La connexion a été coupée : Opus ne sait pas si le document a été retiré. Réessayez la suppression.',
-  suppressionInconnueDevis: 'La connexion a été coupée : Opus ne sait pas si ce devis a été supprimé. Réessayez la suppression.',
+  suppressionInconnueDevis: 'La connexion a été coupée : Opus ne sait pas si ce devis a été supprimé. Réessayez la suppression.',  /* ---------------------------------------------------------------
+     2c-3b-4b — VALIDER ET NUMÉROTER (plan v2 §A.6). Le bouton, la feuille
+     de confirmation, les quatre étapes de la chaîne. Le bouton porte le
+     nom décidé par le propriétaire (Q1, 10/12/2026) ; « de ce compte » :
+     le compteur des numéros part avec le compte (G-1). Textes reproposés
+     après la perte de la construction du 16/12, à montrer au propriétaire. */
+  valider: 'Valider et numéroter',
+  confirmationTitre: 'Valider et numéroter ce devis ?',
+  confirmationCorps: 'Il prendra le prochain numéro de vos devis de %, avec la date du % : c’est cette date qui sera imprimée dessus, et sa durée de validité (%) court à partir d’elle. Ensuite, il ne se modifiera plus : vous pourrez seulement le supprimer, et son numéro ne sera redonné à aucun autre devis de ce compte.',
+  confirmationEssai: 'Opus est en essai : chaque page de ce devis portera « Document d’essai — sans valeur », et le gardera.',
+  confirmer: 'Valider et numéroter',
+  annuler: 'Annuler',
+  etapeEnregistrement: 'Enregistrement avant de valider…',
+  etapeValidation: 'Validation…',
+  etapeFabrication: 'Fabrication du document…',
+  etapeRangement: 'Rangement du document…',
+  /* Ce que dit la chaîne. APRÈS LE NUMÉRO, le devis EST validé : chaque
+     phrase le redit (« Devis validé : … »), et propose « Ranger le
+     document », jamais de valider une seconde fois. `fabricationSurIphone`
+     au NAVIGATEUR seulement ; sur l'iPhone, une fabrication refusée dit sa
+     raison (`fabricationRefusee`, M-4). `coupureValidation` : en bandeau
+     seulement (trop longue pour la rangée, M-6). */
+  devisValide: 'Devis validé : %',
+  coupureValidation: 'La connexion s’est coupée pendant la validation : Opus ne sait pas encore si ce devis a été validé. Touchez de nouveau « Valider et numéroter » : s’il l’a été, il gardera son numéro.',
+  documentNonRange: 'Devis validé : %. Son document n’a pas pu être rangé dans votre espace privé : touchez « Ranger le document ».',
+  envoiCoupe: 'Devis validé : %. L’envoi de son document s’est coupé : touchez « Ranger le document ».',
+  fabricationSurIphone: 'Devis validé : %. Son document se fabrique sur iPhone : ouvrez ce devis dans Opus sur votre iPhone, puis touchez « Ranger le document ».',
+  fabricationRefusee: 'Devis validé : %. Son document n’a pas pu être fabriqué : %',
+  documentTropLourd: 'Le document de ce devis dépasse 10 Mo : il ne peut pas être rangé dans votre espace privé. Votre devis, lui, est validé.',
+  validationEnCours: 'Validation en cours : attendez la fin avant de quitter ce devis.',
+  pasValide: 'Ce devis n’est pas validé : ',
+  refaireLApercu: 'Refaire l’aperçu',
+  nonValide: 'Ce devis n’a pas été validé : le détail est dans « Ce que montre cet aperçu ».',
+  /* Pourquoi le bouton manque — une phrase COURTE par règle de
+     `peutValider` (validation-devis.js), sur deux lignes au plus à 288
+     points (décision 7, piste B ; MESURÉ sous Chromium à 11 et 12 points).
+     `revenirALaPresentation` : le NOM réel de la présentation enregistrée
+     (décision Q4). Aucune ne dit « remis » ni « artisan ». */
+  pasSurCetAppareil: 'La validation d’un devis se fait sur iPhone.',
+  basePasPrete: 'La base d’Opus n’est pas encore prête à valider les devis : ce n’est pas que ce devis ait un problème.',
+  mettreAJour: 'Cette version d’Opus ne sait pas valider ce devis : mettez Opus à jour.',
+  motifsNonLus: 'La liste « Pour le remettre » n’a pas pu être lue avec cet aperçu : refaites l’aperçu.',
+  completer: 'Pour valider ce devis, complétez d’abord ce qui manque dans « Pour le remettre ».',
+  presentationInconnue: 'Cette version d’Opus ne connaît pas la présentation de vos devis : mettez Opus à jour.',
+  revenirALaPresentation: 'Pour valider, revenez à « % », la présentation de vos devis.',
+  logoNonLu: 'Votre logo n’a pas pu être lu avec cet aperçu : refaites l’aperçu pour valider ce devis.',
+  logoIncomplet: 'Votre logo n’est arrivé qu’en partie : refaites l’aperçu pour valider ce devis.',
+  logoAChoisir: 'Votre logo ne peut pas être imprimé : choisissez-le de nouveau dans « Mon entreprise ».',
+  marqueursSurLaPage: 'Cette page porte encore une mention à compléter, entre crochets : corrigez-la avant de valider ce devis.',
+  /* La fiche d'un devis validé, en 4b : « Rouvrir le document » (un
+     document rangé) et « Ranger le document » (un document à ranger) ; au
+     navigateur, une phrase à la place de chaque bouton. Et
+     `suppressionEchecDevisSansDocument` : un échec à l'étape du devis qui
+     n'a PAS retiré de document (M-11) — « Le document a été retiré » y
+     serait faux. */
+  rouvrir: 'Rouvrir le document',
+  ranger: 'Ranger le document',
+  ouvrirSurIphone: 'Le document de ce devis s’ouvre sur iPhone.',
+  rangerSurIphone: 'Le document de ce devis se fabrique et se range sur iPhone.',
+  telechargementImpossible: 'Le document n’a pas pu être téléchargé : vérifiez votre réseau, puis réessayez.',
+  documentAbsent: 'Le document de ce devis n’est pas dans votre espace privé : touchez « Ranger le document ».',
+  documentRange: 'Document rangé dans votre espace privé.',
+  gesteEnCours: 'Un autre geste est en cours sur ce devis : attendez qu’il finisse.',
+  suppressionEchecDevisSansDocument: 'Ce devis n’a pas pu être supprimé : il reste validé. Réessayez la suppression.',
 });
 
 /** Pose les valeurs aux places « % » d'un texte, dans l'ordre. Un texte tapé
@@ -9369,18 +9432,29 @@ export function ficheDuDevisValide({ devis = null, bloc = null, etatLu = null } 
 /**
  * CE QUE DIT LA FICHE APRÈS UN « Supprimer définitivement » (cahier §6.5).
  * `r` : ce que rend `api.supprimerDevisValide` — `{ ok: true }`, ou
- * `{ ok: false, etape: 'document' | 'devis' }`. Le document part d'ABORD :
- * un échec au document n'a rien supprimé ; un échec au devis laisse un
- * devis VALIDÉ dont le document est à ranger (la fiche le dit alors). Une
- * réponse qu'on ne sait pas lire est traitée comme l'échec le plus prudent
- * — « rien n'a été supprimé » —, jamais comme une réussite.
+ * `{ ok: false, etape: 'document' | 'devis', documentRetire? }`. Le document
+ * part d'ABORD : un échec au document n'a rien supprimé. Un échec au devis
+ * laisse un devis VALIDÉ — et ce qu'il dit du document dépend de ce que la
+ * suppression en SAIT (2c-3b-4b, M-11) : `documentRetire === true` (le
+ * stockage a rendu le fichier qu'il a retiré), « Le document a été retiré,
+ * mais pas le devis … son document est à ranger » (la fiche passe « à
+ * ranger ») ; sinon — aucun document n'était là (un retrait d'un chemin
+ * absent répond lui aussi 200 et une liste vide, MESURÉ le 14/12), ou on ne
+ * sait pas —, la phrase qui ne dit rien du document,
+ * `suppressionEchecDevisSansDocument`, et la fiche ne change pas d'état sans
+ * avoir relu. Une réponse qu'on ne sait pas lire est traitée comme l'échec
+ * le plus prudent — « rien n'a été supprimé » —, jamais comme une réussite.
  */
 export function issueDeLaSuppression(r, numero = null) {
   const T = TEXTES_DE_LA_VALIDATION;
   if (r && r.ok === true) {
     return Object.freeze({ ok: true, phrase: remplirTexte(T.suppressionFaite, numero || T.sansNumero), aRanger: false });
   }
-  if (r && r.etape === 'devis') return Object.freeze({ ok: false, phrase: T.suppressionEchecDevis, aRanger: true });
+  if (r && r.etape === 'devis') {
+    return r.documentRetire === true
+      ? Object.freeze({ ok: false, phrase: T.suppressionEchecDevis, aRanger: true })
+      : Object.freeze({ ok: false, phrase: T.suppressionEchecDevisSansDocument, aRanger: false });
+  }
   /* Une issue INCONNUE, que la relecture n'a pas pu trancher (CODE-4) : la
      fiche ne passe PAS « à ranger » sans avoir relu. */
   if (r && r.etape === 'document_inconnu') return Object.freeze({ ok: false, phrase: T.suppressionInconnueDocument, aRanger: false });
@@ -9500,4 +9574,129 @@ export function rangerDansMesDevis(liste, d, { retire = false, maintenant = null
     || avant.etat || etatDansMesDevis(range);
   return trierCommeLaBase([{ ...range, etat }, ...autres].map((x) => ({ devis: x, etat: x.etat })))
     .map((x) => x.devis);
+}
+
+/* ================================================================== */
+/*  2c-3b-4b — LE DOCUMENT D'UN DEVIS VALIDÉ, VU PAR LE TÉLÉPHONE       */
+/*  (plan v2 §A.6) : ce que la fiche et « Mes devis » lisent du BLOC    */
+/*  FIGÉ et de l'objet du stockage, et les fichiers à garder.           */
+/* ================================================================== */
+
+/* Un nombre d'octets : un entier d'au moins 1 (une chaîne de chiffres
+   comprise : la base compare des TEXTES, `metadata ->> 'size'`), ou
+   `null`. */
+function octetsLisibles(x) {
+  const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : x;
+  return Number.isSafeInteger(n) && n >= 1 ? n : null;
+}
+
+/**
+ * L'ÉTAT DU DOCUMENT D'UN DEVIS VALIDÉ, LU PAR LE TÉLÉPHONE (CODE-3 de
+ * 2c-3b-4a) — LA RÈGLE DE LA BASE (`mes_devis_en_liste`, 56.4), redite ici
+ * pour la fiche : un document est RANGÉ quand le bloc figé porte son chemin
+ * (EXACTEMENT `<entreprise>/<devis>.pdf`, `cheminDuDocument`) ET que l'objet
+ * lu dans l'espace privé porte le MÊME eTag ET la MÊME taille que ceux que
+ * le rangement a écrits — le même nom ne suffit pas : un fichier remplacé
+ * ou retiré hors de l'application (STO-1, STO-2) ne l'est plus.
+ *   - `bloc` : la ligne de `devis_figes` (`devis_id`, `document_chemin`,
+ *     `document_octets`, `document_etag`) ;
+ *   - `objet` : `{ octets, etag }` lu dans le stockage, ou `null` (aucun
+ *     fichier) ;
+ *   - `lecture` : `'echec'` quand l'objet n'a pas pu être lu ;
+ *   - `entreprise` : l'entreprise du devis (le bloc lu par l'application ne
+ *     la porte pas). Le paramètre ne s'appelle pas comme la colonne de
+ *     l'appartenance, comme celui de `cheminDuDocument` : `verifier-postes`
+ *     compte qui la lit.
+ * Rend `'range'`, `'a_ranger'`, ou `'inconnu'` quand la lecture a échoué —
+ * JAMAIS « rangé » sur la seule foi du chemin écrit dans le bloc.
+ */
+export function etatDuDocumentLu({ bloc = null, objet = null, lecture = 'ok', entreprise = null } = {}) {
+  if (lecture === 'echec') return 'inconnu';
+  const b = bloc && typeof bloc === 'object' ? bloc : null;
+  if (!b || typeof b.devis_id !== 'string' || !b.devis_id) return 'a_ranger';
+  if (entreprise == null || String(entreprise) === '' || b.document_chemin !== cheminDuDocument(entreprise, b.devis_id)) return 'a_ranger';
+  const o = objet && typeof objet === 'object' ? objet : null;
+  if (!o) return 'a_ranger';
+  if (typeof b.document_etag !== 'string' || !b.document_etag || o.etag !== b.document_etag) return 'a_ranger';
+  const octets = octetsLisibles(b.document_octets);
+  if (octets === null || octetsLisibles(o.octets) !== octets) return 'a_ranger';
+  return 'range';
+}
+
+/**
+ * LE RÉSUMÉ D'UN DEVIS VALIDÉ, LU DANS SON BLOC FIGÉ (décision 4 du
+ * 15/12/2026 : on montre ce qui est FIGÉ, jamais la fiche d'aujourd'hui) —
+ * `{ numero, jour, clientNom, regime, presentation }`. `bloc` : la ligne de
+ * `devis_figes` (`instantane.client.nom`, `instantane.emetteur.regime_tva`,
+ * `instantane.emetteur.presentation_devis`, `instantane.jour`), ou la
+ * PROJECTION que « Mes devis » lit (`client_nom`, `regime`). `devis` : la
+ * ligne du devis validé, pour son numéro (les quatre colonnes du numéro ne
+ * changent plus après la validation). Un champ illisible → `null` : jamais
+ * le nom du carnet d'aujourd'hui à sa place.
+ */
+export function resumeDuBloc(bloc, devis = null) {
+  const b = bloc && typeof bloc === 'object' ? bloc : {};
+  const inst = b.instantane && typeof b.instantane === 'object' ? b.instantane : null;
+  const em = inst && inst.emetteur && typeof inst.emetteur === 'object' ? inst.emetteur : null;
+  const cl = inst && inst.client && typeof inst.client === 'object' ? inst.client : null;
+  const texte = (x) => (typeof x === 'string' && x.trim() ? x : null);
+  const regime = inst ? (em ? em.regime_tva : null) : b.regime;
+  return Object.freeze({
+    numero: devis && typeof devis === 'object' ? texte(devis.numero) : null,
+    jour: inst && typeof inst.jour === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(inst.jour) ? inst.jour : null,
+    clientNom: texte(inst ? (cl ? cl.nom : null) : b.client_nom),
+    regime: regime === 'reel' || regime === 'franchise' ? regime : null,
+    presentation: texte(inst ? (em ? em.presentation_devis : null) : b.presentation),
+  });
+}
+
+/**
+ * LE LIBELLÉ DU TOTAL D'UN DEVIS VALIDÉ (M-14) — selon le régime FIGÉ dans
+ * son bloc, jamais celui d'aujourd'hui : « Total TTC » au réel, « Total »
+ * sinon (illisible compris). La même écriture que les totaux du devis
+ * (`libellesDesTotaux`).
+ */
+export function libelleDuTotalFige(regime) {
+  return libellesDesTotaux(regime === 'reel' ? 'reel' : 'franchise').total;
+}
+
+/* Deux rangs « n » (des chiffres) comparés comme des NOMBRES, sans les
+   convertir (un rang n'a pas de taille bornée) : le plus long gagne, une
+   fois les zéros de tête retirés ; à égalité, l'ordre des chaînes. */
+function comparerRangs(a, b) {
+  const x = a.replace(/^0+(?=[0-9])/, '');
+  const y = b.replace(/^0+(?=[0-9])/, '');
+  if (x.length !== y.length) return x.length - y.length;
+  if (x !== y) return x < y ? -1 : 1;
+  return a < b ? -1 : (a > b ? 1 : 0);
+}
+
+/**
+ * LES FICHIERS D'UN DEVIS À GARDER DANS `devis-valides/` (plan v2 §A.6) —
+ * parmi les noms d'un dossier, ceux de CE devis (`estUnFichierDuDevis`) :
+ *   - `paires` : chaque `<devis>-<n>.pdf` qui a son voisin `<devis>-<n>.json`
+ *     (la fabrique écrit le PDF AVANT son voisin : « la paire, ou rien »),
+ *     la paire de plus grand `n` d'abord — `{ n, pdf, json }` ;
+ *   - `aEffacer` : un PDF sans voisin (une fabrication interrompue), et un
+ *     voisin sans PDF (un effacement interrompu).
+ * Les noms d'un autre devis ne sont ni gardés ni effacés ici.
+ */
+export function fichiersARetenir(nomsDuDossier, devisId) {
+  const noms = [...new Set((Array.isArray(nomsDuDossier) ? nomsDuDossier : [])
+    .filter((n) => typeof n === 'string' && estUnFichierDuDevis(n, devisId)))];
+  const presents = new Set(noms);
+  const paires = [];
+  const aEffacer = [];
+  for (const nom of noms) {
+    const n = nom.slice(devisId.length + 1).replace(/[.](pdf|json)$/, '');
+    if (nom.endsWith('.pdf')) {
+      const json = `${devisId}-${n}.json`;
+      if (presents.has(json)) paires.push(Object.freeze({ n, pdf: nom, json }));
+      else aEffacer.push(nom);
+    } else if (!presents.has(`${devisId}-${n}.pdf`)) {
+      aEffacer.push(nom);
+    }
+  }
+  paires.sort((p, q) => comparerRangs(q.n, p.n));
+  return Object.freeze({ paires: Object.freeze(paires), aEffacer: Object.freeze(aEffacer) });
 }

@@ -18181,8 +18181,55 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
        relecture le DIT. */
     suppressionInconnueDocument: 'La connexion a été coupée : Opus ne sait pas si le document a été retiré. Réessayez la suppression.',
     suppressionInconnueDevis: 'La connexion a été coupée : Opus ne sait pas si ce devis a été supprimé. Réessayez la suppression.',
+    /* 2c-3b-4b (plan v2 §A.6, étape A, CHANGÉ EN LE DISANT) : les 41 clés
+       de « Valider et numéroter » — le bouton, la feuille de
+       confirmation, les étapes de la chaîne, ce qu'elle dit, pourquoi le
+       bouton manque, la fiche (« Rouvrir », « Ranger le document »). Textes
+       reproposés après la perte de la construction du 16/12 (statuts au
+       plan §A.6), à montrer au propriétaire. */
+    valider: 'Valider et numéroter',
+    confirmationTitre: 'Valider et numéroter ce devis ?',
+    confirmationCorps: 'Il prendra le prochain numéro de vos devis de %, avec la date du % : c’est cette date qui sera imprimée dessus, et sa durée de validité (%) court à partir d’elle. Ensuite, il ne se modifiera plus : vous pourrez seulement le supprimer, et son numéro ne sera redonné à aucun autre devis de ce compte.',
+    confirmationEssai: 'Opus est en essai : chaque page de ce devis portera « Document d’essai — sans valeur », et le gardera.',
+    confirmer: 'Valider et numéroter',
+    annuler: 'Annuler',
+    etapeEnregistrement: 'Enregistrement avant de valider…',
+    etapeValidation: 'Validation…',
+    etapeFabrication: 'Fabrication du document…',
+    etapeRangement: 'Rangement du document…',
+    devisValide: 'Devis validé : %',
+    coupureValidation: 'La connexion s’est coupée pendant la validation : Opus ne sait pas encore si ce devis a été validé. Touchez de nouveau « Valider et numéroter » : s’il l’a été, il gardera son numéro.',
+    documentNonRange: 'Devis validé : %. Son document n’a pas pu être rangé dans votre espace privé : touchez « Ranger le document ».',
+    envoiCoupe: 'Devis validé : %. L’envoi de son document s’est coupé : touchez « Ranger le document ».',
+    fabricationSurIphone: 'Devis validé : %. Son document se fabrique sur iPhone : ouvrez ce devis dans Opus sur votre iPhone, puis touchez « Ranger le document ».',
+    fabricationRefusee: 'Devis validé : %. Son document n’a pas pu être fabriqué : %',
+    documentTropLourd: 'Le document de ce devis dépasse 10 Mo : il ne peut pas être rangé dans votre espace privé. Votre devis, lui, est validé.',
+    validationEnCours: 'Validation en cours : attendez la fin avant de quitter ce devis.',
+    pasValide: 'Ce devis n’est pas validé : ',
+    refaireLApercu: 'Refaire l’aperçu',
+    nonValide: 'Ce devis n’a pas été validé : le détail est dans « Ce que montre cet aperçu ».',
+    pasSurCetAppareil: 'La validation d’un devis se fait sur iPhone.',
+    basePasPrete: 'La base d’Opus n’est pas encore prête à valider les devis : ce n’est pas que ce devis ait un problème.',
+    mettreAJour: 'Cette version d’Opus ne sait pas valider ce devis : mettez Opus à jour.',
+    motifsNonLus: 'La liste « Pour le remettre » n’a pas pu être lue avec cet aperçu : refaites l’aperçu.',
+    completer: 'Pour valider ce devis, complétez d’abord ce qui manque dans « Pour le remettre ».',
+    presentationInconnue: 'Cette version d’Opus ne connaît pas la présentation de vos devis : mettez Opus à jour.',
+    revenirALaPresentation: 'Pour valider, revenez à « % », la présentation de vos devis.',
+    logoNonLu: 'Votre logo n’a pas pu être lu avec cet aperçu : refaites l’aperçu pour valider ce devis.',
+    logoIncomplet: 'Votre logo n’est arrivé qu’en partie : refaites l’aperçu pour valider ce devis.',
+    logoAChoisir: 'Votre logo ne peut pas être imprimé : choisissez-le de nouveau dans « Mon entreprise ».',
+    marqueursSurLaPage: 'Cette page porte encore une mention à compléter, entre crochets : corrigez-la avant de valider ce devis.',
+    rouvrir: 'Rouvrir le document',
+    ranger: 'Ranger le document',
+    ouvrirSurIphone: 'Le document de ce devis s’ouvre sur iPhone.',
+    rangerSurIphone: 'Le document de ce devis se fabrique et se range sur iPhone.',
+    telechargementImpossible: 'Le document n’a pas pu être téléchargé : vérifiez votre réseau, puis réessayez.',
+    documentAbsent: 'Le document de ce devis n’est pas dans votre espace privé : touchez « Ranger le document ».',
+    documentRange: 'Document rangé dans votre espace privé.',
+    gesteEnCours: 'Un autre geste est en cours sur ce devis : attendez qu’il finisse.',
+    suppressionEchecDevisSansDocument: 'Ce devis n’a pas pu être supprimé : il reste validé. Réessayez la suppression.',
   };
-  verifier('B.1 `TEXTES_DE_LA_VALIDATION` égale, clé pour clé, sa copie écrite ici (cahier §6.4 et §6.6) — et rien d’autre',
+  verifier('B.1 `TEXTES_DE_LA_VALIDATION` égale, clé pour clé, sa copie écrite ici (cahier §6.4 et §6.6 ; 2c-3b-4b, plan v2 §A.6) — et rien d’autre',
     json(Object.keys(T)) === json(Object.keys(COPIE)) && Object.keys(COPIE).every((k) => T[k] === COPIE[k]) && Object.isFrozen(T),
     Object.keys(COPIE).filter((k) => T[k] !== COPIE[k]).join(', ') || 'conforme');
   /* …et UNE phrase, UN endroit : les textes longs ne s'écrivent nulle part
@@ -18194,7 +18241,13 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
     'ficheEssai', 'ficheARanger', 'ficheSansBloc', 'suppressionTitre', 'suppressionCorps', 'suppressionConfirmer', 'suppressionFaite',
     'suppressionEchecDocument', 'suppressionEchecDevis',
     /* relecture de 4a (CODE-2, CODE-4) */
-    'piedTronque', 'suppressionInconnueDocument', 'suppressionInconnueDevis'];
+    'piedTronque', 'suppressionInconnueDocument', 'suppressionInconnueDevis',
+    /* 2c-3b-4b (étape A) : les phrases longues de la validation — aucune
+       n'est recopiée ailleurs (`validation-devis.js` les lit par leur clé) */
+    'confirmationCorps', 'confirmationEssai', 'coupureValidation', 'documentTropLourd', 'validationEnCours', 'nonValide',
+    'pasSurCetAppareil', 'basePasPrete', 'mettreAJour', 'motifsNonLus', 'completer', 'presentationInconnue', 'revenirALaPresentation',
+    'logoNonLu', 'logoIncomplet', 'logoAChoisir', 'marqueursSurLaPage', 'ouvrirSurIphone', 'rangerSurIphone', 'telechargementImpossible',
+    'documentAbsent', 'documentRange', 'gesteEnCours', 'suppressionEchecDevisSansDocument'];
   const ailleurs = [];
   for (const f of fichiersB) {
     const src = sansCommentairesJs(lire(f));
@@ -18765,17 +18818,27 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
     const T = D.TEXTES_DE_LA_VALIDATION;
     const i1 = D.issueDeLaSuppression({ ok: true }, 'DEV-2026-0007');
     const i2 = D.issueDeLaSuppression({ ok: false, etape: 'document' }, 'DEV-2026-0007');
-    const i3 = D.issueDeLaSuppression({ ok: false, etape: 'devis' }, 'DEV-2026-0007');
+    /* 2c-3b-4b (plan v2 §A.6, M-11, étape A — CHANGÉ EN LE DISANT) : un
+       échec à l'étape du DEVIS ne dit « Le document a été retiré » que si
+       la suppression SAIT qu'elle l'a retiré (`documentRetire === true`) ;
+       sans ce fait — aucun document n'était là, ou on ne sait pas —, la
+       phrase qui ne dit rien du document, et la fiche ne passe pas « à
+       ranger » sans avoir relu (N15, N20). */
+    const i3 = D.issueDeLaSuppression({ ok: false, etape: 'devis', documentRetire: true }, 'DEV-2026-0007');
+    const i3b = [undefined, false, 'oui', 1].map((dr) => D.issueDeLaSuppression({ ok: false, etape: 'devis', documentRetire: dr }, 'DEV-2026-0007'));
     const i4 = D.issueDeLaSuppression(undefined, 'DEV-2026-0007');
     const i5 = D.issueDeLaSuppression({ ok: 'oui' }, 'DEV-2026-0007');
     verifier('D.3 bis `issueDeLaSuppression`, faite tourner : la réussite dit le bandeau AVEC le numéro ; un échec au document « rien n’a été '
-      + 'supprimé » ; un échec au devis « il reste validé, et son document est à ranger » (et la fiche passe « à ranger ») ; une réponse '
-      + 'illisible est l’échec le plus prudent, jamais une réussite',
+      + 'supprimé » ; un échec au devis qui a RETIRÉ le document (`documentRetire === true`) « il reste validé, et son document est à ranger » '
+      + '(et la fiche passe « à ranger ») ; sans ce fait (absent, faux, ou autre chose que `true`) « il reste validé », sans un mot du document, '
+      + 'et la fiche ne change pas d’état ; une réponse illisible est l’échec le plus prudent, jamais une réussite',
     i1.ok === true && i1.phrase === 'Devis DEV-2026-0007 supprimé. Son numéro ne sera redonné à aucun autre devis de ce compte.'
       && i2.ok === false && i2.phrase === T.suppressionEchecDocument && i2.aRanger === false
       && i3.ok === false && i3.phrase === T.suppressionEchecDevis && i3.aRanger === true
+      && i3b.every((i) => i.ok === false && i.phrase === T.suppressionEchecDevisSansDocument && i.aRanger === false)
+      && T.suppressionEchecDevisSansDocument === 'Ce devis n’a pas pu être supprimé : il reste validé. Réessayez la suppression.'
       && i4.ok === false && i4.phrase === T.suppressionEchecDocument && i5.ok === false && i5.phrase === T.suppressionEchecDocument,
-    json([i1, i2, i3, i4, i5].map((i) => [i.ok, i.aRanger])));
+    json([i1, i2, i3, ...i3b, i4, i5].map((i) => [i.ok, i.aRanger])));
   }
   /* D.3 ter CE QUE LA FICHE NE FAIT PAS EN 4a : ni « Rouvrir », ni
      « Ranger », ni valider ; elle ne lit pas le devis par `api.unDevis`
@@ -19013,10 +19076,15 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
     const docPartiSansSuite = await jouer({ ok: false, etape: 'document', erreur: inconnueStockage }, { doc: false });
     const docLaSansSuite = await jouer({ ok: false, etape: 'document', erreur: delai }, { doc: true, suite: { ok: true } });
     const docInconnu = await jouer({ ok: false, etape: 'document', erreur: delai }, { doc: new Error('toujours coupé') });
-    const devLa = await jouer({ ok: false, etape: 'devis', erreur: coupure }, { devis: true });
+    /* `documentRetire` (2c-3b-4b, M-11) : ce que l'API rend à l'étape du
+       devis quand le stockage a retiré le document — porté tel quel par la
+       relecture. */
+    const devLa = await jouer({ ok: false, etape: 'devis', erreur: coupure, documentRetire: true }, { devis: true });
+    const devLaSans = await jouer({ ok: false, etape: 'devis', erreur: coupure }, { devis: true });
     const devParti = await jouer({ ok: false, etape: 'devis', erreur: delai }, { devis: false });
     const devInconnu = await jouer({ ok: false, etape: 'devis', erreur: coupure }, { devis: new Error('toujours coupé') });
-    const refuseDev = await jouer({ ok: false, etape: 'devis', erreur: refusBase }, { devis: false });
+    const refuseDev = await jouer({ ok: false, etape: 'devis', erreur: refusBase, documentRetire: true }, { devis: false });
+    const refuseDevSans = await jouer({ ok: false, etape: 'devis', erreur: refusBase }, { devis: false });
     const session = await jouer({ ok: false, etape: 'document', erreur: null }, { doc: false });
     const ph = (j) => D.issueDeLaSuppression(j.issue, 'DEV-2026-0007');
     const attendu = [
@@ -19024,18 +19092,24 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
       [refuseDoc, [], false, T.suppressionEchecDocument, false],
       [docLa, ['document'], false, T.suppressionEchecDocument, false],
       [docParti, ['document', 'suite'], true, null, false],
-      [docPartiRefus, ['document', 'suite'], false, T.suppressionEchecDevis, true],
-      [docPartiSuiteLa, ['document', 'suite', 'devis'], false, T.suppressionEchecDevis, true],
+      /* Le document était ABSENT à la relecture : la suppression ne sait
+         pas si c'est elle qui l'a retiré (ou s'il n'y en a jamais eu) — la
+         phrase ne dit rien du document (2c-3b-4b, M-11 ; elle disait « Le
+         document a été retiré » avant l'étape A, CHANGÉ EN LE DISANT). */
+      [docPartiRefus, ['document', 'suite'], false, T.suppressionEchecDevisSansDocument, false],
+      [docPartiSuiteLa, ['document', 'suite', 'devis'], false, T.suppressionEchecDevisSansDocument, false],
       [docPartiSuitePartie, ['document', 'suite', 'devis'], true, null, false],
       [docPartiSuiteInconnue, ['document', 'suite', 'devis'], false, T.suppressionInconnueDevis, false],
-      [docPartiSuiteLeve, ['document', 'suite', 'devis'], false, T.suppressionEchecDevis, true],
+      [docPartiSuiteLeve, ['document', 'suite', 'devis'], false, T.suppressionEchecDevisSansDocument, false],
       [docPartiSansSuite, ['document'], false, T.suppressionEchecDocument, false],
       [docLaSansSuite, ['document'], false, T.suppressionEchecDocument, false],
       [docInconnu, ['document'], false, T.suppressionInconnueDocument, false],
       [devLa, ['devis'], false, T.suppressionEchecDevis, true],
+      [devLaSans, ['devis'], false, T.suppressionEchecDevisSansDocument, false],
       [devParti, ['devis'], true, null, false],
       [devInconnu, ['devis'], false, T.suppressionInconnueDevis, false],
       [refuseDev, [], false, T.suppressionEchecDevis, true],
+      [refuseDevSans, [], false, T.suppressionEchecDevisSansDocument, false],
       [session, [], false, T.suppressionEchecDocument, false],
     ];
     const ecarts = attendu.filter(([j, appels, okAttendu, phrase, aRanger]) => {
