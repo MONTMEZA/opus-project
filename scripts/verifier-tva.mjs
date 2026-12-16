@@ -1925,9 +1925,14 @@ const verifierTextesLegaux = () => {
      n'est plus sans issue. Le texte doit dire le recours (la déclaration
      sur l'honneur), qu'il ENGAGE, qu'il se RETIRE, et ce qu'Opus ne
      contrôle pas. Retirer la phrase sur l'humain sans dire le recours, ou
-     garder l'ancienne, rougit (sabotage S30). */
+     garder l'ancienne, rougit (sabotage S30).
+     2c-3b-4b (plan v2 de la reprise, §E.2) : seul le temps change, et la
+     préposition avec lui — « Opus ne vous laisse pas en valider un pour un
+     particulier, ni pour un client qu’Opus traite comme tel » (OP030 de
+     `valider_devis`), au lieu de « …en remettre un à un particulier, ni à
+     un client… ». */
   verifier('…dit ce qu’elle empêche (les devis à un particulier, et aux clients traités comme tels), et que personne chez Opus ne revoit les refus',
-    /devis à des particuliers/.test(decision) && /ni à un client qu’Opus traite comme tel/.test(decision)
+    /devis à des particuliers/.test(decision) && /ne vous laisse pas en valider un pour un particulier, ni pour un client qu’Opus traite comme tel/.test(decision)
     && /personne chez Opus ne revoit les refus de VIES/.test(decision)
     && !/Aucune vérification par un humain n’existe encore/.test(legal.replace(/'\s*\+\s*'/g, '').replace(/\s+/g, ' ')));
   verifier('…et le recours : la déclaration sur l’honneur (après un refus ou trois contrôles sans réponse), qui engage, et qui se retire',

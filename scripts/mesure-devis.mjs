@@ -1944,8 +1944,9 @@ await section('Les aides de droit de la carte « Conditions » : chacune lisible
       + 'pièces et travaux strictement nécessaires à l’urgence ; et la construction d’un bâtiment neuf ou la '
       + 'transformation importante d’un bâtiment existant, à indiquer dans « Le chantier » (Code de la consommation, '
       + 'art. L. 221-10, L. 221-2 et L. 221-3). Opus ne sait pas encore où ce devis sera signé : comptez ce délai.' },
+    /* 2c-3b-4b (plan v2 de la reprise, §E.3) : le jour de la validation. */
     { titre: 'Validité de l’offre', aide: 'À compter de la date du devis, celle qui sera imprimée dessus : le jour où vous '
-      + 'le remettrez au client, pas celui où vous l’avez commencé.' },
+      + 'le validerez, pas celui où vous l’avez commencé ni celui où vous l’enverrez.' },
     { titre: 'Retenue de garantie', aide: 'Au plus 5 % des acomptes, rendue un an après la réception des travaux, sauf '
       + 'opposition motivée que le client notifie au consignataire (ou à la caution) par lettre recommandée.' },
     { titre: 'Retenue de garantie', aide: 'Retenue sur les acomptes, au plus 5 % (loi n° 71-584 du 16/07/1971). Le client '
@@ -11925,7 +11926,8 @@ await section('M2 : « Mon entreprise » → « Présentation de vos devis » �
        FichePresentation la choisit quand `api.mode === 'demo'`, depuis M2,
        3e04c0f) : cette mesure tourne sans `.env`. Celle de la vraie base
        (« Le fichier reste dans votre espace privé… ») ne doit PAS s'y lire. */
-    cout: 'Vos devis s’imprimeront sans logo. Touchez de nouveau pour confirmer.',
+    /* 2c-3b-4b (plan v2 de la reprise, §E.3) : « vos prochains devis ». */
+    cout: 'Vos prochains devis s’imprimeront sans logo ; un devis déjà validé garde le sien. Touchez de nouveau pour confirmer.',
     coutBase: 'Le fichier reste dans votre espace privé jusqu’à la suppression de votre compte.',
     enAttente: 'Le logo sera retiré à l’enregistrement.',
     lesDeux: 'Logo et présentation enregistrés pour la démonstration : rien n’est écrit en base.',

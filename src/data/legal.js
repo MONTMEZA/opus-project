@@ -29,7 +29,71 @@
  * « quelque chose », sans savoir quoi. À changer à chaque modification de
  * fond des textes ci-dessous.
  */
-export const VERSION = '2026-12-05';
+export const VERSION = '2026-12-16';
+/* 16/12/2026 — VALIDER ET NUMÉROTER UN DEVIS (étape 2c-3b-4b ; sections 49.4
+   octies, 55 et 56 de `schema.sql`, déjà sur la vraie base ; plan v2 de la
+   reprise, §E ; décisions du propriétaire du 10/12 — Q1 : « Valider et
+   numéroter », Q2 : un devis validé se supprime en entier, Q3 : la phrase
+   des conditions maintenant, l'écran de ré-acceptation après — et du
+   16/12 : le texte de « Vos devis », approuvé tel quel). Ce qui a changé DE
+   FOND :
+     - UN GESTE NOUVEAU : valider et numéroter un devis. Il prend un numéro
+       (`DEV-AAAA-NNNN`) et la date du jour à Paris, posés par la base
+       (`valider_devis`), et il ne se modifie plus (OP003) ;
+     - DES DONNÉES NOUVELLES COLLECTÉES : pour un devis validé, son numéro et
+       sa date de validation (les quatre colonnes `annee`, `rang`, `numero`,
+       `remis_le`, 49.4 octies) ; sa copie figée (`devis_figes`, 55.4 :
+       l'instantané de sa page, son empreinte, l'état d'Opus ce jour-là, les
+       versions de la page) ; son document PDF, rangé dans un espace de
+       stockage PRIVÉ à part, `devis` (section 56), et son emplacement, sa
+       taille, son empreinte et la date de son rangement ; et le compteur des
+       numéros, par année (`devis_compteurs`, 55.1). « Ce que nous
+       collectons » les nomme — « vos devis, en préparation ou validés »,
+       « son numéro et sa date de validation » DANS la phrase des devis, puis
+       une phrase pour la copie figée, le document et le compteur — et dit
+       que l'espace des documents, comme celui du logo, n'est pas lu par les
+       outils de l'administration ; « Ce que les autres voient de vous »
+       range les documents parmi les espaces privés ;
+     - UNE BASE LÉGALE : valider et numéroter, garder la copie figée, le
+       document et le compteur — exécution du contrat, et intérêt légitime à
+       ce qu'un numéro ne soit jamais donné deux fois dans un compte
+       (« Pourquoi, et sur quelle base ») ;
+     - CE QUI RESTE : un devis validé garde le nom, le numéro SIRET et
+       l'adresse du client, et l'adresse des travaux, tels qu'ils étaient le
+       jour de sa validation (`CE_QUI_RESTE_D_UN_CLIENT`, servie aux deux
+       branches de « Les clients que vous enregistrez »), et le nom et le
+       numéro SIRET d'un sous-traitant qu'il nomme (une phrase par branche) ;
+       « Combien de temps » : un devis validé garde sa copie figée et son
+       document, et le compteur reste tant que le compte existe ;
+       `CE_QUI_EST_GARDE` : « validés compris » ; `EXCLUSIONS_DE_L_EXPORT` :
+       le document d'un devis validé qui n'est pas encore rangé ;
+     - LE TÉLÉPHONE : le document d'un devis validé est fabriqué dans le
+       dossier temporaire de l'application, effacé une fois rangé et au plus
+       tard à la déconnexion ; un document rouvert y est téléchargé, puis
+       effacé (« Cookies et traceurs »). « Six éléments » ne change pas :
+       comme l'aperçu, ces fichiers de travail sont dits hors de ce compte ;
+     - UNE DÉCISION AUTOMATIQUE DÉJÀ ANNONCÉE : seul le temps change — « Opus
+       ne vous laisse pas en valider un » au lieu de « quand Opus permettra
+       de remettre des devis » ; la règle est celle de la base (OP030) ;
+     - « BLOQUER QUELQU'UN » : un devis commencé ne se valide pas tant qu'il
+       reste rattaché à une demande ou à une urgence de la personne bloquée
+       (OP031), et un devis déjà validé reste tel quel ;
+     - UNE SECTION NOUVELLE DES CONDITIONS, « Vos devis » : ce que les devis
+       impriment y figure sous la responsabilité de l'artisan, qui valide
+       chaque devis ; un devis validé pendant l'essai garde « Document
+       d’essai — sans valeur » ;
+     - RIEN D'AUTRE : « Vos tarifs et vos prix » et « Votre logo » ne changent
+       pas ; aucun texte ne parle d'envoyer un devis au client (2c-4) ;
+     - LA MÊME LIMITE QUE LES VERSIONS PRÉCÉDENTES : aucun écran ne fait
+       ré-accepter les conditions à un compte existant, et le préavis de
+       quinze jours du règlement 2019/1150 (art. 3.2) s'appliquerait. Sans
+       effet tant que STATUT vaut 'essai' ; l'écran de ré-acceptation viendra
+       dans une petite étape à part, avant le premier vrai devis (décision
+       Q3 du 10/12).
+   Cette version prend la date du commit des textes (16/12/2026, heure de
+   Paris) — jamais plus loin que le lendemain du jour où l'on publie, sinon
+   la base range la trace d'acceptation à vide (`verifier-legal`). */
+/* VERSION PRÉCÉDENTE : '2026-12-05'. */
 /* 05/12/2026 — LA PRÉSENTATION DE VOS DEVIS ET VOTRE LOGO (étape « modèles
    et logo », M2 ; sections 46.1 bis et 54 de `schema.sql`, cahier M2 §6.4 ;
    décisions du propriétaire du 01/12 — trois présentations, le choix une
@@ -1075,7 +1139,7 @@ export const CE_QUI_EST_GARDE = 'Certaines choses sont gardées, et « Combien d
   + 'l’identifiant technique de votre compte ; les '
   + 'décisions de l’administration '
   + 'qui vous concernent ; et ce qu’un artisan a repris de vos demandes dans son carnet ou '
-  + 'dans ses devis.';
+  + 'dans ses devis, validés compris.';
 
 /**
  * CE QUE « RÉCUPÉRER MES DONNÉES » NE REND PAS — une liste FERMÉE, chaque
@@ -1101,7 +1165,8 @@ export const EXCLUSIONS_DE_L_EXPORT = 'Ce qui n’y figure pas forme une liste f
   + 'leur adresse pour rester lisible — sauf un fichier qui ne sert plus (une attestation, un '
   + 'certificat, un logo — retiré d’une fiche, remplacé, ou envoyé sans être enregistré), qui '
   + 'n’est rendu ni par son contenu ni par son adresse, mais reste '
-  + 'dans votre espace privé jusqu’à la suppression de votre compte ; et ce qu’un artisan tient sur vous dans son carnet ou '
+  + 'dans votre espace privé jusqu’à la suppression de votre compte ; le document d’un devis validé qui n’a pas encore '
+  + 'été rangé, dont l’emplacement n’est rendu qu’une fois rangé ; et ce qu’un artisan tient sur vous dans son carnet ou '
   + 'ses devis, qui relève de lui : c’est à lui de vous le rendre.';
 
 /**
@@ -1559,6 +1624,36 @@ export const CGU = [
       + 'garantissez avoir le droit de l’utiliser.',
   },
   {
+    /* VOS DEVIS (étape 2c-3b-4b, décision Q3 du 10/12/2026 : « la phrase
+       maintenant, l'écran après »). Le texte du plan v2 de la reprise (§E.1),
+       APPROUVÉ tel quel par le propriétaire le 16/12/2026 — celui approuvé le
+       15/12 est perdu avec la construction, et la première reproposition
+       disait faux (critique G-1). Relu contre ce que fait le code, phrase par
+       phrase :
+         - « que vos devis impriment » : seul ce que la page imprime est
+           concerné — le téléphone, l'e-mail et les notes d'un client ne sont
+           pas dans l'instantané (`supabase/champs-instantane.json`) ;
+         - « que vous avez déclarées » : une partie de l'identité vient du
+           répertoire Sirene (lecture seule dans « Mon entreprise ») ; la
+           phrase ne l'attribue pas à l'artisan ;
+         - « la date du jour » : le jour de Paris de la validation, posé par
+           la base (`valider_devis`, section 55.7) ;
+         - « il ne se modifie plus » : OP003 (les déclencheurs de la section
+           55) ; « aucun autre devis de ce compte » : le compteur ne recule
+           jamais, et part avec le compte (`devis_compteurs`, 55.1) ;
+         - « le garde » : le statut d'Opus est figé dans le bloc (55.2).
+       Aucun mot interdit. L'écran qui fera ré-accepter les conditions viendra
+       dans une petite étape à part, avant le premier vrai devis (Q3). */
+    titre: 'Vos devis',
+    texte: 'Les informations que vous avez déclarées dans Opus et que vos devis impriment — '
+      + 'celles de « Mon entreprise », de la fiche de votre client et du devis lui-même — y '
+      + 'figurent sous votre responsabilité. C’est vous qui validez chaque devis, avec « Valider '
+      + 'et numéroter » : il prend alors un numéro et la date du jour, et il ne se modifie plus. '
+      + 'Vous pouvez le supprimer ; son numéro n’est redonné à aucun autre devis de ce compte. Un '
+      + 'devis validé pendant l’essai d’Opus porte « Document d’essai — sans valeur » sur chaque '
+      + 'page, et le garde.',
+  },
+  {
     titre: 'Ce qui est interdit',
     /* « Demandez une vérification à la main » est IMPOSSIBLE depuis un
        compte déjà professionnel (la base réserve la demande aux
@@ -1617,7 +1712,12 @@ export const CGU = [
        13.5 bis, 13.5 ter et 13.5 quater de `schema.sql`), et `verifier-legal`
        tient chacun de ses morceaux : « rien ne disparaît », « plus rien de
        nouveau », les deux sens, le refus qui arrive encore, et l'avis que
-       l'artisan lit toujours. */
+       l'artisan lit toujours.
+       ÉTAPE 2c-3b-4b (plan v2 §E.2) : un devis commencé ne se VALIDE pas
+       tant qu'il reste rattaché à une demande ou à une urgence de la personne
+       bloquée (OP031, `valider_devis`, section 55.7 — « tant qu'il reste
+       rattaché » : détacher la demande lève le refus, SEC-4) ; un devis déjà
+       validé ne bouge plus (OP003). */
     titre: 'Bloquer quelqu’un',
     texte: 'Bloquer une personne masque ses publications et ses commentaires des '
       + 'deux côtés, et arrête '
@@ -1631,7 +1731,9 @@ export const CGU = [
       + 'reviennent quand plus aucun blocage ne vous sépare. Ce qui engage l’un de '
       + 'vous reste en place : '
       + 'une demande déjà reçue peut encore être refusée ou marquée terminée, un '
-      + 'devis déjà commencé reste modifiable, un avis déjà écrit reste — et '
+      + 'devis déjà commencé reste modifiable — mais ne peut pas être validé tant qu’il reste '
+      + 'rattaché à une demande ou à une urgence de cette personne —, un devis déjà validé '
+      + 'reste tel quel, un avis déjà écrit reste — et '
       + 'l’artisan qu’il concerne le lit toujours. Vous ne recevez plus aucune '
       + 'notification de la personne que vous avez bloquée — sauf, si vous '
       + 'administrez Opus, une demande d’ouverture de compte professionnel, qui doit '
@@ -1712,7 +1814,10 @@ const CE_QUI_RESTE_D_UN_CLIENT = 'Supprimer la fiche d’un client ne supprime p
   + 'effacer les données de ce client, supprimez aussi ses devis, et retirez de votre base '
   + 'de postes toute phrase qui le nommerait : un poste n’est rattaché à aucun client, '
   + 'cherchez son nom dans « Ma base de postes ». Si vous avez repris une de ces phrases dans le '
-  + 'devis d’un autre client, elle y reste aussi : corrigez-la dans ce devis.';
+  + 'devis d’un autre client, elle y reste aussi : corrigez-la dans ce devis. Un devis validé, '
+  + 'lui, garde le nom, le numéro SIRET et l’adresse du client, et l’adresse des travaux, tels '
+  + 'qu’ils étaient le jour de sa validation, dans son document aussi : seule la suppression du '
+  + 'devis, ou du compte, les efface.';
 
 /* LES SOUS-TRAITANTS D'UN ARTISAN (étape 2b-6, cahier §4, critique
    DROIT-11 et sa contradiction) : la phrase du cahier, mot pour mot,
@@ -1742,10 +1847,14 @@ const SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE = 'Le nom, le numéro SIRET et le ju
   + 'compte Opus : vous en êtes là aussi le responsable du traitement. Son nom et son numéro SIRET '
   + 'ne sont lisibles que de vous ; son justificatif, comme vos autres documents professionnels, '
   + 'l’est aussi de l’administration d’Opus, et reste dans votre espace privé jusqu’à la '
-  + 'suppression de votre compte.';
+  + 'suppression de votre compte. Un devis validé qui nomme cette entreprise garde son nom et son '
+  + 'numéro SIRET tels qu’ils étaient le jour de sa validation, même si vous la retirez de « Mon '
+  + 'entreprise » : seule la suppression du devis, ou de votre compte, les efface.';
 const SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT = 'Le nom, le numéro SIRET et le justificatif '
   + 'd’une entreprise à qui l’artisan sous-traite des travaux concernent cette autre entreprise, qui '
-  + 'n’a souvent pas de compte Opus.';
+  + 'n’a souvent pas de compte Opus. Un devis validé qui la nomme garde son nom et son numéro '
+  + 'SIRET tels qu’ils étaient le jour de sa validation ; seule la suppression du devis, ou du '
+  + 'compte de l’artisan, les efface.';
 
 export const CONFIDENTIALITE = [
   {
@@ -1923,7 +2032,25 @@ export const CONFIDENTIALITE = [
            que l'administration peut le lire.
        Le RGE ne se lit, dans les textes, qu'ici et dans « Ce que les autres
        voient de vous » (la « Certification RGE » de la fiche publique, qui
-       ne change pas) : `verifier-legal` le tient. */
+       ne change pas) : `verifier-legal` le tient.
+
+       LES DEVIS VALIDÉS, étape 2c-3b-4b (plan v2 de la reprise, §E.2 ;
+       critiques M-9, M-10 et V2-c). Trois changements, et rien d'autre :
+         - « vos devis en préparation eux-mêmes » devient « vos devis, en
+           préparation ou validés, eux-mêmes » : l'ancre que `verifier-legal`
+           découpe est désormais « devis, en préparation ou validés » ;
+         - « son numéro et sa date de validation » entre DANS la phrase des
+           devis, avant son point : c'est elle que `verifier-legal` compare
+           aux colonnes de `devis` lues dans le schéma, et les quatre de la
+           validation (`annee`, `rang`, `numero`, `remis_le`) y ont désormais
+           leur place. Puis UNE phrase pour la copie figée (`devis_figes`),
+           dite ENTIÈRE — ce que la page porte et qu'elle n'imprime pas
+           compris : la façon dont le numéro de TVA a été reconnu ou déclaré,
+           l'emplacement des pièces —, le document et le compteur ;
+         - « Votre logo, lui, est rangé dans un espace privé à part » devient
+           « Votre logo et les documents de vos devis validés, eux, sont
+           rangés dans des espaces privés à part » : aucune politique de
+           l'espace `devis` ne s'ouvre à l'administration (section 56). */
     texte: 'Votre adresse électronique et votre mot de passe (chiffré : '
       + 'personne, chez Opus, ne peut le lire). Votre nom, votre ville et '
       + 'votre code postal. Les coordonnées géographiques APPROXIMATIVES de '
@@ -1975,8 +2102,8 @@ export const CONFIDENTIALITE = [
       + 'ou raison sociale, numéro SIRET, s’ils détiennent un label RGE, pour quels travaux, '
       + 'jusqu’à quand, et leur justificatif), la présentation choisie pour vos devis et votre logo si vous en '
       + 'envoyez un, et vos tarifs (frais de déplacement, taux horaire et son décompte, '
-      + 'majoration de nuit et de week-end, prix du devis) ; et vos devis en préparation '
-      + 'eux-mêmes : leur objet, le lieu et le délai des travaux, une éventuelle retenue de '
+      + 'majoration de nuit et de week-end, prix du devis) ; et vos devis, en préparation ou '
+      + 'validés, eux-mêmes : leur objet, le lieu et le délai des travaux, une éventuelle retenue de '
       + 'garantie, leur réduction, leur acompte et sa nature, leur durée de validité, s’ils sont '
       + 'gratuits ou payants, et ce que coûte un devis payant, à quel '
       + 'titre le client commande, si les travaux portent sur un bâtiment neuf ou une '
@@ -1990,7 +2117,16 @@ export const CONFIDENTIALITE = [
       + 'et laquelle, leurs '
       + 'lignes — et, pour chacune, si c’est une réparation urgente expressément demandée par le '
       + 'client —, leurs prix et leurs totaux, le client de votre carnet auquel ils '
-      + 'sont rattachés et, s’il y a lieu, la demande ou l’urgence d’où ils viennent. Et votre '
+      + 'sont rattachés et, s’il y a lieu, la demande ou l’urgence d’où ils viennent, et, pour un '
+      + 'devis validé, son numéro et sa date de validation. Quand vous validez un devis, Opus en '
+      + 'garde aussi une copie figée : ce qui compose sa page ce jour-là — votre entreprise, votre '
+      + 'client, ses lignes, ses totaux, sa présentation, l’emplacement dans vos espaces privés de '
+      + 'votre logo et des pièces qu’elle cite, et les réponses qui décident de ce qu’elle porte, '
+      + 'dont la façon dont votre numéro de TVA a été reconnu ou déclaré —, l’état d’Opus ce '
+      + 'jour-là (en essai ou non), la version de l’application qui a composé la page et une '
+      + 'empreinte de cette copie ; puis le document PDF qu’Opus en fabrique, avec son '
+      + 'emplacement, sa taille, son empreinte et la date où il a été rangé ; et, pour chaque '
+      + 'année, le dernier numéro donné à vos devis. Et votre '
       + 'base de postes : les phrases que vous y rangez, leur unité, si la fourniture est comprise '
       + 'et s’il s’agit de main-d’œuvre, le prix de référence que vous fixez et sa date, et le '
       + 'devis depuis lequel '
@@ -2003,8 +2139,9 @@ export const CONFIDENTIALITE = [
       + 'vérifie pas l’identité des particuliers, et quelqu’un qui ouvre un compte particulier, '
       + 'un artisan compris, peut les lire. Les attestations jointes, les certificats de vos '
       + 'signes de qualité et les justificatifs de vos sous-traitants, comme vos autres documents '
-      + 'professionnels, sont aussi lisibles par l’administration d’Opus. Votre logo, lui, est rangé '
-      + 'dans un espace privé à part, que les outils de l’administration d’Opus ne lisent pas. Si vous répondez ou '
+      + 'professionnels, sont aussi lisibles par l’administration d’Opus. Votre logo et les documents '
+      + 'de vos devis validés, eux, sont rangés dans des espaces privés à part, que les outils de '
+      + 'l’administration d’Opus ne lisent pas. Si vous répondez ou '
       + 'avez répondu aux urgences : votre métier d’urgence, votre rayon d’intervention et votre '
       + 'délai d’arrivée habituel, et si vous y répondez encore, lisibles par les utilisateurs '
       + 'connectés d’Opus — plus par un visiteur sans compte —, même après avoir cessé d’y '
@@ -2108,7 +2245,8 @@ export const CONFIDENTIALITE = [
       + 'Les photos et les vidéos que vous publiez — photo de profil, bannière, publications, '
       + 'photos d’une demande ou d’une annonce — sont rangées à une adresse publique : '
       + 'quiconque la connaît peut les ouvrir ; vos justificatifs, les pièces jointes des '
-      + 'messages et le logo de vos devis, eux, sont rangés dans des espaces privés. L’administration d’Opus lit en '
+      + 'messages, le logo de vos devis et les documents de vos devis validés, eux, sont rangés dans '
+      + 'des espaces privés. L’administration d’Opus lit en '
       + 'plus ce que ses outils lui montrent : les fiches à contrôler et leurs justificatifs ; '
       + 'les signalements, avec un court extrait du contenu signalé ; les demandes d’ouverture '
       + 'de compte professionnel, avec le nom, la ville et la date d’inscription de la personne '
@@ -2199,7 +2337,10 @@ export const CONFIDENTIALITE = [
       + 'pendant que vous chiffrez, les phrases et les prix de '
       + 'référence de votre base de postes, et vous signaler un écart avec ce prix : '
       + 'exécution du contrat. Garder la présentation de vos devis et votre logo, et imprimer ce '
-      + 'logo sur vos devis : exécution du contrat. Remettre en avant vos publications et appliquer ses limites '
+      + 'logo sur vos devis : exécution du contrat. Valider et numéroter vos devis, garder leur copie '
+      + 'figée, leur document et le compteur de leurs numéros : exécution du contrat — c’est ce qui '
+      + 'fait d’un devis un document daté qui ne change plus — et intérêt légitime à ce qu’un numéro '
+      + 'ne soit jamais donné deux fois dans votre compte. Remettre en avant vos publications et appliquer ses limites '
       + '— une fois tous les sept jours par publication, trois sur sept jours par '
       + 'professionnel — : exécution du contrat.',
   },
@@ -2222,7 +2363,13 @@ export const CONFIDENTIALITE = [
        (M5) ; et les clients qu'Opus traite comme des particuliers (I10),
        puisque le blocage de 2c vaudra pour eux aussi. Si la réponse est
        « pour son entreprise, dans son activité principale », la mention
-       n'est plus comptée : le texte ne la promet donc que pour ceux-là. */
+       n'est plus comptée : le texte ne la promet donc que pour ceux-là.
+
+       ÉTAPE 2c-3b-4b : seul le temps change. Le refus n'est plus à venir —
+       « quand Opus permettra de remettre des devis » — : la base refuse de
+       valider un devis tant que la liste « Pour le remettre » n'est pas vide
+       (`valider_devis`, OP030), et `conso_tva_intra` y compte pour ces
+       clients-là seulement (`cas-remise.json`, cas 77). */
     titre: 'Une décision automatique, et comment la faire revoir',
     texte: 'Quand vous ouvrez un compte professionnel, le numéro SIRET est consulté '
       + 'automatiquement au répertoire Sirene de l’INSEE : s’il n’y est pas trouvé, si '
@@ -2246,8 +2393,8 @@ export const CONFIDENTIALITE = [
       + 'refuse de nouveau, et vous pouvez alors la retirer. Tant '
       + 'que vous n’avez ni numéro reconnu ni déclaration, au régime réel de TVA, « Mon '
       + 'entreprise » vous signale qu’il manque une information pour vos devis à des '
-      + 'particuliers, et, quand Opus permettra de remettre des devis, il ne vous laissera '
-      + 'pas en remettre un à un particulier, ni à un client qu’Opus traite comme tel — une '
+      + 'particuliers, et Opus ne vous laisse pas en valider un pour un particulier, ni pour '
+      + 'un client qu’Opus traite comme tel — une '
       + 'association, une copropriété, une société civile, ou une entreprise de 5 salariés '
       + 'au plus pour des travaux hors de son activité principale —, tant qu’elle manque. '
       + 'Votre service des impôts des entreprises peut activer ou corriger votre numéro '
@@ -2498,10 +2645,13 @@ export const CONFIDENTIALITE = [
       + 'd’urgence — et '
       + 'qu’il a repris dans son carnet de clients ou dans un devis, relève de lui : '
       + 'la suppression de votre compte ne l’efface pas de ses documents — pour '
-      + 'cela, adressez-vous à lui. Si vous êtes artisan, vos devis en préparation '
-      + 'sont conservés tant que vous ne les supprimez pas, et partent avec votre '
-      + 'compte. Votre base de postes aussi ; supprimer un devis ne retire pas les phrases '
-      + 'que vous en avez rangées dans votre base. Si '
+      + 'cela, adressez-vous à lui. Si vous êtes artisan, vos devis, en préparation ou '
+      + 'validés, sont conservés tant que vous ne les supprimez pas, et partent avec votre '
+      + 'compte ; un devis validé garde avec lui sa copie figée et son document. Votre base de '
+      + 'postes aussi ; supprimer un devis ne retire pas les phrases '
+      + 'que vous en avez rangées dans votre base. Le compteur des numéros de vos devis reste tant '
+      + 'que votre compte existe, pour qu’un numéro ne soit jamais redonné à un autre devis de ce '
+      + 'compte, et part avec lui. Si '
       + 'l’administration a retiré une entreprise à votre compte, son numéro SIREN '
       + 'reste en outre réservé, sans aucune autre information, jusqu’à ce que son '
       + 'titulaire en obtienne le rattachement : sans cela, il suffirait de '
@@ -2592,7 +2742,10 @@ export const CONFIDENTIALITE = [
       + 'déconnexion, le téléphone les vide de lui-même quand il manque de place. L’aperçu d’un '
       + 'devis, avec votre logo, est fabriqué dans le dossier temporaire de l’application : Opus '
       + 'l’efface quand vous fermez l’aperçu, et le prochain aperçu efface ceux qu’une fermeture '
-      + 'forcée aurait laissés. C’est pourquoi aucun '
+      + 'forcée aurait laissés. Le document d’un devis que vous validez y est fabriqué lui aussi : '
+      + 'Opus l’efface quand ce téléphone l’a rangé dans votre espace privé et, dans tous les cas, '
+      + 'au plus tard à votre déconnexion. Un document que vous rouvrez y est téléchargé, puis '
+      + 'effacé quand vous le fermez, et à votre déconnexion. C’est pourquoi aucun '
       + 'bandeau de consentement ne vous est présenté : il n’y a rien à '
       + 'consentir. Si une version web d’Opus voit le jour, ce même jeton y '
       + 'sera rangé dans le stockage local du navigateur, avec le même statut.',

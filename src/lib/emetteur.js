@@ -2261,8 +2261,12 @@ export const TEXTES_SOUS_TRAITANTS = Object.freeze({
     + 'titre privé, la loi demande de le fournir avec le devis.',
   joint: 'Justificatif joint',
   voir: 'Voir le justificatif',
+  /* 2c-3b-4b (plan v2 de la reprise, §E.3) : un devis validé garde le nom et
+     le numéro SIRET du sous-traitant qu'il nomme — ils sont dans sa copie
+     figée (`devis_figes`, l'instantané) ; « le » désigne le sous-traitant. */
   tiers: 'Ces informations concernent une autre entreprise : ne rangez que ce qui sert à vos devis. Retirer un '
-    + 'sous-traitant ne retire pas son justificatif de votre espace : il part avec votre compte.',
+    + 'sous-traitant ne retire pas son justificatif de votre espace : il part avec votre compte. Un devis validé qui le '
+    + 'nomme garde son nom et son numéro SIRET.',
   enregistrer: 'Enregistrer ce sous-traitant',
   retirer: 'Retirer ce sous-traitant',
   retirerCoute: 'Les brouillons qui le citent le perdront.',
@@ -2393,6 +2397,20 @@ export function mediateurDeLaListe(nom, site) {
   return MEDIATEURS.find((m) => sansAccents(m.nom).trim() === n && siteNu(m.site) === s) || null;
 }
 
+/**
+ * CE QU'UN DEVIS VALIDÉ GARDE DE « MON ENTREPRISE » (étape 2c-3b-4b, plan
+ * v2 de la reprise, §E.3). Valider un devis fige sa page : la base en garde
+ * une copie (`devis_figes`, l'instantané), qui porte ce que « Mon
+ * entreprise » disait ce jour-là — l'identité, les assurances, le régime de
+ * TVA, les lieux de dépôt, les signes de qualité, les sous-traitants, la
+ * présentation et le logo. Changer ou retirer ensuite une de ces
+ * informations ne touche donc que les PROCHAINS devis. Dit en tête de « Mon
+ * entreprise », en lecture ET en édition : c'est là qu'on change ce qu'un
+ * devis validé ne suivra pas.
+ */
+export const CE_QUE_GARDE_UN_DEVIS_VALIDE = 'Un devis déjà validé garde ce qui était écrit ici le jour de sa '
+  + 'validation.';
+
 /* ================================================================== */
 /*  « PRÉSENTATION DE VOS DEVIS » — LE MODE QUI ÉCRIT LES DEUX COLONNES */
 /*  (M2, étape 4 ; cahier §4.3, §5.1, §5.2, §6.1, §6.2)                */
@@ -2451,11 +2469,17 @@ export const TEXTES_DE_LA_PRESENTATION = Object.freeze({
   fichiers: Object.freeze({ libelle: 'Fichiers', aide: 'Une image reçue par e-mail, par exemple' }),
   /* T20 à T22 */
   retirer: 'Retirer le logo de vos devis',
-  coutDuRetrait: 'Vos devis s’imprimeront sans logo. Le fichier reste dans votre espace privé jusqu’à la suppression de '
-    + 'votre compte. Touchez de nouveau pour confirmer.',
+  /* 2c-3b-4b (plan v2 de la reprise, §E.3) : « vos PROCHAINS devis », ici et
+     dans `logoEnregistre`, `lesDeuxEnregistres` et `logoRetire` — un devis
+     déjà validé garde le chemin de son logo dans sa copie figée, et
+     l'espace `logos` n'a aucune règle de suppression (D5) : le fichier y
+     reste jusqu'à la suppression du compte. */
+  coutDuRetrait: 'Vos prochains devis s’imprimeront sans logo ; un devis déjà validé garde le sien. Le fichier reste '
+    + 'dans votre espace privé jusqu’à la suppression de votre compte. Touchez de nouveau pour confirmer.',
   /* T21 en démonstration : sans la phrase du fichier — il n'y a pas
      d'espace privé, comme T29 (ECT-12 ; ECR-4, relecture du 05/12). */
-  coutDuRetraitDemo: 'Vos devis s’imprimeront sans logo. Touchez de nouveau pour confirmer.',
+  coutDuRetraitDemo: 'Vos prochains devis s’imprimeront sans logo ; un devis déjà validé garde le sien. Touchez de '
+    + 'nouveau pour confirmer.',
   nePasGarder: 'Ne pas garder cette image',
   /* T23 à T25 */
   enregistrer: 'Enregistrer la présentation',
@@ -2463,11 +2487,13 @@ export const TEXTES_DE_LA_PRESENTATION = Object.freeze({
   ecriture: 'Enregistrement…',
   /* T26 à T29 : ce qui est dit après un enregistrement réussi. */
   presentationEnregistree: 'Présentation enregistrée : l’aperçu de vos devis s’ouvrira en « {nom} ».',
-  logoEnregistre: 'Logo enregistré : il s’imprimera en tête de vos devis.',
-  lesDeuxEnregistres: 'Logo et présentation enregistrés : l’aperçu de vos devis s’ouvrira en « {nom} », avec votre logo.',
+  logoEnregistre: 'Logo enregistré : il s’imprimera en tête de vos prochains devis.',
+  lesDeuxEnregistres: 'Logo et présentation enregistrés : l’aperçu de vos prochains devis s’ouvrira en « {nom} », avec '
+    + 'votre logo.',
   envoyeNonEnregistre: 'Votre logo est envoyé, mais pas enregistré : touchez de nouveau « Enregistrer », il ne sera pas '
     + 'renvoyé.',
-  logoRetire: 'Logo retiré de vos devis. Le fichier reste dans votre espace privé jusqu’à la suppression de votre compte.',
+  logoRetire: 'Logo retiré de vos prochains devis. Le fichier reste dans votre espace privé jusqu’à la suppression de '
+    + 'votre compte.',
   /* T30 */
   retraitEnAttente: 'Le logo sera retiré à l’enregistrement.',
   annulerRetrait: 'Annuler le retrait',

@@ -9913,8 +9913,11 @@ await sousGarde('H.2', async () => {
     /* 2c-2 (cahier §6.1, D35 ; réponse Q2 du propriétaire, le 29/11) :
        `pasComplet` sort — la page ne porte plus aucune place « [prochaine
        version d’Opus : …] » —, et « Ce que montre cet aperçu » dit un fait
-       par phrase, chacune dans son état (jouées plus bas). */
-    numeroEtDate: 'Le numéro et la date du devis se poseront quand vous le remettrez.',
+       par phrase, chacune dans son état (jouées plus bas).
+       2c-3b-4b (plan v2 de la reprise, §E.3, mineur 4) : changée EN LE
+       DÉCIDANT — le numéro et la date se posent à la VALIDATION. */
+    numeroEtDate: 'Le numéro et la date du devis se poseront quand vous le validerez avec « Valider et numéroter » : '
+      + 'ce sera la date du jour de la validation, pas celle du jour où vous l’enverrez.',
     /* M1 (cahier §6.2) : l'ancienne phrase (« La présentation changera avec
        les trois modèles et votre logo ; le contenu, non. ») est retirée ;
        celle-ci dit la présentation REGARDÉE. Copie suivie, mot pour mot. */
@@ -10168,7 +10171,9 @@ await sousGarde('H.2', async () => {
      ici en toutes lettres. Les pièces « à joindre » ont TROIS états : une
      phrase qui nommerait l'attestation décennale sur une page qui ne la
      demande pas dirait faux. */
-  const N = 'Le numéro et la date du devis se poseront quand vous le remettrez.';
+  /* 2c-3b-4b (plan v2 de la reprise, §E.3) : à la validation. */
+  const N = 'Le numéro et la date du devis se poseront quand vous le validerez avec « Valider et numéroter » : '
+    + 'ce sera la date du jour de la validation, pas celle du jour où vous l’enverrez.';
   /* M1 : la phrase de la présentation REGARDÉE — les cas ci-dessous la
      jouent en Épuré, et le dernier jeu joue les autres. M2 (§6.3) : pour un
      DEVIS ouvert en Épuré sans présentation enregistrée, c'est A6 ; la

@@ -36,7 +36,7 @@
  *
  * node scripts/verifier-legal.mjs
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import {
   VERSION, STATUT, DOMAINE, EDITEUR, MENTIONS, CGU, CONFIDENTIALITE,
@@ -1528,8 +1528,11 @@ console.log('\nLe chiffrage d’un devis : ce que les textes en disent (lot 1)')
     !!gardeAjouter && !!gardeFaire && genres.length >= 2 && manquent.length === 0,
     `${genres.map((g) => MOT[g]).join(', ')} attendus ; manquent : ${manquent.map((g) => MOT[g]).join(', ') || '—'}`);
   }
-  verifier('…et que les devis en préparation partent avec le compte de l’artisan, sans autre durée',
-    /devis en préparation sont conservés tant que vous ne les supprimez pas/.test(combien)
+  /* 2c-3b-4b (plan v2 de la reprise, §E.2, critique M-9) : « vos devis en
+     préparation » devient « vos devis, en préparation ou validés » — un
+     devis validé suit la même règle, et part avec le compte. */
+  verifier('…et que les devis, en préparation ou validés, partent avec le compte de l’artisan, sans autre durée',
+    /devis, en préparation ou validés, sont conservés tant que vous ne les supprimez pas/.test(combien)
     && /partent avec votre compte/.test(combien),
     'la seule durée vraie aujourd’hui : jusqu’à ce que l’artisan les supprime, ou son compte');
 
@@ -1545,14 +1548,17 @@ console.log('\nLe chiffrage d’un devis : ce que les textes en disent (lot 1)')
 
   /* LA COLLECTE NOMME LES DEVIS, colonne par colonne de la section 49. */
   /* Par PHRASE et non par proposition (l'énumération suit un deux-points),
-     et à partir de « devis en préparation » seulement : le début de la même
-     phrase énumère les TARIFS (« prix du devis »), qui satisferaient
-     « prix » à la place des lignes. */
-  const phraseDevis = collecte.split(/(?<=[.!?])\s+/).find((p) => /devis en préparation/.test(p)) || '';
-  const propDevis = phraseDevis.slice(Math.max(0, phraseDevis.indexOf('devis en préparation')));
+     et à partir de « devis, en préparation ou validés » seulement : le début
+     de la même phrase énumère les TARIFS (« prix du devis »), qui
+     satisferaient « prix » à la place des lignes. L'ancre était « devis en
+     préparation » jusqu'à 2c-3b-4b (plan v2 de la reprise, §E.2, V2-b) : la
+     phrase nomme désormais les devis validés aussi, et toutes les ancres de
+     ce fichier changent ensemble. */
+  const phraseDevis = collecte.split(/(?<=[.!?])\s+/).find((p) => /devis, en préparation ou validés/.test(p)) || '';
+  const propDevis = phraseDevis.slice(Math.max(0, phraseDevis.indexOf('devis, en préparation ou validés')));
   const COMPOSANTS = ['objet', 'le lieu', 'délai des travaux', 'retenue de garantie', 'lignes', 'prix',
     'totaux', 'client de votre carnet', 'demande ou l’urgence'];
-  verifier('« Ce que nous collectons » nomme les devis en préparation et ce qu’ils portent',
+  verifier('« Ce que nous collectons » nomme les devis, en préparation ou validés, et ce qu’ils portent',
     COMPOSANTS.every((x) => propDevis.includes(x)),
     `${COMPOSANTS.filter((x) => !propDevis.includes(x)).map((x) => `« ${x} » manque`).join(' · ') || ''}`
     + ' — une donnée collectée qui n’est pas nommée n’est pas annoncée');
@@ -1674,7 +1680,7 @@ console.log('\nLa base de postes : ce que les textes en disent (lot P)');
   verifier('…et son renvoi vers l’engagement des conditions nomme la base de postes',
     /base de postes/.test(phraseRenvoi) && /« Vos tarifs et vos prix »/.test(phraseRenvoi),
     phraseRenvoi || 'aucune phrase de « Ce que nous collectons » ne renvoie à l’engagement des conditions');
-  const iDevis = collecte.indexOf('devis en préparation');
+  const iDevis = collecte.indexOf('devis, en préparation ou validés');
   const iPostes = phrasePostes ? collecte.indexOf(phrasePostes) : -1;
   const iPromesse = collecte.indexOf('Aucun écran d’Opus ne les montre');
   verifier('…dans une phrase posée APRÈS celle des devis et AVANT « Aucun écran d’Opus ne les montre », qui la couvre',
@@ -1832,11 +1838,15 @@ console.log('\nLa base de postes : ce que les textes en disent (lot P)');
   /* COMBIEN DE TEMPS : aucune durée propre, et la vérité qu'on croirait
      inverse — supprimer un devis VIDE le lien d'origine (`on delete set
      null`) et laisse la phrase. « aussi » renvoie aux devis : la phrase doit
-     les suivre immédiatement. */
+     les suivre immédiatement. Depuis 2c-3b-4b (plan v2 de la reprise,
+     §E.2), la phrase des devis gagne, après son point-virgule, ce qu'un
+     devis validé garde avec lui : « aussi » suit cette phrase, et renvoie
+     toujours à sa première proposition (« conservés tant que vous ne les
+     supprimez pas, et partent avec votre compte »). */
   const DUREE = /(?:^|[^\p{L}\d])(?:\d+|un|une|deux|trois|quatre|cinq|six|dix|douze|quinze)\s+(?:ans?|années?|mois|semaines?|jours?|heures?)(?![\p{L}])/iu;
   const phraseCombien = phrasesDe(combien).find((p) => /base de postes/.test(p)) || '';
   verifier('« Combien de temps » : la base de postes part avec le compte, sans durée propre, et supprimer un devis ne la vide pas',
-    /partent avec votre compte\. Votre base de postes aussi/.test(combien)
+    /partent avec votre compte ; un devis validé garde avec lui sa copie figée et son document\. Votre base de postes aussi/.test(combien)
     && /supprimer un devis ne retire pas les phrases que vous en avez rangées dans votre base/.test(phraseCombien)
     && phrasesBase.every((p) => !DUREE.test(p)),
     phraseCombien || 'aucune phrase de cette section ne nomme la base de postes');
@@ -2156,8 +2166,14 @@ console.log('\nLot S-b — le blocage, les avis, le partenariat refusé : le tex
      passait au vert parce qu'elle n'était pas écrite comme les deux
      interdites. Ce texte engage : il se compare mot pour mot à celui qui a
      été relu contre la base, et le changer se DÉCIDE ici, dans le même lot. */
-  const BLOQUER_RELU = "Bloquer une personne masque ses publications et ses commentaires des deux côtés, et arrête tout ce qui est nouveau entre vous, dans un sens comme dans l’autre : plus de message, de commentaire, de « j’aime », d’abonnement ni d’avis ; plus de demande de devis, de rappel ou d’urgence, ni de réponse à une demande ou à une annonce ; plus de demande de partenariat, et un artisan ne peut plus accepter une demande, ni y rattacher un nouveau devis. Rien n’est effacé : vos conversations avec cette personne — vos messages et les pièces jointes compris — sont masquées des deux côtés tant que dure le blocage, et reviennent quand plus aucun blocage ne vous sépare. Ce qui engage l’un de vous reste en place : une demande déjà reçue peut encore être refusée ou marquée terminée, un devis déjà commencé reste modifiable, un avis déjà écrit reste — et l’artisan qu’il concerne le lit toujours. Vous ne recevez plus aucune notification de la personne que vous avez bloquée — sauf, si vous administrez Opus, une demande d’ouverture de compte professionnel, qui doit pouvoir être examinée ; elle, en revanche, est encore prévenue si vous refusez sa demande, pour qu’elle ne l’attende pas en vain. Aucune notification ne lui annonce le blocage, mais elle peut s’en apercevoir : vos publications et vos commentaires ne lui apparaissent plus. Le blocage se retire quand vous le souhaitez, depuis Profil → Confidentialité et sécurité.";
-  verifier('« Bloquer quelqu’un » a EXACTEMENT le texte relu contre la base (28/10/2026)',
+  /* 2c-3b-4b (plan v2 de la reprise, §E.2) : changé EN LE DÉCIDANT — un
+     devis déjà commencé « ne peut pas être validé tant qu’il reste rattaché
+     à une demande ou à une urgence de cette personne » (OP031 de
+     `valider_devis`, section 55.7 ; « tant qu’il reste rattaché » : détacher
+     la demande lève le refus, SEC-4), et « un devis déjà validé reste tel
+     quel » (OP003). Rien d'autre. */
+  const BLOQUER_RELU = "Bloquer une personne masque ses publications et ses commentaires des deux côtés, et arrête tout ce qui est nouveau entre vous, dans un sens comme dans l’autre : plus de message, de commentaire, de « j’aime », d’abonnement ni d’avis ; plus de demande de devis, de rappel ou d’urgence, ni de réponse à une demande ou à une annonce ; plus de demande de partenariat, et un artisan ne peut plus accepter une demande, ni y rattacher un nouveau devis. Rien n’est effacé : vos conversations avec cette personne — vos messages et les pièces jointes compris — sont masquées des deux côtés tant que dure le blocage, et reviennent quand plus aucun blocage ne vous sépare. Ce qui engage l’un de vous reste en place : une demande déjà reçue peut encore être refusée ou marquée terminée, un devis déjà commencé reste modifiable — mais ne peut pas être validé tant qu’il reste rattaché à une demande ou à une urgence de cette personne —, un devis déjà validé reste tel quel, un avis déjà écrit reste — et l’artisan qu’il concerne le lit toujours. Vous ne recevez plus aucune notification de la personne que vous avez bloquée — sauf, si vous administrez Opus, une demande d’ouverture de compte professionnel, qui doit pouvoir être examinée ; elle, en revanche, est encore prévenue si vous refusez sa demande, pour qu’elle ne l’attende pas en vain. Aucune notification ne lui annonce le blocage, mais elle peut s’en apercevoir : vos publications et vos commentaires ne lui apparaissent plus. Le blocage se retire quand vous le souhaitez, depuis Profil → Confidentialité et sécurité.";
+  verifier('« Bloquer quelqu’un » a EXACTEMENT le texte relu contre la base (28/10/2026 ; la validation, 2c-3b-4b)',
     bloquer === BLOQUER_RELU, bloquer);
   /* …et son exception SUIT LA BASE : les notifications que
      `tait_les_notifications_bloquees` ne tait jamais sont celles que le
@@ -2522,18 +2538,26 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
        certificat, un justificatif, une attestation ou un logo qui ne sert
        plus — retiré d’une fiche, remplacé, ou envoyé sans être enregistré —
        reste dans votre espace privé jusqu’à la suppression de votre
-       compte. » Rien d'autre (empreinte d'avant : 6b124ea3…). */
+       compte. » Rien d'autre (empreinte d'avant : 6b124ea3…).
+       Étape 2c-3b-4b (plan v2 de la reprise, §E.2, VERSION de 2c-3b-4b) :
+       « vos devis, en préparation ou validés, sont conservés… », « un devis
+       validé garde avec lui sa copie figée et son document », et une phrase
+       sur le compteur des numéros, qui reste tant que le compte existe et
+       part avec lui. Rien d'autre (empreinte d'avant : 539a2591…). */
     'CONFIDENTIALITE:Combien de temps': [section(CONFIDENTIALITE, 'Combien de temps').split(CE_QUI_RESTE_EN_LIGNE).join('[CE_QUI_RESTE_EN_LIGNE]'),
-      '539a2591078b61c8c64744f5f0211ee78b169f6dfdab066f8c596ceadbc48ef6'],
+      'd93e2e038c2997b9d78584298069f84954825c355adee0ca8398db0c894f4178'],
     /* Étape M2 (05/12/2026) : « Vos droits » sert `EXCLUSIONS_DE_L_EXPORT`
        telle quelle, qui gagne l'exception d'un fichier retiré (plus bas) ;
        rien d'autre (empreinte d'avant : 5601e935…).
        Épreuve des corrections du 06/12 (suite d'ECR-5, sous la même
        VERSION, jamais publiée) : la liste fermée nomme aussi le fichier
        « remplacé, ou envoyé sans être enregistré » (empreinte d'avant :
-       9f3d2a66…). */
+       9f3d2a66…).
+       Étape 2c-3b-4b : la liste fermée gagne le document d'un devis validé
+       pas encore rangé (plus bas) ; rien d'autre (empreinte d'avant :
+       636f998a…). */
     'CONFIDENTIALITE:Vos droits, et comment les exercer ICI': [section(CONFIDENTIALITE, 'Vos droits, et comment les exercer ICI').split('Opposition et limitation')[0],
-      '636f998a4bb0cdb435d152c8230a176b46e53a866fc4c714855312e9f28b1dc3'],
+      'e5070b439214d234ae4acc0035fbcb098c417617b58f4ba98cd87316c86d3366'],
     /* Étape M2 (05/12/2026, ECT-15) : « un logo » dans la liste des copies
        du dossier temporaire, et UNE phrase de plus — le logo lu pour
        l'aperçu n'est jamais écrit sur le téléphone. Rien d'autre (empreinte
@@ -2545,9 +2569,16 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
        « L’aperçu d’un devis, avec votre logo, est fabriqué dans le dossier
        temporaire de l’application : Opus l’efface quand vous fermez
        l’aperçu, et le prochain aperçu efface ceux qu’une fermeture forcée
-       aurait laissés. » Rien d'autre (empreinte d'avant : 136f2723…). */
+       aurait laissés. » Rien d'autre (empreinte d'avant : 136f2723…).
+       Étape 2c-3b-4b (plan v2 de la reprise, §E.2, mineurs 12 et 13) : deux
+       phrases de plus, après celle de l'aperçu — le document d'un devis
+       validé, fabriqué dans le même dossier, effacé une fois rangé et au plus
+       tard à la déconnexion ; un document rouvert, téléchargé puis effacé.
+       « Six éléments » ne change pas : ces fichiers de travail sont dits hors
+       de ce compte, comme l'aperçu. Rien d'autre (empreinte d'avant :
+       460ab267…). */
     'CONFIDENTIALITE:Cookies et traceurs': [section(CONFIDENTIALITE, 'Cookies et traceurs'),
-      '460ab26740ae32be26ea78daca1b63d92e15c37036115109255d881409174e82'],
+      '377339b9f03135bc1fcca9513794c8bcdc2928e3bd17d854400a00926e3d22a2'],
     'CONFIDENTIALITE:À qui vos données sont transmises': [section(CONFIDENTIALITE, 'À qui vos données sont transmises'),
       'b67871c0b4533494aa7dea5bf6073f67e8355e63138882c0d24c1af2d2000ebf'],
     'CGU:Qui peut s’inscrire': [section(CGU, 'Qui peut s’inscrire'),
@@ -2561,10 +2592,18 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
        l'export, non — un tel fichier n'y figure pas, et n'était dans
        aucune exception. Elle dit désormais « un fichier qui ne sert plus
        (… — retiré d’une fiche, remplacé, ou envoyé sans être
-       enregistré) » (empreinte d'avant : 56b75f87…). */
-    EXCLUSIONS_DE_L_EXPORT: [EXCLUSIONS_DE_L_EXPORT, '95ddf60cfe80eaead1879ce0e5a951f744ad623ecca9553ea05f0e70f4eb6e73'],
+       enregistré) » (empreinte d'avant : 56b75f87…).
+       Étape 2c-3b-4b (plan v2 de la reprise, §E.2) : « le document d’un devis
+       validé qui n’a pas encore été rangé, dont l’emplacement n’est rendu
+       qu’une fois rangé » — l'export rend `mes_devis_valides`, dont
+       `document_chemin` n'est posé que par `ranger_le_document`. Rien d'autre
+       (empreinte d'avant : 95ddf60c…). */
+    EXCLUSIONS_DE_L_EXPORT: [EXCLUSIONS_DE_L_EXPORT, '1c2681151dea84e4d04bc1445f2db69784d44355cca287087b203ee16a74e374'],
     BORNES_DE_L_EXPORT: [BORNES_DE_L_EXPORT, '4f4390b9444521024b15b0a74608e379218a03218e925375d389b234d28fccff'],
-    CE_QUI_EST_GARDE: [CE_QUI_EST_GARDE, '1df85a6fb5f6ab369a2201506a32d7e9cdc6ed63dd4a70e0506505ae059e42c8'],
+    /* Étape 2c-3b-4b (plan v2 de la reprise, §E.2) : « dans son carnet ou dans
+       ses devis, validés compris » — un devis validé garde ce qu'il a repris
+       d'une demande. Rien d'autre (empreinte d'avant : 1df85a6f…). */
+    CE_QUI_EST_GARDE: [CE_QUI_EST_GARDE, '0609e9a49f959ee7685a9895d5b7a1834eb2cfa7e7c03fbc6668d3705e1f479f'],
     /* Et la copie d'inscription corrigée (seconde relecture du 31/10,
        R2T-11) : elle n'avait pas d'empreinte. */
     /* Étape 2b-2 (10/11/2026) : la déclaration sur l'honneur du n° de TVA,
@@ -2614,16 +2653,27 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
        l'administration, « Votre logo, lui, est rangé dans un espace privé à
        part, que les outils de l’administration d’Opus ne lisent pas. ».
        Gardées en toutes lettres par la section « Étape M2 » (empreinte
-       d'avant : da2007fb…, celle de 2b-6). */
+       d'avant : da2007fb…, celle de 2b-6).
+       Étape 2c-3b-4b (plan v2 de la reprise, §E.2, M-9, M-10 et V2-c) :
+       « vos devis, en préparation ou validés, eux-mêmes » ; « et, pour un
+       devis validé, son numéro et sa date de validation » à la fin de la
+       phrase des devis ; une phrase de plus, la copie figée, le document et
+       le compteur, avant la base de postes ; et « Votre logo et les
+       documents de vos devis validés, eux, sont rangés dans des espaces
+       privés à part ». Gardés en toutes lettres par les sections « Étape
+       2b-6 » et « Étape M2 » (empreinte d'avant : e1a79ba8…, celle de M2). */
     'CONFIDENTIALITE:Ce que nous collectons': [section(CONFIDENTIALITE, 'Ce que nous collectons'),
-      'e1a79ba86e53a4907609fa95fd156d0fa205dc8e857ace6ea630209c11657c23'],
+      'ae25609c986420933b8cb52dbc512070e7debb499b948751ee18d1588a652257'],
     /* Étape M2 du lot S-d (02/11/2026) : la section qui dit qui lit quoi.
        Étape « modèles et logo », M2 (05/12/2026, cahier M2 §6.4) : « vos
        justificatifs, les pièces jointes des messages et le logo de vos
        devis, eux, sont rangés dans des espaces privés » — rien d'autre
-       (empreinte d'avant : fa6e62b2…). */
+       (empreinte d'avant : fa6e62b2…).
+       Étape 2c-3b-4b (plan v2 de la reprise, §E.2) : « …, le logo de vos
+       devis et les documents de vos devis validés, eux, sont rangés dans des
+       espaces privés » — rien d'autre (empreinte d'avant : 8da2df69…). */
     'CONFIDENTIALITE:Ce que les autres voient de vous': [section(CONFIDENTIALITE, 'Ce que les autres voient de vous'),
-      '8da2df69965344e9aadf8e051fe5459dd2a728b4a47d3d384dc610d469f59401'],
+      '35eb72edc13289599da8ad7367e6a011d90a1844177cc8b542a92c8d468d18d2'],
   };
   for (const [nom, [texte, attendue]] of Object.entries(TEXTES)) {
     const e = empreinte(texte);
@@ -3048,8 +3098,13 @@ console.log('\nÉtape 2b-2 — la déclaration sur l’honneur, à quel titre, l
 
   /* LA PARTIE TVA DE « UNE DÉCISION AUTOMATIQUE », ENTIÈRE : de « Le numéro
      de TVA que vous écrivez » à « Enfin, » (la partie du badge). Une phrase
-     glissée au milieu — « un humain peut revoir… », un délai — se voit. */
-  const DECISION_TVA = 'Le numéro de TVA que vous écrivez suit une autre règle, et c’est une règle d’Opus : Opus le fait contrôler par VIES, le service de la Commission européenne qui interroge l’administration fiscale française. S’il le reconnaît, Opus l’imprime sur vos devis. S’il le refuse, ou s’il ne répond pas à trois contrôles en plus d’une heure, vous pouvez déclarer sur l’honneur que ce numéro est celui que l’administration fiscale a attribué à votre entreprise : Opus garde cette déclaration, son texte et sa date, et imprime alors ce numéro sur vos devis. Cette déclaration vous engage. Opus contrôle la forme du numéro et qu’il désigne bien votre entreprise, mais pas qu’il vous a été attribué ; et personne chez Opus ne revoit les refus de VIES. Vous pouvez retirer votre déclaration tant que c’est elle qui fait imprimer ce numéro sur vos devis. Si VIES reconnaît ensuite ce même numéro, elle reste jointe à sa preuve et ne peut plus être retirée ; elle reprend effet s’il le refuse de nouveau, et vous pouvez alors la retirer. Tant que vous n’avez ni numéro reconnu ni déclaration, au régime réel de TVA, « Mon entreprise » vous signale qu’il manque une information pour vos devis à des particuliers, et, quand Opus permettra de remettre des devis, il ne vous laissera pas en remettre un à un particulier, ni à un client qu’Opus traite comme tel — une association, une copropriété, une société civile, ou une entreprise de 5 salariés au plus pour des travaux hors de son activité principale —, tant qu’elle manque. Votre service des impôts des entreprises peut activer ou corriger votre numéro auprès de l’administration fiscale, et vous pouvez le faire contrôler de nouveau, quelques heures après un refus. Si vous relevez en réalité de la franchise en base de TVA, choisissez-la dans « Mon entreprise » : ce numéro n’est alors pas demandé.';
+     glissée au milieu — « un humain peut revoir… », un délai — se voit.
+     2c-3b-4b (plan v2 de la reprise, §E.2) : changé EN LE DÉCIDANT, le
+     temps seulement — « et Opus ne vous laisse pas en valider un pour un
+     particulier, ni pour un client qu’Opus traite comme tel » au lieu de
+     « et, quand Opus permettra de remettre des devis, il ne vous laissera
+     pas en remettre un… » : la base refuse déjà (OP030). */
+  const DECISION_TVA = 'Le numéro de TVA que vous écrivez suit une autre règle, et c’est une règle d’Opus : Opus le fait contrôler par VIES, le service de la Commission européenne qui interroge l’administration fiscale française. S’il le reconnaît, Opus l’imprime sur vos devis. S’il le refuse, ou s’il ne répond pas à trois contrôles en plus d’une heure, vous pouvez déclarer sur l’honneur que ce numéro est celui que l’administration fiscale a attribué à votre entreprise : Opus garde cette déclaration, son texte et sa date, et imprime alors ce numéro sur vos devis. Cette déclaration vous engage. Opus contrôle la forme du numéro et qu’il désigne bien votre entreprise, mais pas qu’il vous a été attribué ; et personne chez Opus ne revoit les refus de VIES. Vous pouvez retirer votre déclaration tant que c’est elle qui fait imprimer ce numéro sur vos devis. Si VIES reconnaît ensuite ce même numéro, elle reste jointe à sa preuve et ne peut plus être retirée ; elle reprend effet s’il le refuse de nouveau, et vous pouvez alors la retirer. Tant que vous n’avez ni numéro reconnu ni déclaration, au régime réel de TVA, « Mon entreprise » vous signale qu’il manque une information pour vos devis à des particuliers, et Opus ne vous laisse pas en valider un pour un particulier, ni pour un client qu’Opus traite comme tel — une association, une copropriété, une société civile, ou une entreprise de 5 salariés au plus pour des travaux hors de son activité principale —, tant qu’elle manque. Votre service des impôts des entreprises peut activer ou corriger votre numéro auprès de l’administration fiscale, et vous pouvez le faire contrôler de nouveau, quelques heures après un refus. Si vous relevez en réalité de la franchise en base de TVA, choisissez-la dans « Mon entreprise » : ce numéro n’est alors pas demandé.';
   const iTva = decision.indexOf('Le numéro de TVA que vous écrivez');
   const iBadge = decision.indexOf(' Enfin, ', iTva);
   const partieTva = iTva >= 0 && iBadge > iTva ? decision.slice(iTva, iBadge) : '';
@@ -3196,6 +3251,16 @@ console.log('\nÉtape 2b-2 — la déclaration sur l’honneur, à quel titre, l
     quote_request_id: 'la demande ou l’urgence d’où ils viennent',
     sos_request_id: 'la demande ou l’urgence d’où ils viennent',
     source: 'la demande ou l’urgence d’où ils viennent',
+    /* 2c-3b-4b (plan v2 de la reprise, §E.2, V2-c) : les quatre colonnes de
+       la validation (49.4 octies), que seule `valider_devis` pose — l'année
+       et le rang FONT le numéro (`DEV-AAAA-NNNN`), la date est celle de la
+       validation. Elles ont QUITTÉ `NOMMEES_QUAND_ON_VALIDERA` (déplacées,
+       jamais laissées dans les deux : relecture CTL-6) : la phrase des
+       devis les nomme désormais, avant son point. */
+    annee: 'pour un devis validé, son numéro',
+    rang: 'pour un devis validé, son numéro',
+    numero: 'pour un devis validé, son numéro',
+    remis_le: 'sa date de validation',
   };
   const TECHNIQUES_DEVIS = {
     id: 'un identifiant, qui ne dit rien de personne',
@@ -3209,40 +3274,25 @@ console.log('\nÉtape 2b-2 — la déclaration sur l’honneur, à quel titre, l
     pour_qui_client: 'le client pour lequel la réponse a été donnée : la fiche du carnet, déjà nommée',
   };
   /* LES QUATRE COLONNES DE LA VALIDATION (2c-3b-1, 49.4 octies) — l'année,
-     le rang, le numéro et la date d'un devis validé —, NOMMÉES PLUS TARD,
-     ET SEULEMENT TANT QUE RIEN NE VALIDE. Décidé au commit de 2c-3b-1 : le
-     cahier 2c-3b range la phrase qui les nomme parmi les textes de §6.7,
-     dans le commit 2c-3b-4b, sous une VERSION nouvelle (§9 : le commit de
-     2c-3b-1 ne touche pas `legal.js`) ; jusque-là, aucun écran ne valide un
-     devis, et ces colonnes restent VIDES pour tout compte qui se sert
-     d'Opus (la validation n'existe que dans la base, éprouvée par des
-     comptes d'essai supprimés le jour même). Annoncer dans les textes un
-     numéro qu'aucun utilisateur ne peut obtenir dirait faux dans l'autre
-     sens. LA GARDE, une PROPRIÉTÉ : ce classement ne vaut que tant qu'aucun
-     fichier de `src/` n'appelle `valider_devis` (commentaires retirés) — le
-     jour où le geste existe (2c-3b-4b), ces quatre colonnes rougissent
-     d'elles-mêmes, jusqu'à ce que la phrase des devis les nomme ET qu'elles
-     QUITTENT cette liste pour `NOMMEES_DEVIS` (les DÉPLACER : laissées dans
-     les deux, la garde rougit encore — relecture CTL-6, MESURÉ). */
-  const NOMMEES_QUAND_ON_VALIDERA = {
-    annee: 'le numéro d’un devis validé : posé par la seule validation, qu’aucun écran n’appelle encore',
-    rang: 'le numéro d’un devis validé : posé par la seule validation, qu’aucun écran n’appelle encore',
-    numero: 'le numéro d’un devis validé : posé par la seule validation, qu’aucun écran n’appelle encore',
-    remis_le: 'la date d’un devis validé : posée par la seule validation, qu’aucun écran n’appelle encore',
-  };
-  const appelleValider = execFileSync('git', ['ls-files', 'src', 'App.js', 'index.js'], { encoding: 'utf8' }).split('\n')
-    .filter((f) => /\.(js|jsx|ts|tsx)$/.test(f) && existsSync(f))
-    .filter((f) => /\bvalider_devis\b/.test(readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')));
-  const enAttente = appelleValider.length === 0 ? NOMMEES_QUAND_ON_VALIDERA : {};
-  verifier('les quatre colonnes de la validation (annee, rang, numero, remis_le) ne sont en attente de leur phrase QUE tant qu’aucun '
-    + 'fichier de src/ n’appelle valider_devis — ensuite, la phrase des devis les nomme, et elles passent de NOMMEES_QUAND_ON_VALIDERA '
-    + 'à NOMMEES_DEVIS (cahier 2c-3b, §6.7, commit 2c-3b-4b)',
-  Object.keys(NOMMEES_QUAND_ON_VALIDERA).every((c) => colonnesDevis.includes(c) && !(c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS))
-    && (appelleValider.length === 0 || Object.keys(NOMMEES_QUAND_ON_VALIDERA).every((c) => !(c in enAttente))),
-  appelleValider.length ? `appellent valider_devis : ${appelleValider.join(', ')}` : '');
-  const iPhraseDevis = collecte.indexOf('devis en préparation');
+     le rang, le numéro et la date d'un devis validé. Jusqu'à 2c-3b-4b, elles
+     vivaient dans `NOMMEES_QUAND_ON_VALIDERA`, « nommées plus tard, et
+     seulement tant que rien ne valide » : aucun écran ne validait un devis,
+     et le cahier 2c-3b rangeait leur phrase parmi les textes de 2c-3b-4b.
+     Ce jour est venu (plan v2 de la reprise, §E.2 et §11 : l'étape E passe
+     AVANT l'étape C, qui fait appeler `valider_devis` par l'application —
+     V2-c) : la phrase des devis les nomme (« et, pour un devis validé, son
+     numéro et sa date de validation »), et elles sont DÉPLACÉES dans
+     `NOMMEES_DEVIS` — la liste d'attente a disparu avec elles. LA GARDE
+     reste une PROPRIÉTÉ : les quatre sont des colonnes de `devis` lues dans
+     le schéma, NOMMÉES, jamais classées techniques. */
+  const COLONNES_DE_LA_VALIDATION = ['annee', 'rang', 'numero', 'remis_le'];
+  verifier('les quatre colonnes de la validation (annee, rang, numero, remis_le) sont des colonnes de `devis`, NOMMÉES dans la '
+    + 'phrase des devis (« son numéro et sa date de validation »), jamais techniques (2c-3b-4b, V2-c)',
+  COLONNES_DE_LA_VALIDATION.every((c) => colonnesDevis.includes(c) && (c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS)),
+  COLONNES_DE_LA_VALIDATION.filter((c) => !colonnesDevis.includes(c) || !(c in NOMMEES_DEVIS) || (c in TECHNIQUES_DEVIS)).join(', '));
+  const iPhraseDevis = collecte.indexOf('devis, en préparation ou validés');
   const phraseDevis2b2 = iPhraseDevis < 0 ? '' : collecte.slice(iPhraseDevis, collecte.indexOf('. ', iPhraseDevis));
-  const sansPlaceDevis = colonnesDevis.filter((c) => !(c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS) && !(c in enAttente));
+  const sansPlaceDevis = colonnesDevis.filter((c) => !(c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS));
   const absentesDevis = Object.entries(NOMMEES_DEVIS).filter(([c, mot]) => colonnesDevis.includes(c) && !phraseDevis2b2.includes(mot));
   verifier(`« Ce que nous collectons » nomme chaque colonne de \`devis\`, lue dans le schéma (${colonnesDevis.length} colonnes), dans la phrase des devis`,
     colonnesDevis.length >= 33 && sansPlaceDevis.length === 0 && absentesDevis.length === 0,
@@ -3264,8 +3314,9 @@ console.log('\nÉtape 2b-2 — la déclaration sur l’honneur, à quel titre, l
      - la phrase de 2b-3 garde son ORDRE : les deux réponses du devis
        avant « leurs lignes », la marque d'une ligne DANS « leurs lignes »
        (elle appartient à la ligne, pas au devis), et la base de postes
-       toujours APRÈS (« devis en préparation » est l'ancre de plusieurs
-       contrôles plus haut) ;
+       toujours APRÈS (« devis, en préparation ou validés » — « devis en
+       préparation » jusqu'à 2c-3b-4b — est l'ancre de plusieurs contrôles
+       plus haut) ;
      - chaque colonne de `devis_lignes`, LUE DANS LE SCHÉMA (création et
        `alter table … add column`), est NOMMÉE dans la phrase des devis
        ou TECHNIQUE, avec sa raison : la marque d'urgence est née par un
@@ -3309,7 +3360,7 @@ console.log('\nÉtape 2b-3 — la réparation urgente, la décennale, le moment 
      section « Étape 2b-4 » plus bas — avec les réponses de 2b-3, qui en font
      toujours partie. L'ORDRE de 2b-3, lui, reste vérifié ici : l'insertion
      de 2b-4 vient avant « leurs lignes », elle ne le dérange pas. */
-  const iDevis3 = collecte.indexOf('devis en préparation');
+  const iDevis3 = collecte.indexOf('devis, en préparation ou validés');
   const iPostes3 = collecte.indexOf('base de postes', iDevis3);
   const iLignes3 = collecte.indexOf('leurs lignes', iDevis3);
   verifier('« Ce que nous collectons (devis) » garde l’ORDRE de 2b-3 : les deux réponses du devis avant « leurs lignes », la réparation urgente dans « leurs lignes », la base de postes après',
@@ -3364,7 +3415,7 @@ console.log('\nÉtape 2b-3 — la réparation urgente, la décennale, le moment 
     generation: 'l’horloge qui garde les écritures tardives',
     modifie_le: 'une date technique',
   };
-  const iPhrase3 = collecte.indexOf('devis en préparation');
+  const iPhrase3 = collecte.indexOf('devis, en préparation ou validés');
   const phraseDevis2b3 = iPhrase3 < 0 ? '' : collecte.slice(iPhrase3, collecte.indexOf('. ', iPhrase3));
   const sansPlaceLignes = colonnesLignes.filter((c) => !(c in NOMMEES_LIGNES) && !(c in TECHNIQUES_LIGNES));
   const absentesLignes = Object.entries(NOMMEES_LIGNES).filter(([c, mot]) => colonnesLignes.includes(c) && !phraseDevis2b3.includes(mot));
@@ -3485,7 +3536,7 @@ console.log('\nÉtape 2b-4 — le prix du devis lui-même : les textes et ce qui
   const FRAGMENT_2B4 = 'leur durée de validité, s’ils sont gratuits ou payants, et ce que coûte un devis payant, à quel titre le client commande';
   verifier('« Ce que nous collectons (devis) » porte, mot pour mot, le fragment de 2b-4 (« s’ils sont gratuits ou payants, et ce que coûte un devis payant »), entre la validité et « à quel titre » — la phrase ENTIÈRE est gardée par la section 2b-5',
     collecte.includes(FRAGMENT_2B4), `attendu : « …${FRAGMENT_2B4}… »`);
-  const iDevis4 = collecte.indexOf('devis en préparation');
+  const iDevis4 = collecte.indexOf('devis, en préparation ou validés');
   const REPERES = ['leur durée de validité', 's’ils sont gratuits ou payants', 'et ce que coûte un devis payant',
     'à quel titre le client commande', 'leurs lignes', 'leurs prix et leurs totaux', 'base de postes'];
   const positions = REPERES.map((x) => collecte.indexOf(x, Math.max(0, iDevis4)));
@@ -3656,7 +3707,7 @@ console.log('\nÉtape 2b-5 — les déchets du chantier : les textes et ce qui l
   const FRAGMENT_2B5 = 'quand l’acompte ou les arrhes sont payés, s’il s’agit ou non de travaux sur un bâtiment ou de jardinage, ce que deviendront leurs déchets (quantité, tri, lieux de dépôt, coût estimé), ';
   verifier('« Ce que nous collectons (devis) » porte, mot pour mot, le fragment de 2b-5 (la question, puis ce que deviendront les déchets), juste après le moment du paiement — la phrase ENTIÈRE est gardée par la section 2b-6',
     collecte.includes(FRAGMENT_2B5), `attendu : « …${FRAGMENT_2B5}… »`);
-  const iDevis5 = collecte.indexOf('devis en préparation');
+  const iDevis5 = collecte.indexOf('devis, en préparation ou validés');
   const REPERES = ['quand l’acompte ou les arrhes sont payés', 's’il s’agit ou non de travaux sur un bâtiment ou de jardinage',
     'ce que deviendront leurs déchets (quantité, tri, lieux de dépôt, coût estimé)', 'leurs lignes', 'leurs prix et leurs totaux', 'base de postes'];
   const positions = REPERES.map((x) => collecte.indexOf(x, Math.max(0, iDevis5)));
@@ -3683,7 +3734,7 @@ console.log('\nÉtape 2b-5 — les déchets du chantier : les textes et ce qui l
      montre » — dont la promesse les couvre ainsi. */
   const FRAGMENT_LIEUX = 'vos lieux de dépôt des déchets (raison sociale, adresse, type d’installation)';
   const iPro5 = collecte.indexOf('Si vous êtes professionnel, pour vos devis');
-  const ORDRE_LIEUX = [FRAGMENT_LIEUX, 'et vos tarifs (frais de déplacement', 'et vos devis en préparation', 'Aucun écran d’Opus ne les montre'];
+  const ORDRE_LIEUX = [FRAGMENT_LIEUX, 'et vos tarifs (frais de déplacement', 'et vos devis, en préparation ou validés', 'Aucun écran d’Opus ne les montre'];
   const posLieux = ORDRE_LIEUX.map((x) => collecte.indexOf(x, Math.max(0, iPro5)));
   verifier('« Ce que nous collectons » nomme, mot pour mot, « vos lieux de dépôt des déchets (raison sociale, adresse, type d’installation) » dans la phrase de « Mon entreprise » : avant les tarifs, avant les devis, avant « Aucun écran d’Opus ne les montre »',
     iPro5 >= 0 && posLieux.every((p, k) => p > (k === 0 ? iPro5 : posLieux[k - 1]))
@@ -3876,18 +3927,25 @@ console.log('\nÉtape 2b-6 — le label RGE et les sous-traitants : les textes e
   /* LA PHRASE DES DEVIS, ENTIÈRE (2a, 2b-2, 2b-3, 2b-4, 2b-5 et 2b-6). Il
      n'en existe qu'UNE écriture : la changer se DÉCIDE — VERSION, son bloc
      d'historique, l'empreinte de « Ce que nous collectons » et cette
-     constante, dans le même lot. */
+     constante, dans le même lot.
+     2c-3b-4b (plan v2 de la reprise, §E.2, M-9 et V2-c) : décidé ainsi —
+     « vos devis, en préparation ou validés, eux-mêmes », et la phrase finit
+     par « et, pour un devis validé, son numéro et sa date de validation » :
+     les quatre colonnes de la validation y sont nommées (`NOMMEES_DEVIS`). */
   const FRAGMENT_ENERGIE = 'les travaux d’économies d’énergie ou d’énergie renouvelable qu’ils comportent, ceux pour lesquels vous déclarez ne pas détenir de label RGE, et si une autre entreprise fera une partie ou la totalité de leurs travaux, et laquelle';
-  const PHRASE_DEVIS = 'et vos devis en préparation eux-mêmes : leur objet, le lieu et le délai des travaux, une éventuelle retenue de garantie, leur réduction, leur acompte et sa nature, leur durée de validité, s’ils sont gratuits ou payants, et ce que coûte un devis payant, à quel titre le client commande, si les travaux portent sur un bâtiment neuf ou une transformation importante (et la date à laquelle vous l’avez confirmé), et s’ils font partie d’un chantier qui crée un bâtiment neuf, pour la TVA, si leurs travaux peuvent engager votre garantie décennale, quand l’acompte ou les arrhes sont payés, s’il s’agit ou non de travaux sur un bâtiment ou de jardinage, ce que deviendront leurs déchets (quantité, tri, lieux de dépôt, coût estimé), '
-    + `${FRAGMENT_ENERGIE}, leurs lignes — et, pour chacune, si c’est une réparation urgente expressément demandée par le client —, leurs prix et leurs totaux, le client de votre carnet auquel ils sont rattachés et, s’il y a lieu, la demande ou l’urgence d’où ils viennent.`;
-  verifier('« Ce que nous collectons (devis) » porte, mot pour mot et ENTIÈRE, la phrase des devis de 2b-6 (avec 2a et 2b-2 à 2b-5)',
+  const PHRASE_DEVIS = 'et vos devis, en préparation ou validés, eux-mêmes : leur objet, le lieu et le délai des travaux, une éventuelle retenue de garantie, leur réduction, leur acompte et sa nature, leur durée de validité, s’ils sont gratuits ou payants, et ce que coûte un devis payant, à quel titre le client commande, si les travaux portent sur un bâtiment neuf ou une transformation importante (et la date à laquelle vous l’avez confirmé), et s’ils font partie d’un chantier qui crée un bâtiment neuf, pour la TVA, si leurs travaux peuvent engager votre garantie décennale, quand l’acompte ou les arrhes sont payés, s’il s’agit ou non de travaux sur un bâtiment ou de jardinage, ce que deviendront leurs déchets (quantité, tri, lieux de dépôt, coût estimé), '
+    + `${FRAGMENT_ENERGIE}, leurs lignes — et, pour chacune, si c’est une réparation urgente expressément demandée par le client —, leurs prix et leurs totaux, le client de votre carnet auquel ils sont rattachés et, s’il y a lieu, la demande ou l’urgence d’où ils viennent, `
+    + 'et, pour un devis validé, son numéro et sa date de validation.';
+  verifier('« Ce que nous collectons (devis) » porte, mot pour mot et ENTIÈRE, la phrase des devis (2a, 2b-2 à 2b-6, et le numéro et la date de validation de 2c-3b-4b)',
     collecte.includes(PHRASE_DEVIS), `attendu : « …${PHRASE_DEVIS.slice(720, 980)}… »`);
-  /* …UNE phrase : `NOMMEES_DEVIS` (section 2b-2) la découpe de « devis en
-     préparation » au point suivant ; un point au milieu en couperait la
-     fin, et les colonnes nommées après lui seraient déclarées absentes. */
-  verifier('…et elle reste UNE phrase (aucun « . » avant sa fin) : la découpe de `NOMMEES_DEVIS` va jusqu’à « d’où ils viennent »',
-    PHRASE_DEVIS.indexOf('. ') < 0 && PHRASE_DEVIS.endsWith('d’où ils viennent.'));
-  const iDevis6 = collecte.indexOf('devis en préparation');
+  /* …UNE phrase : `NOMMEES_DEVIS` (section 2b-2) la découpe de « devis, en
+     préparation ou validés » au point suivant ; un point au milieu en
+     couperait la fin, et les colonnes nommées après lui seraient déclarées
+     absentes. Depuis 2c-3b-4b, elle finit par « sa date de validation » :
+     c'est là que les quatre colonnes de la validation sont nommées. */
+  verifier('…et elle reste UNE phrase (aucun « . » avant sa fin) : la découpe de `NOMMEES_DEVIS` va jusqu’à « son numéro et sa date de validation »',
+    PHRASE_DEVIS.indexOf('. ') < 0 && PHRASE_DEVIS.endsWith('d’où ils viennent, et, pour un devis validé, son numéro et sa date de validation.'));
+  const iDevis6 = collecte.indexOf('devis, en préparation ou validés');
   const REPERES = ['ce que deviendront leurs déchets (quantité, tri, lieux de dépôt, coût estimé)', FRAGMENT_ENERGIE,
     'leurs lignes', 'leurs prix et leurs totaux', 'base de postes'];
   const positions = REPERES.map((x) => collecte.indexOf(x, Math.max(0, iDevis6)));
@@ -3915,7 +3973,7 @@ console.log('\nÉtape 2b-6 — le label RGE et les sous-traitants : les textes e
   const iAucunEcran = collecte.indexOf('Aucun écran d’Opus ne les montre');
   verifier('« Ce que nous collectons » nomme, mot pour mot, les signes de qualité puis les sous-traitants dans la phrase de « Mon entreprise » : juste après les lieux de dépôt (intacts), juste avant « et vos tarifs », donc avant « Aucun écran d’Opus ne les montre »',
     iPro6 >= 0 && iEnchaine > iPro6 && collecte.slice(iPro6, iEnchaine).indexOf('. ') < 0
-    && iAucunEcran > iEnchaine && collecte.indexOf('et vos devis en préparation') > iEnchaine,
+    && iAucunEcran > iEnchaine && collecte.indexOf('et vos devis, en préparation ou validés') > iEnchaine,
     `attendu : « …${enchaine}… »`);
 
   /* LES PIÈCES LISIBLES PAR L'ADMINISTRATION (cahier §4, DROIT-11) : la
@@ -4351,14 +4409,23 @@ console.log('\nÉtape M2 — la présentation de vos devis et votre logo : les t
   verifier('« Ce que nous collectons » nomme, mot pour mot, « la présentation choisie pour vos devis et votre logo si vous en envoyez un » dans la phrase de « Mon entreprise » : après les sous-traitants, avant « et vos tarifs », donc avant « Aucun écran d’Opus ne les montre »',
     iPro >= 0 && iEnchaineM2 > iPro && collecte.slice(iPro, iEnchaineM2).indexOf('. ') < 0
     && collecte.indexOf('Aucun écran d’Opus ne les montre') > iEnchaineM2, `attendu : « …${enchaineM2}… »`);
-  const ADMIN_ET_LOGO = 'Les attestations jointes, les certificats de vos signes de qualité et les justificatifs de vos sous-traitants, comme vos autres documents professionnels, sont aussi lisibles par l’administration d’Opus. Votre logo, lui, est rangé dans un espace privé à part, que les outils de l’administration d’Opus ne lisent pas.';
-  verifier('…et, juste après la phrase des pièces lisibles par l’administration : « Votre logo, lui, est rangé dans un espace privé à part, que les outils de l’administration d’Opus ne lisent pas. »',
+  /* 2c-3b-4b (plan v2 de la reprise, §E.2) : changé EN LE DÉCIDANT — les
+     documents des devis validés rejoignent le logo : l'espace `devis` n'a,
+     comme `logos`, aucune règle qui l'ouvre à l'administration (section
+     56). La phrase de M2 était « Votre logo, lui, est rangé dans un espace
+     privé à part, que les outils de l’administration d’Opus ne lisent pas. » */
+  const ADMIN_ET_LOGO = 'Les attestations jointes, les certificats de vos signes de qualité et les justificatifs de vos sous-traitants, comme vos autres documents professionnels, sont aussi lisibles par l’administration d’Opus. Votre logo et les documents de vos devis validés, eux, sont rangés dans des espaces privés à part, que les outils de l’administration d’Opus ne lisent pas.';
+  verifier('…et, juste après la phrase des pièces lisibles par l’administration : « Votre logo et les documents de vos devis validés, eux, sont rangés dans des espaces privés à part, que les outils de l’administration d’Opus ne lisent pas. » (M2, puis 2c-3b-4b)',
     collecte.includes(ADMIN_ET_LOGO), `attendu : « ${ADMIN_ET_LOGO.slice(-120)} »`);
 
   const PHRASES_M2 = [
-    ['Ce que les autres voient de vous', autres, 'vos justificatifs, les pièces jointes des messages et le logo de vos devis, eux, sont rangés dans des espaces privés.'],
+    /* 2c-3b-4b (plan v2 de la reprise, §E.2) : les deux phrases suivantes
+       ont été allongées EN LE DÉCIDANT — les documents des devis validés
+       rejoignent les espaces privés ; la base légale de la validation
+       s'insère entre le logo et la remise en avant. */
+    ['Ce que les autres voient de vous', autres, 'vos justificatifs, les pièces jointes des messages, le logo de vos devis et les documents de vos devis validés, eux, sont rangés dans des espaces privés.'],
     ['Combien de temps (S79)', combien, 'Un certificat, un justificatif, une attestation ou un logo qui ne sert plus — retiré d’une fiche, remplacé, ou envoyé sans être enregistré — reste dans votre espace privé jusqu’à la suppression de votre compte.'],
-    ['Pourquoi, et sur quelle base', pourquoi, 'Garder la présentation de vos devis et votre logo, et imprimer ce logo sur vos devis : exécution du contrat. Remettre en avant vos publications'],
+    ['Pourquoi, et sur quelle base', pourquoi, 'Garder la présentation de vos devis et votre logo, et imprimer ce logo sur vos devis : exécution du contrat. Valider et numéroter vos devis'],
     ['Cookies et traceurs (S119)', cookies, '— une photo réduite, une attestation, une pièce jointe, un logo —'],
     ['Cookies et traceurs (S119)', cookies, 'L’aperçu d’un devis, avec votre logo, est fabriqué dans le dossier temporaire de l’application : Opus l’efface quand vous fermez l’aperçu, et le prochain aperçu efface ceux qu’une fermeture forcée aurait laissés.'],
     ['EXCLUSIONS_DE_L_EXPORT', EXCLUSIONS_DE_L_EXPORT, 'vos fichiers eux-mêmes, que le fichier rend par leur adresse pour rester lisible — sauf un fichier qui ne sert plus (une attestation, un certificat, un logo — retiré d’une fiche, remplacé, ou envoyé sans être enregistré), qui n’est rendu ni par son contenu ni par son adresse, mais reste dans votre espace privé jusqu’à la suppression de votre compte ;'],

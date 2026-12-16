@@ -1669,7 +1669,9 @@ if (SANS_APPLICATION) {
        jamais la phrase d'un exemple. Écrites ici en toutes lettres. */
     const deplie = await texte();
     verifier('« Ce que montre cet aperçu » déplie ses phrases, À LA PLACE du document : un fait par phrase (2c-2), celles d’un vrai devis',
-      deplie.includes('Le numéro et la date du devis se poseront quand vous le remettrez.')
+      /* 2c-3b-4b (plan v2 de la reprise, §E.3) : à la validation. */
+      deplie.includes('Le numéro et la date du devis se poseront quand vous le validerez avec « Valider et numéroter » : '
+        + 'ce sera la date du jour de la validation, pas celle du jour où vous l’enverrez.')
       /* M1 (cahier §6.2) : la phrase de la présentation REGARDÉE — l'aperçu
          s'ouvre en Épuré. L'ancienne (« La présentation changera… ») est
          retirée. */

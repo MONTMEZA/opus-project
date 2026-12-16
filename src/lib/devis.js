@@ -2748,9 +2748,13 @@ export const AIDE_ACOMPTE = 'Calculé sur le total sans les options : avant la s
  *  en septembre et remis en novembre, « valable 30 jours », serait périmé
  *  en arrivant chez le client. L'aide nomme donc la date imprimée et le
  *  geste qui la pose ; la règle qui passe des JOURS à une DATE s'écrit en
- *  2c (docs/A-FAIRE.md, « Après le lot 2a »). */
+ *  2c (docs/A-FAIRE.md, « Après le lot 2a »).
+ *  2c-3b-4b (plan v2 de la reprise, §E.3, mineur 3) : la date qui
+ *  s'imprime est celle de la VALIDATION (« Valider et numéroter », le jour
+ *  de Paris posé par `valider_devis`), pas celle de l'envoi — qui viendra
+ *  en 2c-4. */
 export const AIDE_VALIDITE = 'À compter de la date du devis, celle qui sera imprimée dessus : le jour où vous le '
-  + 'remettrez au client, pas celui où vous l’avez commencé.';
+  + 'validerez, pas celui où vous l’avez commencé ni celui où vous l’enverrez.';
 
 /** L'aide de l'interrupteur « Retenue de garantie », sous son libellé.
  *

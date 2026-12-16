@@ -244,8 +244,12 @@ export const TEXTES_DE_L_ECRAN = Object.freeze({
      « [prochaine version d’Opus : …] » ») a disparu avec les places de
      2c-1 — la page n'en porte plus aucune (réponse Q2 du propriétaire, le
      29/11 : le bâtiment neuf n'a pas de place non plus). Chaque phrase n'est
-     dite que dans SON état (`phrasesDeLApercu`). */
-  numeroEtDate: 'Le numéro et la date du devis se poseront quand vous le remettrez.',
+     dite que dans SON état (`phrasesDeLApercu`).
+     2c-3b-4b (plan v2 de la reprise, §E.3, mineur 4) : le numéro et la date
+     se posent à la VALIDATION, et la date imprimée est celle de ce jour-là,
+     pas celle de l'envoi (2c-4). */
+  numeroEtDate: 'Le numéro et la date du devis se poseront quand vous le validerez avec « Valider et numéroter » : '
+    + 'ce sera la date du jour de la validation, pas celle du jour où vous l’enverrez.',
   /* M1 (cahier §6.2) : la phrase de 2c-2 (« La présentation changera avec
      les trois modèles et votre logo ; le contenu, non. ») est retirée — les
      trois présentations existent. Celle-ci dit laquelle on regarde ;

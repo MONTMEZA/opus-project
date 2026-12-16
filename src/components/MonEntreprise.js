@@ -78,7 +78,7 @@ import * as retour from '../lib/retour';
 import { messageClair, messageDeContrainte } from '../lib/erreurs';
 import {
   validerEmetteur, validerTarifs, avisEmetteur, chercherMediateur,
-  TEXTES_DE_LA_PRESENTATION, textePresentation, messageApresPresentation,
+  TEXTES_DE_LA_PRESENTATION, textePresentation, messageApresPresentation, CE_QUE_GARDE_UN_DEVIS_VALIDE,
 } from '../lib/emetteur';
 import { dateFrancaise } from '../lib/entreprise';
 import { messageTva } from '../lib/tva';
@@ -1100,6 +1100,10 @@ export default function MonEntreprise({
           <ScrollView {...CLAVIER} ref={defile} contentContainerStyle={s.contenu}>
             {mode === 'lecture' && (
               <>
+                {/* 2c-3b-4b (plan v2 de la reprise, §E.3) : en tête, en lecture
+                    ET en édition — ce qu'on change ici ne touche que les
+                    PROCHAINS devis ; un devis validé garde sa copie figée. */}
+                <Text style={s.intro}>{CE_QUE_GARDE_UN_DEVIS_VALIDE}</Text>
                 <PretAEmettre
                   etat={manques.etat}
                   motifs={manques.liste}
@@ -1268,6 +1272,7 @@ export default function MonEntreprise({
 
             {mode === 'edition' && (
               <>
+                <Text style={s.intro}>{CE_QUE_GARDE_UN_DEVIS_VALIDE}</Text>
                 <Text style={s.intro}>
                   Ce qui rend vos devis légaux et que le répertoire Sirene (INSEE) ne donne pas.
                   Rien n’est coché à votre place : ce que vous ne savez pas encore peut rester vide,

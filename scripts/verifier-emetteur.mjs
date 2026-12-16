@@ -3847,9 +3847,12 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
         + 'qui commande à titre privé, la loi demande de le fournir avec le devis.'],
       ['joint', 'composé', 'Justificatif joint'],
       ['voir', 'composé', 'Voir le justificatif'],
+      /* 2c-3b-4b (plan v2 de la reprise, §E.3, V2-e) : une phrase de plus,
+         décidée — un devis validé garde le nom et le SIRET du sous-traitant
+         qu'il nomme (sa copie figée). */
       ['tiers', 'A.5', 'Ces informations concernent une autre entreprise : ne rangez que ce qui sert à vos devis. '
         + 'Retirer un sous-traitant ne retire pas son justificatif de votre espace : il part avec votre '
-        + 'compte.'],
+        + 'compte. Un devis validé qui le nomme garde son nom et son numéro SIRET.'],
       ['enregistrer', 'composé', 'Enregistrer ce sous-traitant'],
       ['retirer', 'A.5', 'Retirer ce sous-traitant'],
       ['retirerCoute', 'composé', 'Les brouillons qui le citent le perdront.'],
@@ -4329,17 +4332,21 @@ console.log('\n6. M2 — « Présentation de vos devis » et le logo (étape 4) 
     photos: { libelle: 'Photothèque', aide: 'Une image déjà enregistrée' },
     fichiers: { libelle: 'Fichiers', aide: 'Une image reçue par e-mail, par exemple' },
     retirer: 'Retirer le logo de vos devis',
-    coutDuRetrait: 'Vos devis s’imprimeront sans logo. Le fichier reste dans votre espace privé jusqu’à la suppression de votre compte. Touchez de nouveau pour confirmer.',
-    coutDuRetraitDemo: 'Vos devis s’imprimeront sans logo. Touchez de nouveau pour confirmer.',
+    /* 2c-3b-4b (plan v2 de la reprise, §E.3) : « vos PROCHAINS devis » dans
+       ces cinq textes — un devis déjà validé garde son logo (le chemin est
+       dans sa copie figée, et l'espace `logos` n'a aucune règle de
+       suppression). Changés EN LE DÉCIDANT, avec `emetteur.js`. */
+    coutDuRetrait: 'Vos prochains devis s’imprimeront sans logo ; un devis déjà validé garde le sien. Le fichier reste dans votre espace privé jusqu’à la suppression de votre compte. Touchez de nouveau pour confirmer.',
+    coutDuRetraitDemo: 'Vos prochains devis s’imprimeront sans logo ; un devis déjà validé garde le sien. Touchez de nouveau pour confirmer.',
     nePasGarder: 'Ne pas garder cette image',
     enregistrer: 'Enregistrer la présentation',
     envoi: 'Envoi du logo…',
     ecriture: 'Enregistrement…',
     presentationEnregistree: 'Présentation enregistrée : l’aperçu de vos devis s’ouvrira en « {nom} ».',
-    logoEnregistre: 'Logo enregistré : il s’imprimera en tête de vos devis.',
-    lesDeuxEnregistres: 'Logo et présentation enregistrés : l’aperçu de vos devis s’ouvrira en « {nom} », avec votre logo.',
+    logoEnregistre: 'Logo enregistré : il s’imprimera en tête de vos prochains devis.',
+    lesDeuxEnregistres: 'Logo et présentation enregistrés : l’aperçu de vos prochains devis s’ouvrira en « {nom} », avec votre logo.',
     envoyeNonEnregistre: 'Votre logo est envoyé, mais pas enregistré : touchez de nouveau « Enregistrer », il ne sera pas renvoyé.',
-    logoRetire: 'Logo retiré de vos devis. Le fichier reste dans votre espace privé jusqu’à la suppression de votre compte.',
+    logoRetire: 'Logo retiré de vos prochains devis. Le fichier reste dans votre espace privé jusqu’à la suppression de votre compte.',
     retraitEnAttente: 'Le logo sera retiré à l’enregistrement.',
     annulerRetrait: 'Annuler le retrait',
     preparation: 'Préparation de votre logo…',
@@ -4361,6 +4368,24 @@ console.log('\n6. M2 — « Présentation de vos devis » et le logo (étape 4) 
   verifier('…`textePresentation` remplit chaque « {…} » par une FONCTION (un nom tapé n’est jamais lu comme un motif) — « $& » et « {nom} » dans un nom restent tels quels',
     E && E.textePresentation(TEXTES_ATTENDUS.presentation, { nom: 'A$&B{nom}' }) === 'Présentation : A$&B{nom}.'
     && E.textePresentation(TEXTES_ATTENDUS.pixels, { largeur: 1200, hauteur: 300 }) === '1200 × 300 pixels');
+
+  /* --- 6a bis. CE QU'UN DEVIS VALIDÉ GARDE (2c-3b-4b, plan v2 de la reprise,
+     §E.3) : la phrase, mot pour mot, et sa place — EN TÊTE de « Mon
+     entreprise », en lecture ET en édition, les deux endroits où l'on change
+     ce qu'un devis validé ne suivra pas. Les cinq textes de la présentation
+     (« vos prochains devis ») et la fin de `TEXTES_SOUS_TRAITANTS.tiers` sont
+     comparés plus haut, en toutes lettres (6a, et la liste A.5). --- */
+  {
+    const PHRASE_DU_DEVIS_VALIDE = 'Un devis déjà validé garde ce qui était écrit ici le jour de sa validation.';
+    const me6 = sansCommentaires(lireSiExiste('src/components/MonEntreprise.js') || '');
+    const premier = (mode) => new RegExp(`\\{mode === '${mode}' && \\(\\s*<>\\s*<Text style=\\{s\\.intro\\}>\\{CE_QUE_GARDE_UN_DEVIS_VALIDE\\}</Text>`).test(me6);
+    verifier('6a bis. `CE_QUE_GARDE_UN_DEVIS_VALIDE` (emetteur.js), mot pour mot, est le PREMIER texte de « Mon entreprise » en lecture ET en édition — et nulle part ailleurs',
+      !!E && E.CE_QUE_GARDE_UN_DEVIS_VALIDE === PHRASE_DU_DEVIS_VALIDE
+      && /import \{[^}]*\bCE_QUE_GARDE_UN_DEVIS_VALIDE\b[^}]*\} from '\.\.\/lib\/emetteur';/.test(me6)
+      && premier('lecture') && premier('edition')
+      && (me6.match(/\{CE_QUE_GARDE_UN_DEVIS_VALIDE\}/g) || []).length === 2,
+      E ? `« ${E.CE_QUE_GARDE_UN_DEVIS_VALIDE} »` : '`emetteur.js` ne s’importe pas');
+  }
 
   /* Les refus R1 à R8 (cahier §6.2, PT-3, PT-4) ; S120 : la limite de R4
      se TIRE de la constante, elle n'est jamais écrite en dur ni arrondie. */
@@ -4522,7 +4547,9 @@ console.log('\n6. M2 — « Présentation de vos devis » et le logo (étape 4) 
     verifier('6c. la phrase d’après : T26 pour la présentation seule, T27 pour le logo seul ou les deux, T29 pour un retrait — et RIEN quand rien n’est parti',
       M2({ presentation_devis: 'classique' }) === 'Présentation enregistrée : l’aperçu de vos devis s’ouvrira en « Classique ».'
       && M2({ logo_chemin: 'u/logo-1764700000000.png' }) === TEXTES_ATTENDUS.logoEnregistre
-      && M2({ presentation_devis: 'classique', logo_chemin: 'u/logo-1764700000000.png' }) === 'Logo et présentation enregistrés : l’aperçu de vos devis s’ouvrira en « Classique », avec votre logo.'
+      /* 2c-3b-4b : « vos prochains devis » (le texte de `lesDeuxEnregistres`,
+         comparé en toutes lettres en 6a). */
+      && M2({ presentation_devis: 'classique', logo_chemin: 'u/logo-1764700000000.png' }) === 'Logo et présentation enregistrés : l’aperçu de vos prochains devis s’ouvrira en « Classique », avec votre logo.'
       && M2({ logo_chemin: null }) === TEXTES_ATTENDUS.logoRetire
       && M2({}) === null);
     verifier('…en démonstration, jamais T29 (« Le fichier reste dans votre espace privé » serait faux : rien n’est envoyé) — « … pour la démonstration : rien n’est écrit en base. »',

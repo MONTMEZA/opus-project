@@ -7337,7 +7337,7 @@ console.log('\n  35. le lot 2a — les conditions, FAITES TOURNER');
      s'élargit au dépannage que l'artisan a lui-même proposé. */
   verifier('les aides de droit citent leur article (L. 214-1 pour les arrhes ; L. 221-18 et L. 221-24 pour la rétractation ; '
     + 'L. 221-10 et L. 221-3 pour le délai de sept jours), disent « recevoir », jamais « rien encaisser », et ne promettent '
-    + 'aucune date ; la validité court depuis la date IMPRIMÉE, à la remise',
+    + 'aucune date ; la validité court depuis la date IMPRIMÉE, à la validation (2c-3b-4b)',
   /L\.\s214-1/.test(D.AIDE_NATURE_ACOMPTE) && /double/.test(D.AIDE_NATURE_ACOMPTE) && /L\.\s221-10/.test(D.ECHEANCE_ACOMPTE)
     && /8e jour/.test(D.ECHEANCE_ACOMPTE) && /urgents/.test(D.ECHEANCE_ACOMPTE) && /option/.test(D.AIDE_REDUCTION)
     && /options/.test(D.AIDE_ACOMPTE)
@@ -7355,7 +7355,11 @@ console.log('\n  35. le lot 2a — les conditions, FAITES TOURNER');
       .test(D.AIDE_NATURE_ACOMPTE)
     && /s’il se rétracte, vous lui rendez tout ce qu’il a versé/.test(D.AIDE_NATURE_ACOMPTE)
     && !/rendez alors/.test(D.AIDE_NATURE_ACOMPTE)
-    && /celle qui sera imprimée dessus/.test(D.AIDE_VALIDITE) && /remettrez au client/.test(D.AIDE_VALIDITE)
+    /* 2c-3b-4b (plan v2 de la reprise, §E.3, mineur 3) : la date imprimée est
+       celle de la VALIDATION (« Valider et numéroter »), ni celle du début, ni
+       celle de l'envoi — plus « le jour où vous le remettrez au client ». */
+    && /celle qui sera imprimée dessus/.test(D.AIDE_VALIDITE) && /le jour où vous le validerez/.test(D.AIDE_VALIDITE)
+    && /ni celui où vous l’enverrez/.test(D.AIDE_VALIDITE) && !/remettrez/.test(D.AIDE_VALIDITE)
     && ![D.AIDE_NATURE_ACOMPTE, D.ECHEANCE_ACOMPTE, D.AIDE_REDUCTION, D.AIDE_ACOMPTE, D.AIDE_VALIDITE].some((t) => /€|20\d\d/.test(t)),
   json([D.AIDE_NATURE_ACOMPTE, D.ECHEANCE_ACOMPTE, D.AIDE_VALIDITE]));
 
@@ -7402,8 +7406,10 @@ console.log('\n  35. le lot 2a — les conditions, FAITES TOURNER');
       + 'd’un délai de sept jours à compter de la conclusion du contrat.',
     AIDE_NATURE_ACOMPTE_PRO: 'Des arrhes : chacun peut renoncer — le client en les perdant, vous en lui rendant le double. Un '
       + 'acompte engage les deux. Écrivez lequel des deux vous demandez.',
-    AIDE_VALIDITE: 'À compter de la date du devis, celle qui sera imprimée dessus : le jour où vous le remettrez au client, '
-      + 'pas celui où vous l’avez commencé.',
+    /* 2c-3b-4b (plan v2 de la reprise, §E.3) : changée EN LE DÉCIDANT — le jour
+       de la validation, pas celui de l'envoi. */
+    AIDE_VALIDITE: 'À compter de la date du devis, celle qui sera imprimée dessus : le jour où vous le validerez, '
+      + 'pas celui où vous l’avez commencé ni celui où vous l’enverrez.',
     /* …ET LES QUATRE AUTRES AIDES DE LA CARTE (relecture CONTROLES-4 : « porte
        sur les postes et sur chaque option », « options comprises » passaient
        au vert — le CONTRAIRE de la base, qui ne réduit jamais une option et
