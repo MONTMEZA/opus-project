@@ -62,6 +62,12 @@
  *      fichier joint servi depuis hors du dépôt) : la taille ne dépend donc
  *      pas du dossier de travail (celui de GitHub n'est pas celui du
  *      conteneur) ;
+ *   2 ter. (2c-3b-4b, étape 0 — pC) dans les `.hbc` iOS ET Android : l'index
+ *      de `@expo/vector-icons` n'y est pas (la chaîne `zocial`, le nom de
+ *      police d'une famille qu'Opus n'emploie pas, absente), et la
+ *      contre-épreuve (`material-community`, une famille employée, présente) ;
+ *      et, dans le paquet de développement, `build/Icons.js` absent,
+ *      `build/Feather.js` présent (`ICONES`, avec ses mesures) ;
  *   4. le paquet de DÉVELOPPEMENT iOS : ZÉRO `asyncRequire` (CLAUDE.md :
  *      « `await import(...)` interdit dans `src/` », deux incidents). C'est
  *      le paquet de développement qu'il faut lire : celui de production
@@ -267,6 +273,42 @@ const MARQUES_SORTIES_DE_SRC = [
   { fichier: 'scripts/donnees/mentions-recettes.mjs', marque: 'passage_officiel' },
   { fichier: 'scripts/donnees/mentions-recettes.mjs', marque: 'conso_annexe_R221_3' },
 ];
+/* LES ICÔNES PAR SOUS-CHEMIN, PROUVÉES PAR LE PAQUET (2c-3b-4b, étape 0 —
+   pC, décision 6 du propriétaire ; mineur 22 de la critique du plan).
+   `verifier-imports` refuse l'index de `@expo/vector-icons` dans les
+   SOURCES ; rien ne disait qu'il était sorti du PAQUET — un module de
+   `node_modules` qui l'importerait le ramènerait, sans une ligne de `src/`.
+   La preuve : une chaîne de code propre à une famille qu'Opus n'emploie
+   PAS, le nom de police de Zocial (`createIconSet(glyphMap, 'zocial',
+   font)`, `build/Zocial.js`), ABSENTE des `.hbc` iOS et Android. MESURÉ le
+   16/12/2026 : 1 fois dans chacun des deux `.hbc` avant pC (l'index charge
+   les quinze familles), 0 après. Et, pour que l'absence prouve quelque
+   chose (la recherche n'est pas aveugle) : la chaîne de même nature d'une
+   famille qu'Opus EMPLOIE, le nom de police de MaterialCommunityIcons
+   (`'material-community'`, `build/MaterialCommunityIcons.js`), PRÉSENTE
+   dans les deux `.hbc` (MESURÉ : 1 avant, 1 après). Chacune doit être une
+   CHAÎNE DU CODE de son fichier dans `node_modules`, et n'être écrite par
+   aucun fichier du paquet d'Opus (`src/`, `App.js`, `index.js`) : sinon
+   elle serait dans le `.hbc` pour une autre raison.
+   Et dans les paquets où les modules portent leur nom — le paquet de
+   DÉVELOPPEMENT iOS, et les cartes de sources du navigateur —, l'index
+   lui-même n'y est pas, ni Zocial, et `build/Feather.js` y est. L'index
+   n'a PAS le même fichier partout (MESURÉ le 16/12, et c'est le piège :
+   une première version ne cherchait que `build/Icons.js`, ABSENT du paquet
+   de développement iOS AVANT pC aussi — elle n'aurait rien vu) : Metro
+   prend `build/IconsLazy.js` (le champ `main`) pour le téléphone, et
+   `build/Icons.js` (le champ `module`) pour le navigateur. Les deux sont
+   cherchés partout. MESURÉ avant pC : `IconsLazy.js` 1 fois dans le
+   paquet de développement iOS, `Icons.js` dans les sources du navigateur ;
+   0 après. */
+const ICONES = {
+  absente: { famille: 'Zocial', source: 'node_modules/@expo/vector-icons/build/Zocial.js', marque: 'zocial' },
+  presente: { famille: 'MaterialCommunityIcons', source: 'node_modules/@expo/vector-icons/build/MaterialCommunityIcons.js',
+    marque: 'material-community' },
+  modulesAbsents: ['node_modules/@expo/vector-icons/build/IconsLazy.js', 'node_modules/@expo/vector-icons/build/Icons.js',
+    'node_modules/@expo/vector-icons/build/Zocial.js'],
+  employee: 'node_modules/@expo/vector-icons/build/Feather.js',
+};
 /* Une marque se cherche dans le `.hbc` dans les DEUX formes où Hermes range
    une chaîne : ASCII (latin1) et UTF-16 (s'il lui arrivait d'y passer). */
 const dansLeBytecode = (b, t) => b.includes(Buffer.from(t, 'latin1')) || b.includes(Buffer.from(t, 'utf16le'));
@@ -343,6 +385,17 @@ for (const { fichier, marque } of MARQUES_SORTIES_DE_SRC) {
     `écrite dans : ${chez.join(', ') || 'aucun fichier du paquet'} ; dans une chaîne du code : ${dansLeCode} — une recette des mentions `
       + '(`commeImprime`, `PAIRES`) est revenue dans `src/` ? Elle repartirait dans le paquet du téléphone, où elle ne sert pas');
 }
+console.log('\nLes icônes par sous-chemin (2c-3b-4b, pC) : la marque d’une famille absente et celle d’une famille présente, dans leurs sources');
+for (const { famille, source, marque } of [ICONES.absente, ICONES.presente]) {
+  const chemin = path.join(RACINE, source);
+  const chez = fichiersDuPaquet.filter((f) => readFileSync(f, 'utf8').includes(marque)).map((f) => path.relative(RACINE, f));
+  const dansLeCode = existsSync(chemin) ? chainesDuCodeAvec(readFileSync(chemin, 'utf8'), source, marque) : 0;
+  verifier(`« ${marque} » (${famille}) est une CHAÎNE DU CODE de ${source} (${dansLeCode}), et AUCUN fichier de src/, d’App.js ni `
+    + 'd’index.js ne l’écrit', existsSync(chemin) && dansLeCode === 1 && chez.length === 0,
+  `${existsSync(chemin) ? '' : `${source} absent (npm ci ?) ; `}écrite dans : ${chez.join(', ') || 'aucun fichier du paquet'} ; `
+    + `dans une chaîne du code : ${dansLeCode} — @expo/vector-icons a changé de forme ? Choisir une autre chaîne du code, propre à `
+    + 'une famille, la mesurer dans le .hbc avant et après, puis la mettre à jour ici (ICONES)');
+}
 
 const EXPORTS = [
   { nom: 'iOS', journal: 'export-ios.log', dossier: 'paquet-ios', plateforme: 'ios', extension: '.hbc' },
@@ -371,6 +424,18 @@ for (const e of EXPORTS) {
     tous.some((f) => path.basename(f) === 'metadata.json') && bundles.length === 1, `${tous.length} fichiers, paquets : ${bundles.join(', ') || 'aucun'}`);
   if (bundles.length === 1) paquets[e.dossier] = bundles[0];
 }
+
+/* LES ICÔNES PAR SOUS-CHEMIN, dans un `.hbc` publié (pC) : la famille que
+   l'index seul ferait entrer, absente ; celle qu'Opus emploie, présente. */
+const iconesDuBytecode = (nom, b) => {
+  verifier(`${nom} : l’index de @expo/vector-icons n’est pas dans le .hbc — « ${ICONES.absente.marque} » (la famille `
+    + `${ICONES.absente.famille}, qu’Opus n’emploie pas) n’y est pas (pC)`, !dansLeBytecode(b, ICONES.absente.marque),
+  'un import de l’index (`@expo/vector-icons`), dans src/ ou dans un module de node_modules, ramène les quinze familles d’icônes et '
+    + 'leurs polices (MESURÉ : environ 187 000 octets de .hbc iOS) — verifier-imports le refuse dans src/ ; ici, c’est le paquet qui le dit');
+  verifier(`${nom} : …et la contre-épreuve : « ${ICONES.presente.marque} » (la famille ${ICONES.presente.famille}, qu’Opus emploie) y est `
+    + '(la recherche n’est pas aveugle)', dansLeBytecode(b, ICONES.presente.marque),
+  'la famille employée n’est plus dans le paquet, ou Hermes range autrement ces chaînes : l’absence de la marque ci-dessus ne prouve plus rien');
+};
 
 /* 2. LE PAQUET iOS PUBLIÉ : les textes du tampon, en UTF-16. */
 if (paquets['paquet-ios']) {
@@ -408,6 +473,7 @@ if (paquets['paquet-ios']) {
   const recettes = MARQUES_SORTIES_DE_SRC.filter(({ marque }) => dansLeBytecode(b, marque));
   verifier(`ni les recettes des mentions (\`commeImprime\`, \`PAIRES\`) : aucune des ${MARQUES_SORTIES_DE_SRC.length} marques n’est dans le .hbc`,
     recettes.length === 0, recettes.map(({ fichier, marque }) => `« ${marque} » (${fichier})`).join(' | '));
+  iconesDuBytecode('iOS', b);
   const taille = b.length;
   console.log(`  · taille du .hbc iOS : ${enOctets(taille)} octets · plafond : ${enOctets(PLAFOND_HBC_IOS)} · `
     + `marge : ${enOctets(PLAFOND_HBC_IOS - taille)}`);
@@ -443,6 +509,14 @@ if (paquets['paquet-ios']) {
     + '(`node_modules` en lien symbolique ? Lancer `npm ci` dans le dépôt)');
 }
 
+/* 2 ter. LE PAQUET ANDROID PUBLIÉ : les icônes par sous-chemin (pC). */
+if (paquets['paquet-android']) {
+  console.log('\nAndroid publié : les icônes par sous-chemin');
+  const b = readFileSync(paquets['paquet-android']);
+  verifier('c’est du bytecode Hermes (son en-tête)', b.subarray(0, 8).equals(MAGIE_HERMES), b.subarray(0, 8).toString('hex'));
+  iconesDuBytecode('Android', b);
+}
+
 /* 3. LE PAQUET DU NAVIGATEUR, par ses cartes de sources. */
 if (paquets['paquet-web']) {
   console.log('\nLe navigateur : ce qui n’y entre pas');
@@ -460,6 +534,13 @@ if (paquets['paquet-web']) {
     const nom = (s) => String(s).replace(/\\/g, '/');
     const interdits = sources.filter((s) => /\/node_modules\/(expo-print|react-native-webview|@cantoo\/pdf-lib)\//.test(nom(s)));
     verifier('ni `expo-print`, ni `react-native-webview`, ni `@cantoo/pdf-lib`', interdits.length === 0, interdits.slice(0, 5).join(' | '));
+    /* pC : au navigateur, l'index des icônes est `build/Icons.js` (le champ
+       `module`), MESURÉ dans les sources avant pC, absent après. */
+    const iconesWeb = ICONES.modulesAbsents.filter((m) => sources.some((s) => nom(s).endsWith(`/${m}`)));
+    const employeeWeb = sources.some((s) => nom(s).endsWith(`/${ICONES.employee}`));
+    verifier('pC : ni l’index des icônes (`build/Icons.js`, `build/IconsLazy.js`), ni `build/Zocial.js` dans ses sources, et '
+      + `\`${ICONES.employee}\` y est`, iconesWeb.length === 0 && employeeWeb,
+    `${iconesWeb.length ? `y sont : ${iconesWeb.join(', ')}` : ''}${employeeWeb ? '' : ` ${ICONES.employee} n’y est pas : la recherche ne prouve plus rien`}`);
     const a = (fin) => sources.some((s) => nom(s).endsWith(fin));
     verifier('ce sont `devis-pdf.web.js` et `AfficheurPdf.web.js` qui y entrent, pas leurs jumeaux du téléphone',
       a('/src/lib/devis-pdf.web.js') && a('/src/components/AfficheurPdf.web.js') && !a('/src/lib/devis-pdf.js') && !a('/src/components/AfficheurPdf.js'),
@@ -477,6 +558,14 @@ if (paquets['paquet-ios-dev']) {
   const n = (js.match(/asyncRequire/g) || []).length;
   verifier(`zéro « asyncRequire » (${n})`, n === 0, 'un `await import(...)` dans src/ : Metro découpe le paquet et va chercher le morceau au serveur, '
     + 'au moment où la ligne s’exécute (CLAUDE.md)');
+  /* pC : dans ce paquet, les modules portent leur nom — l'index des icônes
+     n'y est pas (sous ses deux fichiers), ni Zocial ; la famille employée y
+     est. */
+  const iconesPresentes = ICONES.modulesAbsents.filter((m) => js.includes(m));
+  verifier(`pC : ni l’index des icônes (\`build/IconsLazy.js\`, \`build/Icons.js\`), ni \`build/Zocial.js\`, et \`${ICONES.employee}\` y est`,
+    iconesPresentes.length === 0 && js.includes(ICONES.employee),
+    `${iconesPresentes.length ? `y sont : ${iconesPresentes.join(', ')} — quelque chose importe l’index de \`@expo/vector-icons\` (src/ ? un `
+      + 'module de node_modules ?)' : ''}${js.includes(ICONES.employee) ? '' : ` ${ICONES.employee} n’y est pas : la recherche ne prouve plus rien`}`);
   /* M0 : le témoin et les exemples SONT dans le paquet de développement
      (Opus Dev les montre). Ce n'est PAS la contre-épreuve du 2 bis : ce
      paquet n'est pas réduit, il garde commentaires et noms ; il prouve que

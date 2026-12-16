@@ -334,6 +334,39 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
   const versScripts = [];
   const chargesDesMentions = [];
   const importsDynamiques = [];
+  /* 2c-3b-4b, étape 0 — pC (décision 6 du propriétaire, 15/12/2026) : LES
+     ICÔNES PAR SOUS-CHEMIN, JAMAIS PAR L'INDEX. `import { Feather,
+     MaterialCommunityIcons } from '@expo/vector-icons'` charge l'index
+     (`build/Icons.js`), qui charge les quinze familles d'icônes, leurs
+     tables de glyphes et leurs dix-neuf polices : MESURÉ pendant la
+     construction perdue, −187 370 octets de `.hbc` iOS (−269 196 de
+     JavaScript) quand on importe `@expo/vector-icons/Feather` et
+     `@expo/vector-icons/MaterialCommunityIcons` à la place — et rien ne
+     change pour l'utilisateur (ce sont les deux seules familles qu'Opus
+     emploie). Sans garde, un import de l'index écrit un jour par habitude,
+     n'importe où dans le paquet, ramènerait les treize autres familles sans
+     qu'aucune vérification ne rougisse : seul le poids le dirait.
+
+     LA RÈGLE, lue par l'arbre (un commentaire ou une chaîne qui NOMME
+     l'index ne rougit pas) : un chargement dont le nom est
+     `@expo/vector-icons`, ou commence par `@expo/vector-icons/`, est REFUSÉ
+     partout — `src/`, `App.js`, `index.js`, et sous toutes les formes :
+     `import … from`, `import '…'`, `export … from`, `require(…)`,
+     `import(…)` —, sauf dans `src/components/icons.js`, et là seulement
+     sous les deux formes EXACTES, une fois chacune :
+       import Feather from '@expo/vector-icons/Feather';
+       import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+     (un import par défaut, du nom de la famille, sans `* as` ni accolades :
+     `node_modules/@expo/vector-icons/Feather.js` ne fait que
+     `export default` de `./build/Feather`). Un autre sous-chemin (une autre
+     famille, `build/…`, l'index par `/index`) est refusé, avec sa ligne et
+     sa forme. Changer de famille d'icônes se DÉCIDE, ici et dans
+     `verifier-devis` (la règle de `icons.js`), dans le même commit. */
+  const ICONES = '@expo/vector-icons';
+  const ICONES_PERMISES = { [`${ICONES}/Feather`]: 'Feather', [`${ICONES}/MaterialCommunityIcons`]: 'MaterialCommunityIcons' };
+  const FICHIER_DES_ICONES = 'src/components/icons.js';
+  const iconesRefusees = [];
+  const iconesPermisesVues = [];
   for (const f of lus) {
     const texte = readFileSync(f, 'utf8');
     const sf = ts.createSourceFile(f, texte, ts.ScriptTarget.Latest, true,
@@ -363,6 +396,17 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
         }
       }
       if (f === 'src/data/mentions-devis.js') chargesDesMentions.push(`${ligne(n)} → ${forme} '${spec}'`);
+      if (spec === ICONES || spec.startsWith(`${ICONES}/`)) {
+        /* La seule forme permise : dans `icons.js`, `import <Famille> from
+           '@expo/vector-icons/<Famille>'`, un import par défaut et rien
+           d'autre (ni accolades, ni `* as`, ni import de type). */
+        const clause = ts.isImportDeclaration(n) ? n.importClause : null;
+        const permise = f === FICHIER_DES_ICONES && Object.hasOwn(ICONES_PERMISES, spec) && !!clause
+          && !clause.isTypeOnly && !!clause.name && clause.name.text === ICONES_PERMISES[spec] && !clause.namedBindings;
+        if (permise) iconesPermisesVues.push(spec);
+        else iconesRefusees.push(`${f}:${ligne(n)} → ${forme} '${spec}'`
+          + `${clause && clause.namedBindings ? (ts.isNamespaceImport(clause.namedBindings) ? ' (import * as)' : ' (accolades)') : ''}`);
+      }
     };
     const visiter = (n) => {
       if (ts.isImportDeclaration(n) && litteral(n.moduleSpecifier)) {
@@ -416,6 +460,17 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
       + 'pour eux aussi) ; @cantoo/pdf-lib, sans code natif, est lourd et ne sert '
       + 'qu’à l’aperçu d’un devis. Un module ne se charge que dans son enveloppe, et '
       + 'l’enveloppe ne s’ajoute qu’APRÈS la réinstallation.');
+  const vues = iconesPermisesVues.slice().sort();
+  verifier('2c-3b-4b (pC) : l’index de `@expo/vector-icons` n’est chargé nulle part dans src/, App.js et index.js, sous aucune forme ; '
+    + 'seul `src/components/icons.js` charge les icônes, et seulement par leur sous-chemin, une fois chacun : '
+    + '`import Feather from \'@expo/vector-icons/Feather\'` et `import MaterialCommunityIcons from '
+    + '\'@expo/vector-icons/MaterialCommunityIcons\'`',
+  iconesRefusees.length === 0 && JSON.stringify(vues) === JSON.stringify(Object.keys(ICONES_PERMISES).sort())
+    && lus.includes(FICHIER_DES_ICONES),
+  `${iconesRefusees.length ? `refusé(s) :\n      ${iconesRefusees.join('\n      ')}\n      ` : ''}`
+    + `formes permises vues dans ${FICHIER_DES_ICONES} : ${vues.join(', ') || 'aucune'} (attendu : chacune une fois)\n      `
+    + '→ l’index charge les quinze familles d’icônes et leurs polices (MESURÉ : environ 187 000 octets de .hbc iOS de plus) ; '
+    + 'importer une famille par son sous-chemin, dans icons.js seulement');
 
   /* LA FERMETURE DES IMPORTS STATIQUES DEPUIS `App.js` : ce que Metro
      évalue au démarrage, quoi qu'il arrive. Un `require` dans une fonction

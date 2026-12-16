@@ -11980,18 +11980,33 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
        renommée ainsi ; et la table de Feather a bien le glyphe « check ». Ce
        gel tient aussi les autres usages de `Check` (le bandeau de réussite,
        la case cochée) : changer cette icône se DÉCIDE, dans le même lot que
-       ce contrôle. */
+       ce contrôle.
+       2c-3b-4b, étape 0 (pC, décision 6 du propriétaire) : Feather et
+       MaterialCommunityIcons s'importent par leur SOUS-CHEMIN
+       (`@expo/vector-icons/Feather`, `…/MaterialCommunityIcons`), jamais
+       par l'index `@expo/vector-icons`, qui charge les quinze familles
+       d'icônes et leurs dix-neuf polices (−187 370 octets de `.hbc` iOS,
+       mesuré pendant la construction perdue ; remesuré à cette étape, voir
+       le message du commit). La garde de l'index, sous toutes ses formes et
+       dans tous les fichiers du paquet, vit dans `verifier-imports` ; la
+       preuve qu'il est sorti du PAQUET (la famille Zocial absente des
+       `.hbc`), dans `lire-exports`. */
     const ICO = sansCommentairesJs(lire('src/components/icons.js'));
     const icoE = sansEspaces(ICO);
     const tableFeather = JSON.parse(lire('node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/Feather.json'));
     verifier('…et la COCHE est bien une coche : `Check = mk(Feather, \'check\')`, une seule fois et sans autre exportation de `Check` ; '
-      + '`mk` comparée entière (elle passe la taille et la couleur au glyphe) ; Feather importée telle quelle de `@expo/vector-icons` ; le '
+      + '`mk` comparée entière (elle passe la taille et la couleur au glyphe) ; Feather et MaterialCommunityIcons importées telles quelles '
+      + 'par leur SOUS-CHEMIN (`@expo/vector-icons/Feather`, `@expo/vector-icons/MaterialCommunityIcons`), jamais par l’index (pC) ; le '
       + 'glyphe « check » existe dans sa table (C5)',
     (ICO.match(/^export const Check = mk\(Feather, 'check'\);$/gm) || []).length === 1 && (ICO.match(/\bCheck\b/g) || []).length === 1
       && (icoE.match(/const mk = /g) || []).length === 1
       && icoE.includes('const mk = (Set, name) => function Icon({ size = 18, color = C.ink, style }) { return <Set name={name} '
         + 'size={size} color={color} style={style} />; };')
-      && (ICO.match(/^import \{ Feather, MaterialCommunityIcons \} from '@expo\/vector-icons';$/gm) || []).length === 1
+      && (ICO.match(/^import Feather from '@expo\/vector-icons\/Feather';$/gm) || []).length === 1
+      && (ICO.match(/^import MaterialCommunityIcons from '@expo\/vector-icons\/MaterialCommunityIcons';$/gm) || []).length === 1
+      && !/from '@expo\/vector-icons';/.test(ICO)
+      /* …ni par `require('@expo/vector-icons')` ou `import('@expo/vector-icons')` (S2 de l'étape 0) */
+      && !/\b(?:require|import)\s*\(\s*(['"`])@expo\/vector-icons\1/.test(ICO)
       && (ICO.match(/\bFeather\b/g) || []).length >= 2 && !/\bas\s+Feather\b|\bFeather\s*=[^=]/.test(ICO)
       && Number.isInteger(tableFeather.check),
     (/export const Check[^\n]*/.exec(ICO) || ['(aucune)'])[0]);

@@ -4,7 +4,13 @@
  * comme le fichier de référence.
  */
 import React from 'react';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+/* Chaque famille par son SOUS-CHEMIN, jamais par l'index
+   (2c-3b-4b, étape 0, décision 6 du propriétaire) : l'index charge les
+   quinze familles d'icônes et leurs polices, dont Opus n'emploie que ces
+   deux-là — environ 187 000 octets de moins dans le paquet du téléphone,
+   et rien ne change à l'écran. `verifier-imports` refuse l'index partout. */
+import Feather from '@expo/vector-icons/Feather';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { C } from '../theme';
 
 const mk = (Set, name) => function Icon({ size = 18, color = C.ink, style }) {
