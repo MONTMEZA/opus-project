@@ -154,6 +154,15 @@ const BORNE = 9007199254740991;
 const PDF1 = { mimetype: 'application/pdf', octets: 123456, etag: '"0123456789abcdef0123456789abcdef"' };
 const PDF2 = { mimetype: 'application/pdf', octets: 123456, etag: '"fedcba9876543210fedcba9876543210"' };
 const PNG = { mimetype: 'image/png', octets: 2345, etag: '"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' };
+/* 2c-3b-4b (plan v2 §C.4) : quatre fichiers de plus. `PDF3` a le MÊME eTag
+   que `PDF1` et UN octet de plus — la TAILLE seule change, et aucun geste ne
+   l'éprouvait ; `PDF_MAX` et `PDF_TROP` sont les deux côtés de la borne de
+   l'espace (10 485 760 octets) ; `PDF_CHARSET` porte un type avec un
+   paramètre, que l'espace accepterait et que le rangement refuse (STO-3). */
+const PDF3 = { mimetype: 'application/pdf', octets: 123457, etag: '"0123456789abcdef0123456789abcdef"' };
+const PDF_MAX = { mimetype: 'application/pdf', octets: 10485760, etag: '"11111111111111111111111111111111"' };
+const PDF_TROP = { mimetype: 'application/pdf', octets: 10485761, etag: '"22222222222222222222222222222222"' };
+const PDF_CHARSET = { mimetype: 'application/pdf; charset=binary', octets: 123456, etag: '"33333333333333333333333333333333"' };
 
 /* ---------------------------------------------------------------------------
    LE DÉCOR — celui de l'essai 55 : A complet (fiche, entreprise, « Mon
@@ -309,6 +318,30 @@ const SUITE = [
   { geste: 'ecrire', acteur: 'A', devis: 'D6', args: { quoi: 'devis', action: 'supprimer', brouillonSeulement: true, generationMax: BORNE } },
   { geste: 'ecrire', acteur: 'A', devis: 'D9', args: { quoi: 'devis', action: 'supprimer', brouillonSeulement: true, generationMax: BORNE } },
   { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  /* 2c-3b-4b (plan v2 §C.4) — seize gestes qui ajoutent une preuve, sur D8
+     (validé sans document) et D2 (brouillon complet). Le rangement d'un
+     fichier, puis la TAILLE seule qui change (49 à 53) ; l'objet RETIRÉ du
+     stockage : « à ranger » (54, 55 — STO-1) ; la borne haute acceptée
+     (56, 57), la borne + 1 refusée (58, 59), un type avec un paramètre
+     refusé (60, 61 — STO-3) ; puis le chemin « Refaire l’aperçu » de
+     CODE-1 : OP029 avec une autre empreinte, puis un numéro avec celle de
+     l'aperçu (62, 63) ; et l'état final (64). */
+  { geste: 'poser_objet', acteur: 'A', devis: 'D8', args: PDF1 },
+  { geste: 'ranger', acteur: 'A', devis: 'D8' },
+  { geste: 'poser_objet', acteur: 'A', devis: 'D8', args: PDF3 },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'ranger', acteur: 'A', devis: 'D8' },
+  { geste: 'retirer_objet', acteur: 'A', devis: 'D8' },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'poser_objet', acteur: 'A', devis: 'D8', args: PDF_MAX },
+  { geste: 'ranger', acteur: 'A', devis: 'D8' },
+  { geste: 'poser_objet', acteur: 'A', devis: 'D8', args: PDF_TROP },
+  { geste: 'ranger', acteur: 'A', devis: 'D8' },
+  { geste: 'poser_objet', acteur: 'A', devis: 'D8', args: PDF_CHARSET },
+  { geste: 'ranger', acteur: 'A', devis: 'D8' },
+  { geste: 'valider', acteur: 'A', devis: 'D2', args: { empreinte: 'autre', ...VALIDES } },
+  { geste: 'valider', acteur: 'A', devis: 'D2', args: { empreinte: 'apercu', ...VALIDES } },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
 ];
 
 /* Les noms de l'application (ceux de la file d'écriture) vers ceux de la
@@ -421,6 +454,11 @@ SUITE.forEach((g, k) => {
     s += `insert into storage.objects (bucket_id, name, owner, metadata) values ('devis', ${q(nom)}, ${q(IDS.A)}, `
       + `jsonb_build_object('eTag', ${q(g.args.etag)}, 'size', ${g.args.octets}, 'mimetype', ${q(g.args.mimetype)}));\n`;
     s += ligneDeSortie(n, "jsonb_build_object('fait', true)");
+  } else if (g.geste === 'retirer_objet') {
+    /* Un objet RETIRÉ du stockage hors de l'application (2c-3b-4b, STO-1) :
+       sa ligne de storage.objects part, le bloc garde son document. */
+    s += `delete from storage.objects where bucket_id = 'devis' and name = ${q(`${IDS.A}/${D}.pdf`)};\n`;
+    s += ligneDeSortie(n, "jsonb_build_object('fait', true)");
   } else if (g.geste === 'bloquer') {
     s += `insert into public.blocages (bloqueur_id, bloque_id) values (${q(IDS.P)}, ${q(IDS.A)});\n`;
     s += ligneDeSortie(n, "jsonb_build_object('fait', true)");
@@ -495,7 +533,7 @@ const casDe = (sortieBrute) => {
       c.attendu = { liste: r.liste.map((x) => ({ devis: symbole(x.id), etat: x.etat })) };
       return c;
     }
-    if (g.geste === 'poser_objet' || g.geste === 'bloquer') {
+    if (g.geste === 'poser_objet' || g.geste === 'retirer_objet' || g.geste === 'bloquer') {
       if (r.fait !== true) throw new Error(`geste ${n} : le décor n’a pas été posé`);
       c.attendu = { fait: true };
       return c;
@@ -566,17 +604,33 @@ const casBis = casDe(sorties[1]);
   garde('OP003, ses lignes', cas.filter((c) => c.attendu && c.attendu.ok === false && c.attendu.code === 'OP003'
     && c.attendu.phrase.startsWith('Ce devis est validé : ses lignes')).length === 3);
   garde('OP034, pas validé', refus('OP034', 'Ce devis n’est pas validé'));
-  garde('OP034, le document', cas.filter((c) => c.attendu && c.attendu.code === 'OP034'
-    && c.attendu.phrase.startsWith('Le document de ce devis')).length === 2);
+  garde('OP034, le document (un PNG, aucun objet, la borne + 1, un type avec un paramètre)', cas.filter((c) => c.attendu
+    && c.attendu.code === 'OP034' && c.attendu.phrase.startsWith('Le document de ce devis')).length === 4);
   garde('« Supprimer ce brouillon » sur un devis validé : rien de supprimé, OP003 (CODE-1)', cas.some((c) => c.geste === 'ecrire'
     && c.args.quoi === 'devis' && c.args.action === 'supprimer' && c.attendu.ok === false && c.attendu.code === 'OP003'));
   garde('« Supprimer ce brouillon » sur un brouillon : supprimé (CODE-1)', cas.some((c) => c.geste === 'ecrire'
     && c.args.quoi === 'devis' && c.args.action === 'supprimer' && c.attendu.ok === true && c.attendu.lignes === 1));
   garde('une validation « déjà »', cas.some((c) => c.geste === 'valider' && c.attendu.ok && c.attendu.deja === true));
   garde('un rangement « déjà »', cas.some((c) => c.geste === 'ranger' && c.attendu.ok && c.attendu.deja === true));
-  garde('les rangs 1, 2, 3, 4, jamais redonnés après deux suppressions',
+  garde('les rangs 1, 2, 3, 4, 5, jamais redonnés après deux suppressions',
     JSON.stringify(cas.filter((c) => c.geste === 'valider' && c.attendu.ok && !c.attendu.deja).map((c) => c.attendu.rang))
-      === JSON.stringify([1, 2, 3, 4]));
+      === JSON.stringify([1, 2, 3, 4, 5]));
+  /* 2c-3b-4b (plan v2 §C.4) : ce que les seize gestes nouveaux prouvent. */
+  const etatDe = (c, d) => ((c.attendu.liste || []).find((x) => x.devis === d) || {}).etat || null;
+  const listeApres = (geste, d) => {
+    const k = cas.findIndex((c) => c.geste === geste && c.devis === d && (geste !== 'poser_objet' || c.args.octets === PDF3.octets));
+    return k >= 0 ? cas.slice(k + 1).find((c) => c.geste === 'liste' && c.acteur === 'A') || null : null;
+  };
+  const apresTaille = listeApres('poser_objet', 'D8');
+  garde('la TAILLE seule change (le même eTag) : « à ranger »', !!apresTaille && etatDe(apresTaille, 'D8') === 'a_ranger');
+  const apresRetrait = listeApres('retirer_objet', 'D8');
+  garde('un objet retiré du stockage : « à ranger » (STO-1)', !!apresRetrait && etatDe(apresRetrait, 'D8') === 'a_ranger');
+  garde('la borne haute de l’espace (10 485 760 octets) se range', cas.some((c) => c.geste === 'ranger' && c.attendu.ok
+    && c.attendu.octets === PDF_MAX.octets));
+  garde('un rangement « récrit » (une autre taille, le même nom : deja faux)', cas.filter((c) => c.geste === 'ranger' && c.devis === 'D8'
+    && c.attendu.ok && c.attendu.deja === false).length >= 3);
+  garde('OP029 puis un numéro sur le MÊME devis (le chemin « Refaire l’aperçu »)', cas.some((c, k) => c.geste === 'valider'
+    && c.attendu.code === 'OP029' && cas.slice(k + 1).some((x) => x.geste === 'valider' && x.devis === c.devis && x.attendu.ok)));
   const etats = new Set(cas.filter((c) => c.geste === 'liste').flatMap((c) => c.attendu.liste.map((x) => x.etat)));
   garde('les trois états de la liste', ['a_ranger', 'brouillon', 'valide'].every((e) => etats.has(e)));
   garde('la borne de la liste (1, et 0 ramené à 1)', cas.filter((c) => c.geste === 'liste' && c.args.limite <= 1)

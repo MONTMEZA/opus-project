@@ -74,7 +74,7 @@ import { creerFabrique } from './fabrication-apercu.js';
 import * as A4 from './format-a4.js';
 import { composerLApercu, composerLeDevisValide } from './composition-apercu.js';
 import { nouvelIdentifiant } from './identifiant.js';
-import { estUnFichierDuDevis } from './devis.js';
+import { estUnFichierDuDevis, fichiersARetenir, fichiersAPurger, estLeVoisinDuBloc } from './devis.js';
 
 /* LE MODULE PDF, chargé au geste (D29). La forme est exacte : le `require`
    est la première instruction du bloc du `try`. */
@@ -190,6 +190,11 @@ export function purgerApercus() {
   try { return fabriqueDuTelephone().purger(); } catch (e) { return 0; }
 }
 
+/* La génération des fichiers des devis validés (2c-3b-4b, TEL-7) : déclarée
+   AVANT ce qui la lit (`generationDesFichiers`, plus bas) et ce qui la monte
+   (`effacerLesDevisValides`). */
+let generationDesValides = 0;
+
 /**
  * EFFACER LES PAGES DES DEVIS VALIDÉS de ce téléphone (2c-3b-2, cahier 2c-3b
  * §4.4) — tout le contenu de `Paths.cache/devis-valides/` : les PDF et leurs
@@ -200,8 +205,14 @@ export function purgerApercus() {
  * fabrique, et sans `Platform` : le dossier est le même sur tout téléphone,
  * et un dossier absent, c'est « rien ». Ne lève jamais ; rend le nombre
  * d'entrées trouvées.
+ *
+ * DEPUIS 2c-3b-4b (TEL-7), elle fait d'abord monter la GÉNÉRATION des
+ * fichiers (`generationDesFichiers`) : une chaîne qui l'a lue avant de
+ * fabriquer, et la relit après l'envoi, sait qu'une déconnexion a vidé le
+ * dossier entre-temps — elle ne range rien.
  */
 export function effacerLesDevisValides() {
+  generationDesValides += 1;
   let n = 0;
   try {
     for (const uri of listerDossier(new Directory(Paths.cache, 'devis-valides').uri)) {
@@ -232,6 +243,168 @@ export function effacerLesFichiersDuDevis(devisId) {
       /* La décision, écrite une fois et FAITE TOURNER par `verifier-devis`
          (`estUnFichierDuDevis`, relecture CTL-6 de 2c-3b-4a). */
       if (!estUnFichierDuDevis(nom, devisId)) continue;
+      effacerFichier(uri);
+      n += 1;
+    }
+  } catch (e) { /* rien */ }
+  return n;
+}
+
+/* ================================================================== */
+/*  2c-3b-4b — LES FICHIERS DES DEVIS VALIDÉS (plan v2 §C.3)            */
+/* ================================================================== */
+
+/** LA GÉNÉRATION DES FICHIERS (TEL-7) : le compteur du module, monté par
+ *  `effacerLesDevisValides` (la déconnexion). La chaîne de « Valider et
+ *  numéroter » et « Ranger le document » la lisent AVANT de fabriquer et la
+ *  RELISENT après l'envoi : si elle a changé, le dossier a été vidé
+ *  entre-temps — rien n'est rangé, et la paire est effacée. */
+export function generationDesFichiers() {
+  return generationDesValides;
+}
+
+/* Le dossier des pages validées, et celui des documents rouverts. */
+const dossierDesValides = () => new Directory(Paths.cache, 'devis-valides').uri;
+const dossierDesOuverts = () => new Directory(Paths.cache, 'devis-ouverts').uri;
+const sansBarreFinale = (uri) => String(uri).replace(/[/]+$/, '');
+const nomDe = (uri) => sansBarreFinale(uri).split('/').pop() || '';
+const dansLeDossierValide = (nom) => `${sansBarreFinale(dossierDesValides())}/${nom}`;
+
+/**
+ * LA PURGE DU DÉBUT DE GESTE (mineur 12) — au début de chaque validation et
+ * de chaque « Ranger le document » : dans `devis-valides/`, tout fichier
+ * dont le devis (lu dans le NOM) n'est pas dans `garder` — le devis du
+ * geste, et ceux qui sont « à ranger » —, et tout PDF sans voisin
+ * (`fichiersAPurger`, dans `devis.js`, que `node` fait tourner). Ne lève
+ * jamais ; rend le nombre de fichiers effacés.
+ */
+export function purgerLesDevisValides(garder) {
+  let n = 0;
+  try {
+    const parNom = new Map(listerDossier(dossierDesValides()).map((u) => [nomDe(u), u]));
+    for (const nom of fichiersAPurger([...parNom.keys()], garder)) {
+      effacerFichier(parNom.get(nom));
+      n += 1;
+    }
+  } catch (e) { /* rien */ }
+  return n;
+}
+
+/**
+ * LA PAGE DÉJÀ FABRIQUÉE DE CE BLOC, s'il y en a une (TEL-7) : parmi les
+ * paires `<devis>-<n>.pdf` / `.json` de ce devis (`fichiersARetenir`, la
+ * plus récente d'abord), la première dont le voisin est celui du bloc relu
+ * (`estLeVoisinDuBloc` : le même devis, la même empreinte, les mêmes
+ * versions) et dont le PDF a encore la taille écrite à côté → `{ uri,
+ * octets }` — reprise TELLE QUELLE, jamais recomposée (« un devis validé
+ * ne se recompose que dans SES versions »). Un PDF sans voisin, un voisin
+ * illisible ou d'un autre bloc : effacés. Sinon `null` : « Ranger le
+ * document » refabrique alors, depuis le bloc. Ne lève jamais.
+ */
+export async function documentDejaFabrique(devisId, bloc) {
+  if (typeof devisId !== 'string' || !devisId) return null;
+  try {
+    const { paires, aEffacer } = fichiersARetenir(listerDossier(dossierDesValides()).map(nomDe), devisId);
+    for (const nom of aEffacer) effacerFichier(dansLeDossierValide(nom));
+    let trouve = null;
+    for (const p of paires) {
+      const uri = dansLeDossierValide(p.pdf);
+      const uriVoisin = dansLeDossierValide(p.json);
+      let lu = null;
+      try {
+        lu = JSON.parse(new File(uriVoisin).textSync());
+      } catch (e) {
+        lu = null;
+      }
+      if (!estLeVoisinDuBloc(lu, bloc)) {
+        effacerFichier(uri);
+        effacerFichier(uriVoisin);
+        continue;
+      }
+      let taille = null;
+      try {
+        taille = new File(uri).size;
+      } catch (e) {
+        taille = null;
+      }
+      if (!trouve && taille === lu.octets) trouve = { uri, octets: lu.octets };
+    }
+    return trouve;
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * EFFACER UNE PAIRE — le PDF, PUIS son voisin `.json` — après un rangement
+ * réussi, un document trop lourd, ou une génération qui a changé. Seulement
+ * dans `devis-valides/`, et seulement un nom de la forme de la fabrique. Ne
+ * lève jamais ; rend le nombre de fichiers effacés.
+ */
+export function effacerLaPaire(uri) {
+  const u = typeof uri === 'string' ? uri : '';
+  if (!/[.]pdf$/.test(u) || !u.startsWith(`${sansBarreFinale(dossierDesValides())}/`)) return 0;
+  let n = 0;
+  for (const x of [u, u.replace(/[.]pdf$/, '.json')]) {
+    try {
+      const f = new File(x);
+      if (f.exists) {
+        f.delete();
+        n += 1;
+      }
+    } catch (e) { /* rien */ }
+  }
+  return n;
+}
+
+/* Un identifiant de devis : un UUID, et rien d'autre — il entre dans un nom
+   de fichier. */
+const UN_UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+let dernierOuvert = 0;
+
+/**
+ * « ROUVRIR LE DOCUMENT » (S63 quinquies) : le PDF rangé est TÉLÉCHARGÉ par
+ * son adresse signée neuve (`api.adresseDuDocument`) dans
+ * `Paths.cache/devis-ouverts/<devis>-<n>.pdf`, puis sa taille est comparée à
+ * celle que le bloc a rangée — l'afficheur reçoit le CHEMIN LOCAL, jamais
+ * l'adresse signée. Rend `{ ok: true, uri }` ; `{ ok: false, raison:
+ * 'taille' }` (le fichier n'est pas celui qui a été rangé : il est effacé) ;
+ * `{ ok: false, raison: 'telechargement' }`. Ne lève jamais.
+ */
+export async function ouvrirLeDocumentRange({ url, devisId, octetsAttendus } = {}) {
+  if (typeof url !== 'string' || !url || typeof devisId !== 'string' || !UN_UUID.test(devisId)) {
+    return { ok: false, raison: 'telechargement' };
+  }
+  let cible = null;
+  try {
+    new Directory(dossierDesOuverts()).create({ intermediates: true, idempotent: true });
+    const t = Date.now();
+    dernierOuvert = t > dernierOuvert ? t : dernierOuvert + 1;
+    cible = new File(Paths.cache, 'devis-ouverts', `${devisId}-${dernierOuvert}.pdf`);
+    const f = await File.downloadFileAsync(url, cible);
+    const uri = f && typeof f.uri === 'string' ? f.uri : cible.uri;
+    const taille = f && typeof f.size === 'number' ? f.size : null;
+    if (Number.isFinite(octetsAttendus) && taille !== octetsAttendus) {
+      effacerFichier(uri);
+      return { ok: false, raison: 'taille' };
+    }
+    return { ok: true, uri };
+  } catch (e) {
+    if (cible) effacerFichier(cible.uri);
+    return { ok: false, raison: 'telechargement' };
+  }
+}
+
+/**
+ * EFFACER LES DOCUMENTS ROUVERTS — tout `Paths.cache/devis-ouverts/` : à la
+ * fermeture de l'afficheur et à la déconnexion (un PDF qui porte le nom et
+ * l'adresse d'un client ne passe pas au compte suivant). Ne lève jamais ;
+ * rend le nombre d'entrées trouvées.
+ */
+export function effacerLesDocumentsOuverts() {
+  let n = 0;
+  try {
+    for (const uri of listerDossier(dossierDesOuverts())) {
       effacerFichier(uri);
       n += 1;
     }

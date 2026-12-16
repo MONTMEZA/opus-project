@@ -112,6 +112,16 @@ const METHODES_PERMISES = new Set(['from', 'upload', 'getPublicUrl', 'createSign
    Ailleurs, sur un autre espace, par une variable, ou une seconde fois : il
    rougit. La politique DELETE de l'espace (section 56) est tenue par A. */
 const REMOVE_PERMIS = Object.freeze({ fichier: 'src/lib/api.js', fonction: 'supprimerDevisValideSupabase', espace: "'devis'" });
+/* UNE SECONDE PERMISSION NOMMÉE, ET ÉTROITE (2c-3b-4b, étape C, plan v2
+   §C.1), EN LE DÉCIDANT : `list` n'entre PAS non plus dans la liste
+   permise. Il n'est permis qu'à UN endroit — la relecture du document d'un
+   devis validé, après un envoi ou un rangement dont l'issue est inconnue
+   (`relireLeDocumentSupabase`, `src/lib/api.js`) : la taille et l'eTag de
+   l'objet, lus dans le dossier de MON entreprise, par
+   `storage.from('devis').list(…)`, une seule fois dans tout `src/`.
+   Ailleurs, sur un autre espace, par une variable, ou une seconde fois : il
+   rougit. */
+const LIST_PERMIS = Object.freeze({ fichier: 'src/lib/api.js', fonction: 'relireLeDocumentSupabase', espace: "'devis'" });
 
 /* LE BANC DE `compte` (partie F) tourne dans un processus À PART : il
    remplace `Deno`, `console` et le client Supabase du processus, et ne doit
@@ -367,6 +377,7 @@ const fichiers = [];
 }(join(RACINE, 'src')));
 let appels = 0;
 const retraits = [];
+const listes = [];
 /** Le corps (entre ses accolades) de la fonction `nom` dans `code`, en
  *  indices — ou `null`. */
 function bornesDeFonction(code, nomFn) {
@@ -399,6 +410,13 @@ for (const f of fichiers) {
       });
       continue;
     }
+    if (m[2] === 'list') {
+      const bornes = nom === LIST_PERMIS.fichier ? bornesDeFonction(code, LIST_PERMIS.fonction) : null;
+      listes.push({
+        nom, espace: m[1].trim(), dedans: !!bornes && m.index > bornes.debut && m.index < bornes.fin,
+      });
+      continue;
+    }
     if (!METHODES_PERMISES.has(m[2])) ko(`${nom} : storage.${m[2]}() n'est pas dans la liste permise`);
   }
   /* SECOND PASSAGE (relecture « écran », E8) : `const espace =
@@ -423,6 +441,15 @@ else ok(`${appels} appels au stockage, tous dans la liste permise (ou signalés 
   } else {
     ko(`\`remove\` du stockage : ${retraits.length} appel(s) — permis UNE fois, sur l'espace 'devis', dans \`${REMOVE_PERMIS.fonction}\` `
       + `(${REMOVE_PERMIS.fichier}) seulement : ${retraits.map((x) => `${x.nom} [${x.espace}]${x.dedans ? '' : ' hors de la fonction'}`).join(' ; ') || 'aucun'}`);
+  }
+}
+{
+  const l = listes[0] || null;
+  if (listes.length === 1 && l.nom === LIST_PERMIS.fichier && l.dedans && l.espace === LIST_PERMIS.espace) {
+    ok(`un seul \`storage.from('devis').list(…)\` dans src/, dans \`${LIST_PERMIS.fonction}\` (${LIST_PERMIS.fichier}) : la permission nommée (2c-3b-4b)`);
+  } else {
+    ko(`\`list\` du stockage : ${listes.length} appel(s) — permis UNE fois, sur l'espace 'devis', dans \`${LIST_PERMIS.fonction}\` `
+      + `(${LIST_PERMIS.fichier}) seulement : ${listes.map((x) => `${x.nom} [${x.espace}]${x.dedans ? '' : ' hors de la fonction'}`).join(' ; ') || 'aucun'}`);
   }
 }
 

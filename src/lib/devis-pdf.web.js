@@ -68,6 +68,41 @@ export function effacerLesFichiersDuDevis() {
   return 0;
 }
 
+/* 2c-3b-4b (plan v2 §C.3) — LES FICHIERS DES DEVIS VALIDÉS, au navigateur :
+   les MÊMES noms que sur l'iPhone, et rien n'est jamais écrit ni lu. Le
+   document d'un devis validé se fabrique, se range et se rouvre sur
+   l'iPhone. */
+
+/** Aucun fichier, donc une génération qui ne bouge jamais. */
+export function generationDesFichiers() {
+  return 0;
+}
+
+/** Rien à purger. */
+export function purgerLesDevisValides() {
+  return 0;
+}
+
+/** Aucune page n'a été fabriquée ici. */
+export async function documentDejaFabrique() {
+  return null;
+}
+
+/** Rien à effacer. */
+export function effacerLaPaire() {
+  return 0;
+}
+
+/** Le document rangé se rouvre sur l'iPhone. */
+export async function ouvrirLeDocumentRange() {
+  return { ok: false, raison: 'web' };
+}
+
+/** Aucun document rouvert à effacer. */
+export function effacerLesDocumentsOuverts() {
+  return 0;
+}
+
 /* L'exemple « devis validé » d'Opus Dev : son `composer` et sa fabrique
    vivent dans `empreintes-apercu.js` (2c-3b-2, allègement) — la même
    composition que sur l'iPhone ; au navigateur, la fabrique de l'exemple

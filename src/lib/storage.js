@@ -60,6 +60,16 @@ import { TAILLE_MAX_MO } from './media';
    entière. Toute l'histoire est dans `types-fichiers.js`. */
 import { typeDeFichier } from './types-fichiers';
 import { LIMITE_DU_LOGO_OCTETS } from './logo';
+/* 2c-3b-4b (plan v2 §C.2) : le document d'un devis validé. Trois fichiers
+   purs, sans cycle avec celui-ci : le chemin du document (`devis.js`, la
+   SEULE écriture de `<entreprise>/<devis>.pdf`) et la lecture d'un « déjà
+   là » du stockage (`estDejaLa`, dans `devis.js` pour que `node` la FASSE
+   TOURNER : ce fichier-ci charge React Native), la limite de l'espace
+   `devis` (`validation-devis.js`, la même que celle de la chaîne), et la
+   phrase française d'un refus (`erreurs.js`, qui n'importe rien). */
+import { cheminDuDocument, estDejaLa } from './devis';
+import { TAILLE_MAX_DU_DOCUMENT } from './validation-devis';
+import { messageClair } from './erreurs';
 
 function tropLourd(octets) {
   const mo = octets / (1024 * 1024);
@@ -259,10 +269,18 @@ export async function lireLeLogo(chemin, { adresse = null } = {}) {
     if (!hasSupabase) return { chemin, echec: 'demonstration' };
     try {
       const { data, error } = await supabase.storage.from('logos').createSignedUrl(chemin, 60);
+      /* UN FICHIER ABSENT N'EST PAS UNE PANNE DU RÉSEAU (2c-3b-4b, plan v2
+         §C.2, PAGE-10) : le stockage répond « Object not found » (un 404 dans
+         le corps, `statusCode`), et « refaites l’aperçu » échouerait toujours.
+         `introuvable` renvoie à « Mon entreprise » (`logoAChoisir`) ; les
+         autres échecs de l'adresse restent `adresse` (le réseau). Rien ne
+         change pour l'aperçu : un logo qui n'a pas pu être lu ne le refuse
+         jamais (A9). */
+      if (error && logoIntrouvable(error)) return { chemin, echec: 'introuvable' };
       if (error || !data || !data.signedUrl) return { chemin, echec: 'adresse' };
       url = data.signedUrl;
     } catch (e) {
-      return { chemin, echec: 'adresse' };
+      return { chemin, echec: logoIntrouvable(e) ? 'introuvable' : 'adresse' };
     }
   }
   let blob;
@@ -293,6 +311,132 @@ function lireEnDataUrl(blob) {
     lecteur.onload = () => resolve(typeof lecteur.result === 'string' ? lecteur.result : '');
     lecteur.onerror = () => reject(lecteur.error || new Error('lecture du logo'));
     lecteur.readAsDataURL(blob);
+  });
+}
+
+/* Une erreur de l'adresse signée qui dit « ce fichier n'existe pas » : un
+   404 rendu par le stockage (dans le corps, `statusCode`, ou en statut), ou
+   son message, « Object not found ». Jamais « Bucket not found » (un espace
+   absent n'est pas un fichier absent). */
+function logoIntrouvable(e) {
+  if (!e || typeof e !== 'object') return false;
+  const message = String(e.message || '').toLowerCase();
+  if (message.includes('bucket not found')) return false;
+  return String(e.statusCode) === '404' || e.status === 404 || message.includes('object not found');
+}
+
+/* Le délai de l'envoi du document : une minute (plan v2 §C.2). Au-delà,
+   l'envoi est ARRÊTÉ (`AbortController`), et l'écran dit qu'il s'est coupé :
+   « Ranger le document » le renverra. */
+const DELAI_ENVOI_DU_DOCUMENT = 60000;
+
+/**
+ * ENVOYER LE DOCUMENT D'UN DEVIS VALIDÉ DANS L'ESPACE PRIVÉ `devis`
+ * (2c-3b-4b, plan v2 §C.2) — au chemin EXACT `<entreprise>/<devis>.pdf`
+ * (`cheminDuDocument`), le seul que la règle d'envoi de l'espace accepte, et
+ * le seul que `ranger_le_document` relit.
+ *
+ * JAMAIS par `envoyerFichier` ni `envoiTelephone` : leur nom
+ * (`<uid>/<nom>-<heure>.<ext>`) serait refusé par la règle de l'espace, et
+ * leur session d'ARRIÈRE-PLAN (le réglage par défaut d'`expo-file-system`
+ * 57) ne rend pas la main hors ligne (S63 quater). Ici :
+ *   - la taille est jugée AVANT l'envoi : au-delà de 10 485 760 octets (la
+ *     limite de l'espace), rien ne part (`tropLourd`) ;
+ *   - un POST — créer, jamais remplacer —, SANS en-tête `x-upsert` (le même
+ *     nom une seconde fois est REFUSÉ, jamais écrasé : STO-2), avec un
+ *     `Content-Type` EXACTEMENT `application/pdf` (STO-3 : un
+ *     « application/pdf; charset=binary » serait accepté par l'espace et
+ *     refusé par `ranger_le_document`), et `cache-control: no-cache` ;
+ *   - au téléphone, une session de PREMIER PLAN, arrêtée au bout d'une
+ *     minute.
+ *
+ * Rend :
+ *   - `{ ok: true }` : le fichier est envoyé ;
+ *   - `{ ok: true, dejaLa: true }` : le stockage dit qu'il est DÉJÀ là
+ *     (`estDejaLa`) — un envoi précédent dont la réponse s'est perdue ;
+ *     `ranger_le_document` relira l'objet et l'enregistrera (G-2) ;
+ *   - `{ ok: false, tropLourd: true, raison: 'trop_lourd' }` ;
+ *   - `{ ok: false, refus: true, phrase }` : le stockage a REFUSÉ (403, 413,
+ *     415…) — la phrase de `messageClair`, ou « Erreur <statut> » quand le
+ *     corps est illisible ; renvoyer le même fichier rendrait le même refus ;
+ *   - `{ ok: false, coupure: true }` : le réseau, ou le délai d'une minute ;
+ *   - `{ ok: false, refus: true, phrase: 'Session expirée…' }` sans session.
+ * Ne lève jamais.
+ */
+export async function envoyerLeDocumentDuDevis({ uri, proId, devisId, octets } = {}) {
+  if (!hasSupabase || Platform.OS === 'web') {
+    /* Au navigateur, aucun document n'est fabriqué (il se fabrique et se
+       range sur l'iPhone) ; en démonstration, il n'y a pas d'espace. */
+    return { ok: false, refus: true, phrase: null };
+  }
+  if (Number.isFinite(octets) && octets > TAILLE_MAX_DU_DOCUMENT) return { ok: false, tropLourd: true, raison: 'trop_lourd' };
+  if (typeof uri !== 'string' || !uri || proId == null || proId === '' || typeof devisId !== 'string' || !devisId) {
+    return { ok: false, refus: true, phrase: null };
+  }
+  let fichier;
+  try {
+    fichier = new File(uri);
+    const taille = fichier.size || 0;
+    if (taille > TAILLE_MAX_DU_DOCUMENT) return { ok: false, tropLourd: true, raison: 'trop_lourd' };
+  } catch (e) {
+    return { ok: false, refus: true, phrase: messageClair(e) };
+  }
+  let session = null;
+  try {
+    const { data } = await supabase.auth.getSession();
+    session = data ? data.session : null;
+  } catch (e) {
+    return { ok: false, coupure: true };
+  }
+  if (!session) return { ok: false, refus: true, phrase: 'Session expirée. Reconnectez-vous et réessayez.' };
+
+  const url = `${SUPABASE_URL}/storage/v1/object/devis/${encodeURI(cheminDuDocument(proId, devisId))}`;
+  const controle = typeof AbortController === 'function' ? new AbortController() : null;
+  const minuteur = controle ? setTimeout(() => { try { controle.abort(); } catch (e) { /* rien */ } }, DELAI_ENVOI_DU_DOCUMENT) : null;
+  let resultat;
+  try {
+    resultat = await fichier.upload(url, {
+      httpMethod: 'POST',
+      uploadType: UploadType.BINARY_CONTENT,
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+        apikey: SUPABASE_ANON_KEY,
+        'Content-Type': 'application/pdf',
+        'cache-control': 'no-cache',
+      },
+      sessionType: 'foreground',
+      signal: controle ? controle.signal : undefined,
+    });
+  } catch (e) {
+    return { ok: false, coupure: true };
+  } finally {
+    if (minuteur) clearTimeout(minuteur);
+  }
+  const statut = resultat && Number(resultat.status);
+  if (Number.isFinite(statut) && statut >= 200 && statut < 300) return { ok: true };
+  const corps = resultat ? resultat.body : null;
+  if (estDejaLa(statut, corps)) return { ok: true, dejaLa: true };
+  return { ok: false, refus: true, phrase: messageClair(erreurDuStockage(statut, corps)) };
+}
+
+/* Le refus du stockage, en erreur lisible par `messageClair` : son message
+   (`message`, sinon `error`) et son code (`statusCode` du corps, sinon le
+   statut HTTP) — ou « Erreur <statut> » quand le corps ne se lit pas. */
+function erreurDuStockage(statut, corps) {
+  let c = corps;
+  if (typeof c === 'string') {
+    try {
+      c = JSON.parse(c);
+    } catch (e) {
+      c = null;
+    }
+  }
+  const lu = c && typeof c === 'object' && !Array.isArray(c) ? c : null;
+  const message = lu && (typeof lu.message === 'string' && lu.message.trim() ? lu.message
+    : (typeof lu.error === 'string' && lu.error.trim() ? lu.error : null));
+  if (!message) return Object.assign(new Error(`Erreur ${statut}`), { statusCode: String(statut) });
+  return Object.assign(new Error(message), {
+    statusCode: lu.statusCode !== undefined && lu.statusCode !== null ? String(lu.statusCode) : String(statut),
   });
 }
 

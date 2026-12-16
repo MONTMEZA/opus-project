@@ -9704,3 +9704,155 @@ export function fichiersARetenir(nomsDuDossier, devisId) {
   paires.sort((p, q) => comparerRangs(q.n, p.n));
   return Object.freeze({ paires: Object.freeze(paires), aEffacer: Object.freeze(aEffacer) });
 }
+
+/* L'identifiant d'un devis dans le NOM d'un fichier de `devis-valides/` :
+   un UUID, en minuscules ou en majuscules, suivi d'un tiret, de chiffres et
+   de l'extension (la forme que la fabrique donne, `<devis_id>-<n>`). */
+const NOM_D_UN_FICHIER_VALIDE = /^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})-[0-9]+[.](pdf|json)$/;
+
+/**
+ * LES FICHIERS QUE LA PURGE DU DÉBUT DE GESTE EFFACE dans `devis-valides/`
+ * (2c-3b-4b, plan v2 §C.3, mineur 12) — parmi les noms d'un dossier :
+ *   - tout fichier dont le devis (lu dans le NOM) n'est pas dans `garder` —
+ *     le devis du geste, et ceux qui sont « à ranger » (leur paire déjà
+ *     fabriquée est la copie que « Ranger le document » renverra) ;
+ *   - et, pour un devis gardé, un PDF sans voisin ou un voisin sans PDF
+ *     (`fichiersARetenir`, une fabrication ou un effacement interrompus).
+ * Un nom d'une autre forme n'est jamais effacé : ce dossier n'en contient
+ * pas, et on n'efface pas ce qu'on ne sait pas nommer. Pure.
+ */
+export function fichiersAPurger(nomsDuDossier, garder) {
+  const gardes = new Set((Array.isArray(garder) ? garder : []).filter((x) => x != null && x !== '').map((x) => String(x)));
+  const noms = [...new Set((Array.isArray(nomsDuDossier) ? nomsDuDossier : []).filter((n) => typeof n === 'string'))];
+  const aEffacer = [];
+  const devisGardes = new Set();
+  for (const nom of noms) {
+    const m = NOM_D_UN_FICHIER_VALIDE.exec(nom);
+    if (!m) continue;
+    if (gardes.has(m[1])) devisGardes.add(m[1]);
+    else aEffacer.push(nom);
+  }
+  for (const id of devisGardes) aEffacer.push(...fichiersARetenir(noms, id).aEffacer);
+  return Object.freeze(aEffacer);
+}
+
+/**
+ * CE QUE LE FICHIER VOISIN D'UNE PAGE VALIDÉE GARDE DE SON BLOC (2c-3b-4b,
+ * plan v2 §C.3, TEL-7) — `{ devis_id, empreinte, versions: { instantane,
+ * composition, gabarit } }`, lus dans le bloc figé (`devis_figes`), ou
+ * `null` pour un bloc illisible. La fabrique l'écrit à côté du PDF (avec sa
+ * taille) ; « Ranger le document » ne REPREND une paire déjà fabriquée que
+ * si son voisin est celui du bloc relu (`estLeVoisinDuBloc`) : un devis
+ * validé ne se recompose que dans SES versions, et ne se renvoie que tel
+ * qu'il a été fabriqué.
+ */
+export function voisinDuBloc(bloc) {
+  const b = bloc && typeof bloc === 'object' ? bloc : null;
+  if (!b || typeof b.devis_id !== 'string' || !b.devis_id) return null;
+  const inst = b.instantane && typeof b.instantane === 'object' ? b.instantane : null;
+  return Object.freeze({
+    devis_id: b.devis_id,
+    empreinte: typeof b.empreinte === 'string' && b.empreinte ? b.empreinte : null,
+    versions: Object.freeze({
+      instantane: inst && Number.isSafeInteger(inst.version) ? inst.version : null,
+      composition: Number.isSafeInteger(b.composition) ? b.composition : null,
+      gabarit: Number.isSafeInteger(b.gabarit) ? b.gabarit : null,
+    }),
+  });
+}
+
+/**
+ * LE FICHIER VOISIN LU EST-IL CELUI DE CE BLOC ? (2c-3b-4b, plan v2 §C.3) —
+ * le même devis, la même empreinte (non vide), les mêmes trois versions, et
+ * une taille d'au moins un octet. Un voisin illisible, d'un autre devis ou
+ * d'un autre bloc : non — la paire n'est pas reprise. Pure.
+ */
+export function estLeVoisinDuBloc(lu, bloc) {
+  const attendu = voisinDuBloc(bloc);
+  const v = lu && typeof lu === 'object' ? lu : null;
+  if (!attendu || !v || !attendu.empreinte) return false;
+  const ver = v.versions && typeof v.versions === 'object' ? v.versions : {};
+  return v.devis_id === attendu.devis_id && v.empreinte === attendu.empreinte
+    && ver.instantane === attendu.versions.instantane && ver.composition === attendu.versions.composition
+    && ver.gabarit === attendu.versions.gabarit && Number.isSafeInteger(v.octets) && v.octets >= 1;
+}
+
+/**
+ * LES DEVIS DE « MES DEVIS » QUE LA PROJECTION DU BLOC FIGÉ DOIT LIRE
+ * (2c-3b-4b, plan v2 §C.1, décisions 3 et 4 du 15/12/2026, M-14) — les
+ * identifiants des seuls devis « Validé » ou « Document à ranger » d'une
+ * liste lue : un brouillon n'a pas de bloc.
+ */
+export function idsDesBlocsALire(liste) {
+  return (Array.isArray(liste) ? liste : [])
+    .filter((d) => d && d.id != null && (d.etat === 'valide' || d.etat === 'a_ranger'))
+    .map((d) => String(d.id));
+}
+
+/**
+ * CE QUE LA CARTE D'UN DEVIS VALIDÉ MONTRE, LU DANS SON BLOC FIGÉ
+ * (2c-3b-4b, plan v2 §C.1, décision 4 du 15/12/2026 et M-14) — `liste` :
+ * les devis de « Mes devis » (avec leur `etat`) ; `projections` : les lignes
+ * de la projection de `devis_figes` (`devis_id`, `client_nom`, `regime`),
+ * ou `null` quand cette lecture a ÉCHOUÉ. Chaque devis « Validé » ou
+ * « Document à ranger » reçoit `fige` : le résumé de son bloc
+ * (`resumeDuBloc` : le nom du client et le régime de TVA FIGÉS le jour de
+ * la validation), ou `null` — sa projection manque, ou la lecture a échoué :
+ * la carte n'affiche alors AUCUN nom et dit « Total », jamais le nom du
+ * carnet d'aujourd'hui. Un brouillon passe tel quel (il garde ce qu'il lit
+ * aujourd'hui). Rend une copie ; un échec de la projection ne vide jamais
+ * la liste.
+ */
+export function avecLesBlocs(liste, projections) {
+  const parId = new Map();
+  for (const p of Array.isArray(projections) ? projections : []) {
+    if (p && typeof p === 'object' && p.devis_id != null) parId.set(String(p.devis_id), p);
+  }
+  return (Array.isArray(liste) ? liste : []).map((d) => {
+    if (!d || (d.etat !== 'valide' && d.etat !== 'a_ranger')) return d;
+    const p = parId.get(String(d.id));
+    return { ...d, fige: p ? resumeDuBloc(p, d) : null };
+  });
+}
+
+/**
+ * LE STOCKAGE DIT-IL « CE FICHIER EST DÉJÀ LÀ » ? (2c-3b-4b, plan v2 §C.2,
+ * G-2) — pure, exportée, faite tourner par `verifier-devis` (F.9). Écrite
+ * ICI et pas dans `storage.js`, qui l'appelle : `storage.js` charge React
+ * Native et `expo-file-system`, et `node` ne sait pas l'ouvrir — un calcul
+ * pur rangé là ne pourrait pas être FAIT TOURNER (la leçon de
+ * `cloudinary-adresses.js`).
+ *
+ * L'API du stockage ne rend PAS un 409 HTTP pour un nom déjà pris : elle
+ * rend HTTP 400, avec `"statusCode":"409"` dans le CORPS. MESURÉ deux fois
+ * sur la vraie base : M2, le 07/12 (« 400,
+ * `{"statusCode":"409",…"KeyAlreadyExists"}` »), et 2c-3b-3, le 14/12
+ * (« 400 · 409 : rien de remplacé »). Les 413 et 415 arrivent de la même
+ * façon, dans un 400. Sans cette lecture, un envoi dont la RÉPONSE s'est
+ * perdue (le fichier, lui, est arrivé) ne se rangerait jamais : chaque
+ * « Ranger le document » renverrait le même fichier, recevrait ce 400, et
+ * le dirait refusé.
+ *
+ * Vrai pour un HTTP 409 ; vrai pour un HTTP 400 dont le corps (un texte JSON
+ * ou un objet) dit `statusCode` 409 (en texte ou en nombre) — ou, sans
+ * `statusCode`, dont `error` vaut « Duplicate » ou « KeyAlreadyExists ».
+ * Faux pour tout le reste : 403, 413 ou 415 (dans un 400 comme en statut),
+ * un corps illisible, une réussite.
+ */
+export function estDejaLa(statut, corps) {
+  const s = Number(statut);
+  if (s === 409) return true;
+  if (s !== 400) return false;
+  let c = corps;
+  if (typeof c === 'string') {
+    try {
+      c = JSON.parse(c);
+    } catch (e) {
+      return false;
+    }
+  }
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return false;
+  if (c.statusCode !== undefined && c.statusCode !== null) return String(c.statusCode).trim() === '409';
+  const erreur = typeof c.error === 'string' ? c.error.trim() : '';
+  return erreur === 'Duplicate' || erreur === 'KeyAlreadyExists';
+}

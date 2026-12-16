@@ -5701,10 +5701,35 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
     && /if \(!Array\.isArray\(data\)\) \{\s*throw new Error\(/.test(mesDevis)
     && /\.select\(LIENS_DE_LA_LISTE\)\s*\.eq\('pro_id', currentUserId\)\s*\.in\('id', paquet\)/.test(mesDevis)
     && /if \(r\.error\) leverLecture\(r\.error\);/.test(mesDevis)
-    && /return decouperListe\(avecLesLiens\(data, liens\.flat\(\)\)\.map\(\(d\) => \(\{ \.\.\.rowToDevis\(d\), etat: d\.etat \}\)\)\);/.test(mesDevis)
+    && /const liste = avecLesLiens\(data, liens\.flat\(\)\)\.map\(\(d\) => \(\{ \.\.\.rowToDevis\(d\), etat: d\.etat \}\)\);\s*return decouperListe\(avecLesBlocs\(liste, await projectionsDesBlocsSupabase\(idsDesBlocsALire\(liste\)\)\)\);/.test(mesDevis)
     && !/\.order\(/.test(mesDevis) && !/return \[\]/.test(mesDevis) && !/catch\s*\(/.test(mesDevis)
-    && /\.enListe\(moi, PLAFOND_LISTE \+ 1\)/.test(mesDevisD) && /decouperListe\(avecLesLiens\(lignes, liens\)\)/.test(mesDevisD),
+    && /\.enListe\(moi, PLAFOND_LISTE \+ 1\)/.test(mesDevisD)
+    && /const liste = avecLesLiens\(lignes, liens\);/.test(mesDevisD)
+    && /try \{ projections = await base\.projectionsDe\(moi, idsDesBlocsALire\(liste\)\); \} catch \(e\) \{ projections = null; \}/.test(mesDevisD)
+    && /return decouperListe\(avecLesBlocs\(liste, projections\)\);/.test(mesDevisD),
   mesDevis.slice(0, 160));
+  /* LA PROJECTION DU BLOC FIGÉ (2c-3b-4b, étape C, plan v2 §C.1, décisions 3
+     et 4 du 15/12/2026, M-14), décidé ici EN LE DISANT : la vérification
+     ci-dessus exigeait jusqu'ici `return decouperListe(avecLesLiens(…))` ;
+     depuis l'étape C, la liste passe par `avecLesBlocs`, qui ajoute aux
+     SEULS devis « Validé » et « Document à ranger » le résumé de leur bloc
+     figé (`fige` : le numéro, le jour, le nom du client et le régime TELS
+     QU'ILS ÉTAIENT le jour de la validation). La lecture du bloc se fait par
+     `projectionsDesBlocsSupabase` : deux champs de l'instantané par la
+     flèche JSON (`PROJECTION_DU_BLOC`), par paquets de 50, filtrés sur les
+     identifiants que `idsDesBlocsALire` choisit, et UN ÉCHEC REND `null`,
+     jamais une liste vidée (la démonstration aussi). */
+  const projB = corpsDeFonction(API, 'projectionsDesBlocsSupabase') || '';
+  verifier('« Mes devis » lit le résumé du bloc figé des SEULS devis validés (`projectionsDesBlocsSupabase`, `PROJECTION_DU_BLOC` : '
+    + 'deux champs de l’instantané par la flèche JSON, jamais l’instantané entier), par paquets, et un échec rend `null` (la liste '
+    + 's’affiche sans nom, jamais vide)',
+  /const PROJECTION_DU_BLOC = 'devis_id, client_nom:instantane->client->>nom, regime:instantane->emetteur->>regime_tva';/.test(API)
+    && /supabase\.from\('devis_figes'\)\.select\(PROJECTION_DU_BLOC\)\.in\('devis_id', paquet\)/.test(projB)
+    && /if \(!ids\.length\) return \[\];/.test(projB)
+    && /if \(r\.error\) throw r\.error;/.test(projB)
+    && /\} catch \(e\) \{\s*return null;\s*\}/.test(projB)
+    && !/select\(['`]\*/.test(projB) && !/instantane['`,)]/.test(projB),
+  projB.slice(0, 160));
   /* LES LIENS DE LA LISTE : la forme de `LIENS_DU_DEVIS` sans l'étoile —
      l'`id`, puis les mêmes jointures, écrites UNE fois dans `devis.js`. Et
      `avecLesLiens` ne garde QUE les devis dont les liens sont lus : un devis
@@ -5951,13 +5976,24 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
      ne lit QUE `devis`, `devis_figes` et `storage.objects` (l'état « à
      ranger ») — jamais l'émetteur ni les tarifs. UN appel, sous la forme
      `supabase.rpc('mes_devis_en_liste', { p_limite: PLAFOND_LISTE + 1 })`,
-     dans `mesDevisSupabase` (sa forme est vérifiée plus haut). */
+     dans `mesDevisSupabase` (sa forme est vérifiée plus haut).
+     DEPUIS 2c-3b-4b (étape C, plan v2 §C.1), décidé ici EN LE DISANT : le
+     bouton valide par `valider_devis` (section 55.7, `security definer`,
+     dont la forme entière est comparée par `verifier-legal`) — qui ne rend
+     QUE le numéro, la date, l'année, le rang et `deja` : aucune donnée de
+     l'émetteur ni des tarifs ne revient au téléphone par lui. UN appel, sous
+     la forme `supabase.rpc('valider_devis', { p_devis: devisId,
+     p_empreinte: empreinte ?? null, p_composition: composition, p_gabarit:
+     gabarit })`, dans `validerDevisSupabase`. (`ranger_le_document`, appelé
+     par `rangerLeDocumentSupabase`, ne porte pas le mot « devis » dans son
+     nom de fonction JavaScript : il n'entre pas dans ce bloc.) */
   const blocDevis = decls.map((d) => corpsDeFonction(API, d.nom) || '').join('\n')
     .replace(/supabase\.rpc\(\s*'mes_devis_en_liste'\s*,\s*\{\s*p_limite:\s*PLAFOND_LISTE\s*\+\s*1\s*\}\s*\)/g, '')
     .replace(/supabase\.rpc\(\s*'peut_faire_un_devis'\s*,/g, '')
     .replace(/supabase\.rpc\(\s*'motifs_refus_remise'\s*,\s*\{\s*p_devis:\s*devisId\s*\}\s*\)/g, '')
     .replace(/supabase\.rpc\(\s*'instantane_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g, '')
-    .replace(/supabase\.rpc\(\s*'apercu_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g, '');
+    .replace(/supabase\.rpc\(\s*'apercu_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g, '')
+    .replace(/supabase\.rpc\(\s*'valider_devis'\s*,\s*\{\s*p_devis:\s*devisId,\s*p_empreinte:\s*empreinte \?\? null,\s*p_composition:\s*composition,\s*p_gabarit:\s*gabarit,\s*\}\s*\)/g, '');
   const corpsMRR = corpsDe('motifs_refus_remise');
   const corpsInstantane = corpsDe('instantane_du_devis');
   const s49SansMRR = [corpsMRR, corpsInstantane].reduce((s, c) => (c ? s.split(c).join('') : s), S49);
@@ -5965,7 +6001,7 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
   const LECTURE_DU_REGIME = 'select e.regime_tva into v_regime from public.emetteur e where e.pro_id = v_pro;';
   verifier('aucune fonction SQL nouvelle ne lit l’émetteur ni les tarifs : pas de `.rpc(` dans les fonctions du devis (sauf '
     + '`peut_faire_un_devis`, qui ne lit que les blocages, `motifs_refus_remise`, `instantane_du_devis`, depuis 2c-3b-2, `apercu_du_devis`, '
-    + 'et, depuis 2c-3b-4a, `mes_devis_en_liste`, sous leur seule forme), le régime passe par '
+    + 'et, depuis 2c-3b-4a, `mes_devis_en_liste`, depuis 2c-3b-4b, `valider_devis`, sous leur seule forme), le régime passe par '
     + '`monEmetteur…`, et la section 49 ne nomme ni `emetteur` ni `tarifs_pro` — HORS `motifs_refus_remise`, qui lit de l’émetteur le seul régime, '
     + 'une fois (et, depuis 2b-3, la décennale par `emetteur_assurances`, sous la porte étroite que tient `verifier-emetteur`), '
     + 'et HORS `instantane_du_devis` (2c-3a), dont la forme entière est comparée ci-dessous',
@@ -6614,9 +6650,20 @@ console.log('\n  28. la saisie : le bandeau, les claviers, le clavier qui monte,
        `policesDuDevis` à leur place. */
     && /^\s*fabriqueDuTelephone, composerPourLApercu, policesDuDevis, effacerLesDevisValides,$/m.test(APP)
     && json(appelantsEffacer) === json(['src/OpusApp.js:1'])
-    && corpsEffacer === "{ let n = 0; try { for (const uri of listerDossier(new Directory(Paths.cache, 'devis-valides').uri)) { effacerFichier(uri); "
+    /* 2c-3b-4b (étape C, plan v2 §C.3, TEL-7), EN LE DÉCIDANT : la
+       déconnexion MONTE AUSSI la génération des fichiers, en PREMIÈRE
+       instruction, avant toute lecture du dossier qui pourrait lever — une
+       chaîne de validation qui l'a lue avant de fabriquer et la relit après
+       l'envoi sait alors que le dossier a été vidé, et ne range rien (N27c).
+       `generationDesFichiers()` rend ce compteur, et rien d'autre ; au
+       navigateur, 0. */
+    && corpsEffacer === "{ generationDesValides += 1; let n = 0; try { for (const uri of listerDossier(new Directory(Paths.cache, 'devis-valides').uri)) { effacerFichier(uri); "
       + 'n += 1; } } catch (e) { } return n; }'
     && /^export function effacerLesDevisValides\(\) \{$/m.test(PDFJS)
+    && (PDFJS.match(/^let generationDesValides = 0;$/gm) || []).length === 1
+    && (PDFJS.match(/(?<!let\s+)\bgenerationDesValides\s*(\+\+|--|[-+*/]?=(?!=))/g) || []).length === 1
+    && sansEspaces(corpsDeFonction(PDFJS, 'generationDesFichiers') || '') === '{ return generationDesValides; }'
+    && sansEspaces(corpsDeFonction(PDFWEB, 'generationDesFichiers') || '') === '{ return 0; }'
     && sansEspaces(corpsDeFonction(PDFWEB, 'effacerLesDevisValides') || '') === '{ return 0; }',
   `${corpsDeco.slice(corpsDeco.indexOf('Image.clearMemoryCache'), corpsDeco.indexOf('Image.clearMemoryCache') + 220)} | appelants : ${appelantsEffacer.join(', ')} | ${corpsEffacer}`);
   /* Depuis le lot 2a, la retenue — et la réduction, l'acompte, la validité
@@ -11021,12 +11068,21 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
     && /const client = devisLu\.devis\.clientId \? await ficheDuCarnetDemo\(devisLu\.devis\.clientId\) : null;/.test(demoInst)
     && /const r = faitsDuDevis\(\{ devisLu, entreprise: entreprise \|\| null, emetteur: me\.emetteur \|\| null,/.test(demoInst)
     && ['lieux', 'labels', 'sousTraitants'].every((k) => demoInst.includes(`${k}: Array.isArray(me.${k}) ? me.${k} : [],`))
+    /* 2c-3b-4b (étape C, plan v2 §C.1), EN LE DÉCIDANT : la démonstration
+       rend désormais une EMPREINTE (`empreinteDeDemonstration`, déterministe,
+       de l'instantané ET du statut, comme la base) et le triplet de CETTE
+       application (`rendusDeDemonstration`, DÉRIVÉ de `VERSION_INSTANTANE` et
+       `VERSIONS_DU_RENDU`, jamais écrit en dur) — de quoi faire vivre
+       « Valider et numéroter » sans base ; `statut` reste `'essai'`. */
     && demoInst.endsWith("maintenant: Date.now(), }); if (!r.ok) throw new ErreurDeLaBase('OP027', REFUS_REMISE.OP027); "
       + 'let motifs = null; try { motifs = await motifsRefusRemiseDemo(devisId); } catch (e) { motifs = null; } '
-      + "return { instantane: r.faits, motifs: Array.isArray(motifs) ? motifs : null, statut: 'essai', rendus: null, empreinte: null }; }")
+      + "const statut = 'essai'; return { instantane: r.faits, motifs: Array.isArray(motifs) ? motifs : null, statut, "
+      + 'rendus: rendusDeDemonstration(), empreinte: empreinteDeDemonstration(JSON.stringify({ instantane: r.faits, statut })), }; }')
+    && sansEspaces(corpsDeFonction(API40, 'rendusDeDemonstration') || '')
+      === '{ return [{ instantane: VERSION_INSTANTANE, composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit }]; }'
     && /export const apercuDuDevisDeLaBase = hasSupabase \? apercuDuDevisDeLaBaseSupabase : apercuDuDevisDeLaBaseDemo;/.test(API40)
     && !/\binstantaneDuDevisDeLaBase/.test(API40)
-    && /^import \{ faitsDuDevis \} from '\.\/instantane-devis';$/m.test(API40),
+    && /^import \{ faitsDuDevis, VERSION_INSTANTANE, VERSIONS_DU_RENDU \} from '\.\/instantane-devis';$/m.test(API40),
   `${supInst.slice(0, 160)} | ${demoInst.slice(0, 160)}`);
   /* LES DEUX BROUILLONS DE LA DÉMONSTRATION (cahier §3.4) : l'un où « Ce
      devis » est complet, l'autre où manquent la validité et la nature de
@@ -17943,6 +17999,13 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
       base.poserObjet(pro, D.cheminDuDocument(pro, id), c.args);
       return { fait: true };
     }
+    /* 2c-3b-4b (plan v2 §C.4) : un objet RETIRÉ du stockage hors de
+       l'application (STO-1) — le jumeau du `delete from storage.objects` du
+       générateur. */
+    if (c.geste === 'retirer_objet') {
+      base.retirerObjet(D.cheminDuDocument(pro, id));
+      return { fait: true };
+    }
     if (c.geste === 'bloquer') return { fait: true };
     let x;
     if (c.geste === 'valider') {
@@ -17988,11 +18051,14 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
   const codesV = new Set(CASV.filter((c) => c.attendu && c.attendu.ok === false).map((c) => c.attendu.code));
   const rangsV = CASV.filter((c) => c.geste === 'valider' && c.attendu.ok && !c.attendu.deja).map((c) => c.attendu.rang);
   const etatsV = new Set(CASV.filter((c) => c.geste === 'liste').flatMap((c) => c.attendu.liste.map((x) => x.etat)));
+  /* 2c-3b-4b (plan v2 §C.4), EN LE DÉCIDANT : la suite passe de 48 à 64
+     gestes, et son dernier numéro est le rang 5 (D2, validé après OP029 :
+     le chemin « Refaire l’aperçu » de CODE-1). */
   verifier('b. la suite couvre les huit codes (OP003, OP027 à OP032, OP034), « déjà » d’une validation et d’un rangement, les trois '
-    + 'états de la liste, et des rangs 1, 2, 3, 4 — deux devis validés supprimés entre-temps : aucun rang n’est redonné (S63)',
+    + 'états de la liste, et des rangs 1, 2, 3, 4, 5 — deux devis validés supprimés entre-temps : aucun rang n’est redonné (S63)',
   ['OP003', 'OP027', 'OP028', 'OP029', 'OP030', 'OP031', 'OP032', 'OP034'].every((k) => codesV.has(k))
     && CASV.some((c) => c.geste === 'valider' && c.attendu.deja === true) && CASV.some((c) => c.geste === 'ranger' && c.attendu.deja === true)
-    && ['a_ranger', 'brouillon', 'valide'].every((e) => etatsV.has(e)) && json(rangsV) === json([1, 2, 3, 4])
+    && ['a_ranger', 'brouillon', 'valide'].every((e) => etatsV.has(e)) && json(rangsV) === json([1, 2, 3, 4, 5])
     && CASV.filter((c) => c.geste === 'supprimer').length === 2,
   json({ codes: [...codesV], rangs: rangsV, etats: [...etatsV] }));
   /* b bis. « SUPPRIMER CE BROUILLON » SUR UN DEVIS VALIDÉ (relecture CODE-1) :
@@ -18668,18 +18734,29 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
   const instrSupp = corpsSupp && ts.isBlock(corpsSupp) ? [...corpsSupp.statements] : [];
   const texteDe = (n) => (n ? netAst(SF_API, n) : '');
   const essais = instrSupp.filter((x) => ts.isTryStatement(x));
+  /* 2c-3b-4b (étape C, plan v2 §C.1, M-11), EN LE DÉCIDANT : le retrait
+     rend aussi sa LISTE (`data`) — vide pour un chemin absent (STO-5, MESURÉ
+     le 14/12) —, d'où une cinquième instruction en tête,
+     `let documentRetire = false;`, posée par le premier `try` juste après la
+     lecture de l'erreur, et portée par l'échec de l'étape du DEVIS seule :
+     c'est elle, et elle seule, qui fait dire « Le document a été retiré,
+     mais pas le devis » (`issueDeLaSuppression`). */
   const FORME_SUPP = {
-    kinds: ['IfStatement', 'TryStatement', 'TryStatement', 'ReturnStatement'],
+    /* `ts.SyntaxKind[…]` rend « FirstStatement » pour `VariableStatement`
+       (un repère de l'énumération) : on le nomme par l'énumération. */
+    kinds: ['IfStatement', ts.SyntaxKind[ts.SyntaxKind.VariableStatement], 'TryStatement', 'TryStatement', 'ReturnStatement'],
     essai1: [
-      "const { error } = await avecDelai(supabase.storage.from('devis').remove([cheminDuDocument(currentUserId, devisId)]), DELAI_ECRITURE, 'Le retrait du document');",
+      "const { data, error } = await avecDelai(supabase.storage.from('devis').remove([cheminDuDocument(currentUserId, devisId)]), DELAI_ECRITURE, 'Le retrait du document');",
       "if (error) return { ok: false, etape: 'document', erreur: error };",
+      'documentRetire = Array.isArray(data) && data.length > 0;',
     ],
     rattrape1: ["return { ok: false, etape: 'document', erreur: e };"],
     essai2: [
       "await avecDelai(ecrireDevis({ quoi: 'devis', action: 'supprimer', id: devisId, generationMax: Number(generation) + 1 }), DELAI_ECRITURE, 'La suppression du devis');",
     ],
-    rattrape2: ["return { ok: false, etape: 'devis', erreur: e };"],
+    rattrape2: ["return { ok: false, etape: 'devis', erreur: e, documentRetire };"],
   };
+  const declRetire = instrSupp[1] ? netAst(SF_API, instrSupp[1]) : '';
   const formeSupp = {
     kinds: instrSupp.map((x) => ts.SyntaxKind[x.kind]),
     essai1: essais[0] ? essais[0].tryBlock.statements.map(texteDe) : [],
@@ -18692,12 +18769,19 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
     + 'chacun attendu directement — jamais `Promise.` (ensemble), jamais le même `try` ; l’écriture ne porte pas `brouillonSeulement` '
     + '(la fiche supprime un devis VALIDÉ, CODE-1)',
   json(formeSupp) === json(FORME_SUPP) && !/\bPromise\./.test(texteSupp)
+    && declRetire === 'let documentRetire = false;'
     && !!ecArg && json(nomsDe(ecArg)) === json(['quoi', 'action', 'id', 'generationMax']),
-  json(formeSupp));
+  json({ ...formeSupp, declRetire }));
+  /* D.2 bis, 2c-3b-4b (M-11), EN LE DÉCIDANT : la démonstration rend la
+     même issue, et porte aussi `documentRetire` — vrai SEULEMENT quand le
+     jumeau le dit (`e.documentRetire === true`), jamais deviné. */
+  const corpsSuppDemo = sansEspaces(sansCommentairesJs(corpsDeFonction(sansCommentairesJs(lire('src/lib/api.js')), 'supprimerDevisValideDemo') || ''));
   verifier('D.2 bis la démonstration rend la MÊME issue : `supprimerDevisValideDemo` dit `etape: \'document\'` seulement pour un échec au '
-    + 'document, sinon `\'devis\'` (le document est déjà parti)',
-  /return \{ ok: false, etape: e && e\.etape === 'document' \? 'document' : 'devis', erreur: e \};/
-    .test(sansCommentairesJs(corpsDeFonction(sansCommentairesJs(lire('src/lib/api.js')), 'supprimerDevisValideDemo') || '')));
+    + 'document, sinon `\'devis\'` (le document est déjà parti), avec `documentRetire` que le jumeau seul décide (2c-3b-4b, M-11)',
+  corpsSuppDemo === sansEspaces("{ try { await baseDevisDeDemo().supprimerValide(moiEnDemo(), devisId, { generationMax: Number(generation) + 1 }); "
+    + "return { ok: true }; } catch (e) { if (e && e.etape === 'document') return { ok: false, etape: 'document', erreur: e }; "
+    + "return { ok: false, etape: 'devis', erreur: e, documentRetire: !!(e && e.documentRetire === true) }; } }"),
+  corpsSuppDemo.slice(0, 200));
 
   /* D.2 ter LE JUMEAU, FAIT TOURNER : le même ordre, observé. Un échec au
      document ne retire RIEN ; un échec au devis a déjà retiré le document
@@ -18750,14 +18834,26 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
     const b4 = nouvelle();
     const ok4 = await essayer(() => b4.supprimerValide(PRO, V, { generationMax: Number.MAX_SAFE_INTEGER }));
     const parti4 = !(await b4.unValide(PRO, V)) && !(await b4.enListe(PRO)).some((x) => x.devis.id === V);
+    /* 5. 2c-3b-4b (M-11) : un échec au devis SANS document au chemin
+          calculé (un devis « à ranger » dont rien n'a été envoyé) ne dit pas
+          qu'un document est parti — `documentRetire` faux ; et la porte de
+          l'application (`supprimerDevisValide`, la démonstration) le porte
+          tel quel. */
+    const b5 = nouvelle();
+    b5.poserEchecSuppression('devis');
+    const e5 = await essayer(() => b5.supprimerValide(PRO, R, { generationMax: Number.MAX_SAFE_INTEGER }));
     verifier('D.2 ter le jumeau, FAIT TOURNER, dans le même ordre : un échec au document ne retire rien (« Validé ») ; un échec au devis a '
       + 'déjà retiré le document (« à ranger ») ; un devis « à ranger », SANS `document_chemin`, voit quand même son PDF retiré au chemin '
-      + 'calculé (il ne se range plus — le témoin, lui, se range) ; sans échec, le devis part',
+      + 'calculé (il ne se range plus — le témoin, lui, se range) ; sans échec, le devis part ; et (2c-3b-4b, M-11) `documentRetire` est '
+      + 'vrai quand un PDF était là, faux quand rien n’était au chemin',
     !!e1.e && e1.e.etape === 'document' && reste1 && !!e2.e && e2.e.etape === 'devis' && reste2
       && !!rangeTemoin.r && rangeTemoin.r.deja === false && sansChemin && !!e3.e && e3.e.etape === 'devis'
-      && !!range3.e && range3.e.code === 'OP034' && !!ok4.r && parti4,
+      && !!range3.e && range3.e.code === 'OP034' && !!ok4.r && parti4
+      && e1.e.documentRetire !== true && e2.e.documentRetire === true && e3.e.documentRetire === true
+      && !!e5.e && e5.e.etape === 'devis' && e5.e.documentRetire === false,
     json({ e1: e1.e && e1.e.etape, reste1, e2: e2.e && e2.e.etape, reste2, temoin: rangeTemoin.r || (rangeTemoin.e && rangeTemoin.e.code),
-      sansChemin, e3: e3.e && e3.e.etape, range3: range3.r || (range3.e && range3.e.code), parti4 }));
+      sansChemin, e3: e3.e && e3.e.etape, range3: range3.r || (range3.e && range3.e.code), parti4,
+      retire: [e1.e && e1.e.documentRetire, e2.e && e2.e.documentRetire, e3.e && e3.e.documentRetire, e5.e && e5.e.documentRetire] }));
   }
 
   /* D.2 quater LA FICHE : `api.supprimerDevisValide` UNE fois ; les

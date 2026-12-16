@@ -191,6 +191,12 @@ if (__DEV__) {
      devis reste), ou `null` (plus d'échec). L'échec posé vaut jusqu'à
      ce qu'on pose `null`. Inerte sur la vraie base. */
   globalThis.__opusSuppressionDemo = (etape = null) => api.poserEchecSuppressionDemo(etape);
+  /* LE CROCHET DES REFUS DE LA VALIDATION (2c-3b-4b, plan v2 §C.1) — pour
+     les mesures au navigateur : `'OP029'`, `'OP030'`, `'OP031'`, `'OP032'`,
+     `'40P01'`, `'coupure'`… — l'erreur que la base lèverait, à chaque
+     validation suivante, jusqu'à ce qu'on pose `null`. Inerte sur la vraie
+     base. */
+  globalThis.__opusValidationDemo = (code = null) => api.poserRefusDeValidationDemo(code);
 }
 
 /* LE TITRE DE L'ÉCRAN D'UN EXEMPLE D'APERÇU (2c-3b-2, l'allègement du

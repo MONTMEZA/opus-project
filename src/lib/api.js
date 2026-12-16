@@ -22,7 +22,7 @@ import { photoActeur } from './notifications';
 /* En HAUT, jamais en `await import()` : la règle du 01/10 — Metro découpe
    alors le paquet et va chercher le morceau manquant auprès du serveur de
    développement, au moment où la ligne s'exécute. */
-import { envoyerFichier, lireLeLogo, adresseTemporaire } from './storage';
+import { envoyerFichier, lireLeLogo, adresseTemporaire, envoyerLeDocumentDuDevis } from './storage';
 import { morceauDeChemin } from './types-fichiers';
 import { reduireImage, TAILLE_MAX_MO } from './media';
 /* Le SIRET (section 45). `siret.js` n'importe rien, `erreurs.js` non plus,
@@ -35,7 +35,7 @@ import {
 import { NOM_ENTREPRISE_MAX } from './entreprise';
 import {
   issueDeVerification, avecDelai, REFUS_DEVIS, SUPPRESSION_DEPASSEE, ErreurPoste, REFUS_DEMANDES, ErreurDeLaBase, REPONSE_FERMEE,
-  REFUS_REMISE, REFUS_VALIDATION,
+  REFUS_REMISE, REFUS_VALIDATION, estUnProblemeDeReseau, estUnRefusDefinitif,
 } from './erreurs';
 import { GENRES_DEMANDE, refusDeTransition } from './transitions-demandes';
 import { reponseDemo, IDENTITE_DEMO_DU_PRO } from '../data/siret-demo';
@@ -70,13 +70,13 @@ import {
   texteDUrgence, LIENS_DU_DEVIS, LIENS_DU_DEVIS_OUVERT, rowToDevis, totauxDepuisBase, ligneDepuisBase, colonnesDuRefus,
   motifsDeRemise, rowToMotifDeRemise, avecLesTotauxDeLigne,
   LIENS_DE_LA_LISTE, avecLesLiens, DEVIS_PAR_DEMANDE_MAX, totauxDevis,
-  cheminDuDocument, relireLaSuppression,
+  cheminDuDocument, relireLaSuppression, avecLesBlocs, idsDesBlocsALire,
 } from './devis';
 /* L'instantané d'un devis (lot 2c, étape 2c-3a). `instantane-devis.js`
    n'importe que deux fichiers purs (`devis.js`, `formats.js`) : aucun cycle
    avec ce fichier. La démonstration y prend le MIROIR de la fonction de la
    base (`faitsDuDevis`). */
-import { faitsDuDevis } from './instantane-devis';
+import { faitsDuDevis, VERSION_INSTANTANE, VERSIONS_DU_RENDU } from './instantane-devis';
 /* La base de postes (section 50, lot P). `postes.js` n'importe que quatre
    fichiers purs (`devis.js`, `centimes.js`, `entreprise.js`,
    `rapprochement.js`) : aucun cycle avec ce fichier. Seul le plafond en
@@ -123,6 +123,10 @@ const sansDemonstration = () => {
 const {
   creerBaseDevisDemo = sansDemonstration,
   creerLienFermeDemo = () => () => false,
+  /* 2c-3b-4b : l'empreinte de l'aperçu de démonstration — jamais appelée
+     sans `__DEV__` (une version publiée a sa base). */
+  empreinteDeDemonstration = sansDemonstration,
+  validationDeDemonstration = sansDemonstration,
 } = DEVIS_DEMO || {};
 /** La date de dépôt d'une demande de démonstration (`OpusApp`, « Faire un
  *  devis » en démonstration), ou `null` — et toujours `null` sans `__DEV__`. */
@@ -3688,6 +3692,24 @@ function baseDevisDeDemo() {
     baseDevisDemo = creerBaseDevisDemo({
       demandeDe: demandeRecueDemo, lienFerme: lienFermeDemo, pauseMs: PAUSE_ECRITURE_DEMO,
       avecValidesDeDemonstration: true, instantaneDesGraines: instantaneDeGraineDemo,
+      /* LA VALIDATION DE DÉMONSTRATION (2c-3b-4b, plan v2 §C.1) : ce que les
+         jumeaux reçoivent au lieu de le calculer. `apercuDe` est la MÊME
+         fonction que l'aperçu de démonstration — le même instantané, la
+         même empreinte — : sans elle, la démonstration rendrait OP029
+         (« ce devis a changé depuis votre aperçu ») à chaque validation.
+         Les rendus acceptés : le triplet de CETTE application, dérivé de
+         ses versions (jamais écrit en dur). Un blocage : celui du client
+         d'une demande ou d'une urgence liée, comme `valider_devis` (OP031).
+         Aucun fichier absent : posé par `validationDeDemonstration`, dans
+         `devis-demo.js` — la démonstration n'a pas d'espace de stockage où
+         un fichier pourrait manquer, et ce nom reste hors du paquet publié
+         (une marque de `lire-exports`). */
+      validation: validationDeDemonstration({
+        apercuDe: async (pro, d) => apercuDuDevisDeLaBaseDemo(d.id),
+        rendusAcceptes: async () => rendusDeDemonstration(),
+        blocageDe: async (d) => !!((d.quoteRequestId && lienFermeDemo('devis', d.quoteRequestId))
+          || (d.sosRequestId && lienFermeDemo('sos', d.sosRequestId))),
+      }),
     });
   }
   return baseDevisDemo;
@@ -3879,14 +3901,46 @@ async function mesDevisSupabase() {
     if (r.error) leverLecture(r.error);
     return r.data || [];
   }));
-  return decouperListe(avecLesLiens(data, liens.flat()).map((d) => ({ ...rowToDevis(d), etat: d.etat })));
+  const liste = avecLesLiens(data, liens.flat()).map((d) => ({ ...rowToDevis(d), etat: d.etat }));
+  return decouperListe(avecLesBlocs(liste, await projectionsDesBlocsSupabase(idsDesBlocsALire(liste))));
+}
+/* LA PROJECTION DU BLOC FIGÉ (2c-3b-4b, plan v2 §C.1, décisions 3 et 4 du
+   15/12/2026, M-14) : la carte d'un devis validé montre le nom du client et
+   le libellé du total TELS QU'ILS ÉTAIENT le jour de la validation — lus
+   dans `devis_figes`, jamais dans la fiche du carnet d'aujourd'hui. Une
+   seconde lecture, par paquets de 50, des SEULS devis « Validé » ou
+   « Document à ranger » de la page, et seulement deux champs de
+   l'instantané, par la flèche JSON de PostgREST (`->` puis `->>`, un texte)
+   : jamais l'instantané entier (jusqu'à 4 Mo pour 500 lignes). DÉDUIT —
+   la flèche, non mesurée sur la vraie base : à éprouver à l'essai réel.
+   UN ÉCHEC NE VIDE PAS LA LISTE : il rend `null`, et les cartes validées
+   s'affichent sans nom et avec « Total » (`avecLesBlocs`). */
+const PROJECTION_DU_BLOC = 'devis_id, client_nom:instantane->client->>nom, regime:instantane->emetteur->>regime_tva';
+async function projectionsDesBlocsSupabase(ids) {
+  if (!ids.length) return [];
+  const paquets = [];
+  for (let i = 0; i < ids.length; i += PAQUET_DES_LIENS) paquets.push(ids.slice(i, i + PAQUET_DES_LIENS));
+  try {
+    const lus = await Promise.all(paquets.map(async (paquet) => {
+      const r = await lectureDevis('La lecture de vos devis', (signal) => avecSignal(
+        supabase.from('devis_figes').select(PROJECTION_DU_BLOC).in('devis_id', paquet), signal));
+      if (r.error) throw r.error;
+      return r.data || [];
+    }));
+    return lus.flat();
+  } catch (e) {
+    return null;
+  }
 }
 async function mesDevisDemo() {
   const base = baseDevisDeDemo();
   const moi = moiEnDemo();
   const lignes = await base.enListe(moi, PLAFOND_LISTE + 1);
   const liens = await base.liensDe(moi, lignes.map((x) => x.devis.id));
-  return decouperListe(avecLesLiens(lignes, liens));
+  const liste = avecLesLiens(lignes, liens);
+  let projections = null;
+  try { projections = await base.projectionsDe(moi, idsDesBlocsALire(liste)); } catch (e) { projections = null; }
+  return decouperListe(avecLesBlocs(liste, projections));
 }
 export const mesDevis = hasSupabase ? mesDevisSupabase : mesDevisDemo;
 
@@ -3984,10 +4038,18 @@ export const unDevisValide = hasSupabase ? unDevisValideSupabase : unDevisValide
 
 async function supprimerDevisValideSupabase({ devisId, generation } = {}) {
   if (!currentUserId || !devisId) return { ok: false, etape: 'document', erreur: null };
+  /* CE QUE LE RETRAIT A EMPORTÉ (2c-3b-4b, M-11) : le stockage rend la liste
+     des objets qu'il a retirés — VIDE pour un chemin absent (MESURÉ le
+     14/12, STO-5 : 200 et une liste vide). `documentRetire` n'est vrai que
+     si un document est PARTI ; il voyage avec l'échec de l'étape du devis,
+     et seulement lui décide de « Le document a été retiré, mais pas le
+     devis » (`issueDeLaSuppression`). */
+  let documentRetire = false;
   try {
-    const { error } = await avecDelai(supabase.storage.from('devis').remove([cheminDuDocument(currentUserId, devisId)]),
+    const { data, error } = await avecDelai(supabase.storage.from('devis').remove([cheminDuDocument(currentUserId, devisId)]),
       DELAI_ECRITURE, 'Le retrait du document');
     if (error) return { ok: false, etape: 'document', erreur: error };
+    documentRetire = Array.isArray(data) && data.length > 0;
   } catch (e) {
     return { ok: false, etape: 'document', erreur: e };
   }
@@ -3995,7 +4057,7 @@ async function supprimerDevisValideSupabase({ devisId, generation } = {}) {
     await avecDelai(ecrireDevis({ quoi: 'devis', action: 'supprimer', id: devisId, generationMax: Number(generation) + 1 }),
       DELAI_ECRITURE, 'La suppression du devis');
   } catch (e) {
-    return { ok: false, etape: 'devis', erreur: e };
+    return { ok: false, etape: 'devis', erreur: e, documentRetire };
   }
   return { ok: true };
 }
@@ -4007,7 +4069,9 @@ async function supprimerDevisValideDemo({ devisId, generation } = {}) {
     await baseDevisDeDemo().supprimerValide(moiEnDemo(), devisId, { generationMax: Number(generation) + 1 });
     return { ok: true };
   } catch (e) {
-    return { ok: false, etape: e && e.etape === 'document' ? 'document' : 'devis', erreur: e };
+    /* Le jumeau dit lui aussi ce que son retrait a emporté (2c-3b-4b, M-11). */
+    if (e && e.etape === 'document') return { ok: false, etape: 'document', erreur: e };
+    return { ok: false, etape: 'devis', erreur: e, documentRetire: !!(e && e.documentRetire === true) };
   }
 }
 /* RELIRE AVANT DE RÉPONDRE (relecture CODE-4 de 2c-3b-4a). Une issue
@@ -4071,6 +4135,212 @@ export const supprimerDevisValide = supprimerDevisValideEnRelisant;
 export function poserEchecSuppressionDemo(etape) {
   if (hasSupabase) return;
   baseDevisDeDemo().poserEchecSuppression(etape);
+}
+
+/* --------------------------------------------------------------------------
+   2c-3b-4b — VALIDER ET NUMÉROTER, PUIS RANGER LE DOCUMENT (plan v2 §C.1)
+
+   Les appels réseau de la chaîne (`validerEtRanger`, `validation-devis.js`)
+   et de « Ranger le document » (`rangerDepuisLaFiche`), chacun avec SON
+   délai et son libellé, et son jumeau de démonstration (`devis-demo.js`,
+   éprouvé sur ce que la vraie base rend : `cas-validation.json`).
+
+   AUCUN NE LÈVE : la chaîne lit une ISSUE. Une erreur qu'on ne sait pas
+   rattacher à une réponse de la base — le réseau, le délai, une erreur sans
+   code — est une COUPURE : la base a PU faire le geste ; la chaîne rejoue
+   la validation une fois (la même empreinte rend le même numéro), puis
+   RELIT le devis. Une erreur qui porte un code vient d'une base qui a
+   RÉPONDU : c'est un refus, son issue est connue.
+   -------------------------------------------------------------------------- */
+const DELAI_VALIDATION = 20000;
+const DELAI_RANGEMENT = 15000;
+const DELAI_DOCUMENT = 10000;
+
+/* Une erreur qui ne dit pas ce que la base a fait : le réseau, le délai du
+   téléphone (`avecDelai` : `AbortError`), ou une erreur sans code. */
+function estUneCoupure(e) {
+  if (!e) return true;
+  if (estUnProblemeDeReseau(e)) return true;
+  return !String((e && e.code) || '').trim();
+}
+
+/* L'issue d'un refus de la base, à la forme que lit la chaîne : OP003 (le
+   devis est déjà validé, ailleurs ou avec une autre empreinte) est une
+   PASSATION, jamais un refus à réessayer ; les autres portent leur code,
+   l'erreur (sa phrase française pour un code `OP…`) et `definitif`. */
+function refusDeLaValidation(e) {
+  const code = String((e && e.code) || '');
+  if (code === 'OP003') return { ok: false, code, passation: true, erreur: e };
+  return { ok: false, code, erreur: e, definitif: estUnRefusDefinitif(e) };
+}
+
+/**
+ * VALIDER ET NUMÉROTER (`valider_devis`, section 55.7) — `devisId` et ce que
+ * l'aperçu a vu : son `empreinte` (calculée par la BASE), la `composition` et
+ * le `gabarit` de cette application. Rend `{ ok: true, numero, remisLe,
+ * annee, rang, deja }` ; un refus `{ ok: false, code, erreur, definitif }` ;
+ * OP003 `{ ok: false, code: 'OP003', passation: true, erreur }` ; une coupure
+ * (le réseau, ou 20 s sans réponse) `{ ok: false, coupure: true }`.
+ */
+async function validerDevisSupabase(devisId, { empreinte, composition, gabarit } = {}) {
+  const controle = typeof AbortController === 'function' ? new AbortController() : null;
+  try {
+    const { data, error } = await avecDelai(Promise.resolve().then(() => avecSignal(supabase.rpc('valider_devis', {
+      p_devis: devisId, p_empreinte: empreinte ?? null, p_composition: composition, p_gabarit: gabarit,
+    }), controle ? controle.signal : null)), DELAI_VALIDATION, 'La validation du devis');
+    if (error) return estUneCoupure(error) ? { ok: false, coupure: true } : refusDeLaValidation(error);
+    if (!data || typeof data !== 'object' || typeof data.numero !== 'string' || !data.numero) return { ok: false, coupure: true };
+    return { ok: true, numero: data.numero, remisLe: data.remis_le ?? null, annee: data.annee ?? null, rang: data.rang ?? null, deja: data.deja === true };
+  } catch (e) {
+    if (controle) {
+      try { controle.abort(); } catch (x) { /* rien à annuler */ }
+    }
+    return { ok: false, coupure: true };
+  }
+}
+async function validerDevisDemo(devisId, { empreinte, composition, gabarit } = {}) {
+  try {
+    const r = await baseDevisDeDemo().valider(moiEnDemo(), { devisId, empreinte: empreinte ?? null, composition, gabarit });
+    return { ok: true, numero: r.numero, remisLe: r.remis_le ?? null, annee: r.annee ?? null, rang: r.rang ?? null, deja: r.deja === true };
+  } catch (e) {
+    return estUneCoupure(e) ? { ok: false, coupure: true } : refusDeLaValidation(e);
+  }
+}
+export const validerDevis = hasSupabase ? validerDevisSupabase : validerDevisDemo;
+
+/**
+ * RELIRE LE DEVIS VALIDÉ ET SON BLOC FIGÉ (`unDevisValide`, EXISTANT) — la
+ * validation ne rend pas le bloc, et la page se fabrique depuis LUI, jamais
+ * depuis l'état de l'aperçu (M-3). Rend `{ ok: true, devis, bloc }`, ou
+ * `{ ok: false }` (absent, ou la lecture a échoué).
+ */
+export async function relireLeDevisValide(devisId) {
+  try {
+    const r = await unDevisValide(devisId);
+    return r && r.devis ? { ok: true, devis: r.devis, bloc: r.bloc || null } : { ok: false };
+  } catch (e) {
+    return { ok: false };
+  }
+}
+
+/**
+ * RANGER LE DOCUMENT (`ranger_le_document`, section 56.3) : la base RELIT
+ * l'objet du stockage et n'écrit que les quatre colonnes du document du bloc
+ * figé ; le même fichier rangé deux fois rend `deja: true`. Rend `{ ok: true,
+ * chemin, octets, deja }` ; un refus (OP027, OP034) `{ ok: false, code,
+ * erreur, definitif }` ; une coupure (15 s) `{ ok: false, coupure: true }`.
+ */
+async function rangerLeDocumentSupabase(devisId) {
+  const controle = typeof AbortController === 'function' ? new AbortController() : null;
+  try {
+    const { data, error } = await avecDelai(Promise.resolve().then(() => avecSignal(
+      supabase.rpc('ranger_le_document', { p_devis: devisId }), controle ? controle.signal : null)),
+    DELAI_RANGEMENT, 'Le rangement du document');
+    if (error) return estUneCoupure(error) ? { ok: false, coupure: true } : refusDeLaValidation(error);
+    if (!data || typeof data !== 'object' || typeof data.chemin !== 'string') return { ok: false, coupure: true };
+    return { ok: true, chemin: data.chemin, octets: data.octets ?? null, deja: data.deja === true };
+  } catch (e) {
+    if (controle) {
+      try { controle.abort(); } catch (x) { /* rien à annuler */ }
+    }
+    return { ok: false, coupure: true };
+  }
+}
+async function rangerLeDocumentDemo(devisId) {
+  try {
+    const r = await baseDevisDeDemo().ranger(moiEnDemo(), devisId);
+    return { ok: true, chemin: r.chemin, octets: r.octets ?? null, deja: r.deja === true };
+  } catch (e) {
+    return estUneCoupure(e) ? { ok: false, coupure: true } : refusDeLaValidation(e);
+  }
+}
+export const rangerLeDocument = hasSupabase ? rangerLeDocumentSupabase : rangerLeDocumentDemo;
+
+/**
+ * RELIRE L'OBJET DU DOCUMENT DANS L'ESPACE PRIVÉ `devis` (CODE-3) — la liste
+ * du dossier de l'entreprise, cherchée par le nom `<devis>.pdf` ; seul
+ * l'objet dont le nom vaut EXACTEMENT celui-là compte (la recherche du
+ * stockage est une sous-chaîne). Sa taille et son eTag, lus dans
+ * `metadata` — les champs que `mes_devis_en_liste` compare. Jamais un
+ * téléchargement : un réseau de diffusion peut le servir de son cache
+ * (MESURÉ sur la vraie base le 14/12). Rend `{ ok: true, objet: { octets,
+ * etag } | null }`, ou `{ ok: false }` (10 s, « La relecture du
+ * document »).
+ */
+async function relireLeDocumentSupabase(proId, devisId) {
+  if (proId == null || proId === '' || !devisId) return { ok: false };
+  const controle = typeof AbortController === 'function' ? new AbortController() : null;
+  const nom = `${devisId}.pdf`;
+  try {
+    const { data, error } = await avecDelai(Promise.resolve().then(() => supabase.storage.from('devis').list(String(proId),
+      { search: nom, limit: 10 }, controle ? { signal: controle.signal } : undefined)), DELAI_DOCUMENT, 'La relecture du document');
+    if (error || !Array.isArray(data)) return { ok: false };
+    const o = data.find((x) => x && x.name === nom) || null;
+    if (!o) return { ok: true, objet: null };
+    const m = o.metadata && typeof o.metadata === 'object' ? o.metadata : {};
+    return { ok: true, objet: { octets: m.size ?? null, etag: m.eTag ?? null } };
+  } catch (e) {
+    if (controle) {
+      try { controle.abort(); } catch (x) { /* rien à annuler */ }
+    }
+    return { ok: false };
+  }
+}
+async function relireLeDocumentDemo(proId, devisId) {
+  try {
+    return { ok: true, objet: await baseDevisDeDemo().leDocument(proId, devisId) };
+  } catch (e) {
+    return { ok: false };
+  }
+}
+export const relireLeDocument = hasSupabase ? relireLeDocumentSupabase : relireLeDocumentDemo;
+
+/**
+ * L'ADRESSE POUR « ROUVRIR LE DOCUMENT » — toujours une adresse SIGNÉE NEUVE,
+ * d'une minute, dans l'espace privé `devis` : jamais une adresse gardée, que
+ * le réseau de diffusion pourrait servir de son cache (2c-3b-3). Rend `{ ok:
+ * true, url }`, ou `{ ok: false }` (10 s, « Le téléchargement du
+ * document »). En démonstration, il n'y a pas d'espace : `{ ok: false }`.
+ */
+export async function adresseDuDocument(proId, devisId) {
+  if (!hasSupabase || proId == null || proId === '' || !devisId) return { ok: false };
+  try {
+    const url = await avecDelai(adresseTemporaire(cheminDuDocument(proId, devisId), 60, 'devis'),
+      DELAI_DOCUMENT, 'Le téléchargement du document');
+    return typeof url === 'string' && url ? { ok: true, url } : { ok: false };
+  } catch (e) {
+    return { ok: false };
+  }
+}
+
+/**
+ * ENVOYER LE DOCUMENT FABRIQUÉ dans l'espace privé `devis` — sur la vraie
+ * base, `envoyerLeDocumentDuDevis` (`storage.js`, plan v2 §C.2 : ses issues,
+ * « déjà là » compris). En démonstration, le jumeau du stockage : l'objet
+ * est posé au chemin du document (sa taille, et un eTag DÉTERMINISTE de la
+ * forme d'un md5), et un objet déjà là répond « déjà là », comme le 409 du
+ * vrai stockage — rien n'est remplacé.
+ */
+async function envoyerLeDocumentDemo({ uri, proId, devisId, octets } = {}) {
+  await new Promise((r) => { setTimeout(r, PAUSE_ECRITURE_DEMO); });
+  if (Number.isFinite(octets) && octets > 10485760) return { ok: false, tropLourd: true, raison: 'trop_lourd' };
+  if (typeof uri !== 'string' || !uri || proId == null || proId === '' || !devisId) return { ok: false, refus: true, phrase: null };
+  const base = baseDevisDeDemo();
+  if (await base.leDocument(proId, devisId)) return { ok: true, dejaLa: true };
+  base.poserObjet(proId, cheminDuDocument(String(proId), String(devisId)), {
+    octets, etag: `"${empreinteDeDemonstration(`${devisId}|${uri}|${octets}`)}"`, mimetype: 'application/pdf',
+  });
+  return { ok: true };
+}
+export const envoyerLeDocument = hasSupabase ? envoyerLeDocumentDuDevis : envoyerLeDocumentDemo;
+
+/** Le crochet de démonstration de la VALIDATION (2c-3b-4b, plan v2 §C.1) —
+ *  pour les mesures au navigateur : `'OP029'`, `'OP030'`, `'OP031'`,
+ *  `'OP032'`, `'40P01'`, `'coupure'`… (levé à chaque validation suivante),
+ *  ou `null`. Inerte sur la vraie base. */
+export function poserRefusDeValidationDemo(code) {
+  if (hasSupabase) return;
+  baseDevisDeDemo().poserRefusDeValidation(code);
 }
 
 /* --------------------------------------------------------------------------
@@ -4260,7 +4530,23 @@ async function apercuDuDevisDeLaBaseDemo(devisId) {
   if (!r.ok) throw new ErreurDeLaBase('OP027', REFUS_REMISE.OP027);
   let motifs = null;
   try { motifs = await motifsRefusRemiseDemo(devisId); } catch (e) { motifs = null; }
-  return { instantane: r.faits, motifs: Array.isArray(motifs) ? motifs : null, statut: 'essai', rendus: null, empreinte: null };
+  /* 2c-3b-4b (plan v2 §C.1) : une empreinte DÉTERMINISTE de l'instantané et
+     du statut (la forme d'un md5), et le triplet de cette application — de
+     quoi faire vivre « Valider et numéroter » sans base. */
+  const statut = 'essai';
+  return {
+    instantane: r.faits,
+    motifs: Array.isArray(motifs) ? motifs : null,
+    statut,
+    rendus: rendusDeDemonstration(),
+    empreinte: empreinteDeDemonstration(JSON.stringify({ instantane: r.faits, statut })),
+  };
+}
+/* Le triplet que la démonstration « accepte » : celui de CETTE application
+   (`VERSION_INSTANTANE`, `VERSIONS_DU_RENDU`) — dérivé, jamais écrit en dur
+   (mineur 17 de la critique) : une version qui monte le suit seule. */
+function rendusDeDemonstration() {
+  return [{ instantane: VERSION_INSTANTANE, composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit }];
 }
 export const apercuDuDevisDeLaBase = hasSupabase ? apercuDuDevisDeLaBaseSupabase : apercuDuDevisDeLaBaseDemo;
 

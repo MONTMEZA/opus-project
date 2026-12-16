@@ -810,6 +810,64 @@ const refusCle = (table, id) => refus('23505', `duplicate key value violates uni
 const refusNul = (colonne, table) => refus('23502',
   `null value in column "${colonne}" of relation "${table}" violates not-null constraint`);
 const refusEntier = () => refus('22003', 'integer out of range');
+
+/**
+ * L'EMPREINTE DE DÉMONSTRATION (2c-3b-4b, plan v2 §C.1) — sans base, aucun
+ * md5 n'est calculé par `empreinte_de_l_apercu` : l'aperçu de démonstration
+ * rend celle-ci, 32 caractères hexadécimaux (la FORME d'un md5, que la règle
+ * 2 de `peutValider` exige), DÉTERMINISTES — la même entrée, la même
+ * empreinte, sur tout appareil et à toute heure. Quatre FNV-1a de 32 bits, à
+ * graines différentes, bout à bout. L'aperçu et la validation l'appellent
+ * sur le MÊME texte (l'instantané et le statut) : sinon la démonstration
+ * rendrait « Ce devis a changé depuis votre aperçu » (OP029) à chaque fois.
+ * Ce n'est PAS une empreinte de sécurité : un jeu de démonstration.
+ */
+export function empreinteDeDemonstration(texte) {
+  const t = String(texte ?? '');
+  return [0x811c9dc5, 0x050c5d1f, 0x1b873593, 0xcc9e2d51].map((graine) => {
+    let h = graine >>> 0;
+    for (let i = 0; i < t.length; i += 1) {
+      h ^= t.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h.toString(16).padStart(8, '0');
+  }).join('');
+}
+
+/**
+ * LA VALIDATION DE DÉMONSTRATION, ASSEMBLÉE ICI (2c-3b-4b, plan v2 §C.1) —
+ * ce que `api.js` injecte dans `creerBaseDevisDemo({ validation })`. Il
+ * passe trois fonctions (l'aperçu de démonstration, le triplet de cette
+ * application, le blocage) ; le quatrième nom qu'exige `exigerValidation`
+ * est posé ICI : la démonstration n'a pas d'espace de stockage où un
+ * fichier pourrait manquer. Écrit dans `api.js`, ce nom entrerait dans le
+ * paquet publié — et `lire-exports` le garde, comme marque de ce fichier,
+ * hors du `.hbc` publié.
+ */
+export function validationDeDemonstration({ apercuDe, rendusAcceptes, blocageDe }) {
+  return { apercuDe, rendusAcceptes, blocageDe, fichierAbsentDe: async () => null };
+}
+
+/* LES REFUS QU'UNE MESURE PEUT POSER SUR LA PROCHAINE VALIDATION
+   (2c-3b-4b, plan v2 §C.1, le crochet `__opusValidationDemo` d'`OpusApp`) —
+   l'erreur que la BASE lèverait, à la forme de PostgREST (son code, sa
+   phrase), ou une coupure du réseau. Les phrases OP sont celles de
+   `REFUS_VALIDATION`, copiées de la base. */
+const REFUS_DE_VALIDATION_POSABLES = Object.freeze({
+  OP027: () => refus('OP027', REFUS_VALIDATION.OP027),
+  OP028: () => refus('OP028', REFUS_VALIDATION.OP028),
+  OP029: () => refus('OP029', REFUS_VALIDATION.OP029),
+  OP030: () => refus('OP030', REFUS_VALIDATION.OP030_un),
+  OP031: () => refus('OP031', REFUS_VALIDATION.OP031),
+  OP032: () => refus('OP032', REFUS_VALIDATION.OP032_logo),
+  OP033: () => refus('OP033', REFUS_VALIDATION.OP033),
+  '40P01': () => refus('40P01', 'deadlock detected'),
+  '57014': () => refus('57014', 'canceling statement due to statement timeout'),
+  '42501': () => refus('42501', 'permission denied for function valider_devis'),
+  PGRST202: () => refus('PGRST202', 'Could not find the function public.valider_devis(p_composition, p_devis, p_empreinte, '
+    + 'p_gabarit) in the schema cache'),
+  coupure: () => new TypeError('Failed to fetch'),
+});
 /* LA BASE DE POSTES, AUX MOTS DE POSTGRESQL 16 (relevés sur l'essai 50). Le
    nom de la table n'est écrit qu'ICI, une fois : `verifier-postes` (D)
    refuse ce nom partout dans `src/` hors des quatre fonctions de `api.js` —
@@ -916,6 +974,9 @@ export function creerBaseDevisDemo({
   const compteurs = new Map();
   const objets = new Map();
   let echecSuppression = null;
+  /* Le refus posé par une mesure sur la prochaine validation (2c-3b-4b) :
+     une clé de `REFUS_DE_VALIDATION_POSABLES`, ou `null`. */
+  let refusDeValidation = null;
 
   /* LES GRAINES VALIDÉES (plan A.2), versées par le SEUL drapeau. Sans la
      photo figée de chacune, elles n'existeraient qu'à moitié : la fiche d'un
@@ -1041,6 +1102,9 @@ export function creerBaseDevisDemo({
   async function valider(proId, { devisId, empreinte = null, composition, gabarit } = {}) {
     await pause();
     return enSerie(async () => {
+      /* Le refus POSÉ par une mesure (2c-3b-4b) : levé AVANT tout, à chaque
+         validation, jusqu'à ce qu'on pose `null` — rien n'est validé. */
+      if (refusDeValidation) throw REFUS_DE_VALIDATION_POSABLES[refusDeValidation]();
       const d = devis.get(devisId);
       if (!estAMoi(d, proId)) throw refus('OP027', REFUS_VALIDATION.OP027);
       if (d.statut !== 'brouillon') {
@@ -1103,7 +1167,7 @@ export function creerBaseDevisDemo({
      deux phrases d'échec au navigateur) : celui d'un réseau coupé. Il dit
      À QUELLE ÉTAPE il est arrivé (étape C) : `api.supprimerDevisValide` en
      fait l'issue de la vraie fonction — `{ ok: false, etape }`. */
-  const echecReseau = (etape) => Object.assign(new TypeError('Failed to fetch'), { etape });
+  const echecReseau = (etape, plus = {}) => Object.assign(new TypeError('Failed to fetch'), { etape, ...plus });
 
   /* LES GRAINES, FIGÉES au chargement, dans l'ordre de leurs validations :
      le compteur de chaque année les couvre, et le document de celle qui est
@@ -1666,12 +1730,22 @@ export function creerBaseDevisDemo({
     async supprimerValide(proId, devisId, { generationMax, depuisLeDevis = false } = {}) {
       await pause();
       const d = devis.get(devisId);
+      /* `documentRetire` (2c-3b-4b, M-11) : VRAI seulement quand un objet
+         était au chemin du document et que ce retrait l'a emporté — comme
+         la liste que le stockage rend (vide pour un chemin absent). Il
+         voyage avec l'échec de l'étape du devis. */
+      let documentRetire = false;
       if (!depuisLeDevis) {
         if (echecSuppression === 'document') throw echecReseau('document');
-        if (estAMoi(d, proId)) objets.delete(cheminDuDocument(d.proId, d.id));
+        if (estAMoi(d, proId)) documentRetire = objets.delete(cheminDuDocument(d.proId, d.id));
       }
-      if (echecSuppression === 'devis') throw echecReseau('devis');
-      supprimerDevis(proId, { id: devisId, generationMax });
+      if (echecSuppression === 'devis') throw echecReseau('devis', { documentRetire });
+      try {
+        supprimerDevis(proId, { id: devisId, generationMax });
+      } catch (e) {
+        if (e && typeof e === 'object') e.documentRetire = documentRetire;
+        throw e;
+      }
       return true;
     },
 
@@ -1683,6 +1757,43 @@ export function creerBaseDevisDemo({
       const d = devis.get(devisId);
       if (d && !estAMoi(d, proId)) return false;
       return objets.has(cheminDuDocument(String(proId), String(devisId)));
+    },
+
+    /** L'objet rangé au chemin du document de CE devis (2c-3b-4b, plan v2
+     *  §C.1) — `{ octets, etag }`, ce que la liste du stockage rendrait
+     *  (`metadata.size`, `metadata.eTag`), ou `null`. Seulement pour MON
+     *  devis : celui d'un autre n'a pas de document visible. */
+    async leDocument(proId, devisId) {
+      const d = devis.get(devisId);
+      if (d && !estAMoi(d, proId)) return null;
+      const o = objets.get(cheminDuDocument(String(proId), String(devisId)));
+      return o ? { octets: o.octets, etag: o.etag } : null;
+    },
+
+    /** LA PROJECTION DU BLOC FIGÉ que « Mes devis » lit pour la carte d'un
+     *  devis validé (2c-3b-4b, plan v2 §C.1, décision 4) — comme
+     *  `devis_figes?select=devis_id,client_nom:instantane->client->>nom,
+     *  regime:instantane->emetteur->>regime_tva` : le nom du client et le
+     *  régime de TVA FIGÉS, aux noms de la base, pour MES devis seulement.
+     *  La flèche `->>` rend un texte, ou `null`. */
+    async projectionsDe(proId, ids) {
+      const voulus = new Set((Array.isArray(ids) ? ids : []).map(String));
+      const texte = (x) => (x === null || x === undefined ? null : (typeof x === 'object' ? JSON.stringify(x) : String(x)));
+      return [...blocs.values()].filter((b) => voulus.has(String(b.devis_id)) && estAMoi(devis.get(b.devis_id), proId))
+        .map((b) => {
+          const inst = b.instantane && typeof b.instantane === 'object' ? b.instantane : {};
+          const cl = inst.client && typeof inst.client === 'object' ? inst.client : null;
+          const em = inst.emetteur && typeof inst.emetteur === 'object' ? inst.emetteur : null;
+          return { devis_id: b.devis_id, client_nom: cl ? texte(cl.nom) : null, regime: em ? texte(em.regime_tva) : null };
+        });
+    },
+
+    /** Le crochet de démonstration de la VALIDATION (2c-3b-4b, plan v2 §C.1)
+     *  : une clé de `REFUS_DE_VALIDATION_POSABLES` (`'OP029'`, `'OP031'`,
+     *  `'coupure'`…) — levée à chaque validation suivante —, ou `null`
+     *  (plus de refus). Une clé inconnue vaut `null`. */
+    poserRefusDeValidation(code) {
+      refusDeValidation = Object.prototype.hasOwnProperty.call(REFUS_DE_VALIDATION_POSABLES, code) ? code : null;
     },
 
     /** Le crochet de démonstration : `'document'`, `'devis'` ou `null`. */
