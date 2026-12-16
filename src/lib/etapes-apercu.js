@@ -54,6 +54,18 @@
  * La forme rendue est celle que `useSyncExternalStore` lit : `abonner(rappel)`
  * et `lire()`, qui rend le MÊME objet tant que l'état ne change pas.
  *
+ * CE QUE LA VALIDATION LIRA (2c-3b-4b, plan v2 §B.1). Pour un VRAI devis —
+ * la lecture de la saisie porte `validation`, jamais celle d'un exemple —,
+ * l'état prêt (et `web`) porte aussi ce que `peutValider`, la feuille de
+ * confirmation et la chaîne liront (`validation-devis.js`) : l'empreinte, les
+ * rendus et le statut que la base a rendus, la liste « Pour le remettre »,
+ * les quatre faits de l'instantané qui datent la confirmation, le devis, le
+ * logo jugé et le nombre de mentions à compléter de la page. Et
+ * `pourValider()` rend l'état de l'instant AVEC le jeton de sa lecture : un
+ * successeur de `dansLaPresentation` a le même, une séance neuve un autre
+ * (c'est lui qui tient l'issue d'un refus à travers un changement de
+ * présentation, M-1). Rien n'est relu, rien n'est écrit.
+ *
  * CE FICHIER N'IMPORTE RIEN : `node` le fait tourner avec des faux
  * (`verifier-apercu`, H).
  */
@@ -407,6 +419,9 @@ export function phraseDesPiecesAJoindre(decennale, justificatifs) {
  * l'écran ne dit alors que ce qui vaut toujours).
  */
 const LOGO_DE_LA_PAGE = Object.freeze(['present', 'absent', 'illisible']);
+/* 2c-3b-4b (plan v2 §B.1) : ce que `etatDuLogoLu` (`composition-apercu.js`)
+   peut rendre — la liste est RECOPIÉE ici, ce fichier n'important rien. */
+const LOGO_ENTIER_DE_LA_PAGE = Object.freeze(['aucun', 'entier', 'non_lu', 'tronque', 'illisible', 'introuvable']);
 export function faitsDeLaPage(f) {
   if (!f || typeof f !== 'object') return null;
   const n = Number(f.justificatifs);
@@ -419,7 +434,58 @@ export function faitsDeLaPage(f) {
        ou `null` quand la composition ne le dit pas. Sans lui, A9 ne se
        dirait jamais : les faits rangés dans l'état passent par ici. */
     logo: LOGO_DE_LA_PAGE.includes(f.logo) ? f.logo : null,
+    /* 2c-3b-4b (plan v2 §B.1) : le logo JUGÉ (`etatDuLogoLu`), que la règle
+       8 de `peutValider` lit — `null` quand la composition ne le dit pas
+       (la règle le traite alors comme une lecture ratée : prudence). */
+    logoEntier: LOGO_ENTIER_DE_LA_PAGE.includes(f.logoEntier) ? f.logoEntier : null,
   });
+}
+
+/* CE QUE LA VALIDATION LIRA (2c-3b-4b, plan v2 §B.1) — pour un VRAI devis
+   seulement : la lecture de la saisie porte `validation` (l'empreinte et
+   les rendus qu'`apercu_du_devis` a rendus, avec le statut à côté). Un
+   exemple n'en porte pas : l'état n'a alors AUCUNE de ces clés (`{}`).
+   Ce qui est gardé, sous une forme fermée et gelée :
+     - `validation` : `{ empreinte, rendus, statut }` — `rendus` un tableau
+       ou `null`, jamais transformé (la règle 2 juge sa forme) ;
+     - `motifs` : la liste « Pour le remettre » lue, ou `null` ;
+     - `instantane` : `{ jour, annee, devis: { validite_jours },
+       emetteur: { presentation_devis } }` — ce qui date la confirmation,
+       rien d'autre (les faits de la base, que la composition vient
+       d'accepter) ;
+     - `devis` : `{ id, statut }` — l'identifiant de l'instantané, et le
+       statut que la lecture dit (`donnees.devis.statut`), `null` sinon ;
+     - `logoEntier` : recopié des faits fermés ;
+     - `crochets` : le NOMBRE que la composition a compté
+       (`compterLesCrochets`), `null` s'il manque (la règle 9 refuse alors,
+       par prudence). Jamais le HTML : il porte le logo en base64. */
+const objetOuVide = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+const ouNull = (x) => (x === undefined ? null : x);
+function pourLaValidation(donnees, c, faits) {
+  const d = objetOuVide(donnees);
+  const v = d.validation;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  const base = objetOuVide(d.faitsDeLaBase);
+  const devisDeLaBase = objetOuVide(base.devis);
+  const emetteur = objetOuVide(base.emetteur);
+  const devisLu = objetOuVide(d.devis);
+  return {
+    validation: Object.freeze({
+      empreinte: typeof v.empreinte === 'string' ? v.empreinte : null,
+      rendus: Array.isArray(v.rendus) ? Object.freeze([...v.rendus]) : null,
+      statut: typeof d.statut === 'string' ? d.statut : null,
+    }),
+    motifs: Array.isArray(d.motifs) ? Object.freeze([...d.motifs]) : null,
+    instantane: Object.freeze({
+      jour: ouNull(base.jour),
+      annee: ouNull(base.annee),
+      devis: Object.freeze({ validite_jours: ouNull(devisDeLaBase.validite_jours) }),
+      emetteur: Object.freeze({ presentation_devis: ouNull(emetteur.presentation_devis) }),
+    }),
+    devis: Object.freeze({ id: ouNull(devisDeLaBase.id), statut: typeof devisLu.statut === 'string' ? devisLu.statut : null }),
+    logoEntier: faits ? faits.logoEntier : null,
+    crochets: c && Number.isInteger(c.crochets) && c.crochets >= 0 ? c.crochets : null,
+  };
 }
 
 /** Le logo de « Mon entreprise » n'a pas pu être lu (ou n'est pas
@@ -627,7 +693,7 @@ const message = (e) => (e && e.message ? String(e.message) : String(e));
  *     d'un refus (ECR-1) seulement, elle ne refuse jamais rien ;
  *   - `composer(donnees, instant, { presentation })` → `{ ok: true, html,
  *     document, places?, faits?, presentation?, presentationEnregistree?,
- *     presentationInconnue? }` ou `{ ok: false, raison: 'devis_absent' |
+ *     presentationInconnue?, crochets? }` ou `{ ok: false, raison: 'devis_absent' |
  *     'regime_contradictoire' | 'presentation_inconnue' |
  *     'base_en_retard' | 'version_base' | 'forme_base', phrase?,
  *     version? }` (`liste_non_lue` retiré à l'étape 0 de 2c-3b, ECR-8 : une
@@ -646,7 +712,7 @@ const message = (e) => (e && e.message ? String(e.message) : String(e));
  *     données et CET instant — le contenu est le même dans les trois
  *     présentations par construction, et le choix marche sans réseau. La
  *     lecture porte aussi le LOGO lu (M2) : un successeur ne le relit jamais.
- *   → { demarrer, arreter, abonner, lire, echecAffichage, dansLaPresentation }
+ *   → { demarrer, arreter, abonner, lire, pourValider, echecAffichage, dansLaPresentation }
  * Un outil manquant, ou une présentation inconnue (non nulle), LÈVE à la
  * création : c'est une faute de programmation.
  */
@@ -852,6 +918,9 @@ export function creerSeance({
          porte. Absentes, les clés n'existent pas : l'état d'un aperçu ne
          change pas. */
       ...(c.valide === true ? { valide: true, marques: marquesDeLaPage(doc.marques) } : {}),
+      /* 2c-3b-4b (plan v2 §B.1) : ce que la validation lira — un VRAI devis
+         seulement (`pourLaValidation`) ; un exemple n'en a aucune clé. */
+      ...pourLaValidation(donnees, c, faits),
     };
 
     /* AU NAVIGATEUR : la page dans le cadre web, sans mise en page ni marque
@@ -957,11 +1026,22 @@ export function creerSeance({
     refuser(tour, { phrase: PHRASES_DE_LA_SEANCE.affichage, origine: 'affichage', detail });
   }
 
+  /** POUR LA VALIDATION (2c-3b-4b, plan v2 §B.1) : l'état de l'INSTANT,
+   *  gelé, et `jetonDeLecture` — l'objet des données gardées, une IDENTITÉ
+   *  qu'on compare, jamais qu'on montre. Un successeur de
+   *  `dansLaPresentation` reprend la MÊME lecture, donc le même jeton ; une
+   *  séance neuve (une ouverture, « Refaire l’aperçu ») lit de nouveau, et en
+   *  a un autre. `null` avant la lecture et après l'arrêt. */
+  function pourValider() {
+    return Object.freeze({ ...etat, jetonDeLecture: gardee ? gardee.donnees : null });
+  }
+
   return {
     demarrer,
     arreter,
     abonner: (rappel) => { abonnes.add(rappel); return () => abonnes.delete(rappel); },
     lire: () => etat,
+    pourValider,
     echecAffichage,
     dansLaPresentation,
   };

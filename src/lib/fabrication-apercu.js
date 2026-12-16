@@ -106,14 +106,21 @@ export const OUTILS_REQUIS_VALIDE = Object.freeze([...OUTILS_REQUIS, 'ecrireText
 
 /** Les phrases de la page d'un devis validé qui ne sont pas celles de
  *  l'aperçu : on ne parle plus d'un « aperçu ». Les étapes de mise en page,
- *  de validité et de lecture disent la même chose. L'étape `module`, elle,
- *  dit encore « un aperçu » (`PHRASES_DE_LA_FABRICATION.module`, écrite en dur
- *  dans `laChaine`) : une phrase à elle pour le devis validé est notée pour
- *  2c-3b-4 (relecture de 2c-3b-2, PAGE-4, TEL-6, dans `docs/A-FAIRE.md`).
+ *  de validité et de lecture disent la même chose.
+ *  L'étape `module` a les siennes depuis 2c-3b-4b (plan v2 §B.3, relecture
+ *  de 2c-3b-2, PAGE-4, TEL-6) : avant, `laChaine` écrivait en dur la phrase
+ *  de l'aperçu (« …fabriquer un aperçu… ») — or, quand un devis validé ne se
+ *  fabrique pas, le devis EST validé et l'écran doit le dire (la règle de la
+ *  chaîne : après le numéro, on ne revient jamais au brouillon). `module` :
+ *  cette version ne sait pas fabriquer le document ; `moduleAbsent` : pdf-lib
+ *  manque au paquet (un `npm ci` oublié sur l'ordinateur).
  *  Textes à montrer au propriétaire. */
 export const PHRASES_DU_DEVIS_VALIDE = Object.freeze({
   marque: '[marque sur chaque page] Le document n’a pas pu être marqué sur chaque page : il n’est pas fabriqué.',
   ecriture: '[écriture] Le document n’a pas pu être enregistré sur le téléphone.',
+  module: '[module] Cette version d’Opus ne sait pas encore fabriquer ce document : mettez Opus à jour. Votre devis, lui, reste validé.',
+  moduleAbsent: '[module] Le module des PDF manque à ce paquet d’Opus : sur l’ordinateur, arrêtez le serveur (Ctrl+C), '
+    + 'lancez « npm ci », puis « npx expo start -c ». Votre devis, lui, reste validé.',
 });
 
 /** Ce qu'un identifiant de devis peut être pour nommer un fichier : des
@@ -239,7 +246,7 @@ export function creerFabrique(outils, a4 = A4) {
       const sansDossier = !o || typeof o.dossierValides !== 'string' || !o.dossierValides;
       if (sansVoisin || sansDossier) {
         return {
-          ok: false, etape: 'module', phrase: PHRASES_DE_LA_FABRICATION.module,
+          ok: false, etape: 'module', phrase: PHRASES_DU_DEVIS_VALIDE.module,
           detail: sansDossier ? 'le dossier des devis validés manque' : 'le devis du fichier voisin manque', durees: {},
         };
       }
@@ -275,20 +282,22 @@ export function creerFabrique(outils, a4 = A4) {
      l'aperçu seulement), la mise en page et ses délais, la validité, la
      lecture et le brut effacé, la marque (`marquer`), l'écriture
      (`ecrireLeResultat`, qui note dans `ecrits` ce qu'il a commencé
-     d'écrire : effacé si l'écriture échoue). */
+     d'écrire : effacé si l'écriture échoue). Chaque phrase vient de
+     `phrases`, celles de la porte — le module compris depuis 2c-3b-4b
+     (PAGE-4) : un devis validé ne dit jamais « un aperçu ». */
   async function laChaine({ html, surEtape, doitContinuer, requis, purge, phrases, marquer, ecrireLeResultat }) {
     const durees = {};
     const refus = (etape, phrase, detail = null) => ({ ok: false, etape, phrase, detail: detail == null ? null : String(detail), durees });
     const manquants = o ? requis.filter((k) => typeof o[k] !== 'function') : ['tous'];
     if (!o || manquants.length) {
-      return refus('module', PHRASES_DE_LA_FABRICATION.module, o ? `outils absents : ${manquants.join(', ')}` : 'aucun outil');
+      return refus('module', phrases.module, o ? `outils absents : ${manquants.join(', ')}` : 'aucun outil');
     }
     if (!o.pdfLib || o.pdfLib.absent || !o.pdfLib.PDFDocument) {
       const detail = o.pdfLib && o.pdfLib.erreur ? message(o.pdfLib.erreur) : 'pdf-lib absent';
       /* Absent du paquet (le message de Metro ou de `node`), ou planté à son
          chargement : deux causes, deux phrases. */
       const absentDuPaquet = /Cannot find module|Requiring unknown module|Unable to resolve/i.test(detail);
-      return refus('module', absentDuPaquet ? PHRASES_DE_LA_FABRICATION.moduleAbsent : PHRASES_DE_LA_FABRICATION.module, detail);
+      return refus('module', absentDuPaquet ? phrases.moduleAbsent : phrases.module, detail);
     }
     const continuer = () => (typeof doitContinuer === 'function' ? doitContinuer() !== false : true);
 

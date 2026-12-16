@@ -10240,13 +10240,22 @@ await sousGarde('H.2', async () => {
   const fauxFaits = JEU_FAITS.filter(([, a, b]) => !egal(a, b)).map(([n, a]) => `${n} : ${JSON.stringify(a)}`);
   verifier(`H.2 « Ce que montre cet aperçu » : un fait par phrase, chacune AVEC et SANS son fait (${JEU_FAITS.length} cas, en toutes lettres)`,
     fauxFaits.length === 0, fauxFaits.join(' | '));
-  verifier('H.2 les faits passent à l’écran dans une forme FERMÉE (`faitsDeLaPage`) : cinq clés (M2 : `logo`, S103), des booléens, un '
-    + 'entier et le logo parmi trois valeurs ; `null` sans faits ; et les pièces se disent en trois états (`phraseDesPiecesAJoindre`)',
+  /* 2c-3b-4b (plan v2 §B.1, §11 « B », EN LE DÉCIDANT) : CINQ clés → SIX —
+     `logoEntier`, le logo JUGÉ par `etatDuLogoLu` (composition-apercu.js),
+     que la règle 8 de `peutValider` lit. Recopié parmi six valeurs, `null`
+     sinon (la règle le traite alors comme une lecture ratée). */
+  verifier('H.2 les faits passent à l’écran dans une forme FERMÉE (`faitsDeLaPage`) : six clés (M2 : `logo`, S103 ; 2c-3b-4b : '
+    + '`logoEntier`), des booléens, un entier, le logo parmi trois valeurs et le logo jugé parmi six ; `null` sans faits ; et les pièces '
+    + 'se disent en trois états (`phraseDesPiecesAJoindre`)',
   faitsDeLaPage(null) === null && faitsDeLaPage('x') === null
-    && egal(faitsDeLaPage({ justificatifs: '2', exemple: true }), { exemple: true, decennale: false, justificatifs: 2, neuf: false, logo: null })
-    && egal(Object.keys(faitsDeLaPage({})), ['exemple', 'decennale', 'justificatifs', 'neuf', 'logo']) && Object.isFrozen(faitsDeLaPage({}))
+    && egal(faitsDeLaPage({ justificatifs: '2', exemple: true }), { exemple: true, decennale: false, justificatifs: 2, neuf: false, logo: null,
+      logoEntier: null })
+    && egal(Object.keys(faitsDeLaPage({})), ['exemple', 'decennale', 'justificatifs', 'neuf', 'logo', 'logoEntier'])
+    && Object.isFrozen(faitsDeLaPage({}))
     && ['present', 'absent', 'illisible'].every((l) => faitsDeLaPage({ logo: l }).logo === l)
     && [undefined, null, '', 'oui', 'Present', true].every((l) => faitsDeLaPage({ logo: l }).logo === null)
+    && ['aucun', 'entier', 'non_lu', 'tronque', 'illisible', 'introuvable'].every((l) => faitsDeLaPage({ logoEntier: l }).logoEntier === l)
+    && [undefined, null, '', 'present', 'Entier', 'non lu', 'tronqué', true, 0].every((l) => faitsDeLaPage({ logoEntier: l }).logoEntier === null)
     && logoIllisible({ logo: 'illisible' }) === true && [null, {}, { logo: 'present' }, { logo: 'absent' }].every((f) => logoIllisible(f) === false)
     && phraseDesPiecesAJoindre(false, 0) === null && phraseDesPiecesAJoindre(true, 0) === DEC && phraseDesPiecesAJoindre(false, 1) === J1
     && phraseDesPiecesAJoindre(true, 2) === DJ2 && phraseDesPiecesAJoindre('oui', 1.5) === null, '');
@@ -10401,10 +10410,11 @@ await sousGarde('H.2', async () => {
   const sansFaits = creerSeanceEssai();
   await sansFaits.seance.demarrer();
   const ef = avecFaits.seance.lire();
-  verifier('H.2 la séance passe les faits à l’état prêt, dans leur forme fermée (M2 : `logo` compris, S103) ; une composition qui n’en '
-    + 'donne pas laisse `null`',
+  verifier('H.2 la séance passe les faits à l’état prêt, dans leur forme fermée (M2 : `logo` compris, S103 ; 2c-3b-4b : `logoEntier` '
+    + 'aussi, six clés) ; une composition qui n’en donne pas laisse `null`',
   ef.etape === 'pret' && !!ef.faits && Object.isFrozen(ef.faits)
-    && egal(Object.keys(ef.faits), ['exemple', 'decennale', 'justificatifs', 'neuf', 'logo']) && ef.faits.logo === 'absent'
+    && egal(Object.keys(ef.faits), ['exemple', 'decennale', 'justificatifs', 'neuf', 'logo', 'logoEntier']) && ef.faits.logo === 'absent'
+    && ef.faits.logoEntier === 'aucun'
     && sansFaits.seance.lire().etape === 'pret' && sansFaits.seance.lire().faits === null, JSON.stringify(ef.faits));
   avecFaits.seance.arreter();
   sansFaits.seance.arreter();
@@ -13165,12 +13175,43 @@ await sousGarde('F.8', async () => {
     ['un identifiant avec une barre', creerOutilsValides(), { voisin: { ...VOISIN, devis_id: '../apercu-devis/x' } }],
   ]) {
     const x = await fabriquerValideEssai(creerFabrique(outils.outils), o);
-    if (x.ok || x.etape !== 'module' || x.phrase !== PHRASES_DE_LA_FABRICATION.module || outils.appels.some(([n]) => n === 'imprimer')) {
+    if (x.ok || x.etape !== 'module' || x.phrase !== PHRASES_DU_DEVIS_VALIDE.module || outils.appels.some(([n]) => n === 'imprimer')) {
       refus.push(`${quoi} : ${JSON.stringify(x)}`);
     }
   }
-  verifier('F.8 refusé AVANT toute impression : sans dossier, sans écriture du voisin, sans voisin, un identifiant qui sortirait du dossier',
+  /* 2c-3b-4b (plan v2 §B.3, PAGE-4, EN LE DÉCIDANT) : sa phrase est celle
+     du DEVIS VALIDÉ (`PHRASES_DU_DEVIS_VALIDE.module`, qui dit que le devis
+     reste validé), plus celle de l'aperçu. */
+  verifier('F.8 refusé AVANT toute impression : sans dossier, sans écriture du voisin, sans voisin, un identifiant qui sortirait du dossier '
+    + '— avec la phrase du module d’un DEVIS VALIDÉ (2c-3b-4b, PAGE-4)',
     refus.length === 0, refus.join(' | '));
+  /* …et les DEUX refus du module dans la chaîne (2c-3b-4b, PAGE-4) : des
+     outils qui manquent, pdf-lib absent du paquet ou planté à son
+     chargement. Le devis validé dit ses phrases à lui ; l'aperçu, avec les
+     MÊMES faux outils, garde les siennes. */
+  const modules = [];
+  for (const [quoi, retire, pdfLib, valide, apercu] of [
+    ['un outil absent', ['imprimer'], undefined, PHRASES_DU_DEVIS_VALIDE.module, PHRASES_DE_LA_FABRICATION.module],
+    ['pdf-lib absent du paquet', [], { absent: true, erreur: new Error('Cannot find module \'@cantoo/pdf-lib\'') },
+      PHRASES_DU_DEVIS_VALIDE.moduleAbsent, PHRASES_DE_LA_FABRICATION.moduleAbsent],
+    ['pdf-lib planté à son chargement', [], { absent: true, erreur: new Error('SyntaxError: au chargement') },
+      PHRASES_DU_DEVIS_VALIDE.module, PHRASES_DE_LA_FABRICATION.module],
+  ]) {
+    const ov = creerOutilsValides();
+    const oa = creerOutils();
+    for (const o of [ov, oa]) {
+      retire.forEach((k) => { delete o.outils[k]; });
+      if (pdfLib !== undefined) o.outils.pdfLib = pdfLib;
+    }
+    const rv = await fabriquerValideEssai(creerFabrique(ov.outils));
+    const ra = await fabriquerEssai(creerFabrique(oa.outils));
+    if (rv.ok || rv.etape !== 'module' || rv.phrase !== valide || ov.appels.some(([n]) => n === 'imprimer')) {
+      modules.push(`${quoi} (devis validé) : ${JSON.stringify(rv)}`);
+    }
+    if (ra.ok || ra.etape !== 'module' || ra.phrase !== apercu) modules.push(`${quoi} (aperçu) : ${JSON.stringify(ra)}`);
+  }
+  verifier('F.8 le module d’un devis validé — un outil absent, pdf-lib absent du paquet ou planté : SES phrases (« Votre devis, lui, reste '
+    + 'validé »), jamais « un aperçu » ; l’aperçu garde les siennes (2c-3b-4b, PAGE-4)', modules.length === 0, modules.join(' | '));
   /* L'écriture du voisin qui échoue : les DEUX fichiers effacés. */
   const fe = creerOutilsValides({ ecrireTexte: () => { throw new Error('disque plein'); } });
   const re = await fabriquerValideEssai(creerFabrique(fe.outils));
@@ -13196,11 +13237,19 @@ await sousGarde('F.8', async () => {
   verifier('F.8 une marque refusée : « [marque sur chaque page] » avec la phrase du devis validé, le brut effacé',
     !rm.ok && rm.etape === 'marque' && rm.phrase === PHRASES_DU_DEVIS_VALIDE.marque && !fm.fichiers.has(`${DOSSIER_IMPRESSION}/brut-1.pdf`),
     JSON.stringify(rm));
-  verifier('F.8 les phrases du devis validé, en toutes lettres ; les outils requis = ceux de l’aperçu, plus ecrireTexte',
+  /* 2c-3b-4b (plan v2 §B.3, PAGE-4, EN LE DÉCIDANT) : deux phrases de plus,
+     celles du module — textes du plan, à montrer au propriétaire. Aucune ne
+     dit « aperçu ». */
+  verifier('F.8 les phrases du devis validé, en toutes lettres (2c-3b-4b : le module, et le module absent du paquet) — aucune ne dit '
+    + '« aperçu » ; les outils requis = ceux de l’aperçu, plus ecrireTexte',
     egal(PHRASES_DU_DEVIS_VALIDE, {
       marque: '[marque sur chaque page] Le document n’a pas pu être marqué sur chaque page : il n’est pas fabriqué.',
       ecriture: '[écriture] Le document n’a pas pu être enregistré sur le téléphone.',
-    }) && egal(OUTILS_REQUIS_VALIDE, [...OUTILS_REQUIS, 'ecrireTexte']), '');
+      module: '[module] Cette version d’Opus ne sait pas encore fabriquer ce document : mettez Opus à jour. Votre devis, lui, reste validé.',
+      moduleAbsent: '[module] Le module des PDF manque à ce paquet d’Opus : sur l’ordinateur, arrêtez le serveur (Ctrl+C), lancez « npm ci », '
+        + 'puis « npx expo start -c ». Votre devis, lui, reste validé.',
+    }) && Object.values(PHRASES_DU_DEVIS_VALIDE).every((t) => !/aperçu/i.test(t))
+    && egal(OUTILS_REQUIS_VALIDE, [...OUTILS_REQUIS, 'ecrireTexte']), '');
   /* Un exemple d'Opus Dev (`provisoire`) : avec les aperçus, sans voisin. */
   const fp = creerOutilsValides({ retirerValides: ['dossierValides', 'ecrireTexte'] });
   const rp = await fabriquerValideEssai(creerFabrique(fp.outils), { voisin: null, provisoire: true });

@@ -33,6 +33,12 @@
  * FIGÉ que rend la base (`devis_figes`), jamais depuis des lectures du
  * téléphone, et SEULEMENT dans les versions de cette application.
  *
+ * CE QUE LA VALIDATION LIRA (2c-3b-4b, plan v2 §B.2) : le logo jugé par UNE
+ * fonction (`etatDuLogoLu`, la même pour l'aperçu et pour un devis validé),
+ * et le NOMBRE de mentions à compléter que la page porte
+ * (`compterLesCrochets`) — un nombre, jamais la page : la page porte le logo
+ * en base64, déjà gardé dans la lecture.
+ *
  * CE FICHIER N'IMPORTE QUE DES FICHIERS PURS : `node` le fait tourner.
  */
 import {
@@ -45,6 +51,7 @@ import {
 } from './devis-html.js';
 import { compterLesPlaces, droitsDuClient } from './devis.js';
 import { faitsDuLogo, base64Entier } from './logo.js';
+import { PREFIXE_MANQUE, PREFIXE_MANQUE_PARTICULIER } from './emetteur.js';
 
 /* Ce que la page porte de ce qui n'y est pas encore joint (2c-2, DR8) : les
    deux tournures du document, et elles seules (`OPUS.decennale`,
@@ -92,7 +99,10 @@ function piecesDeLEnergie(document) {
  *   - `logoLu` : pour « Détails de la fabrication », `{ type, largeur,
  *     hauteur, octets }` d'un logo lu et imprimable, `{ echec }` sinon (la
  *     raison de la lecture, ou celle de `faitsDuLogo`), `null` sans logo.
- *     Jamais le base64, jamais le chemin (il porte l'identifiant du compte).
+ *     Jamais le base64, jamais le chemin (il porte l'identifiant du compte) ;
+ *   - `logoEntier` (2c-3b-4b, plan v2 §B.2) : le logo jugé par
+ *     `etatDuLogoLu` — la règle 8 de `peutValider` le lit, et un devis validé
+ *     refuse par la MÊME fonction (`composerLeDevisValide`).
  */
 export function faitsDeLApercu(instantane, document, logo = null) {
   const d = instantane && instantane.devis ? instantane.devis : {};
@@ -107,7 +117,72 @@ export function faitsDeLApercu(instantane, document, logo = null) {
     neuf: droits.neuf && droits.protege,
     logo: present ? 'present' : (rempli ? 'illisible' : 'absent'),
     logoLu: rempli ? logoLuDe(logo) : null,
+    logoEntier: etatDuLogoLu(logo, e.logo_chemin),
   });
+}
+
+/**
+ * LE LOGO LU EST-IL ENTIER ? (2c-3b-4b, plan v2 §B.2, mineur 7 de la
+ * critique) — la SEULE fonction qui en juge : `faitsDeLApercu` la recopie
+ * dans `faits.logoEntier` (la règle 8 de `peutValider`, qui cache le bouton
+ * « Valider et numéroter »), et `composerLeDevisValide` refuse par elle. Deux
+ * écritures de la même règle finiraient par diverger : l'aperçu laisserait
+ * valider une page que la fabrication refuserait ensuite, après le numéro.
+ *
+ * `logo` : ce que la lecture a rendu (`null`, `{ chemin, base64 }` ou
+ * `{ chemin, echec }`) ; `chemin` : celui de la fiche (`logo_chemin`).
+ *   → `'aucun'`       la fiche n'a pas de logo ;
+ *   → `'non_lu'`      la lecture a échoué en route (`adresse`, `telechargement`,
+ *                      `delai`, `reseau`) — refaire l'aperçu peut suffire ;
+ *                      aussi un logo pas passé, lu pour un AUTRE chemin, sans
+ *                      octets, ou une cause que cette version ne connaît pas
+ *                      (prudence : on ne valide jamais une page dont on ne
+ *                      sait pas si son logo est entier) ;
+ *   → `'introuvable'` le fichier n'est plus dans l'espace privé ;
+ *   → `'illisible'`   trop lourd, illisible (`taille`, `lecture`, `tronque`,
+ *                      `illisible` — les causes que `CAUSES_DU_LOGO_VALIDE`
+ *                      range sous « illisible » —, `demonstration` : en
+ *                      démonstration, un chemin sans adresse EST un logo
+ *                      illisible, `api.js`), ou des octets que `faitsDuLogo`
+ *                      refuse ;
+ *   → `'tronque'`     les octets ne finissent pas comme une image entière
+ *                      (`base64Entier`) : l'image est arrivée en partie ;
+ *   → `'entier'`      sinon.
+ */
+export function etatDuLogoLu(logo, chemin) {
+  if (typeof chemin !== 'string' || chemin === '') return 'aucun';
+  if (!logo || typeof logo !== 'object' || logo.chemin !== chemin) return 'non_lu';
+  if (typeof logo.echec === 'string') {
+    if (logo.echec === 'demonstration') return 'illisible';
+    const genre = Object.prototype.hasOwnProperty.call(CAUSES_DU_LOGO_VALIDE, logo.echec) ? CAUSES_DU_LOGO_VALIDE[logo.echec] : null;
+    if (genre === 'introuvable') return 'introuvable';
+    if (genre === 'illisible') return 'illisible';
+    return 'non_lu';
+  }
+  if (typeof logo.base64 !== 'string') return 'non_lu';
+  const f = faitsDuLogo(logo.base64);
+  if (!f.ok) return 'illisible';
+  if (!base64Entier(logo.base64, f.type)) return 'tronque';
+  return 'entier';
+}
+
+/**
+ * LE NOMBRE DE MENTIONS À COMPLÉTER QUE LA PAGE PORTE (2c-3b-4b, plan v2
+ * §B.2, V2-f ; décision 5 du propriétaire, A1 : « L'application refuse ») —
+ * chaque « [à compléter : » (`PREFIXE_MANQUE`) et chaque « [pour un
+ * particulier : » (`PREFIXE_MANQUE_PARTICULIER`) du HTML composé, Y COMPRIS
+ * « [à compléter : voir l’en-tête] », que la composition pose sans passer par
+ * la liste de ses marqueurs (le mineur de CODE-1 : A1 ne tenait que par le
+ * couplage D9). Compté dans la PAGE, pas dans le document : c'est ce que
+ * l'artisan validerait. Les deux préfixes passent tels quels dans le HTML
+ * (`echapper` ne touche ni « [ », ni « à », ni « : »). Un texte tapé qui
+ * porterait l'un d'eux compte aussi : la page l'imprimerait. La séance ne
+ * garde que ce NOMBRE (jamais le HTML, qui porte le logo en base64).
+ */
+export function compterLesCrochets(html) {
+  if (typeof html !== 'string') return null;
+  const compter = (prefixe) => html.split(prefixe).length - 1;
+  return compter(PREFIXE_MANQUE) + compter(PREFIXE_MANQUE_PARTICULIER);
 }
 
 /* Ce que « Détails de la fabrication » dit du logo : ses faits, ou la
@@ -130,6 +205,7 @@ function logoLuDe(logo) {
  * de la composition ou du gabarit rend `{ ok: false, raison: 'forme_base',
  * detail }` (relecture ECR-3). `places` : `{ page, horsPage, pasEncore }` sur la liste
  * lue (2c-2, `compterLesPlaces`), ou `null`. `faits` : `faitsDeLApercu`.
+ * `crochets` (2c-3b-4b, plan v2 §B.2) : `compterLesCrochets(html)`.
  *
  * `options.presentation` (M1, étape 2 ; M2, cahier §3.5) : la présentation
  * DEMANDÉE, une clé de `PRESENTATIONS` — une clé inconnue rend `{ ok: false,
@@ -207,6 +283,7 @@ export function composerLApercu(donnees, maintenant, polices, options = {}) {
     presentation,
     presentationEnregistree,
     presentationInconnue,
+    crochets: compterLesCrochets(html),
   };
 }
 
@@ -360,7 +437,12 @@ export function composerLeDevisValide(donnees, polices, options = {}) {
   }
   const presentation = demandee != null ? demandee : (choix.enregistree || PRESENTATION_PAR_DEFAUT);
 
-  /* LE LOGO : le logo figé, lu, ENTIER — ou un refus. */
+  /* LE LOGO : le logo figé, lu, ENTIER — ou un refus. Les fautes de
+     programmation (un logo pas passé, celui d'un autre chemin, une cause
+     inconnue, ni octets ni échec) LÈVENT d'abord ; puis le logo est jugé par
+     `etatDuLogoLu` (2c-3b-4b, plan v2 §B.2), la MÊME fonction que la règle 8
+     de l'aperçu : ce qu'elle ne dit pas « entier » est refusé, sous la cause
+     de la lecture, ou « tronque » / « illisible » pour des octets. */
   const chemin = r.instantane.emetteur ? r.instantane.emetteur.logo_chemin : null;
   const avecLogo = typeof chemin === 'string' && chemin !== '';
   if (avecLogo) {
@@ -368,16 +450,17 @@ export function composerLeDevisValide(donnees, polices, options = {}) {
       throw new Error('composerLeDevisValide : la fiche figée a un logo (logo_chemin) — passez le logo lu');
     }
     if (logo.chemin !== chemin) throw new Error('composerLeDevisValide : un logo dont le chemin n’est pas celui de la fiche figée');
-    if (typeof logo.echec === 'string') {
-      if (!Object.prototype.hasOwnProperty.call(CAUSES_DU_LOGO_VALIDE, logo.echec)) {
-        throw new Error(`composerLeDevisValide : une cause d’échec du logo inconnue (${logo.echec})`);
-      }
-      return refusDuLogo(logo.echec);
+    if (typeof logo.echec === 'string' && !Object.prototype.hasOwnProperty.call(CAUSES_DU_LOGO_VALIDE, logo.echec)) {
+      throw new Error(`composerLeDevisValide : une cause d’échec du logo inconnue (${logo.echec})`);
     }
-    if (typeof logo.base64 !== 'string') throw new Error('composerLeDevisValide : un logo sans base64 ni échec');
-    const f = faitsDuLogo(logo.base64);
-    if (!f.ok) return refusDuLogo('illisible');
-    if (!base64Entier(logo.base64, f.type)) return refusDuLogo('tronque');
+    if (typeof logo.echec !== 'string' && typeof logo.base64 !== 'string') {
+      throw new Error('composerLeDevisValide : un logo sans base64 ni échec');
+    }
+    const etatDuLogo = etatDuLogoLu(logo, chemin);
+    if (etatDuLogo !== 'entier') {
+      if (typeof logo.echec === 'string') return refusDuLogo(logo.echec);
+      return refusDuLogo(etatDuLogo === 'tronque' ? 'tronque' : 'illisible');
+    }
   } else if (logo !== null) {
     throw new Error('composerLeDevisValide : un logo, alors que la fiche figée n’a pas de logo_chemin');
   }

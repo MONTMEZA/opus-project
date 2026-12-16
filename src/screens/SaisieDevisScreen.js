@@ -2336,9 +2336,10 @@ export default function SaisieDevisScreen({
      qu'avant (`rowToMotifDeRemise`, dans `api.js`). Le statut vient de la
      BASE (`statut_d_opus()`), plus de `legal.js` : c'est lui que la page
      validée de 2c-3b-4 portera, et l'aperçu doit dire le même. L'empreinte
-     et les rendus sont GARDÉS dans la séance (`donnees.validation`) : rien
-     ne s'en sert encore — c'est le geste de 2c-3b-4 qui les rendra à
-     `valider_devis`. AUCUN REPLI vers les anciennes lectures (Q3 de la v1
+     et les rendus sont GARDÉS dans la séance (`donnees.validation`) ; depuis
+     2c-3b-4b (plan v2 §B.1), la séance les recopie dans l'état prêt, avec le
+     statut (`validation`), pour la règle du bouton et le geste qui les
+     rendra à `valider_devis`. AUCUN REPLI vers les anciennes lectures (Q3 de la v1
      de 2c-3a) : un repli cacherait une divergence derrière une page qui a
      l'air juste. Le temps de cet appel à la base est rendu à part
      (`durees.base`, relecture TEL-1) : « lecture », dans « Détails de la
@@ -2481,10 +2482,12 @@ export default function SaisieDevisScreen({
         statut: apercu.statut,
         mode: 'apercu',
         motifs: Array.isArray(apercu.motifs) ? apercu.motifs : null,
-        /* GARDÉS, inutilisés (cahier §4.7) : l'empreinte de cet aperçu et
-           les rendus que la base accepte, rendus par le même appel. La
-           séance les garde avec le reste (`gardee.donnees`) ; c'est le geste
-           de 2c-3b-4 qui les rendra à `valider_devis`. La composition ne
+        /* GARDÉS (cahier §4.7) : l'empreinte de cet aperçu et les rendus
+           que la base accepte, rendus par le même appel. La séance les garde
+           avec le reste (`gardee.donnees`) et, depuis 2c-3b-4b (plan v2
+           §B.1), les recopie dans l'état prêt (`validation`, avec le statut
+           d'au-dessus) : la règle du bouton les lit, et c'est le geste de
+           validation qui les rendra à `valider_devis`. La composition ne
            les lit pas. */
         validation: { empreinte: apercu.empreinte, rendus: apercu.rendus },
         /* M2 (cahier §3.4) : la clé est OBLIGATOIRE pour `composerLApercu` :
