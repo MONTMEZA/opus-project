@@ -30,3 +30,4 @@ dossier de travail de la session ne survit pas à un changement de machine.
 | `8-critique.md` | la critique adverse du plan v1 |
 | `9-banc.md` | le banc de la reconstruction (17/12) : 123 sabotages, deux trous fermés et une seconde garde |
 | `10-relecture.md` | la relecture unique (17/12, quatre angles et leurs contradicteurs) : chaque constat et sa suite, les corrections (SECURITE-1, CONTROLES-1 à -4, CODE-6, DROIT-1, -2, -8, -9), leur banc (30 sabotages, 30 refusés) et les textes changés à montrer au propriétaire |
+| `11-essai-vraie-base.md` | l'essai sur la vraie base (17-18/12, trois comptes jetables) : 125 vérifications justes, OP029 au passage de minuit, le document rangé par curl, le ménage, et le contrôle indépendant du journal (« fidèle avec réserves ») |
