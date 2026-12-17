@@ -978,7 +978,29 @@ const remettreModalesMax = () => page.evaluate(() => {
 });
 const modalesMax = () => page.evaluate(() => window.__opusModales.max);
 const annonces = async () => (await page.evaluate(() => window.__opusAnnonces.slice())).map(net);
-const oublierAnnonces = () => page.evaluate(() => { window.__opusAnnonces.length = 0; });
+/* 2c-3b-4b (étape F), CHANGÉ EN LE DISANT : l'écoute des annonces se
+   REBRANCHE ici. Elle n'était posée qu'au démarrage ; or la section 2c-1
+   recharge la page (une démonstration neuve), et après elle plus aucune
+   annonce n'était relevée — les deux vérifications « annoncée à
+   VoiceOver » de la suppression d'un devis validé (4a) rougissaient au
+   passage COMPLET et passaient sous `SEULEMENT=` (qui saute 2c-1). Le
+   branchement est le même que celui du démarrage, et ne se pose qu'une
+   fois par page. */
+const oublierAnnonces = () => page.evaluate(() => {
+  window.__opusAnnonces = window.__opusAnnonces || [];
+  window.__opusAnnonces.length = 0;
+  const ai = typeof window.__opusModule === 'function'
+    ? window.__opusModule('node_modules/react-native-web/dist/exports/AccessibilityInfo/index.js') : null;
+  const o = ai && (ai.default || ai);
+  if (o && typeof o.announceForAccessibility === 'function' && !o.opusEcoute) {
+    const avant = o.announceForAccessibility;
+    o.announceForAccessibility = function ecouter(t) {
+      window.__opusAnnonces.push(String(t));
+      return avant.call(this, t);
+    };
+    o.opusEcoute = true;
+  }
+});
 /** Un bouton DE LA FEUILLE, par son texte (la croix et « Fermer » portent
  *  le même libellé : la croix n'a pas de texte). */
 const boutonDeLaFeuille = (nom) => page.locator('[aria-modal="true"] button').filter({ hasText: new RegExp(`^${echapper(nom)}$`) }).last();
@@ -2531,9 +2553,14 @@ await section('Les propositions d’une ligne neuve, à 320 points : une par phr
   await capture('p04d-chape-320');
   noter('un poste SANS référence et SANS dernier prix laisse le prix tapé en place (T10)',
     'la démonstration n’en a pas — c’est le cas 16 de verifier-postes, sous node');
-  /* « Les », « Sas », « Aux » : rien — un mot court ne trouve que ce qui le
-     CONTIENT, comme au lot 1. */
-  for (const q of ['Les', 'Sas', 'Aux']) {
+  /* « Les », « Sas », « Vos » : rien — un mot court ne trouve que ce qui le
+     CONTIENT, comme au lot 1. 2c-3b-4b (étape F), CHANGÉ EN LE DISANT :
+     « Aux » est remplacé par « Vos » — depuis 4a, la démonstration a une
+     ligne « Reprise d’enduit de façade à la chaux », que « Aux » trouve à
+     bon droit (« chaux » le CONTIENT) : la règle n'a pas changé, c'est le
+     mot choisi qui ne la jugeait plus. Aucune désignation de la
+     démonstration ne contient « vos ». */
+  for (const q of ['Les', 'Sas', 'Vos']) {
     ps = await taperDesignation(q);
     verifier(`« ${q} » : AUCUNE proposition (${ps.length})`, ps.length === 0, ps.map((p) => p.titre).join(' | '));
   }
@@ -3359,7 +3386,21 @@ await section('Le régime de TVA : réel → franchise → réel, sans recharger
   await jusqua(async () => (await bouton(/^(Compléter|Modifier) mes informations de devis$/).count()) > 0, 5000);
   await toucher(parLibelle('Fermer « Mon entreprise »'));
   await allerAMesDevis();
-  verifier('en franchise, « Mes devis » dit « Total », pas « Total TTC »', !/Total TTC/.test(await texte()) && /\bTotal\b/.test(await texte()));
+  /* 2c-3b-4b (étape F), CHANGÉ EN LE DISANT : « Mes devis » montre aussi
+     les devis VALIDÉS de la démonstration (4a), et leur libellé du total
+     est celui de leur régime FIGÉ (B29, étape D) — « Total TTC » pour un
+     devis validé au réel, même quand l'entreprise est passée en franchise
+     depuis. La règle de cette section (le régime d'AUJOURD'HUI) se juge
+     donc sur les cartes des BROUILLONS seulement. Le libellé figé des
+     validés n'est pas jugé ici : les graines de la démonstration sont
+     figées au premier chargement de sa base, avec le régime de ce
+     moment-là (au passage complet, le réel ; joué seul, peut-être déjà la
+     franchise) — `verifier-devis` F.10 le tient dans le code. */
+  const cartesRegime = await page.locator('button[aria-label^="Ouvrir le brouillon "]')
+    .evaluateAll((es) => es.map((e) => (e.innerText || '').replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ')));
+  verifier(`en franchise, les ${cartesRegime.length} BROUILLONS de « Mes devis » disent « Total », pas « Total TTC » (les devis validés gardent le `
+    + 'libellé de leur régime FIGÉ, B29)', cartesRegime.length > 0 && cartesRegime.every((t) => !/Total TTC/.test(t) && /\bTotal\b/.test(t)),
+  JSON.stringify(cartesRegime));
   await ouvrirLeDevis('Rénovation salle de bains');
   const t = await texte();
   const phrase = net(coherenceRegime(modele, 'franchise'));
