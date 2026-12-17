@@ -318,7 +318,8 @@ données) : `preparer_suppression_compte` porte des retours chariot de Windows
 - La vraie base : aucune écriture ; la lecture d'une erreur n'est éprouvée que
   sur la FORME des refus que la vraie base a rendus (`cas-validation.json`).
 - `mesure-devis` n'a pas été rejoué en passage complet (ses sections 2c-3b-4
-  seulement).
+  seulement). **Fait depuis, le 17/12, sur `db51972` : 1 332 justes, 0 en
+  échec (section 9).**
 - La règle large de CODE-6 n'a été montrée à personne : le propriétaire voit
   désormais, dans l'état le plus courant d'un logo illisible, la phrase
   « Pour le remettre » dans la zone et le document sans logo — la phrase A9
@@ -520,3 +521,50 @@ verts (code 0 pour leurs contrôles) — rien de ce commit ne les vise.
   ne prouve pas que `effacerLeDocumentOuvert` efface sur l'iPhone
   (`devis-pdf.js` ne tourne pas sous `node` ; son corps est figé par F.8
   quater). Rien n'est vu sur l'iPhone.
+
+## 9. Vérification d'ensemble
+
+Jouée le 17/12, de 20 h 57 à 22 h 00 environ (heure du conteneur, UTC), sur
+`db51972` (le dernier commit poussé : les corrections, puis leur épreuve),
+DANS le dépôt, avec le vrai `node_modules`, `TMPDIR` sous `/dev/shm`. Aucun
+fichier de `src/` ni de `scripts/` n'a changé pendant la vérification
+(`git status` vide à la fin) ; aucune lecture ni écriture sur Supabase. Les
+journaux bruts sont gardés hors du dépôt (`/dev/shm/fin/journaux/`, perdus au
+prochain redémarrage du conteneur). Tout est MESURÉ.
+
+| | relevé |
+|---|---|
+| `npm run verifier` | 60 sur 60, code 0, en 112,0 s, au premier passage (aucun contrôle réseau n'a rougi) |
+| le linter (`npx eslint .`) | 32 alertes, le cliquet (29 erreurs, 3 avertissements) ; 0 `no-undef` |
+| `npm run essais-sql -- --comme-github` | code 0, « ✔ Les 49 essais rendent ce qu’ils rendaient » : 37 essais, 9 procédures à deux sessions, 3 parités (237, 36 et 64 cas) ; un clone propre de `db51972`, sans `node_modules`, `CI=true` ; PostgreSQL 16.15, ICU des collations 153.121, glibc 2.39 |
+| les quatre exports, comme le job GitHub | iOS, Android, navigateur (`--source-maps`), iOS de développement (`--dev`), chacun avec `--clear`, sous `bash -o pipefail` : code 0, un « Exported » et zéro « Import stack » chacun |
+| `node scripts/lire-exports.mjs` sur ces quatre dossiers | code 0, « ✔ Les quatre paquets se lisent comme il faut » ; le `.hbc` iOS publié à **8 073 542 octets, 154 191 de marge** sous l'alarme de 8 227 733 |
+| `mesure-apercu`, en entier, au navigateur (démonstration, sans `.env`) | code 0 : **565 justes, 0 en échec** |
+| `mesure-devis`, passage COMPLET, au navigateur (démonstration, sans `.env`) | code 0 : **1 332 justes, 0 en échec**, en 47 minutes environ (21 h 08 → 21 h 55) ; aucun échec, donc rien à rejouer |
+| `supabase/schema.sql` | `git diff 4306de9 HEAD` vide : pas un octet changé depuis le début de 4b |
+| les caractères invisibles | 0 caractère invisible brut (espace insécable ou fine, largeur nulle, caractère de format, de contrôle hors tabulation, sélecteur de variante) dans les 8 052 lignes ajoutées par `git diff 4306de9 HEAD` ; 0 retour chariot |
+| les données personnelles et les identifiants de modèle | les quatre fichiers ajoutés depuis `4306de9` (`10-relecture.md`, `9-banc.md`, `m1-editeur.sql`, `src/lib/validation-devis.js`) et toutes les lignes ajoutées : aucune adresse e-mail, aucun numéro de téléphone, aucun numéro à 14 chiffres, aucun identifiant de modèle ; la seule chaîne « claude- » est le chemin du dossier de travail de la session, cité en section 8 |
+| GitHub, sur `db51972` | les deux jobs de « Vérifier » réussis : `essais-sql` (20:56:19 → 20:59:17 UTC) et `verifier` (20:56:23 → 21:01:22 UTC) ; dans le journal de `verifier`, « ✔ Les 60 contrôles passent, en 117.2 s. » et le `.hbc` iOS à 8 073 532 octets, 154 201 de marge |
+
+Trois remarques.
+
+- **La taille du `.hbc` iOS change d'une mesure à l'autre, sur le même
+  `src/`** (`git diff ad233f5 db51972 -- src` est vide) : 8 073 548 octets en
+  section 4, 8 073 542 ici, 8 073 532 sur GitHub — 16 octets d'écart au plus.
+  La cause n'est pas établie (les conditions de l'export : la machine, le
+  dossier, `TMPDIR` ; la leçon TECHNIQUE-1 de M1). Les trois mesures restent
+  à plus de 154 000 octets sous l'alarme.
+- **Le serveur Expo a écrit une ligne « ERROR An unknown error occurred while
+  installing React Native DevTools »** : ce sont les outils de débogage, pas
+  Opus ; aucune mesure n'en dépend, et `mesure-devis` relève « aucune erreur
+  de page ni de console ». Le serveur a été arrêté par son groupe de
+  processus.
+- **`mesure-devis` est rejoué en passage complet pour la première fois
+  depuis le début de 4b** : la section 6 le disait encore ouvert.
+
+Ce que cette vérification ne dit pas : rien de l'iPhone (ni la chaîne, ni
+« Ranger le document », ni « Rouvrir », ni le clavier, ni VoiceOver) ; rien
+de la vraie base au-delà de ce qui est écrit en section 5 ; les
+neutralisations ne sont toujours pas jouées (section 8.5) ; et l'exécution
+GitHub du commit qui porte cette section n'était pas encore lue quand elle a
+été écrite.
