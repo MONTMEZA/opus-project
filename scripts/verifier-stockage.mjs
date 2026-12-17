@@ -452,6 +452,61 @@ else ok(`${appels} appels au stockage, tous dans la liste permise (ou signalés 
       + `(${LIST_PERMIS.fichier}) seulement : ${listes.map((x) => `${x.nom} [${x.espace}]${x.dedans ? '' : ' hors de la fonction'}`).join(' ; ') || 'aucun'}`);
   }
 }
+/* S63 ter (banc de 2c-3b-4b, le 17/12) : LA SECONDE GARDE de la
+   suppression d'un devis validé. `verifier-devis` (D.2) en est la garde
+   principale ; neutralisée, le banc a MESURÉ qu'une suppression qui ne
+   retirait le document QUE si on lui passait son chemin rangé
+   (`documentChemin`, de la fiche ou de personne) passait les 60 contrôles —
+   le PDF d'un client restait dans l'espace privé pendant que l'écran disait
+   la réussite (décision Q2 : « supprimé EN ENTIER avec son document »).
+   D'où cette lecture, indépendante de D.2, au même endroit que la
+   permission nommée : la fonction prend EXACTEMENT `{ devisId, generation }`
+   et ne nomme ni le chemin rangé ni le bloc ; chaque appel de
+   `supprimerDevisValide` dans `src/` passe un objet de ces DEUX clés, et
+   rien d'autre. */
+{
+  const impS = ts.createPrinter({ removeComments: true });
+  const texteS = (sf, n) => impS.printNode(ts.EmitHint.Unspecified, n, sf).replace(/\s+/g, ' ').trim();
+  const arbre = (f, brut) => ts.createSourceFile(f, brut, ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+  const sfApi = arbre(REMOVE_PERMIS.fichier, lire(REMOVE_PERMIS.fichier));
+  const decls = [];
+  const chercher = (n) => {
+    if (ts.isFunctionDeclaration(n) && n.name && n.name.text === REMOVE_PERMIS.fonction) decls.push(n);
+    ts.forEachChild(n, chercher);
+  };
+  chercher(sfApi);
+  const fnS = decls.length === 1 ? decls[0] : null;
+  const paramsS = fnS ? fnS.parameters.map((p) => texteS(sfApi, p)).join(', ') : '';
+  const corpsS = fnS && fnS.body ? texteS(sfApi, fnS.body) : '';
+  const appelsS = [];
+  for (const f of fichiers) {
+    const brut = readFileSync(f, 'utf8');
+    if (!/\bsupprimerDevisValide\b/.test(brut)) continue;
+    const nom = f.replace(RACINE + '/', '');
+    const sf = arbre(nom, brut);
+    const v = (n) => {
+      if (ts.isCallExpression(n) && ((ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'supprimerDevisValide')
+        || (ts.isIdentifier(n.expression) && n.expression.text === 'supprimerDevisValide'))) {
+        const a = n.arguments;
+        const cles = a.length === 1 && ts.isObjectLiteralExpression(a[0])
+          ? a[0].properties.map((p) => ((ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) && ts.isIdentifier(p.name) ? p.name.text : '…'))
+          : null;
+        appelsS.push({ nom, cles });
+      }
+      ts.forEachChild(n, v);
+    };
+    v(sf);
+  }
+  const clesJustes = appelsS.length > 0 && appelsS.every((x) => Array.isArray(x.cles) && JSON.stringify([...x.cles].sort()) === '["devisId","generation"]');
+  if (fnS && paramsS === '{ devisId, generation } = {}' && !/document_chemin|documentChemin|\bbloc\b/.test(corpsS) && clesJustes) {
+    ok(`S63 ter (seconde garde) \`${REMOVE_PERMIS.fonction}\` prend EXACTEMENT \`{ devisId, generation }\` et ne nomme ni le chemin rangé ni le bloc ; `
+      + `${appelsS.length} appel(s) de \`supprimerDevisValide\` dans src/, chacun avec ces deux clés seules : le document part TOUJOURS, par son chemin calculé`);
+  } else {
+    ko(`S63 ter (seconde garde) la suppression d’un devis validé doit retirer son document sans condition : ${JSON.stringify({
+      declarations: decls.length, params: paramsS, nommeLeChemin: /document_chemin|documentChemin|\bbloc\b/.test(corpsS), appels: appelsS,
+    })}`);
+  }
+}
 
 console.log('— B ter. Le logo de « Mon entreprise » (M2, étape 4) : envoyé et lu dans `logos`, et nulle part ailleurs');
 {

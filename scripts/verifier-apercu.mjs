@@ -8879,6 +8879,26 @@ await sousGarde('G.4', async () => {
   verifier('G.4 la bande « APERÇU — ce document n’est pas remis » est posée PAR-DESSUS le cadre, sans recevoir d’appui ; la phrase '
     + 'du navigateur au-dessus', vuesSansAppui.length === 1 && /TEXTES_DE_L_ECRAN\.bandeWeb/.test(vuesSansAppui[0].parent.getText(sf))
     && /TEXTES_DE_L_ECRAN\.web\b/.test(lire(f)), '');
+  /* PAGE-7 (banc de 2c-3b-4b, le 17/12, N12) : le motif d'au-dessus trouve
+     AUSSI `bandeWebValide`. La bande toujours « APERÇU » (N12 ; N12-bis,
+     les deux branches pareilles), ou l'aperçu qui ne passe plus `valide`
+     (N12-ter), passaient les 60 contrôles : seule `mesure-apercu`, hors de
+     `npm run verifier`, les voyait (MESURÉ). La bande porte donc
+     EXACTEMENT l'expression qui choisit, l'afficheur reçoit `valide`
+     (faux par défaut), et l'aperçu le lui passe pour la page du
+     navigateur. Changer l'une des trois se DÉCIDE ici. */
+  const expressionsBande = vuesSansAppui.length === 1
+    ? noeudsDe(vuesSansAppui[0].parent, (n) => ts.isJsxExpression(n) && !!n.expression && !ts.isJsxAttribute(n.parent)).map((n) => n.getText(sf)) : [];
+  const sfApercu = arbreDe('src/components/ApercuDevis.js');
+  const afficheursWeb = balisesJsx(sfApercu, 'AfficheurPdf').filter((el) => !attributDe(el, 'uri'))
+    .map((el) => el.attributes.getText(sfApercu).replace(/\s+/g, ' ').trim());
+  verifier('G.4 (PAGE-7, N12) la bande dit « APERÇU » ou la phrase d’un devis VALIDÉ selon `valide` — EXACTEMENT `{valide ? '
+    + 'TEXTES_DE_L_ECRAN.bandeWebValide : TEXTES_DE_L_ECRAN.bandeWeb}` —, l’afficheur reçoit `{ html, valide = false }`, et l’aperçu lui passe '
+    + '`valide={etat.valide === true}`',
+  JSON.stringify(expressionsBande) === JSON.stringify(['{valide ? TEXTES_DE_L_ECRAN.bandeWebValide : TEXTES_DE_L_ECRAN.bandeWeb}'])
+    && /^export default function AfficheurPdf\(\{ html, valide = false \}\) \{$/m.test(lire(f))
+    && JSON.stringify(afficheursWeb) === JSON.stringify(['html={etat.html} valide={etat.valide === true}']),
+  JSON.stringify({ expressionsBande, afficheursWeb }));
   const modules = [...importsStatiquesDe(sf), ...requiresDe(sf).map(premierArgument)];
   verifier('G.4 le cadre web n’importe que react, react-native, le thème et les textes de l’écran',
     egal([...new Set(modules)].sort(), ['../lib/etapes-apercu', '../theme', 'react', 'react-native']), modules.join(', '));

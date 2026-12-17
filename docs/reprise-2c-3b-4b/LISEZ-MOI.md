@@ -26,3 +26,6 @@ dossier de travail de la session ne survit pas à un changement de machine.
 | `4-resultats-des-etapes.md` | ce que chaque étape avait rendu (D bis, E, F, banc, fin) |
 | `5-relecture-du-code.md` | la seule relecture rendue avant la perte (CODE-1, moyen) |
 | `6-consignes-de-la-relecture.md` | le script de la relecture en quatre angles |
+| `7-plan.md` | le plan reconstruit de 4b (v2, après sa critique), étape par étape |
+| `8-critique.md` | la critique adverse du plan v1 |
+| `9-banc.md` | le banc de la reconstruction (17/12) : 123 sabotages, deux trous fermés et une seconde garde |

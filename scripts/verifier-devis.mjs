@@ -20291,6 +20291,34 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
     !!rouvrir && json(poses) === json(['o.uri']) && /const o = await ouvrirLeDocumentRange\(\{ url: a\.url/.test(imprime(rouvrir, FICHE))
       && afficheur.length === 1 && /uri=\{ouvert\}/.test(afficheur[0]) && !/url/.test(afficheur[0]),
     json({ poses, afficheur }));
+    /* F.8 bis (banc de 2c-3b-4b, le 17/12, S63 quinquies A) : la fiche
+       montre bien `o.uri` — mais `o` vient d'`ouvrirLeDocumentRange`, que
+       la ligne d'avant ne lisait pas. Une fonction qui rendait l'adresse
+       SIGNÉE (`uri: url`), ou qui ne comparait plus la taille à celle que
+       le bloc a rangée, passait les 60 contrôles (MESURÉ). Son corps est
+       donc figé ENTIER, espaces réduits, comme `generationDesFichiers` :
+       le chemin LOCAL du fichier téléchargé (`f.uri`, sinon `cible.uri`),
+       jamais `url` ; la taille comparée, et le fichier effacé si elle
+       diffère. Changer ce corps se DÉCIDE ici. Au navigateur, c'est
+       `devis-pdf.web.js` qui est chargé : aucune mesure ne le verra. */
+    const PDF8 = sansCommentairesJs(lire('src/lib/devis-pdf.js'));
+    const corpsOuvrir = sansEspaces(corpsDeFonction(PDF8, 'ouvrirLeDocumentRange') || '');
+    const OUVRIR_ATTENDU = "{ if (typeof url !== 'string' || !url || typeof devisId !== 'string' || !UN_UUID.test(devisId)) { return { ok: false, "
+      + "raison: 'telechargement' }; } let cible = null; try { new Directory(dossierDesOuverts()).create({ intermediates: true, idempotent: true }); "
+      + 'const t = Date.now(); dernierOuvert = t > dernierOuvert ? t : dernierOuvert + 1; cible = new File(Paths.cache, \'devis-ouverts\', '
+      + '`${devisId}-${dernierOuvert}.pdf`); const f = await File.downloadFileAsync(url, cible); const uri = f && typeof f.uri === \'string\' ? '
+      + "f.uri : cible.uri; const taille = f && typeof f.size === 'number' ? f.size : null; if (Number.isFinite(octetsAttendus) && taille !== "
+      + "octetsAttendus) { effacerFichier(uri); return { ok: false, raison: 'taille' }; } return { ok: true, uri }; } catch (e) { if (cible) "
+      + "effacerFichier(cible.uri); return { ok: false, raison: 'telechargement' }; } }";
+    let ecartOuvrir = 0;
+    while (ecartOuvrir < corpsOuvrir.length && corpsOuvrir[ecartOuvrir] === OUVRIR_ATTENDU[ecartOuvrir]) ecartOuvrir += 1;
+    verifier('F.8 bis « Rouvrir » (banc du 17/12, S63 quinquies A) : `ouvrirLeDocumentRange` (`devis-pdf.js`), déclarée UNE fois avec sa '
+      + 'signature, a EXACTEMENT son corps — elle rend le CHEMIN LOCAL du fichier téléchargé (`return { ok: true, uri }`), jamais l’adresse '
+      + 'signée, et compare la taille à celle du bloc (le fichier effacé, `raison: \'taille\'`, si elle diffère)',
+    corpsOuvrir === OUVRIR_ATTENDU && (PDF8.match(/\bfunction\s+ouvrirLeDocumentRange\b/g) || []).length === 1
+      && /^export async function ouvrirLeDocumentRange\(\{ url, devisId, octetsAttendus \} = \{\}\) \{$/m.test(PDF8),
+    corpsOuvrir === OUVRIR_ATTENDU ? 'le corps est juste : la signature, ou une seconde déclaration'
+      : `premier écart au caractère ${ecartOuvrir} : …${corpsOuvrir.slice(Math.max(0, ecartOuvrir - 60), ecartOuvrir + 80)}…`);
   }
 
   /* ---------------------------------------------------------------- */
