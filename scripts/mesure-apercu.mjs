@@ -135,7 +135,7 @@ import { tamponner } from '../src/lib/tampon-apercu.js';
 import { tamponnerValide } from '../src/lib/tampon-valide.js';
 import { faitsDuDevis, VERSIONS_DU_RENDU } from '../src/lib/instantane-devis.js';
 import * as A4 from '../src/lib/format-a4.js';
-import { totauxDevis, totalLigne } from '../src/lib/devis.js';
+import { totauxDevis, totalLigne, TEXTES_DE_LA_VALIDATION } from '../src/lib/devis.js';
 import {
   AVANCES, PALIERS_CLASSIQUE, REGLE_DES_COLONNES, largeursDeClassique, palierDe,
 } from '../src/lib/devis-html.js';
@@ -160,6 +160,8 @@ const DIAGONALE = 'APERÇU';
 const pied = (numero, k, total) => `Devis ${numero} — Page ${k} sur ${total}`;
 const PHRASE_WEB = 'Au navigateur : ni pages, ni marque sur chaque page, ni numéros de page.';
 const BANDE_WEB = 'APERÇU — ce document n’est pas remis';
+/* La bande d'un devis VALIDÉ, au navigateur (2c-3b-4b, plan v2 §D.4, PAGE-7), écrite ici en toutes lettres. */
+const BANDE_WEB_VALIDE = 'Page du devis, sans ses pages A4 ni leurs marques : le document se fabrique sur iPhone.';
 const ETAPE_ENREGISTREMENT = 'Enregistrement de vos dernières modifications…';
 const ETAPE_MISE_EN_PAGE = 'Mise en page…';
 const ETAPE_MARQUE = 'Marque « APERÇU » sur chaque page…';
@@ -1521,8 +1523,14 @@ if (SANS_APPLICATION) {
       await attendre(500);
       const t = await texte();
       const f = await cadre();
-      verifier(`${b} : l’écran « ${TEXTES_D_OPUS_DEV.titreExemple} », la phrase du navigateur et la bande`,
-        !!vu && t.includes(TEXTES_D_OPUS_DEV.titreExemple) && t.includes(PHRASE_WEB) && t.includes(BANDE_WEB));
+      /* 2c-3b-4b (étape F), CHANGÉ EN LE DISANT : l'exemple d'un devis
+         VALIDÉ porte la bande d'un devis validé (plan v2 §D.4, PAGE-7) —
+         ni « APERÇU », ni « pas remis » ; les autres gardent celle de
+         l'aperçu. */
+      const bandeAttendue = b === TEXTES_D_OPUS_DEV.exempleDevisValide ? BANDE_WEB_VALIDE : BANDE_WEB;
+      verifier(`${b} : l’écran « ${TEXTES_D_OPUS_DEV.titreExemple} », la phrase du navigateur et la bande « ${bandeAttendue.slice(0, 30)}… »`,
+        !!vu && t.includes(TEXTES_D_OPUS_DEV.titreExemple) && t.includes(PHRASE_WEB) && t.includes(bandeAttendue)
+        && (bandeAttendue === BANDE_WEB || !t.includes(BANDE_WEB)));
       verifier(`${b} : le cadre est fermé (sandbox=""), il porte la page composée et « ${MARQUE_EXEMPLE} »`,
         !!f && f.sandbox === '' && f.doc.includes(ATTENDUS[b]) && f.doc.includes(MARQUE_EXEMPLE) && !/<script/i.test(f.doc),
         f && `${f.sandbox} ${f.doc.length}`);
@@ -2065,6 +2073,11 @@ if (SANS_APPLICATION) {
        base N ms », après « lecture ») ; et, en démonstration, aucune ligne
        « Base et téléphone » : la comparaison d'Opus Dev ne tourne que sur la
        vraie base. */
+    /* 2c-3b-4b (étape F, plan v2 §D.1), CHANGÉ EN LE DISANT : « Détails de
+       la fabrication » est la DERNIÈRE ligne du dépliant « Ce que montre cet
+       aperçu » (plus une rangée sous le document) — on ouvre le dépliant
+       d'abord ; « Revenir au document » le ferme (X2). */
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
     if (await parLibelleT('Détails de la fabrication').count()) {
       await toucherT(parLibelleT('Détails de la fabrication'));
       const detEpure = await texteT();
@@ -2093,6 +2106,11 @@ if (SANS_APPLICATION) {
     await attendre(600);
     await choisir('La carte', 'Classique', 'Compact', 'false|true|false', TETE_DU_CHOIX);
     verifier('La carte : Compact', (await cadreT() || '').includes('.designation { display: inline; }') && (await cadreT() || '').includes(TERRASSE));
+    /* 2c-3b-4b (étape F, plan v2 §D.1), CHANGÉ EN LE DISANT : « Détails de
+       la fabrication » est la DERNIÈRE ligne du dépliant « Ce que montre cet
+       aperçu » (plus une rangée sous le document) — on ouvre le dépliant
+       d'abord ; « Revenir au document » le ferme (X2). */
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
     if (await parLibelleT('Détails de la fabrication').count()) {
       await toucherT(parLibelleT('Détails de la fabrication'));
       const det = await texteT();
@@ -2122,6 +2140,89 @@ if (SANS_APPLICATION) {
       carteRevenue.includes(PHRASE_PAR_DEFAUT) && !carteRevenue.includes(LOGO_ILLISIBLE), carteRevenue.slice(0, 400));
     await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
     /* Fermer, rouvrir : l'aperçu repart d'Épuré. */
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.retourVoix));
+    await parLibelleT(RANGEE_VOIX).waitFor({ timeout: 8000 });
+
+    titre('II.11 2c-3b-4b (plan v2 §F.4) : la zone de validation à 45 points, chaque phrase COURTE sur deux lignes au plus, sans être coupée, et le document à 60 % au moins — à 393 × 852 et 320 × 568');
+    /* L'ÉTAT NATUREL d'un brouillon de la démonstration : l'entreprise de
+       démonstration garde ses cinq points, donc la règle « Pour le remettre »
+       parle (`completer`, une phrase, `suite: null`). Puis CHAQUE phrase que
+       la zone peut porter — les phrases courtes des règles, `nonValide`, et
+       les quatre étapes de la chaîne — est POSÉE dans le même élément, par
+       le DOM (une mesure de MISE EN PAGE : le même élément, ses styles, son
+       `numberOfLines={2}`), puis rendue. Les états à bouton (« Valider et
+       numéroter », « Refaire l’aperçu ») et `nonValide` par un vrai refus
+       se mesurent dans `mesure-devis` (section 4b), où l'entreprise de
+       démonstration est complétée par l'écran. */
+    /* Une précondition qui manque ARRÊTE la mesure (`exiger`, ici, est le
+       `require` de node). */
+    const doitII11 = (ok, m) => { if (!ok) throw new Error(`précondition non tenue — ${m}`); };
+    const TVZ = TEXTES_DE_LA_VALIDATION;
+    const CLES_DES_PHRASES = ['pasSurCetAppareil', 'basePasPrete', 'mettreAJour', 'motifsNonLus', 'completer', 'presentationInconnue',
+      'revenirALaPresentation', 'logoNonLu', 'logoIncomplet', 'logoAChoisir', 'marqueursSurLaPage', 'nonValide',
+      'etapeEnregistrement', 'etapeValidation', 'etapeFabrication', 'etapeRangement'];
+    const PHRASES_DE_LA_ZONE = CLES_DES_PHRASES.flatMap((k) => (k === 'revenirALaPresentation'
+      ? ['Épuré', 'Classique', 'Compact'].map((nom) => ({ cle: `${k} (${nom})`, texte: TVZ[k].replace('%', nom) }))
+      : [{ cle: k, texte: TVZ[k] }]));
+    doitII11(PHRASES_DE_LA_ZONE.every((p) => typeof p.texte === 'string' && p.texte.length > 0 && !p.texte.includes('%')),
+      `II.11 : les ${PHRASES_DE_LA_ZONE.length} phrases de la zone existent dans TEXTES_DE_LA_VALIDATION`);
+    await toucherT(parLibelleT(RANGEE_VOIX));
+    doitII11(await jusquaT(() => pt.locator('iframe').count().then((k) => k === 1), 30000), 'II.11 : l’aperçu s’ouvre');
+    await attendre(900);
+    /* La zone : la vue au filet d'un point, de la largeur de l'écran, qui
+       porte la phrase ; sa phrase : le texte de son enfant. */
+    const zoneT = () => pt.evaluate(() => {
+      const vw = window.innerWidth; const vh = window.innerHeight;
+      const zones = [...document.querySelectorAll('div')].filter((e) => getComputedStyle(e).borderTopWidth === '1px'
+        && Math.abs(e.getBoundingClientRect().width - vw) < 1 && e.children.length === 1 && e.firstElementChild.querySelector('div[dir="auto"]')
+        && e.getBoundingClientRect().height > 30 && e.getBoundingClientRect().height < 60);
+      const z = zones[zones.length - 1];
+      if (!z) return null;
+      const enfant = z.firstElementChild;
+      const phrase = enfant.querySelector('div[dir="auto"]');
+      const zb = z.getBoundingClientRect(); const eb = enfant.getBoundingClientRect(); const pb = phrase.getBoundingClientRect();
+      const lh = parseFloat(getComputedStyle(phrase).lineHeight) || 1;
+      return { h: zb.height, haut: zb.top, bas: zb.bottom, vh, enfantH: eb.height, phrase: phrase.innerText,
+        lignes: Math.round(pb.height / lh), coupee: phrase.scrollHeight > phrase.clientHeight + 1, taille: getComputedStyle(phrase).fontSize };
+    });
+    const poserLaPhrase = (t) => pt.evaluate((x) => {
+      const vw = window.innerWidth;
+      const z = [...document.querySelectorAll('div')].filter((e) => getComputedStyle(e).borderTopWidth === '1px'
+        && Math.abs(e.getBoundingClientRect().width - vw) < 1 && e.children.length === 1 && e.firstElementChild.querySelector('div[dir="auto"]')
+        && e.getBoundingClientRect().height > 30 && e.getBoundingClientRect().height < 60).pop();
+      if (!z) return false;
+      z.firstElementChild.querySelector('div[dir="auto"]').textContent = x;
+      return true;
+    }, t);
+    const z0 = await zoneT();
+    doitII11(!!z0 && PHRASES_DE_LA_ZONE.some((p) => p.texte === z0.phrase.trim()),
+      `II.11 : l’état naturel du brouillon montre une phrase de la zone (« ${z0 && z0.phrase} »)`);
+    noter('II.11 : l’état naturel', `« ${z0.phrase.trim()} »`);
+    const naturelle = z0.phrase;
+    let pire = null;
+    for (const [l, h] of [[393, 852], [320, 568]]) {
+      await pt.setViewportSize({ width: l, height: h });
+      await attendre(800);
+      const echecsII11 = [];
+      for (const ph of [{ cle: 'naturelle', texte: naturelle }, ...PHRASES_DE_LA_ZONE]) {
+        doitII11(await poserLaPhrase(ph.texte), `II.11 : la phrase « ${ph.cle} » est posée`);
+        await attendre(120);
+        const z = await zoneT();
+        const part = await partT();
+        const ratio = part && part.utile > 0 ? part.document / part.utile : 0;
+        const ok = !!z && Math.abs(z.h - 45) <= 0.6 && Math.abs(z.enfantH - 44) <= 0.6 && z.bas <= z.vh + 0.5 && z.lignes <= 2 && !z.coupee && ratio >= 0.6;
+        if (!ok) echecsII11.push(`${ph.cle} : ${JSON.stringify({ z, ratio })}`);
+        if (!pire || ratio < pire.ratio) pire = { ratio, cle: ph.cle, l, h };
+      }
+      verifier(`II.11 à ${l} × ${h} : l’état naturel et ${PHRASES_DE_LA_ZONE.length} phrases de la zone — la zone à 45 points (filet compris), son enfant `
+        + 'à 44, entière à l’écran ; chaque phrase sur deux lignes au plus, sans être coupée ; le document à 60 % au moins de la hauteur utile',
+      echecsII11.length === 0, echecsII11.slice(0, 4).join(' || '));
+      await captureT(`ii11-zone-${l}`);
+    }
+    noter('II.11 : la plus petite part du document', pire ? `${Math.round(100 * pire.ratio)} % (« ${pire.cle} », ${pire.l} × ${pire.h})` : '—');
+    await poserLaPhrase(naturelle);
+    await pt.setViewportSize({ width: 393, height: 852 });
+    await attendre(600);
     await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.retourVoix));
     await parLibelleT(RANGEE_VOIX).waitFor({ timeout: 8000 });
 

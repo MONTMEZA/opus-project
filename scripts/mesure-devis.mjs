@@ -11353,13 +11353,22 @@ const ECHEC_DEVIS_4A = 'Le document a été retiré, mais pas le devis : il rest
 const FAITE_4A = 'Devis DEV-2026-0001 supprimé. Son numéro ne sera redonné à aucun autre devis de ce compte.';
 const CORPS_4A = 'Il partira en entier, avec son document. Vous ne pourrez plus prouver ce que vous aviez validé. Son numéro '
   + '(DEV-2026-0001) ne sera redonné à aucun autre devis de ce compte.';
-/* Ce qui vient en 4b, et que rien en 4a ne doit montrer.
-   2c-3b-4b (étape D, plan v2 §D.5, ligne D du §11), CHANGÉ EN LE DISANT :
-   « Rouvrir » et « Ranger le document » existent désormais — sur l'iPhone
-   SEULEMENT ; AU NAVIGATEUR (où cette mesure tourne), la fiche dit leurs
-   phrases « sur iPhone » et ne montre aucun de ces boutons : la règle tient
-   donc toujours ici, et l'envoi n'existe toujours nulle part. */
-const RIEN_DE_4B = /Rouvrir|Ranger le document|Valider et numéroter|Envoyer à votre client/;
+/* 2c-3b-4b (étape F, plan v2 §F.4), CHANGÉ EN LE DISANT : la section 4a
+   PERD `RIEN_DE_4B` (« ce qui vient en 4b, et que rien en 4a ne doit
+   montrer ») — 4b existe. Ce qui reste vrai, et que la fiche garde au
+   NAVIGATEUR (où cette mesure tourne) : aucun BOUTON du document ni de la
+   validation (« Rouvrir » et « Ranger le document » vivent sur l'iPhone
+   seulement : la fiche dit leurs phrases « sur iPhone » ; « Valider et
+   numéroter » vit dans l'aperçu), et l'envoi n'existe nulle part (2c-4).
+   La règle se juge désormais sur les BOUTONS (leur nom accessible), plus
+   sur le texte : la section 4b, elle, lit « Ranger le document » dans un
+   bandeau. */
+const BOUTONS_HORS_DE_LA_FICHE = /^(Rouvrir le document|Ranger le document|Valider et numéroter|Envoyer à votre client)$/;
+const ENVOI_PAS_ENCORE = 'Envoyer à votre client';
+const boutonsHorsDeLaFiche = () => page.locator('button, [role="button"]').evaluateAll((es, src) => {
+  const re = new RegExp(src);
+  return es.map((e) => (e.getAttribute('aria-label') || e.innerText || '').trim()).filter((n) => re.test(n));
+}, BOUTONS_HORS_DE_LA_FICHE.source);
 const RANGER_SUR_IPHONE_4B = 'Le document de ce devis se fabrique et se range sur iPhone.';
 const OUVRIR_SUR_IPHONE_4B = 'Le document de ce devis s’ouvre sur iPhone.';
 const CARTES_4A = 'button[aria-label^="Ouvrir le brouillon "], button[aria-label^="Ouvrir le devis validé "]';
@@ -11467,8 +11476,9 @@ await section('2c-3b-4a : la fiche d’un devis « à ranger », puis celle d’
      « Ranger le document » n'est pas un bouton — sa phrase « sur iPhone ». */
   verifier('…au navigateur, la phrase « se fabrique et se range sur iPhone » (4b), et aucun bouton du document',
     t.includes(RANGER_SUR_IPHONE_4B) && !t.includes(OUVRIR_SUR_IPHONE_4B));
-  verifier('…rien de 4b (ni « Rouvrir », ni « Ranger le document », ni « Valider et numéroter », ni l’envoi), et aucun champ à remplir',
-    !RIEN_DE_4B.test(t) && (await page.locator('input, textarea').count()) === 0, t.match(RIEN_DE_4B) || '');
+  const horsDeLaFiche = await boutonsHorsDeLaFiche();
+  verifier('…au navigateur, aucun BOUTON « Rouvrir le document », « Ranger le document » ni « Valider et numéroter », aucun envoi, et aucun champ à remplir',
+    horsDeLaFiche.length === 0 && !t.includes(ENVOI_PAS_ENCORE) && (await page.locator('input, textarea').count()) === 0, horsDeLaFiche.join(' | '));
   const sup = await bouton('Supprimer ce devis').boundingBox();
   verifier(`« Supprimer ce devis » : 44 points par sa boîte (${sup && Math.round(sup.height)})`, !!sup && sup.height >= TOUCHE - 0.5);
   await jugerCibles('la fiche d’un devis « à ranger »');
@@ -11490,7 +11500,7 @@ await section('2c-3b-4a : la fiche d’un devis « à ranger », puis celle d’
     fige: t.includes(FIGE_4A),
     essai: t.includes(ESSAI_4A),
     pasLaPhraseARanger: !t.includes(A_RANGER_4A),
-    rienDe4b: !RIEN_DE_4B.test(t),
+    aucunBoutonHorsDeLaFiche: (await boutonsHorsDeLaFiche()).length === 0 && !t.includes(ENVOI_PAS_ENCORE),
     /* 2c-3b-4b (étape D, plan v2 §D.5, CODE-3) : le document de
        DEV-2026-0001 est relu RANGÉ dans l'espace de démonstration —
        « s'ouvre sur iPhone », au navigateur. */
@@ -11610,6 +11620,302 @@ await section('2c-3b-4a : supprimer un devis validé — la feuille et son numé
   } finally {
     await page.evaluate(() => { if (globalThis.__opusSuppressionDemo) globalThis.__opusSuppressionDemo(null); }).catch(() => {});
     await page.setViewportSize(TAILLE_4A).catch(() => {});
+  }
+});
+
+/* ======================================================================== */
+/*  2c-3b-4b, ÉTAPE F (plan v2 de la reprise, §F.4) — « VALIDER ET          */
+/*  NUMÉROTER », AU NAVIGATEUR, EN DÉMONSTRATION, AVEC DE VRAIS ÉVÉNEMENTS  */
+/*  TACTILES. Juste avant la section du vert (qui reste la dernière avant   */
+/*  M2 : la règle « s. » de `verifier-devis`). Une démonstration NEUVE (la  */
+/*  page rechargée : la suppression de 4a a retiré DEV-2026-0001),          */
+/*  « Mon entreprise » complétée PAR L'ÉCRAN, puis                          */
+/*  « Muret de clôture » : le bouton, la feuille, les refus posés par le     */
+/*  crochet `__opusValidationDemo`, la chaîne tenue, la chaîne jusqu'au      */
+/*  bout (au navigateur, le document « se fabrique sur iPhone »), la fiche   */
+/*  « à ranger » et « Mes devis ». Les phrases sont écrites ICI, en toutes  */
+/*  lettres : une mesure qui les importerait suivrait un texte fautif.       */
+/* ======================================================================== */
+const T4B = {
+  valider: 'Valider et numéroter',
+  titre: 'Valider et numéroter ce devis ?',
+  essai: 'Opus est en essai : chaque page de ce devis portera « Document d’essai — sans valeur », et le gardera.',
+  refaire: 'Refaire l’aperçu',
+  nonValide: 'Ce devis n’a pas été validé : le détail est dans « Ce que montre cet aperçu ».',
+  revenirEpure: 'Pour valider, revenez à « Épuré », la présentation de vos devis.',
+  enCours: 'Validation en cours : attendez la fin avant de quitter ce devis.',
+  coupure: 'La connexion s’est coupée pendant la validation : Opus ne sait pas encore si ce devis a été validé. Touchez de nouveau « Valider et numéroter » : s’il l’a été, il gardera son numéro.',
+  surIphone: 'Devis validé : DEV-2026-0003. Son document se fabrique sur iPhone : ouvrez ce devis dans Opus sur votre iPhone, puis touchez « Ranger le document ».',
+  rangerSurIphone: 'Le document de ce devis se fabrique et se range sur iPhone.',
+};
+/* Le jour de Paris d'aujourd'hui, JJ/MM/AAAA : celui que l'instantané de
+   démonstration porte, donc celui que la feuille doit dire. */
+const jourDeParis4b = () => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric' })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { date: `${p.day}/${p.month}/${p.year}`, annee: p.year };
+};
+/* LA ZONE (piste B) et la part du document, mesurées à une largeur. */
+const mesurerLaZone4b = (indice) => page.evaluate((ind) => {
+  const vw = window.innerWidth; const vh = window.innerHeight;
+  let barre = document.querySelector('[aria-label="Revenir au devis"]');
+  while (barre && barre.parentElement && barre.getBoundingClientRect().width < vw - 1) barre = barre.parentElement;
+  const f = document.querySelector('iframe');
+  const onglets = document.querySelector('[role="tablist"]');
+  const bo = onglets ? onglets.getBoundingClientRect() : null;
+  const basUtile = bo && bo.height > 0 && bo.top < vh ? bo.top : vh;
+  const hautUtile = barre ? barre.getBoundingClientRect().bottom : 0;
+  const doc = f ? (f.parentElement || f).getBoundingClientRect() : null;
+  const part = doc ? (Math.min(doc.bottom, basUtile) - Math.max(doc.top, hautUtile)) / (basUtile - hautUtile) : 0;
+  const cand = [...document.querySelectorAll('div,button')].filter((e) => e.getAttribute('aria-label') === ind || e.innerText.trim() === ind);
+  let zone = cand.length ? cand[cand.length - 1] : null;
+  while (zone && !(getComputedStyle(zone).borderTopWidth === '1px' && zone.getBoundingClientRect().width >= vw - 1)) zone = zone.parentElement;
+  const zb = zone ? zone.getBoundingClientRect() : null;
+  const enf = zone && zone.firstElementChild ? zone.firstElementChild.getBoundingClientRect() : null;
+  return { part, zone: zb ? { h: zb.height, bas: zb.bottom, enfantH: enf && enf.height, enfantL: enf && enf.width } : null, vh, vw };
+}, indice);
+const jugerLaZone4b = async (etiquette, indice, { bouton: estBouton = false } = {}) => {
+  for (const [l, h] of [[393, 852], [320, 568]]) {
+    await page.setViewportSize({ width: l, height: h });
+    await attendre(900);
+    const m = await mesurerLaZone4b(indice);
+    const z = m.zone;
+    verifier(`${etiquette} à ${l}×${h} : la zone ${z ? Math.round(z.h * 10) / 10 : '—'} points (filet compris), son enfant `
+      + `${z ? `${Math.round(z.enfantH)} × ${Math.round(z.enfantL)}` : '—'}${estBouton ? ` (le bouton : 44 × ${l - 32})` : ''}, entière à l’écran ; `
+      + `le document ${Math.round(100 * m.part)} % de la hauteur utile (≥ 60 %)`,
+    !!z && Math.abs(z.h - 45) < 0.6 && z.bas <= m.vh + 0.5 && Math.abs(z.enfantH - TOUCHE) < 0.6 && m.part >= 0.6
+      && (!estBouton || Math.abs(z.enfantL - (l - 32)) < 0.6), JSON.stringify(m));
+    await capture(`4b-${etiquette.replace(/[^\p{L}\d]+/gu, '-')}-${l}`);
+  }
+  await page.setViewportSize({ width: 393, height: 852 });
+  await attendre(600);
+};
+const choisirPresentation4b = async (nom) => {
+  await toucher(page.getByRole('button', { name: /^Présentation : / }).first());
+  await page.getByRole('radio').first().waitFor({ timeout: 4000 });
+  await toucher(page.getByRole('radio', { name: new RegExp(`^${nom}\\.`) }).first());
+  await jusqua(async () => (await page.getByRole('radio').count()) === 0 && (await page.locator('iframe').count()) > 0, 15000);
+  await attendre(1000);
+  const lu = await page.evaluate(() => { const d = document.querySelector('[aria-label^="Présentation : "]'); return d ? d.getAttribute('aria-label') : null; });
+  exiger(lu === `Présentation : ${nom}`, `la présentation choisie dit « Présentation : ${nom} » (« ${lu} »)`);
+};
+const boutonValider4b = () => page.getByRole('button', { name: T4B.valider, exact: true });
+const ouvrirLApercu4b = async () => {
+  await toucher(parLibelle(RANGEE_APERCU));
+  await jusqua(async () => (await page.locator('iframe').count()) > 0, 15000);
+  await attendre(900);
+};
+/* Le bandeau rouge recouvre la rangée : on attend qu'il parte avant de
+   toucher (`toucher` refuse une cible recouverte). */
+const sansBandeau4b = () => jusqua(async () => (await page.locator('[aria-label^="Erreur : "], [aria-label^="Confirmation : "]').count()) === 0, 25000, 300);
+const confirmerLaValidation4b = async () => {
+  await toucher(boutonValider4b().first());
+  await page.getByText(T4B.titre, { exact: true }).first().waitFor({ timeout: 4000 });
+  await attendre(400);
+  await toucher(boutonValider4b().last());
+};
+
+await section('2c-3b-4b : « Valider et numéroter » — le bouton (44 × 361 à 393, 44 × 288 à 320), la feuille exacte, OP029 (« Refaire l’aperçu », un aller-retour de présentation : B23), OP031, la chaîne tenue, puis la chaîne jusqu’au bout (au navigateur : « se fabrique sur iPhone », en ROUGE), la fiche « à ranger » et « Mes devis » (plan v2 §F.4)', async () => {
+  const tailleAvant = page.viewportSize();
+  let etape = 'la démonstration neuve';
+  try {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await page.goto(`http://localhost:${PORT}`, { waitUntil: 'domcontentloaded' });
+    await jusqua(async () => (await page.getByText('JE SUIS UN PROFESSIONNEL').count()) > 0
+      || (await page.getByRole('tab', { name: 'Profil' }).count()) > 0, 120000, 500);
+    if (await page.getByText('JE SUIS UN PROFESSIONNEL').count()) {
+      await toucher(page.getByText('JE SUIS UN PROFESSIONNEL').first());
+      await attendre(3000);
+    }
+    if (await page.getByText('Plus tard').first().count()) { await toucher(page.getByText('Plus tard').first()); await attendre(800); }
+    exiger(/MODE DÉMONSTRATION/.test(await texte()), 'la page rechargée est en démonstration, sur le compte pro');
+    await allerAMesDevis();
+    await ouvrirLeDevis('Muret de clôture');
+
+    etape = '« Mon entreprise » complétée par l’écran';
+    await ouvrirLaListe();
+    await toucher(bouton(POINTS_DEMO[0]));
+    await parLibelle('Fermer « Mon entreprise »').waitFor({ timeout: 6000 });
+    await bouton('Enregistrer mes informations de devis').waitFor({ timeout: 6000 });
+    await attendre(600);
+    await toucher(page.getByRole('radio', { name: 'Un montant', exact: true }));
+    await toucher(parLibelle('Capital social, en euros'));
+    await taper('1000');
+    await toucher(parLibelle('Choisir mon médiateur dans la liste officielle'));
+    await parLibelle('Chercher un médiateur dans la liste officielle').waitFor({ timeout: 6000 });
+    await toucher(page.getByRole('button', { name: /\. Site\s*:\s/ }).first());
+    const adresse = page.getByPlaceholder(/^Telle qu.elle figure sur votre contrat/).first();
+    await adresse.waitFor({ timeout: 6000 });
+    await toucher(adresse);
+    await taper('Adresse de démonstration du médiateur');
+    await toucher(page.getByPlaceholder(/^Comment se déroulent vos travaux/).first());
+    await taper('Texte de démonstration — vos modalités d’exécution.');
+    await toucher(page.getByPlaceholder(/^Comment un client vous adresse une réclamation/).first());
+    await taper('Texte de démonstration — vos réclamations.');
+    await enregistrerMonEntreprise();
+    await jusqua(async () => (await pointsDeLEntreprise()) === 1, DELAI_ECRITURE + 4000);
+    await toucher(bouton(POINTS_DEMO[4]));
+    await parLibelle('Fermer « Mon entreprise »').waitFor({ timeout: 6000 });
+    await bouton('Enregistrer mes informations de devis').waitFor({ timeout: 6000 });
+    await attendre(600);
+    await toucher(page.getByRole('switch', { name: /^Je ne facture pas de frais de déplacement/ }).first());
+    await enregistrerMonEntreprise();
+    exiger(await jusqua(async () => (await pointsDeLEntreprise()) === 0, DELAI_ECRITURE + 4000), '« Votre entreprise — aucun point »');
+    await fermerLaListe();
+
+    etape = 'le bouton';
+    await ouvrirLApercu4b();
+    verifier('l’aperçu de « Muret de clôture » : UN bouton « Valider et numéroter »', (await boutonValider4b().count()) === 1);
+    await jugerLaZone4b('le bouton', T4B.valider, { bouton: true });
+
+    etape = 'la feuille';
+    await toucher(boutonValider4b().first());
+    await page.getByText(T4B.titre, { exact: true }).first().waitFor({ timeout: 4000 });
+    const { date, annee } = jourDeParis4b();
+    const CORPS = `Il prendra le prochain numéro de vos devis de ${annee}, avec la date du ${date} : c’est cette date qui sera imprimée `
+      + 'dessus, et sa durée de validité (30 jours) court à partir d’elle. Ensuite, il ne se modifiera plus : vous pourrez seulement le '
+      + 'supprimer, et son numéro ne sera redonné à aucun autre devis de ce compte.';
+    const tf = net(await texteLu());
+    const noms = await page.locator('[aria-modal="true"] button, [aria-modal="true"] [role="button"]').evaluateAll((es) => es.map((e) => (e.getAttribute('aria-label') || e.innerText || '').trim()).filter(Boolean));
+    const iV = noms.lastIndexOf(T4B.valider);
+    const iA = noms.indexOf('Annuler');
+    verifier(`la feuille, mot pour mot : « ${T4B.titre} », le corps daté du jour de Paris (${date}), la ligne de l’essai, puis « Valider et `
+      + 'numéroter » AVANT « Annuler »', tf.includes(T4B.titre) && tf.includes(CORPS) && tf.includes(T4B.essai) && iV >= 0 && iA > iV,
+    `${JSON.stringify(noms)} — ${tf.slice(-700)}`);
+    await capture('4b-feuille');
+    await toucher(page.getByRole('button', { name: 'Annuler', exact: true }).last());
+    await attendre(500);
+    verifier('« Annuler » ferme la feuille : rien n’est validé, le bouton est toujours là',
+      !(await texteLu()).includes(T4B.titre) && (await boutonValider4b().count()) === 1);
+
+    etape = '« Classique »';
+    await choisirPresentation4b('Classique');
+    const vuClassique = await jusqua(async () => (await texteLu()).includes(T4B.revenirEpure), 8000);
+    verifier('en « Classique » (une présentation qui n’est pas celle de « Mon entreprise ») : « Pour valider, revenez à « Épuré »… », et aucun bouton',
+      !!vuClassique && (await boutonValider4b().count()) === 0);
+    await jugerLaZone4b('revenez à Épuré', T4B.revenirEpure);
+    await choisirPresentation4b('Épuré');
+    verifier('…de retour en « Épuré » : le bouton revient', !!await jusqua(async () => (await boutonValider4b().count()) === 1, 8000));
+
+    etape = 'OP029';
+    await page.evaluate(() => globalThis.__opusValidationDemo('OP029'));
+    await confirmerLaValidation4b();
+    const vu29 = await jusqua(async () => (await page.getByRole('button', { name: T4B.refaire, exact: true }).count()) === 1, 8000);
+    verifier('OP029 : « Refaire l’aperçu » À LA PLACE du bouton — jamais « Valider et numéroter » (B1)',
+      !!vu29 && (await boutonValider4b().count()) === 0);
+    await capture('4b-op029');
+    await sansBandeau4b();
+    await jugerLaZone4b('refaire', T4B.refaire, { bouton: true });
+    await choisirPresentation4b('Classique');
+    await attendre(1200);
+    await choisirPresentation4b('Épuré');
+    await attendre(1200);
+    verifier('…après un aller-retour de présentation : toujours « Refaire l’aperçu », jamais le bouton (B23 : l’issue tient à la LECTURE, pas à la carte)',
+      (await page.getByRole('button', { name: T4B.refaire, exact: true }).count()) === 1 && (await boutonValider4b().count()) === 0);
+    await page.evaluate(() => globalThis.__opusValidationDemo(null));
+    await toucher(bouton(T4B.refaire));
+    verifier('« Refaire l’aperçu » RELIT, et le bouton revient', !!await jusqua(async () => (await boutonValider4b().count()) === 1, 10000));
+
+    etape = 'OP031';
+    await page.evaluate(() => globalThis.__opusValidationDemo('OP031'));
+    await confirmerLaValidation4b();
+    const vu31 = await jusqua(async () => (await texteLu()).includes(T4B.nonValide), 8000);
+    verifier('OP031 : « Ce devis n’a pas été validé… » dans la rangée, ni « Valider et numéroter » ni « Refaire l’aperçu »',
+      !!vu31 && (await boutonValider4b().count()) === 0 && (await page.getByRole('button', { name: T4B.refaire, exact: true }).count()) === 0);
+    await capture('4b-op031');
+    await sansBandeau4b();
+    await jugerLaZone4b('non validé', T4B.nonValide);
+    await page.evaluate(() => globalThis.__opusValidationDemo(null));
+    await toucher(page.getByRole('button', { name: 'Revenir au devis', exact: true }).first());
+    await attendre(800);
+    await ouvrirLApercu4b();
+    verifier('un aperçu NEUF efface l’issue : le bouton revient', !!await jusqua(async () => (await boutonValider4b().count()) === 1, 8000));
+
+    etape = 'la chaîne tenue';
+    /* En démonstration, la chaîne est trop brève pour un second appui au
+       doigt : la confirmation et la sortie partent dans le MÊME tour (le
+       verrou de la chaîne se pose avant le premier `await`). La coupure
+       laisse le devis en brouillon : chaque essai se refait. */
+    const SORTIES = [
+      ['« ‹ Devis »', '[aria-label="Revenir au devis"]'],
+      ['la flèche du haut', '[aria-label="Revenir en arrière"]'],
+      ['le premier onglet', '[role="tab"]'],
+      ['le dernier onglet', '[role="tablist"] [role="tab"]:last-child'],
+    ];
+    for (const [nom, sel] of SORTIES) {
+      await sansBandeau4b();
+      await toucher(boutonValider4b().first());
+      await page.getByText(T4B.titre, { exact: true }).first().waitFor({ timeout: 4000 });
+      await attendre(500);
+      await page.evaluate(() => globalThis.__opusValidationDemo('coupure'));
+      const r = await page.evaluate((s) => {
+        const conf = [...document.querySelectorAll('[role="button"],button')].filter((e) => e.getAttribute('aria-label') === 'Valider et numéroter').pop();
+        const sortie = document.querySelector(s);
+        if (conf) conf.click();
+        if (sortie) sortie.click();
+        return { conf: !!conf, sortie: !!sortie };
+      }, sel);
+      const vu = await jusqua(async () => (await texte()).includes(T4B.enCours), 3000, 60);
+      await attendre(1500);
+      const encore = (await page.locator('iframe').count()) > 0;
+      verifier(`la chaîne tenue contre ${nom} : « Validation en cours… », et l’aperçu toujours là`, !!vu && encore && r.conf && r.sortie, JSON.stringify(r));
+      await page.evaluate(() => globalThis.__opusValidationDemo(null));
+      await jusqua(async () => (await boutonValider4b().count()) === 1, 10000);
+    }
+    noter('la déconnexion', 'non touchée ici : son bouton vit sur « Mon profil », hors de l’aperçu ; elle passe par la même garde (`quitterSaisieDevis` → `sortir`, F.7 de verifier-devis)');
+
+    etape = 'la chaîne jusqu’au bout';
+    await sansBandeau4b();
+    await page.evaluate(() => {
+      window.__etapes4b = [];
+      const o = new MutationObserver(() => {
+        const t = document.body.innerText;
+        for (const e of ['Enregistrement avant de valider…', 'Validation…', 'Fabrication du document…', 'Rangement du document…']) {
+          if (t.includes(e) && !window.__etapes4b.includes(e)) window.__etapes4b.push(e);
+        }
+      });
+      o.observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await confirmerLaValidation4b();
+    const fin = await jusqua(async () => (await texte()).includes(T4B.surIphone), 15000, 100);
+    const etapesVues = await page.evaluate(() => window.__etapes4b || []);
+    verifier(`la chaîne jusqu’au bout, au NAVIGATEUR : « ${T4B.surIphone.slice(0, 60)}… » — elle s’arrête après le numéro, le document `
+      + `se fabriquant sur iPhone (étapes vues : ${etapesVues.join(' → ') || 'aucune'})`, !!fin && etapesVues.includes('Enregistrement avant de valider…'));
+    const rouge = await page.evaluate((p) => {
+      const e = [...document.querySelectorAll('[aria-label^="Erreur : "], [aria-label^="Confirmation : "]')].find((x) => (x.getAttribute('aria-label') || '').includes(p.slice(0, 40)));
+      if (!e) return null;
+      let x = e;
+      while (x && getComputedStyle(x).backgroundColor === 'rgba(0, 0, 0, 0)') x = x.parentElement;
+      return { fond: x ? getComputedStyle(x).backgroundColor : null, erreur: (e.getAttribute('aria-label') || '').startsWith('Erreur : ') };
+    }, T4B.surIphone);
+    verifier(`…ce bandeau est ROUGE (${rouge && rouge.fond}, \`C.bad\`), un échec après le numéro (N13)`,
+      !!rouge && rouge.erreur && rouge.fond === rgbDuTheme('bad') && rouge.fond === 'rgb(180, 67, 43)', JSON.stringify(rouge));
+    const tf2 = net(await texteLu());
+    verifier('…et la FICHE de DEV-2026-0003 s’ouvre : « Document à ranger », la phrase « se fabrique et se range sur iPhone », aucun bouton du document',
+      tf2.includes('DEVIS DEV-2026-0003') && tf2.includes('Document à ranger') && tf2.includes(T4B.rangerSurIphone)
+      && (await page.getByRole('button', { name: /Ranger le document|Rouvrir le document/ }).count()) === 0, tf2.slice(0, 500));
+    await capture('4b-fiche-0003');
+
+    etape = '« Mes devis »';
+    await sansBandeau4b();
+    await toucher(parLibelle('Revenir en arrière'));
+    await jusqua(async () => (await page.getByText('Nouveau devis', { exact: true }).count()) > 0, 8000);
+    await attendre(1000);
+    const libelles = (await page.locator('button[aria-label^="Ouvrir le devis validé "]').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')))).map(net);
+    verifier('« Mes devis » : DEV-2026-0003, « Muret de clôture », le client FIGÉ (Mme Martin), « Total TTC » FIGÉ, document à ranger',
+      libelles.includes('Ouvrir le devis validé DEV-2026-0003, Muret de clôture, Mme Martin, Total TTC 2 098,80 €, document à ranger'),
+    libelles.join(' | '));
+    const pas = await pastillesDeMesDevis();
+    const valide = pas.find((p) => p && p.texte === 'Validé');
+    verifier(`la pastille « Validé » sur l’encre (${valide && valide.fond}, \`C.ink\`)`, !!valide && valide.fond === rgbDuTheme('ink')
+      && valide.fond === 'rgb(26, 27, 25)', JSON.stringify(pas));
+    await capture('4b-mes-devis');
+  } catch (e) {
+    throw new Error(`${etape} : ${e && e.message}`);
+  } finally {
+    await page.evaluate(() => { if (typeof globalThis.__opusValidationDemo === 'function') globalThis.__opusValidationDemo(null); }).catch(() => {});
+    await page.setViewportSize(tailleAvant).catch(() => {});
+    await attendre(400);
   }
 });
 

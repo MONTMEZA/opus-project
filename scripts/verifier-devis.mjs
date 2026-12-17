@@ -19404,6 +19404,1183 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
   }
 }
 
+/* ================================================================== */
+/*  2c-3b-4b, ÉTAPE F — « VALIDER ET NUMÉROTER » (plan v2 de la         */
+/*  reprise, §F.0 à §F.13). La décision du bouton, la confirmation, la  */
+/*  chaîne et « Ranger le document » FAITES TOURNER sous `node`, avec de */
+/*  faux outils ; ce que les écrans en font, LU DANS L'ARBRE (TypeScript) */
+/*  — jamais un motif sur le texte brut quand l'ordre des instructions    */
+/*  compte. La numérotation suit celle de la construction perdue          */
+/*  (`docs/reprise-2c-3b-4b/3-banc.md`), pour que le banc se rejoue sans  */
+/*  traduction ; les règles de `peutValider` sont numérotées comme le      */
+/*  plan v2 (§A.1 : « liste vide » est la 6, la présentation la 7, le logo */
+/*  la 8, les crochets la 9, la confirmation la 10).                       */
+/* ================================================================== */
+console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la confirmation, la chaîne, la fiche, FAITES TOURNER ; les écrans lus dans l’arbre');
+{
+  const V = await import('../src/lib/validation-devis.js');
+  const INSTF = await import('../src/lib/instantane-devis.js');
+  const ETF = await import('../src/lib/etapes-apercu.js');
+  const DDF = await import('../src/lib/document-devis.js');
+  const COMPF = await import('../src/lib/composition-apercu.js');
+  const EXF = await import('../src/data/apercu-exemples.js');
+  const T = D.TEXTES_DE_LA_VALIDATION;
+  const VR = INSTF.VERSIONS_DU_RENDU;
+  const TRIPLET = Object.freeze({ instantane: INSTF.VERSION_INSTANTANE, composition: VR.composition, gabarit: VR.gabarit });
+  /* L'ARBRE d'un fichier de l'application (JSX compris) et l'impression d'un
+     nœud SANS SES COMMENTAIRES, blancs réduits : ce qu'on compare. */
+  const imprimeur = ts.createPrinter({ removeComments: true });
+  const arbreDe = (f) => ts.createSourceFile(f, lire(f), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+  const imprime = (n, sf) => imprimeur.printNode(ts.EmitHint.Unspecified, n, sf).replace(/\s+/g, ' ').trim();
+  /* La fonction `nom` d'un fichier : `function nom(…)` ou `const nom = (…) =>`
+     (`useCallback` compris : la flèche est son premier argument). */
+  function fonctionDe(sf, nom) {
+    let trouve = null;
+    const visiter = (n) => {
+      if (trouve) return;
+      if (ts.isFunctionDeclaration(n) && n.name && n.name.text === nom) { trouve = n; return; }
+      if (ts.isVariableDeclaration(n) && n.name && ts.isIdentifier(n.name) && n.name.text === nom && n.initializer) {
+        let init = n.initializer;
+        if (ts.isCallExpression(init) && init.arguments.length && /useCallback/.test(init.expression.getText(sf))) [init] = init.arguments;
+        if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) { trouve = init; return; }
+      }
+      ts.forEachChild(n, visiter);
+    };
+    visiter(sf);
+    return trouve;
+  }
+  const instructionsDe = (fn) => (fn && fn.body && ts.isBlock(fn.body) ? [...fn.body.statements] : []);
+
+  /* ---------------------------------------------------------------- */
+  /* F.0 LE FICHIER DE LA DÉCISION n'importe que ses six fichiers purs, */
+  /*     et ne lit aucune horloge (plan v2 §A ; B22).                    */
+  /* ---------------------------------------------------------------- */
+  {
+    const SRC = sansCommentairesJs(lire('src/lib/validation-devis.js'));
+    const ATTENDUS = {
+      './devis.js': ['TEXTES_DE_LA_VALIDATION', 'remplirTexte'],
+      './erreurs.js': ['REFUS_VALIDATION', 'estUnRefusDefinitif', 'messageClair'],
+      './etapes-apercu.js': ['PHRASES_DE_LA_SEANCE', 'PRESENTATIONS_DE_L_ECRAN', 'nomDeLaPresentation', 'phraseDeLEnregistrement'],
+      './instantane-devis.js': ['STATUTS_EDITEUR', 'VERSIONS_DU_RENDU', 'VERSION_INSTANTANE'],
+      './entreprise.js': ['dateFrancaise'],
+      './formats.js': ['nombreDe'],
+    };
+    const mods = modulesDe(SRC);
+    const imps = importsDe(SRC);
+    const fautifs = imps.filter((i) => json(i.noms) !== json([...(ATTENDUS[i.de] || ['?'])].sort())).map((i) => `${i.de} {${i.noms.join(', ')}}`);
+    const HORLOGE = /\bnew\s+Date\b|\bDate\s*\.\s*now\b|\bDate\s*\(|\bjourAParis\s*\(|\bperformance\s*\.\s*now\b|\bsetTimeout\s*\(|\bsetInterval\s*\(/;
+    verifier('F.0 `validation-devis.js` n’importe que ses six fichiers purs, nom par nom (`devis.js`, `erreurs.js`, `etapes-apercu.js`, '
+      + '`instantane-devis.js`, `entreprise.js`, `formats.js`), sans `require` ni `import()` ; et AUCUNE horloge (ni `new Date`, ni '
+      + '`Date.now`, ni `Date(`, ni `jourAParis(`, ni minuteur) : la date de la confirmation vient de l’instantané (B22)',
+    json([...mods].sort()) === json(Object.keys(ATTENDUS).sort()) && instructionsDImport(SRC) === mods.length && imps.length === 6
+      && fautifs.length === 0 && !/\brequire\s*\(|\bimport\s*\(/.test(SRC) && !HORLOGE.test(SRC),
+    `${json(mods)} ; ${fautifs.join(' ; ')} ; horloge : ${(SRC.match(HORLOGE) || ['aucune'])[0]}`);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* F.1 LA DÉCISION DU BOUTON (`peutValider`, plan v2 §A.1), FAITE      */
+  /*     TOURNER : la garde 0, chaque règle en échec SEULE et ses formes */
+  /*     limites, la table du logo, puis L'ORDRE (les paires).           */
+  /* ---------------------------------------------------------------- */
+  const EMP = '0123456789abcdef0123456789abcdef';
+  const ETAT_OK = Object.freeze({
+    etape: 'pret', exemple: false, valide: false, faits: { exemple: false },
+    devis: { id: 'DV', statut: 'brouillon' },
+    validation: { empreinte: EMP, rendus: [{ ...TRIPLET }], statut: 'essai' },
+    motifs: [], presentation: 'epure', presentationEnregistree: 'epure', presentationInconnue: false,
+    logoEntier: 'aucun', crochets: 0,
+    instantane: { jour: '2026-06-15', annee: 2026, devis: { validite_jours: 30 }, emetteur: { presentation_devis: 'epure' } },
+  });
+  const avec = (modif) => { const e = JSON.parse(JSON.stringify(ETAT_OK)); if (modif) modif(e); return e; };
+  {
+    const BOUTON = { visible: true, phrase: null, cle: null, suite: 'valider' };
+    const MUET = { visible: false, phrase: null, cle: null, suite: null };
+    const refus = (cle, suite = null, phrase = T[cle]) => ({ visible: false, phrase, cle, suite });
+    /* Les phrases remplies, en toutes lettres. */
+    const REVENIR_EPURE = 'Pour valider, revenez à « Épuré », la présentation de vos devis.';
+    const REVENIR_CLASSIQUE = 'Pour valider, revenez à « Classique », la présentation de vos devis.';
+    const plusGrand = { ...TRIPLET, gabarit: TRIPLET.gabarit + 1 };
+    const plusPetit = { ...TRIPLET, instantane: TRIPLET.instantane - 1 };
+    const cas = [
+      /* La garde 0 : MUETTE, Android compris. */
+      ['garde 0 : un aperçu qui se lit encore', avec((e) => { e.etape = 'lecture'; }), 'ios', MUET],
+      ['garde 0 : un refus', avec((e) => { e.etape = 'refus'; }), 'ios', MUET],
+      ['garde 0 : un exemple', avec((e) => { e.exemple = true; }), 'ios', MUET],
+      ['garde 0 : les faits d’un exemple', avec((e) => { e.faits.exemple = true; }), 'ios', MUET],
+      ['garde 0 : la page d’un devis validé', avec((e) => { e.valide = true; }), 'ios', MUET],
+      ['garde 0 : un devis remis', avec((e) => { e.devis.statut = 'remis'; }), 'ios', MUET],
+      ['garde 0 : sans `validation`', avec((e) => { delete e.validation; }), 'ios', MUET],
+      ['garde 0 : un état absent', null, 'ios', MUET],
+      ['garde 0 avant Android', avec((e) => { e.exemple = true; }), 'android', MUET],
+      ['tout est bon, sur l’iPhone', avec(), 'ios', BOUTON],
+      ['tout est bon, au navigateur', avec((e) => { e.etape = 'web'; }), 'web', BOUTON],
+      /* 1. l'appareil */
+      ['1 : Android', avec(), 'android', refus('pasSurCetAppareil')],
+      /* 2. la forme de la base */
+      ['2 : une empreinte de 31 caractères', avec((e) => { e.validation.empreinte = EMP.slice(1); }), 'ios', refus('basePasPrete')],
+      ['2 : une empreinte de 33 caractères', avec((e) => { e.validation.empreinte = `${EMP}0`; }), 'ios', refus('basePasPrete')],
+      ['2 : une empreinte en majuscules', avec((e) => { e.validation.empreinte = EMP.toUpperCase(); }), 'ios', refus('basePasPrete')],
+      ['2 : sans empreinte', avec((e) => { e.validation.empreinte = null; }), 'ios', refus('basePasPrete')],
+      ['2 : des rendus qui ne sont pas une liste', avec((e) => { e.validation.rendus = { ...TRIPLET }; }), 'ios', refus('basePasPrete')],
+      /* 3. la version */
+      ['3 : aucun triplet', avec((e) => { e.validation.rendus = []; }), 'ios', refus('basePasPrete')],
+      ['3 : un triplet de la base plus GRAND', avec((e) => { e.validation.rendus = [plusGrand]; }), 'ios', refus('mettreAJour')],
+      ['3 : un triplet de la base plus PETIT', avec((e) => { e.validation.rendus = [plusPetit]; }), 'ios', refus('basePasPrete')],
+      ['3 : le triplet, ses clés dans l’ordre de la base', avec((e) => {
+        e.validation.rendus = [{ gabarit: TRIPLET.gabarit, instantane: TRIPLET.instantane, composition: TRIPLET.composition }];
+      }), 'ios', BOUTON],
+      ['3 : le triplet en textes', avec((e) => {
+        e.validation.rendus = [{ instantane: String(TRIPLET.instantane), composition: String(TRIPLET.composition), gabarit: String(TRIPLET.gabarit) }];
+      }), 'ios', refus('basePasPrete')],
+      ['3 : le triplet parmi d’autres', avec((e) => { e.validation.rendus = [null, plusPetit, { ...TRIPLET }]; }), 'ios', BOUTON],
+      /* 4. le statut d'Opus */
+      ['4 : un statut inconnu', avec((e) => { e.validation.statut = 'inconnu'; }), 'ios', refus('mettreAJour')],
+      ['4 : sans statut', avec((e) => { e.validation.statut = null; }), 'ios', refus('mettreAJour')],
+      ...INSTF.STATUTS_EDITEUR.map((s) => [`4 : le statut « ${s} »`, avec((e) => { e.validation.statut = s; }), 'ios', BOUTON]),
+      /* 5. la liste lue */
+      ['5 : la liste non lue', avec((e) => { e.motifs = null; }), 'ios', refus('motifsNonLus', 'refaire')],
+      ['5 : une liste qui n’est pas une liste', avec((e) => { e.motifs = {}; }), 'ios', refus('motifsNonLus', 'refaire')],
+      /* 6. …et vide */
+      ['6 : un point reste', avec((e) => { e.motifs = [{ cle: 'devis_client' }]; }), 'ios', refus('completer')],
+      /* 7. la présentation */
+      ['7 : la présentation enregistrée inconnue de cette version (M-5), « Épuré » montrée',
+        avec((e) => { e.presentationInconnue = true; }), 'ios', refus('presentationInconnue')],
+      ['7 : une présentation enregistrée que la liste ne connaît pas', avec((e) => { e.presentationEnregistree = 'moderne'; }), 'ios',
+        refus('presentationInconnue')],
+      ['7 : « Classique » montrée, « Épuré » enregistrée', avec((e) => { e.presentation = 'classique'; }), 'ios',
+        refus('revenirALaPresentation', null, REVENIR_EPURE)],
+      ['7 : « Épuré » montrée, « Classique » enregistrée', avec((e) => { e.presentationEnregistree = 'classique'; }), 'ios',
+        refus('revenirALaPresentation', null, REVENIR_CLASSIQUE)],
+      ['7 : « Compact » montrée et enregistrée', avec((e) => { e.presentation = 'compact'; e.presentationEnregistree = 'compact'; }), 'ios', BOUTON],
+      ['7 : rien d’enregistré, « Épuré » montrée', avec((e) => { e.presentationEnregistree = null; }), 'ios', BOUTON],
+      ['7 : rien d’enregistré, « Compact » montrée', avec((e) => { e.presentationEnregistree = null; e.presentation = 'compact'; }), 'ios',
+        refus('revenirALaPresentation', null, REVENIR_EPURE)],
+      /* 8. le logo — LA TABLE (8 lignes) */
+      ['8 : aucun logo enregistré', avec((e) => { e.logoEntier = 'aucun'; }), 'ios', BOUTON],
+      ['8 : un logo entier', avec((e) => { e.logoEntier = 'entier'; }), 'ios', BOUTON],
+      ['8 : un logo non lu', avec((e) => { e.logoEntier = 'non_lu'; }), 'ios', refus('logoNonLu', 'refaire')],
+      ['8 : un logo arrivé en partie', avec((e) => { e.logoEntier = 'tronque'; }), 'ios', refus('logoIncomplet', 'refaire')],
+      ['8 : un logo illisible', avec((e) => { e.logoEntier = 'illisible'; }), 'ios', refus('logoAChoisir')],
+      ['8 : un logo introuvable', avec((e) => { e.logoEntier = 'introuvable'; }), 'ios', refus('logoAChoisir')],
+      ['8 : un logo jamais jugé (`undefined`)', avec((e) => { delete e.logoEntier; }), 'ios', refus('logoNonLu', 'refaire')],
+      ['8 : une valeur inconnue', avec((e) => { e.logoEntier = 'bizarre'; }), 'ios', refus('logoNonLu', 'refaire')],
+      /* 9. les crochets */
+      ['9 : un crochet sur la page', avec((e) => { e.crochets = 1; }), 'ios', refus('marqueursSurLaPage')],
+      ['9 : trois crochets', avec((e) => { e.crochets = 3; }), 'ios', refus('marqueursSurLaPage')],
+      ['9 : un nombre qui n’est pas entier', avec((e) => { e.crochets = 0.5; }), 'ios', refus('marqueursSurLaPage')],
+      ['9 : des crochets non comptés', avec((e) => { e.crochets = null; }), 'ios', refus('marqueursSurLaPage')],
+      ['9 : « 0 » en texte', avec((e) => { e.crochets = '0'; }), 'ios', refus('marqueursSurLaPage')],
+      /* 10. la confirmation se compose */
+      ['10 : sans validité', avec((e) => { e.instantane.devis.validite_jours = null; }), 'ios', refus('basePasPrete')],
+      ['10 : une validité de 0 jour', avec((e) => { e.instantane.devis.validite_jours = 0; }), 'ios', refus('basePasPrete')],
+      ['10 : un 31 février', avec((e) => { e.instantane.jour = '2026-02-31'; }), 'ios', refus('basePasPrete')],
+      ['10 : une année qui n’est pas celle du jour', avec((e) => { e.instantane.annee = 2025; }), 'ios', refus('basePasPrete')],
+      ['10 : sans instantané', avec((e) => { delete e.instantane; }), 'ios', refus('basePasPrete')],
+    ];
+    const ecarts = cas.filter(([, etat, plat, attendu]) => json(V.peutValider(etat, plat)) !== json(attendu))
+      .map(([nom, etat, plat]) => `${nom} → ${json(V.peutValider(etat, plat))}`);
+    verifier(`F.1 \`peutValider\` faite tourner sur ${cas.length} cas : la garde 0 muette (Android compris), chaque règle en échec SEULE avec sa `
+      + 'phrase, sa clé et sa `suite` (« Refaire l’aperçu » pour la liste non lue et un logo non lu ou arrivé en partie, rien sinon), ses '
+      + 'formes limites (empreinte de 31 et 33 caractères, majuscules, rendus qui ne sont pas une liste, triplet aux clés dans un autre ordre, '
+      + 'triplet plus grand ou plus petit, statut inconnu, présentation enregistrée inconnue avec « Épuré » montrée — M-5 —, crochets non '
+      + 'entiers), et le NOM réel de la présentation enregistrée (décision Q4)',
+    cas.length >= 45 && ecarts.length === 0, ecarts.slice(0, 4).join(' | '));
+    /* LA TABLE ELLE-MÊME, faite tourner valeur par valeur (et pas
+       seulement ses textes) : chaque jugement du logo, sa clé, sa `suite`
+       et sa phrase — écrites ICI, en toutes lettres. */
+    const TABLE_DU_LOGO = [
+      ['aucun', null, null], ['entier', null, null],
+      ['non_lu', 'logoNonLu', 'refaire'], ['tronque', 'logoIncomplet', 'refaire'],
+      ['illisible', 'logoAChoisir', null], ['introuvable', 'logoAChoisir', null],
+      [undefined, 'logoNonLu', 'refaire'], ['bizarre', 'logoNonLu', 'refaire'],
+    ];
+    const ecartsLogo = TABLE_DU_LOGO.filter(([valeur, cle, suite]) => {
+      const d = V.peutValider(avec((e) => { if (valeur === undefined) delete e.logoEntier; else e.logoEntier = valeur; }), 'ios');
+      return cle === null ? !(d.visible === true && d.suite === 'valider') : !(d.cle === cle && d.suite === suite && d.phrase === T[cle]);
+    }).map(([valeur]) => String(valeur));
+    verifier('F.1 LA TABLE DU LOGO (N8, N8bis), FAITE TOURNER sur ses huit lignes : aucun et entier laissent le bouton ; non lu, jamais jugé et '
+      + 'inconnu → « n’a pas pu être lu » et « Refaire l’aperçu » ; arrivé en partie → « n’est arrivé qu’en partie » (jamais « n’a pas pu être '
+      + 'lu ») et « Refaire l’aperçu » ; illisible et introuvable → « Mon entreprise », sans suite',
+    ecartsLogo.length === 0 && T.logoIncomplet === 'Votre logo n’est arrivé qu’en partie : refaites l’aperçu pour valider ce devis.'
+      && !/pas pu être lu/.test(T.logoIncomplet) && T.logoNonLu !== T.logoIncomplet && /« Mon entreprise »/.test(T.logoAChoisir),
+    `${ecartsLogo.join(', ')} — ${T.logoIncomplet}`);
+
+    /* L'ORDRE : les règles en échec DEUX À DEUX — la PREMIÈRE parle. La
+       paire (5, 6) est IMPOSSIBLE (une liste non lue ne peut pas porter un
+       point), et la paire (2, 10) ne se DISTINGUE pas (les deux disent
+       `basePasPrete`, la même phrase) : jouée, mais elle ne prouve rien. La
+       paire (3, 4) prend la forme « plus petit » de la règle 3, sinon les
+       deux diraient `mettreAJour`. */
+    const CASSE = {
+      1: { plat: 'android', seul: refus('pasSurCetAppareil') },
+      2: { e: (e) => { e.validation.empreinte = EMP.slice(1); }, seul: refus('basePasPrete') },
+      3: { e: (e) => { e.validation.rendus = [plusGrand]; }, seul: refus('mettreAJour') },
+      4: { e: (e) => { e.validation.statut = 'inconnu'; }, seul: refus('mettreAJour') },
+      5: { e: (e) => { e.motifs = null; }, seul: refus('motifsNonLus', 'refaire') },
+      6: { e: (e) => { e.motifs = [{ cle: 'devis_client' }]; }, seul: refus('completer') },
+      7: { e: (e) => { e.presentation = 'classique'; }, seul: refus('revenirALaPresentation', null, REVENIR_EPURE) },
+      8: { e: (e) => { e.logoEntier = 'illisible'; }, seul: refus('logoAChoisir') },
+      9: { e: (e) => { e.crochets = 2; }, seul: refus('marqueursSurLaPage') },
+      10: { e: (e) => { e.instantane.devis.validite_jours = null; }, seul: refus('basePasPrete') },
+    };
+    const CASSE_3_PETIT = { e: (e) => { e.validation.rendus = [plusPetit]; }, seul: refus('basePasPrete') };
+    const seules = Object.entries(CASSE).filter(([, c]) => json(V.peutValider(avec(c.e), c.plat || 'ios')) !== json(c.seul)).map(([k]) => k);
+    const paires = [];
+    for (let i = 1; i <= 10; i += 1) {
+      for (let j = i + 1; j <= 10; j += 1) {
+        if (i === 5 && j === 6) continue;
+        const a = i === 3 && j === 4 ? CASSE_3_PETIT : CASSE[i];
+        const b = CASSE[j];
+        const etat = avec((e) => { if (a.e) a.e(e); if (b.e) b.e(e); });
+        const recu = V.peutValider(etat, a.plat || b.plat || 'ios');
+        paires.push({ i, j, juste: json(recu) === json(a.seul), distingue: a.seul.cle !== b.seul.cle || a.seul.phrase !== b.seul.phrase, recu: recu.cle });
+      }
+    }
+    const fausses = paires.filter((p) => !p.juste);
+    const nonDistinguees = paires.filter((p) => !p.distingue).map((p) => `${p.i}-${p.j}`);
+    verifier(`F.1 L’ORDRE des dix règles : sur les ${paires.length} paires en échec ensemble (la paire 5-6 est impossible), c’est la PREMIÈRE `
+      + 'qui parle — sa phrase, sa clé, sa `suite` (S54, S55, B5 : « liste vide » remise après les crochets rougit ici) ; chaque cassure '
+      + 'seule rend bien sa règle ; une seule paire ne se distingue pas (2-10, la même phrase)',
+    paires.length === 44 && fausses.length === 0 && seules.length === 0 && json(nonDistinguees) === json(['2-10']),
+    `${fausses.map((p) => `${p.i}-${p.j} → ${p.recu}`).join(', ')} ; cassures fausses : ${seules.join(', ')} ; non distinguées : ${nonDistinguees.join(', ')}`);
+
+    /* `faitsDeLaPage` : SIX clés, et `logoEntier` recopié parmi les six
+       valeurs de `etatDuLogoLu`, `null` sinon (N19). */
+    const cles = Object.keys(ETF.faitsDeLaPage({}) || {});
+    const valeurs = ['aucun', 'entier', 'non_lu', 'tronque', 'illisible', 'introuvable'];
+    const recopie = valeurs.every((v) => ETF.faitsDeLaPage({ logoEntier: v }).logoEntier === v)
+      && ETF.faitsDeLaPage({ logoEntier: 'bizarre' }).logoEntier === null && ETF.faitsDeLaPage({}).logoEntier === null;
+    verifier('F.1 `faitsDeLaPage` : SIX clés exactement (`exemple`, `decennale`, `justificatifs`, `neuf`, `logo`, `logoEntier`), et '
+      + '`logoEntier` recopié parmi les six valeurs que la composition rend — `null` pour toute autre (N19)',
+    json(cles) === json(['exemple', 'decennale', 'justificatifs', 'neuf', 'logo', 'logoEntier']) && recopie, json(cles));
+
+    /* `etatDuLogoLu` (composition-apercu.js), LA SEULE qui juge le logo —
+       pour l'aperçu (`faitsDeLApercu`) ET pour la page validée
+       (`composerLeDevisValide`). Le logo de démonstration (un PNG entier),
+       puis le MÊME privé de sa fin, puis des octets qui ne sont pas une
+       image. */
+    const CH = 'PRO/logo-1786000000000.png';
+    const brut = Buffer.from(EXF.LOGO_DEMO, 'base64');
+    const tronque = brut.subarray(0, brut.length - 12).toString('base64');
+    const lignes = [
+      ['sans chemin', null, null, 'aucun'],
+      ['adresse', { chemin: CH, echec: 'adresse' }, CH, 'non_lu'],
+      ['téléchargement', { chemin: CH, echec: 'telechargement' }, CH, 'non_lu'],
+      ['délai', { chemin: CH, echec: 'delai' }, CH, 'non_lu'],
+      ['réseau', { chemin: CH, echec: 'reseau' }, CH, 'non_lu'],
+      ['introuvable', { chemin: CH, echec: 'introuvable' }, CH, 'introuvable'],
+      ['taille', { chemin: CH, echec: 'taille' }, CH, 'illisible'],
+      ['lecture', { chemin: CH, echec: 'lecture' }, CH, 'illisible'],
+      ['illisible', { chemin: CH, echec: 'illisible' }, CH, 'illisible'],
+      ['démonstration', { chemin: CH, echec: 'demonstration' }, CH, 'illisible'],
+      ['une cause inconnue', { chemin: CH, echec: 'autre' }, CH, 'non_lu'],
+      ['aucun logo lu', null, CH, 'non_lu'],
+      ['le logo d’un autre chemin', { chemin: 'PRO/logo-1.png', base64: EXF.LOGO_DEMO }, CH, 'non_lu'],
+      ['des octets qui ne sont pas une image', { chemin: CH, base64: Buffer.from('pas une image du tout').toString('base64') }, CH, 'illisible'],
+      ['le PNG privé de sa fin', { chemin: CH, base64: tronque }, CH, 'tronque'],
+      ['le PNG entier', { chemin: CH, base64: EXF.LOGO_DEMO }, CH, 'entier'],
+    ];
+    const fautes = lignes.filter(([, logo, chemin, attendu]) => COMPF.etatDuLogoLu(logo, chemin) !== attendu)
+      .map(([nom, logo, chemin]) => `${nom} → ${COMPF.etatDuLogoLu(logo, chemin)}`);
+    verifier(`F.1 \`etatDuLogoLu\` sur ${lignes.length} lectures : sans chemin « aucun » ; une lecture ratée (adresse, téléchargement, délai, `
+      + 'réseau, cause inconnue, rien de lu, un autre chemin) « non_lu » ; « introuvable » ; une image refusée (taille, lecture, '
+      + 'illisible, démonstration, octets qui ne sont pas une image) « illisible » ; le PNG privé de sa fin « tronque » ; entier « entier »',
+    fautes.length === 0, fautes.join(' | '));
+
+    /* `compterLesCrochets` : chaque « [à compléter : » et chaque « [pour un
+       particulier : » de la page, « voir l’en-tête » COMPRIS (B4) ; rien
+       d'autre ; `null` pour ce qui n'est pas une page. */
+    const crochets = [
+      ['<p>Rien à compléter.</p>', 0],
+      ['<p>[à compléter : votre capital social]</p>', 1],
+      ['<p>[à compléter : voir l’en-tête]</p><p>[à compléter : voir l’en-tête]</p>', 2],
+      ['<p>[pour un particulier : votre médiateur de la consommation]</p>', 1],
+      ['<p>[prochaine version d’Opus : la suite]</p><p>[à compléter</p>', 0],
+      ['', 0],
+    ];
+    const crochetsFaux = crochets.filter(([h, n]) => COMPF.compterLesCrochets(h) !== n).map(([h]) => h);
+    verifier('F.1 `compterLesCrochets` : « [à compléter : … » et « [pour un particulier : … », « voir l’en-tête » compris (B4), rien d’autre ; '
+      + '`null` pour ce qui n’est pas une page',
+    crochetsFaux.length === 0 && COMPF.compterLesCrochets(null) === null && COMPF.compterLesCrochets(undefined) === null, crochetsFaux.join(' | '));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* F.2 LA CONFIRMATION (plan v2 §A.2 ; S59, N14), FAITE TOURNER :     */
+  /*     datée par l'INSTANTANÉ, jamais par le téléphone — dans trois    */
+  /*     fuseaux et sous deux horloges fausses —, et la même date que    */
+  /*     celle que la page validée imprime.                              */
+  /* ---------------------------------------------------------------- */
+  {
+    const CORPS_15_06 = 'Il prendra le prochain numéro de vos devis de 2026, avec la date du 15/06/2026 : c’est cette date qui sera imprimée '
+      + 'dessus, et sa durée de validité (30 jours) court à partir d’elle. Ensuite, il ne se modifiera plus : vous pourrez seulement le '
+      + 'supprimer, et son numéro ne sera redonné à aucun autre devis de ce compte.';
+    const ESSAI = 'Opus est en essai : chaque page de ce devis portera « Document d’essai — sans valeur », et le gardera.';
+    const c = V.confirmationDeLaValidation(avec());
+    const micro = V.confirmationDeLaValidation(avec((e) => { e.validation.statut = 'micro'; }));
+    const unJour = V.confirmationDeLaValidation(avec((e) => { e.instantane.devis.validite_jours = 1; }));
+    verifier('F.2 la confirmation, mot pour mot : « Valider et numéroter ce devis ? », son corps (l’année, la date du jour de l’instantané, '
+      + '« 30 jours »), la ligne de l’essai pour le statut « essai » seulement, « Valider et numéroter », « Annuler » ; « 1 jour » au singulier',
+    !!c && c.titre === 'Valider et numéroter ce devis ?' && c.corps === CORPS_15_06 && c.essai === ESSAI && c.confirmer === 'Valider et numéroter'
+      && c.annuler === 'Annuler' && !!micro && micro.essai === null && micro.corps === CORPS_15_06
+      && !!unJour && unJour.corps.includes('sa durée de validité (1 jour) court'), json(c));
+    /* Trois jours, chacun comparé à la date que la PAGE validée imprime
+       (`documentDuDevisValide(…).enTete.date`, sans « Date : »). */
+    const baseInst = JSON.parse(lire('supabase/cas-instantane.json')).cas[0].base;
+    const jours = ['2026-06-15', '2026-12-31', '2027-01-01'].map((jour) => {
+      const annee = Number(jour.slice(0, 4));
+      const conf = V.confirmationDeLaValidation(avec((e) => { e.instantane.jour = jour; e.instantane.annee = annee; }));
+      const page = DDF.documentDuDevisValide({ ...baseInst, jour, annee }, {}, { numero: `DEV-${annee}-0001` }).enTete.date.replace(/^Date : /, '');
+      return { jour, page, conf: conf ? (conf.corps.match(/avec la date du ([0-9/]+) :/) || [])[1] : null, annee: conf ? conf.corps.includes(`de vos devis de ${annee},`) : false };
+    });
+    verifier('F.2 la date de la confirmation est, au caractère près, celle que la page validée imprimera (15/06/2026, 31/12/2026, 01/01/2027), '
+      + 'et l’année est celle du jour',
+    jours.every((x) => x.conf && x.conf === x.page && x.annee) && json(jours.map((x) => x.page)) === json(['15/06/2026', '31/12/2026', '01/01/2027']),
+    json(jours));
+    /* Trois fuseaux, deux horloges fausses : un processus enfant qui
+       remplace `Date` (sans argument : 1999, puis 2099) et `Date.now`. */
+    const script = `
+      const vraie = Date;
+      const an = Number(process.env.AN_FAUX);
+      class Fausse extends vraie { constructor(...a) { if (a.length === 0) super(vraie.UTC(an, 0, 1)); else super(...a); } static now() { return vraie.UTC(an, 0, 1); } }
+      globalThis.Date = Fausse;
+      const V = await import(${JSON.stringify(pathToFileURL(path.join(RACINE, 'src/lib/validation-devis.js')).href)});
+      const e = ${JSON.stringify(ETAT_OK)};
+      const c = V.confirmationDeLaValidation(e);
+      process.stdout.write(JSON.stringify(c && c.corps));`;
+    const corps = [];
+    for (const tz of ['Europe/Paris', 'America/Martinique', 'Pacific/Kiritimati']) {
+      for (const an of [1999, 2099]) {
+        const r = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', env: { ...process.env, TZ: tz, AN_FAUX: String(an) } });
+        corps.push({ tz, an, corps: (() => { try { return JSON.parse(r.stdout); } catch { return `ERREUR ${r.stderr.slice(0, 160)}`; } })() });
+      }
+    }
+    verifier('F.2 …dans trois fuseaux (Paris, les Antilles, Kiritimati) et sous deux horloges fausses (1999, 2099) : le MÊME corps, au caractère '
+      + 'près (N14 : une date prise au téléphone rougit)',
+    corps.length === 6 && corps.every((x) => x.corps === CORPS_15_06), corps.filter((x) => x.corps !== CORPS_15_06).map((x) => `${x.tz} ${x.an} : ${x.corps}`).join(' | '));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* F.3 UNE PORTE (M-2, N23, X3) : hors de `validation-devis.js`, la     */
+  /*     décision et la confirmation ne sont appelées qu'UNE fois chacune */
+  /*     dans tout `src/`, par l'aperçu — relevé dans l'ARBRE de chaque   */
+  /*     fichier (un appel, une référence, un alias).                     */
+  /* ---------------------------------------------------------------- */
+  {
+    const fichiers = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src', 'App.js', 'index.js'], { cwd: RACINE, encoding: 'utf8' })
+      .stdout.split('\n').filter((f) => /\.(js|jsx|ts|tsx)$/.test(f) && f !== 'src/lib/validation-devis.js');
+    const releve = { peutValider: [], confirmationDeLaValidation: [] };
+    for (const f of fichiers) {
+      let sf;
+      try { sf = arbreDe(f); } catch { continue; }
+      const visiter = (n) => {
+        if (ts.isIdentifier(n) && Object.prototype.hasOwnProperty.call(releve, n.text)) {
+          const p = n.parent;
+          const genre = ts.isImportSpecifier(p) ? 'import' : (ts.isCallExpression(p) && p.expression === n ? 'appel' : 'reference');
+          releve[n.text].push(`${f}:${genre}`);
+        }
+        ts.forEachChild(n, visiter);
+      };
+      visiter(sf);
+    }
+    const attendu = ['src/components/ApercuDevis.js:import', 'src/components/ApercuDevis.js:appel'];
+    verifier('F.3 UNE PORTE (M-2, N23, X3), relevée dans l’arbre de TOUT `src/` (et `App.js`, `index.js`) : `peutValider` et '
+      + '`confirmationDeLaValidation` importées et appelées UNE fois chacune, dans `ApercuDevis.js` seulement — aucune autre référence, '
+      + 'aucun alias, ni la saisie ni la carte',
+    json(releve.peutValider.sort()) === json([...attendu].sort()) && json(releve.confirmationDeLaValidation.sort()) === json([...attendu].sort()),
+    json(releve));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* F.4 LA CHAÎNE (`validerEtRanger`, plan v2 §A.3), FAITE TOURNER sur  */
+  /*     de FAUX outils qui tiennent un journal : chaque scénario rend   */
+  /*     son issue (genre, clé, suite, phrase), puis LES NEUF GARANTIES  */
+  /*     sont vérifiées sur TOUS les scénarios à la fois.                */
+  /* ---------------------------------------------------------------- */
+  const NUM = 'DEV-2026-0007';
+  const URI = 'file:///cache/devis-valides/DV-3.pdf';
+  const CHEMIN_LOGO = 'PRO/logo-1786000000000.png';
+  const BLOC = Object.freeze({ devis_id: 'DV', empreinte: EMP, instantane: { emetteur: { logo_chemin: null } } });
+  const BLOC_LOGO = Object.freeze({ devis_id: 'DV', empreinte: EMP, instantane: { emetteur: { logo_chemin: CHEMIN_LOGO } } });
+  const RELU = (bloc = BLOC) => ({ ok: true, devis: { id: 'DV', statut: 'remis', numero: NUM, proId: 'PRO' }, bloc });
+  const OK_NUM = Object.freeze({ ok: true, numero: NUM, remisLe: '2026-06-15T10:00:00Z', annee: 2026, rang: 7, deja: false });
+  const COUPURE = Object.freeze({ ok: false, coupure: true });
+  const LEVE = (message) => ({ leve: new Error(message) });
+  const rendre = (x) => { if (x && x.leve instanceof Error) throw x.leve; return x; };
+  /* Une suite de réponses (la dernière se répète), ou une réponse fixe. */
+  const serie = (x, defaut) => {
+    if (!Array.isArray(x)) { const v = x === undefined ? defaut : x; return () => v; }
+    let i = 0;
+    return () => (i < x.length ? x[i++] : x[x.length - 1]);
+  };
+  const refusBase = (code, message) => ({ ok: false, code, erreur: { code, message }, definitif: ERR.estUnRefusDefinitif({ code }) });
+  const RV = ERR.REFUS_VALIDATION;
+  const rempli = (cle, ...v) => D.remplirTexte(T[cle], ...v);
+  const clairF = (e) => { const t = ERR.messageClair(e); return `${t.charAt(0).toUpperCase()}${t.slice(1)}`; };
+  /* Le message que la base rend pour OP003 « déjà validé » : le numéro est
+     REMPLI par la base (la copie de `REFUS_VALIDATION` garde sa place). */
+  const OP003_RECU = D.remplirTexte(RV.OP003_deja, 'DEV-2026-0003');
+  const SESSION = 'Votre session a peut-être expiré : fermez Opus, rouvrez-le et reconnectez-vous, puis réessayez.';
+
+  function chaineFausse(sc = {}) {
+    const journal = [];
+    const appels = { valider: [], fabriquer: [], purger: [], envoyer: [], ranger: [], effacer: [], logo: [] };
+    const v0 = V.creerVerrouDesDevis();
+    if (sc.occupe) v0.prendre('DV');
+    const verrou = {
+      prendre: (id) => { journal.push('prendre'); return v0.prendre(id); },
+      rendre: (id) => { journal.push('rendre'); v0.rendre(id); },
+      tient: (id) => v0.tient(id),
+    };
+    const val = serie(sc.valider, OK_NUM);
+    const rel = serie(sc.relire, RELU(sc.bloc || BLOC));
+    const intr = serie(sc.interrompu, false);
+    const gen = serie(sc.generation, 1);
+    const outils = {
+      devisId: 'DV', proId: 'PRO', plateforme: sc.plateforme || 'ios', etat: 'etat' in sc ? sc.etat : avec(), verrou,
+      aRanger: sc.aRanger || [],
+      purger: (g) => { journal.push('purger'); appels.purger.push(g); },
+      enregistrer: async () => { journal.push('enregistrer'); return rendre('enregistrer' in sc ? sc.enregistrer : { ok: true }); },
+      interrompu: () => { journal.push('interrompu'); return rendre(intr()); },
+      valider: async (d) => { journal.push('valider'); appels.valider.push(d); return rendre(val()); },
+      relireLeDevisValide: async () => { journal.push('relire'); return rendre(rel()); },
+      lireLeLogo: async (c) => { journal.push('logo'); appels.logo.push(c); return rendre('logo' in sc ? sc.logo : { chemin: c, base64: 'QUJD' }); },
+      generation: () => { journal.push('generation'); return rendre(gen()); },
+      fabriquer: async (x) => {
+        journal.push('fabriquer'); appels.fabriquer.push(x);
+        return rendre('fabriquer' in sc ? sc.fabriquer : { ok: true, uri: URI, octets: 52000 });
+      },
+      envoyer: async (x) => { journal.push('envoyer'); appels.envoyer.push(x); return rendre('envoyer' in sc ? sc.envoyer : { ok: true }); },
+      ranger: async (id) => { journal.push('ranger'); appels.ranger.push(id); return rendre('ranger' in sc ? sc.ranger : { ok: true, deja: false }); },
+      effacerLaPaire: (u) => { journal.push('effacer'); appels.effacer.push(u); if (sc.effacerLeve) throw new Error('disque'); },
+      etapes: (nom) => { journal.push(`etape:${nom}`); if (sc.etapesLeve) throw new Error('écran'); },
+    };
+    return { outils, journal, appels, v0 };
+  }
+
+  const nonRangePh = rempli('documentNonRange', NUM);
+  const SCENARIOS = [
+    { nom: 'tout va bien', sc: {}, att: { genre: 'ok', cle: 'devisValide', phrase: rempli('devisValide', NUM), valider: 1, oui: ['ranger', 'effacer'] } },
+    { nom: 'un autre geste tient le verrou', sc: { occupe: true }, att: { genre: 'occupe', cle: 'gesteEnCours', phrase: T.gesteEnCours, valider: 0, pas: ['purger', 'enregistrer'] } },
+    { nom: 'une empreinte de 31 caractères', sc: { etat: avec((e) => { e.validation.empreinte = EMP.slice(1); }) },
+      att: { genre: 'refus', suite: 'revenir', cle: 'basePasPrete', phrase: T.basePasPrete, valider: 0, pas: ['enregistrer'] } },
+    { nom: 'sans état', sc: { etat: null }, att: { genre: 'refus', suite: 'revenir', cle: 'basePasPrete', valider: 0 } },
+    { nom: 'l’enregistrement lève (réseau)', sc: { enregistrer: LEVE('Network request failed') },
+      att: { genre: 'reessayable', phrase: clairF(new Error('Network request failed')), valider: 0 } },
+    { nom: 'une ligne pas encore en base', sc: { enregistrer: { ok: false, enCours: 1 } },
+      att: { genre: 'bloque', cle: 'pasValide', phrase: 'Ce devis n’est pas validé : 1 ligne n’est pas encore en base.', valider: 0 } },
+    { nom: 'un bilan illisible', sc: { enregistrer: null }, att: { genre: 'bloque', cle: 'pasValide', valider: 0 } },
+    { nom: 'la séance arrêtée avant l’appel', sc: { interrompu: [true] }, att: { genre: 'interrompu', phrase: null, valider: 0 } },
+    { nom: 'OP029', sc: { valider: refusBase('OP029', RV.OP029) }, att: { genre: 'refus', suite: 'refaire', code: 'OP029', phrase: RV.OP029, valider: 1 } },
+    { nom: 'OP029 sans message', sc: { valider: { ok: false, code: 'OP029' } }, att: { genre: 'refus', suite: 'refaire', phrase: RV.OP029, valider: 1 } },
+    { nom: 'OP030', sc: { valider: refusBase('OP030', RV.OP030_un) }, att: { genre: 'refus', suite: 'refaire', code: 'OP030', phrase: RV.OP030_un, valider: 1 } },
+    ...['OP027', 'OP028', 'OP031', 'OP033'].map((code) => ({
+      nom: code, sc: { valider: refusBase(code, RV[code]) }, att: { genre: 'refus', suite: 'revenir', code, phrase: RV[code], valider: 1 },
+    })),
+    { nom: 'OP032', sc: { valider: refusBase('OP032', RV.OP032_logo) }, att: { genre: 'refus', suite: 'revenir', code: 'OP032', phrase: RV.OP032_logo, valider: 1 } },
+    { nom: 'OP003 (validé ailleurs)', sc: { valider: { ok: false, code: 'OP003', passation: true, erreur: { code: 'OP003', message: OP003_RECU } } },
+      att: { genre: 'passation', code: 'OP003', phrase: OP003_RECU, valider: 1, pas: ['fabriquer', 'relire'] } },
+    { nom: 'OP003 sans drapeau', sc: { valider: { ok: false, code: 'OP003', erreur: { code: 'OP003', message: OP003_RECU } } },
+      att: { genre: 'passation', code: 'OP003', valider: 1 } },
+    { nom: 'la fonction absente (PGRST202)', sc: { valider: refusBase('PGRST202', 'Could not find the function public.valider_devis') },
+      att: { genre: 'refus', suite: 'revenir', cle: 'basePasPrete', phrase: T.basePasPrete, valider: 1 } },
+    { nom: 'la fonction absente (42883)', sc: { valider: refusBase('42883', 'function public.valider_devis(uuid) does not exist') },
+      att: { genre: 'refus', suite: 'revenir', cle: 'basePasPrete', valider: 1 } },
+    { nom: 'la session perdue (42501)', sc: { valider: refusBase('42501', 'permission denied for function valider_devis') },
+      att: { genre: 'refus', suite: 'revenir', phrase: SESSION, valider: 1 } },
+    { nom: 'un interblocage (40P01)', sc: { valider: refusBase('40P01', 'deadlock detected') }, att: { genre: 'reessayable', code: '40P01', valider: 1 } },
+    { nom: 'une requête arrêtée (57014)', sc: { valider: refusBase('57014', 'canceling statement due to statement timeout') },
+      att: { genre: 'reessayable', code: '57014', valider: 1 } },
+    { nom: 'une erreur sans code connu', sc: { valider: refusBase('XX000', 'boom') }, att: { genre: 'reessayable', valider: 1 } },
+    { nom: 'un refus définitif inconnu', sc: { valider: { ok: false, code: 'OP099', definitif: true, erreur: { code: 'OP099', message: 'Refus inventé.' } } },
+      att: { genre: 'refus', suite: 'revenir', phrase: 'Refus inventé.', valider: 1 } },
+    { nom: 'une coupure, puis le numéro', sc: { valider: [COUPURE, OK_NUM] }, att: { genre: 'ok', valider: 2 } },
+    { nom: 'deux coupures, la relecture dit « validé »', sc: { valider: COUPURE }, att: { genre: 'ok', valider: 2 } },
+    { nom: 'deux coupures, la relecture dit « brouillon »', sc: { valider: COUPURE, relire: { ok: true, devis: { id: 'DV', statut: 'brouillon' }, bloc: null } },
+      att: { genre: 'coupure', cle: 'coupureValidation', phrase: T.coupureValidation, valider: 2, pas: ['fabriquer'] } },
+    { nom: 'deux coupures, la relecture lève', sc: { valider: COUPURE, relire: LEVE('réseau') }, att: { genre: 'coupure', cle: 'coupureValidation', valider: 2 } },
+    { nom: 'l’appel lève, puis le numéro', sc: { valider: [LEVE('Network request failed'), OK_NUM] }, att: { genre: 'ok', valider: 2 } },
+    { nom: 'l’appel rend rien, deux fois', sc: { valider: null, relire: { ok: false } }, att: { genre: 'coupure', valider: 2 } },
+    { nom: 'validé sans numéro : relu', sc: { valider: { ok: true } }, att: { genre: 'ok', valider: 1 } },
+    { nom: 'une coupure, puis OP003', sc: { valider: [COUPURE, refusBase('OP003', OP003_RECU)] }, att: { genre: 'passation', valider: 2 } },
+    { nom: 'une coupure, puis OP027', sc: { valider: [COUPURE, refusBase('OP027', RV.OP027)] }, att: { genre: 'refus', suite: 'revenir', valider: 2 } },
+    { nom: 'après le numéro, la relecture échoue', sc: { relire: { ok: false } },
+      att: { genre: 'numerote', cle: 'documentNonRange', phrase: nonRangePh, valider: 1, pas: ['fabriquer', 'envoyer'] } },
+    { nom: 'après le numéro, la relecture dit « brouillon »', sc: { relire: { ok: true, devis: { id: 'DV', statut: 'brouillon' }, bloc: BLOC } },
+      att: { genre: 'numerote', cle: 'documentNonRange', pas: ['fabriquer'] } },
+    { nom: 'la séance arrêtée après le numéro', sc: { interrompu: [false, true] }, att: { genre: 'numerote', cle: 'documentNonRange', pas: ['fabriquer'] } },
+    { nom: 'un logo figé : lu, puis passé à la fabrique', sc: { bloc: BLOC_LOGO }, att: { genre: 'ok', oui: ['logo'] } },
+    { nom: 'la lecture du logo lève', sc: { bloc: BLOC_LOGO, logo: LEVE('réseau') }, att: { genre: 'ok', logoPasse: { chemin: CHEMIN_LOGO, echec: 'reseau' } } },
+    { nom: 'le logo d’un autre chemin', sc: { bloc: BLOC_LOGO, logo: { chemin: 'PRO/autre.png', base64: 'QUJD' } },
+      att: { genre: 'ok', logoPasse: { chemin: CHEMIN_LOGO, echec: 'reseau' } } },
+    { nom: 'la fabrique lève', sc: { fabriquer: LEVE('Out of memory') },
+      att: { genre: 'numerote', cle: 'documentNonRange', detail: clairF(new Error('Out of memory')), pas: ['envoyer'] } },
+    { nom: 'au navigateur, la fabrique refuse', sc: { plateforme: 'web', fabriquer: { ok: false, etape: 'fabrication' } },
+      att: { genre: 'numerote', cle: 'fabricationSurIphone', phrase: rempli('fabricationSurIphone', NUM), pas: ['envoyer'] } },
+    { nom: 'sur l’iPhone, la fabrique refuse avec sa phrase', sc: { fabriquer: { ok: false, phrase: 'Votre logo est illisible.' } },
+      att: { genre: 'numerote', cle: 'fabricationRefusee', phrase: rempli('fabricationRefusee', NUM, 'Votre logo est illisible.') } },
+    { nom: 'une présentation inconnue', sc: { fabriquer: { ok: false, raison: 'presentation_inconnue' } },
+      att: { genre: 'numerote', cle: 'fabricationRefusee', phrase: rempli('fabricationRefusee', NUM, T.presentationInconnue) } },
+    { nom: 'sur l’iPhone, la fabrique refuse sans phrase', sc: { fabriquer: { ok: false } }, att: { genre: 'numerote', cle: 'documentNonRange', phrase: nonRangePh } },
+    { nom: 'un document de plus de 10 Mo', sc: { fabriquer: { ok: true, uri: URI, octets: V.TAILLE_MAX_DU_DOCUMENT + 1 } },
+      att: { genre: 'numerote', cle: 'documentTropLourd', phrase: T.documentTropLourd, oui: ['effacer'], pas: ['envoyer'] } },
+    { nom: 'un document d’exactement 10 Mo', sc: { fabriquer: { ok: true, uri: URI, octets: V.TAILLE_MAX_DU_DOCUMENT } }, att: { genre: 'ok' } },
+    { nom: 'la séance arrêtée après la fabrique', sc: { interrompu: [false, false, true] }, att: { genre: 'numerote', cle: 'documentNonRange', pas: ['envoyer'] } },
+    { nom: 'l’envoi : « déjà là »', sc: { envoyer: { ok: true, dejaLa: true } }, att: { genre: 'ok', oui: ['ranger'] } },
+    { nom: 'l’envoi : « déjà là » sans ok', sc: { envoyer: { ok: false, dejaLa: true } }, att: { genre: 'ok', oui: ['ranger'] } },
+    { nom: 'l’envoi : trop lourd', sc: { envoyer: { ok: false, tropLourd: true } },
+      att: { genre: 'numerote', cle: 'documentTropLourd', oui: ['effacer'], pas: ['ranger'] } },
+    { nom: 'l’envoi : raison trop lourd', sc: { envoyer: { ok: false, raison: 'trop_lourd' } }, att: { genre: 'numerote', cle: 'documentTropLourd' } },
+    { nom: 'l’envoi s’est coupé', sc: { envoyer: COUPURE }, att: { genre: 'numerote', cle: 'envoiCoupe', phrase: rempli('envoiCoupe', NUM), pas: ['ranger'] } },
+    { nom: 'l’envoi lève', sc: { envoyer: LEVE('réseau') }, att: { genre: 'numerote', cle: 'envoiCoupe' } },
+    { nom: 'l’envoi refusé par le stockage', sc: { envoyer: { ok: false, refus: true, phrase: 'Opus ne remplace jamais un fichier.' } },
+      att: { genre: 'numerote', cle: 'documentNonRange', detail: 'Opus ne remplace jamais un fichier.', pas: ['ranger'] } },
+    { nom: 'une déconnexion pendant l’envoi (la génération change)', sc: { generation: [1, 2] },
+      att: { genre: 'numerote', cle: 'documentNonRange', oui: ['effacer'], pas: ['ranger'] } },
+    { nom: 'la génération lève', sc: { generation: LEVE('disque') }, att: { genre: 'numerote', cle: 'documentNonRange', oui: ['effacer'], pas: ['ranger'] } },
+    { nom: 'le rangement refuse', sc: { ranger: { ok: false, code: 'OP034' } }, att: { genre: 'numerote', cle: 'documentNonRange', pas: ['effacer'] } },
+    { nom: 'le rangement lève', sc: { ranger: LEVE('réseau') }, att: { genre: 'numerote', cle: 'documentNonRange', pas: ['effacer'] } },
+    { nom: 'le rangement : « déjà »', sc: { ranger: { ok: true, deja: true } }, att: { genre: 'ok' } },
+    { nom: 'des devis à ranger, en double', sc: { aRanger: ['X', 'DV', 'X', null, 'Y'] }, att: { genre: 'ok', purge: ['DV', 'X', 'Y'] } },
+    { nom: 'une annonce d’étape qui lève', sc: { etapesLeve: true }, att: { genre: 'ok' } },
+    { nom: 'l’effacement de la paire qui lève', sc: { effacerLeve: true }, att: { genre: 'ok' } },
+  ];
+  const CLES_DE_L_ISSUE = ['genre', 'ok', 'numerote', 'interrompu', 'passation', 'vert', 'numero', 'devis', 'phrase', 'cle', 'suite', 'code', 'detail', 'etat'];
+  const joues = [];
+  for (const s of SCENARIOS) {
+    const f = chaineFausse(s.sc);
+    let r;
+    let leve = null;
+    try { r = await V.validerEtRanger(f.outils); } catch (e) { leve = e; }
+    joues.push({ ...s, ...f, r, leve });
+  }
+  const fautesF4 = [];
+  for (const j of joues) {
+    const a = j.att;
+    const r = j.r || {};
+    const ecrit = [];
+    if (j.leve) ecrit.push(`lève ${j.leve.message}`);
+    if (r.genre !== a.genre) ecrit.push(`genre ${r.genre}`);
+    for (const k of ['cle', 'suite', 'phrase', 'code', 'detail']) if (k in a && r[k] !== a[k]) ecrit.push(`${k} ${json(r[k])}`);
+    if ('valider' in a && j.appels.valider.length !== a.valider) ecrit.push(`${j.appels.valider.length} appel(s) de valider`);
+    for (const o of a.oui || []) if (!j.journal.includes(o)) ecrit.push(`sans ${o}`);
+    for (const o of a.pas || []) if (j.journal.includes(o)) ecrit.push(`avec ${o}`);
+    if (a.logoPasse && json(j.appels.fabriquer[0] && j.appels.fabriquer[0].logo) !== json(a.logoPasse)) ecrit.push(`logo ${json(j.appels.fabriquer[0] && j.appels.fabriquer[0].logo)}`);
+    if (a.purge && json(j.appels.purger[0]) !== json(a.purge)) ecrit.push(`purge ${json(j.appels.purger[0])}`);
+    if (ecrit.length) fautesF4.push(`${j.nom} : ${ecrit.join(', ')}`);
+  }
+  verifier(`F.4 la chaîne faite tourner sur ${SCENARIOS.length} scénarios de faux outils : chaque issue a son genre, sa clé, sa suite, sa phrase `
+    + 'au caractère près (OP029 et OP030 « Refaire l’aperçu » ; un refus définitif « revenir » ; 40P01, 57014 à réessayer ; 42501 la session ; '
+    + 'une coupure relue ; après le numéro, jamais un refus : « Devis validé : … » et ce qui reste à faire ; au navigateur, « se fabrique sur '
+    + 'iPhone » ; un refus du stockage n’est JAMAIS « l’envoi s’est coupé »)',
+  SCENARIOS.length >= 45 && fautesF4.length === 0, fautesF4.slice(0, 4).join(' | '));
+  /* L'ordre du journal d'un geste réussi, en toutes lettres. */
+  const base = joues[0];
+  verifier('F.4 l’ordre d’un geste réussi, au pas près : le verrou, la purge, l’enregistrement, l’arrêt lu, la validation, la relecture du '
+    + 'bloc, l’arrêt relu, la génération, la fabrique, l’arrêt relu, l’envoi, la génération relue, le rangement, la paire effacée, le verrou rendu',
+  json(base.journal) === json(['prendre', 'purger', 'etape:enregistrement', 'enregistrer', 'interrompu', 'etape:validation', 'valider',
+    'etape:fabrication', 'relire', 'interrompu', 'generation', 'fabriquer', 'interrompu', 'etape:rangement', 'envoyer', 'generation', 'ranger',
+    'effacer', 'rendre']), json(base.journal));
+  /* LES NEUF GARANTIES, sur tous les scénarios à la fois. */
+  const tous = joues.filter((j) => !j.leve);
+  const avecNumero = tous.filter((j) => j.r.numerote === true);
+  const g = {
+    1: avecNumero.every((j) => j.r.suite === null) && tous.every((j) => j.r.suite !== 'valider'),
+    2: tous.filter((j) => j.appels.valider.length && /OP003/.test(json(j.sc.valider))).every((j) => j.r.genre === 'passation'),
+    3: tous.every((j) => j.appels.valider.length <= 2 && j.appels.valider.every((d) => json(d) === json({
+      devisId: 'DV', empreinte: EMP, composition: VR.composition, gabarit: VR.gabarit,
+    }))) && tous.filter((j) => j.r.genre === 'refus' && !/coupure/.test(json(j.sc.valider))).every((j) => j.appels.valider.length <= 1),
+    4: tous.filter((j) => j.appels.fabriquer.length).every((j) => {
+      const x = j.appels.fabriquer[0];
+      return Object.prototype.hasOwnProperty.call(x, 'logo') && json(x.bloc) === json(j.sc.bloc || BLOC);
+    }) && tous.filter((j) => j.appels.fabriquer.length && !(j.sc.bloc && j.sc.bloc.instantane.emetteur.logo_chemin)).every((j) => j.appels.fabriquer[0].logo === null),
+    5: tous.filter((j) => j.journal.includes('ranger')).every((j) => {
+      const iF = j.journal.indexOf('fabriquer');
+      const iE = j.journal.indexOf('envoyer');
+      return j.journal.slice(0, iF).includes('generation') && j.journal.slice(iE, j.journal.indexOf('ranger')).includes('generation');
+    }),
+    6: tous.filter((j) => !j.sc.occupe).every((j) => j.journal[j.journal.length - 1] === 'rendre' && !j.v0.tient('DV'))
+      && tous.filter((j) => j.sc.occupe).every((j) => !j.journal.includes('rendre') && j.v0.tient('DV')),
+    7: tous.every((j) => j.r.phrase === null || (typeof j.r.phrase === 'string' && !/%|undefined|\[object|null/.test(j.r.phrase))),
+    8: tous.filter((j) => !j.sc.occupe).every((j) => j.journal.filter((x) => x === 'purger').length === 1 && j.journal[1] === 'purger'
+      && Array.isArray(j.appels.purger[0]) && j.appels.purger[0][0] === 'DV'),
+    9: tous.filter((j) => j.sc.envoyer && j.sc.envoyer.dejaLa === true).every((j) => j.journal.includes('ranger')),
+  };
+  const formes = tous.every((j) => json(Object.keys(j.r)) === json(CLES_DE_L_ISSUE) && Object.isFrozen(j.r)
+    && j.r.ok === (j.r.genre === 'ok') && j.r.vert === (j.r.genre === 'ok') && j.r.numerote === (j.r.genre === 'ok' || j.r.genre === 'numerote')
+    && j.r.etat === (j.r.genre === 'ok' ? 'valide' : (j.r.genre === 'numerote' ? 'a_ranger' : null)));
+  verifier('F.4 LES NEUF GARANTIES, tenues par TOUS les scénarios : (1) après le numéro, aucune `suite` ; (2) OP003 toujours une passation ; '
+    + '(3) `valider` au plus deux fois, avec la MÊME demande (l’empreinte de l’aperçu, la composition et le gabarit de `VERSIONS_DU_RENDU`), '
+    + 'une seule fois après un refus ; (4) la fabrique reçoit le bloc RELU et la clé `logo` ; (5) la génération lue avant la fabrique, relue '
+    + 'après l’envoi ; (6) le verrou rendu (jamais celui d’un autre) ; (7) aucune phrase à trou ; (8) la purge une fois, en tête, le devis du '
+    + 'geste en premier ; (9) « déjà là » passe au rangement — et la forme de l’issue (14 clés, gelée, drapeaux dérivés du genre)',
+  Object.values(g).every(Boolean) && formes, `${json(g)} ; forme ${formes} ; ${tous.filter((j) => j.r.phrase !== null && (typeof j.r.phrase !== 'string' || /%|undefined|\[object|null/.test(j.r.phrase))).map((j) => `${j.nom} : ${j.r.phrase}`).join(' | ')}`);
+  {
+    let manque = null;
+    try { await V.validerEtRanger({ ...chaineFausse().outils, ranger: undefined }); } catch (e) { manque = e.message; }
+    verifier('F.4 un outil MANQUANT lève avant tout (une faute de programmation), en le nommant', manque === 'validerEtRanger : il manque ranger', manque);
+  }
+  /* issueInconnue : avant le numéro, réessayable ; après, numéroté ; la
+     phrase passe par `messageClair`. */
+  const ii = (etape) => V.issueInconnue(new Error('Network request failed'), etape);
+  verifier('F.4 `issueInconnue` : à l’enregistrement et à la validation « réessayable », à la fabrication et au rangement « numéroté » — la '
+    + 'phrase de `messageClair`, jamais le message brut',
+  ii('enregistrement').genre === 'reessayable' && ii('validation').genre === 'reessayable' && ii('fabrication').genre === 'numerote'
+    && ii('rangement').genre === 'numerote' && ii('validation').phrase === clairF(new Error('Network request failed'))
+    && V.issueInconnue({ code: 'OP027' }, 'validation').phrase !== '[object Object]',
+  json([ii('validation'), ii('fabrication')]));
+  verifier('F.4 les quatre étapes annoncées ont leur texte (`texteDeLEtape`), et un nom inconnu rend `null`',
+    json(Object.keys(V.ETAPES_DE_LA_VALIDATION).map(V.texteDeLEtape)) === json([T.etapeEnregistrement, T.etapeValidation, T.etapeFabrication, T.etapeRangement])
+    && V.texteDeLEtape('autre') === null, json(Object.keys(V.ETAPES_DE_LA_VALIDATION)));
+  {
+    const vv = V.creerVerrouDesDevis();
+    verifier('F.4 le verrou des devis : un second geste sur le même devis est refusé, un autre devis passe, rendu il se reprend ; `VERROU_DES_DEVIS` '
+      + 'est UN verrou, gelé', vv.prendre('a') && !vv.prendre('a') && vv.prendre('b') && (vv.rendre('a'), vv.prendre('a')) && !vv.prendre(null)
+      && Object.isFrozen(V.VERROU_DES_DEVIS) && typeof V.VERROU_DES_DEVIS.prendre === 'function', 'verrou');
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* F.5 « RANGER LE DOCUMENT » DEPUIS LA FICHE (`rangerDepuisLaFiche`). */
+  /* ---------------------------------------------------------------- */
+  {
+    function ficheFausse(sc = {}) {
+      const journal = [];
+      const appels = { fabriquer: [], purger: [], envoyer: [], effacer: [] };
+      const v0 = V.creerVerrouDesDevis();
+      if (sc.occupe) v0.prendre('DV');
+      const gen = serie(sc.generation, 1);
+      const outils = {
+        devisId: 'DV', proId: 'PRO', plateforme: sc.plateforme || 'ios', bloc: sc.bloc || BLOC, devis: { id: 'DV', numero: NUM },
+        verrou: { prendre: (id) => { journal.push('prendre'); return v0.prendre(id); }, rendre: (id) => { journal.push('rendre'); v0.rendre(id); } },
+        aRanger: sc.aRanger || [],
+        purger: (x) => { journal.push('purger'); appels.purger.push(x); },
+        documentDejaFabrique: async () => { journal.push('deja'); return rendre('deja' in sc ? sc.deja : null); },
+        lireLeLogo: async (c) => { journal.push('logo'); return { chemin: c, base64: 'QUJD' }; },
+        fabriquer: async (x) => { journal.push('fabriquer'); appels.fabriquer.push(x); return rendre('fabriquer' in sc ? sc.fabriquer : { ok: true, uri: URI, octets: 52000 }); },
+        envoyer: async (x) => { journal.push('envoyer'); appels.envoyer.push(x); return rendre('envoyer' in sc ? sc.envoyer : { ok: true }); },
+        ranger: async () => { journal.push('ranger'); return rendre('ranger' in sc ? sc.ranger : { ok: true, deja: false }); },
+        effacerLaPaire: (u) => { journal.push('effacer'); appels.effacer.push(u); },
+        generation: () => { journal.push('generation'); return rendre(gen()); },
+      };
+      return { outils, journal, appels, v0 };
+    }
+    const CAS_FICHE = [
+      { nom: 'au navigateur', sc: { plateforme: 'web' }, att: { genre: 'web', cle: 'rangerSurIphone', phrase: T.rangerSurIphone, journal: [] } },
+      { nom: 'un autre geste tient le verrou', sc: { occupe: true }, att: { genre: 'occupe', cle: 'gesteEnCours', journal: ['prendre'] } },
+      { nom: 'la paire déjà fabriquée, reprise telle quelle', sc: { deja: { uri: URI, octets: 52000 } },
+        att: { genre: 'range', cle: 'documentRange', phrase: T.documentRange, pas: ['fabriquer', 'logo'], oui: ['effacer'],
+          journal: ['prendre', 'purger', 'generation', 'deja', 'envoyer', 'generation', 'ranger', 'effacer', 'rendre'] } },
+      { nom: 'refabriquée', sc: {}, att: { genre: 'range', oui: ['fabriquer'] } },
+      { nom: 'refabriquée avec son logo', sc: { bloc: BLOC_LOGO }, att: { genre: 'range', oui: ['logo', 'fabriquer'] } },
+      { nom: 'la fabrique lève', sc: { fabriquer: LEVE('Out of memory') }, att: { genre: 'echec', cle: 'documentNonRange', phrase: nonRangePh, detail: clairF(new Error('Out of memory')) } },
+      { nom: 'la fabrique refuse avec sa phrase', sc: { fabriquer: { ok: false, phrase: 'Votre logo est illisible.' } },
+        att: { genre: 'echec', cle: 'fabricationRefusee', phrase: rempli('fabricationRefusee', NUM, 'Votre logo est illisible.') } },
+      { nom: 'la fabrique refuse sans phrase', sc: { fabriquer: { ok: false } }, att: { genre: 'echec', cle: 'documentNonRange', phrase: nonRangePh } },
+      { nom: 'plus de 10 Mo', sc: { deja: { uri: URI, octets: V.TAILLE_MAX_DU_DOCUMENT + 1 } },
+        att: { genre: 'echec', cle: 'documentTropLourd', phrase: T.documentTropLourd, oui: ['effacer'], pas: ['envoyer'] } },
+      { nom: '« déjà là »', sc: { envoyer: { ok: false, dejaLa: true } }, att: { genre: 'range', oui: ['ranger'] } },
+      { nom: 'l’envoi trop lourd', sc: { envoyer: { ok: false, tropLourd: true } }, att: { genre: 'echec', cle: 'documentTropLourd', oui: ['effacer'] } },
+      { nom: 'l’envoi coupé', sc: { envoyer: COUPURE }, att: { genre: 'echec', cle: 'envoiCoupe', phrase: rempli('envoiCoupe', NUM), pas: ['ranger'] } },
+      { nom: 'l’envoi lève', sc: { envoyer: LEVE('réseau') }, att: { genre: 'echec', cle: 'envoiCoupe' } },
+      { nom: 'l’envoi refusé', sc: { envoyer: { ok: false, refus: true, phrase: 'Refusé par le stockage.' } },
+        att: { genre: 'echec', cle: 'documentNonRange', detail: 'Refusé par le stockage.' } },
+      { nom: 'la génération change', sc: { generation: [1, 2] }, att: { genre: 'echec', cle: 'documentNonRange', oui: ['effacer'], pas: ['ranger'] } },
+      { nom: 'le rangement refuse', sc: { ranger: { ok: false, code: 'OP034' } }, att: { genre: 'echec', cle: 'documentNonRange', pas: ['effacer'] } },
+      { nom: 'le rangement lève', sc: { ranger: LEVE('réseau') }, att: { genre: 'echec', cle: 'documentNonRange', pas: ['effacer'] } },
+      { nom: 'le rangement : « déjà »', sc: { ranger: { ok: true, deja: true } }, att: { genre: 'range' } },
+      { nom: 'des devis à ranger', sc: { aRanger: ['X', 'DV'] }, att: { genre: 'range', purge: ['DV', 'X'] } },
+    ];
+    const fautes = [];
+    const vus = [];
+    for (const c of CAS_FICHE) {
+      const f = ficheFausse(c.sc);
+      const r = await V.rangerDepuisLaFiche(f.outils);
+      vus.push({ c, f, r });
+      const a = c.att;
+      const ecrit = [];
+      if (r.genre !== a.genre) ecrit.push(`genre ${r.genre}`);
+      for (const k of ['cle', 'phrase', 'detail']) if (k in a && r[k] !== a[k]) ecrit.push(`${k} ${json(r[k])}`);
+      if (a.journal && json(f.journal) !== json(a.journal)) ecrit.push(`journal ${json(f.journal)}`);
+      for (const o of a.oui || []) if (!f.journal.includes(o)) ecrit.push(`sans ${o}`);
+      for (const o of a.pas || []) if (f.journal.includes(o)) ecrit.push(`avec ${o}`);
+      if (a.purge && json(f.appels.purger[0]) !== json(a.purge)) ecrit.push(`purge ${json(f.appels.purger[0])}`);
+      if (ecrit.length) fautes.push(`${c.nom} : ${ecrit.join(', ')}`);
+    }
+    const formes = vus.every(({ r }) => json(Object.keys(r)) === json(['genre', 'ok', 'vert', 'phrase', 'cle', 'numero', 'detail'])
+      && Object.isFrozen(r) && r.ok === (r.genre === 'range') && r.vert === (r.genre === 'range'));
+    const verrous = vus.filter(({ c }) => !c.sc.occupe && c.sc.plateforme !== 'web')
+      .every(({ f }) => f.journal[f.journal.length - 1] === 'rendre' && !f.v0.tient('DV'));
+    let manque = null;
+    try { await V.rangerDepuisLaFiche({ ...ficheFausse().outils, generation: undefined }); } catch (e) { manque = e.message; }
+    verifier(`F.5 « Ranger le document » fait tourner sur ${CAS_FICHE.length} cas : au navigateur RIEN n’est appelé (pas même le verrou) ; la `
+      + 'paire déjà fabriquée reprise TELLE QUELLE (jamais recomposée) ; « déjà là » et « déjà rangé » valent succès ; un refus du stockage '
+      + 'n’est jamais une coupure ; la génération relue ; le seul bandeau vert est « rangé » ; le verrou rendu ; un outil manquant lève',
+    fautes.length === 0 && formes && verrous && manque === 'rangerDepuisLaFiche : il manque generation', fautes.slice(0, 4).join(' | ') || manque);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* F.6 à F.8 CE QUE LES ÉCRANS FONT DE LA CHAÎNE, LU DANS L'ARBRE.     */
+  /* ---------------------------------------------------------------- */
+  {
+    const SAISIE = arbreDe('src/screens/SaisieDevisScreen.js');
+    const premiere = (nom) => { const st = instructionsDe(fonctionDe(SAISIE, nom)); return st.length ? imprime(st[0], SAISIE) : null; };
+    /* F.6 les outils de la chaîne. */
+    const outilsFn = fonctionDe(SAISIE, 'outilsDeLaValidation');
+    const proprietes = {};
+    if (outilsFn) {
+      const visiter = (n) => {
+        if (ts.isPropertyAssignment(n) && ts.isIdentifier(n.name) && !proprietes[n.name.text]) proprietes[n.name.text] = imprime(n.initializer, SAISIE);
+        ts.forEachChild(n, visiter);
+      };
+      visiter(outilsFn);
+    }
+    const ATTENDUES = {
+      verrou: 'VERROU_DES_DEVIS',
+      enregistrer: 'attendreLaFile',
+      generation: '() => generationDesFichiers()',
+      plateforme: 'Platform.OS',
+      interrompu: '() => !monte.current || seance.pourValider().jetonDeLecture === null',
+      valider: '({ devisId, empreinte }) => api.validerDevis(devisId, { empreinte, composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit, })',
+    };
+    const fausses = Object.entries(ATTENDUES).filter(([k, v]) => proprietes[k] !== v).map(([k]) => `${k} : ${proprietes[k]}`);
+    verifier('F.6 les outils de la chaîne (`outilsDeLaValidation`) : `enregistrer` est `attendreLaFile` — jamais `enregistrerTout`, qui fermerait la '
+      + 'carte (S56) —, la composition et le gabarit envoyés viennent de `VERSIONS_DU_RENDU` (N9), la génération des fichiers est la VRAIE '
+      + '(`generationDesFichiers`), le verrou est `VERROU_DES_DEVIS`, et la séance arrêtée se lit par le jeton de lecture',
+    !!outilsFn && fausses.length === 0 && !/enregistrerTout/.test(imprime(outilsFn, SAISIE)), fausses.join(' | '));
+
+    /* F.6 bis L'ORDRE DES `if` DE `validerLeDevis`, ÉCRIT EN TOUTES
+       LETTRES (S57b) : la carte ouverte DOIT être l'aperçu, la décision lue
+       à l'appui, la séance, le verrou de la chaîne rendu dans un `finally`,
+       l'arrêt, le numéro, la passation, puis l'issue rangée pour la lecture
+       de cet aperçu. Changer une instruction se DÉCIDE ici. */
+    const VALIDER_LE_DEVIS = [
+      'if (validationRef.current || carteRef.current !== CARTE_APERCU) return;',
+      "if (!decision || decision.visible !== true || decision.suite !== 'valider') return;",
+      'const seance = seanceApercuRef.current;',
+      'if (!seance) return;',
+      'const etat = seance.pourValider();',
+      'const jeton = etat.jetonDeLecture;',
+      'validationRef.current = true;',
+      'setIssueValidation(null);',
+      "setEtapeChaine('enregistrement');",
+      'let r = null;',
+      'try { r = await validerEtRanger(outilsDeLaValidation(seance, etat)); } finally { validationRef.current = false; if (monte.current) setEtapeChaine(null); }',
+      'if (r.interrompu === true) return;',
+      "if (r.ok === true || r.numerote === true) { if (passationFaite.current) return; passationFaite.current = true; if (rappels.current.onDevisNumerote) rappels.current.onDevisNumerote(r); else if (rappels.current.onDevisValide) { rappels.current.onDevisValide({ ...devisRef.current, ...(r.devis || {}), statut: 'remis' }, r.phrase); } return; }",
+      "if (r.passation === true) { if (passationFaite.current) return; passationFaite.current = true; if (rappels.current.onDevisValide) rappels.current.onDevisValide({ ...devisRef.current, statut: 'remis' }, r.phrase); return; }",
+      'if (!monte.current) return;',
+      'setIssueValidation({ jeton, issue: r });',
+      'if (r.phrase && rappels.current.onErreur) rappels.current.onErreur(r.phrase);',
+    ];
+    const vld = instructionsDe(fonctionDe(SAISIE, 'validerLeDevis')).map((s) => imprime(s, SAISIE));
+    const premierEcart = vld.findIndex((s, i) => s !== VALIDER_LE_DEVIS[i]);
+    verifier('F.6 bis l’ordre des instructions de `validerLeDevis`, écrit en toutes lettres (S57b) — la ligne qui montre la chaîne TOUT DE SUITE '
+      + '(`setEtapeChaine(\'enregistrement\')`) entre l’effacement de l’issue et le `try`, le verrou rendu dans le `finally`, l’issue rangée '
+      + 'avec le JETON de la lecture',
+    vld.length === VALIDER_LE_DEVIS.length && premierEcart === -1,
+    premierEcart >= 0 ? `instruction ${premierEcart + 1} : ${vld[premierEcart]}` : `${vld.length} instructions`);
+
+    /* « Refaire l’aperçu » : une séance NEUVE, jamais `dansLaPresentation`
+       (B2) ; et la carte ne montre l'issue que pour la lecture qui l'a vue. */
+    const refaire = fonctionDe(SAISIE, 'refaireLApercu');
+    const montage = [];
+    const visiterJsx = (n) => {
+      if (ts.isJsxAttribute(n) && n.name.getText(SAISIE) === 'issue' && n.initializer) montage.push(imprime(n.initializer, SAISIE));
+      ts.forEachChild(n, visiterJsx);
+    };
+    visiterJsx(SAISIE);
+    verifier('F.6 « Refaire l’aperçu » crée une séance NEUVE (`creerSeanceDeLApercu`) et n’appelle jamais `dansLaPresentation` (B2) ; la carte '
+      + 'ne reçoit l’issue que si son jeton est celui de la lecture montrée',
+    !!refaire && /creerSeanceDeLApercu\(\)/.test(imprime(refaire, SAISIE)) && !/dansLaPresentation/.test(imprime(refaire, SAISIE))
+      && montage.length === 1
+      && montage[0] === '{issueValidation && issueValidation.jeton === seanceApercu.pourValider().jetonDeLecture ? issueValidation.issue : null}',
+    json(montage));
+
+    /* F.6 ter la fiche : `rangerDepuisLaFiche` reçoit un objet ÉCRIT SUR
+       PLACE, avec la VRAIE génération (N27b). */
+    const FICHE = arbreDe('src/screens/FicheDevisValide.js');
+    const appelsFiche = [];
+    const visiterFiche = (n) => {
+      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'rangerDepuisLaFiche') appelsFiche.push(n);
+      ts.forEachChild(n, visiterFiche);
+    };
+    visiterFiche(FICHE);
+    const arg = appelsFiche.length === 1 && appelsFiche[0].arguments.length === 1 ? appelsFiche[0].arguments[0] : null;
+    const propsFiche = {};
+    if (arg && ts.isObjectLiteralExpression(arg)) {
+      for (const p of arg.properties) if (ts.isPropertyAssignment(p) && ts.isIdentifier(p.name)) propsFiche[p.name.text] = imprime(p.initializer, FICHE);
+    }
+    verifier('F.6 ter la fiche appelle `rangerDepuisLaFiche` UNE fois, avec un objet écrit SUR PLACE — `generation: () => '
+      + 'generationDesFichiers()` (une génération qui ne bouge jamais rendrait la garantie 5 aveugle : N27b), `verrou: VERROU_DES_DEVIS`, '
+      + '`plateforme: Platform.OS`, le bloc RELU par la fiche',
+    !!arg && ts.isObjectLiteralExpression(arg) && propsFiche.generation === '() => generationDesFichiers()'
+      && propsFiche.verrou === 'VERROU_DES_DEVIS' && propsFiche.plateforme === 'Platform.OS' && propsFiche.bloc === 'lu.bloc'
+      && propsFiche.documentDejaFabrique === '(devisId, bloc) => documentDejaFabrique(devisId, bloc)',
+    json(propsFiche));
+
+    /* F.5 bis la SUPPRESSION depuis la fiche prend le MÊME verrou (B7) :
+       avant l'appel, et rendu dans le `finally` de l'appel. */
+    const suppr = instructionsDe(fonctionDe(FICHE, 'supprimer')).map((s) => imprime(s, FICHE));
+    const iPrend = suppr.findIndex((s) => s.startsWith('if (!VERROU_DES_DEVIS.prendre(lu.devis.id)) {') && s.includes('setEchec(TX.gesteEnCours)'));
+    const iAppel = suppr.findIndex((s) => s.startsWith('try { r = await api.supprimerDevisValide('));
+    verifier('F.5 bis la suppression d’un devis validé depuis la fiche prend `VERROU_DES_DEVIS` AVANT d’appeler la base (refusée : « Un autre '
+      + 'geste est en cours… ») et le rend dans le `finally` de l’appel (B7)',
+    iPrend >= 0 && iAppel > iPrend && /finally \{ VERROU_DES_DEVIS\.rendre\(lu\.devis\.id\); \}$/.test(suppr[iAppel] || ''),
+    json({ iPrend, iAppel }));
+
+    /* F.7 RIEN NE SORT PENDANT LA CHAÎNE : la PREMIÈRE instruction des
+       quatre portes lit le verrou de la chaîne, et le dit. */
+    const GARDE = 'if (validationRef.current) { direValidationEnCours(); return; }';
+    const portes = {
+      fermerCarte: premiere('fermerCarte'),
+      changerPresentationApercu: premiere('changerPresentationApercu'),
+      refaireLApercu: premiere('refaireLApercu'),
+      sortir: premiere('sortir'),
+    };
+    verifier('F.7 rien ne sort pendant la chaîne : la PREMIÈRE instruction de `fermerCarte`, `changerPresentationApercu`, `refaireLApercu` et '
+      + '`sortir` (le retour, la barre du bas, la déconnexion) lit `validationRef` ET dit « Validation en cours » — un `if` vide est refusé',
+    portes.fermerCarte === GARDE && portes.changerPresentationApercu === GARDE && portes.refaireLApercu === GARDE
+      && portes.sortir === 'if (validationRef.current) { direValidationEnCours(); return false; }'
+      && /TEXTES_DE_LA_VALIDATION\.validationEnCours/.test(imprime(fonctionDe(SAISIE, 'direValidationEnCours'), SAISIE)),
+    json(portes));
+    /* N18 la déconnexion : la garde de la saisie AVANT la session, puis
+       les deux dossiers des devis effacés AVANT la sortie — par leur NOM,
+       jamais par un alias. */
+    const APP = arbreDe('src/OpusApp.js');
+    const deco = instructionsDe(fonctionDe(APP, 'deconnexion')).map((s) => imprime(s, APP));
+    const idx = (motif) => deco.findIndex((s) => s === motif);
+    const iGarde = idx('if (!(await quitterSaisieDevis())) return;');
+    const iSession = idx('try { await api.signOut(); } catch (e) { }');
+    const iValides = idx('try { effacerLesDevisValides(); } catch (e) { }');
+    const iOuverts = idx('try { effacerLesDocumentsOuverts(); } catch (e) { }');
+    const iSortie = deco.findIndex((s) => s.startsWith('onSortie('));
+    verifier('F.7 la déconnexion (N18) : sa PREMIÈRE instruction est la garde de la saisie (`quitterSaisieDevis`, qui refuse pendant la chaîne), '
+      + 'puis la session fermée, puis `effacerLesDevisValides()` et `effacerLesDocumentsOuverts()` appelées par leur nom, avant la sortie',
+    iGarde === 0 && iSession > iGarde && iValides > iSession && iOuverts > iSession && iSortie > Math.max(iValides, iOuverts)
+      && iSortie === deco.length - 1, json({ iGarde, iSession, iValides, iOuverts, iSortie }));
+
+    /* F.8 le document part par SON chemin, et « Rouvrir » passe le
+       CHEMIN LOCAL du fichier téléchargé. */
+    const STO = arbreDe('src/lib/storage.js');
+    const envoi = fonctionDe(STO, 'envoyerLeDocumentDuDevis');
+    const appelesEnvoi = new Set();
+    if (envoi) {
+      const v = (n) => {
+        if (ts.isCallExpression(n)) appelesEnvoi.add(ts.isIdentifier(n.expression) ? n.expression.text : (ts.isPropertyAccessExpression(n.expression) ? n.expression.name.text : '?'));
+        ts.forEachChild(n, v);
+      };
+      v(envoi);
+    }
+    verifier('F.8 l’envoi du document (`envoyerLeDocumentDuDevis`) ne passe jamais par `envoiTelephone` ni `envoyerFichier` (une session '
+      + 'd’arrière-plan, qui resterait en attente hors ligne) : un `upload` à lui',
+    !!envoi && !appelesEnvoi.has('envoiTelephone') && !appelesEnvoi.has('envoyerFichier') && appelesEnvoi.has('upload'), json([...appelesEnvoi]));
+    const rouvrir = fonctionDe(FICHE, 'rouvrir');
+    const poses = [];
+    const vr = (n) => {
+      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'setOuvert') poses.push(n.arguments.map((x) => imprime(x, FICHE)).join(','));
+      ts.forEachChild(n, vr);
+    };
+    if (rouvrir) vr(rouvrir);
+    const afficheur = [];
+    const va = (n) => {
+      if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && n.tagName.getText(FICHE) === 'AfficheurPdf') afficheur.push(imprime(n.attributes, FICHE));
+      ts.forEachChild(n, va);
+    };
+    va(FICHE);
+    verifier('F.8 « Rouvrir le document » : le fichier est téléchargé (`ouvrirLeDocumentRange`) et la fiche montre son CHEMIN LOCAL '
+      + '(`setOuvert(o.uri)`), jamais l’adresse signée ; l’afficheur reçoit ce chemin',
+    !!rouvrir && json(poses) === json(['o.uri']) && /const o = await ouvrirLeDocumentRange\(\{ url: a\.url/.test(imprime(rouvrir, FICHE))
+      && afficheur.length === 1 && /uri=\{ouvert\}/.test(afficheur[0]) && !/url/.test(afficheur[0]),
+    json({ poses, afficheur }));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* F.9 « DÉJÀ LÀ », L'ÉTAT DU DOCUMENT, LES FICHIERS À GARDER.          */
+  /* ---------------------------------------------------------------- */
+  {
+    const REPONSES = [
+      [409, '', true],
+      [409, { statusCode: '400' }, true],
+      [400, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }, true],
+      [400, '{"statusCode":"409","error":"Duplicate"}', true],
+      [400, { statusCode: 409 }, true],
+      [400, { statusCode: ' 409 ' }, true],
+      [400, { error: 'Duplicate' }, true],
+      [400, { error: 'KeyAlreadyExists' }, true],
+      [400, { statusCode: '403', error: 'Duplicate' }, false],
+      [400, { statusCode: '413', error: 'Payload too large' }, false],
+      [400, 'pas du JSON', false],
+      [400, ['Duplicate'], false],
+      [200, { error: 'Duplicate' }, false],
+      [403, { statusCode: '409' }, false],
+    ];
+    const fausses = REPONSES.filter(([s, c, att]) => D.estDejaLa(s, c) !== att).map(([s, c]) => `${s} ${json(c)}`);
+    verifier(`F.9 « déjà là » (\`estDejaLa\`) sur ${REPONSES.length} réponses du stockage (N4) : 409, ou 400 dont le \`statusCode\` est 409 `
+      + '(en texte, en nombre, entouré de blancs), ou 400 sans `statusCode` dont l’erreur est « Duplicate » ou « KeyAlreadyExists » ; un '
+      + '`statusCode` autre que 409 l’emporte sur l’erreur ; un corps illisible, une liste, un 200, un 403 : non',
+    fausses.length === 0, fausses.join(' | '));
+
+    /* L'état du document sur les JUMEAUX ET la base : la suite de
+       `cas-validation.json` rejouée, et à chaque liste, l'état que la fiche
+       calculerait (`etatDuDocumentLu`) pour chaque devis validé, comparé à
+       ce que la VRAIE base a rendu — les gestes 52 et 55 (un objet retiré,
+       un autre posé au même nom) compris (N5). */
+    const CASV = JSON.parse(lire('supabase/cas-validation.json')).cas;
+    const IDF = { A: 'a7a00000-0000-4000-8000-00000000000a' };
+    for (let k = 1; k <= 9; k += 1) IDF[`D${k}`] = `d7a00000-0000-4000-8000-0000000000d${k}`;
+    let t = Date.UTC(2026, 5, 15, 10, 0, 0);
+    const etatF = { faits: null };
+    const base = DEMO.creerBaseDevisDemo({
+      maintenant: () => new Date((t += 1000)),
+      donnees: { devis: [], lignes: [], postes: [] },
+      validation: {
+        apercuDe: async (pro, d) => ({ motifs: etatF.faits.motifs, empreinte: `apercu:${d.id}`, statut: 'essai', instantane: { annee: 2026 } }),
+        rendusAcceptes: async () => etatF.faits.rendus,
+        blocageDe: async () => etatF.faits.blocage,
+        fichierAbsentDe: async () => etatF.faits.fichier,
+      },
+    });
+    let gen = 1;
+    for (let k = 1; k <= 9; k += 1) {
+      await base.ecrire(IDF.A, { quoi: 'devis', action: 'inserer', id: IDF[`D${k}`], generation: gen++, valeurs: { source: 'manuelle', objet: `Devis ${k}` } });
+      await base.ecrire(IDF.A, { quoi: 'ligne', action: 'inserer', id: `f7a00000-0000-4000-8000-0000000000d${k}`, generation: gen++, valeurs: {
+        devisId: IDF[`D${k}`], ordre: 1000, type: 'poste', designation: 'Ligne d’essai', quantiteMilliemes: 1000, unite: 'forfait',
+        prixUnitaireCentimes: 100000, tauxTvaCentiemes: 0, offert: false } });
+    }
+    const ecarts = [];
+    let compares = 0;
+    let aRangerVus = 0;
+    const listesJugees = [];
+    for (const c of CASV) {
+      const pro = IDF[c.acteur];
+      const id = c.devis ? IDF[c.devis] : null;
+      if (c.acteur !== 'A' && c.geste !== 'liste') continue;
+      try {
+        if (c.geste === 'valider') {
+          etatF.faits = c.faits;
+          const fig = await base.unValide(pro, id);
+          const emp = { apercu: `apercu:${id}`, figee: fig ? fig.bloc.empreinte : '', autre: 'autre', aucune: null }[c.args.empreinte];
+          await base.valider(pro, { devisId: id, empreinte: emp, composition: c.args.composition, gabarit: c.args.gabarit });
+        } else if (c.geste === 'ranger') await base.ranger(pro, id);
+        else if (c.geste === 'poser_objet') base.poserObjet(pro, D.cheminDuDocument(pro, id), c.args);
+        else if (c.geste === 'retirer_objet') base.retirerObjet(D.cheminDuDocument(pro, id));
+        else if (c.geste === 'ecrire') {
+          const a = c.args;
+          await base.ecrire(pro, { quoi: a.quoi, action: a.action, id: a.quoi === 'devis' ? id : a.ligne, generation: a.generation,
+            generationMax: a.generationMax, valeurs: a.action === 'inserer' ? { ...a.valeurs, devisId: id } : a.valeurs,
+            ...(a.brouillonSeulement === undefined ? {} : { brouillonSeulement: a.brouillonSeulement }) });
+        } else if (c.geste === 'supprimer') await base.supprimerValide(pro, id, { generationMax: c.args.generationMax });
+      } catch { /* le refus est jugé par la parité (2c-3b-4a) */ }
+      if (c.geste !== 'liste' || c.acteur !== 'A') continue;
+      listesJugees.push(c.n);
+      for (const x of c.attendu.liste) {
+        if (x.etat === 'brouillon') continue;
+        const v = await base.unValide(pro, IDF[x.devis]);
+        const objet = await base.leDocument(pro, IDF[x.devis]);
+        const lu = D.etatDuDocumentLu({ bloc: v ? v.bloc : null, objet, lecture: 'ok', entreprise: pro });
+        const commeLaListe = lu === 'range' ? 'valide' : lu;
+        compares += 1;
+        if (x.etat === 'a_ranger') aRangerVus += 1;
+        if (commeLaListe !== x.etat) ecarts.push(`geste ${c.n}, ${x.devis} : base ${x.etat}, fiche ${lu}`);
+      }
+    }
+    verifier(`F.9 l’état du document (\`etatDuDocumentLu\`), rejoué sur la suite de la VRAIE base (\`cas-validation.json\`) : à chaque liste, `
+      + 'chaque devis validé que la base dit « à ranger » l’est pour la fiche, et chaque « validé » est « rangé » — les gestes 52 et 55 '
+      + '(l’objet retiré, puis un autre posé au même nom, STO-1) compris (N5) ; et une lecture ratée n’est jamais « à ranger » : « inconnu »',
+    ecarts.length === 0 && compares >= 10 && aRangerVus >= 4 && listesJugees.includes(52) && listesJugees.includes(55)
+      && D.etatDuDocumentLu({ bloc: { devis_id: 'x' }, lecture: 'echec' }) === 'inconnu',
+    ecarts.slice(0, 3).join(' | ') || json({ compares, aRangerVus }));
+
+    /* Les fichiers à GARDER d'un devis (`fichiersARetenir`), sur douze
+       dossiers. */
+    const DV = 'd7a00000-0000-4000-8000-0000000000d1';
+    const AUTRE = 'd7a00000-0000-4000-8000-0000000000d2';
+    const p = (n) => `${DV}-${n}.pdf`;
+    const j = (n) => `${DV}-${n}.json`;
+    const DOSSIERS = [
+      [[], [], []],
+      [[p(1), j(1)], ['1'], []],
+      [[p(1)], [], [p(1)]],
+      [[j(1)], [], [j(1)]],
+      [[p(1), j(1), p(2), j(2)], ['2', '1'], []],
+      [[p(2), j(2), p(10), j(10)], ['10', '2'], []],
+      [[p(9), j(9), p('010'), j('010')], ['010', '9'], []],
+      [[p(1), j(1), p(2)], ['1'], [p(2)]],
+      [[p(1), j(1), `${AUTRE}-1.pdf`, `${AUTRE}-1.json`], ['1'], []],
+      [[p(1), j(1), p(1), 'notes.txt', null, 3], ['1'], []],
+      [[p(1), j(2)], [], [p(1), j(2)]],
+      [[p('99999999999999999999'), j('99999999999999999999'), p(3), j(3)], ['99999999999999999999', '3'], []],
+    ];
+    const faux = DOSSIERS.map(([noms, paires, aEffacer], i) => {
+      const r = D.fichiersARetenir(noms, DV);
+      return json(r.paires.map((x) => x.n)) === json(paires) && json([...r.aEffacer].sort()) === json([...aEffacer].sort())
+        && r.paires.every((x) => x.pdf === p(x.n) && x.json === j(x.n)) ? null : `dossier ${i + 1} : ${json(r)}`;
+    }).filter(Boolean);
+    verifier('F.9 les fichiers à garder d’un devis (`fichiersARetenir`) sur 12 dossiers : chaque PDF avec son voisin, la plus récente d’abord '
+      + '(rangs comparés comme des NOMBRES, sans limite de taille), un PDF sans voisin ou un voisin sans PDF à effacer, les fichiers d’un autre '
+      + 'devis ni gardés ni effacés, les doublons et les noms d’une autre forme ignorés', faux.length === 0, faux.join(' | '));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* F.10 CE QUI EST FIGÉ, ET SEULEMENT LUI (décision 4 ; B15, B29).     */
+  /* ---------------------------------------------------------------- */
+  {
+    const bloc = { devis_id: 'X', instantane: { jour: '2026-06-15', client: { nom: 'Client figé' }, emetteur: { regime_tva: 'reel', presentation_devis: 'classique' } } };
+    const r1 = D.resumeDuBloc(bloc, { numero: 'DEV-2026-0003' });
+    const r2 = D.resumeDuBloc({ devis_id: 'X', client_nom: 'Client projeté', regime: 'franchise' }, { numero: 'DEV-2026-0003' });
+    const r3 = D.resumeDuBloc({ instantane: { client: { nom: '  ' }, emetteur: { regime_tva: 'autre' } } }, null);
+    const liste = D.avecLesBlocs([
+      { id: 'X', etat: 'valide', client: { nom: 'Nom du carnet aujourd’hui' } },
+      { id: 'Y', etat: 'a_ranger' },
+      { id: 'Z', etat: 'brouillon', client: { nom: 'Brouillon' } },
+    ], [{ devis_id: 'X', client_nom: 'Client figé', regime: 'reel' }]);
+    verifier('F.10 `resumeDuBloc` lit le bloc FIGÉ (ou sa projection) : le nom du client, le régime, la présentation, le jour figés — jamais la '
+      + 'fiche du carnet d’aujourd’hui ; un champ illisible vaut `null` ; `avecLesBlocs` ne l’ajoute qu’aux devis validés (une projection '
+      + 'absente : `null`) ; « Total TTC » au régime réel figé, « Total » sinon',
+    json(r1) === json({ numero: 'DEV-2026-0003', jour: '2026-06-15', clientNom: 'Client figé', regime: 'reel', presentation: 'classique' })
+      && r2.clientNom === 'Client projeté' && r2.regime === 'franchise' && r3.clientNom === null && r3.regime === null && r3.numero === null
+      && liste[0].fige && liste[0].fige.clientNom === 'Client figé' && liste[1].fige === null && !('fige' in liste[2])
+      && D.libelleDuTotalFige('reel') === 'Total TTC' && D.libelleDuTotalFige('franchise') === 'Total' && D.libelleDuTotalFige(null) === 'Total',
+    json({ r1, r2, r3 }));
+    const ECRAN = arbreDe('src/screens/DevisScreen.js');
+    const attributs = {};
+    const vc = (n) => {
+      if (ts.isJsxAttribute(n) && ['client', 'libelleTotal'].includes(n.name.getText(ECRAN)) && n.initializer) {
+        (attributs[n.name.getText(ECRAN)] = attributs[n.name.getText(ECRAN)] || []).push(imprime(n.initializer, ECRAN));
+      }
+      ts.forEachChild(n, vc);
+    };
+    vc(ECRAN);
+    verifier('F.10 la carte de « Mes devis » (`DevisScreen.js`) montre, pour un devis validé, le nom du client et le libellé du total FIGÉS '
+      + '(`item.fige`, `libelleDuTotalFige`) — jamais le carnet d’aujourd’hui (B15, B29)',
+    json(attributs.client) === json(['{estValide(item) ? (item.fige ? item.fige.clientNom : null) : (item.client && item.client.nom)}'])
+      && json(attributs.libelleTotal) === json(['{estValide(item) ? libelleDuTotalFige(item.fige ? item.fige.regime : null) : libelleTotal}']),
+    json(attributs));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* F.11 LA SUPPRESSION D'UN DEVIS VALIDÉ : « à ranger » SEULEMENT si le */
+  /*      document a vraiment été retiré (M-11).                          */
+  /* ---------------------------------------------------------------- */
+  {
+    const vrai = D.issueDeLaSuppression({ ok: false, etape: 'devis', documentRetire: true });
+    const fauxR = D.issueDeLaSuppression({ ok: false, etape: 'devis', documentRetire: false });
+    const absent = D.issueDeLaSuppression({ ok: false, etape: 'devis' });
+    const texte = D.issueDeLaSuppression({ ok: false, etape: 'devis', documentRetire: 'true' });
+    /* Les jumeaux disent `documentRetire` comme la base : vrai seulement
+       quand un objet était là ET que ce retrait l'a emporté. */
+    const jumeaux = [];
+    for (const avecObjet of [true, false]) {
+      const b = DEMO.creerBaseDevisDemo({ donnees: { devis: [], lignes: [], postes: [] } });
+      await b.ecrire('p1', { quoi: 'devis', action: 'inserer', id: 'dv-1', generation: 1, valeurs: { source: 'manuelle', objet: 'Essai' } });
+      if (avecObjet) b.poserObjet('p1', D.cheminDuDocument('p1', 'dv-1'), { octets: 10, etag: 'e' });
+      b.poserEchecSuppression('devis');
+      let e = null;
+      try { await b.supprimerValide('p1', 'dv-1', { generationMax: 9 }); } catch (x) { e = x; }
+      jumeaux.push(e ? e.documentRetire : 'pas d’échec');
+    }
+    verifier('F.11 l’échec de l’étape du devis passe la fiche « à ranger » SEULEMENT quand le document a été retiré (`documentRetire: true`, '
+      + 'jamais un texte) : sinon la phrase « Ce devis n’a pas pu être supprimé : il reste validé… » ; et les jumeaux le disent comme la base '
+      + '(un objet retiré : vrai ; aucun objet : faux)',
+    vrai.aRanger === true && vrai.phrase === T.suppressionEchecDevis && fauxR.aRanger === false && fauxR.phrase === T.suppressionEchecDevisSansDocument
+      && json(absent) === json(fauxR) && json(texte) === json(fauxR) && json(jumeaux) === json([true, false]),
+    json({ vrai, fauxR, jumeaux }));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* F.12 CHAQUE TEXTE DE 4b SERT : chacune des 41 clés est lue hors de  */
+  /*      `devis.js`, dans l'ARBRE (par un alias de                       */
+  /*      `TEXTES_DE_LA_VALIDATION`, ou, dans `validation-devis.js`, par  */
+  /*      le nom passé à `enEchec`, `nonRange`, `echec`, ou rangé dans    */
+  /*      les tables des étapes et du logo).                              */
+  /* ---------------------------------------------------------------- */
+  {
+    const cles = Object.keys(T);
+    const CLES_4B = cles.slice(cles.indexOf('valider'));
+    /* La seule exception, NOMMÉE : la phrase d'un échec de la suppression
+       quand le document n'a pas été retiré n'est lue que par
+       `issueDeLaSuppression` — dans `devis.js` —, que la fiche appelle. */
+    const EXCEPTIONS = { suppressionEchecDevisSansDocument: 'issueDeLaSuppression' };
+    const fichiers = spawnSync('git', ['ls-files', 'src'], { cwd: RACINE, encoding: 'utf8' }).stdout.split('\n')
+      .filter((f) => /\.jsx?$/.test(f) && f !== 'src/lib/devis.js');
+    const usages = new Map(CLES_4B.map((k) => [k, new Set()]));
+    for (const f of fichiers) {
+      const sf = arbreDe(f);
+      const alias = new Set(['TEXTES_DE_LA_VALIDATION']);
+      const v1 = (n) => {
+        if (ts.isImportSpecifier(n) && (n.propertyName ? n.propertyName.text : n.name.text) === 'TEXTES_DE_LA_VALIDATION') alias.add(n.name.text);
+        if (ts.isVariableDeclaration(n) && n.initializer && ts.isIdentifier(n.initializer) && alias.has(n.initializer.text) && ts.isIdentifier(n.name)) alias.add(n.name.text);
+        ts.forEachChild(n, v1);
+      };
+      v1(sf);
+      const v2 = (n) => {
+        if (ts.isPropertyAccessExpression(n) && ts.isIdentifier(n.expression) && alias.has(n.expression.text) && usages.has(n.name.text)) usages.get(n.name.text).add(f);
+        if (ts.isElementAccessExpression(n) && ts.isIdentifier(n.expression) && alias.has(n.expression.text)
+          && ts.isStringLiteral(n.argumentExpression) && usages.has(n.argumentExpression.text)) usages.get(n.argumentExpression.text).add(f);
+        if (f === 'src/lib/validation-devis.js') {
+          if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && ['enEchec', 'nonRange', 'echec'].includes(n.expression.text)
+            && n.arguments[0] && ts.isStringLiteral(n.arguments[0]) && usages.has(n.arguments[0].text)) usages.get(n.arguments[0].text).add(f);
+          if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && ['ETAPES_DE_LA_VALIDATION', 'REFUS_DU_LOGO'].includes(n.name.text)) {
+            const vt = (m) => { if (ts.isStringLiteral(m) && usages.has(m.text)) usages.get(m.text).add(f); ts.forEachChild(m, vt); };
+            vt(n);
+          }
+        }
+        ts.forEachChild(n, v2);
+      };
+      v2(sf);
+    }
+    const inutiles = CLES_4B.filter((k) => usages.get(k).size === 0 && !EXCEPTIONS[k]);
+    const exceptionsVraies = Object.entries(EXCEPTIONS).every(([k, fn]) => usages.get(k).size === 0
+      && new RegExp(`\\bT\\.${k}\\b`).test(sansCommentairesJs(lire('src/lib/devis.js')))
+      && /issueDeLaSuppression\(/.test(sansCommentairesJs(lire('src/screens/FicheDevisValide.js'))) && fn === 'issueDeLaSuppression');
+    verifier(`F.12 chacune des ${CLES_4B.length} clés de 4b est LUE hors de \`devis.js\` (relevé dans l’arbre de \`src/\`, alias compris) — une `
+      + 'seule exception nommée, la phrase d’un échec de suppression sans document, lue par `issueDeLaSuppression` que la fiche appelle',
+    CLES_4B.length === 41 && inutiles.length === 0 && exceptionsVraies, inutiles.join(', '));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* F.13 LA DÉMONSTRATION SAIT MONTRER LE BOUTON (aucun crochet sur un   */
+  /*      devis sans point) ET LA RÈGLE 9 A DE QUOI MORDRE (un crochet    */
+  /*      compté sur un autre).                                          */
+  /* ---------------------------------------------------------------- */
+  {
+    const DEVIS_DEMO = await import('../src/data/devis-demo.js');
+    const EMD = await import('../src/data/emetteur-demo.js');
+    const SID = await import('../src/data/siret-demo.js');
+    const DEMOD = await import('../src/data/demo.js');
+    const POL = await import('../src/data/polices-devis.js');
+    /* Une horloge FIXÉE : le contrôle rend la même chose tous les jours. */
+    const maintenant = new Date(Date.UTC(2026, 5, 15, 10, 0, 0));
+    const baseDemo = DEVIS_DEMO.creerBaseDevisDemo({ avecValidesDeDemonstration: false });
+    const me = EMD.fabriquerEmetteurDemo(maintenant);
+    const entreprise = { ...SID.IDENTITE_DEMO_DU_PRO, verifie_le: new Date(maintenant.getTime() - 20 * 864e5).toISOString() };
+    /* « Mon entreprise » COMPLÉTÉE comme la mesure au navigateur la
+       complète (les cinq points de l'entreprise de démonstration). */
+    const emetteur = { ...me.emetteur, capital_centimes: 100000, modalites_execution_texte: 'Aux dates convenues.',
+      mediateur_nom: 'Médiateur d’essai', mediateur_adresse: '1 rue de l’Essai, 13410 Lambesc', reclamations_texte: 'Par écrit.' };
+    const tarifs = { ...(me.tarifs || {}), frais_deplacement_centimes: 3500, frais_deplacement_texte: null };
+    const resultats = [];
+    for (const [nom, id] of Object.entries(DEVIS_DEMO.DEVIS_DEMO_IDS)) {
+      if (nom === 'valide' || nom === 'aRanger') continue;
+      const lu = await baseDemo.un(DEVIS_DEMO.PRO_DEMO_DEVIS, id);
+      if (!lu) { resultats.push({ nom, faute: 'absent' }); continue; }
+      const devisLu = { ...lu, lignes: D.avecLesTotauxDeLigne(lu.lignes) };
+      const client = lu.devis.clientId ? DEMOD.initialClients.find((c) => String(c.id) === String(lu.devis.clientId)) || null : null;
+      const f = INSTF.faitsDuDevis({ devisLu, entreprise, emetteur, assurances: me.assurances || [], tarifs, preuveTva: null,
+        lieux: me.lieux || [], labels: me.labels || [], sousTraitants: me.sousTraitants || [], client, maintenant: maintenant.getTime() });
+      if (!f.ok) { resultats.push({ nom, faute: 'faits' }); continue; }
+      const c = COMPF.composerLApercu({ faitsDeLaBase: f.faits, statut: 'essai', mode: 'apercu', logo: null }, maintenant, POL.POLICES_DEVIS, {});
+      const motifs = D.motifsDeRemise({ devis: lu.devis, lignes: lu.lignes, regime: emetteur.regime_tva, motifsEmetteur: [],
+        assurances: me.assurances, lieux: me.lieux, labels: me.labels, sousTraitants: me.sousTraitants });
+      resultats.push({ nom, motifs: motifs.length, crochets: c && c.ok ? c.crochets : null });
+    }
+    const sansPoint = resultats.filter((r) => r.motifs === 0);
+    verifier('F.13 la démonstration, « Mon entreprise » complétée : chaque devis SANS point du devis n’a AUCUN crochet sur sa page (le bouton '
+      + 'peut s’y montrer sans `.env`), il en existe au moins un ; et au moins un devis garde un crochet COMPTÉ (`compterLesCrochets`)',
+    resultats.every((r) => !r.faute && r.crochets !== null) && sansPoint.length >= 1 && sansPoint.every((r) => r.crochets === 0)
+      && resultats.some((r) => r.crochets > 0), json(resultats));
+  }
+}
+
 console.log('');
 if (echecs) {
   console.error(`✘ ${echecs} vérification(s) en échec.\n`);

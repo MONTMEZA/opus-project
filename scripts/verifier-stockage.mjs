@@ -859,6 +859,82 @@ console.log('— F. Le ménage de compte, FAIT TOURNER (la fonction Edge `compte
   else ko(`le banc de \`compte\` n’est pas allé au bout : code ${lance.status}, ${nb} vérifications${lance.stderr ? ` — ${lance.stderr.slice(0, 600)}` : ''}`);
 }
 
+/* ================================================================== */
+/*  F.2 bis (2c-3b-4b, plan v2 §C.2, §F.2 bis) — L'ENVOI DU DOCUMENT    */
+/*  D'UN DEVIS VALIDÉ, LU DANS L'ARBRE de `envoyerLeDocumentDuDevis` :   */
+/*  un POST au premier plan (N1), sans `x-upsert` ni aucun en-tête de    */
+/*  plus — le message dit ce qui est EN TROP (N2) —, le type EXACT       */
+/*  (N3), écrits SUR PLACE (B11 : un objet construit à part échapperait  */
+/*  à la lecture) ; la taille jugée AVANT l'envoi ; « déjà là » branché. */
+/* ================================================================== */
+console.log('— F.2 bis. L’envoi du document d’un devis validé (storage.js)');
+{
+  const fichierSto = 'src/lib/storage.js';
+  const sf = ts.createSourceFile(fichierSto, lire(fichierSto), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+  const imp = ts.createPrinter({ removeComments: true });
+  const texte = (n) => imp.printNode(ts.EmitHint.Unspecified, n, sf).replace(/\s+/g, ' ').trim();
+  let fn = null;
+  const chercher = (n) => {
+    if (!fn && ts.isFunctionDeclaration(n) && n.name && n.name.text === 'envoyerLeDocumentDuDevis') fn = n;
+    ts.forEachChild(n, chercher);
+  };
+  chercher(sf);
+  if (!fn || !fn.body) ko('F.2 bis : `envoyerLeDocumentDuDevis` introuvable dans storage.js — le contrôle ne lit rien');
+  else {
+    const instr = [...fn.body.statements].map(texte);
+    const envois = [];
+    const visiter = (n) => {
+      if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'upload') envois.push(n);
+      ts.forEachChild(n, visiter);
+    };
+    visiter(fn);
+    const nomDe = (p) => (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name) ? p.name.text : null);
+    const proprietesDe = (o) => (o && ts.isObjectLiteralExpression(o) ? o.properties : []);
+    if (envois.length !== 1) ko(`F.2 bis : ${envois.length} appel(s) à \`.upload(\` — UN seul, avec ses options écrites sur place, est attendu`);
+    else {
+      const options = envois[0].arguments[1];
+      const surPlace = !!options && ts.isObjectLiteralExpression(options);
+      const opts = proprietesDe(options);
+      const etalees = opts.filter((p) => !ts.isPropertyAssignment(p)).length;
+      const parNom = Object.fromEntries(opts.filter(ts.isPropertyAssignment).map((p) => [nomDe(p), p.initializer]));
+      /* N1 : au PREMIER PLAN — une session d'arrière-plan resterait en
+         attente sans fin hors ligne (2c-3a), et la chaîne aussi. */
+      if (surPlace && parNom.sessionType && texte(parNom.sessionType) === "'foreground'") ok('F.2 bis (N1) l’envoi se fait au premier plan (`sessionType: \'foreground\'`)');
+      else ko(`F.2 bis (N1) \`sessionType: 'foreground'\` attendu, écrit sur place : ${parNom.sessionType ? texte(parNom.sessionType) : 'absent'}`);
+      if (surPlace && parNom.httpMethod && texte(parNom.httpMethod) === "'POST'") ok('F.2 bis l’envoi est un POST (créer, jamais remplacer)');
+      else ko(`F.2 bis \`httpMethod: 'POST'\` attendu : ${parNom.httpMethod ? texte(parNom.httpMethod) : 'absent'}`);
+      /* N2, N3 : les en-têtes, EXACTEMENT ces quatre, écrits sur place. */
+      const ATTENDUS = ['Authorization', 'apikey', 'Content-Type', 'cache-control'];
+      const entetes = parNom.headers;
+      const ep = proprietesDe(entetes);
+      const noms = ep.filter(ts.isPropertyAssignment).map(nomDe);
+      const enTrop = noms.filter((n) => !ATTENDUS.includes(n));
+      const manquent = ATTENDUS.filter((n) => !noms.includes(n));
+      const etaleesEntetes = ep.filter((p) => !ts.isPropertyAssignment(p)).length;
+      if (!surPlace || etalees || !entetes || !ts.isObjectLiteralExpression(entetes) || etaleesEntetes) {
+        ko(`F.2 bis (B11) les options et les en-têtes de l’envoi doivent être écrits SUR PLACE, sans rien d’étalé : options ${surPlace ? 'sur place' : 'construites à part'}, ${etalees} étalée(s) ; en-têtes ${entetes && ts.isObjectLiteralExpression(entetes) ? 'sur place' : 'construits à part'}, ${etaleesEntetes} étalé(s)`);
+      } else if (enTrop.length || manquent.length) {
+        ko(`F.2 bis (N2) les en-têtes de l’envoi : ${enTrop.length ? `EN TROP : ${enTrop.join(', ')}` : ''}${enTrop.length && manquent.length ? ' ; ' : ''}${manquent.length ? `manquent : ${manquent.join(', ')}` : ''}`);
+      } else ok('F.2 bis (N2) exactement quatre en-têtes — Authorization, apikey, Content-Type, cache-control —, aucun `x-upsert`');
+      const ct = ep.find((p) => ts.isPropertyAssignment(p) && nomDe(p) === 'Content-Type');
+      if (ct && texte(ct.initializer) === "'application/pdf'") ok('F.2 bis (N3) le type annoncé est EXACTEMENT `application/pdf` (le rangement refuse toute autre écriture, OP034)');
+      else ko(`F.2 bis (N3) \`'Content-Type': 'application/pdf'\` attendu, au caractère près : ${ct ? texte(ct.initializer) : 'absent'}`);
+      /* La taille jugée AVANT l'envoi : par le nombre que la fabrique a
+         rendu, puis par le fichier lui-même. */
+      const iEnvoi = instr.findIndex((x) => x.includes('.upload('));
+      const iOctets = instr.indexOf("if (Number.isFinite(octets) && octets > TAILLE_MAX_DU_DOCUMENT) return { ok: false, tropLourd: true, raison: 'trop_lourd' };");
+      const iFichier = instr.findIndex((x) => x.startsWith('try { fichier = new File(uri); const taille = fichier.size || 0; if (taille > TAILLE_MAX_DU_DOCUMENT) return { ok: false, tropLourd: true'));
+      if (iOctets >= 0 && iFichier > iOctets && iEnvoi > iFichier) ok('F.2 bis la taille est jugée AVANT l’envoi : le nombre rendu par la fabrique, puis le fichier lui-même (« trop lourd », jamais un envoi refusé à 10 Mo)');
+      else ko(`F.2 bis la taille doit être jugée avant l’envoi (octets, puis le fichier) : ${JSON.stringify({ iOctets, iFichier, iEnvoi })}`);
+      /* « Déjà là » branché, juste après le succès. */
+      const iDeja = instr.indexOf('if (estDejaLa(statut, corps)) return { ok: true, dejaLa: true };');
+      const iCorps = instr.indexOf('const corps = resultat ? resultat.body : null;');
+      if (iDeja > iEnvoi && iCorps >= 0 && iCorps < iDeja) ok('F.2 bis « déjà là » (`estDejaLa`) est branché sur la réponse de l’envoi, avec son corps');
+      else ko(`F.2 bis \`if (estDejaLa(statut, corps)) return { ok: true, dejaLa: true };\` attendu après l’envoi : ${JSON.stringify({ iEnvoi, iCorps, iDeja })}`);
+    }
+  }
+}
+
 console.log(echecs ? `\n${echecs} défaut(s).` : '\nAucun défaut.');
 process.exit(echecs ? 1 : 0);
 

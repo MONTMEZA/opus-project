@@ -4491,6 +4491,242 @@ console.log('\nÉtape M2 — la présentation de vos devis et votre logo : les t
     !/['"`]logos['"`]/.test(admin) && !/adresseDuLogo|lireMonLogo|lireLeLogo/.test(admin));
 }
 
+/* ================================================================== */
+/*  2c-3b-4b, ÉTAPE F (plan v2 de la reprise, §F.3) — VALIDER ET        */
+/*  NUMÉROTER : la version, son bloc d'historique, la CGU « Vos devis »  */
+/*  MOT POUR MOT, chaque phrase de §E.2 en toutes lettres, la collecte   */
+/*  de `devis_figes` et de `devis_compteurs` lue dans le schéma, et la   */
+/*  règle de vocabulaire sur la liste FERMÉE des textes écrits par 4b.   */
+/* ================================================================== */
+console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes et ce qui les tient');
+{
+  const plat = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const bloc = (liste, titre) => (liste.find((b) => b.titre === titre) || {}).texte || '';
+  const sourceLegal = readFileSync('src/data/legal.js', 'utf8');
+  /* Une constante NON exportée de `legal.js` (une branche qui ne
+     s'affiche pas, comme celle du contrat), évaluée depuis sa source :
+     une suite de chaînes jointes par `+`, et rien d'autre. */
+  const constanteLegal = (nom) => {
+    const m = new RegExp(`\\nconst ${nom} = ((?:'(?:[^'\\\\]|\\\\.)*'\\s*\\+?\\s*)+);`).exec(sourceLegal);
+    return m ? Function(`return ${m[1]}`)() : null;
+  };
+
+  /* S64 : une version NOUVELLE (des données nouvelles sont collectées), et
+     jamais plus loin que le lendemain (le plafond existant, M-7). */
+  const demain4b = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
+  verifier('S64 VERSION est plus récente que celle de M2 (2026-12-05) : des données nouvelles collectées (la copie figée, le document, le '
+    + 'compteur), sous une version nouvelle — et jamais après demain (M-7)',
+  /^\d{4}-\d{2}-\d{2}$/.test(VERSION) && VERSION > '2026-12-05' && VERSION <= demain4b, `VERSION = ${VERSION}`);
+
+  /* N24 : le bloc d'historique SUIT `VERSION`, et la version précédente le
+     suit ; il nomme les faits. */
+  const iVersion = sourceLegal.indexOf(`export const VERSION = '${VERSION}';`);
+  const apresVersion = iVersion < 0 ? '' : sourceLegal.slice(iVersion + `export const VERSION = '${VERSION}';`.length).trimStart();
+  const finHist = apresVersion.startsWith('/*') ? apresVersion.indexOf('*/') : -1;
+  const histoire = finHist < 0 ? '' : plat(apresVersion.slice(0, finHist));
+  const ATTENDUS_HISTOIRE = ['VALIDER ET NUMÉROTER UN DEVIS', '`devis_figes`', '`devis_compteurs`', 'section 56', 'UNE BASE LÉGALE',
+    'CE QUI RESTE', 'LE TÉLÉPHONE', 'UNE DÉCISION AUTOMATIQUE DÉJÀ ANNONCÉE', 'OP031', '« Vos devis »', "RIEN D'AUTRE",
+    'LA MÊME LIMITE', '2019/1150', 'Q3'];
+  verifier('N24 le bloc d’historique « VALIDER ET NUMÉROTER UN DEVIS » suit IMMÉDIATEMENT `VERSION`, nomme les faits (la copie figée, le '
+    + 'compteur, l’espace `devis`, la base légale, ce qui reste, le téléphone, la décision automatique, OP031, « Vos devis », « RIEN '
+    + 'D’AUTRE », la limite connue) — et il est suivi de « VERSION PRÉCÉDENTE : \'2026-12-05\' »',
+  histoire.startsWith('/* 16/12/2026 — VALIDER ET NUMÉROTER UN DEVIS') && ATTENDUS_HISTOIRE.every((x) => histoire.includes(x))
+    && apresVersion.slice(finHist + 2).trimStart().startsWith("/* VERSION PRÉCÉDENTE : '2026-12-05'. */"),
+  histoire ? ATTENDUS_HISTOIRE.filter((x) => !histoire.includes(x)).map((x) => `« ${x} » manque`).join(' · ') || 'la suite'
+    : 'aucun bloc juste après VERSION');
+
+  /* LA CGU « Vos devis », MOT POUR MOT (texte approuvé le 16/12), après
+     « Votre logo » et avant « Ce qui est interdit ». */
+  const CGU_VOS_DEVIS = 'Les informations que vous avez déclarées dans Opus et que vos devis impriment — celles de « Mon entreprise », de la '
+    + 'fiche de votre client et du devis lui-même — y figurent sous votre responsabilité. C’est vous qui validez chaque devis, avec « Valider '
+    + 'et numéroter » : il prend alors un numéro et la date du jour, et il ne se modifie plus. Vous pouvez le supprimer ; son numéro n’est '
+    + 'redonné à aucun autre devis de ce compte. Un devis validé pendant l’essai d’Opus porte « Document d’essai — sans valeur » sur chaque '
+    + 'page, et le garde.';
+  const titresCgu = CGU.map((b) => b.titre);
+  const iVos = titresCgu.indexOf('Vos devis');
+  verifier('la CGU « Vos devis », MOT POUR MOT (approuvée le 16/12), juste après « Votre logo » et avant « Ce qui est interdit »',
+    bloc(CGU, 'Vos devis') === CGU_VOS_DEVIS && iVos > 0 && titresCgu[iVos - 1] === 'Votre logo' && titresCgu[iVos + 1] === 'Ce qui est interdit',
+    `${JSON.stringify(titresCgu.slice(Math.max(0, iVos - 1), iVos + 2))} : « ${bloc(CGU, 'Vos devis').slice(0, 80)}… »`);
+
+  /* CHAQUE PHRASE DE §E.2, EN TOUTES LETTRES, à SA place (le bloc rendu,
+     ou la constante d'une branche qui ne s'affiche pas). */
+  const collecte = bloc(CONFIDENTIALITE, 'Ce que nous collectons');
+  const FIGEE = 'Quand vous validez un devis, Opus en garde aussi une copie figée : ce qui compose sa page ce jour-là — votre entreprise, '
+    + 'votre client, ses lignes, ses totaux, sa présentation, l’emplacement dans vos espaces privés de votre logo et des pièces qu’elle cite, '
+    + 'et les réponses qui décident de ce qu’elle porte, dont la façon dont votre numéro de TVA a été reconnu ou déclaré —, l’état d’Opus '
+    + 'ce jour-là (en essai ou non), la version de l’application qui a composé la page et une empreinte de cette copie ; puis le document '
+    + 'PDF qu’Opus en fabrique, avec son emplacement, sa taille, son empreinte et la date où il a été rangé ; et, pour chaque année, le '
+    + 'dernier numéro donné à vos devis.';
+  const PHRASES_E2 = {
+    'collecte (1)': ['Ce que nous collectons', collecte, 'et vos devis, en préparation ou validés, eux-mêmes :'],
+    'collecte (2)': ['Ce que nous collectons', collecte, `et, s’il y a lieu, la demande ou l’urgence d’où ils viennent, et, pour un devis validé, son numéro et sa date de validation. ${FIGEE} Et votre base de postes`],
+    'pourquoi': ['Pourquoi, et sur quelle base', bloc(CONFIDENTIALITE, 'Pourquoi, et sur quelle base'),
+      'Garder la présentation de vos devis et votre logo, et imprimer ce logo sur vos devis : exécution du contrat. Valider et numéroter vos devis, garder leur copie figée, leur document et le compteur de leurs numéros : exécution du contrat — c’est ce qui fait d’un devis un document daté qui ne change plus — et intérêt légitime à ce qu’un numéro ne soit jamais donné deux fois dans votre compte.'],
+    'décision automatique': ['Une décision automatique, et comment la faire revoir', bloc(CONFIDENTIALITE, 'Une décision automatique, et comment la faire revoir'),
+      'et Opus ne vous laisse pas en valider un pour un particulier, ni pour un client qu’Opus traite comme tel — une association, une copropriété, une société civile, ou une entreprise de 5 salariés au plus pour des travaux hors de son activité principale —, tant qu’elle manque.'],
+    'bloquer': ['Bloquer quelqu’un', bloc(CGU, 'Bloquer quelqu’un'),
+      'un devis déjà commencé reste modifiable — mais ne peut pas être validé tant qu’il reste rattaché à une demande ou à une urgence de cette personne —, un devis déjà validé reste tel quel, un avis déjà écrit reste'],
+    'CE_QUI_RESTE_D_UN_CLIENT': ['const', constanteLegal('CE_QUI_RESTE_D_UN_CLIENT'),
+      'elle y reste aussi : corrigez-la dans ce devis. Un devis validé, lui, garde le nom, le numéro SIRET et l’adresse du client, et l’adresse des travaux, tels qu’ils étaient le jour de sa validation, dans son document aussi : seule la suppression du devis, ou du compte, les efface.'],
+    'SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE': ['const', constanteLegal('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE'),
+      'et reste dans votre espace privé jusqu’à la suppression de votre compte. Un devis validé qui nomme cette entreprise garde son nom et son numéro SIRET tels qu’ils étaient le jour de sa validation, même si vous la retirez de « Mon entreprise » : seule la suppression du devis, ou de votre compte, les efface.'],
+    'SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT': ['const', constanteLegal('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT'),
+      'qui n’a souvent pas de compte Opus. Un devis validé qui la nomme garde son nom et son numéro SIRET tels qu’ils étaient le jour de sa validation ; seule la suppression du devis, ou du compte de l’artisan, les efface.'],
+    'EXCLUSIONS_DE_L_EXPORT': ['const', EXCLUSIONS_DE_L_EXPORT,
+      'mais reste dans votre espace privé jusqu’à la suppression de votre compte ; le document d’un devis validé qui n’a pas encore été rangé, dont l’emplacement n’est rendu qu’une fois rangé ;'],
+    'CE_QUI_EST_GARDE': ['const', CE_QUI_EST_GARDE, 'dans son carnet ou dans ses devis, validés compris.'],
+    'combien de temps': ['Combien de temps', bloc(CONFIDENTIALITE, 'Combien de temps'),
+      'Si vous êtes artisan, vos devis, en préparation ou validés, sont conservés tant que vous ne les supprimez pas, et partent avec votre compte ; un devis validé garde avec lui sa copie figée et son document. Votre base de postes aussi ; supprimer un devis ne retire pas les phrases que vous en avez rangées dans votre base. Le compteur des numéros de vos devis reste tant que votre compte existe, pour qu’un numéro ne soit jamais redonné à un autre devis de ce compte, et part avec lui.'],
+    'cookies': ['Cookies et traceurs', bloc(CONFIDENTIALITE, 'Cookies et traceurs'),
+      'et le prochain aperçu efface ceux qu’une fermeture forcée aurait laissés. Le document d’un devis que vous validez y est fabriqué lui aussi : Opus l’efface quand ce téléphone l’a rangé dans votre espace privé et, dans tous les cas, au plus tard à votre déconnexion. Un document que vous rouvrez y est téléchargé, puis effacé quand vous le fermez, et à votre déconnexion.'],
+  };
+  const absentesE2 = Object.entries(PHRASES_E2).filter(([, [, texte, phrase]]) => typeof texte !== 'string' || !texte.includes(phrase)).map(([n]) => n);
+  verifier(`chaque phrase de §E.2 (${Object.keys(PHRASES_E2).length}), en toutes lettres, à sa place — dont la branche du CONTRAT, qui ne s’affiche pas, `
+    + 'lue dans sa constante ; et la « décision automatique » ne parle plus au futur (« quand Opus permettra de remettre »)',
+  absentesE2.length === 0 && !bloc(CONFIDENTIALITE, 'Une décision automatique, et comment la faire revoir').includes('quand Opus permettra de remettre'),
+  absentesE2.join(', '));
+
+  /* LA COLLECTE de `devis_figes` et de `devis_compteurs` : chaque
+     colonne, lue dans le schéma, est NOMMÉE dans la phrase de la copie
+     figée ou classée technique — comme pour `devis`. */
+  const schema4b = readFileSync('supabase/schema.sql', 'utf8').replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const colonnes4b = (table) => {
+    const corps = (schema4b.match(new RegExp(`create table if not exists public\\.${table}\\s*\\(([\\s\\S]*?)\\n\\);`)) || [])[1] || '';
+    return [...new Set([
+      ...corps.split('\n').map((l) => (l.match(/^\s+([a-z_][a-z0-9_]*)\s+/) || [])[1])
+        .filter((c) => c && !['constraint', 'references', 'primary', 'unique', 'check', 'foreign'].includes(c)),
+      ...[...schema4b.matchAll(new RegExp(`alter table (?:only )?public\\.${table}\\b([^;]*);`, 'g'))]
+        .flatMap((m) => [...m[1].matchAll(/add column (?:if not exists )?([a-z_][a-z0-9_]*)/g)].map((x) => x[1])),
+    ])];
+  };
+  const CLASSEMENT_4B = {
+    devis_figes: {
+      nommees: {
+        instantane: 'une copie figée : ce qui compose sa page ce jour-là',
+        empreinte: 'une empreinte de cette copie',
+        statut_document: 'l’état d’Opus ce jour-là (en essai ou non)',
+        composition: 'la version de l’application qui a composé la page',
+        gabarit: 'la version de l’application qui a composé la page',
+        document_chemin: 'le document PDF qu’Opus en fabrique, avec son emplacement',
+        document_octets: 'sa taille',
+        document_etag: 'son empreinte et la date où il a été rangé',
+        document_range_le: 'la date où il a été rangé',
+      },
+      techniques: { devis_id: 'le devis lui-même, déjà nommé', pro_id: 'le compte lui-même, déjà nommé' },
+    },
+    devis_compteurs: {
+      nommees: { annee: 'pour chaque année', dernier: 'le dernier numéro donné à vos devis' },
+      techniques: { pro_id: 'le compte lui-même, déjà nommé' },
+    },
+  };
+  const iFigee = collecte.indexOf('Quand vous validez un devis, Opus en garde aussi une copie figée');
+  const phraseFigee = iFigee < 0 ? '' : collecte.slice(iFigee, collecte.indexOf('le dernier numéro donné à vos devis.', iFigee) + 'le dernier numéro donné à vos devis.'.length);
+  const fautes4b = [];
+  for (const [table, { nommees, techniques }] of Object.entries(CLASSEMENT_4B)) {
+    const cols = colonnes4b(table);
+    if (cols.length < 3) fautes4b.push(`${table} : ${cols.length} colonne(s) lue(s), le contrôle a perdu sa cible`);
+    for (const c of cols) if (!(c in nommees) && !(c in techniques)) fautes4b.push(`${table}.${c} n’est ni nommée ni technique`);
+    for (const [c, mot] of Object.entries(nommees)) {
+      if (!cols.includes(c)) fautes4b.push(`${table}.${c} n’existe plus dans le schéma`);
+      if (!phraseFigee.includes(mot)) fautes4b.push(`${table}.${c} : « ${mot} » manque à la phrase de la copie figée`);
+    }
+  }
+  verifier('« Ce que nous collectons » nomme chaque colonne de `devis_figes` et de `devis_compteurs`, LUE DANS LE SCHÉMA, dans la phrase de '
+    + 'la copie figée (ou la classe technique, avec sa raison) — une colonne ajoutée sans être nommée rougit',
+  phraseFigee === FIGEE && fautes4b.length === 0, fautes4b.join(' · ') || 'la phrase de la copie figée a changé');
+
+  /* LA RÈGLE DE VOCABULAIRE, sur la liste FERMÉE des textes écrits par 4b
+     : aucun « remis », « envoyé », « engage », « vérifi », « certifi »,
+     « agréé », « garanti », « artisan » — sauf la branche du CONTRAT, qui
+     parle de l'artisan à la troisième personne, et les mots ANCIENS hors
+     des fragments (« Si vous êtes artisan, » de « Combien de temps »). Une
+     frontière de mot à la main : `\b` ne voit pas une lettre accentuée. */
+  const { TEXTES_DE_LA_VALIDATION: TV4b } = await import('../src/lib/devis.js');
+  const { PHRASES_DU_DEVIS_VALIDE } = await import('../src/lib/fabrication-apercu.js');
+  const { TEXTES_DE_L_ECRAN } = await import('../src/lib/etapes-apercu.js');
+  /* N28bis : les 41 clés de 4a, EN TOUTES LETTRES ; chaque clé de
+     `TEXTES_DE_LA_VALIDATION` est classée « de 4a » ou « de 4b ». */
+  const CLES_4A = ['pastilleBrouillon', 'pastilleValide', 'pastilleARanger', 'titreDevis', 'titreBrouillons', 'piedTronque', 'listeVide',
+    'valideLe', 'carteValide', 'carteARanger', 'sansNumero', 'sesDevisValide', 'sesDevisValideSansDate', 'sesDevisLibelleValide', 'copieFigee',
+    'unValide', 'plusieursValides', 'ouvrirLeValide', 'ouvrirLeValideLibelle', 'ficheTitre', 'ficheValideLe', 'ficheValable', 'ficheFige',
+    'ficheEssai', 'ficheARanger', 'ficheLecture', 'ficheLectureImpossible', 'ficheSansBloc', 'ficheReessayer', 'ficheRevenir', 'supprimer',
+    'suppressionTitre', 'suppressionCorps', 'suppressionConfirmer', 'suppressionAnnuler', 'suppressionEnCours', 'suppressionFaite',
+    'suppressionEchecDocument', 'suppressionEchecDevis', 'suppressionInconnueDocument', 'suppressionInconnueDevis'];
+  const CLES_4B = ['valider', 'confirmationTitre', 'confirmationCorps', 'confirmationEssai', 'confirmer', 'annuler', 'etapeEnregistrement',
+    'etapeValidation', 'etapeFabrication', 'etapeRangement', 'devisValide', 'coupureValidation', 'documentNonRange', 'envoiCoupe',
+    'fabricationSurIphone', 'fabricationRefusee', 'documentTropLourd', 'validationEnCours', 'pasValide', 'refaireLApercu', 'nonValide',
+    'pasSurCetAppareil', 'basePasPrete', 'mettreAJour', 'motifsNonLus', 'completer', 'presentationInconnue', 'revenirALaPresentation',
+    'logoNonLu', 'logoIncomplet', 'logoAChoisir', 'marqueursSurLaPage', 'rouvrir', 'ranger', 'ouvrirSurIphone', 'rangerSurIphone',
+    'telechargementImpossible', 'documentAbsent', 'documentRange', 'gesteEnCours', 'suppressionEchecDevisSansDocument'];
+  const toutes = Object.keys(TV4b);
+  const nonClassees = toutes.filter((k) => !CLES_4A.includes(k) && !CLES_4B.includes(k));
+  const enDouble = CLES_4A.filter((k) => CLES_4B.includes(k));
+  const fantomes = [...CLES_4A, ...CLES_4B].filter((k) => !toutes.includes(k));
+  verifier('N28bis les clés de `TEXTES_DE_LA_VALIDATION` : 41 « de 4a » et 41 « de 4b », écrites en toutes lettres ; CHAQUE clé classée '
+    + 'une fois — une clé nouvelle se classe, et si elle est de 4b, la règle de vocabulaire la juge',
+  CLES_4A.length === 41 && CLES_4B.length === 41 && nonClassees.length === 0 && enDouble.length === 0 && fantomes.length === 0
+    && toutes.length === 82, `non classées : ${nonClassees.join(', ')} ; en double : ${enDouble.join(', ')} ; fantômes : ${fantomes.join(', ')}`);
+  /* La liste FERMÉE des textes de 4b : un NOM, et son texte. N28 : un nom
+     sans texte (une clé retirée, un fragment qui n'est plus à sa place)
+     rougit — la règle ne juge pas du vide. */
+  const fragment = (nom) => PHRASES_E2[nom][2];
+  const TEXTES_4B = [
+    ...CLES_4B.map((k) => [`TEXTES_DE_LA_VALIDATION.${k}`, TV4b[k]]),
+    ['PHRASES_DU_DEVIS_VALIDE.module', PHRASES_DU_DEVIS_VALIDE.module],
+    ['PHRASES_DU_DEVIS_VALIDE.moduleAbsent', PHRASES_DU_DEVIS_VALIDE.moduleAbsent],
+    ['TEXTES_DE_L_ECRAN.bandeWebValide', TEXTES_DE_L_ECRAN.bandeWebValide],
+    ['CGU « Vos devis »', bloc(CGU, 'Vos devis')],
+    ['collecte (1)', 'et vos devis, en préparation ou validés, eux-mêmes :'],
+    ['collecte (2)', fragment('collecte (2)').slice('et, s’il y a lieu, la demande ou l’urgence d’où ils viennent'.length)],
+    ['pourquoi', fragment('pourquoi').slice(fragment('pourquoi').indexOf('Valider et numéroter vos devis'))],
+    ['décision automatique', 'et Opus ne vous laisse pas en valider un'],
+    ['bloquer', 'mais ne peut pas être validé tant qu’il reste rattaché à une demande ou à une urgence de cette personne —, un devis déjà validé reste tel quel'],
+    ['CE_QUI_RESTE_D_UN_CLIENT', fragment('CE_QUI_RESTE_D_UN_CLIENT').slice(fragment('CE_QUI_RESTE_D_UN_CLIENT').indexOf('Un devis validé'))],
+    ['SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE', fragment('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE').slice(fragment('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE').indexOf('Un devis validé'))],
+    ['EXCLUSIONS_DE_L_EXPORT', 'le document d’un devis validé qui n’a pas encore été rangé, dont l’emplacement n’est rendu qu’une fois rangé ;'],
+    ['CE_QUI_EST_GARDE', 'validés compris.'],
+    ['combien de temps', fragment('combien de temps').slice('Si vous êtes artisan, '.length)],
+    ['cookies', fragment('cookies').slice(fragment('cookies').indexOf('Le document d’un devis'))],
+    ['ADMIN (espaces privés)', 'Votre logo et les documents de vos devis validés, eux, sont rangés dans des espaces privés à part, que les outils de l’administration d’Opus ne lisent pas.'],
+  ];
+  const sansTexte = TEXTES_4B.filter(([, t]) => typeof t !== 'string' || !t.trim()).map(([n]) => n);
+  verifier(`N28 chacun des ${TEXTES_4B.length} noms de la liste FERMÉE des textes de 4b a son texte — un nom sans texte rougit (la règle de vocabulaire ne juge pas du vide)`,
+    sansTexte.length === 0 && TEXTES_4B.length === 41 + 3 + 1 + 12, sansTexte.join(', '));
+  const L4 = '(?<![\\p{L}_])';
+  const R4 = '(?![\\p{L}_])';
+  const MOTS_INTERDITS_4B = [
+    ['remis', new RegExp(`${L4}remis(?:e|es)?${R4}`, 'iu')],
+    ['envoyé', new RegExp(`${L4}envoyé(?:e|s|es)?${R4}`, 'iu')],
+    ['engage', new RegExp(`${L4}engag\\p{L}*`, 'iu')],
+    ['vérifi', new RegExp(`${L4}vérifi\\p{L}*`, 'iu')],
+    ['certifi', new RegExp(`${L4}certifi\\p{L}*`, 'iu')],
+    ['agréé', new RegExp(`${L4}agréé\\p{L}*`, 'iu')],
+    ['garanti', new RegExp(`${L4}garanti\\p{L}*`, 'iu')],
+    ['artisan', new RegExp(`${L4}artisan\\p{L}*`, 'iu')],
+  ];
+  /* UNE exception NOMMÉE pour « vérifi » : la consigne « vérifiez votre
+     réseau » (un impératif, la même que `messageClair`), dans
+     `telechargementImpossible` — ce n'est pas une affirmation qu'Opus aurait
+     vérifié quoi que ce soit. Toute autre forme reste refusée. */
+  const CONSIGNE_RESEAU = 'vérifiez votre réseau';
+  const fautesVocab = [];
+  for (const [nom, t] of TEXTES_4B) {
+    const juge = typeof t === 'string' ? t.split(CONSIGNE_RESEAU).join('') : t;
+    for (const [mot, re] of MOTS_INTERDITS_4B) if (typeof juge === 'string' && re.test(juge)) fautesVocab.push(`${nom} : « ${mot} »`);
+  }
+  /* La seule exception, NOMMÉE : la branche du contrat (« du compte de
+     l’artisan », à la troisième personne) — jugée sans le mot « artisan ». */
+  const contrat = fragment('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT');
+  const contrat4b = contrat.slice(contrat.indexOf('Un devis validé'));
+  MOTS_INTERDITS_4B.filter(([mot]) => mot !== 'artisan').forEach(([mot, re]) => { if (re.test(contrat4b)) fautesVocab.push(`branche du contrat : « ${mot} »`); });
+  verifier('la règle de vocabulaire sur la liste FERMÉE des textes écrits par 4b (les 41 clés, les phrases du module, la bande du navigateur, '
+    + 'la CGU, les fragments de §E.2) : aucun « remis », « envoyé », « engage », « vérifi », « certifi », « agréé », « garanti », « artisan » '
+    + '— seule la branche du contrat garde « l’artisan », et la consigne « vérifiez votre réseau » ; « enverrez » n’est pas « envoyé »',
+  fautesVocab.length === 0 && MOTS_INTERDITS_4B.every(([, re]) => !re.test('vous l’enverrez')) && MOTS_INTERDITS_4B[7][1].test('Artisans')
+    && MOTS_INTERDITS_4B[4][1].test('certifié') && MOTS_INTERDITS_4B[0][1].test('un devis remis') && !MOTS_INTERDITS_4B[0][1].test('un compromis'),
+  fautesVocab.join(' · '));
+}
+
 console.log('');
 if (echecs) {
   console.error(`✘ ${echecs} vérification(s) en échec.\n`);

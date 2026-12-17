@@ -11561,6 +11561,233 @@ await sousGarde('G.7', async () => {
   `${valider.join(', ')} | portes : ${portesDuBouton.join(', ')}`);
 });
 
+/* ================================================================== */
+/*  2c-3b-4b, ÉTAPE F (plan v2 §F.3) — LA ZONE DE VALIDATION DE         */
+/*  L'APERÇU (G.8 a–i), « Détails » et la zone (H.2), et la forme       */
+/*  ENTIÈRE de ce que l'état ajoute (H.6 b). Les écrans lus dans          */
+/*  l'ARBRE, imprimés SANS leurs commentaires : ce qui compte, c'est la   */
+/*  forme exacte des gardes, pas leur présence quelque part.              */
+/* ================================================================== */
+section('G.8 La zone « Valider et numéroter » de l’aperçu (plan v2 §D.1) : les déclarations, une porte, la feuille, les trois gardes telles quelles, les montages');
+await sousGarde('G.8', async () => {
+  const f = 'src/components/ApercuDevis.js';
+  const sf = arbreDe(f);
+  const imprimeur = ts.createPrinter({ removeComments: true });
+  const imp = (n) => imprimeur.printNode(ts.EmitHint.Unspecified, n, sf).replace(/\s+/g, ' ').trim();
+  const corps = noeudsDe(sf, (n) => ts.isFunctionDeclaration(n) && n.name && n.name.text === 'ApercuDevis')[0];
+  const instr = corps ? corps.body.statements.map(imp) : [];
+  const decl = (nom) => instr.find((x) => x.startsWith(`const ${nom} = `)) || null;
+  /* (a) LES DÉCLARATIONS, en toutes lettres. */
+  const imports = sf.statements.filter(ts.isImportDeclaration).map(imp);
+  const DECLARATIONS = {
+    decision: 'const decision = peutValider(etat, plateforme);',
+    enChaine: "const enChaine = typeof etapeDeLaChaine === 'string' && etapeDeLaChaine !== '';",
+    /* (d) LES TROIS GARDES DE §D.1, TELLES QUELLES. */
+    boutonValider: "const boutonValider = !enChaine && !(issue && issue.genre === 'refus') && decision.visible === true && decision.suite === 'valider';",
+    boutonRefaire: "const boutonRefaire = !enChaine && (decision.suite === 'refaire' || (issue && issue.genre === 'refus' && issue.suite === 'refaire'));",
+    phraseNonValide: "const phraseNonValide = !enChaine && issue && issue.genre === 'refus' && issue.suite === 'revenir';",
+    premiereLigne: "const premiereLigne = enChaine ? null : (issue && issue.genre === 'refus' && issue.phrase ? issue.phrase : (decision.suite === 'refaire' ? decision.phrase : null));",
+    phraseAAnnoncer: "const phraseAAnnoncer = !enChaine && decision.suite === 'refaire' ? decision.phrase : null;",
+  };
+  const faussesDecl = Object.entries(DECLARATIONS).filter(([nom, t]) => decl(nom) !== t).map(([nom]) => `${nom} : ${decl(nom)}`);
+  verifier('G.8 a les déclarations de la zone, en toutes lettres (la décision lue UNE fois par rendu, l’étape de la chaîne) ; d les TROIS GARDES '
+    + 'de §D.1 telles quelles — « Valider et numéroter » ni pendant la chaîne ni après un REFUS de la base (B1 : après OP029, la carte ne remet '
+    + 'pas le bouton), « Refaire l’aperçu » pour une règle ou un refus qui le propose, « n’a pas été validé » pour un refus définitif',
+  faussesDecl.length === 0 && imports.includes("import { peutValider, confirmationDeLaValidation, texteDeLEtape } from '../lib/validation-devis';")
+    && sf.statements.map(imp).includes('const TV = TEXTES_DE_LA_VALIDATION;'),
+  faussesDecl.join(' | '));
+  /* (b) UNE porte, dans le corps, au premier niveau (jamais dans un rappel). */
+  const appelsDecision = noeudsDe(sf, (n) => estAppelDe(n, 'peutValider'));
+  const appelsConf = noeudsDe(sf, (n) => estAppelDe(n, 'confirmationDeLaValidation'));
+  verifier('G.8 b `peutValider` appelée UNE fois dans `ApercuDevis.js`, au premier niveau du corps (une fois par rendu) ; '
+    + '`confirmationDeLaValidation` UNE fois, à l’ouverture de la feuille, sur `seance.pourValider()` lu À L’INSTANT',
+  appelsDecision.length === 1 && appelsDecision[0].parent && appelsDecision[0].parent.parent
+    && imp(appelsDecision[0].parent.parent.parent) === DECLARATIONS.decision && appelsDecision[0].parent.parent.parent.parent === corps.body
+    && appelsConf.length === 1
+    && imp(appelsConf[0]) === 'confirmationDeLaValidation(seance.pourValider())', `${appelsDecision.length} / ${appelsConf.length}`);
+  /* (c) LA FEUILLE : ouverte une fois, ses textes, `confirmer` AVANT
+     `annuler`, et la décision LUE À L'APPUI passée telle quelle. */
+  const OUVRIR = 'const ouvrirConfirmation = () => { if (ouverteRef.current || enChaine || !onValider) return; const c = '
+    + 'confirmationDeLaValidation(seance.pourValider()); if (!c) return; ouverteRef.current = true; setConfirmation(c); };';
+  const CONFIRMER = "const confirmer = () => { fermerConfirmation(); setVue((v) => (v === 'presentation' ? null : v)); if (onValider) onValider(decision); };";
+  const feuilles = noeudsDe(sf, (n) => ts.isJsxElement(n) && n.openingElement.tagName.getText(sf) === 'FeuilleBas');
+  const feuille = feuilles.length === 1 ? imp(feuilles[0]) : '';
+  const iConf = feuille.indexOf('<BtnMain block label={confirmation.confirmer} onPress={confirmer}/>');
+  const iAnn = feuille.indexOf('<BtnOutline label={confirmation.annuler} onPress={fermerConfirmation}/>');
+  verifier('G.8 c la feuille de confirmation : ouverte UNE fois (une référence, refusée pendant la chaîne), son titre, son corps, la ligne de '
+    + 'l’essai, puis « Valider et numéroter » AVANT « Annuler » ; confirmer ferme la feuille, replie le choix de la présentation (N21) et '
+    + 'passe la DÉCISION lue à l’appui, jamais recalculée (M-2)',
+  decl('ouvrirConfirmation') === OUVRIR && decl('confirmer') === CONFIRMER && feuilles.length === 1
+    && feuille.startsWith('<FeuilleBas titre={confirmation.titre} onFermer={fermerConfirmation}>')
+    && feuille.includes('<Text style={s.phraseListe}>{confirmation.corps}</Text>')
+    && feuille.includes('{!!confirmation.essai && <Text style={s.phraseListe}>{confirmation.essai}</Text>}')
+    && iConf > 0 && iAnn > iConf, `${decl('ouvrirConfirmation')} | ${feuille.slice(0, 200)}`);
+  /* (e) JAMAIS « Réessayer » sur un refus définitif : la zone n'a QUE ses
+     cinq branches, en toutes lettres, et « Réessayer » ne vit que dans le
+     refus de la SÉANCE (l'aperçu qui n'a pas pu se faire). */
+  const zones = noeudsDe(sf, (n) => ts.isJsxExpression(n) && n.expression && ts.isConditionalExpression(n.expression)
+    && imp(n.expression.condition) === 'enChaine');
+  const ZONE = '{enChaine ? (<View style={s.zone} accessibilityLiveRegion="polite"> <View style={s.zoneEnfant}> <Text style={s.zonePhrase} '
+    + 'numberOfLines={2}>{texteDeLEtape(etapeDeLaChaine)}</Text> </View> </View>) : boutonValider ? (<View style={s.zone}> <BtnMain '
+    + 'label={TV.valider} onPress={ouvrirConfirmation} style={s.zoneBouton}/> </View>) : boutonRefaire ? (<View style={s.zone}> <BtnMain '
+    + 'label={TV.refaireLApercu} onPress={() => { if (onRefaire) onRefaire(); }} style={s.zoneBouton}/> </View>) : phraseNonValide ? (<View '
+    + 'style={s.zone}> <View style={s.zoneEnfant}> <Text style={s.zonePhrase} numberOfLines={2}>{TV.nonValide}</Text> </View> </View>) : '
+    + 'decision.phrase ? (<View style={s.zone}> <View style={s.zoneEnfant}> <Text style={s.zonePhrase} numberOfLines={2}>{decision.phrase}'
+    + '</Text> </View> </View>) : null}';
+  const reessayer = noeudsDe(sf, (n) => ts.isPropertyAccessExpression(n) && imp(n) === 'BOUTONS.reessayer');
+  const dansLeRefus = reessayer.every((n) => {
+    for (let p = n.parent; p; p = p.parent) if (ts.isIfStatement(p) && imp(p.expression) === "etat.etape === 'refus'") return true;
+    return false;
+  });
+  verifier('G.8 e la zone, ENTIÈRE (piste B) : l’étape de la chaîne, ou « Valider et numéroter », ou « Refaire l’aperçu », ou « n’a pas été '
+    + 'validé », ou la phrase de la règle — jamais « Réessayer » : il ne vit que dans le refus de la SÉANCE (un refus définitif de la base '
+    + 'n’a pas de bouton qui rejouerait la même réponse) ; i « Refaire l’aperçu » ne fait qu’appeler la saisie',
+  zones.length === 1 && imp(zones[0]) === ZONE && reessayer.length === 1 && dansLeRefus
+    && noeudsDe(sf, (n) => estAppelDe(n, 'onRefaire')).length === 1, zones.length ? imp(zones[0]).slice(0, 300) : 'zone introuvable');
+  /* (f) le bouton n'existe que dans la présentation ENREGISTRÉE (Q4) :
+     joué sur la vraie décision. */
+  const etatF = {
+    etape: 'pret', exemple: false, valide: false, faits: { exemple: false }, devis: { id: 'D', statut: 'brouillon' },
+    validation: { empreinte: '0123456789abcdef0123456789abcdef', rendus: [{ instantane: VERSION_INSTANTANE, composition: VERSION_COMPOSITION, gabarit: VERSION_GABARIT }], statut: 'essai' },
+    motifs: [], presentation: 'epure', presentationEnregistree: 'classique', presentationInconnue: false, logoEntier: 'aucun', crochets: 0,
+    instantane: { jour: '2026-06-15', annee: 2026, devis: { validite_jours: 30 }, emetteur: { presentation_devis: 'classique' } },
+  };
+  const VD = await import('../src/lib/validation-devis.js');
+  const ailleurs = VD.peutValider(etatF, 'ios');
+  const enregistree = VD.peutValider({ ...etatF, presentation: 'classique' }, 'ios');
+  verifier('G.8 f le bouton n’existe que dans la présentation ENREGISTRÉE (décision Q4) : « Épuré » montrée, « Classique » enregistrée → '
+    + '« Pour valider, revenez à « Classique »… » ; « Classique » montrée → le bouton',
+  ailleurs.visible === false && ailleurs.phrase === 'Pour valider, revenez à « Classique », la présentation de vos devis.'
+    && enregistree.visible === true && enregistree.suite === 'valider', JSON.stringify([ailleurs, enregistree]));
+  /* (g) PENDANT LA CHAÎNE, ni « Présentation » ni ses choix (N21). */
+  const presentationCible = noeudsDe(sf, (n) => ts.isJsxExpression(n) && n.expression && ts.isBinaryExpression(n.expression)
+    && /onChoisirPresentation/.test(imp(n.expression)) && /enChaine/.test(imp(n.expression)));
+  verifier('G.8 g pendant la chaîne, la cible « Présentation » n’est PAS rendue (`!!nom && !!onChoisirPresentation && !enChaine`) et le '
+    + 'choix déjà ouvert se replie au geste (N21)',
+  presentationCible.length === 1 && imp(presentationCible[0].expression).startsWith('!!nom && !!onChoisirPresentation && !enChaine && (')
+    && CONFIRMER.includes("setVue((v) => (v === 'presentation' ? null : v));"), presentationCible.map((x) => imp(x).slice(0, 80)).join(' | '));
+  /* (h) LES TROIS MONTAGES : la carte transmet (G.6) ; la saisie branche
+     les deux gestes et l'issue de SA lecture ; l'exemple d'Opus Dev n'a
+     AUCUNE zone (ni geste, ni issue, ni plateforme). */
+  const attrs = (fichier, balise) => {
+    const a = arbreDe(fichier);
+    return noeudsDe(a, (n) => (ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && n.tagName.getText(a) === balise)
+      .map((el) => el.attributes.properties.map((p) => p.name.getText(a)).join(','));
+  };
+  const saisie = attrs('src/screens/SaisieDevisScreen.js', 'CarteApercu');
+  const exemple = attrs('src/OpusApp.js', 'ApercuDevis');
+  verifier('G.8 h les trois montages : la saisie monte la carte avec `onValider={validerLeDevis}`, `onRefaire={refaireLApercu}`, l’issue et '
+    + 'l’étape ; l’exemple d’Opus Dev monte le corps SANS geste, sans issue ni plateforme (aucune zone) ; la carte transmet (G.6)',
+  JSON.stringify(saisie) === JSON.stringify(['key,seance,onFermer,onChoisirPresentation,issue,etapeDeLaChaine,onValider,onRefaire'])
+    && JSON.stringify(exemple) === JSON.stringify(['key,seance,onRevenir,onChoisirPresentation'])
+    && /onValider=\{validerLeDevis\}/.test(lire('src/screens/SaisieDevisScreen.js'))
+    && /onRefaire=\{refaireLApercu\}/.test(lire('src/screens/SaisieDevisScreen.js')), JSON.stringify({ saisie, exemple }));
+});
+
+section('H.2 bis (2c-3b-4b) « Détails de la fabrication » en DERNIÈRE ligne du dépliant ; la zone et son bouton (piste B)');
+await sousGarde('H.2', async () => {
+  const f = 'src/components/ApercuDevis.js';
+  const sf = arbreDe(f);
+  const imprimeur = ts.createPrinter({ removeComments: true });
+  const imp = (n) => imprimeur.printNode(ts.EmitHint.Unspecified, n, sf).replace(/\s+/g, ' ').trim();
+  const depliants = noeudsDe(sf, (n) => ts.isBinaryExpression(n) && imp(n.left) === "vue === 'ce_qu_il_montre'"
+    && n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken);
+  const liste = depliants.length === 1 ? noeudsDe(depliants[0], (n) => ts.isJsxElement(n) && n.openingElement.tagName.getText(sf) === 'ScrollView')[0] : null;
+  /* Les enfants RENDUS : ni les blancs, ni un commentaire JSX (une expression vide). */
+  const enfants = liste ? liste.children.filter((c) => (ts.isJsxText(c) ? !!c.getText(sf).trim() : !(ts.isJsxExpression(c) && !c.expression))) : [];
+  const dernier = enfants.length ? imp(enfants[enfants.length - 1]) : '';
+  verifier('H.2 bis « Détails de la fabrication » est la DERNIÈRE ligne du dépliant « Ce que montre cet aperçu », en `__DEV__` seulement '
+    + '(piste B, décision 7 : plus une rangée sous le document) — après la première ligne et les phrases',
+  enfants.length === 3 && imp(enfants[0]) === '{!!premiereLigne && <Text style={s.phrasePremiere}>{premiereLigne}</Text>}'
+    && dernier.startsWith('{__DEV__ && (<View style={s.dev}> <Pressable onPress={ouvrirDetails}')
+    && noeudsDe(sf, (n) => ts.isJsxAttribute(n) && imp(n) === 'onPress={ouvrirDetails}').length === 1, dernier.slice(0, 160));
+  const styles = noeudsDe(sf, (n) => ts.isPropertyAssignment(n) && ['zone', 'zoneBouton', 'zoneEnfant', 'zonePhrase'].includes(n.name.getText(sf))
+    && ts.isObjectLiteralExpression(n.initializer)).map(imp);
+  verifier('H.2 bis la zone, en toutes lettres (piste B) : un filet d’un point puis UN enfant de 44 points (`minHeight: TOUCHE`), le bouton '
+    + 'flottant sans marge, la phrase sur deux lignes au plus',
+  JSON.stringify(styles) === JSON.stringify([
+    'zone: { borderTopWidth: 1, borderTopColor: C.line, paddingHorizontal: S.lg, backgroundColor: C.surface }',
+    "zoneBouton: { alignSelf: 'stretch', marginTop: 0 }",
+    "zoneEnfant: { minHeight: TOUCHE, justifyContent: 'center', alignItems: 'center', paddingVertical: S.xs }",
+    "zonePhrase: { fontFamily: F.inter, fontSize: T.petit, color: C.ink, lineHeight: interligne(T.petit), textAlign: 'center', }",
+  ]), JSON.stringify(styles));
+});
+
+section('H.6 b (2c-3b-4b, plan v2 §B.1) La forme ENTIÈRE de ce que l’état ajoute pour valider, jouée sur une séance');
+await sousGarde('H.6', async () => {
+  const EMPV = '0123456789abcdef0123456789abcdef';
+  const AJOUTS = ['validation', 'motifs', 'instantane', 'devis', 'logoEntier', 'crochets'];
+  const base = donneesDe(CAS_A[0]);
+  const avecValidation = {
+    ...base,
+    validation: { empreinte: EMPV, rendus: [{ instantane: 3, composition: 5, gabarit: 6 }], autre: 'jamais recopié' },
+    statut: 'essai',
+    motifs: [{ cle: 'devis_client' }],
+    faitsDeLaBase: { jour: '2026-06-15', annee: 2026, devis: { id: 'D-1', validite_jours: 30, objet: 'jamais recopié' },
+      emetteur: { presentation_devis: 'classique', raison_sociale: 'jamais recopié' }, client: { nom: 'jamais recopié' } },
+    devis: { statut: 'brouillon', objet: 'jamais recopié' },
+  };
+  const composerAvecCrochets = (d, m, o) => ({ ...composerEssai(d, m, o), crochets: 2, faits: { logoEntier: 'entier' } });
+  const sans = creerSeanceEssai({ lire: () => ({ ok: true, donnees: base }), composer: composerAvecCrochets });
+  await sans.seance.demarrer();
+  const donneesLues = avecValidation;
+  const avec = creerSeanceEssai({ lire: () => ({ ok: true, donnees: donneesLues }), composer: composerAvecCrochets });
+  await avec.seance.demarrer();
+  const eSans = sans.seance.lire();
+  const eAvec = avec.seance.lire();
+  const ajoutees = Object.keys(eAvec).filter((k) => !(k in eSans));
+  const v = avec.seance.pourValider();
+  verifier('H.6 b l’état prêt d’un vrai devis ajoute EXACTEMENT six clés (`validation`, `motifs`, `instantane`, `devis`, `logoEntier`, '
+    + '`crochets`), et un aperçu sans validation n’en a AUCUNE — une clé en plus ou en moins rougit',
+  eAvec.etape === 'pret' && eSans.etape === 'pret' && egal(ajoutees.sort(), [...AJOUTS].sort()) && AJOUTS.every((k) => !(k in eSans)),
+  JSON.stringify(ajoutees));
+  verifier('H.6 b leur forme ENTIÈRE : `validation` {empreinte, rendus, statut} (le statut de la base) ; `instantane` {jour, annee, '
+    + 'devis {validite_jours}, emetteur {presentation_devis}} — rien d’autre de l’instantané ; `devis` {id, statut} ; gelée partout',
+  egal(eAvec.validation, { empreinte: EMPV, rendus: [{ instantane: 3, composition: 5, gabarit: 6 }], statut: 'essai' })
+    && egal(eAvec.instantane, { jour: '2026-06-15', annee: 2026, devis: { validite_jours: 30 }, emetteur: { presentation_devis: 'classique' } })
+    && egal(eAvec.devis, { id: 'D-1', statut: 'brouillon' }) && egal(eAvec.motifs, [{ cle: 'devis_client' }])
+    && eAvec.logoEntier === 'entier' && eAvec.crochets === 2
+    && [eAvec.validation, eAvec.validation.rendus, eAvec.instantane, eAvec.instantane.devis, eAvec.instantane.emetteur, eAvec.devis, eAvec.motifs]
+      .every(Object.isFrozen)
+    /* une COPIE gelée, jamais la liste lue elle-même (banc de l'étape F) */
+    && eAvec.validation.rendus !== avecValidation.validation.rendus && eAvec.motifs !== avecValidation.motifs
+    && !JSON.stringify(eAvec).includes('jamais recopié'),
+  JSON.stringify({ validation: eAvec.validation, instantane: eAvec.instantane, devis: eAvec.devis }));
+  /* LE STATUT QUE LA BASE N'A PAS DIT (banc de l'étape F) : absent, ou qui
+     n'est pas un texte → `null`, jamais un statut posé à sa place — sinon
+     la règle 4 de `peutValider` (le statut d'Opus connu) passerait sur une
+     lecture qui ne l'a pas rendu. */
+  const statutsLus = [];
+  for (const st of [undefined, null, 3, { valeur: 'essai' }]) {
+    const d = { ...avecValidation };
+    if (st === undefined) delete d.statut; else d.statut = st;
+    /* La composition, elle, refuse une page sans statut connu (la marque
+       d'essai en dépend) : on la compose ici avec « essai », pour juger la
+       SEULE extraction de ce que la validation lit (`pourLaValidation`). */
+    const x = creerSeanceEssai({ lire: () => ({ ok: true, donnees: d }),
+      composer: (dd, m, o) => composerAvecCrochets({ ...dd, statut: 'essai' }, m, o) });
+    await x.seance.demarrer();
+    const ex = x.seance.lire();
+    statutsLus.push(ex.etape === 'pret' && ex.validation ? ex.validation.statut : `pas prêt (${ex.etape})`);
+    x.seance.arreter();
+  }
+  verifier('H.6 b le statut que la base n’a pas rendu (absent, `null`, un nombre, un objet) reste `null` dans `validation` — jamais un statut '
+    + 'posé à sa place (la règle 4 de `peutValider` le refuse alors) ; la composition, elle, refuse déjà une page sans statut',
+  statutsLus.length === 4 && statutsLus.every((x) => x === null), JSON.stringify(statutsLus));
+  /* `pourValider()` : l'état de l'instant, gelé, et le JETON de sa lecture
+     — l'objet des données gardées ; un successeur de la présentation a le
+     MÊME ; une séance neuve en a un autre. */
+  const succ = avec.seance.dansLaPresentation('compact');
+  const neuve = creerSeanceEssai({ lire: () => ({ ok: true, donnees: { ...donneesLues } }), composer: composerAvecCrochets });
+  await neuve.seance.demarrer();
+  verifier('H.6 b `pourValider()` rend l’état de l’instant, gelé, et `jetonDeLecture` — l’objet des données LUES (une identité) ; un '
+    + 'successeur de `dansLaPresentation` a le MÊME jeton, une séance neuve un autre (M-1)',
+  Object.isFrozen(v) && v.jetonDeLecture === donneesLues && egal(Object.keys(v).filter((k) => k !== 'jetonDeLecture').sort(), Object.keys(eAvec).sort())
+    && !!succ && succ.pourValider().jetonDeLecture === donneesLues && neuve.seance.pourValider().jetonDeLecture !== donneesLues
+    && neuve.seance.pourValider().jetonDeLecture !== null, '');
+  sans.seance.arreter(); avec.seance.arreter(); neuve.seance.arreter(); if (succ) succ.arreter();
+});
+
 section('H.5 Les Détails de la fabrication : rien du document');
 await sousGarde('H.5', async () => {
   const temoin = cas('détails témoin', { client: { ...CLIENT_BRUT, nom: 'NOM-TÉMOIN', adresse: '99 rue TÉMOIN' } });

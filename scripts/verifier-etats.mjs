@@ -956,6 +956,90 @@ console.log('\nSur le TÉLÉPHONE, une coupure se dit en français (le fetch d�
     'Expo n’installe plus son fetch : les erreurs réseau du téléphone ont peut-être repris une autre forme');
 }
 
+/* 2c-3b-4b, ÉTAPE F (plan v2 de la reprise, §F.3) — N13, N13 bis : après
+   le numéro, un échec se dit en ROUGE, jamais en vert ; et la fiche d'un
+   devis validé non plus. Lu dans l'ARBRE, sans les commentaires. */
+{
+  const ts = (await import('typescript')).default;
+  const imprimeur = ts.createPrinter({ removeComments: true });
+  const arbre = (f) => ts.createSourceFile(f, lire(f), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+  const imp = (n, sf) => imprimeur.printNode(ts.EmitHint.Unspecified, n, sf).replace(/\s+/g, ' ').trim();
+  const fonction = (sf, nom) => {
+    let t = null;
+    const v = (n) => {
+      if (t) return;
+      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === nom && n.initializer) {
+        let i = n.initializer;
+        if (ts.isCallExpression(i) && i.arguments.length && /useCallback/.test(i.expression.getText(sf))) [i] = i.arguments;
+        if (ts.isArrowFunction(i) || ts.isFunctionExpression(i)) { t = i; return; }
+      }
+      ts.forEachChild(n, v);
+    };
+    v(sf);
+    return t;
+  };
+  const APP = arbre('src/OpusApp.js');
+  const numerote = fonction(APP, 'devisNumerote');
+  const NUMEROTE = [
+    'const ok = !!r && r.ok === true;',
+    'if (r && r.phrase) { if (ok) showBanner(r.phrase); else showErreur(r.phrase); }',
+    'const d = r && r.devis ? r.devis : null;',
+    'if (!d || !d.id) { revenirDuDevis(); return; }',
+    "if (devisLus && devisEtat !== 'chargement') chargerDevis();",
+    "poserFicheDuDevis({ ...d, etat: ok ? 'valide' : 'a_ranger' }, origineDevis);",
+  ];
+  const lu = numerote && ts.isBlock(numerote.body) ? numerote.body.statements.map((x) => imp(x, APP)) : [];
+  const props = [];
+  const vp = (n) => {
+    if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && n.tagName.getText(APP) === 'SaisieDevisScreen') {
+      for (const a of n.attributes.properties) if (ts.isJsxAttribute(a) && ['onDevisNumerote', 'onErreur'].includes(a.name.getText(APP))) props.push(imp(a, APP));
+    }
+    ts.forEachChild(n, vp);
+  };
+  vp(APP);
+  const ui = sansCommentaires(lire('src/components/ui.js'));
+  verifier('N13 `devisNumerote` (OpusApp), figé ENTIER : un numéro obtenu se dit en VERT seulement quand le document est rangé (`r.ok`), '
+    + 'en ROUGE sinon (`showErreur`, le fond `C.bad`) — puis la fiche du devis, « validé » ou « à ranger » ; la saisie le reçoit tel quel',
+  JSON.stringify(lu) === JSON.stringify(NUMEROTE)
+    && JSON.stringify(props.sort()) === JSON.stringify(['onDevisNumerote={devisNumerote}', 'onErreur={showErreur}'])
+    && /const showErreur = \(msg\) => showBanner\(msg, true\);/.test(sansCommentaires(app))
+    && /bannerErreur:\s*\{[^}]*backgroundColor:\s*C\.bad/.test(ui),
+  `${JSON.stringify(lu)} ; ${JSON.stringify(props)}`);
+  /* N13 bis — LA FICHE : la vibration de réussite et le bandeau vert
+     (`onDocumentRange`, puis `showBanner` dans `documentRange`) SEULEMENT
+     dans la branche `issue.ok === true` ; un échec passe par
+     `direEchecDocument`, rendu en `s.erreur` (`C.bad`). */
+  const FICHE = arbre('src/screens/FicheDevisValide.js');
+  const ranger = fonction(FICHE, 'ranger');
+  const succes = [];
+  const vs = (n) => {
+    if (ts.isCallExpression(n)) {
+      const t = imp(n.expression, FICHE);
+      if (t === 'retour.reussite' || t === 'onDocumentRange') {
+        let dansOk = false;
+        for (let p = n.parent; p && p !== ranger; p = p.parent) {
+          if (ts.isIfStatement(p) && imp(p.expression, FICHE) === 'issue && issue.ok === true') dansOk = true;
+        }
+        succes.push(`${t}:${dansOk}`);
+      }
+    }
+    ts.forEachChild(n, vs);
+  };
+  if (ranger) vs(ranger);
+  const appelsEchec = ranger ? ranger.body.statements.map((x) => imp(x, FICHE)).filter((x) => x.startsWith('direEchecDocument(')) : [];
+  const range = fonction(APP, 'documentRange');
+  const fiche = sansCommentaires(lire('src/screens/FicheDevisValide.js'));
+  verifier('N13 bis jamais de VERT pour un échec, dans la fiche non plus (B14) : `retour.reussite()` et `onDocumentRange` (le bandeau vert) '
+    + 'seulement dans la branche `issue.ok === true` de « Ranger le document » ; un échec par `direEchecDocument`, rendu en rouge (`s.erreur`, '
+    + '`C.bad`) ; et `documentRange` n’a qu’un bandeau, celui de la réussite',
+  JSON.stringify(succes.sort()) === JSON.stringify(['onDocumentRange:true', 'retour.reussite:true']) && appelsEchec.length === 1
+    && /\{!!echecDocument && <Text style=\{s\.erreur\}>\{echecDocument\}<\/Text>\}/.test(fiche)
+    && /erreur:\s*\{[^}]*color:\s*C\.bad/.test(fiche)
+    && !!range && JSON.stringify(range.body.statements.map((x) => imp(x, APP)))
+      === JSON.stringify(['if (phrase) showBanner(phrase);', "if (devisLus && devisEtat !== 'chargement') chargerDevis();"]),
+  `${JSON.stringify(succes)} ; ${appelsEchec.length} échec(s)`);
+}
+
 console.log('');
 if (echecs) {
   console.error(`✘ ${echecs} vérification(s) en échec.\n`);
