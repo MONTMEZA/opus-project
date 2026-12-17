@@ -2261,12 +2261,16 @@ export const TEXTES_SOUS_TRAITANTS = Object.freeze({
     + 'titre privé, la loi demande de le fournir avec le devis.',
   joint: 'Justificatif joint',
   voir: 'Voir le justificatif',
-  /* 2c-3b-4b (plan v2 de la reprise, §E.3) : un devis validé garde le nom et
-     le numéro SIRET du sous-traitant qu'il nomme — ils sont dans sa copie
-     figée (`devis_figes`, l'instantané) ; « le » désigne le sous-traitant. */
+  /* 2c-3b-4b (plan v2 de la reprise, §E.3) : un devis validé garde le nom,
+     le numéro SIRET du sous-traitant qu'il nomme et ce qui est dit de son
+     label (détient ou non, pour quels travaux, jusqu'à quand) — ils sont
+     dans sa copie figée (`devis_figes`, l'instantané). Relecture DROIT-2 et
+     DROIT-6 du 17/12 : la phrase disait « son nom et son numéro SIRET »
+     seulement, et « qui le nomme » avait un antécédent ambigu — « ce
+     sous-traitant » le nomme. */
   tiers: 'Ces informations concernent une autre entreprise : ne rangez que ce qui sert à vos devis. Retirer un '
-    + 'sous-traitant ne retire pas son justificatif de votre espace : il part avec votre compte. Un devis validé qui le '
-    + 'nomme garde son nom et son numéro SIRET.',
+    + 'sous-traitant ne retire pas son justificatif de votre espace : il part avec votre compte. Un devis validé qui '
+    + 'nomme ce sous-traitant garde son nom, son numéro SIRET et ce qui est dit de son label.',
   enregistrer: 'Enregistrer ce sous-traitant',
   retirer: 'Retirer ce sous-traitant',
   retirerCoute: 'Les brouillons qui le citent le perdront.',

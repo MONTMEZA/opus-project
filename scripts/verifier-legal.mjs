@@ -4569,9 +4569,9 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
     'CE_QUI_RESTE_D_UN_CLIENT': ['const', constanteLegal('CE_QUI_RESTE_D_UN_CLIENT'),
       'elle y reste aussi : corrigez-la dans ce devis. Un devis validé, lui, garde le nom, le numéro SIRET et l’adresse du client, et l’adresse des travaux, tels qu’ils étaient le jour de sa validation, dans son document aussi : seule la suppression du devis, ou du compte, les efface.'],
     'SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE': ['const', constanteLegal('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE'),
-      'et reste dans votre espace privé jusqu’à la suppression de votre compte. Un devis validé qui nomme cette entreprise garde son nom et son numéro SIRET tels qu’ils étaient le jour de sa validation, même si vous la retirez de « Mon entreprise » : seule la suppression du devis, ou de votre compte, les efface.'],
+      'et reste dans votre espace privé jusqu’à la suppression de votre compte. Un devis validé qui nomme cette entreprise garde son nom, son numéro SIRET et ce qui est dit de son label, tels qu’ils étaient le jour de sa validation, même si vous la retirez de « Mon entreprise » : seule la suppression du devis, ou de votre compte, les efface.'],
     'SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT': ['const', constanteLegal('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT'),
-      'qui n’a souvent pas de compte Opus. Un devis validé qui la nomme garde son nom et son numéro SIRET tels qu’ils étaient le jour de sa validation ; seule la suppression du devis, ou du compte de l’artisan, les efface.'],
+      'qui n’a souvent pas de compte Opus. Un devis validé qui la nomme garde son nom, son numéro SIRET et ce qui est dit de son label, tels qu’ils étaient le jour de sa validation ; seule la suppression du devis, ou du compte de l’artisan, les efface.'],
     'EXCLUSIONS_DE_L_EXPORT': ['const', EXCLUSIONS_DE_L_EXPORT,
       'mais reste dans votre espace privé jusqu’à la suppression de votre compte ; le document d’un devis validé qui n’a pas encore été rangé, dont l’emplacement n’est rendu qu’une fois rangé ;'],
     'CE_QUI_EST_GARDE': ['const', CE_QUI_EST_GARDE, 'dans son carnet ou dans ses devis, validés compris.'],
@@ -4641,7 +4641,10 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
      parle de l'artisan à la troisième personne, et les mots ANCIENS hors
      des fragments (« Si vous êtes artisan, » de « Combien de temps »). Une
      frontière de mot à la main : `\b` ne voit pas une lettre accentuée. */
-  const { TEXTES_DE_LA_VALIDATION: TV4b } = await import('../src/lib/devis.js');
+  const { TEXTES_DE_LA_VALIDATION: TV4b, AIDE_VALIDITE: AIDE_VALIDITE_4B } = await import('../src/lib/devis.js');
+  const {
+    CE_QUE_GARDE_UN_DEVIS_VALIDE: GARDE_4B, TEXTES_DE_LA_PRESENTATION: TP4b, TEXTES_SOUS_TRAITANTS: TST4b,
+  } = await import('../src/lib/emetteur.js');
   const { PHRASES_DU_DEVIS_VALIDE } = await import('../src/lib/fabrication-apercu.js');
   const { TEXTES_DE_L_ECRAN } = await import('../src/lib/etapes-apercu.js');
   /* N28bis : les 41 clés de 4a, EN TOUTES LETTRES ; chaque clé de
@@ -4688,10 +4691,29 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
     ['combien de temps', fragment('combien de temps').slice('Si vous êtes artisan, '.length)],
     ['cookies', fragment('cookies').slice(fragment('cookies').indexOf('Le document d’un devis'))],
     ['ADMIN (espaces privés)', 'Votre logo et les documents de vos devis validés, eux, sont rangés dans des espaces privés à part, que les outils de l’administration d’Opus ne lisent pas.'],
+    /* Relecture DROIT-9 du 17/12 : DIX textes écrits ou changés par 4b
+       manquaient à la liste — tenus par leur seule copie mot pour mot, un
+       mot interdit changé AVEC sa copie passait (MESURÉ : « Un devis déjà
+       remis et envoyé garde… »). Ils entrent ici, EN LE DÉCIDANT. Le
+       fragment de « Ce que les autres voient de vous » est cherché dans la
+       section : absent, il n'a pas de texte (N28 rougit). */
+    ['AIDE_VALIDITE', AIDE_VALIDITE_4B],
+    ['TEXTES_DE_L_ECRAN.numeroEtDate', TEXTES_DE_L_ECRAN.numeroEtDate],
+    ['CE_QUE_GARDE_UN_DEVIS_VALIDE', GARDE_4B],
+    ['TEXTES_DE_LA_PRESENTATION.coutDuRetrait', TP4b.coutDuRetrait],
+    ['TEXTES_DE_LA_PRESENTATION.coutDuRetraitDemo', TP4b.coutDuRetraitDemo],
+    ['TEXTES_DE_LA_PRESENTATION.logoEnregistre', TP4b.logoEnregistre],
+    ['TEXTES_DE_LA_PRESENTATION.lesDeuxEnregistres', TP4b.lesDeuxEnregistres],
+    ['TEXTES_DE_LA_PRESENTATION.logoRetire', TP4b.logoRetire],
+    ['TEXTES_SOUS_TRAITANTS.tiers', TST4b.tiers],
+    ['autres voient (espaces privés)', (() => {
+      const f = 'le logo de vos devis et les documents de vos devis validés, eux, sont rangés dans des espaces privés.';
+      return bloc(CONFIDENTIALITE, 'Ce que les autres voient de vous').includes(f) ? f : '';
+    })()],
   ];
   const sansTexte = TEXTES_4B.filter(([, t]) => typeof t !== 'string' || !t.trim()).map(([n]) => n);
   verifier(`N28 chacun des ${TEXTES_4B.length} noms de la liste FERMÉE des textes de 4b a son texte — un nom sans texte rougit (la règle de vocabulaire ne juge pas du vide)`,
-    sansTexte.length === 0 && TEXTES_4B.length === 41 + 3 + 1 + 12, sansTexte.join(', '));
+    sansTexte.length === 0 && TEXTES_4B.length === 41 + 3 + 1 + 12 + 10, sansTexte.join(', '));
   const L4 = '(?<![\\p{L}_])';
   const R4 = '(?![\\p{L}_])';
   const MOTS_INTERDITS_4B = [
@@ -4703,6 +4725,12 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
     ['agréé', new RegExp(`${L4}agréé\\p{L}*`, 'iu')],
     ['garanti', new RegExp(`${L4}garanti\\p{L}*`, 'iu')],
     ['artisan', new RegExp(`${L4}artisan\\p{L}*`, 'iu')],
+    /* Relecture DROIT-1 du 17/12 : le NOM « envoi » aussi — dans ces écrans,
+       il dit l'envoi AU CLIENT, qui n'existe pas encore (« l’envoi viendra
+       dans une prochaine version d’Opus »). Ajouté EN FIN de liste : les
+       indices [4] et [7] sont jugés plus bas. « enverrez » n'est pas
+       « envoi » (`envois?` exige le mot entier). */
+    ['envoi', new RegExp(`${L4}envois?${R4}`, 'iu')],
   ];
   /* UNE exception NOMMÉE pour « vérifi » : la consigne « vérifiez votre
      réseau » (un impératif, la même que `messageClair`), dans
@@ -4720,9 +4748,11 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
   const contrat4b = contrat.slice(contrat.indexOf('Un devis validé'));
   MOTS_INTERDITS_4B.filter(([mot]) => mot !== 'artisan').forEach(([mot, re]) => { if (re.test(contrat4b)) fautesVocab.push(`branche du contrat : « ${mot} »`); });
   verifier('la règle de vocabulaire sur la liste FERMÉE des textes écrits par 4b (les 41 clés, les phrases du module, la bande du navigateur, '
-    + 'la CGU, les fragments de §E.2) : aucun « remis », « envoyé », « engage », « vérifi », « certifi », « agréé », « garanti », « artisan » '
+    + 'la CGU, les fragments de §E.2, et les dix textes de DROIT-9) : aucun « remis », « envoyé », « engage », « vérifi », « certifi », '
+    + '« agréé », « garanti », « artisan », ni le nom « envoi » (DROIT-1) '
     + '— seule la branche du contrat garde « l’artisan », et la consigne « vérifiez votre réseau » ; « enverrez » n’est pas « envoyé »',
   fautesVocab.length === 0 && MOTS_INTERDITS_4B.every(([, re]) => !re.test('vous l’enverrez')) && MOTS_INTERDITS_4B[7][1].test('Artisans')
+    && MOTS_INTERDITS_4B[8][1].test('L’envoi de son document') && !MOTS_INTERDITS_4B[8][1].test('un envoyeur')
     && MOTS_INTERDITS_4B[4][1].test('certifié') && MOTS_INTERDITS_4B[0][1].test('un devis remis') && !MOTS_INTERDITS_4B[0][1].test('un compromis'),
   fautesVocab.join(' · '));
 }

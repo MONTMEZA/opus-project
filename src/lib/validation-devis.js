@@ -507,15 +507,17 @@ const OUTILS_DE_LA_CHAINE = Object.freeze([
  *   4. la fabrique reçoit le bloc RELU après le numéro, et toujours la clé
  *      `logo` ;
  *   5. la génération des fichiers est lue avant la fabrique et relue après
- *      l'envoi : si elle a changé (une déconnexion a vidé le dossier), rien
- *      n'est rangé et la paire est effacée ;
+ *      l'envoi, QUEL QU'EN SOIT LE RÉSULTAT (relecture SECURITE-1) : si elle
+ *      a changé (une déconnexion a vidé le dossier), rien n'est rangé et la
+ *      paire est effacée ;
  *   6. le verrou est rendu dans un `finally` ;
  *   7. aucun texte n'est composé ailleurs que par `remplirTexte` sur les
  *      textes de la validation, ou repris de la base, de `messageClair`, de
  *      la composition ou de la fabrique ;
  *   8. la purge est appelée une fois, en tête, et garde toujours le devis
  *      du geste ;
- *   9. un envoi qui répond « déjà là » passe toujours au rangement.
+ *   9. un envoi qui répond « déjà là » passe toujours au rangement — sauf
+ *      quand la génération a changé : la garantie 5 l'emporte.
  */
 export async function validerEtRanger(outils = {}) {
   const o = outils && typeof outils === 'object' ? outils : {};
@@ -672,25 +674,32 @@ async function apresLeNumero(o, { devisId, proId, plateforme, numero, remisLe, d
   if (arretApres.valeur === true) return nonRange();
 
   annoncer('rangement');
-  const env = await sansLever(() => o.envoyer({ uri, proId, devisId, octets: f.octets }));
+  /* L'entreprise du document : celle du devis RELU (la chaîne relit
+     toujours avant d'envoyer — il porte son entreprise), à défaut celle
+     reçue (relecture CONTROLES-2 : un brouillon neuf n'a pas la sienne). */
+  const proIdDuDevis = (devis && typeof devis === 'object' ? devis.proId : null) ?? proId;
+  const env = await sansLever(() => o.envoyer({ uri, proId: proIdDuDevis, devisId, octets: f.octets }));
   const e = 'leve' in env ? { ok: false, coupure: true } : (env.valeur || { ok: false, coupure: true });
   const dejaLa = e.dejaLa === true;
+  /* La génération RELUE après l'envoi, QUEL QU'EN SOIT LE RÉSULTAT
+     (garantie 5 ; relecture SECURITE-1) : une déconnexion pendant la
+     fabrication rend justement l'envoi refusé (plus de session, ou celle du
+     compte suivant) — la paire écrite après l'effacement ne reste pas. */
+  const g1 = await sansLever(() => o.generation());
+  if ('leve' in g0 || 'leve' in g1 || g1.valeur !== g0.valeur) {
+    effacer(uri);
+    return nonRange();
+  }
   if (e.ok !== true && !dejaLa) {
     if (e.tropLourd === true || e.raison === 'trop_lourd') {
       effacer(uri);
       return issue('numerote', { numero, cle: 'documentTropLourd', phrase: T.documentTropLourd, devis: devisDeLIssue() });
     }
     if (e.coupure === true) return nonRange('envoiCoupe');
-    /* Un REFUS du stockage (403, 413, 415…) : jamais « l’envoi s’est
-       coupé » — renvoyer le même fichier rendrait le même refus. */
+    /* Un REFUS du stockage (403, 413, 415…) : jamais « le rangement s’est
+       interrompu » (`envoiCoupe`) — renvoyer le même fichier rendrait le
+       même refus. */
     return nonRange('documentNonRange', { detail: typeof e.phrase === 'string' ? e.phrase : null });
-  }
-
-  /* La génération RELUE après l'envoi (garantie 5). */
-  const g1 = await sansLever(() => o.generation());
-  if ('leve' in g0 || 'leve' in g1 || g1.valeur !== g0.valeur) {
-    effacer(uri);
-    return nonRange();
   }
 
   const rg = await sansLever(() => o.ranger(devisId));
@@ -728,7 +737,8 @@ const OUTILS_DE_LA_FICHE = Object.freeze([
  * fabrique et se range sur l'iPhone. Sinon : le verrou ; la purge ; la paire
  * DÉJÀ fabriquée, reprise telle quelle quand elle est de ce bloc (« un devis
  * validé ne se recompose que dans SES versions ») ; sinon le logo puis la
- * fabrique ; puis l'envoi (« déjà là » passe), la génération relue, le
+ * fabrique ; puis l'envoi, la génération relue QUEL QU'EN SOIT LE
+ * RÉSULTAT (SECURITE-1), « déjà là » qui passe, le
  * rangement (`deja: true` vaut succès).
  *
  * Rend `{ genre: 'occupe' | 'web' | 'range' | 'echec', ok, vert, phrase,
@@ -789,6 +799,14 @@ async function rangerSousLeVerrou(o, devisId, proId) {
 
   const env = await sansLever(() => o.envoyer({ uri, proId, devisId, octets }));
   const e = 'leve' in env ? { ok: false, coupure: true } : (env.valeur || { ok: false, coupure: true });
+  /* La génération RELUE après l'envoi, quel qu'en soit le résultat
+     (relecture SECURITE-1) : la fiche n'a pas de garde de déconnexion, et
+     une déconnexion pendant la fabrication rend l'envoi refusé. */
+  const g1 = await sansLever(() => o.generation());
+  if ('leve' in g0 || 'leve' in g1 || g1.valeur !== g0.valeur) {
+    effacer(uri);
+    return echec('documentNonRange');
+  }
   if (e.ok !== true && e.dejaLa !== true) {
     if (e.tropLourd === true || e.raison === 'trop_lourd') {
       effacer(uri);
@@ -796,12 +814,6 @@ async function rangerSousLeVerrou(o, devisId, proId) {
     }
     if (e.coupure === true) return echec('envoiCoupe');
     return echec('documentNonRange', { detail: typeof e.phrase === 'string' ? e.phrase : null });
-  }
-
-  const g1 = await sansLever(() => o.generation());
-  if ('leve' in g0 || 'leve' in g1 || g1.valeur !== g0.valeur) {
-    effacer(uri);
-    return echec('documentNonRange');
   }
 
   const rg = await sansLever(() => o.ranger(devisId));

@@ -10496,10 +10496,20 @@ await sousGarde('H.2', async () => {
   const a9 = premiers[0] ? reduit(premiers[0].getText(corps)) : '';
   const posA9 = premiers[0] ? premiers[0].getStart(corps) : Infinity;
   const posAff = vueDoc.length === 1 ? Math.min(...dedans(vueDoc[0]).map((b) => b.getStart(corps))) : -1;
+  /* CHANGÉ EN LE DISANT (relecture CODE-6 du 17/12, décision 7 du
+     propriétaire) : A9 et la zone de validation ensemble laissaient au
+     document 42 % de la hauteur à 320 × 568 (MESURÉ). A9 ne se pose plus
+     au-dessus du document QUAND LA ZONE PARLE (`!zoneParle`) — elle reste
+     dans « Ce que montre cet aperçu » — et `zoneParle` reprend EXACTEMENT
+     les conditions du rendu de la zone. `mesure-apercu` II.11 le mesure. */
+  const zoneParleDef = (corpsAp.match(/const zoneParle = [^;]+;/) || [''])[0];
   verifier('H.2 M2 : A9 est AU-DESSUS du document, sur l’iPhone ET au navigateur — la première expression de la vue du document, sans '
-    + '`surLeTelephone` (ECT-9, S114)',
-  vueDoc.length === 1 && a9 === reduit('{logoIllisible(etat.faits) && <Text style={s.phrase}>{TEXTES_DE_L_ECRAN.logoIllisible}</Text>}')
-    && posA9 < posAff, `${vueDoc.length} vue(s) du document ; première expression : ${a9.slice(0, 160)}`);
+    + '`surLeTelephone` (ECT-9, S114) — et seulement quand la zone de validation ne parle pas (CODE-6), `zoneParle` étant les conditions '
+    + 'mêmes du rendu de la zone',
+  vueDoc.length === 1 && a9 === reduit('{logoIllisible(etat.faits) && !zoneParle && <Text style={s.phrase}>{TEXTES_DE_L_ECRAN.logoIllisible}</Text>}')
+    && posA9 < posAff
+    && zoneParleDef === 'const zoneParle = !!(enChaine || boutonValider || boutonRefaire || phraseNonValide || decision.phrase);',
+  `${vueDoc.length} vue(s) du document ; première expression : ${a9.slice(0, 160)} ; ${zoneParleDef}`);
   /* L'ANCIENNE PHRASE a quitté tout `src/` (S32). */
   const anciennes = spawnSync('git', ['grep', '-l', 'La présentation changera avec les trois modèles', '--', 'src'], { encoding: 'utf8' }).stdout.trim();
   verifier('H.2 l’ancienne phrase « La présentation changera avec les trois modèles et votre logo ; le contenu, non. » n’est plus dans `src/`',

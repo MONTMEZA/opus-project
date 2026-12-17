@@ -53,7 +53,14 @@
  * aperçu » distingue l'enregistrée, la présentation par défaut et un essai.
  * UN LOGO ILLISIBLE : la phrase A9 AU-DESSUS du document, sur l'iPhone ET
  * au navigateur (ECT-9 : la phrase des polices, son modèle, ne vit que sur
- * l'iPhone ; recopiée ainsi, A9 n'existerait pas au navigateur).
+ * l'iPhone ; recopiée ainsi, A9 n'existerait pas au navigateur) — SAUF
+ * quand la zone de validation parle (relecture CODE-6 du 17/12, décision 7
+ * du propriétaire : le document garde 60 % de la hauteur à 320 × 568 dans
+ * CHAQUE état). A9 et la zone ensemble ne lui laissaient que 42 % (MESURÉ) :
+ * quand la zone parle, A9 ne vit plus que dans « Ce que montre cet aperçu »,
+ * où elle était déjà, et dans l'annonce de VoiceOver (« sans votre logo ») ;
+ * la zone, elle, dit la règle du logo dès qu'elle est celle qui bloque
+ * (`logoAChoisir`, `logoNonLu`, `logoIncomplet`).
  *
  * VALIDER ET NUMÉROTER (2c-3b-4b, plan v2 §D.1, piste B — décision 7 du
  * propriétaire). Sous le document, UNE rangée de 45 points : un filet d'un
@@ -204,6 +211,10 @@ export default function ApercuDevis({
   const boutonValider = !enChaine && !(issue && issue.genre === 'refus') && decision.visible === true && decision.suite === 'valider';
   const boutonRefaire = !enChaine && (decision.suite === 'refaire' || (issue && issue.genre === 'refus' && issue.suite === 'refaire'));
   const phraseNonValide = !enChaine && issue && issue.genre === 'refus' && issue.suite === 'revenir';
+  /* La zone de validation PARLE-t-elle ? (la même suite de conditions que
+     son rendu, plus bas). Si oui, A9 ne se pose pas au-dessus du document
+     (CODE-6) : elle reste dans « Ce que montre cet aperçu ». */
+  const zoneParle = !!(enChaine || boutonValider || boutonRefaire || phraseNonValide || decision.phrase);
   /* La PREMIÈRE ligne du dépliant : la phrase d'un refus (la base l'a dit,
      le bandeau aussi), ou celle d'une règle qui propose « Refaire
      l’aperçu » — la rangée n'a pas la place de la dire. */
@@ -407,7 +418,7 @@ export default function ApercuDevis({
 
       {vue === null && (
         <View style={s.place}>
-          {logoIllisible(etat.faits) && <Text style={s.phrase}>{TEXTES_DE_L_ECRAN.logoIllisible}</Text>}
+          {logoIllisible(etat.faits) && !zoneParle && <Text style={s.phrase}>{TEXTES_DE_L_ECRAN.logoIllisible}</Text>}
           {surLeTelephone && issueDesPolices(etat.polices) === 'telephone' && (
             <Text style={s.phrase}>{PHRASE_POLICES_DU_TELEPHONE}</Text>
           )}

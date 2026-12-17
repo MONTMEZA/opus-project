@@ -1847,14 +1847,15 @@ const SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE = 'Le nom, le numéro SIRET et le ju
   + 'compte Opus : vous en êtes là aussi le responsable du traitement. Son nom et son numéro SIRET '
   + 'ne sont lisibles que de vous ; son justificatif, comme vos autres documents professionnels, '
   + 'l’est aussi de l’administration d’Opus, et reste dans votre espace privé jusqu’à la '
-  + 'suppression de votre compte. Un devis validé qui nomme cette entreprise garde son nom et son '
-  + 'numéro SIRET tels qu’ils étaient le jour de sa validation, même si vous la retirez de « Mon '
-  + 'entreprise » : seule la suppression du devis, ou de votre compte, les efface.';
+  + 'suppression de votre compte. Un devis validé qui nomme cette entreprise garde son nom, son '
+  + 'numéro SIRET et ce qui est dit de son label, tels qu’ils étaient le jour de sa validation, même si '
+  + 'vous la retirez de « Mon entreprise » : seule la suppression du devis, ou de votre compte, les '
+  + 'efface.';
 const SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT = 'Le nom, le numéro SIRET et le justificatif '
   + 'd’une entreprise à qui l’artisan sous-traite des travaux concernent cette autre entreprise, qui '
-  + 'n’a souvent pas de compte Opus. Un devis validé qui la nomme garde son nom et son numéro '
-  + 'SIRET tels qu’ils étaient le jour de sa validation ; seule la suppression du devis, ou du '
-  + 'compte de l’artisan, les efface.';
+  + 'n’a souvent pas de compte Opus. Un devis validé qui la nomme garde son nom, son numéro SIRET '
+  + 'et ce qui est dit de son label, tels qu’ils étaient le jour de sa validation ; seule la '
+  + 'suppression du devis, ou du compte de l’artisan, les efface.';
 
 export const CONFIDENTIALITE = [
   {

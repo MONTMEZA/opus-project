@@ -412,6 +412,32 @@ export function effacerLesDocumentsOuverts() {
   return n;
 }
 
+/* Le nom d'un document rouvert : `<devis>-<n>.pdf`, le devis un UUID, le
+   rang un nombre (`ouvrirLeDocumentRange`). */
+const NOM_D_UN_DOCUMENT_OUVERT = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-[0-9]+[.]pdf$/;
+
+/**
+ * EFFACER UN DOCUMENT ROUVERT — un seul fichier, et SEULEMENT dans
+ * `devis-ouverts/` (relecture SECURITE-1 de 2c-3b-4b, le 17/12) : le
+ * téléchargement de « Rouvrir le document » qui arrive APRÈS que la fiche
+ * est partie (une déconnexion la démonte, puis remonte l'application) ne
+ * reste pas sur le téléphone. Seul le NOM du fichier est lu, et le fichier
+ * effacé est celui de ce nom DANS `devis-ouverts/` : aucune autre adresse
+ * n'est touchée. Ne lève jamais ; rend 1 si un fichier a été effacé, sinon 0.
+ */
+export function effacerLeDocumentOuvert(uri) {
+  const nom = typeof uri === 'string' ? nomDe(uri) : '';
+  if (!NOM_D_UN_DOCUMENT_OUVERT.test(nom)) return 0;
+  try {
+    const f = new File(`${sansBarreFinale(dossierDesOuverts())}/${nom}`);
+    if (f.exists) {
+      f.delete();
+      return 1;
+    }
+  } catch (e) { /* rien */ }
+  return 0;
+}
+
 /* LE LOGO PASSÉ À LA COMPOSITION D'UN DEVIS VALIDÉ. `lireLeLogo`
    (`storage.js`) rend, en démonstration, un chemin sans adresse comme
    l'échec `demonstration` : la composition, elle, tient toute cause hors de

@@ -111,6 +111,11 @@ export function effacerLesDocumentsOuverts() {
   return 0;
 }
 
+/** Aucun document rouvert : rien à effacer (relecture SECURITE-1). */
+export function effacerLeDocumentOuvert() {
+  return 0;
+}
+
 /* L'exemple « devis validé » d'Opus Dev : son `composer` et sa fabrique
    vivent dans `empreintes-apercu.js` (2c-3b-2, allègement) — la même
    composition que sur l'iPhone ; au navigateur, la fabrique de l'exemple

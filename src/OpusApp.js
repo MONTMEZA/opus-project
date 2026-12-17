@@ -4132,8 +4132,14 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
   /* 2c-3b-4b (plan v2 §D.7) — LES DEVIS « À RANGER » DE « MES DEVIS » LU :
      la purge de la chaîne et de « Ranger le document » garde leurs pages
      déjà fabriquées (la copie que « Ranger » renverra). `null` tant que la
-     liste n'a pas été lue : la purge n'efface alors que ce qui n'est à
-     personne. */
+     liste n'a pas été lue : la saisie et la fiche passent alors `[]` (le
+     plan, §C.3), et la purge ne garde QUE le devis du geste — elle efface
+     les pages déjà fabriquées des autres devis, « à ranger » compris.
+     Celles-ci se refabriquent depuis leur bloc figé tant que leurs versions
+     sont celles de l'application (d'où la règle de livraison 2 : compter
+     les devis « à ranger » avant de monter une version). Ce commentaire
+     disait l'inverse (« la purge n'efface alors que ce qui n'est à
+     personne ») : relecture CODE-2 / SECURITE-6 du 17/12. */
   const devisARanger = useMemo(
     () => (devisLus ? devis.filter((d) => d && d.etat === 'a_ranger').map((d) => d.id) : null),
     [devisLus, devis],

@@ -63,7 +63,7 @@ import {
   /* 2c-3b-4b : les outils de « Ranger le document » et de « Rouvrir le
      document » (plan v2 §A.4, §C.3). */
   purgerLesDevisValides, documentDejaFabrique, generationDesFichiers, effacerLaPaire, fabriquerLeDocumentDuDevis,
-  ouvrirLeDocumentRange, effacerLesDocumentsOuverts,
+  ouvrirLeDocumentRange, effacerLesDocumentsOuverts, effacerLeDocumentOuvert,
 } from '../lib/devis-pdf';
 import { rangerDepuisLaFiche, VERROU_DES_DEVIS } from '../lib/validation-devis';
 
@@ -255,7 +255,12 @@ export default function FicheDevisValide({
         direEchecDocument(o && o.raison === 'taille' ? TX.documentAbsent : TX.telechargementImpossible);
         return;
       }
+      /* La fiche est partie pendant le téléchargement (une déconnexion la
+         démonte, ou l'artisan l'a quittée) : le fichier arrivé ensuite ne
+         reste pas — il porte le nom et l'adresse d'un client (relecture
+         SECURITE-1). */
       if (monte.current) setOuvert(o.uri);
+      else effacerLeDocumentOuvert(o.uri);
     } finally {
       verrou.current = false;
       if (monte.current) setGeste(null);

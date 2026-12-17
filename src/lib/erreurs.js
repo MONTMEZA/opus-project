@@ -646,6 +646,33 @@ export function estUnRefusDefinitif(e) {
   return /^OP0(03|13|19|20|21|25|27|28|29|30|31|32|33|34)$/.test(code) || code === 'REPONSE_FERMEE' || code === '23514';
 }
 
+/* --------------------------------------------------------------------------
+   LA LECTURE D'UNE ERREUR DE `valider_devis` ET DE `ranger_le_document`
+   (2c-3b-4b). Déménagées d'`api.js` par la relecture CONTROLES-3 du 17/12 :
+   `node` ouvre ce fichier, et `verifier-devis` les FAIT TOURNER sur les
+   refus que la VRAIE base a rendus (`cas-validation.json`) et sur les formes
+   d'une coupure ; les POINTS D'APPEL, dans `api.js`, sont figés.
+   -------------------------------------------------------------------------- */
+
+/** Une erreur qui ne dit pas ce que la base a fait : le réseau, le délai du
+ *  téléphone (`avecDelai` : `AbortError`), ou une erreur sans code. Une
+ *  erreur qui porte un code vient d'une base qui a RÉPONDU : un refus. */
+export function estUneCoupure(e) {
+  if (!e) return true;
+  if (estUnProblemeDeReseau(e)) return true;
+  return !String((e && e.code) || '').trim();
+}
+
+/** L'issue d'un refus de la base, à la forme que lit la chaîne : OP003 (le
+ *  devis est déjà validé, ailleurs ou avec une autre empreinte) est une
+ *  PASSATION, jamais un refus à réessayer ; les autres portent leur code,
+ *  l'erreur (sa phrase française pour un code `OP…`) et `definitif`. */
+export function refusDeLaValidation(e) {
+  const code = String((e && e.code) || '');
+  if (code === 'OP003') return { ok: false, code, passation: true, erreur: e };
+  return { ok: false, code, erreur: e, definitif: estUnRefusDefinitif(e) };
+}
+
 /**
  * LE PLAFOND D'UN DEVIS, CHEMIN PAR CHEMIN (reprise « écran » du lot 2a,
  * point 3, 04/11/2026). `devis_plafond_check` refuse trois écritures, et la

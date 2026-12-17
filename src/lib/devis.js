@@ -9137,7 +9137,7 @@ export const TEXTES_DE_LA_VALIDATION = Object.freeze({
   devisValide: 'Devis validé : %',
   coupureValidation: 'La connexion s’est coupée pendant la validation : Opus ne sait pas encore si ce devis a été validé. Touchez de nouveau « Valider et numéroter » : s’il l’a été, il gardera son numéro.',
   documentNonRange: 'Devis validé : %. Son document n’a pas pu être rangé dans votre espace privé : touchez « Ranger le document ».',
-  envoiCoupe: 'Devis validé : %. L’envoi de son document s’est coupé : touchez « Ranger le document ».',
+  envoiCoupe: 'Devis validé : %. Le rangement de son document s’est interrompu : touchez « Ranger le document ».',
   fabricationSurIphone: 'Devis validé : %. Son document se fabrique sur iPhone : ouvrez ce devis dans Opus sur votre iPhone, puis touchez « Ranger le document ».',
   fabricationRefusee: 'Devis validé : %. Son document n’a pas pu être fabriqué : %',
   documentTropLourd: 'Le document de ce devis dépasse 10 Mo : il ne peut pas être rangé dans votre espace privé. Votre devis, lui, est validé.',
@@ -9150,7 +9150,7 @@ export const TEXTES_DE_LA_VALIDATION = Object.freeze({
      points (décision 7, piste B ; MESURÉ sous Chromium à 11 et 12 points).
      `revenirALaPresentation` : le NOM réel de la présentation enregistrée
      (décision Q4). Aucune ne dit « remis » ni « artisan ». */
-  pasSurCetAppareil: 'La validation d’un devis se fait sur iPhone.',
+  pasSurCetAppareil: 'La validation d’un devis ne se fait pas sur cet appareil : faites-la sur iPhone.',
   basePasPrete: 'La base d’Opus n’est pas encore prête à valider les devis : ce n’est pas que ce devis ait un problème.',
   mettreAJour: 'Cette version d’Opus ne sait pas valider ce devis : mettez Opus à jour.',
   motifsNonLus: 'La liste « Pour le remettre » n’a pas pu être lue avec cet aperçu : refaites l’aperçu.',
@@ -9592,6 +9592,26 @@ export function rangerDansMesDevis(liste, d, { retire = false, maintenant = null
 function octetsLisibles(x) {
   const n = typeof x === 'string' && /^[0-9]+$/.test(x) ? Number(x) : x;
   return Number.isSafeInteger(n) && n >= 1 ? n : null;
+}
+
+/**
+ * L'OBJET DU DOCUMENT DANS UNE LISTE DU STOCKAGE (relecture CONTROLES-3 du
+ * 17/12, déménagée de `relireLeDocumentSupabase`, `api.js`, que `node` ne
+ * sait pas ouvrir) — `liste` : ce que `storage.from('devis').list(…, {
+ * search })` rend ; `nom` : `<devis>.pdf`. La recherche du stockage est une
+ * SOUS-CHAÎNE : seul l'objet dont le nom vaut EXACTEMENT `nom` compte. Sa
+ * taille et son eTag se lisent dans `metadata`, sous les clés que la VRAIE
+ * base y range (`size`, `eTag` — MESURÉES par le connecteur de lecture, la
+ * forme seulement) ; une clé absente vaut `null`. Rend `{ ok: true, objet:
+ * { octets, etag } | null }`, ou `{ ok: false }` quand la liste n'en est pas
+ * une.
+ */
+export function objetDuDocumentListe(liste, nom) {
+  if (!Array.isArray(liste)) return { ok: false };
+  const o = liste.find((x) => x && x.name === nom) || null;
+  if (!o) return { ok: true, objet: null };
+  const m = o.metadata && typeof o.metadata === 'object' ? o.metadata : {};
+  return { ok: true, objet: { octets: m.size ?? null, etag: m.eTag ?? null } };
 }
 
 /**

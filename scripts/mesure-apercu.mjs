@@ -2226,6 +2226,44 @@ if (SANS_APPLICATION) {
     await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.retourVoix));
     await parLibelleT(RANGEE_VOIX).waitFor({ timeout: 8000 });
 
+    /* II.11 — UN LOGO ILLISIBLE (relecture CODE-6 du 17/12, décision 7) :
+       la phrase A9 posée AU-DESSUS du document, et la zone de validation
+       qui parle, laissaient au document 42 % de la hauteur à 320 × 568
+       (MESURÉ par la relecture). Désormais, quand la zone parle, A9 ne vit
+       plus que dans « Ce que montre cet aperçu » : le document garde ses
+       60 %, et la phrase n'est pas perdue. Le logo illisible est posé par le
+       crochet de développement (un chemin sans adresse), dans l'état
+       NATUREL du brouillon (la zone dit « Pour le remettre » : l'entreprise
+       de démonstration garde ses points) ; la mesure est la VRAIE mise en
+       page, pas une phrase posée par le DOM. */
+    doitII11((await pt.evaluate(() => globalThis.__opusPresentationDemo(null, 'illisible'))) === true, 'II.11 : le crochet pose un logo illisible');
+    await toucherT(parLibelleT(RANGEE_VOIX));
+    doitII11(await jusquaT(() => pt.locator('iframe').count().then((k) => k === 1), 30000), 'II.11 : l’aperçu s’ouvre, logo illisible');
+    await attendre(900);
+    for (const [l, h] of [[393, 852], [320, 568]]) {
+      await pt.setViewportSize({ width: l, height: h });
+      await attendre(800);
+      const z = await zoneT();
+      const part = await partT();
+      const ratio = part && part.utile > 0 ? part.document / part.utile : 0;
+      const t = await texteT();
+      noter(`II.11 logo illisible à ${l} × ${h}`, `${Math.round(100 * ratio)} % ; la zone « ${z ? z.phrase.trim() : '—'} »`);
+      verifier(`II.11 logo illisible à ${l} × ${h} (CODE-6) : la zone parle, à 45 points ; la phrase A9 n’est PAS posée au-dessus du document ; le `
+        + 'document garde 60 % au moins de la hauteur utile',
+      !!z && Math.abs(z.h - 45) <= 0.6 && !!z.phrase.trim() && t.split(LOGO_ILLISIBLE).length === 1 && ratio >= 0.6, JSON.stringify({ z, ratio }));
+      await captureT(`ii11-logo-illisible-${l}`);
+    }
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
+    const depliantA9 = await texteT();
+    verifier('II.11 logo illisible : « Ce que montre cet aperçu » dit A9, une fois — rien n’est perdu de ce que l’artisan doit savoir',
+      depliantA9.split(LOGO_ILLISIBLE).length === 2, depliantA9.slice(0, 500));
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
+    await pt.setViewportSize({ width: 393, height: 852 });
+    await attendre(600);
+    await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.retourVoix));
+    await parLibelleT(RANGEE_VOIX).waitFor({ timeout: 8000 });
+    doitII11((await pt.evaluate(() => globalThis.__opusPresentationDemo(null, null))) === true, 'II.11 : le crochet remet la fiche sans logo');
+
     titre('II.10 M2 (cahier §7.9) : la présentation ENREGISTRÉE et le logo, posés par le crochet de développement `__opusPresentationDemo`');
     /* Le crochet n'existe qu'en `__DEV__` (H.4 le tient) : il pose, dans la
        fiche de DÉMONSTRATION seulement, une présentation et un logo — ce que
@@ -2273,13 +2311,18 @@ if (SANS_APPLICATION) {
     const doc2 = (await cadreT()) || '';
     const r2 = await rangeeT();
     const t2 = await texteT();
-    const bA9 = await pt.getByText(LOGO_ILLISIBLE, { exact: true }).first().boundingBox().catch(() => null);
+    const bA9 = await pt.getByText(LOGO_ILLISIBLE, { exact: true }).first().boundingBox({ timeout: 3000 }).catch(() => null);
     const bCadre = await pt.locator('iframe').first().boundingBox().catch(() => null);
     verifier('un logo illisible : l’aperçu s’ouvre quand même, en Épuré, et la page ne porte AUCUNE image',
       !!ouvre2 && !!r2 && r2.libelle === 'Présentation : Épuré' && !!doc2 && !/<img/i.test(doc2), JSON.stringify(r2));
-    verifier('…la phrase A9 est à l’écran, une fois, AU-DESSUS du document (son bas avant le haut du cadre)',
-      t2.split(LOGO_ILLISIBLE).length === 2 && !!bA9 && !!bCadre && bA9.height > 0 && bA9.y + bA9.height <= bCadre.y + 0.5,
-      JSON.stringify({ bA9, bCadre }));
+    /* CHANGÉ EN LE DISANT (relecture CODE-6 du 17/12) : la zone de
+       validation PARLE ici (« Pour le remettre » : l'entreprise de
+       démonstration garde ses points) — A9 n'est donc plus posée au-dessus
+       du document (elle lui prenait la place, décision 7), et ne se lit que
+       dans « Ce que montre cet aperçu », juste après. Le cas où A9 se pose
+       au-dessus (la zone muette) est tenu par H.2 de `verifier-apercu`. */
+    verifier('…la zone de validation parle, et la phrase A9 n’est PAS posée au-dessus du document (CODE-6)',
+      t2.split(LOGO_ILLISIBLE).length === 1 && !bA9 && !!bCadre, JSON.stringify({ bA9, bCadre }));
     await captureT('m2-logo-illisible');
     await toucherT(parLibelleT(TEXTES_DE_L_ECRAN.depliant));
     const m2Liste = await texteT();

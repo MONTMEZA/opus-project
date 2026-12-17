@@ -18293,7 +18293,7 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
     devisValide: 'Devis validé : %',
     coupureValidation: 'La connexion s’est coupée pendant la validation : Opus ne sait pas encore si ce devis a été validé. Touchez de nouveau « Valider et numéroter » : s’il l’a été, il gardera son numéro.',
     documentNonRange: 'Devis validé : %. Son document n’a pas pu être rangé dans votre espace privé : touchez « Ranger le document ».',
-    envoiCoupe: 'Devis validé : %. L’envoi de son document s’est coupé : touchez « Ranger le document ».',
+    envoiCoupe: 'Devis validé : %. Le rangement de son document s’est interrompu : touchez « Ranger le document ».',
     fabricationSurIphone: 'Devis validé : %. Son document se fabrique sur iPhone : ouvrez ce devis dans Opus sur votre iPhone, puis touchez « Ranger le document ».',
     fabricationRefusee: 'Devis validé : %. Son document n’a pas pu être fabriqué : %',
     documentTropLourd: 'Le document de ce devis dépasse 10 Mo : il ne peut pas être rangé dans votre espace privé. Votre devis, lui, est validé.',
@@ -18301,7 +18301,7 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
     pasValide: 'Ce devis n’est pas validé : ',
     refaireLApercu: 'Refaire l’aperçu',
     nonValide: 'Ce devis n’a pas été validé : le détail est dans « Ce que montre cet aperçu ».',
-    pasSurCetAppareil: 'La validation d’un devis se fait sur iPhone.',
+    pasSurCetAppareil: 'La validation d’un devis ne se fait pas sur cet appareil : faites-la sur iPhone.',
     basePasPrete: 'La base d’Opus n’est pas encore prête à valider les devis : ce n’est pas que ce devis ait un problème.',
     mettreAJour: 'Cette version d’Opus ne sait pas valider ce devis : mettez Opus à jour.',
     motifsNonLus: 'La liste « Pour le remettre » n’a pas pu être lue avec cet aperçu : refaites l’aperçu.',
@@ -19836,7 +19836,7 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
     const intr = serie(sc.interrompu, false);
     const gen = serie(sc.generation, 1);
     const outils = {
-      devisId: 'DV', proId: 'PRO', plateforme: sc.plateforme || 'ios', etat: 'etat' in sc ? sc.etat : avec(), verrou,
+      devisId: 'DV', proId: 'proId' in sc ? sc.proId : 'PRO', plateforme: sc.plateforme || 'ios', etat: 'etat' in sc ? sc.etat : avec(), verrou,
       aRanger: sc.aRanger || [],
       purger: (g) => { journal.push('purger'); appels.purger.push(g); },
       enregistrer: async () => { journal.push('enregistrer'); return rendre('enregistrer' in sc ? sc.enregistrer : { ok: true }); },
@@ -19936,6 +19936,25 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       att: { genre: 'numerote', cle: 'documentNonRange', detail: 'Opus ne remplace jamais un fichier.', pas: ['ranger'] } },
     { nom: 'une déconnexion pendant l’envoi (la génération change)', sc: { generation: [1, 2] },
       att: { genre: 'numerote', cle: 'documentNonRange', oui: ['effacer'], pas: ['ranger'] } },
+    /* Relecture SECURITE-1 (17/12) : une déconnexion pendant la FABRICATION
+       rend justement l'envoi refusé — plus de session, ou la règle du compte
+       suivant (403) —, ou coupé. La génération est relue QUEL QUE SOIT le
+       résultat de l'envoi : la paire écrite après l'effacement ne reste pas. */
+    { nom: 'une déconnexion pendant la fabrication, l’envoi sans session', sc: { generation: [1, 2], envoyer: { ok: false, refus: true, phrase: 'Session expirée.' } },
+      att: { genre: 'numerote', cle: 'documentNonRange', detail: null, oui: ['effacer'], pas: ['ranger'] } },
+    { nom: 'une déconnexion pendant la fabrication, l’envoi refusé par la règle du compte suivant', sc: { generation: [1, 2], envoyer: { ok: false, refus: true, phrase: 'Refusé par le stockage.' } },
+      att: { genre: 'numerote', cle: 'documentNonRange', detail: null, oui: ['effacer'], pas: ['ranger'] } },
+    { nom: 'une déconnexion pendant la fabrication, l’envoi coupé', sc: { generation: [1, 2], envoyer: COUPURE },
+      att: { genre: 'numerote', cle: 'documentNonRange', oui: ['effacer'], pas: ['ranger'] } },
+    { nom: 'une déconnexion pendant la fabrication, l’envoi « déjà là »', sc: { generation: [1, 2], envoyer: { ok: false, dejaLa: true } },
+      att: { genre: 'numerote', cle: 'documentNonRange', oui: ['effacer'], pas: ['ranger'] } },
+    /* Relecture CONTROLES-2 (17/12) : l'entreprise du document est celle du
+       devis RELU — un brouillon neuf validé dans la même séance n'a pas la
+       sienne (`proId` vide) ; à défaut seulement, celle reçue. */
+    { nom: 'un brouillon neuf (l’entreprise reçue vide) : l’envoi part avec celle du devis relu', sc: { proId: null }, att: { genre: 'ok', envoiProId: 'PRO' } },
+    { nom: 'l’entreprise reçue autre que celle du devis relu : celle du devis relu', sc: { proId: 'AUTRE' }, att: { genre: 'ok', envoiProId: 'PRO' } },
+    { nom: 'le devis relu sans entreprise : celle reçue', sc: { proId: 'RECU', relire: { ok: true, devis: { id: 'DV', statut: 'remis', numero: NUM }, bloc: BLOC } },
+      att: { genre: 'ok', envoiProId: 'RECU' } },
     { nom: 'la génération lève', sc: { generation: LEVE('disque') }, att: { genre: 'numerote', cle: 'documentNonRange', oui: ['effacer'], pas: ['ranger'] } },
     { nom: 'le rangement refuse', sc: { ranger: { ok: false, code: 'OP034' } }, att: { genre: 'numerote', cle: 'documentNonRange', pas: ['effacer'] } },
     { nom: 'le rangement lève', sc: { ranger: LEVE('réseau') }, att: { genre: 'numerote', cle: 'documentNonRange', pas: ['effacer'] } },
@@ -19966,12 +19985,13 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
     for (const o of a.pas || []) if (j.journal.includes(o)) ecrit.push(`avec ${o}`);
     if (a.logoPasse && json(j.appels.fabriquer[0] && j.appels.fabriquer[0].logo) !== json(a.logoPasse)) ecrit.push(`logo ${json(j.appels.fabriquer[0] && j.appels.fabriquer[0].logo)}`);
     if (a.purge && json(j.appels.purger[0]) !== json(a.purge)) ecrit.push(`purge ${json(j.appels.purger[0])}`);
+    if ('envoiProId' in a && (j.appels.envoyer.length !== 1 || j.appels.envoyer[0].proId !== a.envoiProId)) ecrit.push(`envoi ${json(j.appels.envoyer)}`);
     if (ecrit.length) fautesF4.push(`${j.nom} : ${ecrit.join(', ')}`);
   }
   verifier(`F.4 la chaîne faite tourner sur ${SCENARIOS.length} scénarios de faux outils : chaque issue a son genre, sa clé, sa suite, sa phrase `
     + 'au caractère près (OP029 et OP030 « Refaire l’aperçu » ; un refus définitif « revenir » ; 40P01, 57014 à réessayer ; 42501 la session ; '
     + 'une coupure relue ; après le numéro, jamais un refus : « Devis validé : … » et ce qui reste à faire ; au navigateur, « se fabrique sur '
-    + 'iPhone » ; un refus du stockage n’est JAMAIS « l’envoi s’est coupé »)',
+    + 'iPhone » ; un refus du stockage n’est JAMAIS « le rangement s’est interrompu » (`envoiCoupe`))',
   SCENARIOS.length >= 45 && fautesF4.length === 0, fautesF4.slice(0, 4).join(' | '));
   /* L'ordre du journal d'un geste réussi, en toutes lettres. */
   const base = joues[0];
@@ -19993,17 +20013,25 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       const x = j.appels.fabriquer[0];
       return Object.prototype.hasOwnProperty.call(x, 'logo') && json(x.bloc) === json(j.sc.bloc || BLOC);
     }) && tous.filter((j) => j.appels.fabriquer.length && !(j.sc.bloc && j.sc.bloc.instantane.emetteur.logo_chemin)).every((j) => j.appels.fabriquer[0].logo === null),
-    5: tous.filter((j) => j.journal.includes('ranger')).every((j) => {
+    /* (5) jugée sur TOUT scénario qui ENVOIE, plus seulement sur ceux qui
+       rangent (relecture SECURITE-1, la forme du plan : « après
+       `envoyer` ») : la génération lue avant la fabrique, et relue JUSTE
+       APRÈS l'envoi — avant tout retour, quel qu'en soit le résultat.
+       L'ancienne forme reprenait celle, affaiblie, du code. */
+    5: tous.filter((j) => j.journal.includes('envoyer')).every((j) => {
       const iF = j.journal.indexOf('fabriquer');
       const iE = j.journal.indexOf('envoyer');
-      return j.journal.slice(0, iF).includes('generation') && j.journal.slice(iE, j.journal.indexOf('ranger')).includes('generation');
-    }),
+      return j.journal.slice(0, iF).includes('generation') && j.journal[iE + 1] === 'generation';
+    }) && tous.filter((j) => j.journal.includes('envoyer')).length >= 20,
     6: tous.filter((j) => !j.sc.occupe).every((j) => j.journal[j.journal.length - 1] === 'rendre' && !j.v0.tient('DV'))
       && tous.filter((j) => j.sc.occupe).every((j) => !j.journal.includes('rendre') && j.v0.tient('DV')),
     7: tous.every((j) => j.r.phrase === null || (typeof j.r.phrase === 'string' && !/%|undefined|\[object|null/.test(j.r.phrase))),
     8: tous.filter((j) => !j.sc.occupe).every((j) => j.journal.filter((x) => x === 'purger').length === 1 && j.journal[1] === 'purger'
       && Array.isArray(j.appels.purger[0]) && j.appels.purger[0][0] === 'DV'),
-    9: tous.filter((j) => j.sc.envoyer && j.sc.envoyer.dejaLa === true).every((j) => j.journal.includes('ranger')),
+    /* (9) « déjà là » passe au rangement — sauf quand la génération a
+       changé : (5) l'emporte (SECURITE-1, dit ici en le décidant). */
+    9: tous.filter((j) => j.sc.envoyer && j.sc.envoyer.dejaLa === true && j.sc.generation === undefined).every((j) => j.journal.includes('ranger'))
+      && tous.filter((j) => j.sc.envoyer && j.sc.envoyer.dejaLa === true && j.sc.generation !== undefined).every((j) => !j.journal.includes('ranger')),
   };
   const formes = tous.every((j) => json(Object.keys(j.r)) === json(CLES_DE_L_ISSUE) && Object.isFrozen(j.r)
     && j.r.ok === (j.r.genre === 'ok') && j.r.vert === (j.r.genre === 'ok') && j.r.numerote === (j.r.genre === 'ok' || j.r.genre === 'numerote')
@@ -20011,8 +20039,8 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
   verifier('F.4 LES NEUF GARANTIES, tenues par TOUS les scénarios : (1) après le numéro, aucune `suite` ; (2) OP003 toujours une passation ; '
     + '(3) `valider` au plus deux fois, avec la MÊME demande (l’empreinte de l’aperçu, la composition et le gabarit de `VERSIONS_DU_RENDU`), '
     + 'une seule fois après un refus ; (4) la fabrique reçoit le bloc RELU et la clé `logo` ; (5) la génération lue avant la fabrique, relue '
-    + 'après l’envoi ; (6) le verrou rendu (jamais celui d’un autre) ; (7) aucune phrase à trou ; (8) la purge une fois, en tête, le devis du '
-    + 'geste en premier ; (9) « déjà là » passe au rangement — et la forme de l’issue (14 clés, gelée, drapeaux dérivés du genre)',
+    + 'JUSTE APRÈS l’envoi sur TOUT scénario qui envoie, quel qu’en soit le résultat (SECURITE-1) ; (6) le verrou rendu (jamais celui d’un autre) ; (7) aucune phrase à trou ; (8) la purge une fois, en tête, le devis du '
+    + 'geste en premier ; (9) « déjà là » passe au rangement, sauf quand la génération a changé — et la forme de l’issue (14 clés, gelée, drapeaux dérivés du genre)',
   Object.values(g).every(Boolean) && formes, `${json(g)} ; forme ${formes} ; ${tous.filter((j) => j.r.phrase !== null && (typeof j.r.phrase !== 'string' || /%|undefined|\[object|null/.test(j.r.phrase))).map((j) => `${j.nom} : ${j.r.phrase}`).join(' | ')}`);
   {
     let manque = null;
@@ -20084,6 +20112,16 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       { nom: 'l’envoi refusé', sc: { envoyer: { ok: false, refus: true, phrase: 'Refusé par le stockage.' } },
         att: { genre: 'echec', cle: 'documentNonRange', detail: 'Refusé par le stockage.' } },
       { nom: 'la génération change', sc: { generation: [1, 2] }, att: { genre: 'echec', cle: 'documentNonRange', oui: ['effacer'], pas: ['ranger'] } },
+      /* Relecture SECURITE-1 (17/12) : la fiche n'a AUCUNE garde de
+         déconnexion ; une déconnexion pendant la fabrication rend l'envoi
+         refusé, ou coupé — la paire écrite ensuite est effacée quand même. */
+      { nom: 'la génération change, l’envoi sans session', sc: { generation: [1, 2], envoyer: { ok: false, refus: true, phrase: 'Session expirée.' } },
+        att: { genre: 'echec', cle: 'documentNonRange', detail: null, oui: ['effacer'], pas: ['ranger'] } },
+      { nom: 'la génération change, l’envoi refusé par la règle du compte suivant', sc: { generation: [1, 2], envoyer: { ok: false, refus: true, phrase: 'Refusé par le stockage.' } },
+        att: { genre: 'echec', cle: 'documentNonRange', detail: null, oui: ['effacer'], pas: ['ranger'] } },
+      { nom: 'la génération change, l’envoi coupé', sc: { generation: [1, 2], envoyer: COUPURE }, att: { genre: 'echec', cle: 'documentNonRange', oui: ['effacer'], pas: ['ranger'] } },
+      { nom: 'la génération change, l’envoi « déjà là »', sc: { generation: [1, 2], envoyer: { ok: false, dejaLa: true } },
+        att: { genre: 'echec', cle: 'documentNonRange', oui: ['effacer'], pas: ['ranger'] } },
       { nom: 'le rangement refuse', sc: { ranger: { ok: false, code: 'OP034' } }, att: { genre: 'echec', cle: 'documentNonRange', pas: ['effacer'] } },
       { nom: 'le rangement lève', sc: { ranger: LEVE('réseau') }, att: { genre: 'echec', cle: 'documentNonRange', pas: ['effacer'] } },
       { nom: 'le rangement : « déjà »', sc: { ranger: { ok: true, deja: true } }, att: { genre: 'range' } },
@@ -20109,12 +20147,21 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       && Object.isFrozen(r) && r.ok === (r.genre === 'range') && r.vert === (r.genre === 'range'));
     const verrous = vus.filter(({ c }) => !c.sc.occupe && c.sc.plateforme !== 'web')
       .every(({ f }) => f.journal[f.journal.length - 1] === 'rendre' && !f.v0.tient('DV'));
+    /* La garantie 5 de la fiche (SECURITE-1) : sur TOUT cas qui envoie, la
+       génération lue avant et relue JUSTE APRÈS l'envoi. */
+    const envoyes = vus.filter(({ f }) => f.journal.includes('envoyer'));
+    const generationFiche = envoyes.length >= 12 && envoyes.every(({ f }) => {
+      const iE = f.journal.indexOf('envoyer');
+      return f.journal.slice(0, iE).includes('generation') && f.journal[iE + 1] === 'generation';
+    });
     let manque = null;
     try { await V.rangerDepuisLaFiche({ ...ficheFausse().outils, generation: undefined }); } catch (e) { manque = e.message; }
     verifier(`F.5 « Ranger le document » fait tourner sur ${CAS_FICHE.length} cas : au navigateur RIEN n’est appelé (pas même le verrou) ; la `
       + 'paire déjà fabriquée reprise TELLE QUELLE (jamais recomposée) ; « déjà là » et « déjà rangé » valent succès ; un refus du stockage '
-      + 'n’est jamais une coupure ; la génération relue ; le seul bandeau vert est « rangé » ; le verrou rendu ; un outil manquant lève',
-    fautes.length === 0 && formes && verrous && manque === 'rangerDepuisLaFiche : il manque generation', fautes.slice(0, 4).join(' | ') || manque);
+      + 'n’est jamais une coupure ; la génération relue JUSTE APRÈS l’envoi sur tout cas qui envoie (SECURITE-1) ; le seul bandeau vert est '
+      + '« rangé » ; le verrou rendu ; un outil manquant lève',
+    fautes.length === 0 && formes && verrous && generationFiche && manque === 'rangerDepuisLaFiche : il manque generation',
+    fautes.slice(0, 4).join(' | ') || `${manque} ; génération ${generationFiche}`);
   }
 
   /* ---------------------------------------------------------------- */
@@ -20146,6 +20193,43 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       + 'carte (S56) —, la composition et le gabarit envoyés viennent de `VERSIONS_DU_RENDU` (N9), la génération des fichiers est la VRAIE '
       + '(`generationDesFichiers`), le verrou est `VERROU_DES_DEVIS`, et la séance arrêtée se lit par le jeton de lecture',
     !!outilsFn && fausses.length === 0 && !/enregistrerTout/.test(imprime(outilsFn, SAISIE)), fausses.join(' | '));
+
+    /* F.6 quater (relecture CONTROLES-2, le 17/12) : ATTENDUES ne fige
+       que six des dix-huit clés, et un visiteur qui descend dans tout
+       l'arbre ne voit ni les propriétés abrégées (`etat`) ni celles d'un
+       objet passé plus bas. `envoyer` sans `proIdRelu` (un brouillon neuf
+       part alors sans entreprise), `relireLeDevisValide` branché sur une
+       autre lecture, `aRanger` ou `purger` faussés passaient les 60
+       contrôles (MESURÉ par la relecture). Le corps de
+       `outilsDeLaValidation` est donc figé ENTIER, instruction par
+       instruction, comme F.6 bis — la déclaration de `proIdRelu` comprise.
+       Changer un outil se DÉCIDE ici. */
+    const OUTILS_DE_LA_VALIDATION = [
+      'const d = devisRef.current || {};',
+      'let proIdRelu = d.proId ?? null;',
+      'return { devisId: d.id, proId: proIdRelu, plateforme: Platform.OS, etat, verrou: VERROU_DES_DEVIS, aRanger: Array.isArray(aRanger) ? '
+        + 'aRanger : [], purger: (garder) => purgerLesDevisValides(garder), enregistrer: attendreLaFile, valider: ({ devisId, empreinte }) => '
+        + 'api.validerDevis(devisId, { empreinte, composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit, }), '
+        + 'relireLeDevisValide: async (devisId) => { const r = await api.relireLeDevisValide(devisId); if (r && r.ok === true && r.devis && '
+        + 'r.devis.proId != null) proIdRelu = r.devis.proId; return r; }, lireLeLogo: (chemin) => api.lireMonLogo(chemin), generation: () => '
+        + 'generationDesFichiers(), fabriquer: (x) => fabriquerLeDocumentDuDevis(x), envoyer: (x) => api.envoyerLeDocument({ ...x, proId: '
+        + 'proIdRelu ?? x.proId }), ranger: (devisId) => api.rangerLeDocument(devisId), effacerLaPaire: (uri) => effacerLaPaire(uri), etapes: '
+        + '(nom) => { if (monte.current) setEtapeChaine(nom); }, interrompu: () => !monte.current || seance.pourValider().jetonDeLecture === '
+        + 'null, };',
+    ];
+    const outilsLus = instructionsDe(outilsFn).map((x) => imprime(x, SAISIE));
+    const ecartOutils = outilsLus.findIndex((x, i) => x !== OUTILS_DE_LA_VALIDATION[i]);
+    /* Les clés de PREMIER niveau de l'objet rendu, abrégées comprises. */
+    const retourOutils = outilsLus.length ? instructionsDe(outilsFn)[outilsLus.length - 1] : null;
+    const clesOutils = retourOutils && ts.isReturnStatement(retourOutils) && retourOutils.expression && ts.isObjectLiteralExpression(retourOutils.expression)
+      ? retourOutils.expression.properties.map((x) => (x.name ? x.name.getText(SAISIE) : `…${ts.SyntaxKind[x.kind]}`)) : [];
+    verifier('F.6 quater (relecture CONTROLES-2) le corps de `outilsDeLaValidation`, figé ENTIER en toutes lettres — `let proIdRelu = d.proId '
+      + '?? null;`, `envoyer` qui passe `proIdRelu ?? x.proId`, la relecture qui le pose, `aRanger` et `purger` tels quels — et les DIX-HUIT '
+      + 'clés de premier niveau de l’objet rendu, dans l’ordre (`etat` abrégée comprise)',
+    outilsLus.length === OUTILS_DE_LA_VALIDATION.length && ecartOutils === -1
+      && json(clesOutils) === json(['devisId', 'proId', 'plateforme', 'etat', 'verrou', 'aRanger', 'purger', 'enregistrer', 'valider',
+        'relireLeDevisValide', 'lireLeLogo', 'generation', 'fabriquer', 'envoyer', 'ranger', 'effacerLaPaire', 'etapes', 'interrompu']),
+    ecartOutils >= 0 ? `instruction ${ecartOutils + 1} : ${outilsLus[ecartOutils]}` : json(clesOutils));
 
     /* F.6 bis L'ORDRE DES `if` DE `validerLeDevis`, ÉCRIT EN TOUTES
        LETTRES (S57b) : la carte ouverte DOIT être l'aperçu, la décision lue
@@ -20206,9 +20290,44 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
     visiterFiche(FICHE);
     const arg = appelsFiche.length === 1 && appelsFiche[0].arguments.length === 1 ? appelsFiche[0].arguments[0] : null;
     const propsFiche = {};
+    /* Toutes les propriétés de PREMIER niveau, dans l'ordre (une abrégée
+       ou un étalement y apparaissent par leur sorte : refusés). */
+    const ordreFiche = [];
     if (arg && ts.isObjectLiteralExpression(arg)) {
-      for (const p of arg.properties) if (ts.isPropertyAssignment(p) && ts.isIdentifier(p.name)) propsFiche[p.name.text] = imprime(p.initializer, FICHE);
+      for (const p of arg.properties) {
+        if (ts.isPropertyAssignment(p) && ts.isIdentifier(p.name)) {
+          propsFiche[p.name.text] = imprime(p.initializer, FICHE);
+          ordreFiche.push(p.name.text);
+        } else ordreFiche.push(`…${ts.SyntaxKind[p.kind]}`);
+      }
     }
+    /* Relecture CONTROLES-2 (17/12) : cinq des quinze propriétés seulement
+       étaient lues — `proId: lu.devis.pro_id` (« Ranger » ne range plus
+       jamais), `aRanger` ou `purger` faussés passaient les 60 contrôles
+       (MESURÉ). Les QUINZE, chacune en toutes lettres, dans l'ordre :
+       changer un outil de la fiche se DÉCIDE ici. */
+    const OBJET_DE_LA_FICHE = {
+      devisId: 'lu.devis.id',
+      proId: 'lu.devis.proId',
+      plateforme: 'Platform.OS',
+      bloc: 'lu.bloc',
+      devis: '{ id: lu.devis.id, numero: lu.devis.numero }',
+      verrou: 'VERROU_DES_DEVIS',
+      aRanger: 'Array.isArray(aRanger) ? aRanger : []',
+      purger: '(garder) => purgerLesDevisValides(garder)',
+      documentDejaFabrique: '(devisId, bloc) => documentDejaFabrique(devisId, bloc)',
+      lireLeLogo: '(chemin) => api.lireMonLogo(chemin)',
+      fabriquer: '(x) => fabriquerLeDocumentDuDevis(x)',
+      envoyer: '(x) => api.envoyerLeDocument(x)',
+      ranger: '(devisId) => api.rangerLeDocument(devisId)',
+      effacerLaPaire: '(uri) => effacerLaPaire(uri)',
+      generation: '() => generationDesFichiers()',
+    };
+    const fautesObjetFiche = Object.entries(OBJET_DE_LA_FICHE).filter(([k, v]) => propsFiche[k] !== v).map(([k]) => `${k} : ${propsFiche[k]}`);
+    verifier('F.6 ter (relecture CONTROLES-2) l’objet passé à `rangerDepuisLaFiche` a EXACTEMENT ses quinze propriétés de premier niveau, dans '
+      + 'l’ordre, chacune en toutes lettres — `proId: lu.devis.proId` (le nom de `rowToDevis`), `aRanger` et `purger` tels quels',
+    json(ordreFiche) === json(Object.keys(OBJET_DE_LA_FICHE)) && fautesObjetFiche.length === 0,
+    `${json(ordreFiche)} ; ${fautesObjetFiche.join(' | ')}`);
     verifier('F.6 ter la fiche appelle `rangerDepuisLaFiche` UNE fois, avec un objet écrit SUR PLACE — `generation: () => '
       + 'generationDesFichiers()` (une génération qui ne bouge jamais rendrait la garantie 5 aveugle : N27b), `verrou: VERROU_DES_DEVIS`, '
       + '`plateforme: Platform.OS`, le bloc RELU par la fiche',
@@ -20291,6 +20410,26 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
     !!rouvrir && json(poses) === json(['o.uri']) && /const o = await ouvrirLeDocumentRange\(\{ url: a\.url/.test(imprime(rouvrir, FICHE))
       && afficheur.length === 1 && /uri=\{ouvert\}/.test(afficheur[0]) && !/url/.test(afficheur[0]),
     json({ poses, afficheur }));
+    /* F.8 (relecture SECURITE-1, le 17/12) : le téléchargement de
+       « Rouvrir » qui arrive APRÈS que la fiche est partie (une déconnexion
+       la démonte, puis remonte l'application) ne reste pas. La fiche montée
+       montre le fichier ; démontée, elle l'EFFACE par
+       `effacerLeDocumentOuvert` (importée de `../lib/devis-pdf`, et qui ne
+       touche que `devis-ouverts/` : son corps est figé plus bas). L'`if` est
+       écrit en toutes lettres : retirer le `else` fait rougir. */
+    const sisRouvrir = [];
+    const vsi = (n) => {
+      if (ts.isIfStatement(n)) sisRouvrir.push(imprime(n, FICHE));
+      ts.forEachChild(n, vsi);
+    };
+    if (rouvrir) vsi(rouvrir);
+    const importsFiche = importsDe(sansCommentairesJs(lire('src/screens/FicheDevisValide.js')));
+    const depuisPdf = importsFiche.find((i) => i.de === '../lib/devis-pdf');
+    verifier('F.8 « Rouvrir » (relecture SECURITE-1) : la fiche montée montre le fichier téléchargé, la fiche DÉMONTÉE pendant le '
+      + 'téléchargement l’efface — `if (monte.current) setOuvert(o.uri); else effacerLeDocumentOuvert(o.uri);`, en toutes lettres, '
+      + '`effacerLeDocumentOuvert` importée de `../lib/devis-pdf`',
+    sisRouvrir.includes('if (monte.current) setOuvert(o.uri); else effacerLeDocumentOuvert(o.uri);')
+      && !!depuisPdf && depuisPdf.noms.includes('effacerLeDocumentOuvert'), json(sisRouvrir));
     /* F.8 bis (banc de 2c-3b-4b, le 17/12, S63 quinquies A) : la fiche
        montre bien `o.uri` — mais `o` vient d'`ouvrirLeDocumentRange`, que
        la ligne d'avant ne lisait pas. Une fonction qui rendait l'adresse
@@ -20319,6 +20458,236 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       && /^export async function ouvrirLeDocumentRange\(\{ url, devisId, octetsAttendus \} = \{\}\) \{$/m.test(PDF8),
     corpsOuvrir === OUVRIR_ATTENDU ? 'le corps est juste : la signature, ou une seconde déclaration'
       : `premier écart au caractère ${ecartOuvrir} : …${corpsOuvrir.slice(Math.max(0, ecartOuvrir - 60), ecartOuvrir + 80)}…`);
+
+    /* Un CORPS de fonction (ou l'initialisation d'une constante) figé ENTIER,
+       imprimé par l'arbre SANS ses commentaires, blancs réduits, et une
+       seule déclaration de ce nom dans le fichier. Le premier écart est dit. */
+    const declarationsDe = (sf, nom) => {
+      const vus = [];
+      const v = (n) => {
+        if (ts.isFunctionDeclaration(n) && n.name && n.name.text === nom) vus.push(n);
+        else if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === nom) vus.push(n);
+        ts.forEachChild(n, v);
+      };
+      v(sf);
+      return vus;
+    };
+    const ecartsDesCorps = (sf, attendus) => Object.entries(attendus).map(([nom, att]) => {
+      const d = declarationsDe(sf, nom);
+      if (d.length !== 1) return `${nom} : ${d.length} déclaration(s)`;
+      const n = d[0];
+      const lu = ts.isFunctionDeclaration(n) ? imprime(n.body, sf) : imprime(n.initializer, sf);
+      if (lu === att) return null;
+      let i = 0;
+      while (i < lu.length && lu[i] === att[i]) i += 1;
+      return `${nom} : premier écart au caractère ${i} : …${lu.slice(Math.max(0, i - 40), i + 60)}…`;
+    }).filter(Boolean);
+
+    /* F.8 ter (relecture CONTROLES-3, le 17/12) : la couche d'`api.js`
+       propre à la VRAIE base n'était éprouvée par rien — la parité ne joue
+       que les jumeaux, les mesures tournent en démonstration. « Toute
+       erreur est une coupure » (un refus OP030 dit alors « la connexion
+       s'est coupée », et le bouton se retouche sans fin) ou `m.etag` au lieu
+       de `m.eTag` (un document rangé dit « à ranger » pour toujours)
+       passaient les 60 contrôles (MESURÉ). Les trois POINTS D'APPEL sont
+       figés ENTIERS ; la LECTURE d'une erreur (`estUneCoupure`,
+       `refusDeLaValidation`, déménagées dans `erreurs.js`) et d'un objet
+       listé (`objetDuDocumentListe`, dans `devis.js`) est FAITE TOURNER
+       plus bas, sur les refus que la vraie base a rendus. */
+    const API = arbreDe('src/lib/api.js');
+    const CORPS_DE_L_API = {
+      validerDevisSupabase: "{ const controle = typeof AbortController === 'function' ? new AbortController() : null; try { const { data, error } "
+        + "= await avecDelai(Promise.resolve().then(() => avecSignal(supabase.rpc('valider_devis', { p_devis: devisId, p_empreinte: empreinte ?? "
+        + "null, p_composition: composition, p_gabarit: gabarit, }), controle ? controle.signal : null)), DELAI_VALIDATION, 'La validation du "
+        + "devis'); if (error) return estUneCoupure(error) ? { ok: false, coupure: true } : refusDeLaValidation(error); if (!data || typeof data "
+        + "!== 'object' || typeof data.numero !== 'string' || !data.numero) return { ok: false, coupure: true }; return { ok: true, numero: "
+        + 'data.numero, remisLe: data.remis_le ?? null, annee: data.annee ?? null, rang: data.rang ?? null, deja: data.deja === true }; } catch '
+        + '(e) { if (controle) { try { controle.abort(); } catch (x) { } } return { ok: false, coupure: true }; } }',
+      rangerLeDocumentSupabase: "{ const controle = typeof AbortController === 'function' ? new AbortController() : null; try { const { data, "
+        + "error } = await avecDelai(Promise.resolve().then(() => avecSignal(supabase.rpc('ranger_le_document', { p_devis: devisId }), controle ? "
+        + "controle.signal : null)), DELAI_RANGEMENT, 'Le rangement du document'); if (error) return estUneCoupure(error) ? { ok: false, coupure: "
+        + "true } : refusDeLaValidation(error); if (!data || typeof data !== 'object' || typeof data.chemin !== 'string') return { ok: false, "
+        + 'coupure: true }; return { ok: true, chemin: data.chemin, octets: data.octets ?? null, deja: data.deja === true }; } catch (e) { if '
+        + '(controle) { try { controle.abort(); } catch (x) { } } return { ok: false, coupure: true }; } }',
+      relireLeDocumentSupabase: "{ if (proId == null || proId === '' || !devisId) return { ok: false }; const controle = typeof AbortController "
+        + "=== 'function' ? new AbortController() : null; const nom = `${devisId}.pdf`; try { const { data, error } = await "
+        + "avecDelai(Promise.resolve().then(() => supabase.storage.from('devis').list(String(proId), { search: nom, limit: 10 }, controle ? { "
+        + "signal: controle.signal } : undefined)), DELAI_DOCUMENT, 'La relecture du document'); if (error) return { ok: false }; return "
+        + 'objetDuDocumentListe(data, nom); } catch (e) { if (controle) { try { controle.abort(); } catch (x) { } } return { ok: false }; } }',
+    };
+    const ERRS = arbreDe('src/lib/erreurs.js');
+    const CORPS_DES_ERREURS = {
+      estUneCoupure: "{ if (!e) return true; if (estUnProblemeDeReseau(e)) return true; return !String((e && e.code) || '').trim(); }",
+      refusDeLaValidation: "{ const code = String((e && e.code) || ''); if (code === 'OP003') return { ok: false, code, passation: true, erreur: "
+        + 'e }; return { ok: false, code, erreur: e, definitif: estUnRefusDefinitif(e) }; }',
+    };
+    const DEVS = arbreDe('src/lib/devis.js');
+    const CORPS_DU_DEVIS = {
+      objetDuDocumentListe: '{ if (!Array.isArray(liste)) return { ok: false }; const o = liste.find((x) => x && x.name === nom) || null; if (!o) '
+        + "return { ok: true, objet: null }; const m = o.metadata && typeof o.metadata === 'object' ? o.metadata : {}; return { ok: true, "
+        + 'objet: { octets: m.size ?? null, etag: m.eTag ?? null } }; }',
+    };
+    const SRC_API = sansCommentairesJs(lire('src/lib/api.js'));
+    const branchements = [
+      'export const validerDevis = hasSupabase ? validerDevisSupabase : validerDevisDemo;',
+      'export const rangerLeDocument = hasSupabase ? rangerLeDocumentSupabase : rangerLeDocumentDemo;',
+      'export const relireLeDocument = hasSupabase ? relireLeDocumentSupabase : relireLeDocumentDemo;',
+    ].filter((x) => !SRC_API.includes(x));
+    const ecartsApi = [...ecartsDesCorps(API, CORPS_DE_L_API), ...ecartsDesCorps(ERRS, CORPS_DES_ERREURS), ...ecartsDesCorps(DEVS, CORPS_DU_DEVIS)];
+    verifier('F.8 ter (relecture CONTROLES-3) les points d’appel de la VRAIE base, figés ENTIERS : `validerDevisSupabase` et '
+      + '`rangerLeDocumentSupabase` lisent une erreur par `estUneCoupure` PUIS `refusDeLaValidation` (jamais « toute erreur est une '
+      + 'coupure »), `relireLeDocumentSupabase` par `objetDuDocumentListe` ; ces trois lectures elles-mêmes figées (`erreurs.js`, '
+      + '`devis.js`) ; et les trois exports branchés sur la vraie base quand elle est là',
+    ecartsApi.length === 0 && branchements.length === 0 && !/function\s+(estUneCoupure|refusDeLaValidation)\b/.test(SRC_API),
+    [...ecartsApi, ...branchements].slice(0, 3).join(' | '));
+    {
+      /* …FAITES TOURNER : chaque refus que la VRAIE base a rendu
+         (`cas-validation.json`, son code et sa phrase) n'est JAMAIS une
+         coupure, garde son code, est une passation pour OP003 seulement,
+         et porte `definitif` comme `estUnRefusDefinitif` ; le réseau, le
+         délai d'`avecDelai`, une erreur sans code SONT des coupures ; un
+         objet listé se lit sous les clés que la vraie base range
+         (`size`, `eTag`), et donne « rangé » face à son bloc. */
+      const refusBaseCas = JSON.parse(lire('supabase/cas-validation.json')).cas.filter((c) => c.attendu && typeof c.attendu.code === 'string');
+      const fautesLecture = [];
+      for (const c of refusBaseCas) {
+        const e = { code: c.attendu.code, message: c.attendu.phrase };
+        const r = ERR.refusDeLaValidation(e);
+        if (ERR.estUneCoupure(e)) fautesLecture.push(`n° ${c.n} ${c.attendu.code} pris pour une coupure`);
+        else if (r.code !== c.attendu.code || r.ok !== false || r.erreur !== e) fautesLecture.push(`n° ${c.n} ${json(r)}`);
+        else if (c.attendu.code === 'OP003' ? (r.passation !== true || 'definitif' in r) : (r.passation === true || r.definitif !== ERR.estUnRefusDefinitif(e))) {
+          fautesLecture.push(`n° ${c.n} ${c.attendu.code} ${json(r)}`);
+        }
+      }
+      let delai = null;
+      try { await ERR.avecDelai(new Promise(() => {}), 1, 'La validation du devis'); } catch (x) { delai = x; }
+      const COUPURES = [null, undefined, new TypeError('Failed to fetch'), new Error('Network request failed'),
+        new Error('fetch failed: UnexpectedException: La connexion Internet semble interrompue.'), { message: 'boom' }, { code: '  ', message: 'x' },
+        { name: 'AbortError', message: 'aborted' }, delai];
+      const coupuresRatees = COUPURES.map((x, i) => (ERR.estUneCoupure(x) ? null : `coupure ${i}`)).filter(Boolean);
+      const PAS_COUPURES = [{ code: 'PGRST202', message: 'Could not find the function' }, { code: '42501', message: 'permission denied' },
+        { code: '57014', message: 'canceling statement' }, { code: '40P01', message: 'deadlock detected' }];
+      const refusRates = PAS_COUPURES.map((x) => (ERR.estUneCoupure(x) ? x.code : null)).filter(Boolean);
+      const NOM = 'd7a00000-0000-4000-8000-0000000000d1.pdf';
+      const META = { cacheControl: 'no-cache', contentLength: 52000, eTag: '"abc"', httpStatusCode: 200, lastModified: '2026-12-17T10:00:00.000Z', mimetype: 'application/pdf', size: 52000 };
+      const L = D.objetDuDocumentListe;
+      const lectures = [
+        [L([{ name: NOM, metadata: META }], NOM), { ok: true, objet: { octets: 52000, etag: '"abc"' } }],
+        [L([{ name: `x${NOM}`, metadata: META }, { name: `${NOM}.bak`, metadata: META }], NOM), { ok: true, objet: null }],
+        [L([{ name: `x${NOM}`, metadata: { ...META, size: 1 } }, { name: NOM, metadata: META }], NOM), { ok: true, objet: { octets: 52000, etag: '"abc"' } }],
+        [L([{ name: NOM, metadata: null }], NOM), { ok: true, objet: { octets: null, etag: null } }],
+        [L([{ name: NOM, metadata: { etag: '"abc"', Size: 52000 } }], NOM), { ok: true, objet: { octets: null, etag: null } }],
+        [L([], NOM), { ok: true, objet: null }],
+        [L(null, NOM), { ok: false }],
+        [L({ name: NOM }, NOM), { ok: false }],
+      ].map(([lu, att], i) => (json(lu) === json(att) ? null : `liste ${i} : ${json(lu)}`)).filter(Boolean);
+      const PRO = 'a7a00000-0000-4000-8000-00000000000a';
+      const BLOC_RANGE = { devis_id: NOM.replace(/[.]pdf$/, ''), document_chemin: D.cheminDuDocument(PRO, NOM.replace(/[.]pdf$/, '')), document_octets: '52000', document_etag: '"abc"' };
+      const range = D.etatDuDocumentLu({ bloc: BLOC_RANGE, objet: L([{ name: NOM, metadata: META }], NOM).objet, entreprise: PRO });
+      verifier(`F.8 ter (relecture CONTROLES-3) la lecture d’une erreur de la base, FAITE TOURNER : les ${refusBaseCas.length} refus que la `
+        + 'VRAIE base a rendus (`cas-validation.json`) ne sont jamais des coupures, gardent leur code, OP003 est une passation et lui seul, '
+        + '`definitif` comme `estUnRefusDefinitif` ; le réseau (navigateur, React Native, Expo), le délai d’`avecDelai`, une erreur sans code '
+        + 'sont des coupures, PGRST202, 42501, 57014 et 40P01 non ; un objet listé se lit sous `size` et `eTag` (les clés de la vraie base), '
+        + 'le nom EXACT seulement, et donne « rangé » face à son bloc',
+      refusBaseCas.length >= 20 && fautesLecture.length === 0 && coupuresRatees.length === 0 && refusRates.length === 0 && lectures.length === 0
+        && range === 'range',
+      [...fautesLecture, ...coupuresRatees, ...refusRates, ...lectures, range].slice(0, 4).join(' | '));
+    }
+
+    /* F.8 quater (relecture CONTROLES-4, le 17/12) : la « colle » des
+       fichiers de `devis-pdf.js` n'était figée qu'en partie — un
+       `effacerLaPaire` inerte, un `effacerLesDocumentsOuverts` qui vide le
+       dossier des pages VALIDÉES (les « à ranger » perdues, le document
+       rouvert gardé), un `fermerLeDocument` qui n'efface plus passaient les
+       60 contrôles (MESURÉ). Au navigateur, `devis-pdf.web.js` est chargé :
+       aucune mesure ne les voit. Leurs corps, ceux de leurs jumeaux, et les
+       CONSTANTES de dossier (la même faute posée une ligne plus haut rend le
+       même effet avec un corps inchangé) sont donc figés ENTIERS. Changer
+       l'un d'eux se DÉCIDE ici. */
+    const PDFA = arbreDe('src/lib/devis-pdf.js');
+    const PDFW = arbreDe('src/lib/devis-pdf.web.js');
+    const COLLE_DU_TELEPHONE = {
+      effacerLaPaire: "{ const u = typeof uri === 'string' ? uri : ''; if (!/[.]pdf$/.test(u) || !u.startsWith(`${sansBarreFinale(dossierDesValides())}/`)) "
+        + "return 0; let n = 0; for (const x of [u, u.replace(/[.]pdf$/, '.json')]) { try { const f = new File(x); if (f.exists) { f.delete(); n += 1; "
+        + '} } catch (e) { } } return n; }',
+      effacerLesDocumentsOuverts: '{ let n = 0; try { for (const uri of listerDossier(dossierDesOuverts())) { effacerFichier(uri); n += 1; } } catch '
+        + '(e) { } return n; }',
+      purgerLesDevisValides: '{ let n = 0; try { const parNom = new Map(listerDossier(dossierDesValides()).map((u) => [nomDe(u), u])); for (const '
+        + 'nom of fichiersAPurger([...parNom.keys()], garder)) { effacerFichier(parNom.get(nom)); n += 1; } } catch (e) { } return n; }',
+      documentDejaFabrique: "{ if (typeof devisId !== 'string' || !devisId) return null; try { const { paires, aEffacer } = "
+        + 'fichiersARetenir(listerDossier(dossierDesValides()).map(nomDe), devisId); for (const nom of aEffacer) '
+        + 'effacerFichier(dansLeDossierValide(nom)); let trouve = null; for (const p of paires) { const uri = dansLeDossierValide(p.pdf); const '
+        + 'uriVoisin = dansLeDossierValide(p.json); let lu = null; try { lu = JSON.parse(new File(uriVoisin).textSync()); } catch (e) { lu = null; '
+        + '} if (!estLeVoisinDuBloc(lu, bloc)) { effacerFichier(uri); effacerFichier(uriVoisin); continue; } let taille = null; try { taille = '
+        + 'new File(uri).size; } catch (e) { taille = null; } if (!trouve && taille === lu.octets) trouve = { uri, octets: lu.octets }; } return '
+        + 'trouve; } catch (e) { return null; } }',
+      effacerLeDocumentOuvert: "{ const nom = typeof uri === 'string' ? nomDe(uri) : ''; if (!NOM_D_UN_DOCUMENT_OUVERT.test(nom)) return 0; try "
+        + '{ const f = new File(`${sansBarreFinale(dossierDesOuverts())}/${nom}`); if (f.exists) { f.delete(); return 1; } } catch (e) { } '
+        + 'return 0; }',
+      dossierDesValides: "() => new Directory(Paths.cache, 'devis-valides').uri",
+      dossierDesOuverts: "() => new Directory(Paths.cache, 'devis-ouverts').uri",
+      sansBarreFinale: "(uri) => String(uri).replace(/[/]+$/, '')",
+      nomDe: "(uri) => sansBarreFinale(uri).split('/').pop() || ''",
+      dansLeDossierValide: '(nom) => `${sansBarreFinale(dossierDesValides())}/${nom}`',
+      NOM_D_UN_DOCUMENT_OUVERT: '/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}-[0-9]+[.]pdf$/',
+    };
+    const COLLE_DU_NAVIGATEUR = {
+      effacerLaPaire: '{ return 0; }',
+      effacerLesDocumentsOuverts: '{ return 0; }',
+      purgerLesDevisValides: '{ return 0; }',
+      documentDejaFabrique: '{ return null; }',
+      effacerLeDocumentOuvert: '{ return 0; }',
+    };
+    const ecartsColle = [...ecartsDesCorps(PDFA, COLLE_DU_TELEPHONE), ...ecartsDesCorps(PDFW, COLLE_DU_NAVIGATEUR).map((x) => `web ${x}`)];
+    verifier('F.8 quater (relecture CONTROLES-4) la colle des fichiers des devis validés, figée ENTIÈRE : `effacerLaPaire` (dans '
+      + '`devis-valides/` seulement), `effacerLesDocumentsOuverts` (`devis-ouverts/`, jamais les pages validées), `purgerLesDevisValides` '
+      + '(`garder` tel quel), `documentDejaFabrique`, `effacerLeDocumentOuvert` (SECURITE-1 : un seul fichier, par son nom, DANS '
+      + '`devis-ouverts/`), leurs jumeaux du navigateur, et les constantes de dossier',
+    ecartsColle.length === 0, ecartsColle.slice(0, 3).join(' | '));
+    /* …et la fiche efface les documents rouverts à la FERMETURE de
+       l'afficheur ET à son DÉMONTAGE (A07 du banc de la relecture). */
+    const fermer = instructionsDe(fonctionDe(FICHE, 'fermerLeDocument')).map((x) => imprime(x, FICHE));
+    const demontages = [];
+    const vde = (n) => {
+      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'useEffect' && n.arguments.length === 2
+        && ts.isArrayLiteralExpression(n.arguments[1]) && n.arguments[1].elements.length === 0) {
+        const f = n.arguments[0];
+        if (ts.isArrowFunction(f) && (ts.isArrowFunction(f.body) || ts.isFunctionExpression(f.body))) demontages.push(imprime(f.body, FICHE));
+      }
+      ts.forEachChild(n, vde);
+    };
+    vde(FICHE);
+    verifier('F.8 quater la fiche efface les documents rouverts à la FERMETURE de l’afficheur (`fermerLeDocument`, première instruction) ET '
+      + 'à son DÉMONTAGE (le retour de son `useEffect(…, [])`) — `effacerLesDocumentsOuverts()`, par son nom',
+    json(fermer) === json(['try { effacerLesDocumentsOuverts(); } catch (e) { }', 'setOuvert(null);'])
+      && demontages.includes('() => { monte.current = false; try { effacerLesDocumentsOuverts(); } catch (e) { } }'),
+    json({ fermer, demontages }));
+
+    /* F.8 quinquies (relecture CONTROLES-1, le 17/12) : la garantie 8 (la
+       paire d'un devis « à ranger » n'est jamais purgée) était tenue DANS la
+       chaîne, pas à son BRANCHEMENT : `devisARanger` qui filtre « valide »,
+       la prop retirée de la saisie, passaient les 60 contrôles (MESURÉ). Le
+       `useMemo` d'`OpusApp` est figé en toutes lettres, et la prop
+       `aRanger={devisARanger}` est EXIGÉE sur la saisie comme sur la fiche
+       (une fois chacune). Le corps de la purge et les outils des deux
+       écrans sont figés plus haut (F.6 ter, F.6 quater, F.8 quater). */
+    const memos = declarationsDe(APP, 'devisARanger');
+    const memo = memos.length === 1 && memos[0].initializer ? imprime(memos[0].initializer, APP) : null;
+    const propsARanger = {};
+    const vpa = (n) => {
+      if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && ['SaisieDevisScreen', 'FicheDevisValide'].includes(n.tagName.getText(APP))) {
+        for (const a of n.attributes.properties) {
+          if (ts.isJsxAttribute(a) && a.name.getText(APP) === 'aRanger') (propsARanger[n.tagName.getText(APP)] ||= []).push(a.initializer ? imprime(a.initializer, APP) : '');
+        }
+      }
+      ts.forEachChild(n, vpa);
+    };
+    vpa(APP);
+    verifier('F.8 quinquies (relecture CONTROLES-1) le branchement de la purge : `devisARanger` (OpusApp) est EXACTEMENT les devis '
+      + '« a_ranger » de « Mes devis » lu, `null` sinon — et `aRanger={devisARanger}` est passée à la saisie ET à la fiche, une fois chacune',
+    memo === "useMemo(() => (devisLus ? devis.filter((d) => d && d.etat === 'a_ranger').map((d) => d.id) : null), [devisLus, devis])"
+      && json(propsARanger) === json({ FicheDevisValide: ['{devisARanger}'], SaisieDevisScreen: ['{devisARanger}'] }),
+    json({ memo, propsARanger }));
   }
 
   /* ---------------------------------------------------------------- */

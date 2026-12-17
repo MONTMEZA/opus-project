@@ -35,7 +35,7 @@ import {
 import { NOM_ENTREPRISE_MAX } from './entreprise';
 import {
   issueDeVerification, avecDelai, REFUS_DEVIS, SUPPRESSION_DEPASSEE, ErreurPoste, REFUS_DEMANDES, ErreurDeLaBase, REPONSE_FERMEE,
-  REFUS_REMISE, REFUS_VALIDATION, estUnProblemeDeReseau, estUnRefusDefinitif,
+  REFUS_REMISE, REFUS_VALIDATION, estUneCoupure, refusDeLaValidation,
 } from './erreurs';
 import { GENRES_DEMANDE, refusDeTransition } from './transitions-demandes';
 import { reponseDemo, IDENTITE_DEMO_DU_PRO } from '../data/siret-demo';
@@ -70,7 +70,7 @@ import {
   texteDUrgence, LIENS_DU_DEVIS, LIENS_DU_DEVIS_OUVERT, rowToDevis, totauxDepuisBase, ligneDepuisBase, colonnesDuRefus,
   motifsDeRemise, rowToMotifDeRemise, avecLesTotauxDeLigne,
   LIENS_DE_LA_LISTE, avecLesLiens, DEVIS_PAR_DEMANDE_MAX, totauxDevis,
-  cheminDuDocument, relireLaSuppression, avecLesBlocs, idsDesBlocsALire,
+  cheminDuDocument, relireLaSuppression, avecLesBlocs, idsDesBlocsALire, objetDuDocumentListe,
 } from './devis';
 /* L'instantané d'un devis (lot 2c, étape 2c-3a). `instantane-devis.js`
    n'importe que deux fichiers purs (`devis.js`, `formats.js`) : aucun cycle
@@ -4156,23 +4156,10 @@ const DELAI_VALIDATION = 20000;
 const DELAI_RANGEMENT = 15000;
 const DELAI_DOCUMENT = 10000;
 
-/* Une erreur qui ne dit pas ce que la base a fait : le réseau, le délai du
-   téléphone (`avecDelai` : `AbortError`), ou une erreur sans code. */
-function estUneCoupure(e) {
-  if (!e) return true;
-  if (estUnProblemeDeReseau(e)) return true;
-  return !String((e && e.code) || '').trim();
-}
-
-/* L'issue d'un refus de la base, à la forme que lit la chaîne : OP003 (le
-   devis est déjà validé, ailleurs ou avec une autre empreinte) est une
-   PASSATION, jamais un refus à réessayer ; les autres portent leur code,
-   l'erreur (sa phrase française pour un code `OP…`) et `definitif`. */
-function refusDeLaValidation(e) {
-  const code = String((e && e.code) || '');
-  if (code === 'OP003') return { ok: false, code, passation: true, erreur: e };
-  return { ok: false, code, erreur: e, definitif: estUnRefusDefinitif(e) };
-}
+/* `estUneCoupure` et `refusDeLaValidation` vivent dans `erreurs.js`
+   (relecture CONTROLES-3 du 17/12) : `node` y ouvre le fichier, et
+   `verifier-devis` les FAIT TOURNER sur les refus que la VRAIE base a
+   rendus (`cas-validation.json`). Ici, leurs POINTS D'APPEL sont figés. */
 
 /**
  * VALIDER ET NUMÉROTER (`valider_devis`, section 55.7) — `devisId` et ce que
@@ -4274,11 +4261,8 @@ async function relireLeDocumentSupabase(proId, devisId) {
   try {
     const { data, error } = await avecDelai(Promise.resolve().then(() => supabase.storage.from('devis').list(String(proId),
       { search: nom, limit: 10 }, controle ? { signal: controle.signal } : undefined)), DELAI_DOCUMENT, 'La relecture du document');
-    if (error || !Array.isArray(data)) return { ok: false };
-    const o = data.find((x) => x && x.name === nom) || null;
-    if (!o) return { ok: true, objet: null };
-    const m = o.metadata && typeof o.metadata === 'object' ? o.metadata : {};
-    return { ok: true, objet: { octets: m.size ?? null, etag: m.eTag ?? null } };
+    if (error) return { ok: false };
+    return objetDuDocumentListe(data, nom);
   } catch (e) {
     if (controle) {
       try { controle.abort(); } catch (x) { /* rien à annuler */ }

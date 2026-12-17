@@ -3849,10 +3849,14 @@ const lireSiExiste = (f) => { try { return lire(f); } catch { return null; } };
       ['voir', 'composé', 'Voir le justificatif'],
       /* 2c-3b-4b (plan v2 de la reprise, §E.3, V2-e) : une phrase de plus,
          décidée — un devis validé garde le nom et le SIRET du sous-traitant
-         qu'il nomme (sa copie figée). */
+         qu'il nomme (sa copie figée). CHANGÉE EN LE DISANT (relecture
+         DROIT-2 et DROIT-6 du 17/12) : « et ce qui est dit de son label »
+         (la copie figée le garde aussi, et la page l'imprime), et « qui
+         nomme ce sous-traitant » (le « le » d'avant avait un antécédent
+         ambigu). */
       ['tiers', 'A.5', 'Ces informations concernent une autre entreprise : ne rangez que ce qui sert à vos devis. '
         + 'Retirer un sous-traitant ne retire pas son justificatif de votre espace : il part avec votre '
-        + 'compte. Un devis validé qui le nomme garde son nom et son numéro SIRET.'],
+        + 'compte. Un devis validé qui nomme ce sous-traitant garde son nom, son numéro SIRET et ce qui est dit de son label.'],
       ['enregistrer', 'composé', 'Enregistrer ce sous-traitant'],
       ['retirer', 'A.5', 'Retirer ce sous-traitant'],
       ['retirerCoute', 'composé', 'Les brouillons qui le citent le perdront.'],
