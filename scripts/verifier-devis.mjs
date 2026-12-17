@@ -20425,11 +20425,38 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
     if (rouvrir) vsi(rouvrir);
     const importsFiche = importsDe(sansCommentairesJs(lire('src/screens/FicheDevisValide.js')));
     const depuisPdf = importsFiche.find((i) => i.de === '../lib/devis-pdf');
+    /* …et cet `if … else` est ATTEINT (épreuve des corrections, le 17/12,
+       SEC1-rouvrir-retour-avant). Cette vérification cherchait l'`if` PARMI
+       ceux de `rouvrir`, sans regarder s'il est atteint : `if
+       (!monte.current) return;` glissé juste avant lui — la garde React
+       ordinaire — rendait la branche « sinon effacer » morte, et passait
+       les 60 contrôles (MESURÉ). Le bloc `try` de `rouvrir` (le SEUL `try`
+       de la fonction, instruction directe de son corps) est donc figé
+       instruction par instruction : cinq, l'`if … else` en DERNIER.
+       Changer ce bloc se DÉCIDE ici. */
+    const triesRouvrir = [];
+    const vtr = (n) => {
+      if (ts.isTryStatement(n)) triesRouvrir.push(n);
+      ts.forEachChild(n, vtr);
+    };
+    if (rouvrir) vtr(rouvrir);
+    const tryRouvrir = triesRouvrir.length === 1 && instructionsDe(rouvrir).includes(triesRouvrir[0])
+      ? triesRouvrir[0].tryBlock.statements.map((x) => imprime(x, FICHE)) : null;
+    const TRY_ROUVRIR_ATTENDU = [
+      'const a = await api.adresseDuDocument(lu.devis.proId, lu.devis.id);',
+      'if (!a || a.ok !== true) { direEchecDocument(TX.telechargementImpossible); return; }',
+      'const o = await ouvrirLeDocumentRange({ url: a.url, devisId: lu.devis.id, octetsAttendus: octetsDuBloc(lu.bloc) });',
+      "if (!o || o.ok !== true) { direEchecDocument(o && o.raison === 'taille' ? TX.documentAbsent : TX.telechargementImpossible); return; }",
+      'if (monte.current) setOuvert(o.uri); else effacerLeDocumentOuvert(o.uri);',
+    ];
     verifier('F.8 « Rouvrir » (relecture SECURITE-1) : la fiche montée montre le fichier téléchargé, la fiche DÉMONTÉE pendant le '
       + 'téléchargement l’efface — `if (monte.current) setOuvert(o.uri); else effacerLeDocumentOuvert(o.uri);`, en toutes lettres, '
-      + '`effacerLeDocumentOuvert` importée de `../lib/devis-pdf`',
+      + '`effacerLeDocumentOuvert` importée de `../lib/devis-pdf` ; et cet `if … else` est ATTEINT : le bloc `try` de `rouvrir` (son seul '
+      + '`try`) a EXACTEMENT ses cinq instructions, l’`if … else` en dernier (épreuve des corrections, SEC1-rouvrir-retour-avant)',
     sisRouvrir.includes('if (monte.current) setOuvert(o.uri); else effacerLeDocumentOuvert(o.uri);')
-      && !!depuisPdf && depuisPdf.noms.includes('effacerLeDocumentOuvert'), json(sisRouvrir));
+      && !!depuisPdf && depuisPdf.noms.includes('effacerLeDocumentOuvert')
+      && json(tryRouvrir) === json(TRY_ROUVRIR_ATTENDU),
+    json(json(tryRouvrir) === json(TRY_ROUVRIR_ATTENDU) ? sisRouvrir : { tries: triesRouvrir.length, blocTry: tryRouvrir }));
     /* F.8 bis (banc de 2c-3b-4b, le 17/12, S63 quinquies A) : la fiche
        montre bien `o.uri` — mais `o` vient d'`ouvrirLeDocumentRange`, que
        la ligne d'avant ne lisait pas. Une fonction qui rendait l'adresse
@@ -20671,6 +20698,13 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
        `aRanger={devisARanger}` est EXIGÉE sur la saisie comme sur la fiche
        (une fois chacune). Le corps de la purge et les outils des deux
        écrans sont figés plus haut (F.6 ter, F.6 quater, F.8 quater). */
+    /* …et les ÉTALEMENTS de ces deux balises comptent aussi (épreuve des
+       corrections, le 17/12, C1-spread-saisie) : cette vérification ne
+       lisait que les attributs nommés, et `{...{ aRanger: null }}` posé
+       APRÈS `aRanger={devisARanger}` sur `<SaisieDevisScreen>` l'écrasait
+       en passant les 60 contrôles (MESURÉ ; sur la fiche, B.4 ter le
+       refusait déjà). Il n'y en a aucun aujourd'hui : tout étalement, quoi
+       qu'il porte, entre dans la liste comme « …{…} », et la fait rougir. */
     const memos = declarationsDe(APP, 'devisARanger');
     const memo = memos.length === 1 && memos[0].initializer ? imprime(memos[0].initializer, APP) : null;
     const propsARanger = {};
@@ -20678,6 +20712,7 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && ['SaisieDevisScreen', 'FicheDevisValide'].includes(n.tagName.getText(APP))) {
         for (const a of n.attributes.properties) {
           if (ts.isJsxAttribute(a) && a.name.getText(APP) === 'aRanger') (propsARanger[n.tagName.getText(APP)] ||= []).push(a.initializer ? imprime(a.initializer, APP) : '');
+          if (ts.isJsxSpreadAttribute(a)) (propsARanger[n.tagName.getText(APP)] ||= []).push(`…${imprime(a, APP)}`);
         }
       }
       ts.forEachChild(n, vpa);
