@@ -55,18 +55,51 @@
  * au navigateur (ECT-9 : la phrase des polices, son modèle, ne vit que sur
  * l'iPhone ; recopiée ainsi, A9 n'existerait pas au navigateur).
  *
+ * VALIDER ET NUMÉROTER (2c-3b-4b, plan v2 §D.1, piste B — décision 7 du
+ * propriétaire). Sous le document, UNE rangée de 45 points : un filet d'un
+ * point, puis UN enfant de 44 points, sans marge au-dessus ni remplissage en
+ * bas — sur un iPhone de 320 × 568, c'est ce qui garde au document 60 % de
+ * la hauteur. L'enfant dit, selon `peutValider` (appelée UNE fois par rendu,
+ * ici et nulle part ailleurs : `validation-devis.js`, la seule porte), l'état
+ * de la chaîne et l'ISSUE que la saisie lui passe :
+ *   - le bouton « Valider et numéroter », qui ouvre la feuille de
+ *     confirmation (datée par l'INSTANTANÉ, `confirmationDeLaValidation`) ;
+ *     « Valider et numéroter » dans la feuille ferme la feuille PUIS rend la
+ *     décision lue à l'appui à la saisie (`onValider`) ;
+ *   - « Refaire l’aperçu » quand refaire l'aperçu peut suffire (une liste
+ *     non lue, un logo arrivé en partie ; OP029, OP030) — sa phrase va en
+ *     PREMIÈRE ligne de « Ce que montre cet aperçu », et VoiceOver l'annonce ;
+ *   - la phrase COURTE d'une règle en échec, sur deux lignes au plus ;
+ *   - « Ce devis n’a pas été validé… » après un refus définitif ;
+ *   - pendant la chaîne, l'étape en cours, sans bouton — et « Présentation »
+ *     cachée (N21) : on ne change pas de présentation au milieu d'une
+ *     validation.
+ * APRÈS UN REFUS, JAMAIS LE BOUTON « VALIDER ET NUMÉROTER » (CODE-1) : la
+ * même empreinte rendrait le même refus. L'issue appartient à la LECTURE
+ * (M-1) : c'est la saisie qui la garde, et qui ne la passe qu'à une séance
+ * de la même lecture — un changement de présentation la garde, « Refaire
+ * l’aperçu » l'efface.
+ * « Détails de la fabrication » (Opus Dev) est la DERNIÈRE ligne du dépliant
+ * « Ce que montre cet aperçu », et n'occupe plus de rangée sous le document.
+ *
  * AUCUN BOUTON D'OPUS QUI ENVOIE, PARTAGE OU IMPRIME.
  */
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, {
+  useEffect, useRef, useState, useSyncExternalStore,
+} from 'react';
 import {
   View, Text, Pressable, ScrollView, ActivityIndicator, Platform, StyleSheet,
 } from 'react-native';
 import {
   C, F, T, S, TOUCHE, APPUI, interligne,
 } from '../theme';
-import { BtnMain, Option } from './ui';
+import { BtnMain, BtnOutline, Option } from './ui';
 import { ChevronRight, ChevronDown } from './icons';
 import AfficheurPdf from './AfficheurPdf';
+import FeuilleBas from './FeuilleBas';
+import * as retour from '../lib/retour';
+import { TEXTES_DE_LA_VALIDATION } from '../lib/devis';
+import { peutValider, confirmationDeLaValidation, texteDeLEtape } from '../lib/validation-devis';
 import {
   TEXTES_DE_L_ECRAN, BOUTONS, PHRASE_POLICES_DU_TELEPHONE, resumeDuDocument, ligneAvantLeDocument, phrasesDeLApercu,
   PRESENTATIONS_DE_L_ECRAN, nomDeLaPresentation, teteDuChoix, logoIllisible,
@@ -140,19 +173,78 @@ const ligneAvantDeLEtat = (etat) => (etat.valide === true
   ? (__DEV__ ? require('../lib/empreintes-apercu').ligneAvantLExempleValide(etat.pages) : ligneAvantLeDocument(etat.pages))
   : ligneAvantLeDocument(etat.pages));
 
+const TV = TEXTES_DE_LA_VALIDATION;
+
 /**
  * `seance` : la séance (`creerSeance`) ; `onRevenir()` : « Revenir au devis »
  * (la carte se ferme) ; `onChoisirPresentation(cle, seance)` (M1) : une
  * autre présentation est choisie.
+ * 2c-3b-4b (plan v2 §D.1) : `plateforme` (`'ios'`, `'android'`, `'web'`,
+ * passée par la carte) ; `issue` : l'issue de la dernière validation de
+ * CETTE lecture (la saisie la garde) ; `etapeDeLaChaine` : l'étape de la
+ * chaîne en cours (`'enregistrement'`, `'validation'`, `'fabrication'`,
+ * `'rangement'`), `null` hors de la chaîne ; `onValider(decision)` : la
+ * confirmation est donnée ; `onRefaire()` : « Refaire l’aperçu ». Sans
+ * `onValider` (les exemples d'Opus Dev), la zone ne s'affiche jamais : leur
+ * séance est un exemple, et `peutValider` se tait.
  */
-export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresentation = null }) {
+export default function ApercuDevis({
+  seance, onRevenir = null, onChoisirPresentation = null,
+  plateforme = null, issue = null, etapeDeLaChaine = null, onValider = null, onRefaire = null,
+}) {
   const etat = useSyncExternalStore(seance.abonner, seance.lire, seance.lire);
   /* L'ARRÊT AU DÉMONTAGE : un seul mécanisme pour tous les chemins de sortie. */
   useEffect(() => () => seance.arreter(), [seance]);
 
+  /* LA ZONE DE VALIDATION (plan v2 §D.1) : la décision, UNE fois par rendu
+     (`peutValider` n'est appelée qu'ici) ; l'étape de la chaîne ; et les
+     trois gardes, telles quelles. */
+  const decision = peutValider(etat, plateforme);
+  const enChaine = typeof etapeDeLaChaine === 'string' && etapeDeLaChaine !== '';
+  const boutonValider = !enChaine && !(issue && issue.genre === 'refus') && decision.visible === true && decision.suite === 'valider';
+  const boutonRefaire = !enChaine && (decision.suite === 'refaire' || (issue && issue.genre === 'refus' && issue.suite === 'refaire'));
+  const phraseNonValide = !enChaine && issue && issue.genre === 'refus' && issue.suite === 'revenir';
+  /* La PREMIÈRE ligne du dépliant : la phrase d'un refus (la base l'a dit,
+     le bandeau aussi), ou celle d'une règle qui propose « Refaire
+     l’aperçu » — la rangée n'a pas la place de la dire. */
+  const premiereLigne = enChaine ? null : (issue && issue.genre === 'refus' && issue.phrase
+    ? issue.phrase : (decision.suite === 'refaire' ? decision.phrase : null));
+  /* …et VoiceOver l'annonce : une phrase qu'on ne voit qu'en ouvrant le
+     dépliant n'existe pas, sinon, pour qui ne voit pas l'écran. */
+  const phraseAAnnoncer = !enChaine && decision.suite === 'refaire' ? decision.phrase : null;
+  useEffect(() => {
+    if (phraseAAnnoncer) retour.annoncer(phraseAAnnoncer);
+  }, [phraseAAnnoncer]);
+
+  /* LA FEUILLE DE CONFIRMATION, relue à l'OUVERTURE dans l'état de
+     l'instant : un double appui n'en ouvre qu'une (une référence : deux
+     appuis rapprochés passent tous les deux avant le rendu suivant). */
   /* `null` : le document ; `ce_qu_il_montre` ; `presentation` (M1) ;
      `details` (`__DEV__`). */
   const [vue, setVue] = useState(null);
+  const [confirmation, setConfirmation] = useState(null);
+  const ouverteRef = useRef(false);
+  const ouvrirConfirmation = () => {
+    if (ouverteRef.current || enChaine || !onValider) return;
+    const c = confirmationDeLaValidation(seance.pourValider());
+    if (!c) return;
+    ouverteRef.current = true;
+    setConfirmation(c);
+  };
+  const fermerConfirmation = () => {
+    ouverteRef.current = false;
+    setConfirmation(null);
+  };
+  /* « Valider et numéroter » DANS la feuille : la feuille se ferme, PUIS la
+     décision lue à l'appui part à la saisie (M-2 : elle ne la recalcule
+     pas). */
+  /* Le choix de la présentation se replie aussi : pendant la chaîne, on
+     ne change pas de présentation (N21). */
+  const confirmer = () => {
+    fermerConfirmation();
+    setVue((v) => (v === 'presentation' ? null : v));
+    if (onValider) onValider(decision);
+  };
   const [adresses, setAdresses] = useState(null);
   const [empreintes, setEmpreintes] = useState(null);
 
@@ -217,7 +309,7 @@ export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresent
           <Text style={s.rangeeTexte}>{TEXTES_DE_L_ECRAN.depliant}</Text>
           <Chevron size={16} color={C.accent2} />
         </Pressable>
-        {!!nom && !!onChoisirPresentation && (
+        {!!nom && !!onChoisirPresentation && !enChaine && (
           <Pressable
             onPress={() => basculer('presentation')}
             accessibilityRole="button"
@@ -266,12 +358,41 @@ export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresent
 
       {vue === 'ce_qu_il_montre' && (
         <ScrollView style={s.place} contentContainerStyle={s.phrases}>
+          {!!premiereLigne && <Text style={s.phrasePremiere}>{premiereLigne}</Text>}
           {phrasesDeLEtat(etat).map((p) => <Text key={p} style={s.phraseListe}>{p}</Text>)}
+          {/* « DÉTAILS DE LA FABRICATION » (Opus Dev) : la DERNIÈRE ligne du
+              dépliant (piste B, décision 7) — plus une rangée sous le
+              document, qui prenait 45 points au document sur un petit
+              iPhone. */}
+          {__DEV__ && (
+            <View style={s.dev}>
+              <Pressable
+                onPress={ouvrirDetails}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: false }}
+                accessibilityLabel={outilsDev().TEXTES_D_OPUS_DEV.details}
+                style={({ pressed }) => [s.rangee, s.rangeeSansFilet, s.rangeeDansLaListe, pressed && APPUI.discret]}
+              >
+                <Text style={s.rangeeTexte}>{outilsDev().TEXTES_D_OPUS_DEV.details}</Text>
+                <ChevronRight size={16} color={C.accent2} />
+              </Pressable>
+            </View>
+          )}
         </ScrollView>
       )}
 
       {__DEV__ && vue === 'details' && (
         <ScrollView style={s.place} contentContainerStyle={s.phrases}>
+          {/* « Revenir au document » ferme les Détails (X2). */}
+          <Pressable
+            onPress={() => setVue(null)}
+            accessibilityRole="button"
+            accessibilityLabel={outilsDev().TEXTES_D_OPUS_DEV.replier}
+            style={({ pressed }) => [s.rangee, s.rangeeDansLaListe, pressed && APPUI.discret]}
+          >
+            <Text style={s.rangeeTexte}>{outilsDev().TEXTES_D_OPUS_DEV.replier}</Text>
+            <ChevronDown size={16} color={C.accent2} />
+          </Pressable>
           <Text style={s.rangeeTexte} accessibilityRole="header">{outilsDev().TEXTES_D_OPUS_DEV.details}</Text>
           {outilsDev().detailsDeFabrication({
             etat,
@@ -299,28 +420,52 @@ export default function ApercuDevis({ seance, onRevenir = null, onChoisirPresent
               onAdresses={setAdresses}
             />
           ) : (
-            <AfficheurPdf html={etat.html} />
+            <AfficheurPdf html={etat.html} valide={etat.valide === true} />
           )}
         </View>
       )}
 
-      {/* UNE RANGÉE de 44 points, comme « Ce que montre cet aperçu », et non
-          un grand bouton : mesuré au navigateur (`mesure-apercu`, 27/11), le
-          bouton et sa marge prenaient 61 points, et le document tombait sous
-          60 % de la hauteur utile à 320 × 568 (E-M2). */}
-      {__DEV__ && (
-        <View style={s.dev}>
-          <Pressable
-            onPress={ouvrirDetails}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: vue === 'details' }}
-            accessibilityLabel={vue === 'details' ? outilsDev().TEXTES_D_OPUS_DEV.replier : outilsDev().TEXTES_D_OPUS_DEV.details}
-            style={({ pressed }) => [s.rangee, s.rangeeSansFilet, pressed && APPUI.discret]}
-          >
-            <Text style={s.rangeeTexte}>{vue === 'details' ? outilsDev().TEXTES_D_OPUS_DEV.replier : outilsDev().TEXTES_D_OPUS_DEV.details}</Text>
-            <ChevronRight size={16} color={C.accent2} />
-          </Pressable>
+      {/* LA ZONE DE VALIDATION (piste B) : un filet d'un point, puis UN
+          enfant de 44 points — rien d'autre, ni marge au-dessus ni
+          remplissage en bas. Elle n'existe que quand elle a quelque chose à
+          dire (jamais pour un exemple). */}
+      {enChaine ? (
+        <View style={s.zone} accessibilityLiveRegion="polite">
+          <View style={s.zoneEnfant}>
+            <Text style={s.zonePhrase} numberOfLines={2}>{texteDeLEtape(etapeDeLaChaine)}</Text>
+          </View>
         </View>
+      ) : boutonValider ? (
+        <View style={s.zone}>
+          <BtnMain label={TV.valider} onPress={ouvrirConfirmation} style={s.zoneBouton} />
+        </View>
+      ) : boutonRefaire ? (
+        <View style={s.zone}>
+          <BtnMain label={TV.refaireLApercu} onPress={() => { if (onRefaire) onRefaire(); }} style={s.zoneBouton} />
+        </View>
+      ) : phraseNonValide ? (
+        <View style={s.zone}>
+          <View style={s.zoneEnfant}>
+            <Text style={s.zonePhrase} numberOfLines={2}>{TV.nonValide}</Text>
+          </View>
+        </View>
+      ) : decision.phrase ? (
+        <View style={s.zone}>
+          <View style={s.zoneEnfant}>
+            <Text style={s.zonePhrase} numberOfLines={2}>{decision.phrase}</Text>
+          </View>
+        </View>
+      ) : null}
+
+      {!!confirmation && (
+        <FeuilleBas titre={confirmation.titre} onFermer={fermerConfirmation}>
+          <Text style={s.phraseListe}>{confirmation.corps}</Text>
+          {!!confirmation.essai && <Text style={s.phraseListe}>{confirmation.essai}</Text>}
+          <View style={s.feuilleBoutons}>
+            <BtnMain block label={confirmation.confirmer} onPress={confirmer} />
+            <BtnOutline label={confirmation.annuler} onPress={fermerConfirmation} />
+          </View>
+        </FeuilleBas>
       )}
     </View>
   );
@@ -376,5 +521,21 @@ const s = StyleSheet.create({
   avant: { fontFamily: F.inter, fontSize: T.petit, color: C.muted, paddingHorizontal: S.lg, paddingVertical: S.xs },
   detail: { fontFamily: F.inter, fontSize: T.petit, color: C.muted, lineHeight: interligne(T.petit) },
   rangeeSansFilet: { borderBottomWidth: 0 },
+  /* « Détails de la fabrication » dans le dépliant : la liste porte déjà la
+     gouttière. */
+  rangeeDansLaListe: { paddingHorizontal: 0 },
   dev: { borderTopWidth: 1, borderTopColor: C.line },
+  /* La première ligne du dépliant : la phrase d'un refus, ou d'une règle qui
+     propose « Refaire l’aperçu » — dite d'abord. */
+  phrasePremiere: { fontFamily: F.inter6, fontSize: T.courant, color: C.ink, lineHeight: interligne(T.courant) },
+  /* LA ZONE (piste B) : 1 + 44 = 45 points. La structure (le filet) a
+     l'angle vif ; le bouton FLOTTE (arrondi, `BtnMain`), sans la marge de
+     `block`. La phrase : deux lignes au plus (2 × 16 + 8 ≤ 44). */
+  zone: { borderTopWidth: 1, borderTopColor: C.line, paddingHorizontal: S.lg, backgroundColor: C.surface },
+  zoneBouton: { alignSelf: 'stretch', marginTop: 0 },
+  zoneEnfant: { minHeight: TOUCHE, justifyContent: 'center', alignItems: 'center', paddingVertical: S.xs },
+  zonePhrase: {
+    fontFamily: F.inter, fontSize: T.petit, color: C.ink, lineHeight: interligne(T.petit), textAlign: 'center',
+  },
+  feuilleBoutons: { gap: S.sm, marginTop: S.md },
 });

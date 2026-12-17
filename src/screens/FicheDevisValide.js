@@ -13,9 +13,18 @@
  * d'aujourd'hui. La phrase de l'essai suit le statut FIGÉ dans le bloc,
  * jamais celui d'Opus aujourd'hui (DR-9).
  *
- * CE QU'ELLE N'A PAS EN 4a, exprès : « Rouvrir le document » et « Ranger le
- * document » (2c-3b-4b), ni rien qui les promette. Un devis « à ranger » le
- * dit par sa pastille et par une phrase de FAIT, sans geste.
+ * LE DOCUMENT (2c-3b-4b, plan v2 §D.5). CODE-3 : la fiche RELIT l'objet de
+ * son dossier dans l'espace privé (`api.relireLeDocument`) et en tire
+ * `etatDuDocumentLu` — jamais « rangé » sur la seule foi du chemin écrit
+ * dans le bloc. Rangé → « Rouvrir le document » : une adresse signée NEUVE,
+ * le PDF téléchargé sur le téléphone, l'afficheur reçoit le CHEMIN LOCAL
+ * (S63 quinquies), effacé à la fermeture. À ranger → « Ranger le document »
+ * (`rangerDepuisLaFiche`) : la paire déjà fabriquée, ou le document refait
+ * depuis le bloc figé ; la réussite se dit en vert par `OpusApp`
+ * (`onDocumentRange`), qui relit aussi « Mes devis » ; l'échec, ICI, en
+ * rouge, sous le bouton. Lecture du document ratée → ni l'un ni l'autre :
+ * « Lecture impossible » et « Réessayer ». Hors de l'iPhone, une phrase et
+ * AUCUN bouton : le document se fabrique, se range et s'ouvre sur iPhone.
  *
  * SUPPRIMER (décision Q2) : « Supprimer ce devis » ouvre la feuille du
  * cahier (§6.5, mot pour mot) ; « Supprimer définitivement » retire le
@@ -31,25 +40,51 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, ScrollView, Pressable, ActivityIndicator, StyleSheet,
+  View, Text, ScrollView, Pressable, ActivityIndicator, Platform, StyleSheet,
 } from 'react-native';
 import {
   C, F, T, S, R, GOUTTIERE, CARTE_PLEINE, TOUCHE, APPUI, interligne, surFond,
 } from '../theme';
 import { BtnMain, BtnOutline } from '../components/ui';
 import FeuilleBas from '../components/FeuilleBas';
+/* 2c-3b-4b : l'afficheur du document rangé, écrit SANS extension (Metro
+   prend la variante de la plateforme, K12) — il ne s'ouvre que sur l'iPhone. */
+import AfficheurPdf from '../components/AfficheurPdf';
+import { TEXTES_DE_L_ECRAN } from '../lib/etapes-apercu';
 import { FOND_PAR_ETAT } from './DevisScreen';
 import * as api from '../lib/api';
 import * as retour from '../lib/retour';
 import { messageClair, REFUS_VALIDATION } from '../lib/erreurs';
 import {
-  TEXTES_DE_LA_VALIDATION, ficheDuDevisValide, issueDeLaSuppression, remplirTexte,
+  TEXTES_DE_LA_VALIDATION, ficheDuDevisValide, issueDeLaSuppression, remplirTexte, etatDuDocumentLu,
 } from '../lib/devis';
-import { effacerLesFichiersDuDevis } from '../lib/devis-pdf';
+import {
+  effacerLesFichiersDuDevis,
+  /* 2c-3b-4b : les outils de « Ranger le document » et de « Rouvrir le
+     document » (plan v2 §A.4, §C.3). */
+  purgerLesDevisValides, documentDejaFabrique, generationDesFichiers, effacerLaPaire, fabriquerLeDocumentDuDevis,
+  ouvrirLeDocumentRange, effacerLesDocumentsOuverts,
+} from '../lib/devis-pdf';
+import { rangerDepuisLaFiche, VERROU_DES_DEVIS } from '../lib/validation-devis';
 
 const TX = TEXTES_DE_LA_VALIDATION;
 
-export default function FicheDevisValide({ devis, onSupprime, onRevenir }) {
+/* La taille rangée, en nombre — la base peut la rendre en texte. */
+const octetsDuBloc = (bloc) => {
+  const n = Number(bloc && bloc.document_octets);
+  return Number.isSafeInteger(n) && n > 0 ? n : undefined;
+};
+
+/**
+ * `devis` : `{ id, numero, objet, remisLe, etatLu }` (posé par `OpusApp`) ;
+ * `aRanger` : les identifiants « à ranger » de « Mes devis » lu, ou `null`
+ * (la purge de « Ranger le document » les garde) ; `onDocumentRange(id,
+ * phrase)` : le document vient d'être rangé — `OpusApp` dit le bandeau vert
+ * et relit « Mes devis ».
+ */
+export default function FicheDevisValide({
+  devis, onSupprime, onRevenir, aRanger = null, onDocumentRange = null,
+}) {
   const id = devis && devis.id ? devis.id : null;
   const [relire, setRelire] = useState(0);
   /* Ce que la DERNIÈRE lecture a rendu, avec la clé de la lecture qu'elle
@@ -63,15 +98,27 @@ export default function FicheDevisValide({ devis, onSupprime, onRevenir }) {
   const etat = !id ? 'absent' : (enCours ? 'chargement' : reponse.etat);
   const lu = !enCours ? reponse.lu : null;
   const erreur = !enCours ? reponse.erreur : null;
+  /* L'ÉTAT DU DOCUMENT LU (CODE-3) : `range`, `a_ranger` ou `inconnu`. */
+  const etatDuDocument = !enCours ? reponse.document : null;
   const [feuille, setFeuille] = useState(false);
   const [occupe, setOccupe] = useState(false);
   const [echec, setEchec] = useState(null);
   /* Après un échec au DEVIS (le document est parti, le devis reste) : la
      fiche passe à « Document à ranger », quoi qu'ait dit « Mes devis ». */
   const [aRangerForce, setARangerForce] = useState(false);
+  /* 2c-3b-4b : le geste du document en cours (`'rouvrir'`, `'ranger'`), son
+     échec (sous son bouton), et le document OUVERT (son chemin local). */
+  const [geste, setGeste] = useState(null);
+  const [echecDocument, setEchecDocument] = useState(null);
+  const [ouvert, setOuvert] = useState(null);
   const verrou = useRef(false);
   const monte = useRef(true);
-  useEffect(() => () => { monte.current = false; }, []);
+  /* Un document ouvert ne survit pas à la fiche : il porte le nom et
+     l'adresse d'un client. */
+  useEffect(() => () => {
+    monte.current = false;
+    try { effacerLesDocumentsOuverts(); } catch (e) { /* ne lève jamais */ }
+  }, []);
 
   /* LIRE, à chaque ouverture et à chaque « Réessayer ». Un devis absent
      (supprimé ailleurs, ou qui n'est pas à moi) : la phrase d'OP027. Un
@@ -88,7 +135,20 @@ export default function FicheDevisValide({ devis, onSupprime, onRevenir }) {
         setReponse({ cle: ici, etat: 'echec', lu: null, erreur: TX.ficheSansBloc });
         return;
       }
-      setReponse({ cle: ici, etat: 'pret', lu: r, erreur: null });
+      /* CODE-3 : l'objet de SON dossier, relu — jamais « rangé » sur la
+         seule foi du chemin écrit dans le bloc. Une lecture ratée rend
+         `inconnu`, jamais « à ranger ». */
+      api.relireLeDocument(r.devis.proId, id).then((o) => {
+        if (!vivant) return;
+        const document = etatDuDocumentLu({
+          bloc: r.bloc, objet: o && o.ok === true ? (o.objet || null) : null,
+          lecture: o && o.ok === true ? 'ok' : 'echec', entreprise: r.devis.proId,
+        });
+        setReponse({ cle: ici, etat: 'pret', lu: r, erreur: null, document });
+      }, () => {
+        if (!vivant) return;
+        setReponse({ cle: ici, etat: 'pret', lu: r, erreur: null, document: 'inconnu' });
+      });
     }, (e) => {
       if (!vivant) return;
       setReponse({ cle: ici, etat: 'echec', lu: null, erreur: messageClair(e, 'Ce devis', { rienAffiche: true }) });
@@ -96,9 +156,25 @@ export default function FicheDevisValide({ devis, onSupprime, onRevenir }) {
     return () => { vivant = false; };
   }, [id, relire]);
 
-  const fiche = lu ? ficheDuDevisValide({
-    devis: lu.devis, bloc: lu.bloc, etatLu: aRangerForce ? 'a_ranger' : (devis && devis.etatLu) || null,
-  }) : null;
+  /* L'état que la fiche montre : celui du document RELU quand il se lit
+     (CODE-3), celui que « Mes devis » a lu sinon ; « à ranger » après un
+     échec de la suppression qui a retiré le document. */
+  const etatLu = aRangerForce ? 'a_ranger'
+    : (etatDuDocument === 'range' ? 'valide' : (etatDuDocument === 'a_ranger' ? 'a_ranger' : (devis && devis.etatLu) || null));
+  const fiche = lu ? ficheDuDevisValide({ devis: lu.devis, bloc: lu.bloc, etatLu }) : null;
+  /* LE GESTE DU DOCUMENT (plan v2 §D.5) : un bouton sur l'iPhone, une
+     phrase ailleurs — jamais un bouton qui ne mènerait nulle part. */
+  const surIphone = Platform.OS === 'ios';
+  const etatDuGeste = aRangerForce ? 'a_ranger' : etatDuDocument;
+  let doc = { geste: null, bouton: null, phrase: null, reessayer: false };
+  if (etatDuGeste === 'range') {
+    doc = surIphone ? { ...doc, geste: 'rouvrir', bouton: TX.rouvrir } : { ...doc, phrase: TX.ouvrirSurIphone };
+  } else if (etatDuGeste === 'a_ranger') {
+    doc = surIphone ? { ...doc, geste: 'ranger', bouton: geste === 'ranger' ? TX.etapeRangement : TX.ranger }
+      : { ...doc, phrase: TX.rangerSurIphone };
+  } else if (etatDuGeste === 'inconnu') {
+    doc = { ...doc, phrase: TX.ficheLectureImpossible, reessayer: true };
+  }
 
   const ouvrirFeuille = useCallback(() => {
     if (verrou.current) return;
@@ -113,6 +189,16 @@ export default function FicheDevisValide({ devis, onSupprime, onRevenir }) {
 
   const supprimer = useCallback(async () => {
     if (verrou.current || !lu || !lu.devis) return;
+    /* LE VERROU DU DEVIS (plan v2 §A.5) : une validation ou un rangement de
+       CE devis en cours, et la suppression attend — jamais les deux à la
+       fois sur le même document. */
+    if (!VERROU_DES_DEVIS.prendre(lu.devis.id)) {
+      setFeuille(false);
+      setEchec(TX.gesteEnCours);
+      retour.echec();
+      retour.annoncer(TX.gesteEnCours);
+      return;
+    }
     verrou.current = true;
     setOccupe(true);
     retour.decision();
@@ -122,6 +208,8 @@ export default function FicheDevisValide({ devis, onSupprime, onRevenir }) {
       r = await api.supprimerDevisValide({ devisId: lu.devis.id, generation: lu.devis.generation });
     } catch (e) {
       r = { ok: false, etape: 'document', erreur: e };
+    } finally {
+      VERROU_DES_DEVIS.rendre(lu.devis.id);
     }
     const issue = issueDeLaSuppression(r, numero);
     if (issue.ok) {
@@ -142,6 +230,110 @@ export default function FicheDevisValide({ devis, onSupprime, onRevenir }) {
     retour.echec();
     retour.annoncer(issue.phrase);
   }, [lu, onSupprime]);
+
+  /* L'échec d'un geste du document : sous son bouton, en rouge, annoncé. */
+  const direEchecDocument = useCallback((phrase) => {
+    if (!monte.current) return;
+    setEchecDocument(phrase);
+    retour.echec();
+    retour.annoncer(phrase);
+  }, []);
+
+  /* « ROUVRIR LE DOCUMENT » (plan v2 §D.5) : une adresse signée NEUVE, le
+     fichier téléchargé, sa taille comparée à celle qui a été rangée ;
+     l'afficheur reçoit le CHEMIN LOCAL. */
+  const rouvrir = useCallback(async () => {
+    if (verrou.current || !lu || !lu.devis || !lu.bloc) return;
+    verrou.current = true;
+    setGeste('rouvrir');
+    setEchecDocument(null);
+    try {
+      const a = await api.adresseDuDocument(lu.devis.proId, lu.devis.id);
+      if (!a || a.ok !== true) { direEchecDocument(TX.telechargementImpossible); return; }
+      const o = await ouvrirLeDocumentRange({ url: a.url, devisId: lu.devis.id, octetsAttendus: octetsDuBloc(lu.bloc) });
+      if (!o || o.ok !== true) {
+        direEchecDocument(o && o.raison === 'taille' ? TX.documentAbsent : TX.telechargementImpossible);
+        return;
+      }
+      if (monte.current) setOuvert(o.uri);
+    } finally {
+      verrou.current = false;
+      if (monte.current) setGeste(null);
+    }
+  }, [lu, direEchecDocument]);
+
+  /* Le document ouvert se ferme : son fichier est effacé. */
+  const fermerLeDocument = useCallback(() => {
+    try { effacerLesDocumentsOuverts(); } catch (e) { /* ne lève jamais */ }
+    setOuvert(null);
+  }, []);
+  const echecDeLAffichage = useCallback(() => {
+    fermerLeDocument();
+    direEchecDocument(TX.telechargementImpossible);
+  }, [fermerLeDocument, direEchecDocument]);
+
+  /* « RANGER LE DOCUMENT » (plan v2 §A.4, §D.5) : la paire déjà fabriquée,
+     ou le document refait depuis le bloc figé RELU par cette fiche, puis
+     l'envoi et le rangement. La réussite : le bandeau vert d'`OpusApp`, qui
+     relit « Mes devis », et la fiche se relit ; l'échec, sous le bouton. */
+  const ranger = useCallback(async () => {
+    if (verrou.current || !lu || !lu.devis || !lu.bloc) return;
+    verrou.current = true;
+    setGeste('ranger');
+    setEchecDocument(null);
+    let issue;
+    try {
+      issue = await rangerDepuisLaFiche({
+        devisId: lu.devis.id,
+        proId: lu.devis.proId,
+        plateforme: Platform.OS,
+        bloc: lu.bloc,
+        devis: { id: lu.devis.id, numero: lu.devis.numero },
+        verrou: VERROU_DES_DEVIS,
+        aRanger: Array.isArray(aRanger) ? aRanger : [],
+        purger: (garder) => purgerLesDevisValides(garder),
+        documentDejaFabrique: (devisId, bloc) => documentDejaFabrique(devisId, bloc),
+        lireLeLogo: (chemin) => api.lireMonLogo(chemin),
+        fabriquer: (x) => fabriquerLeDocumentDuDevis(x),
+        envoyer: (x) => api.envoyerLeDocument(x),
+        ranger: (devisId) => api.rangerLeDocument(devisId),
+        effacerLaPaire: (uri) => effacerLaPaire(uri),
+        generation: () => generationDesFichiers(),
+      });
+    } finally {
+      verrou.current = false;
+      if (monte.current) setGeste(null);
+    }
+    if (!monte.current) return;
+    if (issue && issue.ok === true) {
+      retour.reussite();
+      setARangerForce(false);
+      if (onDocumentRange) onDocumentRange(lu.devis.id, issue.phrase);
+      setRelire((n) => n + 1);
+      return;
+    }
+    direEchecDocument(issue && issue.phrase ? issue.phrase : remplirTexte(TX.documentNonRange, lu.devis.numero || TX.sansNumero));
+  }, [lu, aRanger, onDocumentRange, direEchecDocument]);
+
+  /* LE DOCUMENT OUVERT, À LA PLACE DE LA FICHE : « ‹ Devis » le ferme (et
+     efface son fichier). */
+  if (ouvert) {
+    return (
+      <View style={s.ecran}>
+        <Pressable
+          onPress={fermerLeDocument}
+          accessibilityRole="button"
+          accessibilityLabel={TEXTES_DE_L_ECRAN.retourVoix}
+          style={({ pressed }) => [s.retour, pressed && APPUI.discret]}
+        >
+          <Text style={s.retourTexte}>{TEXTES_DE_L_ECRAN.retour}</Text>
+        </Pressable>
+        <View style={s.afficheur}>
+          <AfficheurPdf key={ouvert} uri={ouvert} onEchec={echecDeLAffichage} />
+        </View>
+      </View>
+    );
+  }
 
   if (etat === 'chargement') {
     return (
@@ -201,6 +393,19 @@ export default function FicheDevisValide({ devis, onSupprime, onRevenir }) {
         <Text style={s.phrase}>{TX.ficheFige}</Text>
         {fiche.essai && <Text style={s.phrase}>{TX.ficheEssai}</Text>}
         {fiche.aRanger && <Text style={s.phrase}>{TX.ficheARanger}</Text>}
+        {/* 2c-3b-4b (plan v2 §D.5) — LE DOCUMENT : son geste sur l'iPhone, sa
+            phrase ailleurs ; son échec SOUS son bouton, en rouge. */}
+        {!!doc.phrase && <Text style={doc.reessayer ? s.erreur : s.phrase}>{doc.phrase}</Text>}
+        {!!doc.bouton && (
+          <BtnMain
+            block
+            label={doc.bouton}
+            disabled={!!geste || occupe}
+            onPress={doc.geste === 'rouvrir' ? rouvrir : ranger}
+          />
+        )}
+        {doc.reessayer && <BtnOutline label={TX.ficheReessayer} onPress={() => setRelire((n) => n + 1)} />}
+        {!!echecDocument && <Text style={s.erreur}>{echecDocument}</Text>}
         {/* L'ÉCHEC SE LIT AU-DESSUS DU BOUTON (relecture ÉCRAN-2 de 2c-3b-4a,
             mesuré à 320 × 568) : posé dessous, il tombait sous la barre
             d'onglets, coupé ou invisible, et seule la pastille changeait. */}
@@ -269,4 +474,9 @@ const s = StyleSheet.create({
   },
   supprimerTexte: { fontFamily: F.oswald6, fontSize: T.petit, color: C.bad },
   boutons: { gap: S.sm, marginTop: S.md },
+  /* 2c-3b-4b : le document ouvert — la barre de retour (44 points par sa
+     boîte) et l'afficheur, qui prend le reste. */
+  retour: { minHeight: TOUCHE, justifyContent: 'center', paddingHorizontal: GOUTTIERE, backgroundColor: C.surface },
+  retourTexte: { fontFamily: F.oswald6, fontSize: T.corps, color: C.accent2 },
+  afficheur: { flex: 1 },
 });

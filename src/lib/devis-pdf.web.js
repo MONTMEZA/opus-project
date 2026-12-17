@@ -48,6 +48,14 @@ export function fabriqueDuTelephone() {
   return FABRIQUE_DU_NAVIGATEUR;
 }
 
+/** Au navigateur, le document d'un devis validé ne se fabrique pas : la
+ *  chaîne et la fiche disent qu'il se fabrique sur iPhone (2c-3b-4b, M-4).
+ *  Rien n'est composé ici : une page qui ne se fabrique pas n'a pas à
+ *  l'être. */
+export async function fabriquerLeDocumentDuDevis() {
+  return { ok: false, etape: 'web', raison: null, phrase: null, detail: null };
+}
+
 export function effacerApercu() {
   return false;
 }

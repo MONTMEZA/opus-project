@@ -148,6 +148,9 @@ import {
      rubrique. */
   CHAMPS_DE_L_ENERGIE, GABARITS_DE_L_ENERGIE, LE_LABEL, RUBRIQUE_DE_L_ENERGIE, resumeDeLEnergie,
   rubriqueDeLEnergieDuPoint,
+  /* 2c-3b-4b : les textes de la validation (le bandeau de la chaîne en
+     cours). */
+  TEXTES_DE_LA_VALIDATION,
   /* 2c-1 : les totaux d'un devis relu, la même fonction que l'aperçu ; et
      la carte de l'aperçu, qui n'a aucun champ. */
   totauxDuDevisLu, CARTE_APERCU,
@@ -167,14 +170,23 @@ import PourRemettre, { LigneRemise } from '../components/PourRemettre';
    l'éditeur (« Document d’essai — sans valeur » tant qu'il vaut `essai`). */
 import CarteApercu from '../components/CarteApercu';
 import { creerSeance, TEXTES_DE_L_ECRAN, PHRASES_DE_LA_SEANCE as PHRASES_LECTURE } from '../lib/etapes-apercu';
-import { fabriqueDuTelephone, composerPourLApercu } from '../lib/devis-pdf';
+import {
+  fabriqueDuTelephone, composerPourLApercu,
+  /* 2c-3b-4b : les outils de la chaîne « Valider et numéroter » (plan v2
+     §A.3, §C.3) — la purge, la génération des fichiers, la paire, et la
+     fabrique du document d'un devis validé. */
+  purgerLesDevisValides, generationDesFichiers, effacerLaPaire, fabriquerLeDocumentDuDevis,
+} from '../lib/devis-pdf';
+/* 2c-3b-4b : la chaîne elle-même (pure, faite tourner sous `node`) et le
+   verrou par devis, partagé avec la fiche d'un devis validé (§A.5). */
+import { validerEtRanger, VERROU_DES_DEVIS } from '../lib/validation-devis';
 /* 2c-3a : le MIROIR de l'instantané et le diagnostic par chemins — appelés
    SEULEMENT dans la branche « if (__DEV__) { … } » de `lireLApercu` (la
    comparaison d'Opus Dev) ; et la version de la forme que cette application
    compose (le logo n'est lu que pour des faits de CETTE version : TEL-3).
    `instantane-devis.js` est déjà dans le paquet (la composition l'importe) :
    cet import n'y ajoute rien. */
-import { faitsDuDevis, VERSION_INSTANTANE } from '../lib/instantane-devis';
+import { faitsDuDevis, VERSION_INSTANTANE, VERSIONS_DU_RENDU } from '../lib/instantane-devis';
 import { posteDepuisLaLigne, postesLus, phraseSuppressionDuBrouillon } from '../lib/postes';
 
 /* Ce que nomme la bande de la garde quand un champ de l'en-tête a été REFUSÉ
@@ -846,6 +858,12 @@ export default function SaisieDevisScreen({
      refusée par la base (OP003, un devis figé). `OpusApp` ferme la saisie et
      ouvre sa fiche, avec la phrase de la base quand il y en a une. */
   onDevisValide = null,
+  /* 2c-3b-4b (plan v2 §D.3, §D.7) — LA PASSATION D'UNE CHAÎNE « VALIDER ET
+     NUMÉROTER » : un numéro est obtenu (rangé ou non) ; `OpusApp` ferme la
+     saisie, dit l'issue (vert ou rouge) et ouvre la fiche. `aRanger` : les
+     identifiants « à ranger » de « Mes devis » lu (la purge les garde), ou
+     `null` tant que la liste n'est pas lue. */
+  onDevisNumerote = null, aRanger = null,
   /* LA BASE DE POSTES (lot P) : lue par `OpusApp` — à la première carte
      chiffrée, comme la mémoire —, rangée par `OpusApp` (`onRangerPoste`).
      `regimeDeclareLe` : une référence fixée avant la déclaration du régime
@@ -936,6 +954,20 @@ export default function SaisieDevisScreen({
   /* Le geste de l'aperçu est verrouillé par une RÉFÉRENCE, relâchée dans un
      `finally` : deux appuis rapprochés ne créent qu'une séance. */
   const gesteApercu = useRef(false);
+  /* 2c-3b-4b — LA CHAÎNE « VALIDER ET NUMÉROTER » (plan v2 §D.3).
+     `validationRef` : vrai du premier pas de la chaîne à son retour, et LU
+     EN TÊTE de `sortir`, `fermerCarte`, `changerPresentationApercu` et
+     `refaireLApercu` : pendant la chaîne, rien ne quitte l'aperçu (le
+     bandeau `validationEnCours` le dit). `etapeChaine` : l'étape annoncée
+     (`ETAPES_DE_LA_VALIDATION`), ou `null` hors de la chaîne.
+     `issueValidation` : `{ jeton, issue }` — l'issue appartient à la
+     LECTURE de l'aperçu (M-1) : la carte ne la reçoit que si le jeton de
+     lecture de SA séance est le même (un changement de présentation la
+     garde ; « Refaire l’aperçu » et une ouverture neuve l'effacent). Un
+     ÉTAT, pas une référence : la carte la lit au rendu. */
+  const validationRef = useRef(false);
+  const [etapeChaine, setEtapeChaine] = useState(null);
+  const [issueValidation, setIssueValidation] = useState(null);
   const [memoire, setMemoire] = useState(null);
   /* L'UNIQUE ÉTAT DE FEUILLE : `null`, `{ type: 'client' }`,
      `{ type: 'ajout', valeurs, devisOrigineId }`,
@@ -1040,7 +1072,7 @@ export default function SaisieDevisScreen({
   const rappels = useRef({});
   useEffect(() => {
     rappels.current = {
-      onRanger, onSupprime, onErreur, onCarte, onNouveauClient, onDevisValide,
+      onRanger, onSupprime, onErreur, onCarte, onNouveauClient, onDevisValide, onDevisNumerote,
     };
   });
   /* La passation ne se fait qu'UNE fois : plusieurs écritures en échec
@@ -1768,6 +1800,7 @@ export default function SaisieDevisScreen({
   };
 
   const fermerCarte = () => {
+    if (validationRef.current) { direValidationEnCours(); return; }
     if (carteRef.current === CARTE_APERCU && seanceApercuRef.current) seanceApercuRef.current.arreter();
     enregistrerCarte();
     poserCarte(null);
@@ -2503,6 +2536,26 @@ export default function SaisieDevisScreen({
      séance est créée et DÉMARRÉE ici — jamais par un effet au montage (K2).
      Une carte rouverte est un aperçu NEUF. Déjà ouverte, un second appui ne
      fait rien. */
+  /* 2c-3b-4b (plan v2 §D.3) — LA FABRIQUE DES SÉANCES, écrite UNE fois :
+     l'ouverture et « Refaire l’aperçu » en créent une NEUVE, sans lecture
+     gardée — elle enregistre et RELIT, donc une empreinte neuve. */
+  const creerSeanceDeLApercu = () => creerSeance({
+    attendreLaFile,
+    lire: lireLApercu,
+    composer: composerPourLApercu,
+    fabrique: fabriqueDuTelephone(),
+    maintenant: () => new Date(),
+    attendre: (ms) => new Promise((resoudre) => { setTimeout(resoudre, ms); }),
+    annoncer: retour.annoncer,
+    vibrer: (nom) => (nom === 'reussite' ? retour.reussite() : retour.echec()),
+  });
+  /* LA SÉANCE MONTRÉE, dans la RÉFÉRENCE que `fermerCarte` arrête ET dans
+     l'état que la carte reçoit — une seule écriture des deux. */
+  const poserSeanceApercu = (seance) => {
+    seanceApercuRef.current = seance;
+    setSeanceApercu(seance);
+  };
+
   const ouvrirApercu = () => {
     if (gesteApercu.current || carteRef.current === CARTE_APERCU) return;
     gesteApercu.current = true;
@@ -2511,17 +2564,9 @@ export default function SaisieDevisScreen({
       if (refEntete.current) refEntete.current.enregistrer();
       Keyboard.dismiss();
       poserRetour(null);
-      const seance = creerSeance({
-        attendreLaFile,
-        lire: lireLApercu,
-        composer: composerPourLApercu,
-        fabrique: fabriqueDuTelephone(),
-        maintenant: () => new Date(),
-        attendre: (ms) => new Promise((resoudre) => { setTimeout(resoudre, ms); }),
-        annoncer: retour.annoncer,
-        vibrer: (nom) => (nom === 'reussite' ? retour.reussite() : retour.echec()),
-      });
-      setSeanceApercu(seance);
+      const seance = creerSeanceDeLApercu();
+      setIssueValidation(null);
+      poserSeanceApercu(seance);
       poserCarte(CARTE_APERCU);
       setCleCarte((k) => k + 1);
       if (rappels.current.onCarte) rappels.current.onCarte(TEXTES_DE_L_ECRAN.titre);
@@ -2538,16 +2583,131 @@ export default function SaisieDevisScreen({
      arrête l'ancienne séance (déjà arrêtée par `dansLaPresentation`). Deux
      appuis rapprochés n'en font qu'un : la séance remplacée rend `null`. */
   const changerPresentationApercu = (presentation, seance) => {
+    if (validationRef.current) { direValidationEnCours(); return; }
     if (carteRef.current !== CARTE_APERCU || !seance) return;
     const neuve = seance.dansLaPresentation(presentation);
     if (!neuve) return;
-    seanceApercuRef.current = neuve;
-    setSeanceApercu(neuve);
+    poserSeanceApercu(neuve);
     setCleCarte((k) => k + 1);
     neuve.demarrer();
   };
 
+  /* 2c-3b-4b — LE BANDEAU DE LA CHAÎNE EN COURS : toute sortie de l'aperçu
+     pendant la chaîne le montre, et ne fait rien d'autre. */
+  const direValidationEnCours = () => {
+    retour.echec();
+    if (rappels.current.onErreur) rappels.current.onErreur(TEXTES_DE_LA_VALIDATION.validationEnCours);
+  };
+
+  /* « REFAIRE L’APERÇU » (plan v2 §D.3, M-1) : refusée pendant la chaîne ;
+     une séance NEUVE par la même fabrique que l'ouverture (elle enregistre
+     et RELIT : une empreinte neuve), l'ancienne arrêtée, une clé neuve. Elle
+     n'appelle JAMAIS `dansLaPresentation` (B2) : la présentation montrée
+     redevient celle de « Mon entreprise ». L'issue d'avant appartenait à
+     l'ancienne lecture : elle s'efface. */
+  const refaireLApercu = () => {
+    if (validationRef.current) { direValidationEnCours(); return; }
+    if (carteRef.current !== CARTE_APERCU) return;
+    if (seanceApercuRef.current) seanceApercuRef.current.arreter();
+    const seance = creerSeanceDeLApercu();
+    setIssueValidation(null);
+    poserSeanceApercu(seance);
+    setCleCarte((k) => k + 1);
+    seance.demarrer();
+  };
+
+  /* LES OUTILS DE LA CHAÎNE (plan v2 §A.3, §D.3). `enregistrer` attend la
+     file SANS fermer la carte (`attendreLaFile`, jamais `enregistrerTout` :
+     S56) ; la composition et le gabarit que la base reçoit viennent de
+     `VERSIONS_DU_RENDU` (N9), jamais de la séance ; `etat` est
+     `seance.pourValider()` lu À L'APPUI. L'entreprise du document : celle
+     du devis RELU après le numéro (la chaîne relit toujours avant
+     d'envoyer) — un brouillon neuf n'a pas encore la sienne. */
+  const outilsDeLaValidation = (seance, etat) => {
+    const d = devisRef.current || {};
+    let proIdRelu = d.proId ?? null;
+    return {
+      devisId: d.id,
+      proId: proIdRelu,
+      plateforme: Platform.OS,
+      etat,
+      verrou: VERROU_DES_DEVIS,
+      aRanger: Array.isArray(aRanger) ? aRanger : [],
+      purger: (garder) => purgerLesDevisValides(garder),
+      enregistrer: attendreLaFile,
+      valider: ({ devisId, empreinte }) => api.validerDevis(devisId, {
+        empreinte, composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit,
+      }),
+      relireLeDevisValide: async (devisId) => {
+        const r = await api.relireLeDevisValide(devisId);
+        if (r && r.ok === true && r.devis && r.devis.proId != null) proIdRelu = r.devis.proId;
+        return r;
+      },
+      lireLeLogo: (chemin) => api.lireMonLogo(chemin),
+      generation: () => generationDesFichiers(),
+      fabriquer: (x) => fabriquerLeDocumentDuDevis(x),
+      envoyer: (x) => api.envoyerLeDocument({ ...x, proId: proIdRelu ?? x.proId }),
+      ranger: (devisId) => api.rangerLeDocument(devisId),
+      effacerLaPaire: (uri) => effacerLaPaire(uri),
+      etapes: (nom) => { if (monte.current) setEtapeChaine(nom); },
+      interrompu: () => !monte.current || seance.pourValider().jetonDeLecture === null,
+    };
+  };
+
+  /* « VALIDER ET NUMÉROTER », CONFIRMÉ (plan v2 §D.3). L'ordre des `if` est
+     figé (F.6 bis) : la carte ouverte DOIT être l'aperçu (V2-a) ; la
+     décision est celle LUE À L'APPUI par la carte, jamais recalculée ici
+     (M-2) ; le verrou de la chaîne est rendu dans un `finally`. Puis :
+     interrompue → rien (la carte est partie) ; un numéro obtenu → la
+     passation (`onDevisNumerote`) ; OP003 venu d'ailleurs → la passation
+     existante (`onDevisValide`) ; sinon l'issue, rangée pour la LECTURE de
+     cet aperçu, et son bandeau. */
+  const validerLeDevis = async (decision) => {
+    if (validationRef.current || carteRef.current !== CARTE_APERCU) return;
+    if (!decision || decision.visible !== true || decision.suite !== 'valider') return;
+    const seance = seanceApercuRef.current;
+    if (!seance) return;
+    const etat = seance.pourValider();
+    const jeton = etat.jetonDeLecture;
+    validationRef.current = true;
+    setIssueValidation(null);
+    /* La rangée dit TOUT DE SUITE que la chaîne a commencé : le bouton ne
+       reste pas affiché, le temps de la purge, sous un doigt qui
+       retoucherait. La chaîne annonce ensuite elle-même chaque étape. */
+    setEtapeChaine('enregistrement');
+    let r = null;
+    try {
+      r = await validerEtRanger(outilsDeLaValidation(seance, etat));
+    } finally {
+      validationRef.current = false;
+      if (monte.current) setEtapeChaine(null);
+    }
+    if (r.interrompu === true) return;
+    if (r.ok === true || r.numerote === true) {
+      if (passationFaite.current) return;
+      passationFaite.current = true;
+      if (rappels.current.onDevisNumerote) rappels.current.onDevisNumerote(r);
+      else if (rappels.current.onDevisValide) {
+        rappels.current.onDevisValide({ ...devisRef.current, ...(r.devis || {}), statut: 'remis' }, r.phrase);
+      }
+      return;
+    }
+    if (r.passation === true) {
+      if (passationFaite.current) return;
+      passationFaite.current = true;
+      if (rappels.current.onDevisValide) rappels.current.onDevisValide({ ...devisRef.current, statut: 'remis' }, r.phrase);
+      return;
+    }
+    if (!monte.current) return;
+    setIssueValidation({ jeton, issue: r });
+    if (r.phrase && rappels.current.onErreur) rappels.current.onErreur(r.phrase);
+  };
+
   const sortir = async ({ parLeRetour = false } = {}) => {
+    /* 2c-3b-4b : PENDANT LA CHAÎNE « VALIDER ET NUMÉROTER », rien ne sort —
+       ni le retour (le geste d'iOS compris), ni la barre du bas, ni la
+       déconnexion (elle passe par ici) : le bandeau le dit (X4). */
+    if (validationRef.current) { direValidationEnCours(); return false; }
     /* Carte ouverte, le RETOUR ferme la carte (elle s'enregistre) au lieu de
        quitter l'écran. */
     if (parLeRetour && carteRef.current) { fermerCarte(); return false; }
@@ -3416,6 +3576,10 @@ export default function SaisieDevisScreen({
           seance={seanceApercu}
           onFermer={fermerCarte}
           onChoisirPresentation={changerPresentationApercu}
+          issue={issueValidation && issueValidation.jeton === seanceApercu.pourValider().jetonDeLecture ? issueValidation.issue : null}
+          etapeDeLaChaine={etapeChaine}
+          onValider={validerLeDevis}
+          onRefaire={refaireLApercu}
         />
       )}
 

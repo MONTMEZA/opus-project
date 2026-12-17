@@ -9668,7 +9668,12 @@ await sousGarde('G.6', async () => {
     ? fonctionDuCorps.parameters[0].name.elements.map((x) => sourceDe(x.propertyName || x.name)) : [];
   verifier('G.6 le nom de la présentation se lit dans l’état de la séance, par `nomDeLaPresentation` seul — jamais la clé à l’écran, '
     + 'aucune prop `presentation` (E4, S58)', lectures.length >= 3 && permises.length === lectures.length
-    && /const nom = nomDeLaPresentation\(etat\.presentation\);/.test(code) && egal(props, ['seance', 'onRevenir', 'onChoisirPresentation']),
+    /* 2c-3b-4b (étape D, plan v2 §D.1), CHANGÉ EN LE DISANT : le corps
+       reçoit aussi la plateforme, l'issue de la dernière validation, l'étape
+       de la chaîne, et les deux gestes « Valider et numéroter » et
+       « Refaire l’aperçu » — toujours aucune prop `presentation`. */
+    && /const nom = nomDeLaPresentation\(etat\.presentation\);/.test(code)
+    && egal(props, ['seance', 'onRevenir', 'onChoisirPresentation', 'plateforme', 'issue', 'etapeDeLaChaine', 'onValider', 'onRefaire']),
   `${lectures.length} lecture(s), ${permises.length} permise(s) ; props ${props.join(', ')}`);
   /* LES CHOIX : des `Option` importées de `./ui`, dans un `radiogroup`,
      dans l'ordre de `PRESENTATIONS_DE_L_ECRAN`. */
@@ -9683,7 +9688,7 @@ await sousGarde('G.6', async () => {
   verifier('G.6 les choix sont des `Option` (importées de `./ui`), posées par `PRESENTATIONS_DE_L_ECRAN.map`, dans une vue '
     + '`accessibilityRole="radiogroup"` (E2) ; et `Option`, lue dans `ui.js`, dit son état : rôle « radio », '
     + '`accessibilityState={{ checked: !!choisi }}` ET `aria-checked={!!choisi}` (S30)',
-  options.length === 1 && /import \{ BtnMain, Option \} from '\.\/ui';/.test(code)
+  options.length === 1 && /import \{ BtnMain, BtnOutline, Option \} from '\.\/ui';/.test(code)
     && !!groupe && attr(groupe, 'accessibilityRole') === '"radiogroup"' && /\{PRESENTATIONS_DE_L_ECRAN\.map\(\(p\) => \(\s*<Option/.test(code)
     && /choisi=\{p === etat\.presentation\}/.test(code) && /libelle=\{nomDeLaPresentation\(p\)\}/.test(code)
     && /accessibilityRole="radio"/.test(corpsOption) && /accessibilityState=\{\{ checked: !!choisi \}\}/.test(corpsOption)
@@ -9720,9 +9725,22 @@ await sousGarde('G.6', async () => {
     && !!gestes[1] && /setCleExemple\(\(k\) => k \+ 1\);/.test(gestes[1]), '');
   /* LA CARTE transmet, et c'est tout. */
   const carte = sansCommentaires(lire('src/components/CarteApercu.js'));
-  verifier('G.6 la carte reçoit `onChoisirPresentation` et le TRANSMET au corps, telle quelle',
-    /export default function CarteApercu\(\{ seance, onFermer, onChoisirPresentation = null \}\)/.test(carte)
-    && carte.includes('<ApercuDevis seance={seance} onRevenir={onFermer} onChoisirPresentation={onChoisirPresentation} />'), '');
+  /* 2c-3b-4b (étape D, plan v2 §D.2), CHANGÉ EN LE DISANT : elle passe
+     aussi la plateforme, l'issue, l'étape de la chaîne et les deux gestes —
+     et aucune autre logique. */
+  verifier('G.6 la carte reçoit `onChoisirPresentation` et le TRANSMET au corps, telle quelle (4b : avec la plateforme, l’issue, '
+    + 'l’étape de la chaîne, `onValider` et `onRefaire`, transmis tels quels)',
+  /export default function CarteApercu\(\{\s*seance, onFermer, onChoisirPresentation = null, issue = null, etapeDeLaChaine = null, onValider = null, onRefaire = null,?\s*\}\)/.test(carte)
+    && reduit(carte).includes(reduit(['<ApercuDevis',
+      '  seance={seance}',
+      '  onRevenir={onFermer}',
+      '  onChoisirPresentation={onChoisirPresentation}',
+      '  plateforme={Platform.OS}',
+      '  issue={issue}',
+      '  etapeDeLaChaine={etapeDeLaChaine}',
+      '  onValider={onValider}',
+      '  onRefaire={onRefaire}',
+      '/>'].join('\n'))), '');
 });
 
 section('H.2 L’écran de l’aperçu : rien n’envoie, rien ne partage, rien n’imprime ; la carte est modale ; la fabrication part du geste');
@@ -9936,6 +9954,9 @@ await sousGarde('H.2', async () => {
     rienNeManque: 'Rien ne manque de ce qu’Opus vérifie aujourd’hui.',
     web: 'Au navigateur : ni pages, ni marque sur chaque page, ni numéros de page.',
     bandeWeb: 'APERÇU — ce document n’est pas remis',
+    /* 2c-3b-4b (plan v2 §D.4, PAGE-7), changé EN LE DISANT à l'étape D :
+       la bande d'une page VALIDÉE au navigateur. Mot pour mot. */
+    bandeWebValide: 'Page du devis, sans ses pages A4 ni leurs marques : le document se fabrique sur iPhone.',
     /* 2c-3b-2, ALLÈGEMENT DU PAQUET PUBLIÉ (11/12/2026), EN LE DÉCIDANT : les
        textes qui ne servent qu'à Opus Dev (« Détails de la fabrication », la
        ligne, les sept boutons et le titre des exemples) ont déménagé dans
@@ -10478,17 +10499,9 @@ await sousGarde('H.3', async () => {
     '    if (refEntete.current) refEntete.current.enregistrer();',
     '    Keyboard.dismiss();',
     '    poserRetour(null);',
-    '    const seance = creerSeance({',
-    '      attendreLaFile,',
-    '      lire: lireLApercu,',
-    '      composer: composerPourLApercu,',
-    '      fabrique: fabriqueDuTelephone(),',
-    '      maintenant: () => new Date(),',
-    '      attendre: (ms) => new Promise((resoudre) => { setTimeout(resoudre, ms); }),',
-    '      annoncer: retour.annoncer,',
-    '      vibrer: (nom) => (nom === \'reussite\' ? retour.reussite() : retour.echec()),',
-    '    });',
-    '    setSeanceApercu(seance);',
+    '    const seance = creerSeanceDeLApercu();',
+    '    setIssueValidation(null);',
+    '    poserSeanceApercu(seance);',
     '    poserCarte(CARTE_APERCU);',
     '    setCleCarte((k) => k + 1);',
     '    if (rappels.current.onCarte) rappels.current.onCarte(TEXTES_DE_L_ECRAN.titre);',
@@ -10499,8 +10512,33 @@ await sousGarde('H.3', async () => {
     '};',
   ].join('\n'));
   const ouvrir = constanteDe(code, 'ouvrirApercu');
+  /* 2c-3b-4b (étape D, plan v2 §D.3), CHANGÉ EN LE DISANT : la séance vient
+     de la fabrique COMMUNE à l'ouverture et à « Refaire l’aperçu », figée
+     ENTIÈRE à son tour ; une ouverture efface l'issue d'une validation
+     (elle appartenait à une autre lecture) ; la séance montrée passe par
+     `poserSeanceApercu` (la référence ET l'état, une seule écriture). */
+  const CREER = reduit([
+    'const creerSeanceDeLApercu = () => creerSeance({',
+    '  attendreLaFile,',
+    '  lire: lireLApercu,',
+    '  composer: composerPourLApercu,',
+    '  fabrique: fabriqueDuTelephone(),',
+    '  maintenant: () => new Date(),',
+    '  attendre: (ms) => new Promise((resoudre) => { setTimeout(resoudre, ms); }),',
+    '  annoncer: retour.annoncer,',
+    '  vibrer: (nom) => (nom === \'reussite\' ? retour.reussite() : retour.echec()),',
+    '});',
+  ].join('\n'));
+  const POSER = reduit([
+    'const poserSeanceApercu = (seance) => {',
+    '  seanceApercuRef.current = seance;',
+    '  setSeanceApercu(seance);',
+    '};',
+  ].join('\n'));
   verifier('H.3 `ouvrirApercu` figée ENTIÈRE (E-m1) : le verrou par une référence, la carte ouverte enregistrée, l’en-tête envoyé, '
-    + 'le retour remis à zéro, la séance créée PUIS démarrée par le geste, une clé neuve', !!ouvrir && reduit(ouvrir) === OUVRIR,
+    + 'le retour remis à zéro, la séance créée (par `creerSeanceDeLApercu`, figée) PUIS démarrée par le geste, une clé neuve',
+  !!ouvrir && reduit(ouvrir) === OUVRIR && reduit(code).includes(CREER) && reduit(code).includes(POSER)
+    && (code.match(/\bcreerSeance\(/g) || []).length === 1,
   ouvrir ? reduit(ouvrir).slice(0, 400) : 'absente');
   const ATTENDRE = reduit([
     'const attendreLaFile = async () => {',
@@ -10563,6 +10601,13 @@ await sousGarde('H.3', async () => {
     '    seance={seanceApercu}',
     '    onFermer={fermerCarte}',
     '    onChoisirPresentation={changerPresentationApercu}',
+    /* 2c-3b-4b (étape D, plan v2 §D.3), CHANGÉ EN LE DISANT : l'issue n'est
+       passée que pour la LECTURE dont elle vient (le jeton), puis l'étape
+       de la chaîne et les deux gestes. */
+    '    issue={issueValidation && issueValidation.jeton === seanceApercu.pourValider().jetonDeLecture ? issueValidation.issue : null}',
+    '    etapeDeLaChaine={etapeChaine}',
+    '    onValider={validerLeDevis}',
+    '    onRefaire={refaireLApercu}',
     '  />',
     ')}'].join('\n'))) && (code.match(/<CarteApercu\b/g) || []).length === 1, '');
   /* LE GESTE DU CHOIX (M1, cahier §6.5), figé ENTIER : il demande à la
@@ -10571,11 +10616,14 @@ await sousGarde('H.3', async () => {
      ni enregistrement, ni lecture. */
   const CHANGER = reduit([
     'const changerPresentationApercu = (presentation, seance) => {',
+    /* 2c-3b-4b (étape D, plan v2 §D.3, N17), CHANGÉ EN LE DISANT : le
+       verrou de la chaîne lu EN TÊTE ; la séance posée par
+       `poserSeanceApercu`. */
+    '  if (validationRef.current) { direValidationEnCours(); return; }',
     '  if (carteRef.current !== CARTE_APERCU || !seance) return;',
     '  const neuve = seance.dansLaPresentation(presentation);',
     '  if (!neuve) return;',
-    '  seanceApercuRef.current = neuve;',
-    '  setSeanceApercu(neuve);',
+    '  poserSeanceApercu(neuve);',
     '  setCleCarte((k) => k + 1);',
     '  neuve.demarrer();',
     '};',
@@ -10588,8 +10636,11 @@ await sousGarde('H.3', async () => {
      pour l'arrêter (S62). La référence naît vide. */
   const fermer = constanteDe(code, 'fermerCarte');
   verifier('H.3 la PREMIÈRE instruction de `fermerCarte` arrête la séance d’une autre présentation ; `seanceApercuRef = useRef(null)` (S62)',
-    !!fermer && reduit(fermer).startsWith('const fermerCarte = () => { if (carteRef.current === CARTE_APERCU && seanceApercuRef.current) '
-      + 'seanceApercuRef.current.arreter(); enregistrerCarte();')
+    /* 2c-3b-4b (étape D, plan v2 §D.3, N17), CHANGÉ EN LE DISANT : AVANT
+       l'arrêt de la séance, le verrou de la chaîne « Valider et
+       numéroter » (pendant la chaîne, rien ne ferme la carte). */
+    !!fermer && reduit(fermer).startsWith('const fermerCarte = () => { if (validationRef.current) { direValidationEnCours(); return; } '
+      + 'if (carteRef.current === CARTE_APERCU && seanceApercuRef.current) seanceApercuRef.current.arreter(); enregistrerCarte();')
     && /\n {2}const seanceApercuRef = useRef\(null\);\n/.test(code)
     && (code.match(/seanceApercuRef\.current = /g) || []).length === 1, fermer ? reduit(fermer).slice(0, 200) : 'absente');
   const imports = importsStatiquesDe(sf);
@@ -11478,10 +11529,18 @@ await sousGarde('G.7', async () => {
      d'`erreurs.js` (2c-3b-0) le nomment, et ce n'est pas un bouton. */
   const valider = fichiersSrc.filter((x) => /^(src\/(screens|components)\/|src\/OpusApp\.js$|App\.js$)/.test(x))
     .filter((x) => /Valider et numéroter/.test(sansCommentaires(lire(x))));
+  /* 2c-3b-4b (étape D, plan v2 §D.1, ligne D du §11), CHANGÉ EN LE DISANT :
+     le bouton EXISTE désormais — UN seul, dans le corps de l'aperçu
+     (`ApercuDevis.js`), ses mots tirés de `TEXTES_DE_LA_VALIDATION`
+     (`TV.valider`) : jamais écrits à la main dans un écran, jamais un
+     second bouton ailleurs. */
+  const portesDuBouton = fichiersSrc.filter((x) => /^(src\/(screens|components)\/|src\/OpusApp\.js$|App\.js$)/.test(x))
+    .flatMap((x) => (sansCommentaires(lire(x)).match(/\b(?:TV|TX|TEXTES_DE_LA_VALIDATION)\.valider\b/g) || []).map(() => x));
+  const corpsApercuG7 = sansCommentaires(lire('src/components/ApercuDevis.js'));
   verifier('G.7 les branchements : l’écran prend le résumé et la ligne d’une page validée quand l’état l’est (`etat.valide`) ; '
     + '`ouvrirExemple` prend la seconde porte pour « exempleDevisValide » seulement ; `composerDeLExempleValide` et '
     + '`fabriqueDeLExempleValide` figées ENTIÈRES dans `empreintes-apercu.js`, absentes des deux enveloppes (2c-3b-2, allègement) ; '
-    + 'aucun bouton « Valider et numéroter » dans les écrans (2c-3b-4)',
+    + 'le bouton « Valider et numéroter » (4b) : UN seul, dans `ApercuDevis.js`, par `TV.valider` — jamais écrit à la main dans un écran',
   corpsAp.includes("const resumeDeLEtat = (etat) => (etat.valide === true ? resumeDuDocumentValide(etat.pages, etat.marques) : resumeDuDocument(etat.pages));")
     && reduit(corpsAp).includes(reduit(['const ligneAvantDeLEtat = (etat) => (etat.valide === true',
       "  ? (__DEV__ ? require('../lib/empreintes-apercu').ligneAvantLExempleValide(etat.pages) : ligneAvantLeDocument(etat.pages))",
@@ -11495,8 +11554,11 @@ await sousGarde('G.7', async () => {
     && outilsDevSource.includes(ENVELOPPE_EXEMPLE) && outilsDevSource.includes(FABRIQUE_EXEMPLE)
     && ![telephone, web].some((x) => /ExempleValide|mode: 'exemple'/.test(x))
     && telephone.includes('export function policesDuDevis() {') && web.includes('export function policesDuDevis() {')
-    && valider.length === 0,
-  valider.join(', '));
+    && valider.length === 0
+    && egal(portesDuBouton, ['src/components/ApercuDevis.js'])
+    && /const TV = TEXTES_DE_LA_VALIDATION;/.test(corpsApercuG7)
+    && (corpsApercuG7.match(/<BtnMain label=\{TV\.valider\} onPress=\{ouvrirConfirmation\}/g) || []).length === 1,
+  `${valider.join(', ')} | portes : ${portesDuBouton.join(', ')}`);
 });
 
 section('H.5 Les Détails de la fabrication : rien du document');
@@ -12299,6 +12361,10 @@ await sousGarde('I.1', async () => {
        `verifier-notes` et `verifier-demo`) et les dégradés d'une
        publication (`formats-publication.js`, relu par `verifier-conseil`). */
     'src/lib/notes-pro.js', 'src/lib/formats-publication.js',
+    /* 2c-3b-4b (étape D, plan v2 §D.1), EN LE DÉCIDANT : la feuille de
+       confirmation de « Valider et numéroter » est la feuille du bas d'Opus
+       (`FeuilleBas.js`), relue par `verifier-feuilles`. */
+    'src/components/FeuilleBas.js',
   ];
   const sansListe = fermeture.filter((x) => !SOCLE.includes(x) && !(MOTS || []).includes(x) && !(MODULE || []).includes(x));
   verifier('I.1 chaque fichier de l’aperçu est relu par une liste (`verifier-etats` DEVIS, `verifier-devis` FICHIERS_DU_MODULE) ou '

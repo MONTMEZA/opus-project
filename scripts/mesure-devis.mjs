@@ -11353,8 +11353,15 @@ const ECHEC_DEVIS_4A = 'Le document a été retiré, mais pas le devis : il rest
 const FAITE_4A = 'Devis DEV-2026-0001 supprimé. Son numéro ne sera redonné à aucun autre devis de ce compte.';
 const CORPS_4A = 'Il partira en entier, avec son document. Vous ne pourrez plus prouver ce que vous aviez validé. Son numéro '
   + '(DEV-2026-0001) ne sera redonné à aucun autre devis de ce compte.';
-/* Ce qui vient en 4b, et que rien en 4a ne doit montrer. */
+/* Ce qui vient en 4b, et que rien en 4a ne doit montrer.
+   2c-3b-4b (étape D, plan v2 §D.5, ligne D du §11), CHANGÉ EN LE DISANT :
+   « Rouvrir » et « Ranger le document » existent désormais — sur l'iPhone
+   SEULEMENT ; AU NAVIGATEUR (où cette mesure tourne), la fiche dit leurs
+   phrases « sur iPhone » et ne montre aucun de ces boutons : la règle tient
+   donc toujours ici, et l'envoi n'existe toujours nulle part. */
 const RIEN_DE_4B = /Rouvrir|Ranger le document|Valider et numéroter|Envoyer à votre client/;
+const RANGER_SUR_IPHONE_4B = 'Le document de ce devis se fabrique et se range sur iPhone.';
+const OUVRIR_SUR_IPHONE_4B = 'Le document de ce devis s’ouvre sur iPhone.';
 const CARTES_4A = 'button[aria-label^="Ouvrir le brouillon "], button[aria-label^="Ouvrir le devis validé "]';
 const cartesDeMesDevis = () => page.locator(CARTES_4A).evaluateAll((es) => es.map((e) => ({
   libelle: e.getAttribute('aria-label'),
@@ -11398,19 +11405,24 @@ await section('2c-3b-4a : « Mes devis » — les devis validés parmi les broui
   /* L'ORDRE DE LA BASE (`mes_devis_en_liste`) : « à ranger », puis les
      brouillons, puis « Validé ». */
   verifier('l’ordre de la base : « DEV-2026-0002 » (document à ranger) d’abord, les brouillons ensuite, « DEV-2026-0001 » (validé) en dernier',
-    /^Ouvrir le devis validé DEV-2026-0002, Reprise d’un enduit de façade, Total TTC 800,80 €, document à ranger$/.test(net(cartes[0].libelle))
-    && /^Ouvrir le devis validé DEV-2026-0001, Remplacement du ballon d’eau chaude, Total TTC 1 210,00 €$/.test(net(cartes[cartes.length - 1].libelle))
+    /* 2c-3b-4b (étape D, décision 4, plan v2 §D.6), CHANGÉ EN LE DISANT :
+       le libellé d'un devis validé nomme son client FIGÉ. */
+    /^Ouvrir le devis validé DEV-2026-0002, Reprise d’un enduit de façade, M\. Rossi, Total TTC 800,80 €, document à ranger$/.test(net(cartes[0].libelle))
+    && /^Ouvrir le devis validé DEV-2026-0001, Remplacement du ballon d’eau chaude, Mme Martin, Total TTC 1 210,00 €$/.test(net(cartes[cartes.length - 1].libelle))
     && cartes.slice(1, -1).every((c) => c.libelle.startsWith('Ouvrir le brouillon ')),
   cartes.map((c) => net(c.libelle)).join(' | '));
   /* LES PASTILLES : le texte dit l'état ; leur encre se calcule (`surFond`). */
   const pas = await pastillesDeMesDevis();
   const ACCENT2 = rgbDuTheme('accent2');
   const ACCENT_BG = rgbDuTheme('accentBg');
-  verifier(`les pastilles : « Document à ranger » sur ${ACCENT_BG}, « Brouillon » et « Validé » sur ${ACCENT2}, chacune à 4,5 : 1 au moins `
-    + `(${pas.map((p) => (p ? `${p.texte} ${p.contraste}` : '—')).join(' ; ')})`,
+  /* 2c-3b-4b (étape D, décision 3, plan v2 §D.6), CHANGÉ EN LE DISANT :
+     « Validé » sur l'encre (`C.ink`, NOIR). */
+  const INK = rgbDuTheme('ink');
+  verifier(`les pastilles : « Document à ranger » sur ${ACCENT_BG}, « Brouillon » sur ${ACCENT2}, « Validé » sur ${INK} (noir, 4b), chacune `
+    + `à 4,5 : 1 au moins (${pas.map((p) => (p ? `${p.texte} ${p.contraste}` : '—')).join(' ; ')})`,
   pas.length === cartes.length && pas.every(Boolean)
     && pas[0].texte === 'Document à ranger' && pas[0].fond === ACCENT_BG
-    && pas[pas.length - 1].texte === 'Validé' && pas[pas.length - 1].fond === ACCENT2
+    && pas[pas.length - 1].texte === 'Validé' && pas[pas.length - 1].fond === INK
     && pas.slice(1, -1).every((p) => p.texte === 'Brouillon' && p.fond === ACCENT2)
     && pas.every((p) => p.contraste >= 4.5), JSON.stringify(pas));
   /* « VALIDÉ LE … » : le jour de Paris de la validation — jamais « modifié »
@@ -11423,9 +11435,17 @@ await section('2c-3b-4a : « Mes devis » — les devis validés parmi les broui
     && ![t0, tN].some((x) => /modifié|Client à choisir|commencé le/.test(x)), `${t0} || ${tN}`);
   /* LE NOM DU CARNET N'EST PAS SUR LA CARTE D'UN DEVIS VALIDÉ (relecture
      ÉCRAN-1) : la fiche du client peut avoir été renommée depuis la
-     validation ; la carte n'imprime que ce que le devis a figé. */
-  verifier('aucun nom du carnet (« M. Rossi », « Mme Martin ») sur la carte ni dans le libellé d’un devis validé',
-    valides.length === 2 && valides.every((c) => !/Rossi|Martin/.test(`${c.texte} ${c.libelle}`)),
+     validation ; la carte n'imprime que ce que le devis a figé.
+     2c-3b-4b (étape D, décision 4, plan v2 §D.6, M-14), CHANGÉ EN LE
+     DISANT : la carte dit le nom FIGÉ, lu par la projection du bloc
+     (« M. Rossi » pour DEV-2026-0002, « Mme Martin » pour DEV-2026-0001,
+     les noms de leurs blocs de démonstration) — jamais celui de l'AUTRE. */
+  const carte0002 = valides.find((c) => c.libelle.startsWith('Ouvrir le devis validé DEV-2026-0002, '));
+  const carte0001 = valides.find((c) => c.libelle.startsWith('Ouvrir le devis validé DEV-2026-0001, '));
+  verifier('le nom FIGÉ (4b) sur la carte d’un devis validé : « M. Rossi » sur DEV-2026-0002, « Mme Martin » sur DEV-2026-0001, jamais '
+    + 'l’autre nom',
+    valides.length === 2 && !!carte0002 && !!carte0001
+    && /Rossi/.test(carte0002.texte) && !/Martin/.test(carte0002.texte) && /Martin/.test(carte0001.texte) && !/Rossi/.test(carte0001.texte),
   valides.map((c) => `${net(c.texte)} || ${net(c.libelle)}`).join(' | '));
   await jugerMontants('« Mes devis » avec les devis validés');
   await jugerCibles('« Mes devis » avec les devis validés');
@@ -11443,6 +11463,10 @@ await section('2c-3b-4a : la fiche d’un devis « à ranger », puis celle d’
     t.includes(`Validé le ${JOUR_A_RANGER_4A} · valable 30 jours à compter de cette date`) && t.includes('M. Rossi')
     && t.includes('Reprise d’un enduit de façade') && t.includes('Total TTC') && t.includes('800,80 €'), t.slice(0, 400));
   verifier('…ses trois phrases : le figé, l’essai, le document pas rangé', t.includes(FIGE_4A) && t.includes(ESSAI_4A) && t.includes(A_RANGER_4A));
+  /* 2c-3b-4b (étape D, plan v2 §D.5), AJOUTÉ EN LE DISANT : au navigateur,
+     « Ranger le document » n'est pas un bouton — sa phrase « sur iPhone ». */
+  verifier('…au navigateur, la phrase « se fabrique et se range sur iPhone » (4b), et aucun bouton du document',
+    t.includes(RANGER_SUR_IPHONE_4B) && !t.includes(OUVRIR_SUR_IPHONE_4B));
   verifier('…rien de 4b (ni « Rouvrir », ni « Ranger le document », ni « Valider et numéroter », ni l’envoi), et aucun champ à remplir',
     !RIEN_DE_4B.test(t) && (await page.locator('input, textarea').count()) === 0, t.match(RIEN_DE_4B) || '');
   const sup = await bouton('Supprimer ce devis').boundingBox();
@@ -11467,6 +11491,10 @@ await section('2c-3b-4a : la fiche d’un devis « à ranger », puis celle d’
     essai: t.includes(ESSAI_4A),
     pasLaPhraseARanger: !t.includes(A_RANGER_4A),
     rienDe4b: !RIEN_DE_4B.test(t),
+    /* 2c-3b-4b (étape D, plan v2 §D.5, CODE-3) : le document de
+       DEV-2026-0001 est relu RANGÉ dans l'espace de démonstration —
+       « s'ouvre sur iPhone », au navigateur. */
+    ouvrirSurIphone: t.includes(OUVRIR_SUR_IPHONE_4B) && !t.includes(RANGER_SUR_IPHONE_4B),
     pasDeSaisie: !t.includes(BANDEAU),
   }).filter(([, ok]) => !ok).map(([k]) => k);
   verifier(`« DEV-2026-0001 » : « Validé » (pas « Document à ranger »), « Validé le ${JOUR_VALIDE_4A} · … », « Mme Martin », 1 210,00 €, le figé et `

@@ -268,6 +268,10 @@ export const TEXTES_DE_L_ECRAN = Object.freeze({
   rienNeManque: 'Rien ne manque de ce qu’Opus vérifie aujourd’hui.',
   web: 'Au navigateur : ni pages, ni marque sur chaque page, ni numéros de page.',
   bandeWeb: 'APERÇU — ce document n’est pas remis',
+  /* 2c-3b-4b (plan v2 §D.4, PAGE-7) : la bande de la page d'un devis
+     VALIDÉ au navigateur (l'exemple validé, ou un devis validé ouvert là) —
+     jamais « APERÇU », jamais « pas remis ». */
+  bandeWebValide: 'Page du devis, sans ses pages A4 ni leurs marques : le document se fabrique sur iPhone.',
   /* LES TEXTES QUI NE SERVENT QU'À OPUS DEV (« Détails de la fabrication »,
      la ligne et les sept boutons des exemples de « Mes devis », le titre de
      l'écran des exemples) ont déménagé dans `TEXTES_D_OPUS_DEV`

@@ -45,8 +45,10 @@ const CADRE = Object.freeze({ border: 'none', width: '100%', flex: 1, background
 /* La réduction « ajustée à la largeur » : jamais d'agrandissement. */
 export const reductionDeLaFeuille = (largeur) => (largeur > 0 ? Math.min(1, largeur / LARGEUR_FEUILLE_PX) : 1);
 
-/** `html` : la page composée (`devisHtml`) — jamais un document du réseau. */
-export default function AfficheurPdf({ html }) {
+/** `html` : la page composée (`devisHtml`) — jamais un document du réseau.
+ *  `valide` (2c-3b-4b, plan v2 §D.4, PAGE-7) : vrai pour la page d'un devis
+ *  VALIDÉ — la bande ne dit alors ni « APERÇU » ni « pas remis ». */
+export default function AfficheurPdf({ html, valide = false }) {
   /* La place réellement donnée à la feuille, mesurée : la feuille garde sa
      largeur de papier et se réduit pour y tenir ; sa hauteur, divisée par la
      même réduction, remplit la place une fois réduite. */
@@ -65,7 +67,7 @@ export default function AfficheurPdf({ html }) {
         </div>
         {/* LA BANDE, PAR-DESSUS LE CADRE : elle ne reçoit aucun appui. */}
         <View style={s.bande} pointerEvents="none">
-          <Text style={s.bandeTexte}>{TEXTES_DE_L_ECRAN.bandeWeb}</Text>
+          <Text style={s.bandeTexte}>{valide ? TEXTES_DE_L_ECRAN.bandeWebValide : TEXTES_DE_L_ECRAN.bandeWeb}</Text>
         </View>
       </View>
     </View>

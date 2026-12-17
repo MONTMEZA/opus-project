@@ -1231,7 +1231,11 @@ console.log('\n  5. les lignes rangées, les demandes, le régime, les phrases d
     /* 2c-3b-4a (étape B) : la fiche d'un devis validé, où mène la porte
        unique de « Mes devis » — un écran d'attente à l'étape B, la fiche
        entière à l'étape C, au MÊME chemin. */
-    'src/screens/FicheDevisValide.js'];
+    'src/screens/FicheDevisValide.js',
+    /* 2c-3b-4b (étape D) : la chaîne « Valider et numéroter » et « Ranger le
+       document » (plan v2 §A.3, §A.4), que l'aperçu importe désormais —
+       `verifier-apercu` (I.1) la cherchait dans cette liste. */
+    'src/lib/validation-devis.js'];
   /* LA LISTE EST COMPLÈTE : tout fichier de `src/components` et de
      `src/screens` dont le nom finit par `Devis.js`, ou qui importe
      `../lib/devis`, y est — relevé par `git ls-files` (les fichiers suivis,
@@ -6648,7 +6652,14 @@ console.log('\n  28. la saisie : le bandeau, les claviers, le clavier qui monte,
        fabrique de l'exemple « devis validé » ont quitté `devis-pdf.js` pour
        `empreintes-apercu.js` (Opus Dev seulement) ; OpusApp importe
        `policesDuDevis` à leur place. */
-    && /^\s*fabriqueDuTelephone, composerPourLApercu, policesDuDevis, effacerLesDevisValides,$/m.test(APP)
+    /* 2c-3b-4b (étape D, plan v2 §D.7, M-8), CHANGÉ EN LE DISANT :
+       l'import gagne `effacerLesDocumentsOuverts` — la déconnexion efface
+       aussi les documents ROUVERTS depuis la fiche, APRÈS les pages des
+       devis validés et AVANT la sortie. */
+    && /^\s*fabriqueDuTelephone, composerPourLApercu, policesDuDevis, effacerLesDevisValides, effacerLesDocumentsOuverts,$/m.test(APP)
+    && corpsDeco.includes('try { effacerLesDocumentsOuverts(); } catch (e) { }')
+    && corpsDeco.indexOf(appelEffacer) < corpsDeco.indexOf('try { effacerLesDocumentsOuverts(); } catch (e) { }')
+    && corpsDeco.indexOf('try { effacerLesDocumentsOuverts(); } catch (e) { }') < corpsDeco.indexOf('onSortie(')
     && json(appelantsEffacer) === json(['src/OpusApp.js:1'])
     /* 2c-3b-4b (étape C, plan v2 §C.3, TEL-7), EN LE DÉCIDANT : la
        déconnexion MONTE AUSSI la génération des fichiers, en PREMIÈRE
@@ -6685,7 +6696,11 @@ console.log('\n  28. la saisie : le bandeau, les claviers, le clavier qui monte,
        séance ne garde pas elle-même) — cette instruction-là et aucune autre
        avant l'enregistrement de la carte, que `verifier-apercu` (H.3) fige
        aussi. Elle n'enregistre rien : la carte de l'aperçu n'a aucun champ. */
-    && /^=> \{\s*if \(carteRef\.current === CARTE_APERCU && seanceApercuRef\.current\) seanceApercuRef\.current\.arreter\(\);\s*enregistrerCarte\(\);\s*poserCarte\(null\);/.test(fermerCorps)
+    /* 2c-3b-4b (étape D, plan v2 §D.3, N17), CHANGÉ EN LE DISANT : la
+       PREMIÈRE instruction lit le verrou de la chaîne « Valider et
+       numéroter » — pendant la chaîne, rien ne ferme la carte (le bandeau
+       le dit) ; puis l'arrêt de la séance, comme avant. */
+    && /^=> \{\s*if \(validationRef\.current\) \{ direValidationEnCours\(\); return; \}\s*if \(carteRef\.current === CARTE_APERCU && seanceApercuRef\.current\) seanceApercuRef\.current\.arreter\(\);\s*enregistrerCarte\(\);\s*poserCarte\(null\);/.test(fermerCorps)
     && /^=> \{\s*const id = carteRef\.current;\s*if \(id === CARTE_CONDITIONS\) \{\s*if \(refConditions\.current\) refConditions\.current\.enregistrer\(\);\s*return;\s*\}/.test(carteCorps)
     && /useImperativeHandle\(ref, \(\) => \(\{ lire, enregistrer \}\)\)/.test(lire('src/components/ConditionsDevis.js'))
     /* La balise se lit par `balises` (accolades comptées) : depuis la relecture
@@ -6877,11 +6892,13 @@ console.log('\n  29. « Mes devis » : la pastille, la troncature, l’échec');
   /* Depuis 2c-3b-4a (étape B, cahier §6.4 et §6.6, EN LE DISANT) : trois
      pastilles, « Brouillon », « Validé », « Document à ranger » — leurs
      fonds écrits UNE fois (`FOND_PAR_ETAT`, ceux du cahier), leur encre
-     toujours calculée, leur TEXTE par `pastilleDeLaListe`. */
-  verifier('la pastille prend son encre par `surFond(` sur le fond de son ÉTAT (`FOND_PAR_ETAT` : `C.accent2` pour « Brouillon » et '
-    + '« Validé », `C.accentBg` pour « Document à ranger ») — et aucun blanc écrit à la main',
+     toujours calculée, leur TEXTE par `pastilleDeLaListe`.
+     2c-3b-4b (étape D, décision 3 du propriétaire, plan v2 §D.6), CHANGÉ EN
+     LE DISANT : « Validé » passe en NOIR (`C.ink`). */
+  verifier('la pastille prend son encre par `surFond(` sur le fond de son ÉTAT (`FOND_PAR_ETAT` : `C.accent2` pour « Brouillon », '
+    + '`C.ink` pour « Validé », `C.accentBg` pour « Document à ranger ») — et aucun blanc écrit à la main',
     /color: surFond\(fond\)/.test(ECR.liste) && /const fond = FOND_PAR_ETAT\[etat\] \|\| FOND_PAR_ETAT\.brouillon;/.test(ECR.liste)
-    && /const FOND_PAR_ETAT = Object\.freeze\(\{ brouillon: C\.accent2, valide: C\.accent2, a_ranger: C\.accentBg \}\);/.test(ECR.liste)
+    && /const FOND_PAR_ETAT = Object\.freeze\(\{ brouillon: C\.accent2, valide: C\.ink, a_ranger: C\.accentBg \}\);/.test(ECR.liste)
     && /\{pastilleDeLaListe\(\{ etat \}\)\}/.test(ECR.liste)
     && !/'#fff'|'#FFFFFF'|'#ffffff'/i.test(ECR.liste));
   /* LA TRONCATURE SE DIT DE CE QUE LA LECTURE A RENDU (`tronque`), jamais
@@ -17586,7 +17603,11 @@ console.log('\n  2c-1. l’aperçu dans la saisie : une carte sans champ, une at
   const ouvrir = sansEspaces(corpsFleche(SAp, 'const ouvrirApercu = () =>'));
   verifier('`ouvrirApercu` : la carte ouverte enregistrée, le retour remis à zéro, `attendreLaFile` (jamais `enregistrerTout`), la '
     + 'carte posée, une clé neuve, la séance démarrée par le geste', ouvrir.includes('if (carteRef.current && carteRef.current !== CARTE_APERCU) enregistrerCarte();')
-    && ouvrir.includes('poserRetour(null);') && ouvrir.includes('const seance = creerSeance({ attendreLaFile, lire: lireLApercu,')
+    /* 2c-3b-4b (étape D, plan v2 §D.3), CHANGÉ EN LE DISANT : la séance
+       vient de la fabrique COMMUNE à l'ouverture et à « Refaire l’aperçu »
+       (`creerSeanceDeLApercu`), qui garde `attendreLaFile` et la lecture. */
+    && ouvrir.includes('poserRetour(null);') && ouvrir.includes('const seance = creerSeanceDeLApercu();')
+    && sansEspaces(SAp).includes('const creerSeanceDeLApercu = () => creerSeance({ attendreLaFile, lire: lireLApercu,')
     && ouvrir.includes('poserCarte(CARTE_APERCU); setCleCarte((k) => k + 1);') && ouvrir.includes('seance.demarrer();')
     && !/enregistrerTout|fermerCarte/.test(ouvrir), ouvrir.slice(0, 300));
   const attendre = sansEspaces(corpsFleche(SAp, 'const attendreLaFile = async () =>'));
@@ -18452,10 +18473,14 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
     && /const ouvrir = React\.useCallback\(\(id\) => \{\s*const d = parId\.get\(String\(id\)\);\s*if \(d && onOuvrir\) onOuvrir\(d\);\s*\}, \[parId, onOuvrir\]\);/.test(DEVS));
   /* Étape C : la fiche reçoit ses deux gestes — la suppression faite
      (`devisValideSupprime`, le bandeau et le retour) et « Revenir » (un
-     devis qui n'existe plus) —, et rien d'autre. */
+     devis qui n'existe plus) —, et rien d'autre.
+     2c-3b-4b (étape D, plan v2 §D.5 et §D.7), CHANGÉ EN LE DISANT : elle
+     reçoit AUSSI les devis « à ranger » de « Mes devis » lu (la purge de
+     « Ranger le document » les garde) et le rappel du rangement réussi
+     (`documentRange` : le bandeau vert, « Mes devis » relu). */
   verifier('B.4 ter l’écran `devisValide` : la fiche (`FicheDevisValide`) ne s’affiche qu’avec son devis, la barre de retour dit le '
-    + 'NUMÉRO, et le retour passe par `revenirDuDevis` (la liste est relue)',
-    /\{screen === 'devisValide' && !!devisValideOuvert && \(\s*<FicheDevisValide devis=\{devisValideOuvert\} onSupprime=\{devisValideSupprime\} onRevenir=\{revenirDuDevis\} \/>\s*\)\}/.test(APP_B)
+    + 'NUMÉRO, et le retour passe par `revenirDuDevis` (la liste est relue) ; 4b : `aRanger` et `onDocumentRange`',
+    /\{screen === 'devisValide' && !!devisValideOuvert && \(\s*<FicheDevisValide\s+devis=\{devisValideOuvert\}\s+onSupprime=\{devisValideSupprime\}\s+onRevenir=\{revenirDuDevis\}\s+aRanger=\{devisARanger\}\s+onDocumentRange=\{documentRange\}\s+\/>\s*\)\}/.test(APP_B)
     && /if \(screen === 'devisValide'\) \{ revenirDuDevis\(\); return; \}/.test(APP_B)
     && /\(devisValideOuvert && devisValideOuvert\.numero\) \|\| 'Devis validé'/.test(APP_B));
 
@@ -18942,24 +18967,36 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
       && i4.ok === false && i4.phrase === T.suppressionEchecDocument && i5.ok === false && i5.phrase === T.suppressionEchecDocument,
     json([i1, i2, i3, ...i3b, i4, i5].map((i) => [i.ok, i.aRanger])));
   }
-  /* D.3 ter CE QUE LA FICHE NE FAIT PAS EN 4a : ni « Rouvrir », ni
-     « Ranger », ni valider ; elle ne lit pas le devis par `api.unDevis`
-     (la SAISIE) ; elle ne lit pas le statut d'Opus d'aujourd'hui ; aucun
-     texte écrit à la main (tout vient de `TEXTES_DE_LA_VALIDATION` ou de
-     `ficheDuDevisValide`) ; la phrase de l'essai et celle du « à ranger »
-     ne s'affichent que par `fiche.essai` et `fiche.aRanger`. */
+  /* D.3 ter CE QUE LA FICHE FAIT, ET CE QU'ELLE NE FAIT PAS. En 4a : ni
+     « Rouvrir », ni « Ranger », ni valider. 2c-3b-4b (étape D, plan v2
+     §D.5, ligne D du §11), CHANGÉ EN LE DISANT : elle fait « Rouvrir le
+     document » et « Ranger le document » — CODE-3 (l'objet relu UNE fois,
+     `etatDuDocumentLu` UNE fois), une adresse signée neuve, le
+     téléchargement, `rangerDepuisLaFiche` ; les deux boutons sur l'iPhone
+     SEULEMENT — et toujours SANS texte écrit à la main : leurs mots viennent
+     de `TEXTES_DE_LA_VALIDATION`. Elle ne valide jamais ; elle ne lit pas le
+     devis par `api.unDevis` (la SAISIE), ni le statut d'Opus d'aujourd'hui ;
+     la phrase de l'essai et celle du « à ranger » ne s'affichent que par
+     `fiche.essai` et `fiche.aRanger`. */
   {
     const src = sansCommentairesJs(lire('src/screens/FicheDevisValide.js'));
     const textesJsx = tous(SF_FICHE, (n) => n.kind === K.JsxText && /\p{L}/u.test(n.text)).map((n) => n.text.trim());
-    const interdits = [/Rouvrir/, /Ranger le document/, /\branger\b\s*\(/, /rangerLeDocument|ranger_le_document/, /valider_devis|validerDevis|Valider et numéroter/,
+    const interdits = [/Rouvrir le document/, /Ranger le document/, /valider_devis|validerDevis|validerEtRanger|Valider et numéroter/,
       /api\.unDevis\(/, /\bSTATUT\b|statutDOpus|statut_d_opus|data\/legal/].filter((re) => re.test(src)).map(String);
-    verifier('D.3 ter la fiche ne fait pas, en 4a, ce qui vient en 4b : ni « Rouvrir », ni « Ranger le document », ni valider ; elle lit le devis '
-      + 'par `api.unDevisValide` (jamais `api.unDevis`, la saisie), jamais le statut d’Opus d’aujourd’hui ; AUCUN texte écrit à la main dans '
-      + 'son JSX ; ses phrases conditionnelles par `fiche.essai` et `fiche.aRanger` ; et UNE mise en texte, `ficheDuDevisValide`',
+    const une = (nom) => appelsDe(SF_FICHE, nom).length === 1;
+    verifier('D.3 ter la fiche fait « Rouvrir » et « Ranger » (4b) — l’objet relu (`relireLeDocument`) et `etatDuDocumentLu` UNE fois '
+      + 'chacun (CODE-3), `adresseDuDocument` puis `ouvrirLeDocumentRange`, `rangerDepuisLaFiche`, sur l’iPhone seulement (`Platform.OS === '
+      + '\'ios\'`), leurs mots tirés de `TEXTES_DE_LA_VALIDATION` — et ne valide jamais ; elle lit le devis par `api.unDevisValide` (jamais '
+      + '`api.unDevis`, la saisie), jamais le statut d’Opus d’aujourd’hui ; AUCUN texte écrit à la main dans son JSX ; ses phrases '
+      + 'conditionnelles par `fiche.essai` et `fiche.aRanger` ; et UNE mise en texte, `ficheDuDevisValide`',
     interdits.length === 0 && textesJsx.length === 0 && appelsDe(SF_FICHE, 'unDevisValide').length === 1
       && /\{fiche\.essai && <Text style=\{s\.phrase\}>\{TX\.ficheEssai\}<\/Text>\}/.test(src)
       && /\{fiche\.aRanger && <Text style=\{s\.phrase\}>\{TX\.ficheARanger\}<\/Text>\}/.test(src)
-      && appelsDe(SF_FICHE, 'ficheDuDevisValide').length === 1,
+      && appelsDe(SF_FICHE, 'ficheDuDevisValide').length === 1
+      && une('relireLeDocument') && une('etatDuDocumentLu') && une('adresseDuDocument') && une('ouvrirLeDocumentRange')
+      && une('rangerDepuisLaFiche') && /const surIphone = Platform\.OS === 'ios';/.test(src)
+      && /TX\.rouvrir\b/.test(src) && /TX\.ranger\b/.test(src) && /TX\.ouvrirSurIphone\b/.test(src) && /TX\.rangerSurIphone\b/.test(src)
+      && /TX\.telechargementImpossible\b/.test(src) && /TX\.documentAbsent\b/.test(src),
     [...interdits, ...textesJsx.map((t) => `texte écrit : « ${t} »`)].join(' ; ') || 'conforme');
   }
 
@@ -19069,12 +19106,21 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
   {
     const DEVS6 = sansCommentairesJs(lire('src/screens/DevisScreen.js')).replace(/\s+/g, ' ');
     const props = (DEVS6.match(/\bclient=\{[^}]*\}/g) || []);
+    const totaux = (DEVS6.match(/\blibelleTotal=\{[^}]*\}/g) || []);
     const libV = D.libelleCarteDevisValide({ numero: 'DEV-2026-0001', objet: 'O', client: null, libelleTotal: 'Total TTC', total: 100 });
-    verifier('D.6 la carte d’un devis VALIDÉ ne reçoit pas le nom du carnet (ÉCRAN-1) : `client={estValide(item) ? null : (item.client && '
-      + 'item.client.nom)}`, une seule fois ; et sans client, son libellé ne nomme personne',
-    props.length === 1 && props[0] === 'client={estValide(item) ? null : (item.client && item.client.nom)}'
+    /* 2c-3b-4b (étape D, décision 4, plan v2 §D.6, M-14), CHANGÉ EN LE
+       DISANT : la carte d'un devis validé dit le nom FIGÉ, lu par la
+       projection (`item.fige.clientNom`) — illisible → aucun nom, JAMAIS
+       celui du carnet d'aujourd'hui — et son libellé de total suit le régime
+       FIGÉ (`libelleDuTotalFige`) ; un brouillon garde le nom du carnet et le
+       libellé d'aujourd'hui. */
+    verifier('D.6 la carte d’un devis VALIDÉ ne reçoit pas le nom du carnet (ÉCRAN-1) mais le nom FIGÉ de la projection (4b, M-14) : '
+      + '`client={estValide(item) ? (item.fige ? item.fige.clientNom : null) : (item.client && item.client.nom)}`, une seule fois ; son '
+      + 'libellé de total, celui du régime FIGÉ ; et sans client, son libellé ne nomme personne',
+    props.length === 1 && props[0] === 'client={estValide(item) ? (item.fige ? item.fige.clientNom : null) : (item.client && item.client.nom)}'
+      && totaux.length === 1 && totaux[0] === 'libelleTotal={estValide(item) ? libelleDuTotalFige(item.fige ? item.fige.regime : null) : libelleTotal}'
       && libV.replace(/\s+/g, ' ') === 'Ouvrir le devis validé DEV-2026-0001, O, Total TTC 1,00 €',
-    json({ props, libV }));
+    json({ props, totaux, libV }));
   }
 
   /* ---------------------------------------------------------------- */
@@ -19086,10 +19132,15 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
     const ECHEC = '{!!echec && <Text style={s.erreur}>{echec}</Text>}';
     const iEchec = srcF.indexOf(ECHEC);
     const iBouton = srcF.search(/<Pressable\s+onPress=\{ouvrirFeuille\}/);
+    /* 2c-3b-4b (étape D, plan v2 §D.5), CHANGÉ EN LE DISANT : entre la
+       phrase du « à ranger » et l'échec de la suppression vient le
+       DOCUMENT — sa phrase, son bouton, « Réessayer », puis SON échec, SOUS
+       son bouton ; l'échec de la suppression reste juste au-dessus de
+       « Supprimer ce devis ». */
+    const DOCUMENT = /\{fiche\.aRanger && <Text style=\{s\.phrase\}>\{TX\.ficheARanger\}<\/Text>\}\s*\{!!doc\.phrase && <Text style=\{doc\.reessayer \? s\.erreur : s\.phrase\}>\{doc\.phrase\}<\/Text>\}\s*\{!!doc\.bouton && \([\s\S]{0,260}?\)\}\s*\{doc\.reessayer && <BtnOutline label=\{TX\.ficheReessayer\} onPress=\{\(\) => setRelire\(\(n\) => n \+ 1\)\} \/>\}\s*\{!!echecDocument && <Text style=\{s\.erreur\}>\{echecDocument\}<\/Text>\}\s*\{!!echec && <Text style=\{s\.erreur\}>\{echec\}<\/Text>\}\s*<Pressable\s+onPress=\{ouvrirFeuille\}/;
     verifier('D.7 l’échec de la suppression s’écrit AU-DESSUS de « Supprimer ce devis » (ÉCRAN-2, MESURÉ à 320 × 568 : dessous, il tombait '
-      + 'sous la barre d’onglets), une seule fois, entre la dernière phrase de la fiche et le bouton',
-    iEchec > 0 && srcF.indexOf(ECHEC, iEchec + 1) < 0 && iBouton > iEchec
-      && /\{fiche\.aRanger && <Text style=\{s\.phrase\}>\{TX\.ficheARanger\}<\/Text>\}\s*\{!!echec && <Text style=\{s\.erreur\}>\{echec\}<\/Text>\}\s*<Pressable\s+onPress=\{ouvrirFeuille\}/.test(srcF),
+      + 'sous la barre d’onglets), une seule fois, entre le document (4b : sa phrase, son bouton, son échec SOUS lui) et le bouton',
+    iEchec > 0 && srcF.indexOf(ECHEC, iEchec + 1) < 0 && iBouton > iEchec && DOCUMENT.test(srcF),
     `échec à ${iEchec}, bouton à ${iBouton}`);
     /* CTL-4 : la fiche ne montre QUE ce que `ficheDuDevisValide` a mis en
        textes (`fiche`), ses textes (`TX`, `REFUS_VALIDATION`,
@@ -19099,7 +19150,12 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
        mesure comprise : en démonstration, les deux noms sont les mêmes. Une
        LISTE FERMÉE des noms qu'une expression enfant du JSX peut employer —
        les attributs imbriqués et les noms de balises mis à part. */
-    const PERMIS = new Set(['fiche', 'TX', 'REFUS_VALIDATION', 'remplirTexte', 'erreur', 'echec', 'occupe', 'onRevenir', 'feuille']);
+    /* 2c-3b-4b (étape D, plan v2 §D.5), CHANGÉ EN LE DISANT : le geste du
+       document (`doc`, tiré de l'état relu et de la plateforme), son échec
+       (`echecDocument`), le document OUVERT (`ouvert`, son chemin local) et
+       les textes de la barre de retour (`TEXTES_DE_L_ECRAN`). */
+    const PERMIS = new Set(['fiche', 'TX', 'REFUS_VALIDATION', 'remplirTexte', 'erreur', 'echec', 'occupe', 'onRevenir', 'feuille',
+      'doc', 'echecDocument', 'ouvert', 'TEXTES_DE_L_ECRAN']);
     const employes = new Map();
     const relever = (n, expr) => {
       if (ts.isJsxAttribute(n) || ts.isJsxAttributes(n)) return;

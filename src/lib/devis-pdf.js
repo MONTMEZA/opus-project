@@ -70,11 +70,11 @@
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
 import { File, Directory, Paths } from 'expo-file-system';
-import { creerFabrique } from './fabrication-apercu.js';
+import { creerFabrique, PHRASES_DU_DEVIS_VALIDE } from './fabrication-apercu.js';
 import * as A4 from './format-a4.js';
-import { composerLApercu, composerLeDevisValide } from './composition-apercu.js';
+import { composerLApercu, composerLeDevisValide, CAUSES_DU_LOGO_VALIDE } from './composition-apercu.js';
 import { nouvelIdentifiant } from './identifiant.js';
-import { estUnFichierDuDevis, fichiersARetenir, fichiersAPurger, estLeVoisinDuBloc } from './devis.js';
+import { estUnFichierDuDevis, fichiersARetenir, fichiersAPurger, estLeVoisinDuBloc, voisinDuBloc } from './devis.js';
 
 /* LE MODULE PDF, chargé au geste (D29). La forme est exacte : le `require`
    est la première instruction du bloc du `try`. */
@@ -410,6 +410,44 @@ export function effacerLesDocumentsOuverts() {
     }
   } catch (e) { /* rien */ }
   return n;
+}
+
+/* LE LOGO PASSÉ À LA COMPOSITION D'UN DEVIS VALIDÉ. `lireLeLogo`
+   (`storage.js`) rend, en démonstration, un chemin sans adresse comme
+   l'échec `demonstration` : la composition, elle, tient toute cause hors de
+   `CAUSES_DU_LOGO_VALIDE` pour une faute de programmation, et LÈVE. Un logo
+   qu'on ne peut pas lire en démonstration EST un logo illisible (la règle
+   d'`etatDuLogoLu`, `composition-apercu.js`) ; une autre cause inconnue,
+   une lecture ratée (`reseau`). */
+function logoPourLaComposition(logo) {
+  if (!logo || typeof logo !== 'object' || typeof logo.echec !== 'string') return logo ?? null;
+  if (Object.prototype.hasOwnProperty.call(CAUSES_DU_LOGO_VALIDE, logo.echec)) return logo;
+  return { chemin: logo.chemin, echec: logo.echec === 'demonstration' ? 'illisible' : 'reseau' };
+}
+
+/**
+ * FABRIQUER LE DOCUMENT D'UN DEVIS VALIDÉ — l'outil `fabriquer({ bloc,
+ * devis, logo })` de la chaîne (« Valider et numéroter ») et de « Ranger le
+ * document » (2c-3b-4b, plan v2 §A.3 et §A.4), écrit UNE fois pour les deux
+ * écrans qui s'en servent : la page composée depuis le BLOC figé relu (jamais
+ * l'état de l'aperçu), puis la seconde porte de la fabrique, avec le fichier
+ * voisin du bloc. Un refus de la composition rend sa phrase (`versions`,
+ * le logo) ; une forme que cette version ne sait pas composer rend
+ * `PHRASES_DU_DEVIS_VALIDE.module` (le plan, §A.3) ; une présentation
+ * inconnue, sa `raison` (la chaîne dit alors `presentationInconnue`).
+ *   → { ok: true, uri, octets, … } | { ok: false, etape, raison, phrase }
+ */
+export async function fabriquerLeDocumentDuDevis({ bloc, devis, logo = null } = {}) {
+  const c = composerPourLeDevisValide({ bloc, devis, logo: logoPourLaComposition(logo) });
+  if (!c || c.ok !== true) {
+    const raison = c && typeof c.raison === 'string' ? c.raison : null;
+    const phrase = c && typeof c.phrase === 'string' && c.phrase ? c.phrase
+      : (raison === 'forme_base' ? PHRASES_DU_DEVIS_VALIDE.module : null);
+    return { ok: false, etape: 'composition', raison, phrase, detail: c && c.detail ? String(c.detail) : null };
+  }
+  return fabriqueDuTelephone().fabriquerLeDevisValide({
+    html: c.html, textes: c.textes, numeroAffiche: c.numeroAffiche, voisin: voisinDuBloc(bloc),
+  });
 }
 
 /* L'EXEMPLE « DEVIS VALIDÉ » D'OPUS DEV (2c-3b-2, cahier 2c-3b §4.8) : son

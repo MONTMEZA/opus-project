@@ -13,11 +13,17 @@
  * reçoit la séance et l'arrête quand il se démonte — fermer la carte, c'est
  * effacer l'aperçu.
  *
+ * 2c-3b-4b (plan v2 §D.2) : la carte passe au corps la plateforme
+ * (`Platform.OS`), l'issue de la dernière validation que la saisie lui
+ * donne, l'étape de la chaîne en cours, `onValider` et `onRefaire` — sans
+ * aucune autre logique : la règle du bouton vit dans `validation-devis.js`,
+ * la chaîne dans la saisie.
+ *
  * AUCUN BOUTON D'OPUS QUI ENVOIE, PARTAGE OU IMPRIME.
  */
 import React from 'react';
 import {
-  View, Text, Pressable, StyleSheet,
+  View, Text, Pressable, Platform, StyleSheet,
 } from 'react-native';
 import {
   C, F, T, S, TOUCHE, APPUI,
@@ -27,8 +33,12 @@ import { TEXTES_DE_L_ECRAN } from '../lib/etapes-apercu';
 
 /** `seance` : la séance créée par le geste ; `onFermer()` : la carte se
  *  ferme ; `onChoisirPresentation(cle, seance)` (M1) : transmis au corps,
- *  qui l'appelle quand une autre présentation est choisie. */
-export default function CarteApercu({ seance, onFermer, onChoisirPresentation = null }) {
+ *  qui l'appelle quand une autre présentation est choisie ; `issue`,
+ *  `etapeDeLaChaine`, `onValider(decision)`, `onRefaire()` (2c-3b-4b) :
+ *  transmis au corps, tels quels. */
+export default function CarteApercu({
+  seance, onFermer, onChoisirPresentation = null, issue = null, etapeDeLaChaine = null, onValider = null, onRefaire = null,
+}) {
   return (
     <View style={s.ecran} accessibilityViewIsModal>
       <View style={s.barre}>
@@ -46,7 +56,16 @@ export default function CarteApercu({ seance, onFermer, onChoisirPresentation = 
         <View style={s.place} />
       </View>
       <View style={s.corps}>
-        <ApercuDevis seance={seance} onRevenir={onFermer} onChoisirPresentation={onChoisirPresentation} />
+        <ApercuDevis
+          seance={seance}
+          onRevenir={onFermer}
+          onChoisirPresentation={onChoisirPresentation}
+          plateforme={Platform.OS}
+          issue={issue}
+          etapeDeLaChaine={etapeDeLaChaine}
+          onValider={onValider}
+          onRefaire={onRefaire}
+        />
       </View>
     </View>
   );

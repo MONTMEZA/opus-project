@@ -65,7 +65,7 @@ import { CLAVIER } from '../lib/clavier';
 import {
   PLAFOND_LISTE, origineLisible, depuisLisible, libelleCarteDevis, libelleCarteDevisValide,
   TEXTES_DE_LA_VALIDATION, compteDesDevis, titreDeLaListe, etatDansMesDevis, estValide, pastilleDeLaListe, jourDeValidation,
-  remplirTexte,
+  remplirTexte, libelleDuTotalFige,
 } from '../lib/devis';
 import { dateFrancaise } from '../lib/entreprise';
 import { STATUT } from '../data/legal';
@@ -76,8 +76,11 @@ import { STATUT } from '../data/legal';
    l'orange pâle pour ce qui attend (« Document à ranger »). Le TEXTE de la
    pastille dit l'état, jamais la couleur seule. Exporté : la fiche d'un
    devis validé (`FicheDevisValide`, étape C) prend les MÊMES fonds, écrits
-   ici une seule fois. */
-export const FOND_PAR_ETAT = Object.freeze({ brouillon: C.accent2, valide: C.accent2, a_ranger: C.accentBg });
+   ici une seule fois.
+   2c-3b-4b (décision 3 du propriétaire, plan v2 §D.6) : « Validé » passe
+   en NOIR (`C.ink`) — on le distingue d'un brouillon d'un coup d'œil ; son
+   encre reste calculée. */
+export const FOND_PAR_ETAT = Object.freeze({ brouillon: C.accent2, valide: C.ink, a_ranger: C.accentBg });
 
 /* Une carte par devis, mémorisée : elle ne reçoit que des VALEURS. Un devis
    VALIDÉ (2c-3b-4a) : son numéro puis son objet, « validé le … » à la place
@@ -273,13 +276,16 @@ export default function DevisScreen({
           /* LE NOM DU CARNET NE VA QU'AUX BROUILLONS (relecture ÉCRAN-1 de
              2c-3b-4a) : celui d'un devis validé est FIGÉ dans son bloc, et
              la fiche du carnet peut avoir été renommée depuis — la carte
-             aurait dit un autre nom que la fiche du même devis. Le cahier
-             (§6.6) ne met sur la carte d'un devis validé que son numéro,
-             son objet et « validé le … ». */
-          client={estValide(item) ? null : (item.client && item.client.nom)}
+             aurait dit un autre nom que la fiche du même devis.
+             2c-3b-4b (décision 4, plan v2 §D.6, M-14) : la carte d'un devis
+             validé dit le nom FIGÉ, lu par la projection (`item.fige`) ;
+             illisible → aucun nom, JAMAIS celui du carnet d'aujourd'hui. Son
+             libellé de total suit le régime FIGÉ ; un brouillon garde celui
+             d'aujourd'hui. */
+          client={estValide(item) ? (item.fige ? item.fige.clientNom : null) : (item.client && item.client.nom)}
           origine={origineLisible(item)}
           total={item.totalTtcCentimes}
-          libelleTotal={libelleTotal}
+          libelleTotal={estValide(item) ? libelleDuTotalFige(item.fige ? item.fige.regime : null) : libelleTotal}
           reduction={Number(item.remiseHtCentimes) > 0}
           modifie={depuisLisible(item.modifieLe)}
           commence={dateFrancaise(item.createdAt)}

@@ -97,7 +97,7 @@ import DevisScreen from './screens/DevisScreen';
 import ApercuDevis from './components/ApercuDevis';
 import { creerSeance } from './lib/etapes-apercu';
 import {
-  fabriqueDuTelephone, composerPourLApercu, policesDuDevis, effacerLesDevisValides,
+  fabriqueDuTelephone, composerPourLApercu, policesDuDevis, effacerLesDevisValides, effacerLesDocumentsOuverts,
 } from './lib/devis-pdf';
 import SaisieDevisScreen from './screens/SaisieDevisScreen';
 /* La base de postes (lot P) : la page, ouverte par deux portes. */
@@ -3269,6 +3269,10 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
        à un compte supprimé (`supprimerMonCompte` passe par ici). La même
        porte que les autres fichiers du compte ; ne lève jamais. */
     try { effacerLesDevisValides(); } catch (e) { /* rien à faire de plus */ }
+    /* 2c-3b-4b (plan v2 §D.7, M-8) : les documents ROUVERTS depuis la fiche
+       d'un devis validé (`Paths.cache/devis-ouverts/`), pour la même raison.
+       Ne lève jamais. */
+    try { effacerLesDocumentsOuverts(); } catch (e) { /* rien à faire de plus */ }
     /* Seul un TEXTE passe : un événement d'appui glissé là par erreur
        ferait planter le bandeau de l'instance suivante. */
     onSortie(typeof message === 'string' ? message : null);
@@ -4125,6 +4129,15 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
      que « Mes devis » a lu (« valide » ou « a_ranger »), quand il vient
      d'elle. Sa fiche (`FicheDevisValide`) relira le reste. */
   const [devisValideOuvert, setDevisValideOuvert] = useState(null);
+  /* 2c-3b-4b (plan v2 §D.7) — LES DEVIS « À RANGER » DE « MES DEVIS » LU :
+     la purge de la chaîne et de « Ranger le document » garde leurs pages
+     déjà fabriquées (la copie que « Ranger » renverra). `null` tant que la
+     liste n'a pas été lue : la purge n'efface alors que ce qui n'est à
+     personne. */
+  const devisARanger = useMemo(
+    () => (devisLus ? devis.filter((d) => d && d.etat === 'a_ranger').map((d) => d.id) : null),
+    [devisLus, devis],
+  );
   /* Le titre de la pièce quand une carte de ligne est ouverte (le titre du
      retour). */
   const [titreCarteDevis, setTitreCarteDevis] = useState(null);
@@ -4613,6 +4626,33 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
     if (!devis || !devis.id) { revenirDuDevis(); return; }
     if (devisLus && devisEtat !== 'chargement') chargerDevis();
     poserFicheDuDevis(devis, origineDevis);
+  };
+
+  /* 2c-3b-4b (plan v2 §D.7) — LA PASSATION D'UNE CHAÎNE « VALIDER ET
+     NUMÉROTER », la SEULE porte : un numéro a été obtenu. Le bandeau dit
+     l'issue — VERT quand le document est rangé (`ok`), ROUGE pour un échec
+     APRÈS le numéro (le devis est validé, son document reste à ranger).
+     « Mes devis » est relu s'il a déjà été lu (comme `devisDevenuValide`) ;
+     la fiche s'ouvre SANS la garde — il n'y a plus rien à garder —,
+     « Validé » ou « Document à ranger ». */
+  const devisNumerote = (r) => {
+    const ok = !!r && r.ok === true;
+    if (r && r.phrase) {
+      if (ok) showBanner(r.phrase);
+      else showErreur(r.phrase);
+    }
+    const d = r && r.devis ? r.devis : null;
+    if (!d || !d.id) { revenirDuDevis(); return; }
+    if (devisLus && devisEtat !== 'chargement') chargerDevis();
+    poserFicheDuDevis({ ...d, etat: ok ? 'valide' : 'a_ranger' }, origineDevis);
+  };
+
+  /* 2c-3b-4b (plan v2 §D.5) — « RANGER LE DOCUMENT » A RÉUSSI depuis la
+     fiche : le bandeau VERT, et « Mes devis » relu s'il a déjà été lu (la
+     carte quitte « Document à ranger »). La fiche se relit elle-même. */
+  const documentRange = (id, phrase) => {
+    if (phrase) showBanner(phrase);
+    if (devisLus && devisEtat !== 'chargement') chargerDevis();
   };
 
   /**
@@ -5622,7 +5662,13 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
         )}
 
         {screen === 'devisValide' && !!devisValideOuvert && (
-          <FicheDevisValide devis={devisValideOuvert} onSupprime={devisValideSupprime} onRevenir={revenirDuDevis} />
+          <FicheDevisValide
+            devis={devisValideOuvert}
+            onSupprime={devisValideSupprime}
+            onRevenir={revenirDuDevis}
+            aRanger={devisARanger}
+            onDocumentRange={documentRange}
+          />
         )}
 
         {screen === 'postes' && (
@@ -5675,6 +5721,11 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             /* 2c-3b-4a : le devis ouvert est validé (lu tel, ou OP003) — la
                saisie se ferme, sa fiche s'ouvre, SANS la garde. */
             onDevisValide={devisDevenuValide}
+            /* 2c-3b-4b : la passation d'une chaîne « Valider et numéroter »,
+               et les devis « à ranger » de « Mes devis » lu (la purge les
+               garde). */
+            onDevisNumerote={devisNumerote}
+            aRanger={devisARanger}
             onErreur={showErreur}
             /* La base de postes (lot P) : lue et rangée ICI, jamais par la
                saisie elle-même — et aucune de ces fonctions ne change
