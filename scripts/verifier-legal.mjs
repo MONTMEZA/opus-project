@@ -4519,7 +4519,9 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
   /^\d{4}-\d{2}-\d{2}$/.test(VERSION) && VERSION > '2026-12-05' && VERSION <= demain4b, `VERSION = ${VERSION}`);
 
   /* N24 : le bloc d'historique SUIT `VERSION`, et la version précédente le
-     suit ; il nomme les faits. */
+     suit ; il nomme les faits. Il commence par le 17/12 depuis que les
+     corrections de la relecture (DROIT-2), commitées ce jour-là, ont fait
+     avancer `VERSION` (la règle du 24/10, dite dans `legal.js`). */
   const iVersion = sourceLegal.indexOf(`export const VERSION = '${VERSION}';`);
   const apresVersion = iVersion < 0 ? '' : sourceLegal.slice(iVersion + `export const VERSION = '${VERSION}';`.length).trimStart();
   const finHist = apresVersion.startsWith('/*') ? apresVersion.indexOf('*/') : -1;
@@ -4530,7 +4532,7 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
   verifier('N24 le bloc d’historique « VALIDER ET NUMÉROTER UN DEVIS » suit IMMÉDIATEMENT `VERSION`, nomme les faits (la copie figée, le '
     + 'compteur, l’espace `devis`, la base légale, ce qui reste, le téléphone, la décision automatique, OP031, « Vos devis », « RIEN '
     + 'D’AUTRE », la limite connue) — et il est suivi de « VERSION PRÉCÉDENTE : \'2026-12-05\' »',
-  histoire.startsWith('/* 16/12/2026 — VALIDER ET NUMÉROTER UN DEVIS') && ATTENDUS_HISTOIRE.every((x) => histoire.includes(x))
+  histoire.startsWith('/* 17/12/2026 — VALIDER ET NUMÉROTER UN DEVIS') && ATTENDUS_HISTOIRE.every((x) => histoire.includes(x))
     && apresVersion.slice(finHist + 2).trimStart().startsWith("/* VERSION PRÉCÉDENTE : '2026-12-05'. */"),
   histoire ? ATTENDUS_HISTOIRE.filter((x) => !histoire.includes(x)).map((x) => `« ${x} » manque`).join(' · ') || 'la suite'
     : 'aucun bloc juste après VERSION');

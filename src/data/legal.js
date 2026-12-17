@@ -29,8 +29,8 @@
  * « quelque chose », sans savoir quoi. À changer à chaque modification de
  * fond des textes ci-dessous.
  */
-export const VERSION = '2026-12-16';
-/* 16/12/2026 — VALIDER ET NUMÉROTER UN DEVIS (étape 2c-3b-4b ; sections 49.4
+export const VERSION = '2026-12-17';
+/* 17/12/2026 — VALIDER ET NUMÉROTER UN DEVIS (étape 2c-3b-4b ; sections 49.4
    octies, 55 et 56 de `schema.sql`, déjà sur la vraie base ; plan v2 de la
    reprise, §E ; décisions du propriétaire du 10/12 — Q1 : « Valider et
    numéroter », Q2 : un devis validé se supprime en entier, Q3 : la phrase
@@ -92,7 +92,15 @@ export const VERSION = '2026-12-16';
        Q3 du 10/12).
    Cette version prend la date du commit des textes (16/12/2026, heure de
    Paris) — jamais plus loin que le lendemain du jour où l'on publie, sinon
-   la base range la trace d'acceptation à vide (`verifier-legal`). */
+   la base range la trace d'acceptation à vide (`verifier-legal`).
+   CORRIGÉ LE 17/12/2026, AVANT TOUTE PUBLICATION (la relecture de 4b,
+   DROIT-2) : un devis validé garde aussi, d'un sous-traitant qu'il nomme,
+   « ce qui est dit de son label » (les deux branches de « Les clients que
+   vous enregistrez »). Le texte du 16/12 n'a été mis sur aucun téléphone
+   (ses commits le défendaient) et personne ne l'a accepté ; mais les
+   corrections sont commitées un autre jour, donc `VERSION` prend la date de
+   ce jour (la règle du 24/10 : deux textes ne portent jamais la même
+   version). */
 /* VERSION PRÉCÉDENTE : '2026-12-05'. */
 /* 05/12/2026 — LA PRÉSENTATION DE VOS DEVIS ET VOTRE LOGO (étape « modèles
    et logo », M2 ; sections 46.1 bis et 54 de `schema.sql`, cahier M2 §6.4 ;
