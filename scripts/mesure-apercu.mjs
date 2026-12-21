@@ -2160,7 +2160,11 @@ if (SANS_APPLICATION) {
     const TVZ = TEXTES_DE_LA_VALIDATION;
     const CLES_DES_PHRASES = ['pasSurCetAppareil', 'basePasPrete', 'mettreAJour', 'motifsNonLus', 'completer', 'presentationInconnue',
       'revenirALaPresentation', 'logoNonLu', 'logoIncomplet', 'logoAChoisir', 'marqueursSurLaPage', 'nonValide',
-      'etapeEnregistrement', 'etapeValidation', 'etapeFabrication', 'etapeRangement'];
+      'etapeEnregistrement', 'etapeValidation', 'etapeFabrication', 'etapeRangement',
+      /* AJOUTÉE EN LE DISANT (essai sur l'iPhone du 21/12) : la phrase de
+         l'issue `inconnue` — une erreur sortie de la chaîne —, que la zone
+         porte à la place du bouton. */
+      'erreurDeLaChaine'];
     const PHRASES_DE_LA_ZONE = CLES_DES_PHRASES.flatMap((k) => (k === 'revenirALaPresentation'
       ? ['Épuré', 'Classique', 'Compact'].map((nom) => ({ cle: `${k} (${nom})`, texte: TVZ[k].replace('%', nom) }))
       : [{ cle: k, texte: TVZ[k] }]));

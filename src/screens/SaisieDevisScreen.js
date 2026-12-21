@@ -179,7 +179,7 @@ import {
 } from '../lib/devis-pdf';
 /* 2c-3b-4b : la chaîne elle-même (pure, faite tourner sous `node`) et le
    verrou par devis, partagé avec la fiche d'un devis validé (§A.5). */
-import { validerEtRanger, VERROU_DES_DEVIS } from '../lib/validation-devis';
+import { validerEtRanger, VERROU_DES_DEVIS, issueDUneErreurDeLaChaine } from '../lib/validation-devis';
 /* 2c-3a : le MIROIR de l'instantané et le diagnostic par chemins — appelés
    SEULEMENT dans la branche « if (__DEV__) { … } » de `lireLApercu` (la
    comparaison d'Opus Dev) ; et la version de la forme que cette application
@@ -1314,9 +1314,10 @@ export default function SaisieDevisScreen({
          (OP003, `fige_le_devis`, `fige_la_ligne_de_devis`) — une version
          ancienne de l'application, deux appareils. Rien ne s'écrira plus
          sur ce devis : la saisie se ferme et sa fiche s'ouvre, avec la
-         phrase de la base. */
+         phrase de la base. L'identifiant est celui de la SAISIE : un
+         brouillon créé dans la séance n'en a pas dans son état (21/12). */
       if (ev.type === 'etat' && ev.etat === 'echec' && ev.erreur && ev.erreur.code === 'OP003') {
-        passerALaFiche({ ...devisRef.current, statut: 'remis' }, messageClair(ev.erreur));
+        passerALaFiche({ ...devisRef.current, id: devisIdInitial, statut: 'remis' }, messageClair(ev.erreur));
         return;
       }
       if (ev.type === 'etat') {
@@ -2253,7 +2254,7 @@ export default function SaisieDevisScreen({
       if (e && e.code === 'OP003' && rappels.current.onDevisValide) {
         if (!passationFaite.current) {
           passationFaite.current = true;
-          rappels.current.onDevisValide({ ...devisRef.current, statut: 'remis' }, messageClair(e));
+          rappels.current.onDevisValide({ ...devisRef.current, id: devisIdInitial, statut: 'remis' }, messageClair(e));
         }
         return;
       }
@@ -2622,12 +2623,17 @@ export default function SaisieDevisScreen({
      `VERSIONS_DU_RENDU` (N9), jamais de la séance ; `etat` est
      `seance.pourValider()` lu À L'APPUI. L'entreprise du document : celle
      du devis RELU après le numéro (la chaîne relit toujours avant
-     d'envoyer) — un brouillon neuf n'a pas encore la sienne. */
+     d'envoyer) — un brouillon neuf n'a pas encore la sienne.
+     L'IDENTIFIANT DU DEVIS est celui de la SAISIE (`devisIdInitial`, le même
+     que `f.devisId()`), jamais `devisRef.current.id` : un brouillon créé
+     dans la séance naît de `ouverture.valeurs`, SANS `id` — son identifiant
+     vit dans la file. `d.id` y valait `undefined`, et la chaîne levait
+     « il manque devisId » (essai sur l'iPhone du 21/12). */
   const outilsDeLaValidation = (seance, etat) => {
     const d = devisRef.current || {};
     let proIdRelu = d.proId ?? null;
     return {
-      devisId: d.id,
+      devisId: devisIdInitial,
       proId: proIdRelu,
       plateforme: Platform.OS,
       etat,
@@ -2676,26 +2682,41 @@ export default function SaisieDevisScreen({
        retoucherait. La chaîne annonce ensuite elle-même chaque étape. */
     setEtapeChaine('enregistrement');
     let r = null;
+    /* RIEN NE SORT D'ICI EN EXCEPTION (essai sur l'iPhone du 21/12) : une
+       erreur de la chaîne — ou de la fabrique de ses outils — devenait une
+       promesse rejetée que personne n'attrapait : l'écran rouge d'Opus Dev,
+       rien du tout dans une version publiée, et le bouton restait. Elle
+       devient une issue (`inconnue`) qui ne dit pas si le devis a été validé
+       — on ne sait pas où elle est née — et renvoie à « Mes devis » ; le
+       verrou de la chaîne est rendu par le `finally`, comme toujours. En
+       développement, l'erreur se dit en avertissement (jaune, sans écran
+       rouge) : sur un défaut qu'on ne reproduit pas, c'est la seule donnée. */
     try {
       r = await validerEtRanger(outilsDeLaValidation(seance, etat));
+    } catch (e) {
+      if (__DEV__) console.warn('[validation] La chaîne a levé :', e && e.message ? e.message : e);
+      r = issueDUneErreurDeLaChaine();
     } finally {
       validationRef.current = false;
       if (monte.current) setEtapeChaine(null);
     }
     if (r.interrompu === true) return;
+    /* LES PASSATIONS portent l'identifiant de la SAISIE : un brouillon créé
+       dans la séance n'a pas d'`id` dans son état (`outilsDeLaValidation`),
+       et sans lui `OpusApp` revenait en arrière au lieu d'ouvrir la fiche. */
     if (r.ok === true || r.numerote === true) {
       if (passationFaite.current) return;
       passationFaite.current = true;
       if (rappels.current.onDevisNumerote) rappels.current.onDevisNumerote(r);
       else if (rappels.current.onDevisValide) {
-        rappels.current.onDevisValide({ ...devisRef.current, ...(r.devis || {}), statut: 'remis' }, r.phrase);
+        rappels.current.onDevisValide({ ...devisRef.current, id: devisIdInitial, ...(r.devis || {}), statut: 'remis' }, r.phrase);
       }
       return;
     }
     if (r.passation === true) {
       if (passationFaite.current) return;
       passationFaite.current = true;
-      if (rappels.current.onDevisValide) rappels.current.onDevisValide({ ...devisRef.current, statut: 'remis' }, r.phrase);
+      if (rappels.current.onDevisValide) rappels.current.onDevisValide({ ...devisRef.current, id: devisIdInitial, statut: 'remis' }, r.phrase);
       return;
     }
     if (!monte.current) return;

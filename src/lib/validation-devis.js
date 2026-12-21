@@ -328,6 +328,22 @@ export function issueInconnue(e, etape) {
   });
 }
 
+/**
+ * UNE ERREUR QUI SORT DE LA CHAÎNE ELLE-MÊME (essai sur l'iPhone du 21/12 :
+ * « validerEtRanger : il manque devisId », une promesse rejetée que personne
+ * n'attrapait — l'écran rouge d'Opus Dev, et rien du tout dans une version
+ * publiée). `validerEtRanger` ne lève qu'à l'entrée, pour un outil
+ * manquant ; mais la saisie attrape TOUT ce qui sort de son appel (la
+ * fabrique des outils comprise) et en fait cette issue : genre `inconnue`,
+ * ni succès, ni numéro, ni passation. Elle ne sait pas OÙ l'erreur est née,
+ * donc elle ne dit pas si le devis a été validé — elle renvoie à « Mes
+ * devis » (`erreurDeLaChaine`) ; et la carte ne rend pas le bouton
+ * « Valider et numéroter » : rejouer la chaîne rejouerait la même erreur.
+ */
+export function issueDUneErreurDeLaChaine() {
+  return issue('inconnue', { cle: 'erreurDeLaChaine', phrase: T.erreurDeLaChaine });
+}
+
 /* `messageClair`, sur ce qu'un outil a pu rendre : une erreur sans message
    (un objet qui ne porte qu'un code) donnerait « [object Object] » ; on lui
    passe alors une erreur vide qui garde le code. Et la phrase commence par
@@ -497,7 +513,9 @@ const OUTILS_DE_LA_CHAINE = Object.freeze([
  * MANQUANT lève, avant tout : c'est une faute de programmation.
  *
  * Rend une ISSUE (`issue()`) : `occupe`, `bloque`, `interrompu`, `refus`,
- * `reessayable`, `coupure`, `passation`, `numerote` ou `ok`.
+ * `reessayable`, `coupure`, `passation`, `numerote` ou `ok`. (`inconnue`
+ * n'est jamais rendue par elle : c'est la saisie qui la fait, d'une erreur
+ * qui sort de cet appel — `issueDUneErreurDeLaChaine`.)
  *
  * LES GARANTIES (le contrôle les fait tenir, scénario par scénario) :
  *   1. après le numéro, aucune issue ne rend `suite: 'valider'` ;

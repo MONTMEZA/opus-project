@@ -208,13 +208,19 @@ export default function ApercuDevis({
      trois gardes, telles quelles. */
   const decision = peutValider(etat, plateforme);
   const enChaine = typeof etapeDeLaChaine === 'string' && etapeDeLaChaine !== '';
-  const boutonValider = !enChaine && !(issue && issue.genre === 'refus') && decision.visible === true && decision.suite === 'valider';
+  /* UNE ERREUR SORTIE DE LA CHAÎNE (issue `inconnue`, 21/12) : on ne sait
+     pas si le devis a été validé — ni le bouton (rejouer rejouerait la même
+     erreur), ni « n’a pas été validé » (ce serait peut-être faux) : sa
+     phrase, qui renvoie à « Mes devis ». */
+  const issueInconnue = !!issue && issue.genre === 'inconnue';
+  const boutonValider = !enChaine && !(issue && issue.genre === 'refus') && !issueInconnue && decision.visible === true && decision.suite === 'valider';
   const boutonRefaire = !enChaine && (decision.suite === 'refaire' || (issue && issue.genre === 'refus' && issue.suite === 'refaire'));
   const phraseNonValide = !enChaine && issue && issue.genre === 'refus' && issue.suite === 'revenir';
+  const phraseInconnue = !enChaine && issueInconnue;
   /* La zone de validation PARLE-t-elle ? (la même suite de conditions que
      son rendu, plus bas). Si oui, A9 ne se pose pas au-dessus du document
      (CODE-6) : elle reste dans « Ce que montre cet aperçu ». */
-  const zoneParle = !!(enChaine || boutonValider || boutonRefaire || phraseNonValide || decision.phrase);
+  const zoneParle = !!(enChaine || boutonValider || boutonRefaire || phraseNonValide || phraseInconnue || decision.phrase);
   /* La PREMIÈRE ligne du dépliant : la phrase d'un refus (la base l'a dit,
      le bandeau aussi), ou celle d'une règle qui propose « Refaire
      l’aperçu » — la rangée n'a pas la place de la dire. */
@@ -458,6 +464,12 @@ export default function ApercuDevis({
         <View style={s.zone}>
           <View style={s.zoneEnfant}>
             <Text style={s.zonePhrase} numberOfLines={2}>{TV.nonValide}</Text>
+          </View>
+        </View>
+      ) : phraseInconnue ? (
+        <View style={s.zone}>
+          <View style={s.zoneEnfant}>
+            <Text style={s.zonePhrase} numberOfLines={2}>{TV.erreurDeLaChaine}</Text>
           </View>
         </View>
       ) : decision.phrase ? (

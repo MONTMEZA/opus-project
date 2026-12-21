@@ -10501,14 +10501,16 @@ await sousGarde('H.2', async () => {
      document 42 % de la hauteur à 320 × 568 (MESURÉ). A9 ne se pose plus
      au-dessus du document QUAND LA ZONE PARLE (`!zoneParle`) — elle reste
      dans « Ce que montre cet aperçu » — et `zoneParle` reprend EXACTEMENT
-     les conditions du rendu de la zone. `mesure-apercu` II.11 le mesure. */
+     les conditions du rendu de la zone. `mesure-apercu` II.11 le mesure.
+     CHANGÉ EN LE DISANT (21/12) : la zone a une branche de plus, la phrase
+     de l'issue `inconnue` (`phraseInconnue`) — `zoneParle` la reprend. */
   const zoneParleDef = (corpsAp.match(/const zoneParle = [^;]+;/) || [''])[0];
   verifier('H.2 M2 : A9 est AU-DESSUS du document, sur l’iPhone ET au navigateur — la première expression de la vue du document, sans '
     + '`surLeTelephone` (ECT-9, S114) — et seulement quand la zone de validation ne parle pas (CODE-6), `zoneParle` étant les conditions '
     + 'mêmes du rendu de la zone',
   vueDoc.length === 1 && a9 === reduit('{logoIllisible(etat.faits) && !zoneParle && <Text style={s.phrase}>{TEXTES_DE_L_ECRAN.logoIllisible}</Text>}')
     && posA9 < posAff
-    && zoneParleDef === 'const zoneParle = !!(enChaine || boutonValider || boutonRefaire || phraseNonValide || decision.phrase);',
+    && zoneParleDef === 'const zoneParle = !!(enChaine || boutonValider || boutonRefaire || phraseNonValide || phraseInconnue || decision.phrase);',
   `${vueDoc.length} vue(s) du document ; première expression : ${a9.slice(0, 160)} ; ${zoneParleDef}`);
   /* L'ANCIENNE PHRASE a quitté tout `src/` (S32). */
   const anciennes = spawnSync('git', ['grep', '-l', 'La présentation changera avec les trois modèles', '--', 'src'], { encoding: 'utf8' }).stdout.trim();
@@ -11612,10 +11614,16 @@ await sousGarde('G.8', async () => {
   const DECLARATIONS = {
     decision: 'const decision = peutValider(etat, plateforme);',
     enChaine: "const enChaine = typeof etapeDeLaChaine === 'string' && etapeDeLaChaine !== '';",
-    /* (d) LES TROIS GARDES DE §D.1, TELLES QUELLES. */
-    boutonValider: "const boutonValider = !enChaine && !(issue && issue.genre === 'refus') && decision.visible === true && decision.suite === 'valider';",
+    /* (d) LES TROIS GARDES DE §D.1, TELLES QUELLES. CHANGÉ EN LE DISANT
+       (essai sur l'iPhone du 21/12, « il manque devisId ») : une erreur
+       sortie de la chaîne devient l'issue `inconnue` — on ne sait pas si le
+       devis a été validé : ni le bouton (rejouer rejouerait la même
+       erreur), ni « n’a pas été validé » (peut-être faux) ; sa phrase. */
+    issueInconnue: "const issueInconnue = !!issue && issue.genre === 'inconnue';",
+    boutonValider: "const boutonValider = !enChaine && !(issue && issue.genre === 'refus') && !issueInconnue && decision.visible === true && decision.suite === 'valider';",
     boutonRefaire: "const boutonRefaire = !enChaine && (decision.suite === 'refaire' || (issue && issue.genre === 'refus' && issue.suite === 'refaire'));",
     phraseNonValide: "const phraseNonValide = !enChaine && issue && issue.genre === 'refus' && issue.suite === 'revenir';",
+    phraseInconnue: 'const phraseInconnue = !enChaine && issueInconnue;',
     premiereLigne: "const premiereLigne = enChaine ? null : (issue && issue.genre === 'refus' && issue.phrase ? issue.phrase : (decision.suite === 'refaire' ? decision.phrase : null));",
     phraseAAnnoncer: "const phraseAAnnoncer = !enChaine && decision.suite === 'refaire' ? decision.phrase : null;",
   };
@@ -11654,7 +11662,9 @@ await sousGarde('G.8', async () => {
     && iConf > 0 && iAnn > iConf, `${decl('ouvrirConfirmation')} | ${feuille.slice(0, 200)}`);
   /* (e) JAMAIS « Réessayer » sur un refus définitif : la zone n'a QUE ses
      cinq branches, en toutes lettres, et « Réessayer » ne vit que dans le
-     refus de la SÉANCE (l'aperçu qui n'a pas pu se faire). */
+     refus de la SÉANCE (l'aperçu qui n'a pas pu se faire). SIX branches
+     depuis l'essai sur l'iPhone du 21/12 (CHANGÉ EN LE DISANT) : l'issue
+     `inconnue` porte sa phrase, `TV.erreurDeLaChaine`, sans bouton. */
   const zones = noeudsDe(sf, (n) => ts.isJsxExpression(n) && n.expression && ts.isConditionalExpression(n.expression)
     && imp(n.expression.condition) === 'enChaine');
   const ZONE = '{enChaine ? (<View style={s.zone} accessibilityLiveRegion="polite"> <View style={s.zoneEnfant}> <Text style={s.zonePhrase} '
@@ -11662,6 +11672,8 @@ await sousGarde('G.8', async () => {
     + 'label={TV.valider} onPress={ouvrirConfirmation} style={s.zoneBouton}/> </View>) : boutonRefaire ? (<View style={s.zone}> <BtnMain '
     + 'label={TV.refaireLApercu} onPress={() => { if (onRefaire) onRefaire(); }} style={s.zoneBouton}/> </View>) : phraseNonValide ? (<View '
     + 'style={s.zone}> <View style={s.zoneEnfant}> <Text style={s.zonePhrase} numberOfLines={2}>{TV.nonValide}</Text> </View> </View>) : '
+    + 'phraseInconnue ? (<View style={s.zone}> <View style={s.zoneEnfant}> <Text style={s.zonePhrase} numberOfLines={2}>{TV.erreurDeLaChaine}'
+    + '</Text> </View> </View>) : '
     + 'decision.phrase ? (<View style={s.zone}> <View style={s.zoneEnfant}> <Text style={s.zonePhrase} numberOfLines={2}>{decision.phrase}'
     + '</Text> </View> </View>) : null}';
   const reessayer = noeudsDe(sf, (n) => ts.isPropertyAccessExpression(n) && imp(n) === 'BOUTONS.reessayer');

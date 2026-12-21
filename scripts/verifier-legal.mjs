@@ -4662,15 +4662,19 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
     'fabricationSurIphone', 'fabricationRefusee', 'documentTropLourd', 'validationEnCours', 'pasValide', 'refaireLApercu', 'nonValide',
     'pasSurCetAppareil', 'basePasPrete', 'mettreAJour', 'motifsNonLus', 'completer', 'presentationInconnue', 'revenirALaPresentation',
     'logoNonLu', 'logoIncomplet', 'logoAChoisir', 'marqueursSurLaPage', 'rouvrir', 'ranger', 'ouvrirSurIphone', 'rangerSurIphone',
-    'telechargementImpossible', 'documentAbsent', 'documentRange', 'gesteEnCours', 'suppressionEchecDevisSansDocument'];
+    'telechargementImpossible', 'documentAbsent', 'documentRange', 'gesteEnCours', 'suppressionEchecDevisSansDocument',
+    /* AJOUTÉE EN LE DISANT (essai sur l'iPhone du 21/12, « il manque
+       devisId ») : l'issue d'une erreur sortie de la chaîne. Classée de 4b,
+       donc jugée par la règle de vocabulaire. */
+    'erreurDeLaChaine'];
   const toutes = Object.keys(TV4b);
   const nonClassees = toutes.filter((k) => !CLES_4A.includes(k) && !CLES_4B.includes(k));
   const enDouble = CLES_4A.filter((k) => CLES_4B.includes(k));
   const fantomes = [...CLES_4A, ...CLES_4B].filter((k) => !toutes.includes(k));
-  verifier('N28bis les clés de `TEXTES_DE_LA_VALIDATION` : 41 « de 4a » et 41 « de 4b », écrites en toutes lettres ; CHAQUE clé classée '
-    + 'une fois — une clé nouvelle se classe, et si elle est de 4b, la règle de vocabulaire la juge',
-  CLES_4A.length === 41 && CLES_4B.length === 41 && nonClassees.length === 0 && enDouble.length === 0 && fantomes.length === 0
-    && toutes.length === 82, `non classées : ${nonClassees.join(', ')} ; en double : ${enDouble.join(', ')} ; fantômes : ${fantomes.join(', ')}`);
+  verifier('N28bis les clés de `TEXTES_DE_LA_VALIDATION` : 41 « de 4a » et 42 « de 4b » (`erreurDeLaChaine` depuis le 21/12), écrites en '
+    + 'toutes lettres ; CHAQUE clé classée une fois — une clé nouvelle se classe, et si elle est de 4b, la règle de vocabulaire la juge',
+  CLES_4A.length === 41 && CLES_4B.length === 42 && nonClassees.length === 0 && enDouble.length === 0 && fantomes.length === 0
+    && toutes.length === 83, `non classées : ${nonClassees.join(', ')} ; en double : ${enDouble.join(', ')} ; fantômes : ${fantomes.join(', ')}`);
   /* La liste FERMÉE des textes de 4b : un NOM, et son texte. N28 : un nom
      sans texte (une clé retirée, un fragment qui n'est plus à sa place)
      rougit — la règle ne juge pas du vide. */
@@ -4715,7 +4719,8 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
   ];
   const sansTexte = TEXTES_4B.filter(([, t]) => typeof t !== 'string' || !t.trim()).map(([n]) => n);
   verifier(`N28 chacun des ${TEXTES_4B.length} noms de la liste FERMÉE des textes de 4b a son texte — un nom sans texte rougit (la règle de vocabulaire ne juge pas du vide)`,
-    sansTexte.length === 0 && TEXTES_4B.length === 41 + 3 + 1 + 12 + 10, sansTexte.join(', '));
+    /* 42 clés depuis le 21/12 (`erreurDeLaChaine`, CHANGÉ EN LE DISANT). */
+    sansTexte.length === 0 && TEXTES_4B.length === 42 + 3 + 1 + 12 + 10, sansTexte.join(', '));
   const L4 = '(?<![\\p{L}_])';
   const R4 = '(?![\\p{L}_])';
   const MOTS_INTERDITS_4B = [
@@ -4749,7 +4754,7 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
   const contrat = fragment('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT');
   const contrat4b = contrat.slice(contrat.indexOf('Un devis validé'));
   MOTS_INTERDITS_4B.filter(([mot]) => mot !== 'artisan').forEach(([mot, re]) => { if (re.test(contrat4b)) fautesVocab.push(`branche du contrat : « ${mot} »`); });
-  verifier('la règle de vocabulaire sur la liste FERMÉE des textes écrits par 4b (les 41 clés, les phrases du module, la bande du navigateur, '
+  verifier('la règle de vocabulaire sur la liste FERMÉE des textes écrits par 4b (les 42 clés, les phrases du module, la bande du navigateur, '
     + 'la CGU, les fragments de §E.2, et les dix textes de DROIT-9) : aucun « remis », « envoyé », « engage », « vérifi », « certifi », '
     + '« agréé », « garanti », « artisan », ni le nom « envoi » (DROIT-1) '
     + '— seule la branche du contrat garde « l’artisan », et la consigne « vérifiez votre réseau » ; « enverrez » n’est pas « envoyé »',

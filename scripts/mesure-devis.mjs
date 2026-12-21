@@ -11756,53 +11756,65 @@ const confirmerLaValidation4b = async () => {
   await toucher(boutonValider4b().last());
 };
 
+/* « MON ENTREPRISE » COMPLÉTÉE PAR L'ÉCRAN, depuis la liste « Pour le
+   remettre » d'un devis ouvert (capital, médiateur, conditions, puis
+   « Je ne facture pas de frais de déplacement ») — sortie de la section 4b
+   le 21/12, pour servir aussi au brouillon créé dans la séance. */
+const completerLEntreprise4b = async () => {
+  await ouvrirLaListe();
+  await toucher(bouton(POINTS_DEMO[0]));
+  await parLibelle('Fermer « Mon entreprise »').waitFor({ timeout: 6000 });
+  await bouton('Enregistrer mes informations de devis').waitFor({ timeout: 6000 });
+  await attendre(600);
+  await toucher(page.getByRole('radio', { name: 'Un montant', exact: true }));
+  await toucher(parLibelle('Capital social, en euros'));
+  await taper('1000');
+  await toucher(parLibelle('Choisir mon médiateur dans la liste officielle'));
+  await parLibelle('Chercher un médiateur dans la liste officielle').waitFor({ timeout: 6000 });
+  await toucher(page.getByRole('button', { name: /\. Site\s*:\s/ }).first());
+  const adresse = page.getByPlaceholder(/^Telle qu.elle figure sur votre contrat/).first();
+  await adresse.waitFor({ timeout: 6000 });
+  await toucher(adresse);
+  await taper('Adresse de démonstration du médiateur');
+  await toucher(page.getByPlaceholder(/^Comment se déroulent vos travaux/).first());
+  await taper('Texte de démonstration — vos modalités d’exécution.');
+  await toucher(page.getByPlaceholder(/^Comment un client vous adresse une réclamation/).first());
+  await taper('Texte de démonstration — vos réclamations.');
+  await enregistrerMonEntreprise();
+  await jusqua(async () => (await pointsDeLEntreprise()) === 1, DELAI_ECRITURE + 4000);
+  await toucher(bouton(POINTS_DEMO[4]));
+  await parLibelle('Fermer « Mon entreprise »').waitFor({ timeout: 6000 });
+  await bouton('Enregistrer mes informations de devis').waitFor({ timeout: 6000 });
+  await attendre(600);
+  await toucher(page.getByRole('switch', { name: /^Je ne facture pas de frais de déplacement/ }).first());
+  await enregistrerMonEntreprise();
+  exiger(await jusqua(async () => (await pointsDeLEntreprise()) === 0, DELAI_ECRITURE + 4000), '« Votre entreprise — aucun point »');
+  await fermerLaListe();
+};
+/* Une démonstration NEUVE (la page rechargée), sur le compte pro. */
+const demonstrationNeuve4b = async () => {
+  await page.goto(`http://localhost:${PORT}`, { waitUntil: 'domcontentloaded' });
+  await jusqua(async () => (await page.getByText('JE SUIS UN PROFESSIONNEL').count()) > 0
+    || (await page.getByRole('tab', { name: 'Profil' }).count()) > 0, 120000, 500);
+  if (await page.getByText('JE SUIS UN PROFESSIONNEL').count()) {
+    await toucher(page.getByText('JE SUIS UN PROFESSIONNEL').first());
+    await attendre(3000);
+  }
+  if (await page.getByText('Plus tard').first().count()) { await toucher(page.getByText('Plus tard').first()); await attendre(800); }
+  exiger(/MODE DÉMONSTRATION/.test(await texte()), 'la page rechargée est en démonstration, sur le compte pro');
+};
+
 await section('2c-3b-4b : « Valider et numéroter » — le bouton (44 × 361 à 393, 44 × 288 à 320), la feuille exacte, OP029 (« Refaire l’aperçu », un aller-retour de présentation : B23), OP031, la chaîne tenue, puis la chaîne jusqu’au bout (au navigateur : « se fabrique sur iPhone », en ROUGE), la fiche « à ranger » et « Mes devis » (plan v2 §F.4)', async () => {
   const tailleAvant = page.viewportSize();
   let etape = 'la démonstration neuve';
   try {
     await page.setViewportSize({ width: 393, height: 852 });
-    await page.goto(`http://localhost:${PORT}`, { waitUntil: 'domcontentloaded' });
-    await jusqua(async () => (await page.getByText('JE SUIS UN PROFESSIONNEL').count()) > 0
-      || (await page.getByRole('tab', { name: 'Profil' }).count()) > 0, 120000, 500);
-    if (await page.getByText('JE SUIS UN PROFESSIONNEL').count()) {
-      await toucher(page.getByText('JE SUIS UN PROFESSIONNEL').first());
-      await attendre(3000);
-    }
-    if (await page.getByText('Plus tard').first().count()) { await toucher(page.getByText('Plus tard').first()); await attendre(800); }
-    exiger(/MODE DÉMONSTRATION/.test(await texte()), 'la page rechargée est en démonstration, sur le compte pro');
+    await demonstrationNeuve4b();
     await allerAMesDevis();
     await ouvrirLeDevis('Muret de clôture');
 
     etape = '« Mon entreprise » complétée par l’écran';
-    await ouvrirLaListe();
-    await toucher(bouton(POINTS_DEMO[0]));
-    await parLibelle('Fermer « Mon entreprise »').waitFor({ timeout: 6000 });
-    await bouton('Enregistrer mes informations de devis').waitFor({ timeout: 6000 });
-    await attendre(600);
-    await toucher(page.getByRole('radio', { name: 'Un montant', exact: true }));
-    await toucher(parLibelle('Capital social, en euros'));
-    await taper('1000');
-    await toucher(parLibelle('Choisir mon médiateur dans la liste officielle'));
-    await parLibelle('Chercher un médiateur dans la liste officielle').waitFor({ timeout: 6000 });
-    await toucher(page.getByRole('button', { name: /\. Site\s*:\s/ }).first());
-    const adresse = page.getByPlaceholder(/^Telle qu.elle figure sur votre contrat/).first();
-    await adresse.waitFor({ timeout: 6000 });
-    await toucher(adresse);
-    await taper('Adresse de démonstration du médiateur');
-    await toucher(page.getByPlaceholder(/^Comment se déroulent vos travaux/).first());
-    await taper('Texte de démonstration — vos modalités d’exécution.');
-    await toucher(page.getByPlaceholder(/^Comment un client vous adresse une réclamation/).first());
-    await taper('Texte de démonstration — vos réclamations.');
-    await enregistrerMonEntreprise();
-    await jusqua(async () => (await pointsDeLEntreprise()) === 1, DELAI_ECRITURE + 4000);
-    await toucher(bouton(POINTS_DEMO[4]));
-    await parLibelle('Fermer « Mon entreprise »').waitFor({ timeout: 6000 });
-    await bouton('Enregistrer mes informations de devis').waitFor({ timeout: 6000 });
-    await attendre(600);
-    await toucher(page.getByRole('switch', { name: /^Je ne facture pas de frais de déplacement/ }).first());
-    await enregistrerMonEntreprise();
-    exiger(await jusqua(async () => (await pointsDeLEntreprise()) === 0, DELAI_ECRITURE + 4000), '« Votre entreprise — aucun point »');
-    await fermerLaListe();
+    await completerLEntreprise4b();
 
     etape = 'le bouton';
     await ouvrirLApercu4b();
@@ -11955,6 +11967,124 @@ await section('2c-3b-4b : « Valider et numéroter » — le bouton (44 × 361 �
     throw new Error(`${etape} : ${e && e.message}`);
   } finally {
     await page.evaluate(() => { if (typeof globalThis.__opusValidationDemo === 'function') globalThis.__opusValidationDemo(null); }).catch(() => {});
+    await page.setViewportSize(tailleAvant).catch(() => {});
+    await attendre(400);
+  }
+});
+
+/* ======================================================================== */
+/*  ESSAI SUR L'IPHONE DU 21/12 — « VALIDERETRANGER : IL MANQUE DEVISID ».   */
+/*  Le propriétaire a CRÉÉ un brouillon dans la séance, l'a complété, et     */
+/*  « Valider et numéroter » a levé : `outilsDeLaValidation` donnait à la    */
+/*  chaîne `devisRef.current.id`, que n'a pas un brouillon neuf (il naît de  */
+/*  `ouverture.valeurs`, son identifiant vit dans la file). La section 4b    */
+/*  ne validait qu'un devis DÉJÀ en base à l'ouverture de la saisie          */
+/*  (« Muret de clôture ») : elle ne pouvait pas le voir. Ce geste refait    */
+/*  celui du propriétaire, au doigt : « Nouveau devis », chaque point fermé  */
+/*  par l'écran, « Valider et numéroter » — et va au bout (le numéro, la      */
+/*  fiche, « Mes devis »), sans aucune erreur de page. Éprouvé sur le code   */
+/*  du 17/12 (942bb14) : il rougit.                                          */
+/* ======================================================================== */
+await section('2c-3b-4b : un brouillon CRÉÉ DANS LA SÉANCE se valide — « Nouveau devis », chaque point fermé par l’écran, « Valider et numéroter », le numéro, la fiche « à ranger » et « Mes devis », aucune erreur de page (essai sur l’iPhone du 21/12, « il manque devisId »)', async () => {
+  const tailleAvant = page.viewportSize();
+  const erreursAvant = erreursPage.length;
+  let etape = 'la démonstration neuve';
+  try {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await demonstrationNeuve4b();
+    const { annee } = jourDeParis4b();
+    const NUMERO = `DEV-${annee}-0003`;
+    const OBJET = 'Chaperon de muret (brouillon de la séance)';
+
+    etape = '« Nouveau devis »';
+    await allerAMesDevis();
+    await toucher(page.getByText('Nouveau devis', { exact: true }).first());
+    await page.getByText(BANDEAU).first().waitFor({ timeout: 8000 });
+    await attendre(800);
+    /* Le premier geste : le délai par défaut — le brouillon naît en base. */
+    await toucher(bouton('Dans les 30 jours suivant la signature du devis'));
+    await jusqua(async () => COMPTE.test(await libelleLigne()), DELAI_ECRITURE + 2000);
+    await toucher(parLibelle('Objet du devis'));
+    await taper(OBJET);
+    await parLibelle('Objet du devis').evaluate((e) => e.blur());
+    await attendre(600);
+
+    etape = '« Mon entreprise » complétée par l’écran';
+    await completerLEntreprise4b();
+
+    etape = 'le client et « à quel titre »';
+    await ouvrirLaListe();
+    await toucher(bouton('Choisir le client'));
+    await page.getByRole('button', { name: /Mme Martin/ }).first().waitFor({ timeout: 6000 });
+    await toucher(page.getByRole('button', { name: /Mme Martin/ }).first());
+    await jusqua(async () => (await enCarte()) && !(await texte()).includes('Ce devis ne s’adresse encore à personne'), DELAI_ECRITURE + 2000);
+    await fermerLaListe();
+    await toucher(bouton('Oui, à titre privé'));
+    await attendre(800);
+
+    etape = 'un poste';
+    await toucher(parLibelle('Ajouter un premier poste chiffré'));
+    await viderEtTaper(parLibelle('Désignation de la ligne'), 'Pose de chaperon');
+    await toucher(parLibelle('forfait'));
+    await viderEtTaper(parLibelle('Quantité'), '1');
+    await viderEtTaper(parLibelle('Prix unitaire HT'), '120');
+    await toucher(parLibelle('TVA à 20 %'));
+    await fermerCarte();
+    await attendre(800);
+
+    etape = '« Conditions », « Déchets », « Énergie »';
+    await toucher(page.getByRole('button', { name: /^Conditions : / }).first());
+    await bouton('Valable 30 jours').waitFor({ timeout: 6000 });
+    await toucher(bouton('Valable 30 jours'));
+    await toucher(bouton(GRATUIT_2B4));
+    await toucher(parLibelle(RETOUR_CONDITIONS_DEVIS));
+    await attendre(600);
+    await toucher(page.getByRole('button', { name: /^Déchets : / }).first());
+    await bouton(NON_DECHETS).waitFor({ timeout: 6000 });
+    await toucher(bouton(NON_DECHETS));
+    await toucher(parLibelle(RETOUR_DECHETS_DEVIS));
+    await attendre(600);
+    await toucher(page.getByRole('button', { name: /^Énergie \(label RGE\) : / }).first());
+    await bouton(AUCUN_TRAVAUX).waitFor({ timeout: 6000 });
+    await toucher(bouton(AUCUN_TRAVAUX));
+    await toucher(parLibelle(RETOUR_ENERGIE_DEVIS));
+    const complet = await jusqua(async () => (await libelleLigne()) === 'Pour le remettre : ce devis — aucun point · votre entreprise — aucun point. Ouvrir la liste',
+      DELAI_ECRITURE + 4000);
+    verifier('le brouillon créé dans la séance, complété par l’écran : « ce devis — aucun point · votre entreprise — aucun point »',
+      !!complet, await libelleLigne());
+
+    etape = 'le bouton et la confirmation';
+    await ouvrirLApercu4b();
+    verifier('son aperçu : UN bouton « Valider et numéroter »', (await boutonValider4b().count()) === 1);
+    const erreursAvantLaChaine = erreursPage.length;
+    await confirmerLaValidation4b();
+    const PHRASE = `Devis validé : ${NUMERO}. Son document se fabrique sur iPhone : ouvrez ce devis dans Opus sur votre iPhone, puis touchez « Ranger le document ».`;
+    const fin = await jusqua(async () => (await texte()).includes(PHRASE), 15000, 100);
+    const nouvelles = erreursPage.slice(erreursAvantLaChaine).filter((e) => !/play\(\)|Failed to load resource/.test(e));
+    verifier(`« Valider et numéroter » sur le brouillon de la séance : AUCUNE erreur de page (le 21/12 : « il manque devisId »), et la chaîne `
+      + `va au bout — « Devis validé : ${NUMERO}. Son document se fabrique sur iPhone… »`,
+    !!fin && nouvelles.length === 0, nouvelles.slice(0, 3).join(' | ') || 'le bandeau n’est pas venu');
+    const tf = net(await texteLu());
+    verifier(`…et sa FICHE s’ouvre : « DEVIS ${NUMERO} », « Document à ranger », « se fabrique et se range sur iPhone »`,
+      tf.includes(`DEVIS ${NUMERO}`) && tf.includes('Document à ranger') && tf.includes(T4B.rangerSurIphone), tf.slice(0, 400));
+    await capture('4b-brouillon-de-la-seance-fiche');
+
+    etape = '« Mes devis »';
+    await sansBandeau4b();
+    await toucher(parLibelle('Revenir en arrière'));
+    await jusqua(async () => (await page.getByText('Nouveau devis', { exact: true }).count()) > 0, 8000);
+    await attendre(1000);
+    const libelles = (await page.locator('button[aria-label^="Ouvrir le devis validé "]').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')))).map(net);
+    const brouillons = (await page.locator(`button[aria-label^="Ouvrir le brouillon ${OBJET}"]`).count());
+    verifier(`« Mes devis » : ${NUMERO}, « ${OBJET} », Mme Martin, Total TTC 144,00 €, document à ranger — et plus aucun brouillon de cet objet`,
+      libelles.includes(`Ouvrir le devis validé ${NUMERO}, ${OBJET}, Mme Martin, Total TTC 144,00 €, document à ranger`) && brouillons === 0,
+      libelles.join(' | '));
+    const delaSection = erreursPage.slice(erreursAvant).filter((e) => !/play\(\)|Failed to load resource/.test(e));
+    verifier('toute la section : aucune erreur de page ni de console', delaSection.length === 0, delaSection.slice(0, 3).join(' | '));
+    await capture('4b-brouillon-de-la-seance-mes-devis');
+  } catch (e) {
+    throw new Error(`${etape} : ${e && e.message}`);
+  } finally {
     await page.setViewportSize(tailleAvant).catch(() => {});
     await attendre(400);
   }

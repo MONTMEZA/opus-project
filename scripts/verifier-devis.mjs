@@ -8959,8 +8959,13 @@ console.log('\n  37. le lot 2a — la reprise « écran » : le refus définitif
      s'écrira plus sur ce devis. La saisie passe la main à sa fiche
      (`passerALaFiche`) avec la phrase de la BASE, `messageClair(ev.erreur)`,
      et ne pose ni état, ni refus. Ce bloc, et lui seul, est retiré avant de
-     juger le reste de l'écoute — sa forme est exigée telle quelle. */
-  const BLOC_OP003 = /if \(ev\.type === 'etat' && ev\.etat === 'echec' && ev\.erreur && ev\.erreur\.code === 'OP003'\) \{\s*passerALaFiche\(\{ \.\.\.devisRef\.current, statut: 'remis' \}, messageClair\(ev\.erreur\)\);\s*return;\s*\}/;
+     juger le reste de l'écoute — sa forme est exigée telle quelle.
+     CHANGÉ EN LE DISANT (essai sur l'iPhone du 21/12, « il manque
+     devisId ») : le devis passé porte `id: devisIdInitial`, l'identifiant de
+     la SAISIE. Un brouillon créé dans la séance naît de `ouverture.valeurs`,
+     SANS `id` : `{ ...devisRef.current }` seul en était privé, et `OpusApp`
+     (`devisDevenuValide`) revenait en arrière au lieu d'ouvrir la fiche. */
+  const BLOC_OP003 = /if \(ev\.type === 'etat' && ev\.etat === 'echec' && ev\.erreur && ev\.erreur\.code === 'OP003'\) \{\s*passerALaFiche\(\{ \.\.\.devisRef\.current, id: devisIdInitial, statut: 'remis' \}, messageClair\(ev\.erreur\)\);\s*return;\s*\}/;
   const ecouter = ecouterEntier.replace(BLOC_OP003, '');
   /* Relecture CTL-5 de 2c-3b-4a : « AVANT le premier `if (ev.type ===
      'etat')` » laissait passer un `return` glissé juste avant le bloc, qui
@@ -18321,6 +18326,10 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
     documentRange: 'Document rangé dans votre espace privé.',
     gesteEnCours: 'Un autre geste est en cours sur ce devis : attendez qu’il finisse.',
     suppressionEchecDevisSansDocument: 'Ce devis n’a pas pu être supprimé : il reste validé. Réessayez la suppression.',
+    /* AJOUTÉ EN LE DISANT (essai sur l'iPhone du 21/12) : l'issue d'une
+       erreur sortie de la chaîne elle-même — ni « validé », ni « pas
+       validé » : « Mes devis » le dira. */
+    erreurDeLaChaine: 'Validation interrompue : Opus ne sait pas si ce devis a été validé. Regardez dans « Mes devis ».',
   };
   verifier('B.1 `TEXTES_DE_LA_VALIDATION` égale, clé pour clé, sa copie écrite ici (cahier §6.4 et §6.6 ; 2c-3b-4b, plan v2 §A.6) — et rien d’autre',
     json(Object.keys(T)) === json(Object.keys(COPIE)) && Object.keys(COPIE).every((k) => T[k] === COPIE[k]) && Object.isFrozen(T),
@@ -18340,7 +18349,9 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
     'confirmationCorps', 'confirmationEssai', 'coupureValidation', 'documentTropLourd', 'validationEnCours', 'nonValide',
     'pasSurCetAppareil', 'basePasPrete', 'mettreAJour', 'motifsNonLus', 'completer', 'presentationInconnue', 'revenirALaPresentation',
     'logoNonLu', 'logoIncomplet', 'logoAChoisir', 'marqueursSurLaPage', 'ouvrirSurIphone', 'rangerSurIphone', 'telechargementImpossible',
-    'documentAbsent', 'documentRange', 'gesteEnCours', 'suppressionEchecDevisSansDocument'];
+    'documentAbsent', 'documentRange', 'gesteEnCours', 'suppressionEchecDevisSansDocument',
+    /* essai sur l'iPhone du 21/12 */
+    'erreurDeLaChaine'];
   const ailleurs = [];
   for (const f of fichiersB) {
     const src = sansCommentairesJs(lire(f));
@@ -18526,13 +18537,15 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
   /* B.7 bis « SUPPRIMER CE BROUILLON » D'UN DEVIS VALIDÉ AILLEURS (relecture
      CODE-1) : la base ne supprime RIEN et le dit (OP003, la file le fait
      remonter tel quel) ; la saisie fait la MÊME passation, une fois — jamais
-     « Le brouillon a été supprimé » (`onSupprime`) sur ce refus. */
+     « Le brouillon a été supprimé » (`onSupprime`) sur ce refus.
+     CHANGÉ EN LE DISANT (21/12) : le devis passé porte `id: devisIdInitial`
+     — un brouillon créé dans la séance n'a pas d'`id` dans son état. */
   const corpsSupprimer = corpsFleche(SB, 'const supprimer = async () =>');
   const iCatch = corpsSupprimer.indexOf('} catch (e) {');
   const apresCatch = iCatch >= 0 ? corpsSupprimer.slice(iCatch) : '';
   verifier('B.7 bis « Supprimer ce brouillon » refusé par OP003 (validé ailleurs, CODE-1) : la saisie passe à la fiche par `onDevisValide`, '
     + 'avec la phrase de la base, UNE fois (`passationFaite`), puis sort — AVANT le message d’erreur générique, jamais par `onSupprime`',
-    /if \(e && e\.code === 'OP003' && rappels\.current\.onDevisValide\) \{\s*if \(!passationFaite\.current\) \{\s*passationFaite\.current = true;\s*rappels\.current\.onDevisValide\(\{ \.\.\.devisRef\.current, statut: 'remis' \}, messageClair\(e\)\);\s*\}\s*return;\s*\}/.test(apresCatch)
+    /if \(e && e\.code === 'OP003' && rappels\.current\.onDevisValide\) \{\s*if \(!passationFaite\.current\) \{\s*passationFaite\.current = true;\s*rappels\.current\.onDevisValide\(\{ \.\.\.devisRef\.current, id: devisIdInitial, statut: 'remis' \}, messageClair\(e\)\);\s*\}\s*return;\s*\}/.test(apresCatch)
     && apresCatch.search(/e\.code === 'OP003'/) < apresCatch.indexOf('rappels.current.onErreur')
     && !/onSupprime/.test(apresCatch),
   apresCatch.slice(0, 160));
@@ -20203,11 +20216,20 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
        contrôles (MESURÉ par la relecture). Le corps de
        `outilsDeLaValidation` est donc figé ENTIER, instruction par
        instruction, comme F.6 bis — la déclaration de `proIdRelu` comprise.
-       Changer un outil se DÉCIDE ici. */
+       Changer un outil se DÉCIDE ici.
+       CHANGÉ EN LE DISANT (essai sur l'iPhone du 21/12) : CE CORPS FIGÉ
+       FIGEAIT SON DÉFAUT. Il exigeait `devisId: d.id` — l'`id` de l'état du
+       devis, que n'a pas un brouillon créé dans la séance (il naît de
+       `ouverture.valeurs`, son identifiant vit dans la file) : la chaîne
+       levait « validerEtRanger : il manque devisId », et ce contrôle restait
+       vert. L'identifiant est désormais celui de la SAISIE,
+       `devisIdInitial` (le même que `f.devisId()`) ; F.6 quinquies, plus
+       bas, fait TOURNER ce corps sur un brouillon neuf. Un contrôle qui fige
+       une forme fige aussi son défaut. */
     const OUTILS_DE_LA_VALIDATION = [
       'const d = devisRef.current || {};',
       'let proIdRelu = d.proId ?? null;',
-      'return { devisId: d.id, proId: proIdRelu, plateforme: Platform.OS, etat, verrou: VERROU_DES_DEVIS, aRanger: Array.isArray(aRanger) ? '
+      'return { devisId: devisIdInitial, proId: proIdRelu, plateforme: Platform.OS, etat, verrou: VERROU_DES_DEVIS, aRanger: Array.isArray(aRanger) ? '
         + 'aRanger : [], purger: (garder) => purgerLesDevisValides(garder), enregistrer: attendreLaFile, valider: ({ devisId, empreinte }) => '
         + 'api.validerDevis(devisId, { empreinte, composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit, }), '
         + 'relireLeDevisValide: async (devisId) => { const r = await api.relireLeDevisValide(devisId); if (r && r.ok === true && r.devis && '
@@ -20247,10 +20269,19 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       'setIssueValidation(null);',
       "setEtapeChaine('enregistrement');",
       'let r = null;',
-      'try { r = await validerEtRanger(outilsDeLaValidation(seance, etat)); } finally { validationRef.current = false; if (monte.current) setEtapeChaine(null); }',
+      /* CHANGÉ EN LE DISANT (essai sur l'iPhone du 21/12) : le `try` a son
+         `catch`. Sans lui, une erreur de la chaîne (« il manque devisId »)
+         sortait en promesse rejetée : l'écran rouge d'Opus Dev, rien du tout
+         dans une version publiée, et le bouton restait. Elle devient
+         l'issue `inconnue` (`issueDUneErreurDeLaChaine`) ; F.6 sexies la
+         fait tourner. */
+      "try { r = await validerEtRanger(outilsDeLaValidation(seance, etat)); } catch (e) { if (__DEV__) console.warn('[validation] La chaîne a levé :', e && e.message ? e.message : e); r = issueDUneErreurDeLaChaine(); } finally { validationRef.current = false; if (monte.current) setEtapeChaine(null); }",
       'if (r.interrompu === true) return;',
-      "if (r.ok === true || r.numerote === true) { if (passationFaite.current) return; passationFaite.current = true; if (rappels.current.onDevisNumerote) rappels.current.onDevisNumerote(r); else if (rappels.current.onDevisValide) { rappels.current.onDevisValide({ ...devisRef.current, ...(r.devis || {}), statut: 'remis' }, r.phrase); } return; }",
-      "if (r.passation === true) { if (passationFaite.current) return; passationFaite.current = true; if (rappels.current.onDevisValide) rappels.current.onDevisValide({ ...devisRef.current, statut: 'remis' }, r.phrase); return; }",
+      /* CHANGÉ EN LE DISANT (21/12) : les passations portent
+         `id: devisIdInitial` — un brouillon créé dans la séance n'a pas
+         d'`id` dans son état, et `OpusApp` revenait en arrière sans fiche. */
+      "if (r.ok === true || r.numerote === true) { if (passationFaite.current) return; passationFaite.current = true; if (rappels.current.onDevisNumerote) rappels.current.onDevisNumerote(r); else if (rappels.current.onDevisValide) { rappels.current.onDevisValide({ ...devisRef.current, id: devisIdInitial, ...(r.devis || {}), statut: 'remis' }, r.phrase); } return; }",
+      "if (r.passation === true) { if (passationFaite.current) return; passationFaite.current = true; if (rappels.current.onDevisValide) rappels.current.onDevisValide({ ...devisRef.current, id: devisIdInitial, statut: 'remis' }, r.phrase); return; }",
       'if (!monte.current) return;',
       'setIssueValidation({ jeton, issue: r });',
       'if (r.phrase && rappels.current.onErreur) rappels.current.onErreur(r.phrase);',
@@ -20262,6 +20293,143 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       + 'avec le JETON de la lecture',
     vld.length === VALIDER_LE_DEVIS.length && premierEcart === -1,
     premierEcart >= 0 ? `instruction ${premierEcart + 1} : ${vld[premierEcart]}` : `${vld.length} instructions`);
+
+    /* F.6 quinquies et sexies (essai sur l'iPhone du 21/12, « il manque
+       devisId ») : LES DEUX FONCTIONS DE LA SAISIE, FAITES TOURNER. Leur
+       code est pris DANS L'ARBRE de `SaisieDevisScreen.js` (imprimé sans
+       commentaires, jamais recopié ici), et exécuté avec des doublures de
+       ce qu'elles lisent autour d'elles — la VRAIE chaîne (`validerEtRanger`)
+       et la VRAIE issue (`issueDUneErreurDeLaChaine`) comprises. Un nom que
+       le code lirait et qu'on ne lui donne pas lève, et la vérification
+       rougit : rien n'est supposé. F.6 quater et F.6 bis figeaient la forme
+       FAUTIVE (`devisId: d.id`, un `try` sans `catch`) : figer ne suffit
+       pas, il faut aussi faire tourner le cas qui manquait — un brouillon
+       CRÉÉ DANS LA SÉANCE, dont l'état n'a pas d'`id`. */
+    const codeDe = (fn) => (fn ? imprimeur.printNode(ts.EmitHint.Unspecified, fn, SAISIE) : 'undefined');
+    const NOMS_OUTILS = ['devisRef', 'devisIdInitial', 'Platform', 'VERROU_DES_DEVIS', 'aRanger', 'purgerLesDevisValides', 'attendreLaFile',
+      'api', 'VERSIONS_DU_RENDU', 'generationDesFichiers', 'fabriquerLeDocumentDuDevis', 'effacerLaPaire', 'monte', 'setEtapeChaine'];
+    const fabriqueOutils = new Function(...NOMS_OUTILS, `return (${codeDe(outilsFn)});`);
+    const EMPREINTE_F6 = 'a'.repeat(32);
+    const jouerLesOutils = async ({ etatDuDevis, idDeLaSaisie }) => {
+      const appels = { validerDevis: [], relire: [], envoyer: [], ranger: [] };
+      const api6 = {
+        validerDevis: async (id, x) => { appels.validerDevis.push({ id, ...x }); return { ok: true, numero: 'DEV-2026-0001', remisLe: '2026-12-21T17:00:00Z' }; },
+        relireLeDevisValide: async (id) => {
+          appels.relire.push(id);
+          return { ok: true, devis: { id, proId: 'pro-relu', statut: 'remis', numero: 'DEV-2026-0001' }, bloc: { instantane: { emetteur: {} } } };
+        },
+        lireMonLogo: async () => null,
+        envoyerLeDocument: async (x) => { appels.envoyer.push(x); return { ok: true }; },
+        rangerLeDocument: async (id) => { appels.ranger.push(id); return { ok: true }; },
+      };
+      let r = null;
+      let leve = null;
+      try {
+        const outilsDeLaValidation = fabriqueOutils({ current: etatDuDevis }, idDeLaSaisie, { OS: 'ios' }, V.creerVerrouDesDevis(), [],
+          () => {}, async () => ({ ok: true }), api6, VR, () => 1, async () => ({ ok: true, uri: 'file:///f6.pdf', octets: 1000 }), () => {},
+          { current: true }, () => {});
+        r = await V.validerEtRanger(outilsDeLaValidation({ pourValider: () => ({ jetonDeLecture: 7 }) }, { validation: { empreinte: EMPREINTE_F6 } }));
+      } catch (e) { leve = String(e && e.message ? e.message : e); }
+      return { r, leve, appels };
+    };
+    const CAS_F6 = [
+      { nom: 'un brouillon CRÉÉ DANS LA SÉANCE (son état n’a ni `id` ni `proId`)', etatDuDevis: { objet: 'Mur', source: 'manuelle', demande: null, urgence: null }, idDeLaSaisie: '11111111-1111-4111-8111-111111111111' },
+      { nom: 'un devis OUVERT depuis « Mes devis » (son état porte son `id`)', etatDuDevis: { id: '22222222-2222-4222-8222-222222222222', proId: 'pro-b', objet: 'X' }, idDeLaSaisie: '22222222-2222-4222-8222-222222222222' },
+      { nom: 'un état vide (`devisRef.current` à `null`)', etatDuDevis: null, idDeLaSaisie: '33333333-3333-4333-8333-333333333333' },
+    ];
+    const fautesF6 = [];
+    for (const c of CAS_F6) {
+      const { r, leve, appels } = await jouerLesOutils(c);
+      const id = c.idDeLaSaisie;
+      const ok = !leve && r && r.ok === true && r.numero === 'DEV-2026-0001' && r.devis && r.devis.id === id
+        && appels.validerDevis.length === 1 && appels.validerDevis[0].id === id && appels.validerDevis[0].empreinte === EMPREINTE_F6
+        && appels.ranger.length === 1 && appels.ranger[0] === id
+        && appels.envoyer.length === 1 && appels.envoyer[0].devisId === id && appels.envoyer[0].proId === 'pro-relu';
+      if (!ok) fautesF6.push(`${c.nom} : ${leve || json({ genre: r && r.genre, devis: r && r.devis, appels })}`);
+    }
+    verifier('F.6 quinquies (essai sur l’iPhone du 21/12) le VRAI corps de `outilsDeLaValidation`, pris dans l’arbre et exécuté, puis la VRAIE '
+      + 'chaîne : sur un brouillon CRÉÉ DANS LA SÉANCE (son état n’a pas d’`id`), un devis ouvert et un état vide, la chaîne ne lève jamais '
+      + '« il manque devisId » ; la base valide, le document se range, et l’issue désignent l’identifiant de la SAISIE ; l’entreprise de '
+      + 'l’envoi est celle RELUE après le numéro',
+    fautesF6.length === 0, fautesF6.join(' | ') || `${CAS_F6.length} cas`);
+
+    const NOMS_VALIDER = ['validationRef', 'carteRef', 'CARTE_APERCU', 'seanceApercuRef', 'setIssueValidation', 'setEtapeChaine', 'validerEtRanger',
+      'outilsDeLaValidation', 'issueDUneErreurDeLaChaine', 'monte', 'passationFaite', 'rappels', 'devisRef', 'devisIdInitial', '__DEV__', 'console'];
+    const fabriqueValider = new Function(...NOMS_VALIDER, `return (${codeDe(fonctionDe(SAISIE, 'validerLeDevis'))});`);
+    const ID_F6 = '44444444-4444-4444-8444-444444444444';
+    const jouerValider = async ({ chaine, outils = () => ({}), avecNumerote = true }) => {
+      const journal = { issues: [], etapes: [], erreurs: [], numerote: [], valide: [], avertis: [] };
+      const validationRef = { current: false };
+      const passationFaite = { current: false };
+      const CARTE = 'apercu';
+      const rappels = {
+        current: {
+          onErreur: (p) => journal.erreurs.push(p),
+          onDevisNumerote: avecNumerote ? (r) => journal.numerote.push(r) : undefined,
+          onDevisValide: (d, p) => journal.valide.push({ d, p }),
+        },
+      };
+      const consoleFausse = { warn: (...a) => journal.avertis.push(a.map(String).join(' ')), error: (...a) => journal.avertis.push(`ERREUR ${a.join(' ')}`), log: () => {} };
+      let rejet = null;
+      try {
+        const validerLeDevis = fabriqueValider(validationRef, { current: CARTE }, CARTE, { current: { pourValider: () => ({ jetonDeLecture: 7 }) } },
+          (x) => journal.issues.push(x), (x) => journal.etapes.push(x), chaine, outils, V.issueDUneErreurDeLaChaine, { current: true },
+          passationFaite, rappels, { current: { objet: 'Mur', source: 'manuelle' } }, ID_F6, true, consoleFausse);
+        await validerLeDevis({ visible: true, suite: 'valider' });
+      } catch (e) { rejet = String(e && e.message ? e.message : e); }
+      return { journal, rejet, verrou: validationRef.current, passation: passationFaite.current };
+    };
+    const inconnue = (j) => j.issues.length === 2 && j.issues[0] === null && j.issues[1] && j.issues[1].jeton === 7
+      && j.issues[1].issue.genre === 'inconnue' && j.issues[1].issue.ok === false && j.issues[1].issue.numerote === false
+      && j.issues[1].issue.passation === false && j.issues[1].issue.phrase === T.erreurDeLaChaine
+      && json(j.erreurs) === json([T.erreurDeLaChaine]) && j.numerote.length === 0 && j.valide.length === 0
+      && json(j.etapes) === json(['enregistrement', null]) && !j.avertis.some((a) => a.startsWith('ERREUR'));
+    const CAS_F6B = [
+      ['la chaîne lève « il manque devisId » (l’erreur du 21/12)', { chaine: async () => { throw new Error('validerEtRanger : il manque devisId'); } }, (o) => inconnue(o.journal) && o.journal.avertis.length === 1],
+      ['la fabrique des outils lève', { chaine: V.validerEtRanger, outils: () => { throw new TypeError('boom'); } }, (o) => inconnue(o.journal)],
+      ['la chaîne rejette une valeur qui n’est pas une erreur', { chaine: () => Promise.reject('rien') }, (o) => inconnue(o.journal)],
+      ['une passation (OP003) sur un brouillon de la séance', { chaine: async () => ({ passation: true, phrase: 'p' }) },
+        (o) => o.journal.valide.length === 1 && o.journal.valide[0].d.id === ID_F6 && o.journal.valide[0].d.statut === 'remis' && o.passation],
+      ['un numéro sans `onDevisNumerote` (une version ancienne d’`OpusApp`)', { chaine: async () => ({ numerote: true, phrase: 'n', devis: null }), avecNumerote: false },
+        (o) => o.journal.valide.length === 1 && o.journal.valide[0].d.id === ID_F6 && o.passation],
+    ];
+    const fautesF6B = [];
+    for (const [nom, sc, attendu] of CAS_F6B) {
+      const o = await jouerValider(sc);
+      if (o.rejet !== null || o.verrou !== false || !attendu(o)) fautesF6B.push(`${nom} : ${o.rejet || json(o.journal).slice(0, 300)}`);
+    }
+    verifier('F.6 sexies (essai sur l’iPhone du 21/12) le VRAI corps de `validerLeDevis`, pris dans l’arbre et exécuté : une erreur sortie de '
+      + 'la chaîne (ou de la fabrique de ses outils, ou une promesse rejetée sans erreur) ne sort JAMAIS en promesse rejetée — le verrou de la '
+      + 'chaîne est rendu, l’issue `inconnue` est rangée avec le jeton de la lecture, le bandeau dit `erreurDeLaChaine`, rien n’est passé à '
+      + '`OpusApp`, et l’erreur se dit en AVERTISSEMENT (jamais `console.error`) ; les passations d’un brouillon de la séance portent '
+      + 'l’identifiant de la SAISIE',
+    fautesF6B.length === 0, fautesF6B.join(' | ') || `${CAS_F6B.length} cas`);
+
+    /* …et la règle, dans TOUT `src/` : chaque appel de `validerEtRanger`
+       est dans le bloc `try` d'une instruction qui A un `catch` (un `try`
+       sans `catch` laisse sortir l'erreur, le défaut du 21/12). */
+    const appelsChaine = [];
+    for (const f of spawnSync('git', ['ls-files', 'src', 'App.js'], { cwd: RACINE, encoding: 'utf8' }).stdout.split('\n').filter((x) => /\.jsx?$/.test(x))) {
+      const sf = arbreDe(f);
+      const visiter = (n) => {
+        if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'validerEtRanger') {
+          let p = n;
+          let garde = false;
+          while (p.parent) {
+            if (ts.isTryStatement(p.parent) && p.parent.tryBlock === p && p.parent.catchClause) { garde = true; break; }
+            if (ts.isFunctionLike(p.parent)) break;
+            p = p.parent;
+          }
+          appelsChaine.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}${garde ? '' : ' SANS catch'}`);
+        }
+        ts.forEachChild(n, visiter);
+      };
+      visiter(sf);
+    }
+    verifier('F.6 sexies bis chaque appel de `validerEtRanger` dans `src/` est dans le bloc `try` d’une instruction qui a un `catch` — un `try` '
+      + '… `finally` seul laisse sortir l’erreur (le défaut du 21/12) ; il y en a exactement un, celui de `validerLeDevis`',
+    appelsChaine.length === 1 && !appelsChaine[0].includes('SANS') && appelsChaine[0].startsWith('src/screens/SaisieDevisScreen.js:'),
+    appelsChaine.join(' ; '));
 
     /* « Refaire l’aperçu » : une séance NEUVE, jamais `dansLaPresentation`
        (B2) ; et la carte ne montre l'issue que pour la lecture qui l'a vue. */
@@ -20966,7 +21134,9 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       && /issueDeLaSuppression\(/.test(sansCommentairesJs(lire('src/screens/FicheDevisValide.js'))) && fn === 'issueDeLaSuppression');
     verifier(`F.12 chacune des ${CLES_4B.length} clés de 4b est LUE hors de \`devis.js\` (relevé dans l’arbre de \`src/\`, alias compris) — une `
       + 'seule exception nommée, la phrase d’un échec de suppression sans document, lue par `issueDeLaSuppression` que la fiche appelle',
-    CLES_4B.length === 41 && inutiles.length === 0 && exceptionsVraies, inutiles.join(', '));
+    /* 42 depuis l'essai sur l'iPhone du 21/12 (`erreurDeLaChaine`, lue par
+       `validation-devis.js` et par la zone de l'aperçu) — CHANGÉ EN LE DISANT. */
+    CLES_4B.length === 42 && inutiles.length === 0 && exceptionsVraies, inutiles.join(', '));
   }
 
   /* ---------------------------------------------------------------- */

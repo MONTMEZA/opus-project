@@ -9176,6 +9176,15 @@ export const TEXTES_DE_LA_VALIDATION = Object.freeze({
   documentRange: 'Document rangé dans votre espace privé.',
   gesteEnCours: 'Un autre geste est en cours sur ce devis : attendez qu’il finisse.',
   suppressionEchecDevisSansDocument: 'Ce devis n’a pas pu être supprimé : il reste validé. Réessayez la suppression.',
+  /* UNE ERREUR QUI SORT DE LA CHAÎNE ELLE-MÊME (essai sur l'iPhone du
+     21/12 : « validerEtRanger : il manque devisId ») : la saisie l'attrape
+     (`issueDUneErreurDeLaChaine`, validation-devis.js). Elle ne sait pas où
+     l'erreur est née — avant le numéro ou après —, donc elle ne dit ni
+     « validé » ni « pas validé » : elle renvoie à « Mes devis », où la base
+     le dit. Aucun bouton : rejouer la chaîne rejouerait la même erreur.
+     Une phrase COURTE : la zone de l'aperçu la porte, sur deux lignes au
+     plus. Texte de la correction du 21/12, à montrer au propriétaire. */
+  erreurDeLaChaine: 'Validation interrompue : Opus ne sait pas si ce devis a été validé. Regardez dans « Mes devis ».',
 });
 
 /** Pose les valeurs aux places « % » d'un texte, dans l'ordre. Un texte tapé

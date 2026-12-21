@@ -177,3 +177,82 @@ Ce que j'ai vérifié dans les journaux de l'essai (/tmp/claude-0/s/356276643999
 ## 7. Où sont les journaux
 
 Dans le dossier de travail de la session (il ne survit pas à un changement de conteneur) : `/tmp/claude-0/s/356276643999/scratchpad/essai-4b/` (requetes.jsonl, verifications.jsonl, generations.jsonl, les deux relevés, les captures, les scripts). Ce fichier en garde l'essentiel.
+
+## 8. L'essai sur l'iPhone du 21/12 : « il manque devisId »
+
+### Ce qui a été vu
+
+Le 21/12 vers 18 h (heure de Paris), le propriétaire, dans Opus Dev, à HEAD `942bb14`, sur la vraie base : il crée un brouillon d'essai NEUF (« Nouveau devis », dans la séance), le complète, ouvre l'aperçu — le bouton « Valider et numéroter » est là —, touche le bouton ; la confirmation est juste ; il confirme. L'écran rouge du mode développement :
+
+> Console Error — Uncaught (in promise, id: 0): "Error: validerEtRanger : il manque devisId"
+
+Relevé par la FORME sur la vraie base : rien n'a été validé (0 devis remis, 0 bloc figé, 0 compteur) ; le brouillon existe.
+
+### Reproduit au navigateur, en démonstration
+
+Copie `/dev/shm/fixid/opus` (HEAD `942bb14`), `npx expo start --web -c --port 8171`, sans `.env`. Le geste du propriétaire, joué par un script Playwright : « Nouveau devis », le délai par défaut (le brouillon naît en base), « Mon entreprise » complétée par l'écran (capital, médiateur, conditions, « Je ne facture pas de frais de déplacement »), « Choisir le client » → Mme Martin, « Oui, à titre privé », un poste (1 forfait à 120,00 € HT, 20 %), « Valable 30 jours », « Le devis lui-même est gratuit », déchets « Non, ni l’un ni l’autre », énergie « Aucun de ces travaux ». La ligne dit « ce devis — aucun point · votre entreprise — aucun point » ; l'aperçu montre UN bouton ; la confirmation part. Résultat :
+
+- `pageerror: validerEtRanger : il manque devisId` (une promesse rejetée que personne n'attrape) ;
+- après : le bouton est TOUJOURS là, aucun bandeau, aucune fiche — rien ne se passe à l'écran (au navigateur, pas d'écran rouge : c'est le mode développement de l'iPhone qui le montre ; une version publiée n'aurait rien montré du tout).
+
+### La cause
+
+`outilsDeLaValidation` (SaisieDevisScreen.js) donnait à la chaîne `devisId: d.id`, avec `d = devisRef.current`. Pour un brouillon NEUF, l'état `devis` naît de `ouverture.valeurs` (`{ source: 'manuelle' }`), SANS `id` : l'identifiant du brouillon est `devisIdInitial` (tiré par `nouvelIdentifiant()`), porté par la file (`f.devisId()`). `validerEtRanger` lève alors à l'ENTRÉE (« un outil manquant lève, avant tout »), avant le verrou des devis, avant la purge, avant tout appel à la base — d'où « rien n'a été validé », conforme au relevé. Et `validerLeDevis` appelait la chaîne dans un `try … finally` SANS `catch` : l'erreur sortait en promesse rejetée.
+
+### La correction (aucune migration)
+
+1. `outilsDeLaValidation` : `devisId: devisIdInitial` — l'identifiant de la SAISIE, le même que `f.devisId()`, jamais un champ de l'état. L'entreprise (`proId`) suit la règle déjà en place : celle du devis RELU après le numéro (`proIdRelu`, et `apresLeNumero` qui prend `devis.proId` du devis relu).
+2. `validerLeDevis` : le `try` a son `catch`. Toute erreur qui sort de l'appel (la chaîne, ou la fabrique de ses outils) devient l'issue `inconnue` (`issueDUneErreurDeLaChaine`, validation-devis.js) : ni succès, ni numéro, ni passation. Le verrou de la chaîne est rendu par le `finally`, comme avant. La carte ne rend PAS le bouton « Valider et numéroter » (rejouer rejouerait la même erreur), ne dit PAS « Ce devis n’a pas été validé » (ce serait peut-être faux : on ne sait pas où l'erreur est née), et dit à la place, dans la zone et en bandeau rouge, le texte nouveau `erreurDeLaChaine`. En développement seulement, l'erreur se dit en avertissement (`console.warn`, jaune, sans écran rouge) : sur un défaut qu'on ne reproduit pas, c'est la seule donnée.
+3. Les passations (`onDevisValide`) d'un brouillon de la séance portent l'identifiant de la saisie (`id: devisIdInitial`) — voir l'audit.
+
+**Le texte nouveau, à montrer au propriétaire** (`TEXTES_DE_LA_VALIDATION.erreurDeLaChaine`, 96 caractères, deux lignes à 393 et à 320 points, mesuré) :
+
+> Validation interrompue : Opus ne sait pas si ce devis a été validé. Regardez dans « Mes devis ».
+
+### L'audit, usage par usage (un brouillon NEUF de la séance)
+
+| où | l'identifiant lu | verdict |
+|---|---|---|
+| `outilsDeLaValidation`, `devisId` | `d.id` (l'état) | **FAUX** — la cause. Corrigé : `devisIdInitial` |
+| `outilsDeLaValidation`, `proId` | `d.proId ?? null`, puis `proIdRelu` après la relecture | juste : la chaîne relit toujours le devis avant d'envoyer (règle de CONTROLES-2) |
+| `validerLeDevis`, passation après OP003 (`r.passation`) | `{ ...devisRef.current, statut }` | **FAUX** — sans `id`, `devisDevenuValide` (OpusApp) revient en arrière sans ouvrir la fiche. Corrigé : `id: devisIdInitial` |
+| `validerLeDevis`, numéroté sans `onDevisNumerote` | `{ ...devisRef.current, ...r.devis, statut }` | juste dès que la chaîne reçoit l'id (`r.devis` le porte) ; l'id de la saisie posé AVANT `r.devis`, par uniformité |
+| l'écoute de la file, refus OP003 (`passerALaFiche`) | `{ ...devisRef.current, statut }` | **FAUX**, même conséquence. Corrigé : `id: devisIdInitial` |
+| « Supprimer ce brouillon » refusé par OP003 | `{ ...devisRef.current, statut }` | **FAUX**, même conséquence. Corrigé : `id: devisIdInitial` |
+| l'ouverture d'un devis lu `remis` (`passerALaFiche(r.devis, null)`) | `r.devis.id`, lu en base | juste |
+| `ranger()`, `demanderAjout`, `lireLApercu`, `supprimer`, `lireLaListe` | `f.devisId()` | juste |
+| `rubriqueDuPoint`, `rubriqueDeLEnergieDuPoint`, `phraseDuRejeu`, `enregistrerEntete`, `ecrireAQuelTitre` | des CHAMPS de l'état (client, déchets…), jamais l'id | juste |
+| `ApercuDevis.js`, `CarteApercu.js` | aucun identifiant | juste |
+| `OpusApp.js`, `devisNumerote` | `r.devis.id` (fourni par la chaîne) | juste, avec l'id de la saisie dans la chaîne |
+| `OpusApp.js`, `devisDevenuValide` | `devis.id`, sinon `revenirDuDevis()` | juste : la garde existait ; ce sont les appelants qui oubliaient l'id |
+| `FicheDevisValide.js` | `devis.id` d'OpusApp, puis `lu.devis.id` / `lu.devis.proId` RELUS | juste. Son `ranger` appelle `rangerDepuisLaFiche` dans un `try … finally` sans `catch`, la même forme : aucune cause connue (l'id vient de la base), laissé tel quel, noté |
+
+### Pourquoi rien ne l'avait vu
+
+- **L'essai sur la vraie base (§1) et `mesure-devis` (section 4b) n'ont validé que des devis DÉJÀ en base à l'ouverture de la saisie** : « Muret de clôture » en démonstration ; les devis créés par curl puis ouverts depuis « Mes devis » sur la vraie base. Leur état porte un `id`. Aucun geste ne validait un brouillon CRÉÉ dans la séance — le cas le plus naturel au doigt.
+- **F.6 quater figeait la forme fautive** (`'return { devisId: d.id, …'`) : un contrôle qui fige une forme fige aussi son défaut.
+- **F.4 faisait tourner la chaîne avec des outils écrits à la main** (`devisId` fourni), jamais avec ceux que fabrique la saisie : la garantie « un outil manquant lève, avant tout » était éprouvée… et personne n'attrapait cette levée à l'appel.
+
+### Les contrôles qui le tiennent désormais
+
+- **F.6 quater** (verifier-devis) : le corps figé dit `devisId: devisIdInitial`, et le commentaire dit pourquoi l'ancien était faux.
+- **F.6 quinquies** (nouveau) : le VRAI corps de `outilsDeLaValidation`, pris dans l'arbre, exécuté avec des doublures, puis la VRAIE chaîne — un brouillon de la séance (état sans `id`), un devis ouvert, un état vide : la base valide, le document se range et l'issue désignent l'identifiant de la saisie ; l'entreprise de l'envoi est celle relue.
+- **F.6 sexies** (nouveau) : le VRAI corps de `validerLeDevis`, exécuté : une erreur de la chaîne, de la fabrique des outils, ou une promesse rejetée sans erreur, ne sort jamais ; l'issue `inconnue` avec le jeton de la lecture, le bandeau `erreurDeLaChaine`, rien passé à `OpusApp`, un avertissement (jamais `console.error`) ; les passations d'un brouillon de la séance portent l'id de la saisie. **F.6 sexies bis** : chaque appel de `validerEtRanger` dans `src/` est dans le bloc `try` d'une instruction qui a un `catch`.
+- **F.6 bis**, **B.7 bis**, le bloc OP003 de l'écoute, **B.1**, **F.12** (verifier-devis), **G.8 a/d/e** et **H.2** (verifier-apercu), **N28bis** et **N28** (verifier-legal) : changés EN LE DISANT (le `catch`, les passations, la clé nouvelle, la sixième branche de la zone).
+- **mesure-apercu II.11** : `erreurDeLaChaine` entre dans les phrases que la zone peut porter (deux lignes au plus, jamais coupée).
+- **mesure-devis** : une section NOUVELLE, juste après la section 4b — « un brouillon CRÉÉ DANS LA SÉANCE se valide » : « Nouveau devis », chaque point fermé par l'écran, « Valider et numéroter », le numéro (`DEV-<année>-0003`), la fiche « à ranger », « Mes devis » (« Total TTC 144,00 € », plus aucun brouillon de cet objet), et aucune erreur de page. **Jouée sur le code de `942bb14` : elle rougit** (`pageerror : validerEtRanger : il manque devisId`, 5 mesures en échec) ; sur le code corrigé : verte. La complétion de « Mon entreprise » par l'écran est sortie de la section 4b dans un outil partagé (`completerLEntreprise4b`).
+
+### Vérifié, et comment
+
+- `npm run verifier` : les 60 contrôles, code 0 (160 s) ; le linter à 32 problèmes (le cliquet), 0 `no-undef`.
+- Les quatre exports comme le job GitHub (un « Exported », zéro « Import stack » chacun), puis `lire-exports` : code 0 ; le `.hbc` iOS à 8 074 232 octets, **153 501 sous le plafond** de 8 227 733. La phrase nouvelle est dans le `.hbc` (cherchée en UTF-16) ; l'avertissement de développement n'y est pas (`__DEV__`).
+- `mesure-apercu` : 565 justes, 0 en échec — II.11 juge 19 phrases de la zone (la nouvelle comprise) à 393 × 852 et 320 × 568 : deux lignes au plus, jamais coupées.
+- `mesure-devis`, sections `^2c-3b-4b` : la section 4b (inchangée hors de l'outil partagé) et la section nouvelle, vertes ; la section nouvelle, jouée sur le code de `942bb14`, rouge (5 mesures, `pageerror : validerEtRanger : il manque devisId`). Puis le **passage complet** : **1 342 justes, 0 en échec**, en 48 min 51 s (un premier passage, arrêté par la limite de 30 min de la tâche de fond, ne portait aucun échec avant l'arrêt).
+- Le banc, dans une copie (`/dev/shm/fixid/opus`) : **14 sabotages contre `verifier-devis`, 14 refusés par la vérification visée** — dont 9 que seules F.6 quinquies et F.6 sexies voient : 8 où le défaut est remis AVEC sa forme figée réécrite (l'id de l'état, deux fois ; le `try` sans `catch` ; un `catch` qui relance ; `console.error` ; une issue muette ; les deux passations de `validerLeDevis` sans id), et l'issue de l'erreur dite « refus » ; un second appel de la chaîne hors d'un `try … catch`, vu par F.6 sexies bis. **4 sabotages contre `verifier-apercu`** (le bouton rendu, la zone muette, `zoneParle` qui oublie la branche, « n’a pas été validé » à la place de la phrase), 4 refusés. Les passations de l'écoute OP003 et de « Supprimer ce brouillon » (S9, S10) ne sont tenues que par leur FORME figée : remises sans l'id AVEC leur forme réécrite, rien ne les verrait (DÉDUIT, non joué — leurs fonctions vivent dans des fermetures que le contrôle ne sait pas faire tourner).
+- La zone de l'issue `inconnue`, vue au navigateur en remettant le défaut dans la copie : 45 points, l'enfant à 44, la phrase sur deux lignes, non coupée, à 393 et à 320 ; le bandeau rouge ; aucun bouton ; un avertissement en console, aucune erreur de page.
+
+### Ce qui n'est PAS vérifié
+
+- **Rien sur l'iPhone** : la correction n'y a pas encore été jouée. À refaire par le propriétaire, dans Opus Dev, après `git pull` et `npx expo start -c` : créer un brouillon d'essai NEUF, le compléter, « Valider et numéroter » — le numéro, puis la fiche (et, sur l'iPhone, le document fabriqué et rangé : bandeau vert).
+- **La vraie base** : aucune écriture dans cette correction ; le chemin d'un brouillon de la séance validé pour de vrai n'a été joué qu'en démonstration.
+- **L'issue `inconnue` à l'écran** n'a été vue qu'au navigateur, en remettant le défaut à la main dans une copie (la zone à deux lignes, 45 points, à 393 et à 320 ; le bandeau rouge ; aucun bouton ; un avertissement, aucune erreur de page). Aucune erreur de la chaîne n'est connue aujourd'hui pour la provoquer autrement.
