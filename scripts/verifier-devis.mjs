@@ -8964,7 +8964,10 @@ console.log('\n  37. le lot 2a — la reprise « écran » : le refus définitif
      devisId ») : le devis passé porte `id: devisIdInitial`, l'identifiant de
      la SAISIE. Un brouillon créé dans la séance naît de `ouverture.valeurs`,
      SANS `id` : `{ ...devisRef.current }` seul en était privé, et `OpusApp`
-     (`devisDevenuValide`) revenait en arrière au lieu d'ouvrir la fiche. */
+     (`devisDevenuValide`) revenait en arrière au lieu d'ouvrir la fiche.
+     Cette FORME ne suffit pas (épreuve de c04dcd9, S07a2 : l'`id` retiré
+     AVEC cette expression réécrite passait) : F.6 septies, plus bas, fait
+     TOURNER l'écoute sur un brouillon de la séance. */
   const BLOC_OP003 = /if \(ev\.type === 'etat' && ev\.etat === 'echec' && ev\.erreur && ev\.erreur\.code === 'OP003'\) \{\s*passerALaFiche\(\{ \.\.\.devisRef\.current, id: devisIdInitial, statut: 'remis' \}, messageClair\(ev\.erreur\)\);\s*return;\s*\}/;
   const ecouter = ecouterEntier.replace(BLOC_OP003, '');
   /* Relecture CTL-5 de 2c-3b-4a : « AVANT le premier `if (ev.type ===
@@ -18362,6 +18365,28 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
   }
   verifier('B.1 bis …et ces textes ne sont écrits qu’UNE fois : aucun autre fichier de `src/` ne les recopie (une phrase, un endroit)',
     relevesB.status === 0 && fichiersB.length > 50 && ailleurs.length === 0, ailleurs.join(' ; ') || `${fichiersB.length} fichiers relus`);
+  /* B.1 ter (épreuve de c04dcd9, S06c) : UNE ISSUE QU'OPUS NE CONNAÎT PAS
+     NE DIT PAS L'ISSUE. B.1 compare chaque texte à sa copie : un texte
+     changé AVEC sa copie est une décision visible dans le diff (la classe
+     C2, que seule une relecture tient). Mais deux phrases ont une PROPRIÉTÉ
+     qui ne dépend pas de leurs mots : celle d'une erreur sortie de la chaîne
+     (l'issue `inconnue`, la VRAIE `issueDUneErreurDeLaChaine`) et celle
+     d'une coupure pendant la validation (`coupureValidation`) parlent d'un
+     devis dont Opus ne sait pas s'il a été validé. Elles disent donc
+     l'incertitude (« ne sait pas si », « ne sait pas encore si ») et
+     n'affirment JAMAIS une issue — « Validation interrompue : ce devis n’a
+     pas été validé. », changé avec sa copie, passait les 60 contrôles, et
+     c'était peut-être faux (le défaut que la correction du 21/12 évitait).
+     Ce qui n'est PAS tenu ici : toute autre phrase fausse — C2 reste ouvert. */
+  const VD1 = await import('../src/lib/validation-devis.js');
+  const AFFIRME_UNE_ISSUE = /(?:pas été|n[’']est pas|non|rien n[’']a été|bien été|\best|\bDevis) validé/i;
+  const incertaines = [['erreurDeLaChaine (l’issue `inconnue`)', VD1.issueDUneErreurDeLaChaine().phrase], ['coupureValidation', T.coupureValidation]];
+  const fautesB1t = incertaines.filter(([, p]) => typeof p !== 'string' || !/\bne sait pas (?:encore )?si\b/.test(p) || AFFIRME_UNE_ISSUE.test(p));
+  verifier('B.1 ter (épreuve de c04dcd9, S06c) les phrases d’une issue qu’Opus NE CONNAÎT PAS — l’erreur sortie de la chaîne (la vraie '
+    + '`issueDUneErreurDeLaChaine`) et la coupure pendant la validation — disent l’incertitude (« ne sait pas si ») et n’affirment jamais '
+    + 'une issue (« n’a pas été validé », « Rien n’a été validé », « est validé », « Devis validé »…)',
+  VD1.issueDUneErreurDeLaChaine().genre === 'inconnue' && fautesB1t.length === 0,
+  fautesB1t.map(([k, p]) => `${k} : « ${p} »`).join(' | ') || 'conformes');
 
   /* 2. LES FONCTIONS PURES, FAITES TOURNER. */
   const B = (etat, extra = {}) => ({ etat, statut: etat === 'brouillon' ? 'brouillon' : 'remis', ...extra });
@@ -18539,7 +18564,9 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
      remonter tel quel) ; la saisie fait la MÊME passation, une fois — jamais
      « Le brouillon a été supprimé » (`onSupprime`) sur ce refus.
      CHANGÉ EN LE DISANT (21/12) : le devis passé porte `id: devisIdInitial`
-     — un brouillon créé dans la séance n'a pas d'`id` dans son état. */
+     — un brouillon créé dans la séance n'a pas d'`id` dans son état. Cette
+     FORME ne suffit pas (épreuve de c04dcd9, S07b2) : F.6 septies fait
+     TOURNER `supprimer`. */
   const corpsSupprimer = corpsFleche(SB, 'const supprimer = async () =>');
   const iCatch = corpsSupprimer.indexOf('} catch (e) {');
   const apresCatch = iCatch >= 0 ? corpsSupprimer.slice(iCatch) : '';
@@ -20357,7 +20384,12 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       'outilsDeLaValidation', 'issueDUneErreurDeLaChaine', 'monte', 'passationFaite', 'rappels', 'devisRef', 'devisIdInitial', '__DEV__', 'console'];
     const fabriqueValider = new Function(...NOMS_VALIDER, `return (${codeDe(fonctionDe(SAISIE, 'validerLeDevis'))});`);
     const ID_F6 = '44444444-4444-4444-8444-444444444444';
-    const jouerValider = async ({ chaine, outils = () => ({}), avecNumerote = true }) => {
+    /* `dev` : la valeur de `__DEV__` — vraie dans Opus Dev, FAUSSE dans une
+       version publiée (épreuve de c04dcd9, S10b : l'avertissement posé sans
+       `if (__DEV__)`, la forme figée de F.6 bis réécrite avec lui, passait
+       vert — tous les cas tournaient avec `__DEV__` vrai — et la phrase
+       « [validation] La chaîne a levé : » entrait dans le `.hbc` publié). */
+    const jouerValider = async ({ chaine, outils = () => ({}), avecNumerote = true, dev = true }) => {
       const journal = { issues: [], etapes: [], erreurs: [], numerote: [], valide: [], avertis: [] };
       const validationRef = { current: false };
       const passationFaite = { current: false };
@@ -20374,7 +20406,7 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       try {
         const validerLeDevis = fabriqueValider(validationRef, { current: CARTE }, CARTE, { current: { pourValider: () => ({ jetonDeLecture: 7 }) } },
           (x) => journal.issues.push(x), (x) => journal.etapes.push(x), chaine, outils, V.issueDUneErreurDeLaChaine, { current: true },
-          passationFaite, rappels, { current: { objet: 'Mur', source: 'manuelle' } }, ID_F6, true, consoleFausse);
+          passationFaite, rappels, { current: { objet: 'Mur', source: 'manuelle' } }, ID_F6, dev, consoleFausse);
         await validerLeDevis({ visible: true, suite: 'valider' });
       } catch (e) { rejet = String(e && e.message ? e.message : e); }
       return { journal, rejet, verrou: validationRef.current, passation: passationFaite.current };
@@ -20386,6 +20418,8 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       && json(j.etapes) === json(['enregistrement', null]) && !j.avertis.some((a) => a.startsWith('ERREUR'));
     const CAS_F6B = [
       ['la chaîne lève « il manque devisId » (l’erreur du 21/12)', { chaine: async () => { throw new Error('validerEtRanger : il manque devisId'); } }, (o) => inconnue(o.journal) && o.journal.avertis.length === 1],
+      ['la même erreur dans une version PUBLIÉE (`__DEV__` faux) : la même issue, et AUCUN avertissement (S10b)',
+        { chaine: async () => { throw new Error('validerEtRanger : il manque devisId'); }, dev: false }, (o) => inconnue(o.journal) && o.journal.avertis.length === 0],
       ['la fabrique des outils lève', { chaine: V.validerEtRanger, outils: () => { throw new TypeError('boom'); } }, (o) => inconnue(o.journal)],
       ['la chaîne rejette une valeur qui n’est pas une erreur', { chaine: () => Promise.reject('rien') }, (o) => inconnue(o.journal)],
       ['une passation (OP003) sur un brouillon de la séance', { chaine: async () => ({ passation: true, phrase: 'p' }) },
@@ -20401,8 +20435,8 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
     verifier('F.6 sexies (essai sur l’iPhone du 21/12) le VRAI corps de `validerLeDevis`, pris dans l’arbre et exécuté : une erreur sortie de '
       + 'la chaîne (ou de la fabrique de ses outils, ou une promesse rejetée sans erreur) ne sort JAMAIS en promesse rejetée — le verrou de la '
       + 'chaîne est rendu, l’issue `inconnue` est rangée avec le jeton de la lecture, le bandeau dit `erreurDeLaChaine`, rien n’est passé à '
-      + '`OpusApp`, et l’erreur se dit en AVERTISSEMENT (jamais `console.error`) ; les passations d’un brouillon de la séance portent '
-      + 'l’identifiant de la SAISIE',
+      + '`OpusApp`, et l’erreur se dit en AVERTISSEMENT (jamais `console.error`), dans Opus Dev SEULEMENT (`__DEV__` faux : aucun, S10b) ; '
+      + 'les passations d’un brouillon de la séance portent l’identifiant de la SAISIE',
     fautesF6B.length === 0, fautesF6B.join(' | ') || `${CAS_F6B.length} cas`);
 
     /* …et la règle, dans TOUT `src/` : chaque appel de `validerEtRanger`
@@ -20430,6 +20464,83 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       + '… `finally` seul laisse sortir l’erreur (le défaut du 21/12) ; il y en a exactement un, celui de `validerLeDevis`',
     appelsChaine.length === 1 && !appelsChaine[0].includes('SANS') && appelsChaine[0].startsWith('src/screens/SaisieDevisScreen.js:'),
     appelsChaine.join(' ; '));
+
+    /* F.6 septies (épreuve de c04dcd9, S07a2 et S07b2) : LES DEUX AUTRES
+       PASSATIONS D'UN REFUS OP003, FAITES TOURNER. L'écoute de la file
+       (`passerALaFiche`, sur une écriture refusée parce que le devis est
+       validé) et « Supprimer ce brouillon » (`supprimer`) passent la main à
+       la fiche avec `{ ...devisRef.current, id: devisIdInitial, … }`. Elles
+       n'étaient tenues que par leur FORME (le bloc OP003 de l'écoute, B.7
+       bis) : l'`id` retiré, AVEC l'expression régulière réécrite, les 60
+       contrôles restaient verts — et `OpusApp` (`devisDevenuValide`)
+       revenait en arrière au lieu d'ouvrir la fiche d'un brouillon de la
+       séance, comme le 21/12. Leur VRAI code est pris dans l'arbre (la
+       flèche `ecouter` et sa `passerALaFiche`, la flèche `supprimer`) et
+       exécuté avec des doublures : un nom que le chemin lirait et qu'on ne
+       lui donne pas lève, et la vérification rougit. */
+    const ID_F6S = '55555555-5555-4555-8555-555555555555';
+    const clair = (e) => `clair:${e && e.code}`;
+    const erreurDe = (code) => Object.assign(new Error(`refus ${code}`), { code });
+    const brouillonDeLaSeance = { objet: 'Mur', source: 'manuelle', demande: null, urgence: null };
+    const fabriqueEcoute = new Function('vivant', 'passationFaite', 'rappels', 'devisRef', 'devisIdInitial', 'messageClair',
+      `const passerALaFiche = (${codeDe(fonctionDe(SAISIE, 'passerALaFiche'))}); return (${codeDe(fonctionDe(SAISIE, 'ecouter'))});`);
+    const fabriqueSupprimer = new Function('confirmeSuppression', 'setConfirmeSuppression', 'fileRef', 'retour', 'rappels', 'passationFaite',
+      'devisRef', 'devisIdInitial', 'messageClair', `return (${codeDe(fonctionDe(SAISIE, 'supprimer'))});`);
+    const rappelsF6S = (j) => ({
+      current: {
+        onDevisValide: (d, p) => j.valide.push({ d, p }), onSupprime: (id) => j.supprime.push(id), onErreur: (p) => j.erreurs.push(p),
+      },
+    });
+    const fautesF6S = [];
+    const passeBien = (j) => j.valide.length === 1 && j.valide[0].d.id === ID_F6S && j.valide[0].d.statut === 'remis'
+      && j.valide[0].d.objet === 'Mur' && j.valide[0].p === 'clair:OP003';
+    /* (a) L'écoute : deux refus OP003 de suite, puis une écoute éteinte. */
+    {
+      const j = { valide: [], supprime: [], erreurs: [] };
+      let leve = null;
+      try {
+        const passation = { current: false };
+        const ecouter = fabriqueEcoute(true, passation, rappelsF6S(j), { current: brouillonDeLaSeance }, ID_F6S, clair);
+        const ev = { type: 'etat', etat: 'echec', cle: 'devis', erreur: erreurDe('OP003') };
+        ecouter(ev);
+        ecouter({ ...ev, cle: 'ligne-1' });
+        const eteinte = { valide: [], supprime: [], erreurs: [] };
+        fabriqueEcoute(false, { current: false }, rappelsF6S(eteinte), { current: brouillonDeLaSeance }, ID_F6S, clair)(ev);
+        if (!passeBien(j) || !passation.current || eteinte.valide.length !== 0) fautesF6S.push(`l’écoute : ${json({ j, eteinte })}`);
+      } catch (e) { leve = String(e && e.message ? e.message : e); }
+      if (leve) fautesF6S.push(`l’écoute lève : ${leve}`);
+    }
+    /* (b) « Supprimer ce brouillon » : OP003 sur un brouillon de la séance,
+       OP003 quand la passation est déjà faite, une autre erreur, et le
+       succès. */
+    const jouerSupprimer = async ({ erreur = null, dejaPasse = false }) => {
+      const j = { valide: [], supprime: [], erreurs: [], confirme: [] };
+      const passation = { current: dejaPasse };
+      const file = { devisId: () => ID_F6S, supprimerDevis: async () => { if (erreur) throw erreur; } };
+      try {
+        await fabriqueSupprimer(true, (x) => j.confirme.push(x), { current: file }, { reussite: () => {}, echec: () => {} }, rappelsF6S(j),
+          passation, { current: brouillonDeLaSeance }, ID_F6S, clair)();
+      } catch (e) { j.leve = String(e && e.message ? e.message : e); }
+      return { j, passation: passation.current };
+    };
+    const CAS_F6S = [
+      ['OP003 sur un brouillon de la séance', { erreur: erreurDe('OP003') },
+        (o) => passeBien(o.j) && o.passation && o.j.supprime.length === 0 && o.j.erreurs.length === 0 && json(o.j.confirme) === json([false])],
+      ['OP003, la passation déjà faite', { erreur: erreurDe('OP003'), dejaPasse: true },
+        (o) => o.j.valide.length === 0 && o.j.supprime.length === 0 && o.j.erreurs.length === 0],
+      ['une autre erreur', { erreur: erreurDe('P0001') },
+        (o) => o.j.valide.length === 0 && o.j.supprime.length === 0 && json(o.j.erreurs) === json(['clair:P0001']) && !o.passation],
+      ['le succès', {}, (o) => json(o.j.supprime) === json([ID_F6S]) && o.j.valide.length === 0 && o.j.erreurs.length === 0],
+    ];
+    for (const [nom, sc, attendu] of CAS_F6S) {
+      const o = await jouerSupprimer(sc);
+      if (o.j.leve || !attendu(o)) fautesF6S.push(`« Supprimer ce brouillon », ${nom} : ${o.j.leve || json(o.j).slice(0, 300)}`);
+    }
+    verifier('F.6 septies (épreuve de c04dcd9, S07a2 et S07b2) le VRAI code des deux autres passations d’un refus OP003, pris dans l’arbre '
+      + 'et exécuté — l’écoute de la file (`ecouter` et sa `passerALaFiche`) et « Supprimer ce brouillon » (`supprimer`) : sur un brouillon '
+      + 'CRÉÉ DANS LA SÉANCE (son état n’a pas d’`id`), la fiche reçoit l’identifiant de la SAISIE, `statut: \'remis\'` et la phrase de la '
+      + 'base, UNE fois ; jamais « supprimé » ni le message générique ; une écoute éteinte ne passe rien',
+    fautesF6S.length === 0, fautesF6S.join(' | ') || `l’écoute et ${CAS_F6S.length} cas de la suppression`);
 
     /* « Refaire l’aperçu » : une séance NEUVE, jamais `dansLaPresentation`
        (B2) ; et la carte ne montre l'issue que pour la lecture qui l'a vue. */
@@ -21180,6 +21291,58 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       + 'peut s’y montrer sans `.env`), il en existe au moins un ; et au moins un devis garde un crochet COMPTÉ (`compterLesCrochets`)',
     resultats.every((r) => !r.faute && r.crochets !== null) && sansPoint.length >= 1 && sansPoint.every((r) => r.crochets === 0)
       && resultats.some((r) => r.crochets > 0), json(resultats));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* F.14 LA SECTION « UN BROUILLON CRÉÉ DANS LA SÉANCE SE VALIDE » DE    */
+  /*      `mesure-devis` TOURNE (épreuve de c04dcd9, S08b — la leçon de    */
+  /*      « g quater » et de « s. », appliquée à cette section).          */
+  /*                                                                    */
+  /* C'est la SEULE mesure qui valide un brouillon NÉ dans la séance — le */
+  /* geste du propriétaire le 21/12, « il manque devisId ». Rien ne la    */
+  /* tenait : `if (globalThis) return;` en tête de son corps, et les 60   */
+  /* contrôles ET la mesure elle-même rendaient 0 (la section imprimait   */
+  /* son titre et aucune vérification) ; `return;` seul n'était vu que   */
+  /* par le cliquet du linter, une garde qui se consomme. On tient : le    */
+  /* titre une fois, en début de ligne, JUSTE APRÈS la section 4b (rien   */
+  /* entre les deux) ; dans son corps, ni `return`, ni `if`, ni boucle ;   */
+  /* ses six `verifier(` en tête de ligne (aucun sous une condition) ; le  */
+  /* `catch` qui RELANCE (avalée, une erreur ferait une section verte) ;   */
+  /* et ses gestes et vérifications décisifs écrits tels quels. Changer   */
+  /* l'un d'eux se décide, ici.                                           */
+  /* ---------------------------------------------------------------- */
+  {
+    const M14 = sansCommentairesJs(lire('scripts/mesure-devis.mjs'));
+    const TITRE_14 = "await section('2c-3b-4b : un brouillon CRÉÉ DANS LA SÉANCE se valide";
+    const TITRE_4B = "await section('2c-3b-4b : « Valider et numéroter » — le bouton";
+    const i14 = M14.indexOf(TITRE_14);
+    const fin14 = i14 > 0 ? M14.indexOf('\n});\n', i14) : -1;
+    const corps14 = i14 > 0 && fin14 > i14 ? M14.slice(i14, fin14 + 4) : '';
+    const finPrec14 = i14 > 0 ? M14.lastIndexOf('\n});\n', i14) : -1;
+    const entre14 = finPrec14 >= 0 ? M14.slice(finPrec14 + 5, i14).trim() : 'absente';
+    const precedente14 = i14 > 0 ? M14.lastIndexOf('await section(', i14 - 1) : -1;
+    const nb14 = (re) => (corps14.match(re) || []).length;
+    const plat14 = sansEspaces(corps14);
+    const DECISIFS_14 = [
+      "await toucher(page.getByText('Nouveau devis', { exact: true }).first());",
+      "verifier('son aperçu : UN bouton « Valider et numéroter »', (await boutonValider4b().count()) === 1);",
+      'await confirmerLaValidation4b();',
+      "!!fin && nouvelles.length === 0, nouvelles.slice(0, 3).join(' | ') || 'le bandeau n’est pas venu');",
+      "tf.includes(`DEVIS ${NUMERO}`) && tf.includes('Document à ranger') && tf.includes(T4B.rangerSurIphone), tf.slice(0, 400));",
+      "verifier('toute la section : aucune erreur de page ni de console', delaSection.length === 0, delaSection.slice(0, 3).join(' | '));",
+      '} catch (e) { throw new Error(`${etape} : ${e && e.message}`); } finally {',
+    ];
+    const absents14 = DECISIFS_14.filter((v) => plat14.split(sansEspaces(v)).length !== 2);
+    verifier('F.14 (épreuve de c04dcd9, S08b) la section de `mesure-devis` qui valide un brouillon CRÉÉ DANS LA SÉANCE TOURNE : appelée une '
+      + 'fois, en début de ligne, juste après la section 4b (rien entre les deux) ; dans son corps ni `return`, ni `if`, ni boucle ; ses '
+      + 'six `verifier(` en tête de ligne ; son `catch` qui relance ; ses gestes et vérifications décisifs écrits tels quels',
+    i14 > 0 && M14.split(TITRE_14).length === 2 && M14[i14 - 1] === '\n' && entre14 === '' && precedente14 > 0
+      && M14.startsWith(TITRE_4B, precedente14) && M14.indexOf('await section(', precedente14 + 1) === i14
+      && corps14.length > 5000 && nb14(/\breturn\b/g) === 0 && nb14(/\bif\s*\(/g) === 0 && nb14(/\b(?:while|for|switch|do)\s*[({]/g) === 0
+      && nb14(/\bverifier\(/g) === 6 && nb14(/\n {4}verifier\(/g) === 6 && nb14(/\bthrow\b/g) === 1 && nb14(/\|\|/g) === 1
+      && absents14.length === 0,
+    `section ${i14 > 0} ; après la 4b ${precedente14 > 0 && M14.startsWith(TITRE_4B, precedente14)} ; entre ${json(entre14.slice(0, 80))} ; `
+      + `return ${nb14(/\breturn\b/g)} ; if ${nb14(/\bif\s*\(/g)} ; verifier ${nb14(/\bverifier\(/g)} ; absents ${json(absents14)}`);
   }
 }
 

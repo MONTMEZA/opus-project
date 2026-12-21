@@ -11686,6 +11686,32 @@ await sousGarde('G.8', async () => {
     + 'n’a pas de bouton qui rejouerait la même réponse) ; i « Refaire l’aperçu » ne fait qu’appeler la saisie',
   zones.length === 1 && imp(zones[0]) === ZONE && reessayer.length === 1 && dansLeRefus
     && noeudsDe(sf, (n) => estAppelDe(n, 'onRefaire')).length === 1, zones.length ? imp(zones[0]).slice(0, 300) : 'zone introuvable');
+  /* (e bis) ÉPREUVE DE c04dcd9, S09b : LES PHRASES DE LA ZONE SONT UN SEUL
+     ÉLÉMENT. `mesure-apercu` (II.11) juge chaque phrase que la zone peut
+     porter — `erreurDeLaChaine` comprise — en la posant dans l'élément de
+     la branche `decision.phrase` : sa mesure ne vaut pour les autres
+     branches que si leur élément est le MÊME. La sixième branche passée à
+     `numberOfLines={1}`, avec la forme figée de (e) réécrite, restait verte
+     partout — et la phrase était coupée à 393 points (« Regardez dans
+     « Mes devis » » perdu, mesuré au navigateur). On tient la PROPRIÉTÉ,
+     pas une forme : dans la zone, les quatre éléments `Text` (l'étape,
+     `nonValide`, `erreurDeLaChaine`, `decision.phrase`) ont la même balise
+     ouvrante, le même parent, et le même style de grand-parent — seul leur
+     contenu diffère. */
+  const attrStyle = (el) => {
+    const a = el && ts.isJsxElement(el) ? el.openingElement.attributes.properties.find((x) => ts.isJsxAttribute(x) && x.name.getText(sf) === 'style') : null;
+    return a && a.initializer ? imp(a.initializer) : null;
+  };
+  const textesDeLaZone = zones.length === 1 ? noeudsDe(zones[0], (n) => ts.isJsxElement(n) && n.openingElement.tagName.getText(sf) === 'Text') : [];
+  const empreintesZone = textesDeLaZone.map((t) => JSON.stringify([imp(t.openingElement), t.parent && ts.isJsxElement(t.parent) ? imp(t.parent.openingElement) : null,
+    attrStyle(t.parent && t.parent.parent)]));
+  const contenusZone = textesDeLaZone.map((t) => t.children.filter((c) => !ts.isJsxText(c) || c.getText(sf).trim() !== '').map(imp).join(''));
+  verifier('G.8 e bis (épreuve de c04dcd9, S09b) les quatre phrases de la zone sont le MÊME élément — même balise `Text` (style, '
+    + '`numberOfLines`), même parent, même style de grand-parent ; seul le contenu diffère —, donc II.11 (`mesure-apercu`), qui pose '
+    + 'chaque phrase dans l’élément de `decision.phrase`, vaut aussi pour l’étape, `nonValide` et `erreurDeLaChaine`',
+  textesDeLaZone.length === 4 && new Set(empreintesZone).size === 1 && !empreintesZone[0].includes('null')
+    && JSON.stringify(contenusZone) === JSON.stringify(['{texteDeLEtape(etapeDeLaChaine)}', '{TV.nonValide}', '{TV.erreurDeLaChaine}', '{decision.phrase}']),
+  `${textesDeLaZone.length} éléments : ${[...new Set(empreintesZone)].join(' ≠ ')} ; ${JSON.stringify(contenusZone)}`);
   /* (f) le bouton n'existe que dans la présentation ENREGISTRÉE (Q4) :
      joué sur la vraie décision. */
   const etatF = {
