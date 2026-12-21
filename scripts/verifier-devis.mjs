@@ -19451,7 +19451,7 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
 /*  faux outils ; ce que les écrans en font, LU DANS L'ARBRE (TypeScript) */
 /*  — jamais un motif sur le texte brut quand l'ordre des instructions    */
 /*  compte. La numérotation suit celle de la construction perdue          */
-/*  (`docs/reprise-2c-3b-4b/3-banc.md`), pour que le banc se rejoue sans  */
+/*  (`docs/CAHIER-LOT-2C-3B.md`, partie 3) : le banc se rejoue sans      */
 /*  traduction ; les règles de `peutValider` sont numérotées comme le      */
 /*  plan v2 (§A.1 : « liste vide » est la 6, la présentation la 7, le logo */
 /*  la 8, les crochets la 9, la confirmation la 10).                       */

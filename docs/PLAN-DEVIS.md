@@ -5062,7 +5062,7 @@ Ce que la suite doit savoir :
 **La suite** : 2c-3b (numéroter, figer, archiver), ses questions posées au
 début ; puis 2c-4 et 2c-5 (10.28).
 
-### 10.34 Valider et numéroter — 2c-3b-0 à -3 FAITS (10-14/12/2026), 2c-3b-4 à venir
+### 10.34 Valider et numéroter — 2c-3b FAITE (10-21/12/2026)
 
 **Pourquoi cette étape** : un devis remis doit être FIGÉ — un numéro jamais
 redonné à un autre devis de ce compte, et la photo complète de ce que
@@ -5194,7 +5194,8 @@ saura le refaire.
   la fiche dans le même ordre) n'est pas collée : le connecteur refuse son
   corps (18 lignes en `delete from`). Relevé le 12/12, puis le 14/12 avant
   et après la migration 2 : la vraie base a toujours l'ancienne. **Au plus
-  tard avant 2c-3b-4b** ;
+  tard avant 2c-3b-4b** ; **collée par le propriétaire le 17/12** (plus
+  bas) ;
 - **ce que l'essai de 2c-3b-3 a mesuré sur le stockage DÉPLOYÉ** : l'eTag
   est le MD5 du fichier ; une adresse d'envoi signée `x-upsert` REMPLACE le
   fichier au second envoi (STO-2) ; un téléchargement AUTHENTIFIÉ peut venir
@@ -5207,10 +5208,13 @@ saura le refaire.
 - **la décision du poids revient au DÉBUT de 2c-3b-4** (15 à 45 Ko de plus,
   estimés) : sortir la démonstration sans `.env` du paquet publié (environ
   −103 Ko, MESURÉ le 11/12 dans un clone, avant l'allègement ; un lot à
-  part, une décision de produit), ou relever l'alarme ;
+  part, une décision de produit), ou relever l'alarme — **décidé le 14/12 :
+  « Relever l'alarme (Recommandé) »** (plus bas) ;
 - **CONTRE-SEC-1, une condition de 2c-3b-4b** : rien n'empêche encore la
   base de valider un devis dont la page porte un « [à compléter : …] » sans
-  point dans « Pour le remettre » ;
+  point dans « Pour le remettre » — **tranché le 15/12 : « L'application
+  refuse (Recommandé) »** ; la base, elle, ne refuse toujours pas (plus
+  bas) ;
 - **2c-3b-2 essayé sur l'iPhone le 14/12/2026** : « oui » aux cinq questions
   (cahier §10.4), dont Er et Tv égales sous Hermes, les coupures de page de
   l'exemple validé égales à celles d'« Exemple : 5 postes », et le mode
@@ -5220,6 +5224,90 @@ saura le refaire.
   navigateur (PAGE-7, à régler en 2c-3b-4) ; une connexion temps réel, pour
   la seconde fois, dont la cause n'est pas établie.
 
-**La suite** : 2c-3b-4a (qui commence par la décision du poids) et
-2c-3b-4b, la documentation, et le cahier archivé dans
-`docs/CAHIER-LOT-2C-3B.md` ; puis 2c-4 et 2c-5 (10.28).
+**Ce qui est fait depuis le 14/12** :
+
+- **la décision du poids, le 14/12 : « Relever l'alarme (Recommandé) »**
+  (`f12529c`) : 8 227 733 octets au lieu de 8 127 733 ; la règle « dès qu'il
+  reste moins de 15 000 octets, on prévient avant de continuer » ne change
+  pas, et la démonstration sans `.env` reste dans le paquet publié (pas
+  décidé) ;
+- **2c-3b-4a** (`0a46ed1`, puis `2ef3e90`, les corrections de la relecture
+  et de leur épreuve, le 14-15/12 ; aucune migration) : « Mes devis » en
+  trois états (« Document à ranger », brouillon, « Validé »), la fiche d'un
+  devis validé, les portes qui y mènent, sa suppression (la décision Q2) ;
+  une troisième parité, `parite-cas-validation` (`npm run essais-sql` :
+  **49 entrées**) ; le `.hbc` iOS à 8 159 770 octets, 67 963 sous l'alarme
+  relevée. Les décisions du 15/12 : **« Plus tard (Recommandé) »** (les 200
+  places de « Mes devis » : rien ne change, le pied le dit) ; **« Validé en
+  noir (Recommandé) »** (la pastille) ; **« Afficher le nom figé »** (la
+  carte d'un devis validé lit le nom du client dans le bloc figé) ;
+  **« L'application refuse (Recommandé) »** (CONTRE-SEC-1 : pas de bouton
+  tant que la page porte un crochet à compléter) ;
+- **la machine perdue, le 16/12** : le conteneur de la construction de 4b a
+  été perdu avec le cahier v2 de 2c-3b et le plan v2 de 4b, qui n'étaient
+  pas dans le dépôt. La reprise (`a545e3f` à `4306de9`) a reconstruit le
+  plan depuis ce qui restait, l'a fait critiquer, puis l'a refait (v2) ; ce
+  qui a servi est archivé dans `docs/CAHIER-LOT-2C-3B.md`. **Depuis, chaque
+  étape est poussée en finissant**, avec « NE PAS FAIRE git pull » dans son
+  titre tant que l'étape n'est pas finie ;
+- **2c-3b-4b** (`f705f0c` à `3ed50ac`, du 16 au 21/12, dix-sept commits,
+  aucune migration) : pC (les icônes importées par sous-chemin, −198 651
+  octets) ; `src/lib/validation-devis.js` (`peutValider`, une garde muette et
+  dix règles ; la confirmation, datée par l'instantané ; la chaîne
+  `validerEtRanger` — enregistrer, valider, relire le bloc figé, lire le
+  logo, fabriquer, envoyer, ranger —, qui ne revient jamais au brouillon
+  après le numéro ; « Ranger le document » depuis la fiche ; un verrou commun
+  à tous les gestes d'un devis) ; le bouton « Valider et numéroter » sous le
+  document de l'aperçu, dans la présentation enregistrée seulement (Q4), sur
+  une rangée de 45 points (la piste B) ; au navigateur, un devis se valide et
+  son document se fabrique ensuite sur l'iPhone ; Android ne valide pas ;
+  « Rouvrir le document » par une adresse signée neuve ; les fichiers d'un
+  devis effacés à la déconnexion et relus par « génération » (TEL-7,
+  SECURITE-1) ; la bande d'une page validée au navigateur (PAGE-7) ; la CGU
+  « Vos devis » (Q3), **approuvée le 16/12 à 22 h 03 : « Oui pafais on le
+  garde »**, et la `VERSION` des textes au 17/12 ;
+- **la pièce de l'éditeur SQL, collée par le propriétaire le 17/12** (la
+  pièce refaite à l'octet près depuis `schema.sql`, `fa4b05e`). Relue par sa
+  forme : le corps porte 69 retours chariot de Windows (md5 `4ec0a271…`) ;
+  sans eux, `771f8a43…`, exactement le corps attendu ; les droits n'ont pas
+  changé. La correction de CON-1 existe sur la vraie base depuis le 17/12 ;
+- **l'essai sur la vraie base, le 17-18/12**, avec l'accord du propriétaire
+  (« Oui Opus est fermé ») : trois comptes jetables, 314 requêtes, **125
+  vérifications justes** et 3 échecs, tous du script ; deux devis validés et
+  rangés, les refus des autres comptes (OP027), le doublon d'envoi reconnu
+  (HTTP 400 avec `"statusCode":"409"`), et **OP029 au passage de minuit** :
+  un aperçu lu à 23 h 49 et confirmé à 0 h 00 est refusé, l'écran propose
+  « Refaire l’aperçu », puis le devis se valide, daté du lendemain. Base
+  revenue à l'identique ;
+- **l'essai sur l'iPhone, le 21/12**, dans Opus Dev, sur un brouillon NEUF :
+  au premier passage (`942bb14`), « 1 oui / 2 oui / 3 oui / 4 non il y a une
+  erreur » — « il manque devisId » : la chaîne lisait l'identifiant du devis
+  dans l'état, qu'un brouillon créé dans la séance n'a pas encore. Corrigé
+  par `c04dcd9` (l'identifiant de la saisie ; toute erreur imprévue devient
+  une issue « inconnue », qui dit « Validation interrompue : Opus ne sait pas
+  si ce devis a été validé. Regardez dans « Mes devis ». »), puis son épreuve
+  (`3ed50ac`, six trous fermés). Au second passage : **« 4 oui / 5 oui /
+  6 oui »** — le numéro, le bandeau vert et la fiche ; « Mes devis » et
+  « Rouvrir le document » ; la suppression depuis la fiche. C'est la
+  première validation, et le premier rangement, par un vrai téléphone sur la
+  vraie base : son compte a consommé `DEV-2026-0001` (validé puis supprimé),
+  et le prochain devis validé de ce compte en 2026 sera `DEV-2026-0002` (le
+  rang repart à 1 au 1er janvier) ;
+- **GitHub** : vert sur `3ed50ac`, les deux jobs ; le `.hbc` iOS à 8 074 219
+  octets, **153 514 sous l'alarme**. Sur `c04dcd9`, `verifier` avait rougi
+  au premier passage (`verifier-adresse`, qui appelle la vraie Base
+  Adresse : « N'A PAS PU SE LANCER », cause non établie), puis passé
+  relancé ;
+- **ce qui reste** : `docs/A-FAIRE.md`, « Après l'étape 2c-3b-4b » —
+  CONTRE-SEC-1 côté base, SEC-3 et CTL-8 (des migrations), les mineurs de la
+  relecture, les textes à montrer, la décision sur `verifier-adresse`, et,
+  avant le premier vrai devis, l'écran de ré-acceptation des conditions et
+  la réponse d'un juriste à J-V1.
+
+**La suite** : **2c-4, donner le devis au client** — la feuille de partage
+de l'iPhone (`react-native-share`, dans Opus Dev depuis le 26/11, pas encore
+essayé), le document rangé, ouvert par une adresse signée neuve, et les
+pièces jointes (l'attestation décennale, les justificatifs) ; puis **2c-5**,
+ranger les devis remis, et la version 2 (10.28) ; puis, dans un lot à part,
+la signature du client dans Opus. **Aucun vrai devis avant l'écran de
+ré-acceptation des conditions et la réponse d'un juriste à J-V1.**

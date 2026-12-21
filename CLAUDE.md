@@ -1285,6 +1285,13 @@ deux se lancent. Voir « Les essais SQL tournent tout seuls ».
 > **Depuis le 13/12/2026 (2c-3b-3) : 48 entrées.** 37 essais (l'essai 56 en
 > plus), 9 procédures, 2 parités.
 
+> **Depuis le 14/12/2026 (2c-3b-4a) : 49 entrées.** 37 essais, 9
+> procédures, **3 parités** : `parite-cas-validation` en plus, les gestes de
+> la démonstration de « Mes devis » et de la fiche rejoués par les VRAIES
+> fonctions de la base (45 à sa naissance, 48 après la relecture de 4a, 64
+> depuis 4b). `FIGES` vaut `{ essais: 37, procedures: 9, parites: 3 }`.
+> 2c-3b-4b n'a ajouté aucune entrée (aucune migration).
+
 **Deux règles de livraison depuis 2c-3b-2 (11-12/12/2026)** : une page de
 devis qui change (une version de la composition ou du gabarit qui monte)
 part AVEC une migration d'une ligne qui ajoute le triplet nouveau à
@@ -11519,6 +11526,13 @@ depuis 2b-4, le 17/11 ; 19 sur 13 depuis 2b-5, le 22/11 ; 22 sur 14 depuis
   reste ouvert), et les rangs gardent leurs TROUS ;
   pour une association, une copropriété, une société civile, elles passent
   « Par prudence ». `conso_tva_intra` reste « Règle d'Opus » partout.
+  > **Précisé le 21/12/2026** (la critique du plan de 2c-3b-4b, le 16/12) :
+  > « partout » veut dire « partout où il compte », et il ne compte PAS pour
+  > un client « pour son entreprise » — il tombe avec les autres mentions
+  > `conso_…` (LU dans `schema.sql` 49.9, le `continue when v_valable =
+  > 'professionnel'` qui n'épargne que les deux adresses ; MESURÉ par la
+  > vraie fonction : `cas-remise.json`, cas 77). Voir aussi la note de
+  > l'essai de 2b-4.
 - **Le n° de TVA que VIES refuse se déclare sur l'honneur** dans « Mon
   entreprise », sous le bouton VIES — dans les trois heures qui suivent un
   refus (le refus RETENU), ou après trois contrôles restés sans réponse
@@ -12419,6 +12433,15 @@ script (refaite, juste), 208 requêtes, aucune reprise** :
 | la décennale sans réponse, le prix vide | rangs 11 puis 12 |
 | A écrit le prix avec `total_ttc_centimes`, puis avec `statut` | **403 · 42501** ×2 : la requête entière |
 | l'export de A · de B | `cout_devis_centimes` dans ses devis (3 000 ; 500 pour B), rien de l'autre |
+
+> **Corrigé le 21/12/2026** : la ligne « client « pour son entreprise » »
+> de ce tableau dit plus que le code. Le n° de TVA (`conso_tva_intra`) ne
+> reste PAS pour ce client : seules les deux adresses restent (LU dans
+> `schema.sql` 49.9 ; MESURÉ par la vraie fonction, `cas-remise.json`,
+> cas 77 : « pour son entreprise, au réel sans n° de TVA :
+> conso_tva_intra ne compte plus »). Trouvé par la critique du plan de
+> 2c-3b-4b (16/12). Le compte rendu de cet essai ne gardait pas la liste
+> exacte : la cause de l'écart n'est pas établie.
 
 Comptes supprimés par le chemin de l'application ; base revenue à
 14 comptes / 8 fiches / 21 publications / 3 devis / 11 lignes, les
@@ -15513,6 +15536,15 @@ poids (TECHNIQUE-1, à prendre avant M2) et une passe typographique
 > (mesuré par GitHub sur `550b609`), après un allègement de 8 190 octets ;
 > 2c-3b-4 en coûtera probablement plus. La décision revient au DÉBUT de
 > 2c-3b-4 : voir « Valider et numéroter un devis — étape 2c-3b ».
+>
+> **Décidée le 14/12/2026, au début de 2c-3b-4 : « Relever l'alarme
+> (Recommandé) ».** `PLAFOND_HBC_IOS` passe de 8 127 733 à 8 227 733 octets
+> (`f12529c`) ; la règle « sous 15 000 octets de marge, on prévient AVANT »
+> ne change pas. Puis pC, le 16/12 (les icônes importées par sous-chemin :
+> −198 651 octets). Sur `3ed50ac` (21/12), GitHub mesure 8 074 219 octets,
+> **153 514 sous l'alarme**. Et le poids se mesure avec un `TMPDIR` sous
+> `/dev/shm`, le même d'une mesure à l'autre : Hermes écrit ce chemin dans
+> le `.hbc` (« 2c-3b-4b — Ce qu'il ne faut pas redécouvrir »).
 
 #### Ce qu'il ne faut pas redécouvrir
 
@@ -17254,7 +17286,7 @@ réessayez. », puis « Réessayer » le rouvre. **La bande du haut au
 démarrage sans réseau, elle, n'a pas été revue**, ni les envois de
 fichiers hors ligne.
 
-### Valider et numéroter un devis — étape 2c-3b (10-12/12/2026, en cours)
+### Valider et numéroter un devis — étape 2c-3b (10-21/12/2026, faite)
 
 La base : `supabase/schema.sql` section 55 (le compteur, le statut d'Opus,
 les rendus acceptés, l'empreinte, le bloc figé, les trois déclencheurs qui
@@ -17291,18 +17323,30 @@ relectures sont dans le dossier de travail de la session, pas dans le
 dépôt : le cahier sera archivé dans `docs/CAHIER-LOT-2C-3B.md` après l'essai
 sur l'iPhone de 2c-3b-4. Une relecture par livraison (« Accélérer »).
 
-**Où on en est, le 12/12/2026 (mis à jour le 14/12 au soir).** 2c-3b se livre en cinq fois, une à la
-fois, chacune avec sa relecture et ses essais (cahier §0.3) ; **une
-migration passe TOUJOURS avant le `git pull`.**
+> **Depuis le 21/12/2026** : les commits de 2c-3b-4a (`0a46ed1`, `2ef3e90`,
+> `f70d338`) et de 2c-3b-4b (de `f705f0c` à `3ed50ac`) sont dans leurs
+> sous-sections, à la fin de cette section. **Et le cahier n'a pas pu être
+> archivé tel qu'il a servi** : sa v2, avec le plan de 4b (sa v2 lui aussi,
+> `plan-v2.md`), a été PERDUE le 16/12, avec la machine de la session
+> (« 2c-3b-4b — La perte du 16/12 »).
+> `docs/CAHIER-LOT-2C-3B.md` garde à la place ce que la session avait encore
+> sous les yeux, fondu en un fichier : le plan de 4b reconstruit (v2), sa
+> critique, les bancs, la relecture, l'essai sur la vraie base et celui de
+> l'iPhone.
+
+**Où on en est, le 21/12/2026 : les cinq livraisons sont faites** (ce
+tableau, écrit le 12/12, a été mis à jour le 14/12 puis le 21/12). 2c-3b
+s'est livrée en cinq fois, une à la fois, chacune avec sa relecture et ses
+essais (cahier §0.3) ; **une migration passe TOUJOURS avant le `git pull`.**
 
 | livraison | ce qu'elle livre | où elle en est |
 |---|---|---|
 | **2c-3b-0** | des contrôles, le poids, les refus définitifs ; rien de visible | faite, poussée (10/12) |
-| **2c-3b-1** | la base SAIT valider : le statut `remis`, le numéro, le compteur, le bloc figé, `apercu_du_devis`, `valider_devis`, l'export | faite, **migrée le 11/12 à 16 h 45**, essayée sur la vraie base ; **reste une pièce à coller dans l'éditeur SQL** (plus bas) |
+| **2c-3b-1** | la base SAIT valider : le statut `remis`, le numéro, le compteur, le bloc figé, `apercu_du_devis`, `valider_devis`, l'export | faite, **migrée le 11/12 à 16 h 45**, essayée sur la vraie base ; la pièce de l'éditeur SQL, longtemps en attente, **collée par le propriétaire le 17/12** (plus bas) |
 | **2c-3b-2** | la page d'un devis validé (le gabarit 6), à côté de celle de l'aperçu ; l'aperçu en UN appel | faite, poussée (11-12/12), essayée sur la vraie base le 12/12, **vue sur l'iPhone le 14/12** (« oui » aux cinq questions) |
 | **2c-3b-3** | le document rangé : l'espace privé `devis`, `ranger_le_document`, `mes_devis_en_liste` | faite (13/12 : `1c5aba1`, `57a98c1`, `55767ea`, `1ee4489`), **migrée le 14/12 à 19 h 41**, la fonction `compte` en version 7 (19 h 44), essayée sur la vraie base (119 vérifications justes) ; rien à refaire sur le PC : le `git pull` était déjà fait, par EXCEPTION mesurée (plus bas) |
-| **2c-3b-4a** | la fiche d'un devis validé, « Mes devis », les portes, la suppression (Q2) | faite (15/12 : `0a46ed1`, puis `2ef3e90`, les corrections de la relecture et de leur épreuve), poussée, GitHub vert ; aucune migration ; le `.hbc` iOS à 8 159 770 octets, **67 963 de marge** sous l'alarme relevée le 14/12 (8 227 733) ; pas encore vue sur l'iPhone (l'essai viendra après 4b) ; ce qui reste : `docs/A-FAIRE.md`, « Après l'étape 2c-3b-4a » |
-| **2c-3b-4b** | le bouton « Valider et numéroter », la confirmation, la chaîne, « Ranger le document », « Rouvrir », les textes légaux et leur `VERSION` | à faire |
+| **2c-3b-4a** | la fiche d'un devis validé, « Mes devis », les portes, la suppression (Q2) | faite (15/12 : `0a46ed1`, puis `2ef3e90`, les corrections de la relecture et de leur épreuve), poussée, GitHub vert ; aucune migration ; le `.hbc` iOS à 8 159 770 octets, **67 963 de marge** sous l'alarme relevée le 14/12 (8 227 733) ; **essayée sur l'iPhone le 21/12, avec 4b** (« Mes devis », la pastille « Validé », la suppression depuis la fiche) ; ce qui reste : `docs/A-FAIRE.md`, « Après l'étape 2c-3b-4a » (sous-section 2c-3b-4a, plus bas) |
+| **2c-3b-4b** | le bouton « Valider et numéroter », la confirmation, la chaîne, « Ranger le document », « Rouvrir », les textes légaux et leur `VERSION` | faite (du 16/12 au 21/12 : de `f705f0c` à `3ed50ac`, **reconstruite** après la perte du 16/12) ; aucune migration ; essayée sur la vraie base le 17-18/12 (125 vérifications justes) ; **essayée sur l'iPhone le 21/12** (« il manque devisId » au premier passage, corrigé par `c04dcd9` ; puis « oui » à tout) ; GitHub vert sur `3ed50ac` ; le `.hbc` iOS à 8 074 219 octets (GitHub), **153 514 de marge** ; ce qui reste : `docs/A-FAIRE.md`, « Après l'étape 2c-3b-4b » (sous-section 2c-3b-4b, plus bas) |
 
 > **Aucun écran ne valide encore un devis** : le bouton n'arrive qu'en
 > 2c-3b-4b. Aujourd'hui, la base SAIT valider, et seuls des comptes
@@ -17317,6 +17361,17 @@ migration passe TOUJOURS avant le `git pull`.**
 > numéro n'est jamais redonné à un autre devis du même compte**, même quand
 > son devis est supprimé (un compte supprimé emporte son compteur : un
 > nouveau compte, même sur le même SIREN, repart de 1).
+
+> **Depuis le 16/12/2026 (2c-3b-4b), un écran valide** : le bouton
+> « Valider et numéroter », sous le document de l'aperçu d'un devis. **Le
+> 21/12, le propriétaire a validé un devis pour la première fois, avec un
+> vrai téléphone, sur la vraie base** : un brouillon d'essai créé exprès,
+> puis supprimé. Il a pris `DEV-2026-0001` de SON compte : ce numéro ne sera
+> jamais redonné, et le prochain devis validé de ce compte en 2026 portera
+> `DEV-2026-0002` (le rang repart à 1 au 1er janvier). Le reste de ce
+> paragraphe tient : **aucun vrai devis pour un vrai client avant la réponse
+> d'un juriste à J-V1**, et chaque page porte « Document d’essai — sans
+> valeur ».
 
 #### Deux règles de livraison, qui valent pour toute retouche de la page après 2c-3b-2
 
@@ -17348,6 +17403,10 @@ celles de l'application qui l'a validé (cahier §4.3). D'où deux règles,
    l'application refusera de valider (« La base d’Opus n’est pas encore
    prête… », un texte du cahier, §6.1, qui viendra avec le bouton en
    2c-3b-4b), et la base refuserait le triplet.
+   > **Depuis le 16/12/2026 (2c-3b-4b, `a8e70cb`), ce texte existe** :
+   > `basePasPrete` (`devis.js`), que la règle 3 de `peutValider`
+   > (`validation-devis.js`) affiche quand le triplet de l'application n'est
+   > pas dans `rendus_acceptes()` (LU).
 2. **Avant de monter une version de la page, compter les devis « à
    ranger »**, par la FORME, sur la vraie base :
    `select count(*) from public.devis_figes where document_chemin is null`.
@@ -17368,6 +17427,9 @@ celles de l'application qui l'a validé (cahier §4.3). D'où deux règles,
    peut pas l'exécuter ; sa sortie `jsonb` range les clés autrement,
    `[{"gabarit": 6, "instantane": 3, "composition": 5}]` — ne la comparez
    jamais comme une chaîne).
+   > **Relevé de nouveau le 21/12/2026 vers 19 h 41 UTC**, après l'essai sur
+   > l'iPhone : 0 bloc figé, donc 0 devis « à ranger » (le seul devis validé
+   > de l'essai a été supprimé). Aucune version de la page n'a monté en 4b.
 
 Ces deux règles sont rappelées dans « Comment vérifier ».
 
@@ -17390,6 +17452,27 @@ la validation ; la validation se fera sur l'iPhone seulement ; l'essai sur
 l'iPhone se fera sur un brouillon d'essai créé exprès. Et le poids : la
 décision du 02/12, **« Garder la limite (Recommandé) »**, tient ; elle
 revient au DÉBUT de 2c-3b-4 (plus bas).
+
+> **« La validation se fera sur l'iPhone seulement » est devenue fausse
+> avec 2c-3b-4b (16/12/2026)**, comme le cahier v2 le prévoyait (ce n'était
+> pas une décision du propriétaire, mais un choix de la session) : la
+> validation se fait sur l'iPhone ET au navigateur. Au navigateur, la chaîne
+> valide et numérote, puis s'arrête : « Devis validé : DEV-…. Son document
+> se fabrique sur iPhone : ouvrez ce devis dans Opus sur votre iPhone, puis
+> touchez « Ranger le document ». » (`fabricationSurIphone`), et la fiche
+> dit « Le document de ce devis se fabrique et se range sur iPhone. ». Sur
+> Android, on ne valide pas : la rangée de l'aperçu y dit « L’aperçu en pages
+> A4 se fait sur iPhone. » et l'aperçu ne s'ouvre pas (LU dans
+> `SaisieDevisScreen.js` ; les exemples y sont cachés, `DevisScreen.js`),
+> donc le bouton n'y est jamais atteint. La règle 1 de `peutValider`
+> (`pasSurCetAppareil`, « La validation d’un devis ne se fait pas sur cet
+> appareil : faites-la sur iPhone. ») est une seconde garde, jamais affichée
+> aujourd'hui, MESURÉE seulement sous `node` (`verifier-devis` F.1). LU dans
+> `src/lib/validation-devis.js` ; le navigateur MESURÉ sur la vraie base le
+> 17/12 ; l'écran d'Android jamais vu. **Le poids a été décidé le 14/12 : « Relever l'alarme
+> (Recommandé) »** (sous-section 2c-3b-4b). Et l'essai sur l'iPhone s'est
+> bien fait sur un brouillon d'essai créé exprès : c'est lui qui a trouvé
+> « il manque devisId ».
 
 #### 2c-3b-0 — l'étape 0 (10/12/2026)
 
@@ -17564,6 +17647,21 @@ aucune `security definer` ouverte à `anon`.
 > sans effet tant qu'aucun écran ne valide : **au plus tard avant
 > 2c-3b-4b**.
 
+> **Collée par le propriétaire le 17/12/2026**, dans Supabase → SQL Editor,
+> depuis la pièce refaite à l'octet près depuis `schema.sql` §13.6
+> (`fa4b05e` : 3 982 octets, md5 du fichier `dae2e98b…`, exactement la
+> pièce perdue le 16/12). Relue par la FORME, par le connecteur de lecture :
+> le corps de la vraie fonction a le md5 `4ec0a271e2241511755adb7d57882080`,
+> parce qu'il porte 69 retours chariot (des fins de ligne Windows) ; SANS
+> eux, `771f8a4335f8ace3f8f189ea65127f2b`, exactement le corps du dépôt ;
+> ses droits sont inchangés (`postgres`, `authenticated`, `service_role`).
+> Jugée identique sans la faire recoller : PL/pgSQL traite ces retours
+> chariot comme des blancs, et aucune chaîne du corps ne s'étend sur deux
+> lignes. **La correction de CON-1 existe donc sur la
+> vraie base depuis le 17/12** ; l'essai de 4b s'en est servi pour son
+> ménage, sans erreur. La leçon : « 2c-3b-4b — Ce qu'il ne faut pas
+> redécouvrir ».
+
 **Les avertissements des commits `f6dd0eb`, `cc40b10` et `6ecc469` (« NE PAS
 FAIRE `git pull` AVANT LA MIGRATION 2c-3b-1 ») ne valent plus** depuis le
 11/12 à 16 h 45. Un message de commit ne se récrit pas ; c'est ici qu'on le
@@ -17696,6 +17794,13 @@ TECHNIQUE-1). L'alarme n'est pas relevée.
 > plus en version publiée est DÉDUIT), ou **relever l'alarme** — une
 > alarme qu'Opus s'est fixée, pas une limite d'Apple. Le dépasser ne casse rien.
 
+> **Décidée le 14/12/2026 : « Relever l'alarme (Recommandé) »**
+> (`f12529c` : 8 227 733 octets, la règle des 15 000 octets inchangée).
+> Puis pC, le 16/12 : les icônes importées par sous-chemin, −198 651
+> octets. Sur `3ed50ac`, GitHub mesure 8 074 219 octets, 153 514 sous
+> l'alarme. La démonstration sans `.env`, elle, reste dans le paquet publié :
+> ce n'est pas décidé.
+
 **Les avertissements.** `7405b0a` disait : « L'effacement de
 devis-valides/ à la déconnexion et à la suppression du compte viendra avec
 le geste de 2c-3b-4. » `125e583` l'ajoute déjà, quelques heures plus tard
@@ -17762,6 +17867,15 @@ Ce que l'essai a vu, et qui reste (`docs/A-FAIRE.md`, « Après l'étape
   `uuid` de `public`. Les deux preuves SIRET d'essai ont expiré le 12/12 à
   15 h 50 UTC (inutilisables, mais présentes : le connecteur refuse un
   `delete`).
+
+> **Depuis le 16-17/12/2026 (2c-3b-4b)** : au navigateur, la bande d'une
+> page VALIDÉE est `bandeWebValide`, jamais « APERÇU — ce document n’est pas
+> remis » (PAGE-7, tenue par G.4) ; et l'application refuse de valider une
+> page qui porte un crochet à compléter (CONTRE-SEC-1, décision du 15/12 :
+> la règle 9 de `peutValider`) — la base, elle, ne refuse toujours pas un
+> appel direct à `valider_devis`. Trois connexions temps réel de plus ont été
+> vues le 17-18/12 (de 23 h 48 à 0 h 01, heure de Paris), pendant l'essai de
+> 4b : cause toujours pas établie.
 
 #### 2c-3b-3 — le document rangé (13-14/12/2026)
 
@@ -17974,6 +18088,9 @@ ci-dessus ; les autres sont dans `docs/A-FAIRE.md`, « Après l'étape
 > PostgreSQL en annulait une. La procédure P4 b le rejoue à chaque
 > `npm run essais-sql` — mais la VRAIE base ne l'a pas encore (la pièce de
 > l'éditeur SQL).
+>
+> **Depuis le 17/12/2026, elle l'a** : la pièce est collée, relue par son
+> md5 une fois les retours chariot retirés (sous-section 2c-3b-1).
 
 > **Un index unique d'un numéro se fait PARTIEL**, sur les seuls devis qui
 > en ont un : un index ordinaire fait interbloquer la validation et une
@@ -18025,6 +18142,11 @@ ci-dessus ; les autres sont dans `docs/A-FAIRE.md`, « Après l'étape
 | les relectures | 2c-3b-0 : deux angles, 14 constats ; 2c-3b-1 : trois angles, 18 constats ; 2c-3b-2 : trois angles (la page, le téléphone, les contrôles), 27 constats ; aucun grave au sens d'« Accélérer » ; les moyens corrigés, le reste dans `docs/A-FAIRE.md` |
 | la vraie base | la migration 1 (11/12) et la migration 2 (14/12, « 2c-3b-3 — le document rangé », plus haut) ; trois essais (161, 83 et 119 vérifications) ; relevé du 12/12 à 13 h 11 UTC, puis du 13/12 à 13 h 55 UTC : le corps de `rendus_acceptes()` porte le seul triplet {3, 5, 6} (LU : le rôle de lecture ne peut pas l'exécuter), 0 bloc figé, 0 devis « à ranger », 0 devis validé ; `preparer_suppression_compte` toujours l'ancienne |
 | GitHub | « Vérifier » vert sur `550b609`, les deux jobs |
+
+> Ce tableau couvre 2c-3b-0 à -2 (et la migration 2 de 2c-3b-3) ; 4a et 4b
+> ont leurs relevés dans leurs sous-sections, à la fin de cette section.
+> **Et `preparer_suppression_compte` n'est plus l'ancienne depuis le
+> 17/12/2026** (la pièce de l'éditeur, collée).
 
 #### ESSAYÉ SUR L'IPHONE le 14/12/2026 (2c-3b-2)
 
@@ -18113,12 +18235,555 @@ Les cinq questions, telles qu'il les a reçues (cahier §10.4) :
 - **le droit** : J-V1 attend un juriste ; la phrase des CGU (Q3) et les
   textes de 2c-3b-4b ne sont pas encore écrits.
 
+> **Depuis le 17-21/12/2026 (2c-3b-4b), trois de ces points ne valent
+> plus** : la pièce de l'éditeur SQL est collée (17/12), donc la correction
+> de CON-1 existe sur la vraie base ; les textes de 4b sont écrits (la CGU
+> « Vos devis », approuvée le 16/12 ; `VERSION = '2026-12-17'`) ; et la page
+> validée d'un VRAI bloc figé a été fabriquée par l'iPhone du propriétaire,
+> rangée, puis rouverte (« Rouvrir le document », 21/12). Et, sur la vraie
+> base le 17/12 (l'essai de 4b, par l'API), deux autres : OP003 « déjà
+> validé (n° …) » avec une autre empreinte, et B sur `valider_devis`
+> (OP027). J-V1 attend toujours un juriste.
+
 La suite : `docs/A-FAIRE.md`, « Après l'étape 2c-3b-0 », « -1 », « -2 » et
 « -3 » ; `docs/PLAN-DEVIS.md` 10.34. **2c-3b-3 est faite, migrée et essayée
 sur la vraie base (14/12)** ; l'étape suivante est **2c-3b-4a**, qui commence
 par la décision du poids (une marge de 15 022 octets, mesurée par GitHub) — et, avant
 2c-3b-4b au plus tard, la pièce de l'éditeur SQL
 (`preparer_suppression_compte`, plus haut).
+
+> **Depuis le 21/12/2026, 2c-3b est faite** : le poids décidé le 14/12, la
+> pièce collée le 17/12, 4a et 4b faites, essayées sur la vraie base et sur
+> l'iPhone (les deux sous-sections qui suivent). L'étape suivante est
+> **2c-4**, donner le devis au client — voir « La suite », à la fin de la
+> sous-section 2c-3b-4b.
+
+#### 2c-3b-4a — « Mes devis » en trois états, la fiche d'un devis validé, sa suppression (14-15/12/2026)
+
+Commits `0a46ed1` (la construction, le 14/12 au soir), `2ef3e90` (les
+corrections de la relecture, et de leur épreuve, le 15/12 vers 3 h, heure de
+Paris), `f70d338` (la documentation). **Aucune migration** : tout ce que 4a
+appelle est sur la vraie base depuis la migration 2 (14/12). Aucun module
+natif, aucun paquet nouveau. **Aucun écran ne validait encore un devis** : le
+bouton est venu avec 4b.
+
+**Ce qui est construit** :
+
+- **« Mes devis » lit la base** (`mes_devis_en_liste`) dans l'ordre qu'ELLE
+  décide : « Document à ranger », puis les brouillons, puis « Validé » ; un
+  compte en tête (« 5 brouillons · 2 validés, dont 1 document à ranger ») ;
+  les liens (client, demande, urgence) lus à part, par paquets de 50 ; un
+  échec de l'une ou l'autre lecture dit « Lecture impossible », jamais une
+  liste vide. Au-delà de 200 devis, le pied dit l'ordre réel de la base
+  (`piedTronque`, CODE-2).
+- **Une seule porte, `ouvrirUnDevis`** : un brouillon ouvre la saisie, un
+  devis validé ouvre sa FICHE (`src/screens/FicheDevisValide.js`), jamais la
+  saisie. En 4a, la fiche ne montrait que la copie figée (le numéro, la date,
+  le client, l'objet, le total, la ligne d'essai) ; « Rouvrir le document »
+  et « Ranger le document » sont venus avec 4b.
+- **« Supprimer ce devis »** (décision Q2 du 10/12) : le document par son
+  chemin CALCULÉ, puis le devis par le seul écrivain (`ecrireDevis`), puis
+  les fichiers du téléphone ; le compteur ne recule pas. Une issue INCONNUE
+  (la connexion coupée) se relit avant de se dire (`relireLaSuppression`).
+- « Ses devis » de la fiche d'un client, « Faire un devis » de « Pour moi »,
+  et la saisie (un refus OP003, ou un devis lu validé) mènent à la fiche.
+- **La démonstration** a les jumeaux des fonctions de la base
+  (`src/data/devis-demo.js`, chargé sous `__DEV__`), et une **troisième
+  parité** naît : `scripts/generer-cas-validation.mjs` fait jouer les gestes
+  de la démonstration par les VRAIES fonctions de la base, et les range dans
+  `supabase/cas-validation.json` (45 gestes à la construction, 48 après la
+  relecture, **64 depuis 4b**). `npm run essais-sql` passe à **49 entrées**
+  (37 essais, 9 procédures, 3 parités).
+
+**La relecture** (une seule, « Accélérer » ; l'écran, le code et les
+données, les contrôles, un contradicteur par angle) : 27 constats, 3 graves,
+10 moyens corrigés, 1 réfuté, les mineurs dans `docs/A-FAIRE.md`. Les graves :
+
+- **CODE-1** — « Supprimer ce brouillon » supprimait un devis VALIDÉ
+  ailleurs (sur un autre téléphone), et laissait son document. La
+  suppression d'un brouillon porte désormais `statut = 'brouillon'` : rien
+  n'est supprimé, le devis relu validé donne OP003, et la saisie passe à sa
+  fiche (gestes 46 à 48 de la parité) ;
+- **CODE-2** — au-delà de 200 devis, la liste pouvait cacher des devis
+  validés récents. Le pied le dit ; leur réserver des places demande une
+  migration de `mes_devis_en_liste` : décision du 15/12, « Plus tard
+  (Recommandé) » ;
+- **ÉCRAN-7** — après la passation OP003, la carte disait « Devis validé »
+  sans numéro : « Mes devis » est relu, s'il avait déjà été lu.
+
+Et, parmi les moyens, ÉCRAN-1 : la carte d'un devis validé ne montre plus le
+nom du CARNET d'aujourd'hui (il peut avoir été renommé depuis la
+validation) — 4b y a mis le nom FIGÉ, décision du 15/12.
+
+**L'épreuve des corrections a trouvé un défaut NOUVEAU**, corrigé dans
+`2ef3e90` : après une coupure au retrait du document, un document relu ABSENT
+faisait dire « Le document a été retiré, mais pas le devis » sans avoir tenté
+la suppression du devis. Désormais l'étape du devis se fait une fois, et son
+issue se relit (`relireLaSuppression`, `supprimerLeDevis`) ; trois trous de
+contrôle fermés (D.9 bis, D.4 bis, D.7 bis).
+
+**Vérifié** : `npm run verifier` (60, code 0) ; `verifier-devis` 795
+vérifications ; le linter à 32 ; `npm run essais-sql` (49 entrées) ;
+`mesure-devis`, les sections nouvelles, au navigateur ; des sabotages, tous
+refusés ; GitHub vert ; le `.hbc` iOS publié à 8 159 770 octets, 67 963 sous
+l'alarme relevée le 14/12 (8 227 733 : décision « Relever l'alarme
+(Recommandé) », plus bas).
+
+**Essayée sur l'iPhone le 21/12/2026, avec 4b** (questions 5 et 6, plus
+bas : « Mes devis » et sa pastille « Validé » en noir, la suppression d'un
+devis validé depuis sa fiche). Ce qui reste : `docs/A-FAIRE.md`, « Après
+l'étape 2c-3b-4a », avec ce que 4b en a réglé, noté le 21/12.
+
+#### 2c-3b-4b — le bouton, la chaîne, le document rangé (16-21/12/2026)
+
+Le geste qui ne se défait pas : « Valider et numéroter ». Ce qui DÉCIDE vit
+dans `src/lib/validation-devis.js` (nouveau, pur : `node` le fait tourner) et
+dans `src/lib/devis.js` (les textes et les petites règles). Ce qui branche le
+téléphone : `src/lib/api.js`, `src/lib/storage.js`, `src/lib/devis-pdf.js` et
+son jumeau `.web.js`. Les écrans : `src/components/ApercuDevis.js`,
+`CarteApercu.js`, `AfficheurPdf.web.js`, `src/screens/SaisieDevisScreen.js`,
+`FicheDevisValide.js`, `DevisScreen.js`, `src/OpusApp.js`, et
+`src/components/icons.js` (pC). Les textes légaux : `src/data/legal.js`,
+`src/lib/emetteur.js`, `src/components/MonEntreprise.js`. Commits, du 16/12
+à 22 h au 21/12 à 22 h (heure de Paris) : `f705f0c` (étape 0, pC),
+`a8e70cb` (A), `2c9ddc1` (B), `5c71f73` (E), `fd2585c` (C), `5593a2c` (D),
+`b22093d` et `4d2a849` (F), `dac72a0` (le banc), `fa4b05e` (la pièce de
+l'éditeur SQL refaite), `ad233f5` (les corrections de la relecture),
+`db51972` (leur épreuve), `d0e50ee` (la vérification d'ensemble), `62ec0a5`
+(`VERSION` au 17/12), `942bb14` (l'essai sur la vraie base), `c04dcd9` (la
+correction « il manque devisId »), `3ed50ac` (l'épreuve de cette
+correction). Les commits jusqu'à `62ec0a5` portent « NE PAS FAIRE git pull »
+dans leur titre : **ils ne valent plus** depuis `942bb14` (18/12 à 0 h 16,
+heure de Paris) — 4b n'a ni
+migration ni module natif, `git pull` puis `npx expo start -c` suffisent. Un
+message de commit ne se récrit pas ; c'est ici qu'on le dit.
+
+**AUCUNE migration** : `supabase/schema.sql` n'a pas changé d'un octet depuis
+`4306de9` (`git diff` vide, MESURÉ). Aucun module natif, aucun paquet
+nouveau. Le plan, sa critique, le banc, la relecture et l'essai sur la vraie
+base : `docs/CAHIER-LOT-2C-3B.md`.
+
+##### La perte du 16/12, et la reprise
+
+Le 16/12/2026, la session de travail a changé de machine. **Tout ce qui
+n'était pas envoyé sur GitHub a disparu** : la construction complète de 4b
+(finie, vérifiée, pas encore commitée), le cahier de 2c-3b (v2) et le plan
+de 4b (v2, `plan-v2.md` : c'est lui que la construction perdue suivait),
+rangés dans le dossier de travail de la session, et le texte
+exact de la condition d'utilisation « Vos devis » approuvé le 15/12. Ce que
+la conversation avait encore sous les yeux a été recopié tel quel
+(`a545e3f`), puis 4b a été **reconstruite** sur la décision du propriétaire
+(« Oui reconstruit la 4b », 16/12) : un plan v2 (`4306de9`), écrit après une
+critique adverse de sa v1 (2 graves, 14 moyens, 22 mineurs : la CGU
+proposée disait faux ; et « Ranger le document » n'aurait jamais réussi après
+un envoi coupé, plus bas), étape par étape, **chacune commitée ET poussée
+aussitôt**.
+
+##### Ce qui est construit
+
+- **pC, l'étape 0** (`f705f0c`) : `icons.js` importe Feather et
+  MaterialCommunityIcons par leur SOUS-CHEMIN
+  (`@expo/vector-icons/Feather`, `@expo/vector-icons/MaterialCommunityIcons`)
+  au lieu de l'index, qui chargeait les quinze familles d'icônes et leurs
+  polices ; `verifier-imports` refuse l'index partout, et `lire-exports`
+  exige l'absence de `zocial` (une famille qu'Opus n'emploie pas) dans les
+  deux `.hbc`. MESURÉ : le `.hbc` iOS perd 198 651 octets, et 17 polices
+  d'icônes (2,7 Mo) quittent l'application. Sans pC, l'arbre de 4b
+  dépassait l'alarme (mesuré pendant la construction perdue). Rien ne change
+  à l'écran : vu sur l'iPhone le 21/12 (question 1).
+- **`src/lib/validation-devis.js`** (`a8e70cb`) :
+  - `peutValider(etat, plateforme)` : une garde muette (un aperçu pas prêt,
+    un exemple, un devis déjà validé, une lecture sans validation), puis
+    DIX règles, dans cet ordre, la première qui échoue parlant seule par une
+    phrase COURTE : l'appareil (Android ne valide pas), la forme de la base,
+    la version (le triplet de l'application parmi `rendus_acceptes()`), le
+    statut d'Opus, la liste « Pour le remettre » LUE, puis VIDE, la
+    présentation (celle de « Mon entreprise », décision Q4), le logo entier,
+    aucun crochet à compléter sur la page (CONTRE-SEC-1), et la confirmation
+    qui se compose. Appelée par l'aperçu seul (F.3) ;
+  - `confirmationDeLaValidation(etat)` : la feuille de confirmation, datée
+    par l'INSTANTANÉ (le jour de Paris posé par la base), jamais par
+    l'horloge du téléphone, puisque cette date s'imprimera sur le devis ;
+  - `validerEtRanger(outils)`, la chaîne : la purge des fichiers d'autres
+    devis, l'enregistrement (`attendreLaFile`, jamais `enregistrerTout`, qui
+    fermerait la carte), `valider_devis` (au plus deux appels, avec la même
+    empreinte), le bloc figé RELU, le logo du bloc, la fabrique, l'envoi,
+    `ranger_le_document`. Tous ses outils sont injectés ; neuf garanties,
+    dont la première : **après le numéro, on ne revient JAMAIS au
+    brouillon** — quoi qu'il arrive ensuite au document, l'écran dit « Devis
+    validé : … » et propose « Ranger le document », jamais de valider une
+    seconde fois ; OP003 (déjà validé ailleurs) est une passation vers la
+    fiche, pas un échec ;
+  - `rangerDepuisLaFiche(outils)` : « Ranger le document », depuis la fiche ;
+    la paire déjà fabriquée (le PDF et son voisin) est reprise telle quelle,
+    sinon refabriquée depuis le bloc figé ;
+  - `VERROU_DES_DEVIS` (un seul geste à la fois sur un même devis),
+    `issueInconnue`, et, depuis le 21/12, `issueDUneErreurDeLaChaine`.
+- **Dans `devis.js`** : les 42 clés de 4b de `TEXTES_DE_LA_VALIDATION`,
+  `etatDuDocumentLu` (la fiche relit l'objet de son dossier : CODE-3 de 4a),
+  `resumeDuBloc` et `libelleDuTotalFige` (la carte d'un devis validé dit le
+  nom et le libellé du total FIGÉS : décision 4, M-14), `fichiersARetenir`,
+  `estDejaLa`, `objetDuDocumentListe` ; `issueDeLaSuppression` corrigée (M-11 :
+  « Le document a été retiré » seulement s'il l'a vraiment été).
+- **La séance et la composition** (`2c9ddc1`) : `etatDuLogoLu` (la seule
+  fonction qui juge le logo lu), `compterLesCrochets` (les « [à compléter : »
+  et « [pour un particulier : » de la PAGE composée),
+  `seance.pourValider()` (l'état de l'instant, gelé, avec le jeton de sa
+  lecture) ; un devis validé ne dit plus « fabriquer un aperçu » (PAGE-4).
+  **La page ne change pas d'un caractère** : aucune version montée, aucun
+  `--figer`, les références des pages et les onze empreintes de « Détails
+  de la fabrication » égales.
+- **Le réseau et les fichiers** (`fd2585c`) : dans `api.js`, `validerDevis`
+  (20 s), `relireLeDevisValide`, `rangerLeDocument` (15 s), `relireLeDocument`
+  (`storage.list` avec `search`) et `adresseDuDocument` (une adresse SIGNÉE
+  neuve de 60 s, jamais un téléchargement authentifié : la leçon du cache de
+  2c-3b-3) ; dans `storage.js`, `envoyerLeDocumentDuDevis` (un POST au chemin
+  EXACT `<entreprise>/<devis>.pdf`, en session de PREMIER plan, arrêté à
+  60 s, sans `x-upsert`, avec `application/pdf` exactement ; un « déjà là »
+  rendu `dejaLa`) ; dans `devis-pdf.js` et son jumeau, `generationDesFichiers`
+  (un compteur monté par la déconnexion : TEL-7), `purgerLesDevisValides`,
+  `documentDejaFabrique`, `effacerLaPaire`, `ouvrirLeDocumentRange`,
+  `effacerLesDocumentsOuverts`, et, après la relecture,
+  `effacerLeDocumentOuvert` ; « Mes devis » lit le nom du client et le régime
+  FIGÉS par la flèche JSON de PostgREST (`instantane->client->>nom`), sans
+  télécharger l'instantané ; la parité passe à 64 gestes.
+- **Les écrans** (`5593a2c`) : sous le document de l'aperçu, UNE rangée de
+  45 points (la « piste B » : un filet d'un point, puis 44 points) qui porte
+  le bouton « Valider et numéroter », ou la phrase d'une règle (deux lignes
+  au plus), ou « Refaire l’aperçu », ou l'étape de la chaîne ; la feuille
+  de confirmation (`FeuilleBas`) ; « Détails de la fabrication » (Opus Dev)
+  en DERNIÈRE ligne du dépliant « Ce que montre cet aperçu ». Dans la
+  saisie : `validerLeDevis`, le verrou `validationRef` lu en tête de chaque
+  sortie (pendant la chaîne, toute sortie dit « Validation en cours… » et ne
+  fait rien d'autre), `refaireLApercu` (une séance NEUVE). La fiche :
+  « Rouvrir le document » et « Ranger le document », sur l'iPhone
+  seulement ; au navigateur, leurs phrases « sur iPhone ». « Mes devis » :
+  la pastille « Validé » en NOIR. `OpusApp.devisNumerote` : le bandeau vert
+  pour un document rangé, rouge pour un échec après le numéro. La
+  déconnexion efface aussi les documents ROUVERTS. Au navigateur, la bande
+  d'une page validée est `bandeWebValide`, jamais « APERÇU — ce document
+  n’est pas remis » (PAGE-7).
+- **Les textes légaux** (`5c71f73`, puis `ad233f5` et `62ec0a5`) : la
+  condition d'utilisation « Vos devis », après « Votre logo », **approuvée
+  par le propriétaire le 16/12 à 22 h 03** ; les phrases de la politique de
+  confidentialité (ce qui est collecté pour un devis validé : son numéro, sa
+  date, sa copie figée, son document, le compteur ; la base légale ; la
+  durée ; ce que garde un devis validé d'un sous-traitant) ;
+  `AIDE_VALIDITE`, `numeroEtDate`, `CE_QUE_GARDE_UN_DEVIS_VALIDE` en tête de
+  « Mon entreprise » ; **`VERSION = '2026-12-17'`** — les corrections DROIT-2
+  du 17/12 l'ont fait passer du 16 au 17 (la règle du 24/10 : deux textes ne
+  portent jamais la même version). **Aucun écran ne fait encore
+  ré-accepter les conditions** : décision Q3, une petite étape à part, avant
+  le premier vrai devis.
+- **Les contrôles** (`b22093d`, `4d2a849`, puis le banc, la relecture et
+  l'épreuve) : dans `verifier-devis`, la section « 2c-3b-4b (étape F) »
+  (F.0 à F.14) fait tourner `peutValider`, la confirmation dans trois
+  fuseaux, la chaîne sur des dizaines de scénarios de faux outils, la fiche,
+  et lit dans l'arbre ce que font les écrans ; `verifier-stockage` F.2 bis ;
+  `verifier-apercu` G.8, H.2 bis, H.6 b ; `verifier-legal` (la CGU mot pour
+  mot, la règle de vocabulaire sur une liste FERMÉE des textes de 4b) ;
+  `verifier-etats` N13 ; hors de `npm run verifier`, une section 4b dans
+  `mesure-devis`, et II.11 dans `mesure-apercu`.
+
+**La seule phrase de la CGU « Vos devis »**, mot pour mot :
+
+> Les informations que vous avez déclarées dans Opus et que vos devis
+> impriment — celles de « Mon entreprise », de la fiche de votre client et du
+> devis lui-même — y figurent sous votre responsabilité. C’est vous qui
+> validez chaque devis, avec « Valider et numéroter » : il prend alors un
+> numéro et la date du jour, et il ne se modifie plus. Vous pouvez le
+> supprimer ; son numéro n’est redonné à aucun autre devis de ce compte. Un
+> devis validé pendant l’essai d’Opus porte « Document d’essai — sans
+> valeur » sur chaque page, et le garde.
+
+##### Les décisions du propriétaire
+
+| date | question | sa réponse, mot pour mot | ce qu'elle a construit |
+|---|---|---|---|
+| 14/12 | le poids, au début de 2c-3b-4 (15 022 octets de marge) | **« Relever l'alarme (Recommandé) »** | `PLAFOND_HBC_IOS` passe de 8 127 733 à 8 227 733 octets (`f12529c`) ; la règle « sous 15 000 octets de marge, on prévient avant » ne change pas |
+| 15/12 | essayer 4a sur l'iPhone avant 4b | **« Je ne peut pas tester pour le moment on peut passez à l'étape suivante ? »** | 4a et 4b essayées ensemble, le 21/12 |
+| 15/12 | la CGU « Vos devis » | **« Oui, ce texte (Recommandé) »** | — ce texte est PERDU avec la machine, le 16/12 |
+| 15/12 | les 200 places de « Mes devis » (CODE-2 de 4a) | **« Plus tard (Recommandé) »** | rien ; le pied de la liste le dit |
+| 15/12 | la couleur de la pastille « Validé » | **« Validé en noir (Recommandé) »** | `C.ink` |
+| 15/12 | le nom du client sur la carte d'un devis validé | **« Afficher le nom figé »** | une seconde lecture de `devis_figes`, sans migration ; et le libellé du total du régime FIGÉ (M-14) |
+| 15/12 | CONTRE-SEC-1 : une page qui porte un « [à compléter : …] » | **« L'application refuse (Recommandé) »** | la règle 9 de `peutValider` (`marqueursSurLaPage`). La BASE, elle, ne refuse toujours pas : un appel direct à `valider_devis` passe |
+| 16/12 | reconstruire 4b après la perte | **« Oui reconstruit la 4b »** | la reprise |
+| 16/12, 22 h 03 | la CGU « Vos devis », reproposée | **« Oui pafais on le garde »** | écrite mot pour mot (`5c71f73`) |
+| 17/12 | l'essai de 4b sur la vraie base, Opus fermé sur les deux iPhone | **« Oui Opus est fermé »** | l'essai, avec trois comptes jetables |
+
+Deux choix de la session, sans question, parce que rien ne change pour lui :
+**pC** (les icônes par sous-chemin) et **la piste B** (la rangée de 45 points,
+pour garder au document 60 % de la hauteur à 320 × 568 : 64 % mesurés).
+J-V1 (un devis de fourniture et pose est-il une vente ?) : toujours « Pas
+encore » — **aucun vrai devis ne sera validé pour un vrai client avant la
+réponse d'un juriste**.
+
+##### Ce qu'il ne faut pas redécouvrir
+
+> **Un travail de plusieurs heures s'envoie sur GitHub à chaque étape
+> finie**, même pas encore relu, avec « NE PAS FAIRE git pull » dans le
+> titre du commit. Le dossier de travail de la session (la scratchpad) ne
+> survit pas à un changement de machine : le 16/12, une construction finie
+> et vérifiée, un cahier et un plan y ont disparu, et une condition
+> d'utilisation approuvée avec eux. La reprise a suivi la règle à chaque
+> étape (dix-sept commits, chacun poussé en finissant son étape).
+
+> **« il manque devisId » : un essai qui ne part que de données déjà en
+> base ne voit pas un état né dans la séance.** L'essai sur la vraie base et
+> `mesure-devis` n'avaient validé que des devis DÉJÀ en base à l'ouverture
+> de la saisie (leur état porte un `id`). Or un brouillon CRÉÉ dans la
+> séance naît sans `id` dans son état : son identifiant est `devisIdInitial`,
+> porté par la file. La chaîne recevait `devisId: d.id`, levait à l'entrée
+> (avant tout appel à la base : rien n'était validé), et `validerLeDevis`
+> l'appelait dans un `try … finally` SANS `catch` : une promesse rejetée que
+> personne n'attrapait — l'écran rouge du mode développement sur l'iPhone,
+> et, dans une version publiée, un bouton qui ne fait RIEN. **Une validation
+> s'éprouve aussi sur un brouillon créé dans la séance** : c'est le geste le
+> plus naturel au doigt, et le premier que le propriétaire a fait.
+
+> **Un contrôle qui fige une forme fige aussi son défaut** (la leçon de
+> 2b-6, refaite) : F.6 quater figeait mot pour mot `devisId: d.id`, la forme
+> fautive ; et F.4 faisait tourner la chaîne avec des outils écrits à la
+> main, jamais avec ceux que fabrique la saisie. Depuis `c04dcd9`, F.6
+> quinquies et sexies exécutent le VRAI corps des deux fonctions de la
+> saisie, pris dans l'arbre ; et chaque appel de la chaîne est dans le bloc
+> `try` d'une instruction qui a un `catch` (F.6 sexies bis).
+
+> **Un texte collé depuis Windows dans l'éditeur SQL arrive avec des fins
+> de ligne Windows** (un retour chariot, CR, avant chaque saut de ligne). La
+> pièce de l'éditeur, collée le 17/12, avait donc un autre md5 que celui
+> attendu (`4ec0a271…` au lieu de `771f8a43…`) : 69 retours chariot de plus,
+> rien d'autre. **On compare le md5 APRÈS avoir retiré les retours
+> chariot** — `md5(replace(prosrc, chr(13), ''))` —, puisque PL/pgSQL les
+> traite comme des blancs entre les mots du corps d'une fonction. C'est
+> vrai ICI parce qu'aucune chaîne entre apostrophes du corps ne s'étend sur
+> deux lignes (relu le 21/12 : seul un commentaire `/* … */` le fait) ; un
+> retour chariot DANS une chaîne changerait son texte, et le md5 sans les
+> retours chariot ne suffirait plus. Elle a été jugée identique sans la
+> faire recoller : le plan v2 de 4b (§2.1) prévoyait au contraire de la
+> faire recoller depuis un éditeur qui garde les fins de ligne Unix ; la
+> session a jugé que ce n'était pas nécessaire.
+
+> **La feuille de confirmation ne protège pas du passage de minuit ; la
+> base, si.** Sur la vraie base, le 17-18/12 : un aperçu lu à 23 h 49 (heure
+> de Paris), une feuille ouverte à 0 h 00 qui annonçait ENCORE « avec la date
+> du 17/12/2026 », une confirmation à 0 h 00 min 25 s. C'est le refus OP029
+> de `valider_devis` qui protège (l'empreinte couvre le jour) : l'écran dit
+> « Ce devis a changé depuis votre aperçu… Rien n’a été validé. » et
+> propose « Refaire l’aperçu » ; relu, le devis est validé, daté du 18/12,
+> avec le numéro suivant. MESURÉ au navigateur, sur la vraie base.
+
+> **Un « déjà là » du stockage n'est pas un HTTP 409.** L'API rend HTTP 400,
+> avec `"statusCode":"409"` et `"code":"KeyAlreadyExists"` dans le corps
+> (mesuré le 07/12, le 14/12, et le 17/12 sur le vrai corps passé à la vraie
+> `estDejaLa`). Le plan v1 rangeait les réponses par statut HTTP : après un
+> envoi coupé dont le fichier était pourtant arrivé, « Ranger le document »
+> n'aurait plus JAMAIS réussi (le grave G-2 de la critique). **La forme
+> d'une réponse se mesure, elle ne se suppose pas.**
+
+> **Hermes écrit le chemin du dossier temporaire (`TMPDIR`) dans le
+> `.hbc`** (constaté le 16/12 pendant l'enquête du poids ; ses notes
+> détaillées sont perdues avec la machine, le résumé de la session et les
+> notes de fin le gardent). Deux conséquences : la taille change de
+> quelques octets avec la longueur de ce chemin (le 17/12, sur le même
+> `src/`, trois mesures ont donné 8 073 548 et 8 073 542 octets dans le
+> dépôt, et 8 073 532 sur GitHub (`db51972`) ; que le `TMPDIR` en soit la
+> seule cause n'est pas établi) ; et `lire-exports`, qui
+> refuse tout chemin de la machine dans le `.hbc` (M0), rougit à tort si
+> `TMPDIR` contient le chemin du dépôt. **Le poids se mesure avec un
+> `TMPDIR` sous `/dev/shm`, le même d'une mesure à l'autre**, le vrai
+> `node_modules` (jamais un lien) et `--clear` — la règle « à conditions
+> égales » de TECHNIQUE-1, précisée.
+
+> **Un sabotage se juge à la vérification qui le refuse, jamais au code
+> seul.** La ligne « Relire » de `verifier-devis` (une mesure de vraies
+> millisecondes) rougit quand plusieurs contrôles tournent en même temps ;
+> elle n'a jamais rougi seule. Au premier banc (16/12), elle a failli
+> MASQUER un vrai trou (S57b), dont le code 1 venait d'elle seule.
+
+> **Un contrôle qui appelle un service extérieur peut faire rougir GitHub
+> sans défaut du code.** Le 21/12, sur `c04dcd9`, le job `verifier` a rendu
+> « ✘ 1 contrôle(s) sur 60 » : `verifier-adresse` « N'A PAS PU SE LANCER »
+> (il appelle la vraie Base Adresse, par le réseau ; la cause exacte de ce
+> jour-là n'est pas établie). Le propriétaire a reçu un e-mail « Run
+> failed ». Relancé une fois : vert (MESURÉ par `gh api` : la première
+> tentative en échec, la seconde réussie).
+
+La leçon du cache (2c-3b-3) est appliquée par `adresseDuDocument`, et celle
+des fenêtres où un PDF survivrait à une déconnexion (TEL-7) par la
+génération des fichiers, relue après l'envoi quel qu'en soit le résultat
+(SECURITE-1).
+
+##### Vérifié, et comment
+
+| | relevé |
+|---|---|
+| `npm run verifier` | 60 sur 60, code 0, à chaque commit (141,6 s sur `3ed50ac`) |
+| le linter | 32 alertes, le cliquet ; 0 `no-undef` |
+| `npm run essais-sql` | « Les 49 essais rendent ce qu'ils rendaient » : 37 essais, 9 procédures à deux sessions, 3 parités (237, 36 et 64 cas) ; `--comme-github` vert sur `db51972` ; sur GitHub, vert sur `3ed50ac` (PostgreSQL 16.16) |
+| `mesure-devis`, passage COMPLET | **1 342 justes, 0 en échec**, en 48 min 51 s, sur le code de `c04dcd9` ; la section nouvelle, « un brouillon CRÉÉ DANS LA SÉANCE se valide », ROUGE sur le code de `942bb14` (5 mesures, « il manque devisId ») |
+| `mesure-apercu`, au navigateur | **565 justes, 0 en échec** ; le document garde 80 % de la hauteur à 393 × 852 et 64 % à 320 × 568 dans chaque état de la rangée |
+| le poids (`.hbc` iOS publié) | 8 074 232 octets (dans le dépôt, sur `c04dcd9`) ; **8 074 219 sur GitHub, sur `3ed50ac`, 153 514 sous l'alarme** de 8 227 733 ; pC seul : −198 651 |
+| le banc du plan (17/12, sur `4d2a849`) | 123 sabotages : 56 anciens (50 refusés par la vérification visée, 5 par une autre, 1 vert : S63quinquiesA, fermé par F.8 bis) ; 47 nouveaux (46 par la visée, B17 vert comme attendu) ; 20 neutralisations (7 dont la vérification retirée était la seule garde). Fermés : S63quinquiesA, N12-bis et N12-ter (G.4) ; et une seconde garde pour S63 ter (`dac72a0`) |
+| la relecture unique (17/12, sur `dac72a0`) | quatre angles (le code et l'écran, la sécurité et le stockage, le droit et les textes, les contrôles), 27 constats, **aucun grave** ; corrigés : SECURITE-1, CONTROLES-1 à -4, CODE-6, DROIT-1, -2, -6, -8, -9 (`ad233f5`) ; leur banc, 30 sabotages, 30 refusés |
+| l'épreuve des corrections | 71 sabotages : 65 refusés par la visée, 1 par une autre, 5 verts — 3 attendus, 2 trous fermés (`db51972`) |
+| la correction du 21/12 | 14 sabotages contre `verifier-devis` et 4 contre `verifier-apercu`, tous refusés ; son épreuve : 28 poses, 6 verts, fermés par B.1 ter, F.6 septies, F.14, G.8 e bis et F.6 sexies (`3ed50ac`), puis neuf variantes, refusées |
+| la vraie base | aucune migration ; la pièce de l'éditeur collée le 17/12 ; l'essai du 17-18/12, 125 vérifications justes (plus bas) ; relevé par la FORME le 21/12 vers 19 h 41 UTC, après l'essai sur l'iPhone : 3 devis (ceux du propriétaire, intacts, dernière modification le 30/11), 0 devis remis, 0 bloc figé, 11 lignes, 0 objet dans l'espace `devis`, un compteur 2026 à 1 pour son compte |
+| GitHub | `c04dcd9` : `verifier` rouge au premier passage (`verifier-adresse`, qui appelle la vraie Base Adresse : « N'A PAS PU SE LANCER », cause non établie), vert relancé ; `3ed50ac` : les deux jobs verts |
+
+##### L'essai sur la vraie base (17-18/12/2026)
+
+Avec l'accord du propriétaire (« Oui Opus est fermé »), Opus fermé sur les
+deux iPhone, à `62ec0a5`, le 17/12 de 23 h 16 au 18/12 à 0 h 05 (heure de
+Paris), par le chemin de l'application (le navigateur par `page.route`, et
+`curl`). Trois comptes jetables à Brest : deux artisans A et B, sur les deux
+preuves SIRET d'essai déjà en base (SIRET fictifs, réécrites pour eux), un
+particulier P. **125 vérifications justes, 3 en échec (toutes du script :
+un appui pendant l'animation d'ouverture, une lecture trop tôt, un attendu
+faux), 314 requêtes.**
+
+| | résultat |
+|---|---|
+| au navigateur, l'aperçu d'un devis complet de A | « Présentation : Classique », UN bouton, la rangée à 45 points ; le document à 80,6 % (393 × 852) et 66,2 % (320 × 568) |
+| la feuille | mot pour mot, datée du 17/12/2026 par la base, 30 jours, la ligne d'essai ; « Annuler » : aucun appel à `valider_devis` |
+| la confirmation | « Enregistrement… », puis `DEV-2026-0001`, puis le bandeau ROUGE « Devis validé : DEV-2026-0001. Son document se fabrique sur iPhone… » ; « Mes devis » : la pastille « Document à ranger », le client et le total figés |
+| le passage de minuit (le second devis) | OP029, « Refaire l'aperçu », puis `DEV-2026-0002`, daté du 18/12 |
+| le document, envoyé par `curl` comme l'iPhone | 200, puis le MÊME nom : HTTP 400 portant `"statusCode":"409"`, que la vraie `estDejaLa` juge « déjà là » ; `ranger_le_document` `deja: false` puis `deja: true` ; la liste relit la taille, l'eTag (le MD5 du fichier) et `cache-control: no-cache` |
+| après le rangement | la pastille « Validé » sur l'encre noire ; la fiche sans « Document à ranger » |
+| B et P · un visiteur | OP027, `[]`, signature 404, téléchargement refusé · 401 |
+| A revalide · modifie le devis validé | la même empreinte : le même numéro, `deja: true` ; une autre : OP003 · OP003 ×3, le devis intact |
+| la suppression du second devis par le chemin de l'application | le document retiré, le devis parti, le compteur resté à 2 |
+| le ménage | la NOUVELLE `preparer_suppression_compte` (la pièce collée), puis la fonction `compte` (un document retiré de `devis` pour A), sans erreur |
+
+Relevé de fin par la FORME, identique au départ valeur par valeur ; contrôle
+indépendant du journal : « fidèle avec réserves » (trois vérifications
+recopiées à la main, des captures écrasées, des scripts archivés dans leur
+version corrigée — rien sur ce qui a été mesuré). Faits établis là pour la
+première fois : la projection par la flèche JSON de PostgREST, le
+`cache-control` relu par `list`, et la vraie `estDejaLa` sur le vrai corps
+d'un doublon. Et **trois connexions temps réel** (`GET
+/realtime/v1/websocket`, statut 101, une par ouverture du navigateur) : la
+troisième fois après le 08/12 et le 12/12, **cause toujours pas établie**.
+Le compte rendu entier : `docs/CAHIER-LOT-2C-3B.md`, partie 11.
+
+##### ESSAYÉ SUR L'IPHONE le 21/12/2026 — deux passages
+
+Par le propriétaire, dans Opus Dev, après `git pull` et `npx expo start -c`,
+sur un brouillon d'essai NEUF, créé exprès dans la séance (« Nouveau
+devis »), sur la vraie base. Six questions : (1) les icônes sont-elles les
+mêmes qu'avant (pC) ? (2) le bouton « Valider et numéroter » est-il là, sous
+le document de l'aperçu ? (3) la confirmation est-elle juste, et « Annuler »
+ne fait-il rien ? (4) après « Valider et numéroter », les étapes
+défilent-elles, puis le bandeau vert « Devis validé : DEV-2026-0001… » et la
+fiche ? (5) « Mes devis » montre-t-il la pastille « Validé » en noir, et
+« Rouvrir le document » le PDF sans « APERÇU », avec « Document d’essai —
+sans valeur » ? (6) la suppression depuis la fiche demande-t-elle
+confirmation, puis le devis disparaît-il ? (Résumées ici : leur texte exact
+n'est pas gardé.)
+
+**Premier passage, à `942bb14`**, vers 18 h (heure de Paris). Ses réponses,
+mot pour mot : **« 1 oui / 2 oui / 3 oui / 4 non il y a une erreur »** — un
+écran rouge : « Uncaught (in promise) … validerEtRanger : il manque
+devisId ». Relevé par la FORME : rien n'avait été validé (0 devis remis,
+0 bloc figé, 0 compteur). La cause et la leçon sont plus haut (« il manque
+devisId »). **Corrigé par `c04dcd9`** : la chaîne reçoit l'identifiant de la
+SAISIE (`devisIdInitial`) ; `validerLeDevis` attrape toute erreur et la
+change en issue « inconnue », qui ne rend pas le bouton (rejouer rejouerait
+la même erreur) et ne dit pas « n'a pas été validé » (peut-être faux), mais :
+
+> Validation interrompue : Opus ne sait pas si ce devis a été validé.
+> Regardez dans « Mes devis ».
+
+— une phrase écrite par Claude, **à montrer au propriétaire**. Les trois
+passations d'un brouillon de la séance vers sa fiche portaient le même
+défaut (sans `id`, la fiche ne s'ouvrait pas) : corrigées aussi, après un
+audit de chaque usage de l'identifiant. Puis l'épreuve de la correction
+(`3ed50ac`).
+
+**Second passage, après le `git pull` de `c04dcd9`**, le même soir, en
+reprenant à la question 4. Ses réponses, mot pour mot : **« 4 oui / 5 oui /
+6 oui »**.
+
+| question | ce que la réponse établit |
+|---|---|
+| 1 | les icônes sont les mêmes sous Hermes après pC (VU) |
+| 2 et 3 | le bouton, la feuille datée, « Annuler » qui ne valide rien : sur l'iPhone, comme au navigateur |
+| **4** | DÉDUIT de sa réponse « oui » et du code (le bandeau VERT ne s'affiche que pour un document rangé : LU ; le devis et son document ont été supprimés avant le relevé du soir, qui ne peut donc pas le prouver) : **la chaîne entière tourne sur un vrai téléphone, sur la vraie base** : l'enregistrement, `valider_devis`, la fabrication du PDF (expo-print et pdf-lib sous Hermes), l'envoi par `expo-file-system` en session de premier plan, `ranger_le_document` — le bandeau VERT ne s'affiche que pour un document rangé (LU dans `validerEtRanger`). **La première validation et le premier document rangé faits par un vrai téléphone sur la vraie base** |
+| 5 | « Mes devis » relit « Validé » en noir ; « Rouvrir le document » (une adresse signée neuve : LU dans le code) montre la page validée, sans « APERÇU », avec la ligne d'essai |
+| 6 | la suppression d'un devis validé (4a) : la confirmation, puis le devis et son document partis — relevé par la FORME : 0 devis remis, 0 bloc figé, 0 objet dans `devis` ; les trois devis du propriétaire intacts |
+
+> **Ce que l'essai a consommé, et qu'il faut dire au propriétaire** : le
+> compteur 2026 de SON compte vaut désormais 1 (relevé par la forme). **Le
+> numéro `DEV-2026-0001` est pris pour toujours** : il ne sera jamais
+> redonné, même si le devis est supprimé. Le prochain devis validé de ce
+> compte en 2026 portera `DEV-2026-0002` ; le rang repart à 1 au
+> 1er janvier (`DEV-2027-0001` pour le premier de 2027 : DÉDUIT de la règle
+> du compteur, par entreprise et par année, 55.1). C'est ce que disait déjà
+> la règle « les devis d'essai prennent de vrais numéros ».
+
+Ce que ces réponses ne disent PAS : VoiceOver ; « Ranger le document »
+depuis la fiche sur l'iPhone (la chaîne a rangé d'elle-même, le bandeau
+vert) ; l'issue « inconnue » à l'écran (vue au navigateur seulement, le
+défaut remis à la main) ; le temps de la chaîne ; OP029 à minuit sur
+l'iPhone.
+
+##### Ce qui n'a PAS été vérifié
+
+- **VoiceOver**, nulle part : la feuille, la rangée, l'annonce des étapes —
+  et le bandeau de l'issue « se fabrique sur iPhone », qui s'affiche dans le
+  bandeau d'ERREUR (rouge, étiquette « Erreur : ») : VoiceOver annoncera
+  donc « Erreur » pour une validation réussie au navigateur (remarque du
+  contrôle de l'essai sur la vraie base ; à montrer au propriétaire) ;
+- **Android** : exporté seulement ; l'écran d'Android n'a jamais été vu.
+  Il n'ouvre pas l'aperçu (« L’aperçu en pages A4 se fait sur iPhone. »,
+  LU), donc la phrase de la règle 1 de `peutValider` (« La validation d’un
+  devis ne se fait pas sur cet appareil : faites-la sur iPhone. ») ne s'y
+  affiche jamais : elle n'est faite tourner que sous `node` (F.1) ;
+- **une vraie validation pour un vrai client** : aucune, et aucune avant la
+  réponse d'un juriste à J-V1 ;
+- **deux validations simultanées depuis deux téléphones** : jouées
+  seulement en SQL, par les procédures à deux sessions ;
+- **une déconnexion PENDANT la chaîne** : tenue par F.7 dans le code ;
+  jouée ni au navigateur ni sur l'iPhone ;
+- sur la vraie base : OP031, OP032 (aucun logo, aucune décennale dans
+  l'essai), une coupure réseau pendant la validation, le régime franchise,
+  un devis venu d'une demande ou d'une urgence, un document de plus de
+  10 Mo, l'interblocage validation / suppression du compte (CON-1) avec la
+  nouvelle fonction — tenu par la procédure P4 b, en SQL seulement ;
+- la largeur des phrases de la rangée sous WebKit : mesurée sous Chromium
+  (II.11) ;
+- **les neutralisations** (un défaut posé ET la vérification qui le garde
+  retirée) : sur 20, sept restaient vertes ; les deux graves (S63 ter, la
+  suppression qui laissait le PDF d'un client) ont reçu une seconde garde,
+  cinq non graves restent (F.10, F.9, F.2 bis, II.11, F.4 sont la seule
+  garde de leur défaut) ; cinq autres vérifications (N13, G.8 a, F.7,
+  H.6 b, H.2 bis) n'ont pour seconde garde que `mesure-devis`, hors de
+  `npm run verifier` et de GitHub ; et S10 (un devis validé écrit par le
+  client) n'est vu que par les essais SQL ;
+- **C2** : une phrase fausse changée AVEC sa copie figée passe tous les
+  contrôles ; seule une relecture humaine la voit (B.1 ter ne tient que
+  « une issue inconnue ne dit pas l'issue ») ;
+- la cause des trois connexions temps réel du 17-18/12 ;
+- les textes nouveaux de 4b (hors la CGU, approuvée) n'ont pas encore été
+  montrés au propriétaire un par un : la liste est dans
+  `docs/CAHIER-LOT-2C-3B.md` (le plan v2, §12 ; la relecture, §7) et dans
+  `docs/A-FAIRE.md`.
+
+Ce qui reste : `docs/A-FAIRE.md`, « Après l'étape 2c-3b-4b — ce qui reste ».
+
+##### La suite
+
+**2c-3b est faite** : la base sait valider (2c-3b-1), la page validée existe
+(2c-3b-2), son document se range (2c-3b-3), et un écran valide, ouvre,
+range, rouvre et supprime (2c-3b-4a et 4b). L'étape suivante est **2c-4,
+donner le devis au client** : la feuille de partage (`react-native-share`,
+installé dans Opus Dev depuis le 26/11, jamais encore appelé ; son enveloppe
+de `verifier-imports` s'ouvrira avec elle), et les pièces jointes
+(l'attestation décennale, les certificats, les justificatifs que la page dit
+« à joindre ») ; puis **2c-5**, ranger les devis remis, et la version 2 ;
+puis, dans un lot à part, la signature du client dans Opus. **Avant le
+premier VRAI devis** : l'écran qui fait ré-accepter les conditions
+d'utilisation (Q3), et la réponse d'un juriste à J-V1.
 
 ## L'icône d'Opus — le logo du propriétaire (02/11/2026)
 
