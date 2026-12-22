@@ -136,3 +136,27 @@ d'`estUnNomDeFichierPrepare` (`envoi-devis.js`, « la sonde mesure ce que
 les applications font d'un nom accentué ») n'est pas touché : c'est 2c-4b,
 avec T10, qui en décidera. **L'essai C reste à rejouer sur l'iPhone**,
 après `git pull` et `npx expo start -c`.
+
+## L'essai C rejoué (22/12/2026, après `17380cf`)
+
+Sa réponse, mot pour mot : « par email jai que effacement 1 est par message
+jai effacement un est effacement deux ».
+
+- **Par Mail, en quittant « Mes devis » juste après l'envoi, seul le PDF
+  (« effacement 1 ») est arrivé : l'image (« effacement 2.png ») manque.**
+  Dans l'essai A (question 3), SANS quitter « Mes devis », les deux fichiers
+  étaient arrivés par Mail. La seule différence est l'effacement des fichiers
+  préparés à la sortie de « Mes devis » : Mail lit donc au moins l'image
+  APRÈS que la feuille a rendu la main (DÉDUIT ; probablement pour proposer
+  ses tailles d'image au moment d'envoyer — non établi).
+- Par Messages, les deux fichiers sont arrivés.
+- WhatsApp : pas de réponse.
+
+**Ce que ça change, et c'est le cas prévu par le cahier** (§3.1 : « si elle
+montre qu'un effacement fait partir un message sans pièce même avec la règle
+de T13 : 2c-4b s'arrête sur ce point, et la règle est revue avec lui ») :
+la règle T13 du cahier v3 efface les fichiers préparés au démontage de la
+fiche et à l'ouverture d'une autre fiche. Un artisan qui envoie par Mail puis
+quitte la fiche aussitôt enverrait un message SANS l'attestation, si
+l'attestation est une photo (le cas du seul signe de qualité de la vraie
+base, un JPEG). La règle doit être revue AVANT 2c-4b, avec le propriétaire.
