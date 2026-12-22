@@ -13686,6 +13686,12 @@ console.log('\n  42. le lot 2b-3 — la réparation urgente, « à la signature 
        seul admis, et seulement si `i.jour` naît bien de `jourAParis` (vérifié
        plus bas) ; tout autre jour passé reste refusé. */
     if (a.f === 'src/lib/document-devis.js' && a.texte === 'etatDeLAttestation(i.assurances, i.jour)') return false;
+    /* 2c-4b (22/12/2026), DÉCIDÉ (cahier 2c-4 v3, T8 et T9) : quand la page
+       pose la ligne de la décennale, CHAQUE décennale valable part avec le
+       devis — `piecesDeLaComposition` juge donc chaque assurance SEULE, au
+       MÊME jour de l'instantané, `i.jour` (le jour de Paris, tenu plus bas).
+       Cet appel EXACT est le second admis dans document-devis.js. */
+    if (a.f === 'src/lib/document-devis.js' && a.texte === 'etatDeLAttestation([a], i.jour)') return false;
     const sansPermis = a.texte.replace(/\bjourDuTelephone\s*\(\s*\)/g, '').replace(/\bjourLocal\s*\(/g, '');
     return /toISOString|getUTC|Date\.UTC|\.(slice|substring|substr)\(\s*0\s*,\s*10\s*\)/.test(a.texte) || /\bjour\b/.test(sansPermis);
   });
@@ -13697,6 +13703,12 @@ console.log('\n  42. le lot 2b-3 — la réparation urgente, « à la signature 
     + '(relecture CTL6-5)',
   appelsJuges.length >= 3 && appelsJuges.some((a) => a.f === 'src/lib/api.js' && a.nom === 'motifsDeRemise')
     && fautifsJour.length === 0
+    /* 2c-4b (22/12/2026, banc du commit 2, N3) : dans document-devis.js, la
+       décennale n'est jugée qu'aux DEUX appels admis, une fois chacun (dans
+       `piecesDeLaComposition`) — une seconde écriture de la règle, même
+       identique, rougit ici aussi, et pas seulement dans 4b.1 e. */
+    && appelsJuges.filter((a) => a.f === 'src/lib/document-devis.js').map((a) => a.texte).sort().join(' | ')
+      === 'etatDeLAttestation([a], i.jour) | etatDeLAttestation(i.assurances, i.jour)'
     /* 2b-5 : un paramètre de plus APRÈS le jour (`lieux`, sans valeur par
        défaut calculée) — le jour garde le sien. 2b-6 : deux de plus, après
        les lieux (`labels`, `sousTraitants`, sans valeur calculée non plus). */
@@ -16824,6 +16836,12 @@ console.log('  46. le lot 2b-6 — les travaux d’énergie et le label RGE : le
   const VUE_LIGNE_FIGEE = 'const vueDeLaLigne = (l) => ({ id: l.id, ordre: l.ordre, type: typeDe(l), designation: l.designation, '
     + 'totalCentimes: l.total_centimes, urgence: l.urgence, tauxTvaCentiemes: l.taux_tva_centiemes, });';
   const REGIME_DOC_FIGE = "const regime = e.regime_tva === 'reel' || e.regime_tva === 'franchise' ? e.regime_tva : null;";
+  /* 2c-4b (22/12/2026), DÉCIDÉ (T8) : cette ligne vit désormais dans
+     `regimeDeLEmetteur(e)`, que la composition ET `piecesCiteesParLaPage`
+     appellent (les mêmes droits pour la même page) ; la composition prend
+     son régime par EXACTEMENT `const regime = regimeDeLEmetteur(e);` — un
+     alias rougit comme avant. */
+  const REGIME_DOC_APPEL = 'const regime = regimeDeLEmetteur(e);';
   const SAtaux = sansEspaces(sansCommentairesJs(lire('src/screens/SaisieDevisScreen.js')));
   const TAUX_POUR = "const tauxPour = (avantOrdre, type = 'poste') => { if (franchise) return 0; if (!reel) return null; "
     + 'const precedentes = trierLignes(lignesRef.current) .filter((l) => l.type === type && (avantOrdre == null || '
@@ -16839,9 +16857,11 @@ console.log('  46. le lot 2b-6 — les travaux d’énergie et le label RGE : le
     && SAtaux.split('ligneNeuve(type, id, ordre, tauxPour(ordre, type))').length === 2
     && (SAtaux.match(/\btauxPour\s*\(/g) || []).length === 1 && !/energie/i.test(TAUX_POUR)
     && DOCtaux.split(VUE_LIGNE_FIGEE).length === 2 && DOCtaux.split('const vueLigne = vueDeLaLigne(l);').length === 2
-    && DOCtaux.split(REGIME_DOC_FIGE).length === 2 && !/energie/i.test(VUE_LIGNE_FIGEE),
+    && DOCtaux.split(REGIME_DOC_FIGE).length === 2 && DOCtaux.split(REGIME_DOC_APPEL).length === 2
+    && DOCtaux.split('function regimeDeLEmetteur(e) { const regime = ').length === 2 && !/energie/i.test(VUE_LIGNE_FIGEE),
   `${json(appelsTaux)} ; tauxPour figé : ${SAtaux.split(TAUX_POUR).length === 2} ; vue de la ligne figée : `
-    + `${DOCtaux.split(VUE_LIGNE_FIGEE).length === 2} ; régime figé : ${DOCtaux.split(REGIME_DOC_FIGE).length === 2}`);
+    + `${DOCtaux.split(VUE_LIGNE_FIGEE).length === 2} ; régime figé : ${DOCtaux.split(REGIME_DOC_FIGE).length === 2} ; régime appelé : `
+    + `${DOCtaux.split(REGIME_DOC_APPEL).length === 2}`);
 
   /* m. CE QUE L'APPLICATION ENVOIE ET RELIT (§3.5) : `devisVersBase` pose
         les quatre colonnes TELLES QUE LA CARTE LES TIENT (aucune
@@ -23307,6 +23327,129 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
       + 'dans l’ordre de la page, = les siennes, en toutes lettres ; le chemin de chacune (retrouvé par l’intitulé ou la raison sociale) = '
       + `le sien — ${pieces} pièces citées en tout`,
     fautes.length === 0 && pieces >= 12, fautes.slice(0, 8).join(' | '));
+  }
+
+  /* 4b.1 c — APRÈS L'EXTRACTION (cahier §3.2, étape 2 ; T8) :
+     `piecesCiteesParLaPage` rend, sur chaque variante, EXACTEMENT ce que
+     l'oracle attend — sans les phrases : elle rend des pièces, pas du texte
+     —, gelée jusqu'au fond, sans toucher l'instantané qu'on lui passe. Le
+     jour est celui de l'INSTANTANÉ : la décennale de la deuxième variante,
+     valable jusqu'au 26/11/2026, part — jugée à l'horloge du téléphone
+     (après cette date), elle ne partirait pas. Un instantané absent la fait
+     LEVER. */
+  {
+    const fautes = [];
+    const gelee = (x) => !(x && typeof x === 'object') || (Object.isFrozen(x) && Object.values(x).every(gelee));
+    let pieces = 0;
+    for (const [nom, o] of ORACLE_DES_CHEMINS) {
+      const v = VAR4B.VARIANTES_DES_PIECES.find((x) => x.nom === nom);
+      if (!v) { fautes.push(`${nom} : aucune variante`); continue; }
+      const i = instantaneDeLaVariante(v);
+      const avant = json(i);
+      let r;
+      try { r = DOC4B.piecesCiteesParLaPage(i); } catch (e) { fautes.push(`${nom} : elle LÈVE (${e && e.message})`); continue; }
+      const attendu = {
+        decennale: o.decennale,
+        signes: o.signes.map(({ phrase, ...x }) => x),
+        sousTraitants: o.sousTraitants.map(({ phrase, ...x }) => x),
+      };
+      if (json(r) !== json(attendu)) fautes.push(`${nom} : ${json(r)} au lieu de ${json(attendu)}`);
+      if (!gelee(r)) fautes.push(`${nom} : pas gelée jusqu’au fond`);
+      if (json(i) !== avant) fautes.push(`${nom} : l’instantané a changé`);
+      pieces += r.decennale.length + r.signes.length + r.sousTraitants.length;
+    }
+    const absents = [null, undefined, {}, { devis: null }];
+    const leve = absents.filter((x) => { try { DOC4B.piecesCiteesParLaPage(x); return false; } catch (e) { return true; } }).length;
+    verifier('4b.1 c (T8) piecesCiteesParLaPage, exportée de document-devis.js, rend sur chaque variante EXACTEMENT l’oracle des chemins '
+      + '(décennales { chemin, fin }, signes { id, intitule, organisme, chemin, fin, travaux }, sous-traitants { id, raisonSociale, siret, '
+      + `chemin ou null, fin, travaux }, sans les phrases), gelée jusqu’au fond, l’instantané intact — ${pieces} pièces ; et elle LÈVE sur `
+      + 'un instantané absent (null, undefined, {}, sans devis)',
+    typeof DOC4B.piecesCiteesParLaPage === 'function' && fautes.length === 0 && pieces >= 12 && leve === absents.length,
+    `${fautes.slice(0, 6).join(' | ')}${leve === absents.length ? '' : ` | lève sur ${leve} sur ${absents.length}`}`);
+  }
+
+  /* 4b.1 d — LA PAGE ET LES PIÈCES, SUR LES INSTANTANÉS DE LA VRAIE BASE
+     (les 36 situations de `cas-instantane.json`) et sur les variantes : la
+     page pose LIGNE_DECENNALE ⇔ au moins une décennale ; les décennales
+     rendues = celles que la page cite (chaque assurance qui, seule, fait
+     poser la ligne) ; la k-ième phrase de signe nomme l'intitulé du k-ième
+     signe, la k-ième phrase de sous-traitant commence par la raison sociale
+     du k-ième sous-traitant, et il y en a autant ; `faitsDeLApercu` (ce que
+     dit « Ce que montre cet aperçu ») compte autant de pièces de label et
+     dit la même chose de la décennale. Une parité ne vaut que sur ce qu'on
+     lui donne : c'est pourquoi l'oracle (4b.1 a à c) juge les CHEMINS. */
+  {
+    const CA4B = await import('../src/lib/composition-apercu.js');
+    const composer = (i) => DOC4B.documentDuDevis(i, { logo: null });
+    const ligneEn = (i) => chainesDuDocument(composer(i)).includes(LIGNE_DECENNALE_ECRITE);
+    const fautes = [];
+    const instantanes = [
+      ...JSON.parse(lire('supabase/cas-instantane.json')).cas.filter((c) => c.base).map((c) => [`situation ${c.n}`, c.base]),
+      ...VAR4B.VARIANTES_DES_PIECES.map((v) => [v.nom, instantaneDeLaVariante(v)]),
+    ];
+    const total = { decennale: 0, signes: 0, sousTraitants: 0 };
+    for (const [nom, i] of instantanes) {
+      let doc; let r;
+      try { doc = composer(i); r = DOC4B.piecesCiteesParLaPage(i); } catch (e) { fautes.push(`${nom} : LÈVE (${e && e.message})`); continue; }
+      const textes = chainesDuDocument(doc);
+      const ligne = textes.includes(LIGNE_DECENNALE_ECRITE);
+      if (ligne !== (r.decennale.length > 0)) fautes.push(`${nom} : ligne ${ligne}, ${r.decennale.length} décennale(s)`);
+      const citees = ligne ? (i.assurances || []).filter((a) => ligneEn({ ...i, assurances: [a] }))
+        .map((a) => ({ chemin: a.attestation_chemin, fin: a.valide_jusquau })) : [];
+      if (json(citees) !== json(r.decennale)) fautes.push(`${nom} : décennales ${json(r.decennale)} au lieu de ${json(citees)}`);
+      const phrasesSignes = textes.filter((t) => t.includes(DANS_UNE_PHRASE_DE_SIGNE));
+      const phrasesSt = textes.filter((t) => t.includes(DANS_UNE_PHRASE_DE_SOUS_TRAITANT));
+      if (phrasesSignes.length !== r.signes.length
+        || r.signes.some((x, k) => !phrasesSignes[k].includes(`${DANS_UNE_PHRASE_DE_SIGNE}${x.intitule} »`))) {
+        fautes.push(`${nom} : ${phrasesSignes.length} phrase(s) de signe, ${r.signes.length} signe(s)`);
+      }
+      if (phrasesSt.length !== r.sousTraitants.length
+        || r.sousTraitants.some((x, k) => !phrasesSt[k].startsWith(`${x.raisonSociale}, SIRET `))) {
+        fautes.push(`${nom} : ${phrasesSt.length} phrase(s) de sous-traitant, ${r.sousTraitants.length} sous-traitant(s)`);
+      }
+      const faits = CA4B.faitsDeLApercu(i, doc);
+      if (faits.decennale !== (r.decennale.length > 0)) fautes.push(`${nom} : faitsDeLApercu.decennale ${faits.decennale}`);
+      if (faits.justificatifs !== r.signes.length + r.sousTraitants.length) fautes.push(`${nom} : faitsDeLApercu.justificatifs ${faits.justificatifs}`);
+      total.decennale += r.decennale.length; total.signes += r.signes.length; total.sousTraitants += r.sousTraitants.length;
+    }
+    verifier(`4b.1 d (T8) sur ${instantanes.length} instantanés (les situations de la vraie base et les variantes), la page et `
+      + 'piecesCiteesParLaPage disent les MÊMES pièces : la ligne de la décennale ⇔ au moins une décennale, et les décennales rendues = '
+      + 'celles que la page cite ; autant de phrases de signes et de sous-traitants que de signes et de sous-traitants rendus, dans le même '
+      + 'ordre (l’intitulé, la raison sociale) ; faitsDeLApercu compte les mêmes pièces de label et dit la même chose de la décennale — '
+      + `${total.decennale} décennales, ${total.signes} signes, ${total.sousTraitants} sous-traitants`,
+    fautes.length === 0 && instantanes.length >= 50 && total.decennale >= 20 && total.signes >= 20 && total.sousTraitants >= 20,
+    fautes.slice(0, 6).join(' | '));
+  }
+
+  /* 4b.1 e — LA RÈGLE ÉCRITE UNE FOIS (T8) : dans document-devis.js
+     (commentaires retirés), seule `piecesDeLaComposition` appelle
+     `etatsDesTravaux` et `etatDeLAttestation` ; `composerLeDocument` et
+     `piecesCiteesParLaPage` l'appellent chacune UNE fois, et
+     `composerLeDocument` ne recalcule ni l'état de la décennale, ni un signe
+     retenu, ni ce que couvre le label d'un sous-traitant. */
+  {
+    const src = sansCommentairesJs(lire('src/lib/document-devis.js'));
+    const regle = corpsDeFonction(src, 'piecesDeLaComposition') || '';
+    const compo = corpsDeFonction(src, 'composerLeDocument') || '';
+    const export4b = corpsDeFonction(src, 'piecesCiteesParLaPage') || '';
+    const compte = (t, motif) => (t.match(motif) || []).length;
+    const horsDeLaRegle = src.replace(regle, '');
+    const fautes = [];
+    if (!regle || !compo || !export4b) fautes.push('une des trois fonctions est introuvable');
+    if (compte(regle, /\betatsDesTravaux\(/g) < 3) fautes.push('piecesDeLaComposition n’appelle plus etatsDesTravaux (trois fois)');
+    if (compte(regle, /\betatDeLAttestation\(/g) < 2) fautes.push('piecesDeLaComposition n’appelle plus etatDeLAttestation (deux fois)');
+    if (compte(horsDeLaRegle, /\betatsDesTravaux\(/g) !== 0) fautes.push('etatsDesTravaux appelée hors de piecesDeLaComposition');
+    if (compte(horsDeLaRegle, /\betatDeLAttestation\(/g) !== 0) fautes.push('etatDeLAttestation appelée hors de piecesDeLaComposition');
+    if (compte(compo, /\bpiecesDeLaComposition\(/g) !== 1) fautes.push('composerLeDocument n’appelle pas piecesDeLaComposition une fois');
+    if (compte(export4b, /\bpiecesDeLaComposition\(/g) !== 1) fautes.push('piecesCiteesParLaPage n’appelle pas piecesDeLaComposition une fois');
+    if (compte(src, /\bdroitsDuClient\(/g) !== 1) fautes.push('droitsDuClient appelée plus d’une fois (les droits s’écrivent dans droitsDeLInstantane)');
+    if (compte(compo, /\blabels\.find\(/g) !== 0 || compte(compo, /\blabel_categories\b/g) !== 0) {
+      fautes.push('composerLeDocument recalcule un signe retenu ou un label de sous-traitant');
+    }
+    verifier('4b.1 e (T8) la règle « quelles pièces la page cite » n’est écrite qu’UNE fois : seule piecesDeLaComposition appelle '
+      + 'etatsDesTravaux et etatDeLAttestation dans document-devis.js ; composerLeDocument et piecesCiteesParLaPage l’appellent chacune une '
+      + 'fois ; les droits ne se calculent qu’une fois (droitsDeLInstantane) ; et composerLeDocument ne cherche aucun signe ni le label d’un '
+      + 'sous-traitant', fautes.length === 0, fautes.join(' | '));
   }
 }
 

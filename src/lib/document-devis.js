@@ -541,6 +541,137 @@ function logoDeLaComposition(emetteur, reglages) {
  * `document.logo` = `{ type, base64 }` seulement si `faitsDuLogo` le juge
  * imprimable ; sinon, PAS de clé `logo` du tout.
  */
+/* LE RÉGIME ET LES DROITS D'UN INSTANTANÉ (2c-4b, T8) : écrits UNE fois,
+   pour la composition et pour `piecesCiteesParLaPage`, qui doivent juger la
+   même page. Rien n'est calculé de neuf : ce sont les deux expressions que
+   `composerLeDocument` portait en ligne. */
+function regimeDeLEmetteur(e) {
+  const regime = e.regime_tva === 'reel' || e.regime_tva === 'franchise' ? e.regime_tva : null;
+  return regime;
+}
+const droitsDeLInstantane = (d, regime, vues) => droitsDuClient({
+  valable: d.pour_qui_valable ?? null, chantierNeuf: d.chantier_neuf_conso, chantierNeufTva: d.chantier_neuf_tva, regime, lignes: vues,
+  energieTravaux: d.energie_travaux,
+});
+
+/* LES PIÈCES QUE LA PAGE CITE, telles que la composition les décide (2c-4b,
+   T8) : la décennale (le rang 11, au jour de l'instantané), les signes
+   RETENUS pour les travaux couverts, et ce que chaque sous-traitant détient
+   pour les travaux cochés. Extraite de `composerLeDocument`, qui s'en sert
+   pour poser la ligne de la décennale, les phrases des signes et celles des
+   sous-traitants : la règle n'est écrite qu'ICI, et l'envoi (2c-4b) lit la
+   MÊME décision par `piecesCiteesParLaPage`. Extraite sans changer un
+   caractère d'aucun document (B.15, les deux références des pages et H.6
+   identiques, sans `--figer` ; l'oracle des chemins de `verifier-devis` la
+   jugeait déjà avant). Elle ne lit QUE l'instantané. */
+function piecesDeLaComposition(i, droits, vue) {
+  const d = i.devis;
+  const labels = Array.isArray(i.labels) ? i.labels : [];
+  const sousTraitants = Array.isArray(i.sous_traitants) ? i.sous_traitants : [];
+
+  /* L'ATTESTATION DÉCENNALE (2c-2, §3.11) : la règle du rang 11
+     (`etatDeLAttestation`), au jour de l'instantané. Les assurances de
+     l'instantané sont DÉJÀ celles de l'entreprise (la lecture le fait) :
+     aucune n'a de `pro_id`. Quand la ligne est posée, CHAQUE décennale
+     valable au jour part (T9 : deux valables, les deux), dans l'ordre de
+     l'instantané — chacune, seule, ferait poser la ligne. */
+  const etatDecennale = d.engage_decennale !== false ? etatDeLAttestation(i.assurances, i.jour) : null;
+  const decennales = etatDecennale === 'valable'
+    ? (Array.isArray(i.assurances) ? i.assurances : []).filter((a) => etatDeLAttestation([a], i.jour) === 'valable')
+    : [];
+
+  const energie = { coches: [], etats: [], signes: [], sousTraitants: [] };
+  if (droits.energie) {
+    const coches = travauxCoches(vue);
+    energie.coches = coches;
+    if (coches.length) {
+      const etats = etatsDesTravaux(vue, labels, { proId: null, jour: i.jour }) || [];
+      energie.etats = etats;
+      /* Le signe retenu pour un travail couvert : le PREMIER de la liste
+         (l'ordre de l'instantané) qui, seul, le couvre jusqu'à la même date
+         — exactement celui que `plusTardif` garde (le premier à la date la
+         plus tardive). La règle reste celle d'`etatsDesTravaux`. */
+      for (const x of etats.filter((y) => y.etat === 'couvert')) {
+        const lab = labels.find((l) => {
+          const seul = etatsDesTravaux({ energieTravaux: [x.cle] }, [l], { proId: null, jour: i.jour });
+          return seul && seul[0] && seul[0].etat === 'couvert' && seul[0].fin === x.fin;
+        });
+        if (!lab) continue;
+        let g = energie.signes.find((s) => s.label === lab);
+        if (!g) { g = { label: lab, cles: [] }; energie.signes.push(g); }
+        g.cles.push(x.cle);
+      }
+      if (d.energie_sous_traitance === true && sousTraitants.length) {
+        for (const s of sousTraitants) {
+          if (s.label_detient !== true && s.label_detient !== false) {
+            energie.sousTraitants.push({ s, labelDit: false, couverts: [], autres: [], joint: false });
+            continue;
+          }
+          /* Son label, comparé aux TRAVAUX COCHÉS (DR6) : valable au jour de
+             l'instantané, il dit ce qu'il couvre ; expiré, ou qui ne couvre
+             aucun travail coché : « ne détient pas » pour tous. « Ce signe
+             porte ce travail » ne s'écrit qu'UNE fois, dans
+             `etatsDesTravaux` (CTL6-5) : le label du sous-traitant lui est
+             passé comme un signe à lui seul. Valable suffit, justificatif
+             joint ou non (`couvert` ou `sans_certificat`) : la phrase dit
+             « son justificatif à annexer à ce devis » ; `joint` dit si un
+             fichier existe (`couvert`). */
+          const sonSigne = s.label_detient === true ? [{
+            categories: s.label_categories, valide_jusquau: s.label_valide_jusquau,
+            justificatif_chemin: s.label_justificatif_chemin,
+          }] : [];
+          const etatsDuSien = etatsDesTravaux({ energieTravaux: coches }, sonSigne, { proId: null, jour: i.jour }) || [];
+          const couverts = etatsDuSien.filter((x) => x.etat === 'couvert' || x.etat === 'sans_certificat').map((x) => x.cle);
+          const autres = coches.filter((c) => !couverts.includes(c));
+          const joint = etatsDuSien.some((x) => x.etat === 'couvert');
+          energie.sousTraitants.push({ s, labelDit: true, couverts, autres, joint });
+        }
+      }
+    }
+  }
+  return { etatDecennale, decennales, energie };
+}
+
+const gelerProfond = (o) => {
+  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+    Object.values(o).forEach(gelerProfond);
+    Object.freeze(o);
+  }
+  return o;
+};
+
+/* LES PIÈCES QUE LA PAGE CITE (2c-4b, T8, cahier 2c-4 v3 §4.1.1), pour
+   l'envoi : ce que la page dit « à joindre » ou « à annexer à ce devis »,
+   avec le chemin de chaque fichier (qui ne s'imprime pas). La MÊME décision
+   que la composition (`piecesDeLaComposition`) :
+   - `decennale` : vide si la page ne pose pas LIGNE_DECENNALE ; sinon chaque
+     décennale valable au jour de l'instantané (nature 'decennale', chemin
+     écrit, fin au moins le jour), dans l'ordre de l'instantané (T9) ;
+   - `signes` : les signes RETENUS, dans l'ordre où la page les imprime ;
+   - `sousTraitants` : ceux dont la page dit « son justificatif à annexer »
+     (un label dit, valable pour au moins un travail coché) ; `chemin` vaut
+     `null` quand aucun justificatif n'est joint (une manquante, T29).
+   Le jour est celui de l'INSTANTANÉ, jamais du téléphone. Gelée. */
+export function piecesCiteesParLaPage(instantane) {
+  const i = instantane;
+  if (!i || typeof i !== 'object' || !i.devis) throw new Error('piecesCiteesParLaPage : instantané absent');
+  const d = i.devis;
+  const regime = regimeDeLEmetteur(i.emetteur || {});
+  const vues = (Array.isArray(i.lignes) ? i.lignes : []).map(vueDeLaLigne);
+  const pieces = piecesDeLaComposition(i, droitsDeLInstantane(d, regime, vues), vueDuDevis(d));
+  return gelerProfond({
+    decennale: pieces.decennales.map((a) => ({ chemin: a.attestation_chemin, fin: a.valide_jusquau })),
+    signes: pieces.energie.signes.map((g) => ({
+      id: g.label.id, intitule: texteNet(g.label.intitule), organisme: texteNet(g.label.organisme),
+      chemin: g.label.justificatif_chemin, fin: g.label.valide_jusquau, travaux: [...g.cles],
+    })),
+    sousTraitants: pieces.energie.sousTraitants.filter((x) => x.labelDit && x.couverts.length).map((x) => ({
+      id: x.s.id, raisonSociale: texteNet(x.s.raison_sociale), siret: x.s.siret ?? null,
+      chemin: x.joint ? x.s.label_justificatif_chemin : null, fin: x.s.label_valide_jusquau, travaux: [...x.couverts],
+    })),
+  });
+}
+
 export function documentDuDevis(instantane, reglages = {}) {
   return composerLeDocument(instantane, reglages, null);
 }
@@ -600,7 +731,7 @@ function composerLeDocument(instantane, reglages, valide) {
   const d = i.devis;
   const e = i.emetteur || {};
   const logoDuDocument = logoDeLaComposition(e, reglages);
-  const regime = e.regime_tva === 'reel' || e.regime_tva === 'franchise' ? e.regime_tva : null;
+  const regime = regimeDeLEmetteur(e);
   const reel = regime === 'reel';
   const valable = d.pour_qui_valable ?? null;
   const lignes = Array.isArray(i.lignes) ? i.lignes : [];
@@ -630,10 +761,11 @@ function composerLeDocument(instantane, reglages, valide) {
   /* LES DROITS DU CLIENT (2c-2, §3.0) : la grille, écrite UNE fois dans
      `devis.js` — qui reçoit quel bloc, selon la réponse « à quel titre »
      VALABLE, le bâtiment neuf, les lignes urgentes et le régime. */
-  const droits = droitsDuClient({
-    valable, chantierNeuf: d.chantier_neuf_conso, chantierNeufTva: d.chantier_neuf_tva, regime, lignes: vues,
-    energieTravaux: d.energie_travaux,
-  });
+  const droits = droitsDeLInstantane(d, regime, vues);
+  /* LES PIÈCES QUE LA PAGE CITE (2c-4b, T8) : la décennale, les signes
+     retenus, ce que détient chaque sous-traitant — décidés UNE fois, ici
+     comme pour l'envoi. */
+  const pieces = piecesDeLaComposition(i, droits, vue);
 
   /* LES MARQUES (D14) : l'aperçu toujours ; l'essai tant que `STATUT` vaut
      « essai » (P6) ; l'exemple en mode exemple (D19). */
@@ -821,11 +953,10 @@ function composerLeDocument(instantane, reglages, valide) {
   }
   const paiement = [droits.septJours ? OPUS.septJours : null, phraseAcompte].filter(Boolean);
 
-  /* L'ATTESTATION DÉCENNALE (2c-2, §3.11) : la règle du rang 11
-     (`etatDeLAttestation`), au jour de l'instantané. Les assurances de
-     l'instantané sont DÉJÀ celles de l'entreprise (la lecture le fait) :
-     aucune n'a de `pro_id`. */
-  const etatDecennale = d.engage_decennale !== false ? etatDeLAttestation(i.assurances, i.jour) : null;
+  /* L'ATTESTATION DÉCENNALE (2c-2, §3.11) : son état vient de
+     `piecesDeLaComposition` (la règle du rang 11, au jour de
+     l'instantané). */
+  const { etatDecennale } = pieces;
   const marqueurDecennale = etatDecennale != null && etatDecennale !== 'valable';
   let ligneDecennale = null;
   if (etatDecennale === 'valable') ligneDecennale = LIGNE_DECENNALE;
@@ -942,25 +1073,11 @@ function composerLeDocument(instantane, reglages, valide) {
   let energie = null;
   if (droits.energie) {
     const p = [];
-    const coches = travauxCoches(vue);
+    const { coches, etats, signes } = pieces.energie;
     let unNeDetientPas = false;
     if (coches.length) {
-      const etats = etatsDesTravaux(vue, labels, { proId: null, jour: i.jour }) || [];
-      /* Le signe retenu pour un travail couvert : le PREMIER de la liste
-         (l'ordre de l'instantané) qui, seul, le couvre jusqu'à la même date
-         — exactement celui que `plusTardif` garde (le premier à la date la
-         plus tardive). La règle reste celle d'`etatsDesTravaux`. */
-      const signes = [];
-      for (const x of etats.filter((y) => y.etat === 'couvert')) {
-        const lab = labels.find((l) => {
-          const seul = etatsDesTravaux({ energieTravaux: [x.cle] }, [l], { proId: null, jour: i.jour });
-          return seul && seul[0] && seul[0].etat === 'couvert' && seul[0].fin === x.fin;
-        });
-        if (!lab) continue;
-        let g = signes.find((s) => s.label === lab);
-        if (!g) { g = { label: lab, cles: [] }; signes.push(g); }
-        g.cles.push(x.cle);
-      }
+      /* Les signes RETENUS (un par signe, avec ses travaux couverts) :
+         `piecesDeLaComposition` les décide. */
       for (const g of signes) {
         const organisme = texteNet(g.label.organisme);
         const reference = texteNet(g.label.reference);
@@ -982,29 +1099,17 @@ function composerLeDocument(instantane, reglages, valide) {
       if (d.energie_sous_traitance === false) p.push(texte(OPUS.energieSansSousTraitant));
       else if (d.energie_sous_traitance === true && sousTraitants.length) {
         p.push(paragraphe([element('texte', OPUS.energieSousTraitants)], true));
-        for (const s of sousTraitants) {
+        /* Chaque sous-traitant, dans l'ordre de l'instantané : ce que son
+           label couvre parmi les travaux cochés, décidé par
+           `piecesDeLaComposition` (DR6, CTL6-5). */
+        for (const { s, labelDit, couverts, autres } of pieces.energie.sousTraitants) {
           const qui = { raisonSociale: texteNet(s.raison_sociale), siret: s.siret ? formaterSiret(s.siret) : null };
-          if (s.label_detient !== true && s.label_detient !== false) {
+          if (!labelDit) {
             /* Le label pas dit : le nom et le SIRET seuls ; le marqueur le
                dit (le sous-traitant n'est pas complet). */
             p.push(texte(remplir(remplacerDans(OPUS.energieSousTraitant, ' : {etat}', ''), qui)));
             continue;
           }
-          /* Son label, comparé aux TRAVAUX COCHÉS (DR6) : valable au jour de
-             l'instantané, il dit ce qu'il couvre ; expiré, ou qui ne couvre
-             aucun travail coché : « ne détient pas » pour tous. « Ce signe
-             porte ce travail » ne s'écrit qu'UNE fois, dans
-             `etatsDesTravaux` (CTL6-5) : le label du sous-traitant lui est
-             passé comme un signe à lui seul. Valable suffit, justificatif
-             joint ou non (`couvert` ou `sans_certificat`) : la phrase dit
-             « son justificatif à annexer à ce devis ». */
-          const sonSigne = s.label_detient === true ? [{
-            categories: s.label_categories, valide_jusquau: s.label_valide_jusquau,
-            justificatif_chemin: s.label_justificatif_chemin,
-          }] : [];
-          const etatsDuSien = etatsDesTravaux({ energieTravaux: coches }, sonSigne, { proId: null, jour: i.jour }) || [];
-          const couverts = etatsDuSien.filter((e) => e.etat === 'couvert' || e.etat === 'sans_certificat').map((e) => e.cle);
-          const autres = coches.filter((c) => !couverts.includes(c));
           const morceaux = [];
           if (couverts.length) {
             morceaux.push(remplir(OPUS.energieSousTraitantDetient, {
