@@ -12095,6 +12095,213 @@ await section('2c-3b-4b : un brouillon CRÉÉ DANS LA SÉANCE se valide — « N
   }
 });
 
+/* ======================================================================== */
+/*  2c-4b, COMMIT 8 (cahier 2c-4 v3 §6.8) — LA FICHE D'UN DEVIS VALIDÉ AU    */
+/*  NAVIGATEUR, ET LE VOLET « ENVOYER À VOTRE CLIENT » PAR SES ÉTATS         */
+/*  D'EXEMPLE (Opus Dev)                                                     */
+/* ======================================================================== */
+/* Au navigateur, la fiche ne prépare RIEN : elle dit « sur iPhone » (l'ordre
+   de décision de §4.5.1 : le navigateur AVANT la démonstration — la phrase
+   de la démonstration ne s'affiche donc pas ici). Le volet RÉEL ne s'ouvre
+   que sur l'iPhone ; ses trente états d'exemple (`volet-exemples.js`, la
+   VRAIE règle `contenuDuVolet`) le montrent ici, à 320 × 568 et 393 × 852 :
+   le pied atteint sans défiler, chaque cible à 44 points, rien qui déborde,
+   la liste qui défile DANS le volet ; la première alerte qui commence avant
+   le pied, avant le corps et la liste ; « … quand même » seulement là où
+   une pièce manque ou où l'alerte de la décennale le demande, entier dans
+   le pied, sur deux lignes au plus.
+   Les textes que la mesure cherche sont écrits EN TOUTES LETTRES (une
+   mesure qui importerait la constante qu'elle juge ne vérifierait rien) ;
+   `verifier-devis` compare chaque copie, mot pour mot, à
+   `TEXTES_DE_L_ENVOI` (`envoi-devis.js`). Les états, eux, viennent du
+   fichier d'exemple : ce qu'on mesure ici est la MISE EN PAGE, et la
+   présence de « … quand même » se déduit des DONNÉES de chaque état (une
+   manquante, ou `alerte.quandMeme`), pas de `contenuDuVolet`. */
+const COPIES_ENVOI_2C4B = {
+  surIphone: 'Pour l’envoyer à votre client, ouvrez ce devis dans Opus sur votre iPhone.',
+  demonstration: 'En démonstration, l’envoi d’un devis n’est pas possible.',
+  bouton: 'Envoyer à votre client',
+  ouvrir: 'Ouvrir la feuille de partage',
+  ouvrirQuandMeme: 'Ouvrir la feuille de partage quand même',
+  corps: 'Opus ouvre la feuille de partage de votre iPhone : vous y choisissez l’application et le destinataire. Opus ne saura pas si le message est parti, ni s’il est arrivé.',
+  listeTitre: 'Fichiers préparés pour la feuille de partage :',
+};
+const EXEMPLE_VOLET_2C4B = 'Exemple : volet d’envoi';
+const { ETATS_DU_VOLET_EXEMPLE: ETATS_VOLET_2C4B } = await import('../src/data/volet-exemples.js');
+await section('2c-4b : la fiche d’un devis validé au navigateur, et le volet « Envoyer à votre client » par ses trente états d’exemple, à 320 × 568 et 393 × 852 (cahier 2c-4 v3 §6.8)', async () => {
+  const tailleAvant = page.viewportSize();
+  let etape = 'la fiche de DEV-2026-0001';
+  try {
+    await allerAMesDevis();
+    await ouvrirLaFicheDepuisMesDevis('DEV-2026-0001');
+    const t = net(await texteLu());
+    const iOuvrir = t.indexOf(OUVRIR_SUR_IPHONE_4B);
+    const iEnvoi = t.indexOf(COPIES_ENVOI_2C4B.surIphone);
+    const envoi = await page.getByRole('button', { name: COPIES_ENVOI_2C4B.bouton, exact: true }).count();
+    verifier('la fiche d’un devis validé RANGÉ, au navigateur : « s’ouvre sur iPhone », PUIS « Pour l’envoyer à votre client, ouvrez ce devis '
+      + 'dans Opus sur votre iPhone. » ; aucun BOUTON « Envoyer à votre client » ; et pas la phrase de la démonstration (le navigateur décide '
+      + 'avant elle, §4.5.1)',
+    iOuvrir >= 0 && iEnvoi > iOuvrir && envoi === 0 && !t.includes(COPIES_ENVOI_2C4B.demonstration), t.slice(0, 500));
+    await toucher(parLibelle('Revenir en arrière'));
+    await page.getByText('Nouveau devis', { exact: true }).first().waitFor({ timeout: 8000 });
+    await attendre(500);
+
+    etape = 'l’exemple du volet';
+    const porte = page.getByText(EXEMPLE_VOLET_2C4B, { exact: true }).first();
+    await toucher(porte);
+    await page.getByRole('button', { name: 'État suivant', exact: true }).first().waitFor({ timeout: 8000 });
+    await attendre(600);
+    const JEU = ETATS_VOLET_2C4B.map((e, i) => {
+      const p = e.etape === 'pret' && e.pret ? e.pret : null;
+      const manquantes = p && Array.isArray(p.manquantes) ? p.manquantes.length : 0;
+      return {
+        rang: i + 1,
+        etape: e.etape,
+        alerte: !!p && (manquantes > 0 || !!p.alerte),
+        quandMeme: !!p && (manquantes > 0 || !!(p.alerte && p.alerte.quandMeme === true)),
+      };
+    });
+    verifier(`les ${JEU.length} états d’exemple, dont ${JEU.filter((x) => x.alerte).length} avec des alertes et ${JEU.filter((x) => x.quandMeme).length} avec « … quand même »`,
+      JEU.length === 30 && JEU.some((x) => x.alerte && !x.quandMeme) && JEU.some((x) => x.quandMeme));
+    for (const [largeur, hauteur] of [[320, 568], [393, 852]]) {
+      etape = `le volet à ${largeur} × ${hauteur}`;
+      await page.setViewportSize({ width: largeur, height: hauteur });
+      await attendre(500);
+      /* Revenir au PREMIER état : le bouton « État précédent » jusqu'au bout. */
+      for (let k = 0; k < 40; k += 1) {
+        const prec = page.getByRole('button', { name: 'État précédent', exact: true }).first();
+        if ((await prec.getAttribute('aria-disabled')) === 'true') break;
+        await prec.click();
+        await attendre(120);
+      }
+      const fautes = [];
+      const alertesPartielles = [];
+      let defilementVu = null;
+      for (const x of JEU) {
+        await attendre(150);
+        const m = await page.evaluate(({ corps, listeTitre, qm }) => {
+          const n2 = (t) => String(t || '').replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
+          const deroulants = [...document.querySelectorAll('div')].filter((d) => {
+            const o = getComputedStyle(d).overflowY;
+            const r = d.getBoundingClientRect();
+            return (o === 'auto' || o === 'scroll') && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1;
+          });
+          /* Le défilement du volet : le plus bas des conteneurs qui défilent
+             (au-dessus de lui, l'en-tête et la navigation de l'exemple). */
+          const defile = deroulants.sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top)[0] || null;
+          const rd = defile ? defile.getBoundingClientRect() : null;
+          const boutons = [...document.querySelectorAll('[role="button"],button')].map((e) => ({ e, r: e.getBoundingClientRect() }))
+            .filter(({ r }) => r.height > 0);
+          const pied = rd ? boutons.filter(({ e, r }) => !defile.contains(e) && r.top >= rd.bottom - 1) : [];
+          const piedHaut = pied.length ? Math.min(...pied.map(({ r }) => r.top)) : null;
+          const dansLeVolet = rd ? boutons.filter(({ e, r }) => defile.contains(e) || (r.top >= rd.bottom - 1)) : [];
+          const quandMeme = pied.filter(({ e }) => n2(e.getAttribute('aria-label') || e.innerText) === qm);
+          const quandMemePartout = boutons.filter(({ e }) => n2(e.innerText).includes('quand même') || n2(e.getAttribute('aria-label')).includes('quand même'));
+          const ligneDe = (e) => {
+            const t = [...e.querySelectorAll('div,span')].filter((y) => n2(y.innerText) && !y.querySelector('div,span')).pop() || e;
+            const lh = parseFloat(getComputedStyle(t).lineHeight) || 20;
+            return Math.round(t.getBoundingClientRect().height / lh);
+          };
+          const boite = defile ? [...defile.querySelectorAll('div')].find((d) => getComputedStyle(d).borderLeftWidth === '3px') : null;
+          const rb = boite ? boite.getBoundingClientRect() : null;
+          const premiere = boite ? [...boite.querySelectorAll('div[dir="auto"],span')].find((y) => n2(y.innerText)) : null;
+          const lhAlerte = premiere ? (parseFloat(getComputedStyle(premiere).lineHeight) || 21) : 0;
+          const haut = (texte) => {
+            if (!defile) return null;
+            const e = [...defile.querySelectorAll('div[dir="auto"],span')].find((y) => n2(y.innerText) === texte);
+            return e ? e.getBoundingClientRect().top : null;
+          };
+          return {
+            ih: innerHeight, iw: innerWidth, sw: document.documentElement.scrollWidth,
+            defile: !!defile, defileDepasse: defile ? defile.scrollHeight > defile.clientHeight + 1 : false,
+            pied: pied.map(({ e, r }) => ({ n: n2(e.getAttribute('aria-label') || e.innerText), top: r.top, bottom: r.bottom, h: r.height, l: r.width, left: r.left, right: r.right })),
+            petites: dansLeVolet.filter(({ r }) => r.height < 43.5 || r.width < 43.5).map(({ e, r }) => `${n2(e.getAttribute('aria-label') || e.innerText).slice(0, 30)} ${Math.round(r.width)}×${Math.round(r.height)}`),
+            piedHaut,
+            quandMeme: quandMeme.length, quandMemeLignes: quandMeme.length ? ligneDe(quandMeme[0].e) : 0, quandMemePartout: quandMemePartout.length,
+            alerte: rb ? { top: rb.top, bottom: rb.bottom, ligne: lhAlerte } : null,
+            corps: haut(corps), listeTitre: haut(listeTitre),
+          };
+        }, { corps: COPIES_ENVOI_2C4B.corps, listeTitre: COPIES_ENVOI_2C4B.listeTitre, qm: COPIES_ENVOI_2C4B.ouvrirQuandMeme });
+        const o = `état ${x.rang} (${x.etape})`;
+        if (!m.defile) fautes.push(`${o} : aucun défilement`);
+        if (m.sw > m.iw + 0.5) fautes.push(`${o} : la page déborde (${m.sw} > ${m.iw})`);
+        for (const b of m.pied) {
+          if (b.h < TOUCHE - 0.5) fautes.push(`${o} : « ${b.n} » ${Math.round(b.h)} points de haut`);
+          if (b.bottom > m.ih + 0.5 || b.top < 0) fautes.push(`${o} : « ${b.n} » hors de l’écran sans défiler (${Math.round(b.top)}-${Math.round(b.bottom)})`);
+          if (b.left < -0.5 || b.right > m.iw + 0.5) fautes.push(`${o} : « ${b.n} » déborde en largeur`);
+        }
+        m.petites.forEach((c) => fautes.push(`${o} : cible sous 44 points — ${c}`));
+        if (['pret', 'refus', 'fini'].includes(x.etape) && m.pied.length === 0) fautes.push(`${o} : aucun bouton dans le pied`);
+        if (x.quandMeme && (m.quandMeme !== 1 || m.quandMemeLignes > 2)) fautes.push(`${o} : « … quand même » ${m.quandMeme} fois dans le pied, ${m.quandMemeLignes} ligne(s)`);
+        if (!x.quandMeme && m.quandMemePartout > 0) fautes.push(`${o} : « … quand même » sans alerte qui le demande`);
+        if (x.alerte) {
+          if (!m.alerte) fautes.push(`${o} : aucune boîte d’alerte`);
+          else {
+            if (m.piedHaut === null || m.alerte.top + m.alerte.ligne > m.piedHaut + 0.5) fautes.push(`${o} : la première ligne de l’alerte n’est pas visible avant le pied (${Math.round(m.alerte.top)} ; pied ${m.piedHaut && Math.round(m.piedHaut)})`);
+            if (m.corps === null || m.alerte.top >= m.corps) fautes.push(`${o} : l’alerte ne vient pas avant le corps`);
+            if (m.listeTitre === null || m.alerte.top >= m.listeTitre) fautes.push(`${o} : l’alerte ne vient pas avant la liste`);
+            if (m.piedHaut !== null && m.alerte.bottom > m.piedHaut + 0.5) alertesPartielles.push(`état ${x.rang} : ${Math.round(m.alerte.bottom - m.piedHaut)} points sous le haut du pied`);
+          }
+        } else if (m.alerte) fautes.push(`${o} : une boîte d’alerte sans alerte`);
+        /* LA LISTE DÉFILE DANS LE VOLET : sur l'état le plus long (quatre
+           fichiers, des avis), on défile jusqu'en bas — le pied ne bouge pas. */
+        if (x.rang === 5) {
+          const r = await page.evaluate(() => {
+            const deroulants = [...document.querySelectorAll('div')].filter((d) => {
+              const ov = getComputedStyle(d).overflowY;
+              const rr = d.getBoundingClientRect();
+              return (ov === 'auto' || ov === 'scroll') && rr.height > 0 && rr.top >= 0 && rr.bottom <= innerHeight + 1;
+            }).sort((a, b) => b.getBoundingClientRect().top - a.getBoundingClientRect().top);
+            const d = deroulants[0];
+            if (!d) return null;
+            const avant = d.scrollTop;
+            d.scrollTop = d.scrollHeight;
+            return { depasse: d.scrollHeight > d.clientHeight + 1, avant, apres: d.scrollTop };
+          });
+          await attendre(250);
+          const piedApres = await page.evaluate(() => {
+            const n2 = (t) => String(t || '').replace(/[\u00a0\u202f]/g, ' ').trim();
+            const b = [...document.querySelectorAll('[role="button"],button')].filter((e) => n2(e.getAttribute('aria-label') || e.innerText) === 'Annuler');
+            return b.length ? b[b.length - 1].getBoundingClientRect().top : null;
+          });
+          const piedAvant = (m.pied.find((b) => b.n === 'Annuler') || {}).top;
+          defilementVu = r ? { ...r, piedAvant, piedApres } : null;
+          if (r && r.depasse && (r.apres <= r.avant || Math.abs((piedApres ?? -1) - (piedAvant ?? -2)) > 0.5)) {
+            fautes.push(`état 5 : le défilement n’a pas défilé, ou le pied a bougé (${JSON.stringify(defilementVu)})`);
+          }
+          await page.evaluate(() => {
+            const d = [...document.querySelectorAll('div')].filter((e) => ['auto', 'scroll'].includes(getComputedStyle(e).overflowY)).pop();
+            if (d) d.scrollTop = 0;
+          });
+        }
+        if (x.rang < JEU.length) {
+          await page.getByRole('button', { name: 'État suivant', exact: true }).first().click();
+        }
+      }
+      verifier(`à ${largeur} × ${hauteur}, les ${JEU.length} états : le pied atteint sans défiler, chaque bouton du volet à ${TOUCHE} points, rien `
+        + 'ne déborde ; la première alerte commence avant le pied, avant le corps et la liste ; « … quand même » là où une pièce manque ou où '
+        + 'l’alerte de la décennale le demande, et nulle part ailleurs, sur deux lignes au plus',
+      fautes.length === 0, fautes.slice(0, 6).join(' | '));
+      noter(`à ${largeur} × ${hauteur}, l’état le plus long défile dans le volet`, defilementVu ? `dépasse : ${defilementVu.depasse}, `
+        + `de ${Math.round(defilementVu.avant)} à ${Math.round(defilementVu.apres)}, pied ${Math.round(defilementVu.piedAvant ?? -1)} → ${Math.round(defilementVu.piedApres ?? -1)}` : '—');
+      /* La boîte d'une alerte longue peut finir SOUS le haut du pied (la
+         première ligne, elle, est au-dessus : jugé plus haut). Dit, pas
+         refusé : l'écran d'exemple porte en plus sa navigation, que le volet
+         réel n'a pas ; la longueur des alertes vient du cahier (T29, T30). */
+      noter(`à ${largeur} × ${hauteur}, les alertes dont la boîte finit sous le haut du pied (dans l’écran d’EXEMPLE, avec sa navigation)`,
+        alertesPartielles.join(' · ') || 'aucune');
+      await capture(`2c4b-volet-${largeur}`);
+    }
+    await toucher(parLibelle('Revenir au devis'));
+    await page.getByText('Nouveau devis', { exact: true }).first().waitFor({ timeout: 8000 }).catch(() => {});
+  } catch (e) {
+    throw new Error(`${etape} : ${e && e.message}`);
+  } finally {
+    await page.setViewportSize(tailleAvant).catch(() => {});
+    await attendre(400);
+  }
+});
+
 await section('Pour le remettre passe au VERT quand rien ne manque — « Muret de clôture », l’entreprise complétée par l’écran : le filet, le titre, la coche, l’étiquette, la hauteur à 393 et 320 ; jamais de vert pendant un envoi, sur une ligne non enregistrée ni sur une lecture coupée (demande du 25/11/2026)', async () => {
   const tailleAvant = page.viewportSize();
   try {
@@ -12667,6 +12874,7 @@ await section('M2 : « Mon entreprise » → « Présentation de vos devis » �
     await attendre(400);
   }
 });
+
 
 /* LA PROPRIÉTÉ DES RANGÉES, en un chiffre : combien de propositions ont été
    jugées, dont combien à 320 points, et combien de détails la garde d'une

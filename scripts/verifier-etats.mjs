@@ -1040,6 +1040,63 @@ console.log('\nSur le TÉLÉPHONE, une coupure se dit en français (le fetch d�
   `${JSON.stringify(succes)} ; ${appelsEchec.length} échec(s)`);
 }
 
+/* 2c-4b, COMMIT 8 (cahier 2c-4 v3 §6.6, T20) — LES REJETS D'UN
+   TÉLÉCHARGEMENT (`downloadFileAsync` d'`expo-file-system`, qui prépare les
+   fichiers de « Envoyer à votre client »). Leur message est TRADUIT par iOS :
+   relevé sur l'iPhone du propriétaire le 22/12 (la sonde de 2c-4a),
+   « UnableToDownloadException: Unable to download a file: La connexion
+   Internet semble interrompue. (at ExpoFileSystem/FileSystemDownload.swift:
+   296) » en mode avion, et « … La requête a expiré. … » en arrière-plan, tous
+   deux sous le code ERR_UNABLE_TO_DOWNLOAD. La règle de T20 vit dans
+   `classerUnEchec` (`envoi-devis.js`), PAS dans `erreurs.js` : à l'étape du
+   téléchargement, un rejet n'est jamais pris pour du réseau ni pour un
+   fichier absent par son TEXTE — la chaîne relit la LISTE.
+   ÉCART AU CAHIER, dit dans le commit : le cahier voulait vérifier ici
+   qu'`estUnProblemeDeReseau` ne prend AUCUN de ces rejets pour du réseau.
+   C'est faux pour la forme ANGLAISE du délai (« The request timed out. »,
+   reconnue comme coupure depuis le 09/12, à raison, pour les lectures) —
+   MESURÉ. Ce qui tient T20, et que ce contrôle vérifie : `classerUnEchec`
+   n'appelle `estUnProblemeDeReseau` qu'aux étapes de liste, de signature et
+   de relecture, JAMAIS au téléchargement, quoi qu'il en dise ; et le volet
+   n'affiche jamais le message (CTL-5, `verifier-devis`). */
+console.log('\nLes rejets d’un téléchargement de l’envoi (2c-4b, T20) : jamais « réseau » ni « absent » par leur texte');
+{
+  const { classerUnEchec } = await import('../src/lib/envoi-devis.js');
+  const { estUnProblemeDeReseau } = await import('../src/lib/erreurs.js');
+  const rejet = (fin) => Object.assign(new Error(`UnableToDownloadException: Unable to download a file: ${fin} (at ExpoFileSystem/FileSystemDownload.swift:296)`),
+    { code: 'ERR_UNABLE_TO_DOWNLOAD' });
+  const FORMES = [
+    ['mode avion, en français (MESURÉ le 22/12)', rejet('La connexion Internet semble interrompue.')],
+    ['arrière-plan, en français (MESURÉ le 22/12)', rejet('La requête a expiré.')],
+    ['mode avion, en anglais', rejet('The Internet connection appears to be offline.')],
+    ['délai, en anglais', rejet('The request timed out.')],
+    ['connexion perdue, en français', rejet('La connexion réseau a été perdue.')],
+    ['un statut 500', rejet('response has status 500')],
+  ];
+  const fautes = FORMES.map(([nom, e]) => [nom, classerUnEchec(e, 'telechargement')])
+    .filter(([, c]) => !c || c.classe !== 'telechargement').map(([nom, c]) => `${nom} → ${c && c.classe}`);
+  verifier(`${FORMES.length} rejets d’un téléchargement (dont les deux formes RELEVÉES sur l’iPhone) → « telechargement », jamais « reseau » ni `
+    + '« absent » : la chaîne relit alors la liste (T20)', fautes.length === 0, fautes.join(' | '));
+  /* La forme anglaise du délai EST une coupure pour `estUnProblemeDeReseau`
+     (lectures, signatures) ; au téléchargement, elle reste illisible par
+     règle. Les deux à la fois, sinon le contrôle ne prouverait rien. */
+  verifier('…même la forme anglaise du délai, qu’`estUnProblemeDeReseau` prend pour une coupure (lectures, signatures), reste « telechargement » '
+    + 'au téléchargement — la même erreur, à l’étape de la signature, est « reseau »',
+  estUnProblemeDeReseau(FORMES[3][1]) && classerUnEchec(FORMES[3][1], 'telechargement').classe === 'telechargement'
+    && classerUnEchec(FORMES[3][1], 'signature').classe === 'reseau');
+  verifier('…un refus HTTP du téléchargement (« response has status 403 ») → « refuse », avec son statut',
+    (() => { const c = classerUnEchec(rejet('response has status 403'), 'telechargement'); return c.classe === 'refuse' && c.statut === 403; })());
+  /* Et le corps de `classerUnEchec` : `estUnProblemeDeReseau` n'y est lu
+     qu'une fois, gardé par les trois étapes de lecture. */
+  const source = sansCommentaires(lire('src/lib/envoi-devis.js'));
+  const corps = (source.match(/export function classerUnEchec\([^)]*\) \{[\s\S]*?\n\}\n/) || [''])[0];
+  const appels = corps.match(/estUnProblemeDeReseau\(/g) || [];
+  verifier('…et dans `classerUnEchec`, `estUnProblemeDeReseau` n’est appelé qu’UNE fois, sous la garde des étapes « liste », « signature », '
+    + '« relecture »',
+  appels.length === 1 && /if \(\['liste', 'signature', 'relecture'\]\.includes\(etape\) && estUnProblemeDeReseau\(e\)\)/.test(corps),
+  `${appels.length} appel(s)`);
+}
+
 console.log('');
 if (echecs) {
   console.error(`✘ ${echecs} vérification(s) en échec.\n`);

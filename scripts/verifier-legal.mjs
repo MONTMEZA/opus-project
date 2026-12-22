@@ -4697,8 +4697,9 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
      2c-4b (cahier 2c-4 v3 §4.7, commit 6) : `listeVide`, `ficheFige`,
      `ficheARanger` et `suppressionCorps` ont changé de texte ; elles
      RESTENT classées « de 4a » (N28bis garde 83 clés) — la règle de 4b ne
-     les juge pas. Elles entreront dans `TEXTES_2C4`, jugées par la règle de
-     vocabulaire de 2c-4 (§8.3), avec les contrôles de 2c-4 (commit 8). */
+     les juge pas. Elles sont dans `TEXTES_2C4` depuis le commit 8 de 2c-4b,
+     jugées par la règle de vocabulaire de 2c-4 (§8.3, section « Étape
+     2c-4b », plus bas) : `CLES_4A` n'a donc pas à changer. */
   const CLES_4A = ['pastilleBrouillon', 'pastilleValide', 'pastilleARanger', 'titreDevis', 'titreBrouillons', 'piedTronque', 'listeVide',
     'valideLe', 'carteValide', 'carteARanger', 'sansNumero', 'sesDevisValide', 'sesDevisValideSansDate', 'sesDevisLibelleValide', 'copieFigee',
     'unValide', 'plusieursValides', 'ouvrirLeValide', 'ouvrirLeValideLibelle', 'ficheTitre', 'ficheValideLe', 'ficheValable', 'ficheFige',
@@ -4962,6 +4963,222 @@ console.log('\nÉtape 2c-4b — envoyer un devis à son client : la version, son
   verifier('« Ce que nous collectons » ne change pas (Q2 = A) : il ne nomme ni l’envoi, ni la feuille de partage, ni l’application choisie, '
     + 'ni le destinataire',
   !/feuille de partage|Envoyer à votre client|application (?:que vous )?choisi|destinataire|envoi/i.test(collecte));
+
+  /* ---------------------------------------------------------------- */
+  /*  LA RÈGLE DE VOCABULAIRE DE 2c-4 (commit 8 ; cahier v3 §8.3,      */
+  /*  §6.5 ; DROIT-M2, DROIT-M3, CTL-20). Opus n'affirme jamais de lui- */
+  /*  même qu'un devis est envoyé, reçu, remis, arrivé, parti, joint… : */
+  /*  il ne le sait pas (garantie 10, Q2 = A). Elle s'applique à la     */
+  /*  liste FERMÉE `TEXTES_2C4` ET aux SORTIES de `contenuDuVolet` et de */
+  /*  `messageDAccompagnement`, les valeurs tapées remplacées par un    */
+  /*  jeton neutre avant le jugement.                                   */
+  /* ---------------------------------------------------------------- */
+  const { TEXTES_DE_L_ENVOI: TE, contenuDuVolet, messageDAccompagnement } = await import('../src/lib/envoi-devis.js');
+  const { TEXTES_DE_LA_VALIDATION: TV } = await import('../src/lib/devis.js');
+  const { phraseDesPiecesAJoindre } = await import('../src/lib/etapes-apercu.js');
+  const { ETATS_DU_VOLET_EXEMPLE } = await import('../src/data/volet-exemples.js');
+
+  /* LES CLÉS DE `TEXTES_DE_L_ENVOI`, EN TOUTES LETTRES : une clé ajoutée
+     sans être écrite ici rougit — et une fois écrite, la règle la juge. */
+  const CLES_DE_L_ENVOI = ['bouton', 'surIphone', 'demonstration', 'documentEnDemonstration', 'moduleAbsent', 'essaiAilleurs',
+    'rouvrirEnCours', 'preparation', 'avancement', 'avancementSansTaille', 'titre', 'titreEssai', 'sousTitre', 'sousTitreSansClient',
+    'manquanteUne', 'manquantesPlusieurs', 'manqueDecennale', 'manqueSigne', 'manqueSousTraitant', 'raisonIntrouvable',
+    'raisonSansFichier', 'raisonType', 'coutDecennaleManquante', 'coutLabelManquant', 'suiteManquantes', 'avisDecennaleFinie',
+    'avisDecennalesFinies', 'avisDecennalesEnPartieFinies', 'corps', 'essai', 'accord', 'neuf', 'labelAvantSignature', 'listeTitre',
+    'ligneDevis', 'ligneDecennale', 'ligneSigne', 'ligneSousTraitant', 'typePdf', 'typeImage', 'avisImage', 'avisFormatImage', 'avisPoids',
+    'avisEmpreinte', 'ouvrir', 'ouvrirQuandMeme', 'annuler', 'feuilleDemandee', 'termine', 'ferme', 'rouvrirFeuille', 'erreurFeuille',
+    'fichiersAbsents', 'revenir', 'reessayer', 'refusReseau', 'refusTelechargement', 'refusLent', 'refusArrierePlan',
+    'refusDocumentDifferent', 'documentAbsentEnvoi', 'refusPieceDifferente', 'refusDevisDisparu', 'refusBloc', 'refusBlocIllisible',
+    'refusInattendu', 'pieceDecennale', 'piecesDecennales', 'pieceSigne', 'pieceSousTraitant', 'objetMessage',
+    'objetMessageSansEntreprise', 'messageEssai', 'messageBonjour', 'messageSansPiece', 'messageAvecPieces'];
+  const clesEnvoi = Object.keys(TE);
+  const nonEcrites = clesEnvoi.filter((k) => !CLES_DE_L_ENVOI.includes(k));
+  const fantomesEnvoi = CLES_DE_L_ENVOI.filter((k) => !clesEnvoi.includes(k));
+  verifier('2c-4 : les 76 clés de `TEXTES_DE_L_ENVOI` sont écrites en toutes lettres dans le contrôle — une clé nouvelle se classe, et la '
+    + 'règle de vocabulaire de 2c-4 la juge',
+  CLES_DE_L_ENVOI.length === 76 && clesEnvoi.length === 76 && nonEcrites.length === 0 && fantomesEnvoi.length === 0
+    && new Set(CLES_DE_L_ENVOI).size === 76, `non écrites : ${nonEcrites.join(', ')} ; fantômes : ${fantomesEnvoi.join(', ')}`);
+
+  /* LA LISTE FERMÉE `TEXTES_2C4` : un NOM, et son texte. Les quatre textes
+     de la fiche et de la suppression changés par 2c-4 (commit 6 ; ils
+     restent classés « de 4a » par N28bis, qui garde 83 clés), les phrases
+     que `phraseDesPiecesAJoindre` peut rendre (ses quatre phrases, la
+     première sous ses deux formes), et les treize phrases de §8.2. */
+  const TEXTES_2C4 = [
+    ...CLES_DE_L_ENVOI.map((k) => [`TEXTES_DE_L_ENVOI.${k}`, TE[k]]),
+    ...['listeVide', 'ficheFige', 'ficheARanger', 'suppressionCorps'].map((k) => [`TEXTES_DE_LA_VALIDATION.${k}`, TV[k]]),
+    ...[[true, 0], [true, 1], [true, 2], [false, 1], [false, 2]].map(([d, n]) => [`phraseDesPiecesAJoindre(${d}, ${n})`, phraseDesPiecesAJoindre(d, n)]),
+    ...Object.entries(PHRASES_2C4).map(([nom, [, , phrase]]) => [`§8.2 ${nom}`, phrase]),
+  ];
+  const sansTexte2c4 = TEXTES_2C4.filter(([, t]) => typeof t !== 'string' || !t.trim()).map(([n]) => n);
+  verifier(`2c-4 : chacun des ${TEXTES_2C4.length} noms de la liste FERMÉE \`TEXTES_2C4\` a son texte (76 + 4 + 5 + 13) — un nom sans texte rougit`,
+    sansTexte2c4.length === 0 && TEXTES_2C4.length === 76 + 4 + 5 + 13, sansTexte2c4.join(', '));
+
+  /* LA RÈGLE : celle de 4b SAUF le nom « envoi » (le geste existe : c'est
+     l'artisan qui le fait), même frontière de mot à la main (`\b` ne voit
+     pas une lettre accentuée), plus les RACINES de §8.3. */
+  const L2 = '(?<![\\p{L}_])';
+  const R2 = '(?![\\p{L}_])';
+  const RACINES_2C4 = [
+    ['remis', `${L2}remis(?:e|es)?${R2}`], ['envoyé', `${L2}envoyé(?:e|s|es)?${R2}`], ['engage', `${L2}engag\\p{L}*`],
+    ['vérifi', `${L2}vérifi\\p{L}*`], ['certifi', `${L2}certifi\\p{L}*`], ['agréé', `${L2}agréé\\p{L}*`], ['garanti', `${L2}garanti\\p{L}*`],
+    ['artisan', `${L2}artisan\\p{L}*`],
+    ['arriv', `${L2}arriv\\p{L}*`], ['reçu', `${L2}reçu(?:e|s|es)?${R2}`], ['recevr', `${L2}recevr\\p{L}*`], ['réception', `${L2}réception\\p{L}*`],
+    ['transmis', `${L2}transmis(?:e|es)?${R2}`], ['transmettr', `${L2}transmettr\\p{L}*`], ['expédi', `${L2}expédi\\p{L}*`],
+    ['parvenu', `${L2}parvenu(?:e|s|es)?${R2}`], ['parti', `${L2}parti(?:e|s|es)?${R2}`], ['réussi', `${L2}réussi\\p{L}*`],
+    ['joint', `${L2}joint(?:e|s|es)?${R2}`], ['ci-joint', `${L2}ci-joint\\p{L}*`], ['annexé', `${L2}annexé(?:e|s|es)?${R2}`],
+    ['livré', `${L2}livré(?:e|s|es)?${R2}`], ['délivré', `${L2}délivré(?:e|s|es)?${R2}`], ['s’envoie', `${L2}s[’']envoi(?:e|ent)${R2}`],
+    ['Opus + verbe', `${L2}Opus${R2}.{0,20}?${L2}(?:envoie|enverra|envoyer|a envoyé|transmet|a transmis|transmettra|achemine)${R2}`],
+  ].map(([nom, src]) => [nom, new RegExp(src, 'giu')]);
+  /* LES PHRASES PERMISES, en toutes lettres, chacune avec sa raison (une
+     négation, une condition, un geste de l'artisan, ou le texte d'une loi
+     repris par référence). Un passage attrapé doit être couvert EN ENTIER
+     par l'une d'elles ; une phrase permise qui ne couvre plus rien rougit
+     (la liste ne pourrit pas). Mesurée le 22/12/2026 sur `TEXTES_2C4` et
+     sur les sorties : le cahier en annonçait d'autres (« l’éditeur ne le
+     transmet à personne », « Opus ne sait pas à qui ») que la règle
+     n'attrape pas — elles n'y sont donc pas (DROIT-M2 : la liste se mesure
+     à la construction). `seulement` : la phrase n'est permise que dans
+     ces textes (les deux formes du CONTRAT, à la troisième personne). */
+  const PERMISES_2C4 = [
+    ['Opus ne saura pas si le message est parti, ni s’il est arrivé', 'une négation : Opus ne le sait pas (`corps`)'],
+    ['Opus ne sait pas si le devis est arrivé chez votre client', 'une négation (`termine`)'],
+    ['rien n’est parti', 'une négation : chaque refus le dit'],
+    ['Rien n’est parti', 'une négation (`refusPieceDifferente`)'],
+    ['vérifiez votre réseau', 'une consigne (un impératif), la même que `messageClair` — l’exception de 4b'],
+    ['tout engagement de payer', 'l’engagement du CLIENT, le texte du code de la construction repris par référence (`neuf`, T25)'],
+    ['S’il est déjà parti chez votre client', 'une condition (`suppressionCorps`)'],
+    ['n’est pas encore jointe', 'une négation (`phraseDesPiecesAJoindre`)'],
+    ['n’est pas encore joint', 'une négation (`phraseDesPiecesAJoindre`)'],
+    ['ne sont pas encore joints', 'une négation (`phraseDesPiecesAJoindre`)'],
+    ['Opus ne l’envoie pas lui-même', 'une négation (la CGU « Vos devis »)'],
+    ['ne sait pas s’il est arrivé', 'une négation (la CGU « Vos devis »)'],
+    ['Opus ne le transmet à personne', 'une négation (« À qui… », la branche affichée de « Les clients… »)'],
+    ['ce que vous lui avez transmis', 'le geste de l’artisan (la branche affichée de « Les clients… »)'],
+    ['Ce que vous avez déjà transmis à votre client', 'le geste de l’artisan (`CE_QUI_RESTE_D_UN_CLIENT`)'],
+    ['c’est l’artisan qui le lui transmet', 'la troisième personne du CONTRAT', ['§8.2 Les clients que vous enregistrez (branche du contrat)']],
+    ['ce que l’artisan lui a transmis', 'le geste de l’artisan, à la troisième personne du CONTRAT', ['§8.2 Les clients que vous enregistrez (branche du contrat)']],
+    ['le compte de l’artisan', 'la troisième personne du CONTRAT', ['§8.2 Les clients que vous enregistrez (branche du contrat)']],
+    ['Quand l’artisan envoie à son client', 'la troisième personne du CONTRAT', ['§8.2 SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT']],
+  ];
+  const JETON = '⟦tapé⟧';
+  /* Les passages attrapés d'un texte qu'aucune phrase permise ne couvre ;
+     `servies` reçoit les phrases permises qui ont servi. */
+  const servies = new Set();
+  const passagesRefuses = (nom, texte, permises = PERMISES_2C4) => {
+    const t = String(texte);
+    const zones = [];
+    for (const [phrase, , seulement] of permises) {
+      if (seulement && !seulement.includes(nom)) continue;
+      for (let i = t.indexOf(phrase); i >= 0; i = t.indexOf(phrase, i + 1)) zones.push([i, i + phrase.length, phrase]);
+    }
+    const refuses = [];
+    for (const [racine, re] of RACINES_2C4) {
+      re.lastIndex = 0;
+      for (const m of t.matchAll(re)) {
+        const a = m.index;
+        const b = a + m[0].length;
+        const z = zones.find(([d, f]) => d <= a && b <= f);
+        if (z) servies.add(z[2]);
+        else refuses.push(`« ${racine} » : …${t.slice(Math.max(0, a - 30), b + 15)}…`);
+      }
+    }
+    return refuses;
+  };
+  const fautes2c4 = [];
+  for (const [nom, t] of TEXTES_2C4) passagesRefuses(nom, t).forEach((x) => fautes2c4.push(`${nom} : ${x}`));
+
+  /* LES SORTIES COMPOSÉES (CTL-20) : les trente états d'exemple du volet,
+     puis chacun de leurs états `pret` avec des VALEURS TAPÉES qui portent
+     les mots interdits (un intitulé de signe, une raison sociale de
+     sous-traitant, le nom du client, la pièce d'un refus) — remplacées par
+     un jeton neutre AVANT le jugement : seul ce qu'Opus écrit est jugé. Et
+     le message d'accompagnement, sur leurs fichiers, avec et sans pièce,
+     en essai ou non, avec un nom d'entreprise tapé. */
+  const TAPES = ['Isolation envoyée, reçue et transmise', 'Label joint, annexé et livré', 'Artisan parti, arrivé'];
+  const tape = (i) => TAPES[i % TAPES.length];
+  const avecTapes = (etat, k) => {
+    const e = JSON.parse(JSON.stringify(etat));
+    if (e.pret) {
+      (e.pret.fichiers || []).forEach((f, i) => { if (f.genre === 'signe' || f.genre === 'sous_traitant') f.libelle = tape(k + i); });
+      (e.pret.manquantes || []).forEach((m, i) => { if (m.genre !== 'decennale') m.libelle = tape(k + i + 1); });
+      if (e.pret.devis) e.pret.devis.client = tape(k + 2);
+    }
+    if (e.refus && typeof e.refus.valeur === 'string') e.refus.valeur = tape(k);
+    return e;
+  };
+  const sortiesDuVolet = (etat) => {
+    const c = contenuDuVolet(etat);
+    return [...c.blocs.map((b) => b.texte), ...c.boutons.map((b) => b.texte), c.annonce].filter((x) => typeof x === 'string');
+  };
+  const neutre = (t) => TAPES.reduce((acc, v) => acc.split(v).join(JETON), String(t));
+  let composees = 0;
+  let tapesVus = 0;
+  ETATS_DU_VOLET_EXEMPLE.forEach((etat, k) => {
+    for (const [variante, e] of [['tel quel', etat], ['valeurs tapées', avecTapes(etat, k)]]) {
+      for (const t of sortiesDuVolet(e)) {
+        composees += 1;
+        if (TAPES.some((v) => t.includes(v))) tapesVus += 1;
+        passagesRefuses('sortie du volet', neutre(t)).forEach((x) => fautes2c4.push(`état ${k} (${variante}) : ${x}`));
+      }
+    }
+  });
+  const messages = [];
+  const fichiersPret = ETATS_DU_VOLET_EXEMPLE.filter((e) => e.etape === 'pret').map((e) => e.pret.fichiers);
+  fichiersPret.forEach((fichiers, k) => {
+    const tapes = fichiers.map((f) => (f.genre === 'signe' || f.genre === 'sous_traitant' ? { ...f, libelle: tape(k) } : f));
+    for (const essai of [false, true]) {
+      for (const entreprise of [null, 'Entreprise de l’exemple', tape(k + 1)]) {
+        for (const liste of [fichiers.filter((f) => f.genre === 'devis'), fichiers, tapes]) {
+          messages.push(messageDAccompagnement({ numero: 'DEV-2026-0742', jour: '2026-12-22', entreprise, fichiers: liste, essai }));
+        }
+      }
+    }
+  });
+  for (const m of messages) {
+    for (const t of [m.objet, m.message]) {
+      composees += 1;
+      if (TAPES.some((v) => t.includes(v))) tapesVus += 1;
+      passagesRefuses('message', neutre(t)).forEach((x) => fautes2c4.push(`message : ${x}`));
+      if (/http/i.test(t)) fautes2c4.push(`message : « http » — ${t.slice(0, 60)}`);
+    }
+  }
+  const fantomesPermises = PERMISES_2C4.map(([p]) => p).filter((p) => !servies.has(p));
+  verifier(`2c-4 : la règle de vocabulaire de 2c-4 (§8.3) sur les ${TEXTES_2C4.length} textes de \`TEXTES_2C4\` et sur ${composees} sorties `
+    + `composées (${ETATS_DU_VOLET_EXEMPLE.length} états du volet, tels quels et avec des valeurs tapées ; ${messages.length} messages) — aucun `
+    + 'passage attrapé hors des phrases permises, aucun « http » dans un message, et chaque phrase permise sert',
+  fautes2c4.length === 0 && fantomesPermises.length === 0 && tapesVus > 0 && composees > 100,
+  [...fautes2c4.slice(0, 6), ...fantomesPermises.map((p) => `phrase permise qui ne sert plus : « ${p} »`)].join(' · ')
+    || `valeurs tapées vues : ${tapesVus}`);
+
+  /* LES CONTRE-ÉPREUVES, écrites ici (cahier v3 §8.3) : les dix de la
+     lecture « droit » (sept refusées, trois permises), les huit de la
+     critique qui passaient l'ancienne règle, celles de CTL-20, les trois de
+     la v3 — chacune doit être refusée par la MÊME règle, phrases permises
+     comprises. Et « Devis envoyé » dans un texte COMPOSÉ, valeurs tapées
+     neutralisées : refusé ; une valeur tapée qui porte « envoyé » : jugée
+     neutre seulement APRÈS le jeton (sans lui, elle serait refusée). */
+  const REFUSEES = ['Devis envoyé à votre client.', 'Votre client a reçu le devis.', 'Opus envoie le devis.', 'L’attestation est jointe.',
+    'Le devis a été remis.', 'Le devis est bien arrivé.', 'Le devis a été reçu.',
+    'Le devis est arrivé chez votre client.', 'Votre client recevra le devis.', 'Devis transmis à votre client.',
+    'Opus a transmis le devis à votre client.', 'Opus vous l’envoie tout de suite.', 'Le devis s’envoie depuis Opus.',
+    'Envoi réussi : votre client a le devis.', 'Le devis est parti chez votre client.',
+    'Votre application transmettra le devis.', 'Devis expédié.', 'Le devis est parvenu à votre client.', 'Opus achemine le devis.',
+    'La pièce manquante est partie.', 'Votre client recevra l’attestation finie.', 'Elle est jointe quand même.',
+    'Accusé de réception de votre client.', 'Le devis est livré.', 'Voici le devis ci-joint.', 'L’attestation est annexée.'];
+  const PASSENT = ['Envoyer à votre client', 'Opus ne l’envoie pas lui-même', 'Opus ne sait pas s’il est arrivé', 'La loi demande de joindre l’attestation.'];
+  const fausses = [
+    ...REFUSEES.filter((t) => passagesRefuses('contre-épreuve', t).length === 0).map((t) => `passe : « ${t} »`),
+    ...PASSENT.filter((t) => passagesRefuses('contre-épreuve', t).length > 0).map((t) => `refusée : « ${t} »`),
+  ];
+  const composeFaux = sortiesDuVolet(ETATS_DU_VOLET_EXEMPLE.find((e) => e.etape === 'fini' && e.fini.issue === 'termine'))
+    .map((t) => t.replace('Le partage s’est fait.', 'Devis envoyé.'));
+  const ligneTapee = `Le justificatif du label « ${TAPES[0]} » : introuvable dans votre espace privé.`;
+  verifier(`2c-4 : les contre-épreuves de la règle (${REFUSEES.length} refusées, ${PASSENT.length} permises) ; « Devis envoyé » dans un texte `
+    + 'composé est refusé ; une valeur tapée qui porte « envoyé » n’est neutre qu’après le jeton',
+  fausses.length === 0 && composeFaux.some((t) => passagesRefuses('sortie du volet', neutre(t)).length > 0)
+    && passagesRefuses('sortie du volet', ligneTapee).length > 0 && passagesRefuses('sortie du volet', neutre(ligneTapee)).length === 0,
+  fausses.join(' · '));
 }
 
 console.log('');

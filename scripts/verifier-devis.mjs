@@ -24464,6 +24464,70 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
         + 'pied est HORS du défilement, un `BtnMain` pour le principal ; la roue est « occupée » pour VoiceOver',
       fautes.length === 0, fautes.slice(0, 4).join(' | '));
     }
+
+    /* 4b.18 LA SECTION DE `mesure-devis` QUI MESURE LA FICHE ET LE VOLET
+       AU NAVIGATEUR (commit 8, cahier §6.8) — la leçon de « g quater »,
+       de « r. » et de F.14 : une mesure qui cherche ses textes les écrit EN
+       TOUTES LETTRES (si elle importait la constante qu'elle juge, une
+       phrase changée dans `envoi-devis.js` serait cherchée changée, et
+       passerait) ; ICI, chaque copie est comparée MOT POUR MOT à
+       `TEXTES_DE_L_ENVOI` — une copie changée seule, ou avec la constante,
+       rougit. Et la section TOURNE : son titre une fois, en début de
+       ligne ; ses trois `verifier(` ; son `catch` qui RELANCE ; ses
+       vérifications décisives écrites telles quelles ; et le nombre exact
+       de ses `return` et de ses `if` (un `if (globalThis) return;` glissé
+       en tête la ferait imprimer son titre et AUCUNE vérification, comme
+       F.14 l'a mesuré pour la section 4b). Changer l'un d'eux se décide,
+       ici. */
+    {
+      const M18 = sansCommentairesJs(lire('scripts/mesure-devis.mjs'));
+      const fautes = [];
+      const mc = M18.match(/\nconst COPIES_ENVOI_2C4B = \{\n([\s\S]*?)\n\};\n/);
+      const copies = {};
+      if (!mc) fautes.push('la copie COPIES_ENVOI_2C4B est absente');
+      else {
+        for (const ligne of mc[1].split('\n')) {
+          const x = ligne.match(/^ {2}(\w+): '([^'\\]*)',$/);
+          if (!x) { fautes.push(`ligne de copie illisible : ${json(ligne.slice(0, 60))}`); continue; }
+          copies[x[1]] = x[2];
+        }
+      }
+      const CLES_18 = ['surIphone', 'demonstration', 'bouton', 'ouvrir', 'ouvrirQuandMeme', 'corps', 'listeTitre'];
+      if (json(Object.keys(copies)) !== json(CLES_18)) fautes.push(`clés de la copie : ${json(Object.keys(copies))}`);
+      for (const k of CLES_18) {
+        if (copies[k] !== E4.TEXTES_DE_L_ENVOI[k]) fautes.push(`la copie « ${k} » n’est pas égale à TEXTES_DE_L_ENVOI.${k}`);
+      }
+      if (!M18.includes("\nconst { ETATS_DU_VOLET_EXEMPLE: ETATS_VOLET_2C4B } = await import('../src/data/volet-exemples.js');\n")) {
+        fautes.push('les états du volet ne viennent pas de volet-exemples.js');
+      }
+      const TITRE_18 = "\nawait section('2c-4b : la fiche d’un devis validé au navigateur, et le volet « Envoyer à votre client » par ses trente états";
+      const i18 = M18.indexOf(TITRE_18);
+      const fin18 = i18 > 0 ? M18.indexOf('\n});\n', i18) : -1;
+      const corps18 = i18 > 0 && fin18 > i18 ? M18.slice(i18, fin18 + 4) : '';
+      const nb18 = (re) => (corps18.match(re) || []).length;
+      const plat18 = sansEspaces(corps18);
+      if (M18.split(TITRE_18).length !== 2) fautes.push('le titre de la section n’est pas là une fois, en début de ligne');
+      const DECISIFS_18 = [
+        'iOuvrir >= 0 && iEnvoi > iOuvrir && envoi === 0 && !t.includes(COPIES_ENVOI_2C4B.demonstration), t.slice(0, 500));',
+        'JEU.length === 30 && JEU.some((x) => x.alerte && !x.quandMeme) && JEU.some((x) => x.quandMeme));',
+        'for (const [largeur, hauteur] of [[320, 568], [393, 852]]) {',
+        "if (b.h < TOUCHE - 0.5) fautes.push(",
+        "if (x.quandMeme && (m.quandMeme !== 1 || m.quandMemeLignes > 2)) fautes.push(",
+        "if (!x.quandMeme && m.quandMemePartout > 0) fautes.push(",
+        "if (m.piedHaut === null || m.alerte.top + m.alerte.ligne > m.piedHaut + 0.5) fautes.push(",
+        "fautes.length === 0, fautes.slice(0, 6).join(' | '));",
+        '} catch (e) { throw new Error(`${etape} : ${e && e.message}`); } finally {',
+      ];
+      const absents18 = DECISIFS_18.filter((v) => plat18.split(sansEspaces(v)).length !== 2);
+      if (absents18.length) fautes.push(`absents : ${json(absents18)}`);
+      const compte18 = { return: nb18(/\breturn\b/g), if: nb18(/\bif\s*\(/g), verifier: nb18(/\bverifier\(/g), throw: nb18(/\bthrow\b/g) };
+      if (json(compte18) !== json({ return: 10, if: 22, verifier: 3, throw: 1 })) fautes.push(`compte : ${json(compte18)}`);
+      verifier('4b.18 (commit 8, §6.8) la section de `mesure-devis` qui mesure la fiche et le volet au navigateur : ses copies des textes, en '
+        + 'toutes lettres, sont ÉGALES mot pour mot à `TEXTES_DE_L_ENVOI` (sept clés, nommées) ; ses états viennent de `volet-exemples.js` ; '
+        + 'elle TOURNE — son titre une fois, ses trois `verifier(`, son `catch` qui relance, ses vérifications décisives telles quelles, et '
+        + 'le nombre exact de ses `return` (10) et de ses `if` (22)',
+      fautes.length === 0, fautes.slice(0, 4).join(' | '));
+    }
   }
 }
 

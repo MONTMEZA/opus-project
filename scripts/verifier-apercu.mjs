@@ -9885,11 +9885,15 @@ await sousGarde('H.2', async () => {
        « Pages : expo-print 3 · pdf-lib 3 » n'imprime rien. */
     noeudsDe(a, (n) => ts.isIdentifier(n) && ['enregistrerTout', 'Share', 'printAsync', 'printToFileAsync', 'shareAsync'].includes(n.text))
       .forEach((n) => fautes.push(`${f} : ${n.text}`));
+    /* 2c-4b (cahier 2c-4 v3 §6.4, commit 8), ÉLARGI EN LE DISANT : ni
+       l'aperçu, ni la carte, ni la séance, ni les afficheurs n'envoient —
+       `envoi-devis` et `fichiers-envoi` rejoignent `partage` (qui attrapait
+       déjà `partage-devis`). L'envoi vit sur la fiche d'un devis validé. */
     [...importsStatiquesDe(a), ...requiresDe(a).map(premierArgument)]
-      .filter((m) => /react-native-share|partage|expo-print|expo-sharing/.test(m)).forEach((m) => fautes.push(`${f} : ${m}`));
+      .filter((m) => /react-native-share|partage|expo-print|expo-sharing|envoi-devis|fichiers-envoi/.test(m)).forEach((m) => fautes.push(`${f} : ${m}`));
   }
   verifier('H.2 ni `enregistrerTout` (E-G1 : il FERME la carte), ni `react-native-share`, ni `../lib/partage`, ni `Share`, ni '
-    + '`expo-print` dans l’écran, la carte, la séance et les afficheurs', fautes.length === 0, fautes.join(' | '));
+    + '`expo-print`, ni (2c-4b) `envoi-devis` ni `fichiers-envoi` dans l’écran, la carte, la séance et les afficheurs', fautes.length === 0, fautes.join(' | '));
 
   const carte = arbreDe('src/components/CarteApercu.js');
   const racines = noeudsDe(carte, (n) => ts.isReturnStatement(n) && n.expression && fonctionDe(n)
