@@ -37,9 +37,23 @@ liste ? » : « Annoter ».
 
 ## Ce qui reste à éclaircir
 
-- **Question 7** (« le fichier c ne s'ouvre pas ») : la feuille ne s'ouvre
-  pas, ou le fichier reçu ne s'ouvre pas, ou le message arrive sans pièce ?
-  C'est l'essai de la règle d'effacement T13 : à éclaircir AVANT 2c-4b.
+- **Question 7, éclaircie par une capture (17 h 39)** : « Essai C : la
+  feuille ne s’est pas ouverte — un fichier attendu manquait dans le dossier
+  de l’envoi » ; « Fichiers encore là : non · poids envoyé : 40211 octets, en
+  2 fichier(s) ». Le seul écart avec l'essai A est le nom ACCENTUÉ
+  (« fichier inventé 2.png ») : `urlsPourLaFeuille` n'a pas retrouvé ce nom
+  parmi ceux que relit `nomsDans`. La cause la plus probable (DÉDUIT, pas
+  mesuré) : iOS rend les noms d'un dossier sous leur forme DÉCOMPOSÉE (le é
+  écrit e + accent, NFD) — `contentsOfDirectory(at:)` rend des URL, et
+  `File.name` est `basename(decodeURIComponent(…))` (LU
+  `node_modules/expo-file-system/ios/FileSystemDirectory.swift:68`,
+  `src/File.ts:172-174`, `src/pathUtilities/index.ts:95-101`) ; MESURÉ sous
+  node : la forme décomposée n'est pas égale au nom attendu (46 caractères
+  contre 45). **Conséquence pour 2c-4b** : T10 du cahier (des noms en
+  ASCII, avec le numéro du devis) n'est pas un confort, c'est ce qui fait
+  marcher la comparaison ; un nom accentué n'ouvrirait jamais la feuille.
+  Et la règle d'effacement T13 (quitter juste après l'envoi) n'a donc PAS
+  été jouée par cet essai.
 - **Question 13** : la photo envoyée montre l'écran après le PREMIER appui
   de l'essai F (« Téléchargement 1 » et « 2 »), pas les lignes 3 et 4.
 
