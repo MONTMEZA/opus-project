@@ -105,8 +105,8 @@ export function dossierDUnEnvoi() {
 /**
  * TÉLÉCHARGER UN FICHIER DANS UN DOSSIER D'ENVOI (T21) — `url` : une adresse
  * `https://` (l'adresse signée NEUVE d'une pièce, demandée par la chaîne au
- * moment du geste) ou `http://` (la sonde d'Opus Dev, un fichier servi par
- * l'ordinateur) ; `dossier` : un dossier rendu par `dossierDUnEnvoi` ; `nom` :
+ * moment du geste) ou `http://` (la sonde d'Opus Dev, retirée avec 2c-4b,
+ * s'en servait : un fichier servi par l'ordinateur) ; `dossier` : un dossier rendu par `dossierDUnEnvoi` ; `nom` :
  * un nom de fichier préparé (`estUnNomDeFichierPrepare`), jamais un chemin.
  *
  *   - `signal` (facultatif) : l'abandon de la chaîne (« ‹ Devis », Opus en
@@ -225,7 +225,8 @@ export function nomsDans(dossier) {
 /**
  * EFFACER TOUS LES ENVOIS — tout le contenu de `Paths.cache/devis-envois/` :
  * au démarrage, à chaque connexion, à la déconnexion, à la sortie de « Mes
- * devis » (la sonde), à la préparation suivante. Ne touche JAMAIS à
+ * devis », au démontage de la fiche d'un devis validé, à la préparation
+ * suivante. Ne touche JAMAIS à
  * `devis-valides/` (les pages à ranger, qui doivent survivre) ni à
  * `devis-ouverts/`. Ne monte AUCUN compteur. Ne lève jamais ; rend le nombre
  * d'entrées trouvées.

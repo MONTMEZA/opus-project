@@ -351,8 +351,10 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
      d'un devis validé (`FicheDevisValide.js`) importe `partage-devis` — le
      bouton « Envoyer à votre client » —, et `lire-exports` exige, dans le
      même commit, le paquet PRÉSENT dans les deux `.hbc` publiés. La sonde
-     reste dans la liste jusqu'au commit qui la retire. */
-  const CHARGEURS_DU_PARTAGE = ['src/lib/essai-du-partage.js', 'src/screens/FicheDevisValide.js'];
+     reste dans la liste jusqu'au commit qui la retire.
+     2c-4b (cahier 2c-4 v3 §3.1, E23), FAIT EN LE DISANT : la sonde est
+     RETIRÉE ; la fiche est le SEUL chargeur de l'enveloppe. */
+  const CHARGEURS_DU_PARTAGE = ['src/screens/FicheDevisValide.js'];
   const chargeursDuPartage = [];
   const chargesDesMentions = [];
   const importsDynamiques = [];
@@ -551,18 +553,19 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
     /* Étape 0 bis de M2 (TECHNIQUE-2) : le calcul des empreintes d'Opus Dev
        non plus — il partait dans la version publiée tant qu'il vivait dans
        `composition-apercu.js`, que la saisie charge au démarrage. */
-    /* 2c-4a (22/12/2026) : la sonde du partage d'Opus Dev non plus — elle
-       se charge dans une fonction, par `__DEV__ ? require(…) : null`. */
+    /* 2c-4a (22/12/2026) : la sonde du partage d'Opus Dev non plus ; elle
+       est RETIRÉE avec 2c-4b (4a.11 de `verifier-devis` vérifie qu'elle ne
+       revient pas). */
     /* 2c-4b (cahier 2c-4 v3 §4.5.4) : l'exemple du volet d'envoi d'Opus
        Dev non plus — son écran et ses états se chargent dans une branche
        « if (__DEV__) » d'`OpusApp.js`. */
     ...['src/data/polices-devis.js', 'src/data/apercu-exemples.js', 'src/data/pdf-temoin.js', 'src/lib/empreintes-apercu.js',
-      'src/lib/essai-du-partage.js', 'src/data/volet-exemples.js', 'src/components/ExemplesDuVolet.js']
+      'src/data/volet-exemples.js', 'src/components/ExemplesDuVolet.js']
       .filter((x) => statiques.has(x)),
   ];
   verifier(`au démarrage (${statiques.size} fichiers chargés par les imports statiques depuis App.js) : ni expo-print, ni `
     + 'react-native-webview, ni @cantoo/pdf-lib, ni react-native-share, ni les polices du devis, ni les exemples, ni le témoin de '
-    + 'l’aperçu, ni le calcul des empreintes d’Opus Dev, ni la sonde du partage, ni l’exemple du volet d’envoi',
+    + 'l’aperçu, ni le calcul des empreintes d’Opus Dev, ni l’exemple du volet d’envoi',
   interditsAuDemarrage.length === 0 && statiques.size > 50 && statiques.has('src/screens/SaisieDevisScreen.js')
     && statiques.has('src/lib/devis-pdf.js'),
   interditsAuDemarrage.length ? `${interditsAuDemarrage.join(', ')} → chargés au démarrage d’Opus`

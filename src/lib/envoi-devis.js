@@ -429,9 +429,10 @@ export function optionsDuPartage(entree) {
  * `activite` est l'IDENTIFIANT iOS de l'action (`com.apple.UIKit.activity.
  * Mail`…), que le paquet range dans `r.message` (`RNShare.mm` :
  * `@"message": activityType`) — la SEULE lecture d'un `.message` de ce
- * fichier. Il ne s'affiche JAMAIS dans l'application : il ne sert qu'à la
- * ligne de résultat de la sonde d'Opus Dev (2c-4a), qui le recopie pour
- * distinguer un Mail abandonné d'une feuille fermée (question 5 de l'essai).
+ * fichier. Il ne s'affiche JAMAIS dans l'application : il servait à la
+ * ligne de résultat de la sonde d'Opus Dev (2c-4a, retirée avec 2c-4b), qui
+ * le recopiait pour distinguer un Mail abandonné d'une feuille fermée
+ * (question 5 de l'essai).
  *
  * IL N'Y A PAS de branche « User did not share » (CTL-6) : ce rejet n'arrive
  * qu'avec `failOnCancel` vrai, et `optionsDuPartage` le tient faux. S'il

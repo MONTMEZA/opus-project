@@ -258,16 +258,9 @@ const MARQUES_DE_DEVELOPPEMENT = [
      Absentes du `.hbc` publié, présentes dans le paquet de développement. */
   { fichier: 'src/data/devis-demo.js', marque: 'fichierAbsentDe' },
   { fichier: 'src/data/devis-demo.js', marque: 'de000006-0000-4000-8000-000000000006' },
-  /* 2c-4a (22/12/2026 ; cahier 2c-4 v2 §6.7) : LA SONDE DU PARTAGE d'Opus
-     Dev (`essai-du-partage.js`, chargée par « Mes devis » dans le `?` d'un
-     ternaire sur `__DEV__`). Une chaîne de SON code, écrite dans ce seul
-     fichier de `src/` : le chemin, inconnu du serveur de développement, du
-     deuxième téléchargement de l'essai F. Ses textes, eux, vivent dans
-     `TEXTES_D_OPUS_DEV` (la marque « Pour les essais de l’aperçu » couvre
-     déjà ce fichier). Absente des `.hbc` publiés, présente dans le paquet de
-     développement — MESURÉ le 22/12 : 1 fois dans un `.hbc` iOS où la sonde
-     est importée en haut d'`App.js` (dans un clone), 0 dans le vrai. */
-  { fichier: 'src/lib/essai-du-partage.js', marque: '/essai-du-partage-opus/adresse-inconnue.jpg' },
+  /* 2c-4a (22/12/2026) : la marque de LA SONDE DU PARTAGE d'Opus Dev
+     (`essai-du-partage.js`) vivait ici ; la sonde est RETIRÉE avec 2c-4b
+     (cahier 2c-4 v3 §3.1, E23), sa marque avec elle. */
   /* 2c-4b (cahier 2c-4 v3 §4.5.4) : LES ÉTATS DE L'EXEMPLE DU VOLET
      D'ENVOI (`src/data/volet-exemples.js`, chargé par
      `ExemplesDuVolet.js`, lui-même chargé par `OpusApp.js` dans une
@@ -288,6 +281,7 @@ const MARQUES_DE_DEVELOPPEMENT = [
    contre-épreuve qui compte, MESURÉE le 22/12 dans un clone : avec
    `partage-devis.js` importé en haut d'`App.js`, la marque est dans le `.hbc`
    iOS publié (la chaîne d'un `throw new Error(…)` survit à la construction).
+   (La sonde d'Opus Dev est retirée avec 2c-4b.)
    EN 2c-4b, le geste charge le paquet dans la version publiée : la condition
    s'INVERSE (présente dans le `.hbc` iOS), EN LE DISANT ici.
    2c-4b (cahier 2c-4 v3 §3.2, commit 5), FAIT EN LE DISANT : la fiche d'un
@@ -574,10 +568,11 @@ if (paquets['paquet-android']) {
   iconesDuBytecode('Android', b);
   verifier(`le paquet du partage EST dans le .hbc Android publié : « ${PAQUET_DU_PARTAGE.marque} » y est (2c-4b, EN LE DISANT)`,
     dansLeBytecode(b, PAQUET_DU_PARTAGE.marque));
-  const presentesAndroid = MARQUES_DE_DEVELOPPEMENT.filter(({ fichier }) => fichier === 'src/lib/essai-du-partage.js')
-    .filter(({ marque }) => dansLeBytecode(b, marque));
-  verifier('la sonde du partage d’Opus Dev n’est pas dans le .hbc Android publié', presentesAndroid.length === 0,
-    presentesAndroid.map(({ marque }) => `« ${marque} »`).join(' | '));
+  /* 2c-4b : les données de développement, absentes du .hbc Android publié
+     aussi (la sonde du partage, retirée, y était vérifiée seule). */
+  const presentesAndroid = MARQUES_DE_DEVELOPPEMENT.filter(({ marque }) => dansLeBytecode(b, marque));
+  verifier(`aucune des ${MARQUES_DE_DEVELOPPEMENT.length} marques des données de développement n’est dans le .hbc Android publié`,
+    presentesAndroid.length === 0, presentesAndroid.map(({ fichier, marque }) => `« ${marque} » (${fichier})`).join(' | '));
 }
 
 /* 3. LE PAQUET DU NAVIGATEUR, par ses cartes de sources. */
@@ -596,9 +591,12 @@ if (paquets['paquet-web']) {
       sources.length >= 100 && js.includes(`sourceMappingURL=`) && js.includes(path.basename(carte)));
     const nom = (s) => String(s).replace(/\\/g, '/');
     const interdits = sources.filter((s) => /\/node_modules\/(expo-print|react-native-webview|@cantoo\/pdf-lib|react-native-share)\//.test(nom(s))
-      || /\/src\/lib\/essai-du-partage\.js$/.test(nom(s)));
-    verifier('ni `expo-print`, ni `react-native-webview`, ni `@cantoo/pdf-lib`, ni `react-native-share`, ni la sonde du partage d’Opus Dev '
-      + '(2c-4a)', interdits.length === 0, interdits.slice(0, 5).join(' | '));
+      || /\/src\/(data\/volet-exemples|components\/ExemplesDuVolet)\.js$/.test(nom(s)));
+    /* 2c-4b : la sonde du partage (2c-4a) est retirée ; à sa place,
+       l'exemple du volet d'envoi d'Opus Dev, qui n'entre pas dans le paquet
+       publié du navigateur. */
+    verifier('ni `expo-print`, ni `react-native-webview`, ni `@cantoo/pdf-lib`, ni `react-native-share`, ni l’exemple du volet d’envoi '
+      + 'd’Opus Dev (2c-4b)', interdits.length === 0, interdits.slice(0, 5).join(' | '));
     /* pC : au navigateur, l'index des icônes est `build/Icons.js` (le champ
        `module`), MESURÉ dans les sources avant pC, absent après. */
     const iconesWeb = ICONES.modulesAbsents.filter((m) => sources.some((s) => nom(s).endsWith(`/${m}`)));
@@ -640,16 +638,16 @@ if (paquets['paquet-ios-dev']) {
   const manquantes = MARQUES_DE_DEVELOPPEMENT.filter(({ marque }) => !js.includes(marque));
   /* 2c-4b : l'exemple du volet d'envoi (ses états, son écran) y est aussi. */
   const MODULES_DE_DEVELOPPEMENT = ['"src/data/pdf-temoin.js"', '"src/data/apercu-exemples.js"', '"src/lib/empreintes-apercu.js"',
-    '"src/lib/essai-du-partage.js"', '"src/data/volet-exemples.js"', '"src/components/ExemplesDuVolet.js"'];
+    '"src/data/volet-exemples.js"', '"src/components/ExemplesDuVolet.js"'];
   const modules = MODULES_DE_DEVELOPPEMENT.filter((m) => !js.includes(m));
-  verifier(`le PDF témoin, les exemples, le calcul des empreintes, la sonde du partage et l’exemple du volet y sont : les `
+  verifier(`le PDF témoin, les exemples, le calcul des empreintes et l’exemple du volet y sont : les `
     + `${MARQUES_DE_DEVELOPPEMENT.length} marques et leurs ${MODULES_DE_DEVELOPPEMENT.length} modules (Opus Dev les garde)`,
     manquantes.length === 0 && modules.length === 0,
     [...manquantes.map(({ fichier, marque }) => `« ${marque} » (${fichier})`), ...modules].join(' | ')
       + ' — Opus Dev perdrait ses exemples ; et la recherche du .hbc ne serait plus éprouvée');
-  /* 2c-4a : le paquet du partage EST dans Opus Dev (la sonde l'atteint).
-     2c-4b : la fiche d'un devis validé l'atteint aussi ; sa marque et son
-     module y sont. */
+  /* 2c-4a : le paquet du partage était dans Opus Dev (la sonde
+     l'atteignait). 2c-4b : la fiche d'un devis validé l'atteint ; sa marque
+     et son module y sont. */
   verifier(`le paquet du partage y est (Opus Dev) : « ${PAQUET_DU_PARTAGE.marque} » et son module ${PAQUET_DU_PARTAGE.source}`,
     js.includes(PAQUET_DU_PARTAGE.marque) && js.includes(PAQUET_DU_PARTAGE.source),
     'l’enveloppe du partage n’est plus atteinte dans le paquet de développement');

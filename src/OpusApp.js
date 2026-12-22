@@ -268,11 +268,12 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
   const ecranRef = useRef(screen);
   useEffect(() => { ecranRef.current = screen; }, [screen]);
   /* QUITTER « MES DEVIS » EFFACE LES FICHIERS PRÉPARÉS (2c-4a, cahier 2c-4
-     v2 §4.6, T13, CTL-21) — ceux de la sonde du partage d'Opus Dev, qui vit
-     dans « Mes devis » ; en 2c-4b, la même règle vaudra au démontage de la
-     fiche d'un devis validé. JAMAIS à la résolution de la feuille : une
-     messagerie peut lire les fichiers APRÈS avoir rendu la main. Ne lève
-     jamais. */
+     v2 §4.6, T13, CTL-21) — en 2c-4a, ceux de la sonde du partage d'Opus
+     Dev, retirée avec 2c-4b ; la règle reste : la fiche d'un devis validé
+     s'ouvre depuis « Mes devis », et ses fichiers d'envoi s'effacent aussi
+     à son démontage (la machine du volet, `demontage`). JAMAIS à la
+     résolution de la feuille : une messagerie peut lire les fichiers APRÈS
+     avoir rendu la main. Ne lève jamais. */
   const ecranPrecedentRef = useRef(screen);
   useEffect(() => {
     if (ecranPrecedentRef.current === 'devis' && screen !== 'devis') {

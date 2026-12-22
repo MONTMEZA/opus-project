@@ -62,8 +62,12 @@
  * `RNShare.mm`), et une présentation refusée par iOS aussi — l'écran qui
  * l'appelle ne doit donc rien attendre d'elle pour se libérer (T4, T22).
  *
- * AUCUN BOUTON D'OPUS NE L'APPELLE EN 2c-4a, hors de la sonde d'Opus Dev ;
- * le vrai geste, « Envoyer à votre client », vient avec 2c-4b.
+ * EN 2c-4a, seule la sonde d'Opus Dev l'appelait ; elle est retirée avec
+ * 2c-4b, où le vrai geste — « Envoyer à votre client », sur la fiche d'un
+ * devis validé — est son SEUL appelant (`FicheDevisValide.js`, par le
+ * second appui du volet). `paquetCharge`, `erreurDuPaquet` et
+ * `paquetAttrapeParMetro` n'ont plus d'appelant depuis : ils restent le
+ * diagnostic de l'enveloppe (4a.9 de `verifier-devis` les fait tourner).
  *
  * SUR LE NAVIGATEUR, c'est `partage-devis.web.js` qui est pris (les mêmes
  * noms, qui ne partagent rien) : les importeurs écrivent
@@ -116,8 +120,9 @@ export function paquetCharge() {
   return moduleDePartage() !== null;
 }
 
-/** L'erreur levée par le chargement du paquet, brute, ou `null` — pour la
- *  sonde d'Opus Dev seulement, qui en montre le texte. */
+/** L'erreur levée par le chargement du paquet, brute, ou `null` — un
+ *  diagnostic (la sonde d'Opus Dev, retirée avec 2c-4b, en montrait le
+ *  texte) ; jamais affichée par un écran publié. */
 export function erreurDuPaquet() {
   moduleDePartage();
   return erreurDuChargement;
