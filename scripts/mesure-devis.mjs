@@ -1294,12 +1294,18 @@ await section('« Mon profil » → « Mes devis »', async () => {
      refaite : l'oracle était resté à six, la relecture de 2c-3b-2 (TEL-1)
      l'a fait rougir par cette section. Ce ne sont pas des brouillons : les
      cinq cartes restent cinq, et aucun exemple n'est « Ouvrir le
-     brouillon … » — l'exemple d'un devis validé non plus. */
+     brouillon … » — l'exemple d'un devis validé non plus. HUIT depuis le
+     commit 5 de 2c-4b (« volet d’envoi », cahier 2c-4 v3 §4.5.4) — et la
+     faute a été refaite UNE TROISIÈME FOIS : le commit 5 n'avait joué que
+     ses sections par `SEULEMENT=`, et le passage complet du commit 8 l'a
+     fait rougir ici. Un exemple ajouté à « Mes devis » change cet oracle
+     DANS LE MÊME COMMIT. */
   const exemples = await page.getByRole('button', { name: /^Exemple : / }).evaluateAll((es) => es.map((e) => e.getAttribute('aria-label') || e.innerText));
-  verifier(`…et les sept exemples d’Opus Dev n’y comptent pas (${exemples.length} : ${exemples.join(' ; ')})`,
-    exemples.length === 7 && cartes === 5 && exemples.every((x) => !/^Ouvrir le brouillon /.test(x))
+  verifier(`…et les huit exemples d’Opus Dev n’y comptent pas (${exemples.length} : ${exemples.join(' ; ')})`,
+    exemples.length === 8 && cartes === 5 && exemples.every((x) => !/^Ouvrir le brouillon /.test(x))
     && exemples.includes('Exemple : tout urgent') && exemples.includes('Exemple : bâtiment neuf')
-    && exemples.includes('Exemple : avec un logo') && exemples.includes('Exemple : devis validé'));
+    && exemples.includes('Exemple : avec un logo') && exemples.includes('Exemple : devis validé')
+    && exemples.includes('Exemple : volet d’envoi'));
   const ordre = await page.locator('button[aria-label^="Ouvrir le brouillon "]').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')));
   verifier('…dans l’ordre « Mes devis » (le plus récemment modifié d’abord) : les deux du lot 1, puis « Terrasse », « Muret », puis '
     + '« Isolation des combles et des murs » (2b-6)',
