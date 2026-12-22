@@ -20650,11 +20650,16 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
     const iSession = idx('try { await api.signOut(); } catch (e) { }');
     const iValides = idx('try { effacerLesDevisValides(); } catch (e) { }');
     const iOuverts = idx('try { effacerLesDocumentsOuverts(); } catch (e) { }');
+    /* 2c-4a (cahier 2c-4 v2 §4.6, N18), CHANGÉ EN LE DISANT : les fichiers
+       préparés pour la feuille de partage (`effacerLesEnvois`) s'effacent
+       JUSTE APRÈS les documents rouverts, avant la sortie. */
+    const iEnvois = idx('try { effacerLesEnvois(); } catch (e) { }');
     const iSortie = deco.findIndex((s) => s.startsWith('onSortie('));
     verifier('F.7 la déconnexion (N18) : sa PREMIÈRE instruction est la garde de la saisie (`quitterSaisieDevis`, qui refuse pendant la chaîne), '
-      + 'puis la session fermée, puis `effacerLesDevisValides()` et `effacerLesDocumentsOuverts()` appelées par leur nom, avant la sortie',
-    iGarde === 0 && iSession > iGarde && iValides > iSession && iOuverts > iSession && iSortie > Math.max(iValides, iOuverts)
-      && iSortie === deco.length - 1, json({ iGarde, iSession, iValides, iOuverts, iSortie }));
+      + 'puis la session fermée, puis `effacerLesDevisValides()` et `effacerLesDocumentsOuverts()` appelées par leur nom, et '
+      + '`effacerLesEnvois()` JUSTE APRÈS (2c-4a), avant la sortie',
+    iGarde === 0 && iSession > iGarde && iValides > iSession && iOuverts > iSession && iEnvois === iOuverts + 1
+      && iSortie > Math.max(iValides, iEnvois) && iSortie === deco.length - 1, json({ iGarde, iSession, iValides, iOuverts, iEnvois, iSortie }));
 
     /* F.8 le document part par SON chemin, et « Rouvrir » passe le
        CHEMIN LOCAL du fichier téléchargé. */
@@ -22681,6 +22686,83 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
       + 'sous 20 Mo dit ; F : trois téléchargements en deux appuis, sans feuille, rejets BRUTS ; « fichiers encore là » RELU à chaque '
       + 'affichage ; l’abandon relâche le verrou, une réponse tardive ne prend jamais la place d’un essai plus récent ; les deux lignes '
       + 'd’état (le paquet jamais chargé sans le module natif) ; rien sans `__DEV__`',
+    fautes.length === 0, fautes.join(' | '));
+  }
+  /* ---------------------------------------------------------------- */
+  /* 4a.11 LES FICHIERS PRÉPARÉS S'EFFACENT AUX BONNES PLACES (T13,    */
+  /*       T23, CTL-21), lu dans l'ARBRE d'`OpusApp.js` : la sortie de */
+  /*       « Mes devis », la déconnexion (juste après les documents    */
+  /*       rouverts), le montage, et le début de `start()` — avec      */
+  /*       `devis-ouverts/` à la purge, JAMAIS `devis-valides/` ; et   */
+  /*       « Mes devis » charge la sonde par le `?` d'un ternaire sur  */
+  /*       `__DEV__`, sous les trois conditions, une seule fois.       */
+  /* ---------------------------------------------------------------- */
+  {
+    const { existsSync } = await import('node:fs');
+    const imprimeur = ts.createPrinter({ removeComments: true });
+    const arbre = (f) => ts.createSourceFile(f, lire(f), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+    const imp = (n, sf) => imprimeur.printNode(ts.EmitHint.Unspecified, n, sf).replace(/\s+/g, ' ').trim();
+    const noeuds = (sf, p) => { const r = []; const v = (n) => { if (p(n)) r.push(n); ts.forEachChild(n, v); }; v(sf); return r; };
+    const APP = arbre('src/OpusApp.js');
+    const appels = (nom) => noeuds(APP, (n) => ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === nom);
+    const fautes = [];
+    /* La fonction de purge : au NIVEAU DU MODULE, exactement ses deux
+       effacements, et rien d'autre (ni `devis-valides/`). */
+    const purge = APP.statements.filter((st) => ts.isFunctionDeclaration(st) && st.name && st.name.text === 'purgerLesFichiersPrepares');
+    const corpsPurge = purge.length === 1 ? purge[0].body.statements.map((st) => imp(st, APP)) : [];
+    if (json(corpsPurge) !== json(['try { effacerLesEnvois(); } catch (e) { }', 'try { effacerLesDocumentsOuverts(); } catch (e) { }'])) {
+      fautes.push(`purgerLesFichiersPrepares : ${json(corpsPurge)}`);
+    }
+    /* `start()` : sa PREMIÈRE instruction est la purge. */
+    const declStart = noeuds(APP, (n) => ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'start');
+    const cbStart = declStart.length === 1 && ts.isCallExpression(declStart[0].initializer) ? declStart[0].initializer.arguments[0] : null;
+    const premiereStart = cbStart && ts.isBlock(cbStart.body) ? imp(cbStart.body.statements[0], APP) : null;
+    if (premiereStart !== 'purgerLesFichiersPrepares();') fautes.push(`start : ${premiereStart}`);
+    /* Le montage : un `useEffect(() => { purgerLesFichiersPrepares(); }, [])`. */
+    const montages = appels('useEffect').map((n) => imp(n, APP)).filter((t) => t === 'useEffect(() => { purgerLesFichiersPrepares(); }, [])');
+    if (montages.length !== 1) fautes.push(`montage : ${montages.length}`);
+    if (appels('purgerLesFichiersPrepares').length !== 2) fautes.push(`purge appelée ${appels('purgerLesFichiersPrepares').length} fois`);
+    /* La sortie de « Mes devis » : l'effet sur `[screen]`, en toutes lettres. */
+    const SORTIE = 'useEffect(() => { if (ecranPrecedentRef.current === \'devis\' && screen !== \'devis\') { try { effacerLesEnvois(); } '
+      + 'catch (e) { } } ecranPrecedentRef.current = screen; }, [screen])';
+    const sorties = appels('useEffect').map((n) => imp(n, APP)).filter((t) => t === SORTIE);
+    if (sorties.length !== 1) fautes.push(`sortie de « Mes devis » : ${sorties.length}`);
+    /* La déconnexion : juste APRÈS les documents rouverts, avant la sortie. */
+    const declDeco = noeuds(APP, (n) => ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'deconnexion');
+    const deco = declDeco.length === 1 && ts.isBlock(declDeco[0].initializer.body) ? declDeco[0].initializer.body.statements.map((st) => imp(st, APP)) : [];
+    const iOuverts = deco.indexOf('try { effacerLesDocumentsOuverts(); } catch (e) { }');
+    const iEnvois = deco.indexOf('try { effacerLesEnvois(); } catch (e) { }');
+    if (iOuverts < 0 || iEnvois !== iOuverts + 1 || iEnvois !== deco.length - 2 || !deco[deco.length - 1].startsWith('onSortie(')) {
+      fautes.push(`déconnexion : ouverts ${iOuverts}, envois ${iEnvois}, sur ${deco.length}`);
+    }
+    /* Les nombres d'appels, par leur NOM : trois effacements des envois
+       (la purge, la sortie, la déconnexion) ; `effacerLesDevisValides`
+       seulement dans la déconnexion. */
+    const nEnvois = appels('effacerLesEnvois').length;
+    const valides = appels('effacerLesDevisValides');
+    if (nEnvois !== 3) fautes.push(`effacerLesEnvois appelée ${nEnvois} fois`);
+    if (valides.length !== 1) fautes.push(`effacerLesDevisValides appelée ${valides.length} fois`);
+    const IMPORT = 'import { effacerLesEnvois } from \'./lib/fichiers-envoi\';';
+    if (APP.statements.filter((st) => ts.isImportDeclaration(st) && imp(st, APP) === IMPORT).length !== 1) fautes.push('import de fichiers-envoi');
+    /* « Mes devis » : la sonde, une fois, par le `?` d'un ternaire sur
+       `__DEV__`, sous les trois conditions, rendue après les exemples. */
+    const DEV = arbre('src/screens/DevisScreen.js');
+    const ifs = noeuds(DEV, (n) => ts.isIfStatement(n) && imp(n.expression, DEV) === '__DEV__ && STATUT === \'essai\' && Platform.OS === \'ios\'');
+    const corpsIf = ifs.length === 1 ? imp(ifs[0].thenStatement, DEV) : null;
+    if (corpsIf !== '{ EssaiDuPartage = __DEV__ ? require(\'../lib/essai-du-partage\').EssaiDuPartage : null; }') fautes.push(`Mes devis : ${corpsIf}`);
+    const rendus = noeuds(DEV, (n) => ts.isJsxExpression(n) && n.expression && imp(n.expression, DEV) === '!!EssaiDuPartage && <EssaiDuPartage />');
+    if (rendus.length !== 1) fautes.push(`la sonde rendue ${rendus.length} fois`);
+    /* Personne d'autre ne la charge — sous aucune forme : `require(…)`,
+       `import(…)`, `… from '…'`, et l'import NU (`import '…';`), que le banc
+       de l'étape 5 a vu passer (T9, refusé seulement par « au démarrage »). */
+    const chargeurs = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src', 'App.js', 'index.js'], { encoding: 'utf8' })
+      .stdout.split('\n').filter((f) => /\.(js|jsx)$/.test(f) && f !== 'src/screens/DevisScreen.js' && existsSync(f)
+        && /(?:\brequire\s*\(|\bimport\s*\(|\bfrom|\bimport)\s*['"`][^'"`]*essai-du-partage(?:\.js)?['"`]/.test(sansCommentairesJs(lire(f))));
+    if (chargeurs.length) fautes.push(`chargée aussi par : ${chargeurs.join(', ')}`);
+    verifier('4a.11 (T13, T23, CTL-21) `effacerLesEnvois()` à la sortie de « Mes devis » (l’effet sur `[screen]`), dans la déconnexion '
+      + '(juste après `effacerLesDocumentsOuverts()`), au montage d’OpusApp et en PREMIÈRE instruction de `start()` — ces deux-là par '
+      + '`purgerLesFichiersPrepares`, qui efface aussi `devis-ouverts/` et JAMAIS `devis-valides/` ; et « Mes devis » charge la sonde UNE '
+      + 'fois, par « __DEV__ ? require(…) : null » sous `__DEV__ && STATUT === \'essai\' && Platform.OS === \'ios\'` — lu dans l’arbre',
     fautes.length === 0, fautes.join(' | '));
   }
 }

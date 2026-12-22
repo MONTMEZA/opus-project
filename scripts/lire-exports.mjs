@@ -258,7 +258,34 @@ const MARQUES_DE_DEVELOPPEMENT = [
      Absentes du `.hbc` publié, présentes dans le paquet de développement. */
   { fichier: 'src/data/devis-demo.js', marque: 'fichierAbsentDe' },
   { fichier: 'src/data/devis-demo.js', marque: 'de000006-0000-4000-8000-000000000006' },
+  /* 2c-4a (22/12/2026 ; cahier 2c-4 v2 §6.7) : LA SONDE DU PARTAGE d'Opus
+     Dev (`essai-du-partage.js`, chargée par « Mes devis » dans le `?` d'un
+     ternaire sur `__DEV__`). Une chaîne de SON code, écrite dans ce seul
+     fichier de `src/` : le chemin, inconnu du serveur de développement, du
+     deuxième téléchargement de l'essai F. Ses textes, eux, vivent dans
+     `TEXTES_D_OPUS_DEV` (la marque « Pour les essais de l’aperçu » couvre
+     déjà ce fichier). Absente des `.hbc` publiés, présente dans le paquet de
+     développement — MESURÉ le 22/12 : 1 fois dans un `.hbc` iOS où la sonde
+     est importée en haut d'`App.js` (dans un clone), 0 dans le vrai. */
+  { fichier: 'src/lib/essai-du-partage.js', marque: '/essai-du-partage-opus/adresse-inconnue.jpg' },
 ];
+/* LE PAQUET DU PARTAGE, `react-native-share` (2c-4a, 22/12/2026 ; cahier
+   2c-4 v2 §6.7, CTL-6) — sa marque : une chaîne du CODE de la source que
+   Metro prend pour le téléphone (le champ `react-native` de son
+   `package.json` : `src/index.tsx`), qu'AUCUN fichier de `src/`, d'`App.js`
+   ni d'`index.js` n'écrit. En 2c-4a, seule la sonde d'Opus Dev atteint
+   l'enveloppe (`partage-devis.js`) : la marque est ABSENTE des `.hbc` iOS et
+   Android publiés, et le paquet n'est pas dans les sources du navigateur ;
+   elle est PRÉSENTE dans le paquet de développement, avec son module. Et la
+   contre-épreuve qui compte, MESURÉE le 22/12 dans un clone : avec
+   `partage-devis.js` importé en haut d'`App.js`, la marque est dans le `.hbc`
+   iOS publié (la chaîne d'un `throw new Error(…)` survit à la construction).
+   EN 2c-4b, le geste charge le paquet dans la version publiée : la condition
+   s'INVERSE (présente dans le `.hbc` iOS), EN LE DISANT ici. */
+const PAQUET_DU_PARTAGE = {
+  source: 'node_modules/react-native-share/src/index.tsx',
+  marque: 'To share to Instagram Stories you need to provide appId',
+};
 /* LES RECETTES DES MENTIONS, SORTIES DE `src/` (étape 0 bis de M2,
    05/12/2026) : `commeImprime` et `PAIRES` ne servent qu'aux contrôles ;
    elles vivaient dans `src/data/mentions-devis.js`, que la page importe, et
@@ -385,6 +412,17 @@ for (const { fichier, marque } of MARQUES_SORTIES_DE_SRC) {
     `écrite dans : ${chez.join(', ') || 'aucun fichier du paquet'} ; dans une chaîne du code : ${dansLeCode} — une recette des mentions `
       + '(`commeImprime`, `PAIRES`) est revenue dans `src/` ? Elle repartirait dans le paquet du téléphone, où elle ne sert pas');
 }
+console.log('\nLe paquet du partage (2c-4a) : sa marque, une chaîne du code de sa source, qu’aucun fichier du paquet d’Opus n’écrit');
+{
+  const chemin = path.join(RACINE, PAQUET_DU_PARTAGE.source);
+  const chez = fichiersDuPaquet.filter((f) => readFileSync(f, 'utf8').includes(PAQUET_DU_PARTAGE.marque)).map((f) => path.relative(RACINE, f));
+  const dansLeCode = existsSync(chemin) ? chainesDuCodeAvec(readFileSync(chemin, 'utf8'), PAQUET_DU_PARTAGE.source, PAQUET_DU_PARTAGE.marque) : 0;
+  verifier(`« ${PAQUET_DU_PARTAGE.marque} » est une CHAÎNE DU CODE de ${PAQUET_DU_PARTAGE.source} (${dansLeCode}), et AUCUN fichier de `
+    + 'src/, d’App.js ni d’index.js ne l’écrit', existsSync(chemin) && dansLeCode === 1 && chez.length === 0,
+  `${existsSync(chemin) ? '' : `${PAQUET_DU_PARTAGE.source} absent (npm ci ?) ; `}écrite dans : ${chez.join(', ') || 'aucun fichier du paquet'} ; `
+    + `dans une chaîne du code : ${dansLeCode} — react-native-share a changé de forme ? Choisir une autre chaîne de son code, la mesurer `
+    + 'dans un .hbc où le paquet entre, puis la mettre à jour ici (PAQUET_DU_PARTAGE)');
+}
 console.log('\nLes icônes par sous-chemin (2c-3b-4b, pC) : la marque d’une famille absente et celle d’une famille présente, dans leurs sources');
 for (const { famille, source, marque } of [ICONES.absente, ICONES.presente]) {
   const chemin = path.join(RACINE, source);
@@ -474,6 +512,11 @@ if (paquets['paquet-ios']) {
   verifier(`ni les recettes des mentions (\`commeImprime\`, \`PAIRES\`) : aucune des ${MARQUES_SORTIES_DE_SRC.length} marques n’est dans le .hbc`,
     recettes.length === 0, recettes.map(({ fichier, marque }) => `« ${marque} » (${fichier})`).join(' | '));
   iconesDuBytecode('iOS', b);
+  verifier(`le paquet du partage n’est pas dans le .hbc iOS publié : « ${PAQUET_DU_PARTAGE.marque} » n’y est pas (2c-4a : seule la `
+    + 'sonde d’Opus Dev atteint son enveloppe ; en 2c-4b, la condition s’inverse EN LE DISANT)',
+  !dansLeBytecode(b, PAQUET_DU_PARTAGE.marque),
+  'quelque chose de publié atteint `partage-devis.js` (ou `react-native-share`) : la sonde n’est plus sous sa garde `__DEV__`, ou un '
+    + 'fichier publié importe l’enveloppe');
   const taille = b.length;
   console.log(`  · taille du .hbc iOS : ${enOctets(taille)} octets · plafond : ${enOctets(PLAFOND_HBC_IOS)} · `
     + `marge : ${enOctets(PLAFOND_HBC_IOS - taille)}`);
@@ -515,6 +558,12 @@ if (paquets['paquet-android']) {
   const b = readFileSync(paquets['paquet-android']);
   verifier('c’est du bytecode Hermes (son en-tête)', b.subarray(0, 8).equals(MAGIE_HERMES), b.subarray(0, 8).toString('hex'));
   iconesDuBytecode('Android', b);
+  verifier(`le paquet du partage n’est pas dans le .hbc Android publié : « ${PAQUET_DU_PARTAGE.marque} » n’y est pas (2c-4a)`,
+    !dansLeBytecode(b, PAQUET_DU_PARTAGE.marque));
+  const presentesAndroid = MARQUES_DE_DEVELOPPEMENT.filter(({ fichier }) => fichier === 'src/lib/essai-du-partage.js')
+    .filter(({ marque }) => dansLeBytecode(b, marque));
+  verifier('la sonde du partage d’Opus Dev n’est pas dans le .hbc Android publié', presentesAndroid.length === 0,
+    presentesAndroid.map(({ marque }) => `« ${marque} »`).join(' | '));
 }
 
 /* 3. LE PAQUET DU NAVIGATEUR, par ses cartes de sources. */
@@ -532,8 +581,10 @@ if (paquets['paquet-web']) {
     verifier(`la carte de sources est celle du paquet (${sources.length} sources)`,
       sources.length >= 100 && js.includes(`sourceMappingURL=`) && js.includes(path.basename(carte)));
     const nom = (s) => String(s).replace(/\\/g, '/');
-    const interdits = sources.filter((s) => /\/node_modules\/(expo-print|react-native-webview|@cantoo\/pdf-lib)\//.test(nom(s)));
-    verifier('ni `expo-print`, ni `react-native-webview`, ni `@cantoo/pdf-lib`', interdits.length === 0, interdits.slice(0, 5).join(' | '));
+    const interdits = sources.filter((s) => /\/node_modules\/(expo-print|react-native-webview|@cantoo\/pdf-lib|react-native-share)\//.test(nom(s))
+      || /\/src\/lib\/essai-du-partage\.js$/.test(nom(s)));
+    verifier('ni `expo-print`, ni `react-native-webview`, ni `@cantoo/pdf-lib`, ni `react-native-share`, ni la sonde du partage d’Opus Dev '
+      + '(2c-4a)', interdits.length === 0, interdits.slice(0, 5).join(' | '));
     /* pC : au navigateur, l'index des icônes est `build/Icons.js` (le champ
        `module`), MESURÉ dans les sources avant pC, absent après. */
     const iconesWeb = ICONES.modulesAbsents.filter((m) => sources.some((s) => nom(s).endsWith(`/${m}`)));
@@ -573,12 +624,19 @@ if (paquets['paquet-ios-dev']) {
      construction publiée — c'est la règle « une chaîne du code » qui le
      tient (ci-dessus). */
   const manquantes = MARQUES_DE_DEVELOPPEMENT.filter(({ marque }) => !js.includes(marque));
-  const modules = ['"src/data/pdf-temoin.js"', '"src/data/apercu-exemples.js"', '"src/lib/empreintes-apercu.js"'].filter((m) => !js.includes(m));
-  verifier(`le PDF témoin, les exemples et le calcul des empreintes y sont : les ${MARQUES_DE_DEVELOPPEMENT.length} marques et leurs `
-    + 'trois modules (Opus Dev les garde)',
+  const modules = ['"src/data/pdf-temoin.js"', '"src/data/apercu-exemples.js"', '"src/lib/empreintes-apercu.js"',
+    '"src/lib/essai-du-partage.js"'].filter((m) => !js.includes(m));
+  verifier(`le PDF témoin, les exemples, le calcul des empreintes et la sonde du partage y sont : les ${MARQUES_DE_DEVELOPPEMENT.length} `
+    + 'marques et leurs quatre modules (Opus Dev les garde)',
     manquantes.length === 0 && modules.length === 0,
     [...manquantes.map(({ fichier, marque }) => `« ${marque} » (${fichier})`), ...modules].join(' | ')
       + ' — Opus Dev perdrait ses exemples ; et la recherche du .hbc ne serait plus éprouvée');
+  /* 2c-4a : le paquet du partage EST dans Opus Dev (la sonde l'atteint) :
+     sa marque et son module y sont — sans eux, l'absence du `.hbc` publié
+     ne prouverait rien. */
+  verifier(`le paquet du partage y est (Opus Dev, la sonde) : « ${PAQUET_DU_PARTAGE.marque} » et son module ${PAQUET_DU_PARTAGE.source}`,
+    js.includes(PAQUET_DU_PARTAGE.marque) && js.includes(PAQUET_DU_PARTAGE.source),
+    'la sonde n’atteint plus l’enveloppe dans le paquet de développement : l’absence de la marque dans le .hbc publié ne prouve plus rien');
 }
 
 console.log(echecs

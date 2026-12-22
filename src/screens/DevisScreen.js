@@ -49,6 +49,15 @@
  * `empreintes-apercu.js` depuis l'allègement de 2c-3b-2 : ils partaient
  * d'ici dans la version publiée ; ils sont lus dans le `?` d'un ternaire sur
  * `__DEV__`, la seule forme que Metro retire du paquet publié (M0).
+ *
+ * LA SONDE DU PARTAGE (2c-4a, cahier 2c-4 v2 §4.8) — Opus Dev SEULEMENT,
+ * quand `STATUT` vaut `'essai'`, et sur iPhone seulement (jamais au
+ * navigateur ni sur Android) : sous les exemples, deux lignes d'état, six
+ * essais et la ligne de leur résultat, pour mesurer sur le téléphone ce que
+ * fait la feuille de partage avec des fichiers INVENTÉS. Tout vit dans
+ * `essai-du-partage.js`, chargé par le `?` d'un ternaire sur `__DEV__`
+ * (M0) : la version publiée n'en contient rien. Quitter « Mes devis » efface
+ * ses fichiers (`OpusApp`, T13, CTL-21).
  */
 import React from 'react';
 import {
@@ -208,6 +217,13 @@ export default function DevisScreen({
      dès qu'un devis validé est dans la liste gardée, « Mes brouillons »
      autrement. */
   const compte = etat === 'ok' ? compteDesDevis(devis) : '';
+  /* LA SONDE DU PARTAGE (2c-4a) : Opus Dev, essai, iPhone — sinon rien.
+     Son `require` est dans le `?` d'un ternaire sur `__DEV__` seul (M0) :
+     Metro le retire du paquet publié avec le fichier qu'il charge. */
+  let EssaiDuPartage = null;
+  if (__DEV__ && STATUT === 'essai' && Platform.OS === 'ios') {
+    EssaiDuPartage = __DEV__ ? require('../lib/essai-du-partage').EssaiDuPartage : null;
+  }
   const entete = (
     <View style={s.entete}>
       <View style={s.ligneHaut}>
@@ -236,6 +252,7 @@ export default function DevisScreen({
           ))}
         </View>
       )}
+      {!!EssaiDuPartage && <EssaiDuPartage />}
       {garderLaListe && (
         <View style={s.nonActualisee} accessibilityLiveRegion="polite">
           <Text style={s.nonActualiseeTexte}>

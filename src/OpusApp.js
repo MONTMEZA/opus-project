@@ -99,6 +99,12 @@ import { creerSeance } from './lib/etapes-apercu';
 import {
   fabriqueDuTelephone, composerPourLApercu, policesDuDevis, effacerLesDevisValides, effacerLesDocumentsOuverts,
 } from './lib/devis-pdf';
+/* 2c-4a (cahier 2c-4 v2 §4.2.1, §4.6) : les fichiers préparés pour la
+   feuille de partage, à effacer — écrit SANS extension (au navigateur,
+   Metro prend `fichiers-envoi.web.js`, qui ne fait rien). Il n'importe que
+   `expo-file-system` : sûr au démarrage, et il ne fait pas entrer le paquet
+   du partage dans la version publiée. */
+import { effacerLesEnvois } from './lib/fichiers-envoi';
 import SaisieDevisScreen from './screens/SaisieDevisScreen';
 /* La base de postes (lot P) : la page, ouverte par deux portes. */
 import PostesScreen from './screens/PostesScreen';
@@ -210,6 +216,20 @@ function titreDeLExempleDev() {
   return '';
 }
 
+/* LA PURGE DES FICHIERS PRÉPARÉS (2c-4a, cahier 2c-4 v2 T23, M6, CTL-18)
+   — au MONTAGE d'OpusApp (le démarrage, et chaque remontage après une
+   déconnexion) et au DÉBUT de chaque `start()` (le démarrage avec une
+   session, et chaque connexion) : les fichiers préparés pour la feuille de
+   partage (`devis-envois/`) et les documents rouverts depuis la fiche d'un
+   devis validé (`devis-ouverts/`). Une fermeture d'Opus par iOS, ou une
+   session perdue sans déconnexion, les laissait au compte suivant : ils
+   peuvent porter le nom et l'adresse d'un client. JAMAIS `devis-valides/` :
+   la page d'un devis « à ranger » doit survivre. Ne lève jamais. */
+function purgerLesFichiersPrepares() {
+  try { effacerLesEnvois(); } catch (e) { /* rien à faire de plus */ }
+  try { effacerLesDocumentsOuverts(); } catch (e) { /* rien à faire de plus */ }
+}
+
 export default function OpusApp({ onSortie, messageInitial = null }) {
   const [userType, setUserType] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -225,6 +245,19 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
      (relecture du 29/10/2026). */
   const ecranRef = useRef(screen);
   useEffect(() => { ecranRef.current = screen; }, [screen]);
+  /* QUITTER « MES DEVIS » EFFACE LES FICHIERS PRÉPARÉS (2c-4a, cahier 2c-4
+     v2 §4.6, T13, CTL-21) — ceux de la sonde du partage d'Opus Dev, qui vit
+     dans « Mes devis » ; en 2c-4b, la même règle vaudra au démontage de la
+     fiche d'un devis validé. JAMAIS à la résolution de la feuille : une
+     messagerie peut lire les fichiers APRÈS avoir rendu la main. Ne lève
+     jamais. */
+  const ecranPrecedentRef = useRef(screen);
+  useEffect(() => {
+    if (ecranPrecedentRef.current === 'devis' && screen !== 'devis') {
+      try { effacerLesEnvois(); } catch (e) { /* rien à faire de plus */ }
+    }
+    ecranPrecedentRef.current = screen;
+  }, [screen]);
   /* 'filVideo' quand la fiche d'un artisan a été ouverte depuis le fil
      vidéo — par le glissement comme par un appui sur son nom. */
   const [origineProfil, setOrigineProfil] = useState(null);
@@ -604,6 +637,9 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
    * application qui attend le réseau et une application qui en dépend.
    */
   const start = useCallback(async (type) => {
+    /* La purge de T23 (2c-4a), avant tout : le compte qui entre ne trouve
+       aucun fichier préparé par le précédent. */
+    purgerLesFichiersPrepares();
     setLoading(true);
     try {
       await api.ensureSession();
@@ -742,6 +778,10 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
     }
     setLoading(false);
   }, []);
+
+  /* LA PURGE DU MONTAGE (2c-4a, T23) : au démarrage, et à chaque
+     remontage après une déconnexion — avec ou sans session. */
+  useEffect(() => { purgerLesFichiersPrepares(); }, []);
 
   /* Une session déjà ouverte sur ce téléphone évite de redemander le mot de passe. */
   useEffect(() => {
@@ -3273,6 +3313,10 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
        d'un devis validé (`Paths.cache/devis-ouverts/`), pour la même raison.
        Ne lève jamais. */
     try { effacerLesDocumentsOuverts(); } catch (e) { /* rien à faire de plus */ }
+    /* 2c-4a (cahier 2c-4 v2 §4.6, T13) : les fichiers préparés pour la
+       feuille de partage (`Paths.cache/devis-envois/`), pour la même raison,
+       juste après les documents rouverts. Ne lève jamais. */
+    try { effacerLesEnvois(); } catch (e) { /* rien à faire de plus */ }
     /* Seul un TEXTE passe : un événement d'appui glissé là par erreur
        ferait planter le bandeau de l'instance suivante. */
     onSortie(typeof message === 'string' ? message : null);
