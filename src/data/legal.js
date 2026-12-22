@@ -29,7 +29,66 @@
  * « quelque chose », sans savoir quoi. À changer à chaque modification de
  * fond des textes ci-dessous.
  */
-export const VERSION = '2026-12-17';
+export const VERSION = '2026-12-22';
+/* 22/12/2026 — ENVOYER UN DEVIS À SON CLIENT (étape 2c-4 ; AUCUNE migration,
+   rien ne change dans `schema.sql` ; cahier 2c-4 v3 §8 ; décisions du
+   propriétaire du 22/12/2026 — Q1 : le bouton d'un devis d'essai dans Opus
+   Dev seulement, Q2 : rien n'est gardé de l'envoi, Q3 : une pièce
+   introuvable ne bloque pas, Q4 : l'attestation que cite le devis, avec une
+   alerte si elle a pris fin, Q5 : un message simple, Q6 : le formulaire de
+   rétractation reste dans le devis, Q7 : une photo telle quelle — et les
+   deux phrases des conditions, approuvées mot pour mot le même jour). Ce qui
+   a changé DE FOND :
+     - UN GESTE NOUVEAU, CELUI DE L'ARTISAN : « Envoyer à votre client », sur
+       la fiche d'un devis validé dont le document est rangé. Opus télécharge
+       sur le téléphone le document et les pièces que sa page cite
+       (l'attestation décennale, le certificat d'un signe de qualité, le
+       justificatif d'un sous-traitant qui détient un label), les compare à
+       ce qui est rangé (la taille et l'empreinte), puis, au second appui de
+       l'artisan, le téléphone ouvre sa feuille de partage : c'est l'artisan
+       qui choisit l'application et le destinataire, et qui transmet. Opus ne
+       l'envoie pas lui-même ;
+     - CE QU'OPUS NE VOIT PAS ET NE GARDE PAS : à qui, le message tel qu'il
+       part, l'application choisie (« Ce que nous ne collectons pas ») ;
+       aucune trace de l'envoi (Q2) — aucune colonne, aucune table ;
+     - LES FICHIERS PRÉPARÉS : téléchargés dans le dossier temporaire de
+       l'application, effacés quand on quitte la fiche, quand on en prépare
+       de nouveaux, et au plus tard à la prochaine ouverture d'Opus ou à la
+       déconnexion — jamais à la réponse de la feuille, qu'une messagerie
+       peut lire après ; un document rouvert, au plus tard à la prochaine
+       ouverture aussi (« Cookies et traceurs ») ; UNE BASE LÉGALE, l'exécution
+       du contrat (« Pourquoi, et sur quelle base ») ;
+     - LE JUSTIFICATIF D'UN SOUS-TRAITANT PART chez le client quand le devis
+       dit que cette entreprise détient un label : Opus le prépare pour
+       accompagner le devis (les deux formes de
+       `SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE`) ;
+     - LA COPIE RESTE CHEZ LE CLIENT : supprimer le devis, ou le compte,
+       n'efface pas ce que l'artisan lui a déjà transmis
+       (`CE_QUI_RESTE_D_UN_CLIENT` ; les deux branches de « Les clients que
+       vous enregistrez ») ; « À qui vos données sont transmises » dit que
+       l'application choisie n'est pas un prestataire d'Opus ; « Vos documents
+       professionnels » et « Ce que les autres voient de vous » disent quand
+       ces pièces partent ;
+     - « BLOQUER QUELQU'UN » : le blocage n'arrête pas l'envoi d'un devis
+       déjà validé, qui passe par les applications du téléphone, hors d'Opus
+       (la phrase approuvée le 22/12, mot pour mot) ;
+     - « VOS DEVIS », À LA FIN : la phrase approuvée le 22/12, mot pour mot —
+       c'est l'artisan qui transmet, sous sa responsabilité, même quand Opus
+       lui signale qu'une pièce manque ou qu'une attestation a pris fin (Q3,
+       Q4 : Opus le dit à l'artisan, qui décide) ;
+     - RIEN D'AUTRE : aucune donnée collectée en plus, « Ce que nous
+       collectons » ne change pas (Q2) ; aucune décision automatique ;
+     - LA MÊME LIMITE QUE LES VERSIONS PRÉCÉDENTES : aucun écran ne fait
+       ré-accepter les conditions à un compte existant, et le préavis de
+       quinze jours du règlement 2019/1150 (art. 3.2) s'appliquerait. Sans
+       effet tant que STATUT vaut 'essai' ; l'écran de ré-acceptation viendra
+       dans une petite étape à part, avant le premier vrai devis (décision
+       Q3 du 10/12).
+   Cette version prend la date du commit des textes (22/12/2026, heure de
+   Paris) — jamais plus loin que le lendemain du jour où l'on publie, sinon
+   la base range la trace d'acceptation à vide (`verifier-legal`) ; jamais la
+   même qu'un texte précédent (la règle du 24/10). */
+/* VERSION PRÉCÉDENTE : '2026-12-17'. */
 /* 17/12/2026 — VALIDER ET NUMÉROTER UN DEVIS (étape 2c-3b-4b ; sections 49.4
    octies, 55 et 56 de `schema.sql`, déjà sur la vraie base ; plan v2 de la
    reprise, §E ; décisions du propriétaire du 10/12 — Q1 : « Valider et
@@ -1651,7 +1710,26 @@ export const CGU = [
            jamais, et part avec le compte (`devis_compteurs`, 55.1) ;
          - « le garde » : le statut d'Opus est figé dans le bloc (55.2).
        Aucun mot interdit. L'écran qui fera ré-accepter les conditions viendra
-       dans une petite étape à part, avant le premier vrai devis (Q3). */
+       dans une petite étape à part, avant le premier vrai devis (Q3).
+
+       ÉTAPE 2c-4 (cahier 2c-4 v3 §8.2) : une phrase À LA FIN, APPROUVÉE MOT
+       POUR MOT par le propriétaire le 22/12/2026 (`docs/travail-2c-4/
+       7-questions.md`). Relue contre le code :
+         - « c’est vous qui transmettez » : la fiche ne fait que préparer les
+           fichiers et ouvrir la feuille de partage du téléphone, au second
+           appui de l'artisan (`ouvrirDepuisLeBouton`, garantie 5) ; c'est
+           lui qui choisit l'application et le destinataire ;
+         - « y compris quand Opus vous signale qu’une pièce manque ou qu’une
+           attestation a pris fin » : Q3 = B (une pièce introuvable ne
+           bloque pas, le volet la nomme) et Q4 = B (l'attestation que cite
+           le devis, avec son alerte si elle a pris fin) ;
+         - « ne sait pas s’il est arrivé, et n’en garde aucune trace » : Q2 =
+           A, aucune colonne, aucune table ; l'identifiant de l'application
+           choisie, rendu par la feuille, n'est ni affiché ni gardé
+           (`issueDuPartage`).
+       Aucun mot interdit par la règle de 4b (« Envoyer » et « l’envoie » ne
+       sont ni « envoi » ni « envoyé ») ; « arrivé » est une phrase permise
+       de la règle de 2c-4 (une négation). */
     titre: 'Vos devis',
     texte: 'Les informations que vous avez déclarées dans Opus et que vos devis impriment — '
       + 'celles de « Mon entreprise », de la fiche de votre client et du devis lui-même — y '
@@ -1659,7 +1737,11 @@ export const CGU = [
       + 'et numéroter » : il prend alors un numéro et la date du jour, et il ne se modifie plus. '
       + 'Vous pouvez le supprimer ; son numéro n’est redonné à aucun autre devis de ce compte. Un '
       + 'devis validé pendant l’essai d’Opus porte « Document d’essai — sans valeur » sur chaque '
-      + 'page, et le garde.',
+      + 'page, et le garde. Avec « Envoyer à votre client », c’est vous qui transmettez, sous '
+      + 'votre responsabilité, le document d’un devis validé et ses pièces, par l’application de '
+      + 'votre téléphone que vous choisissez — y compris quand Opus vous signale qu’une pièce '
+      + 'manque ou qu’une attestation a pris fin ; Opus ne l’envoie pas lui-même, ne sait pas '
+      + 's’il est arrivé, et n’en garde aucune trace.',
   },
   {
     titre: 'Ce qui est interdit',
@@ -1725,7 +1807,12 @@ export const CGU = [
        tant qu'il reste rattaché à une demande ou à une urgence de la personne
        bloquée (OP031, `valider_devis`, section 55.7 — « tant qu'il reste
        rattaché » : détacher la demande lève le refus, SEC-4) ; un devis déjà
-       validé ne bouge plus (OP003). */
+       validé ne bouge plus (OP003).
+       ÉTAPE 2c-4 (cahier 2c-4 v3 §8.2, T14) : une phrase après « … le lit
+       toujours. », APPROUVÉE MOT POUR MOT par le propriétaire le 22/12/2026.
+       Vrai : la préparation de l'envoi ne lit aucun blocage (aucune règle de
+       la base ne concerne la feuille de partage du téléphone), et l'envoi
+       passe par l'application que l'artisan choisit. */
     titre: 'Bloquer quelqu’un',
     texte: 'Bloquer une personne masque ses publications et ses commentaires des '
       + 'deux côtés, et arrête '
@@ -1742,7 +1829,9 @@ export const CGU = [
       + 'devis déjà commencé reste modifiable — mais ne peut pas être validé tant qu’il reste '
       + 'rattaché à une demande ou à une urgence de cette personne —, un devis déjà validé '
       + 'reste tel quel, un avis déjà écrit reste — et '
-      + 'l’artisan qu’il concerne le lit toujours. Vous ne recevez plus aucune '
+      + 'l’artisan qu’il concerne le lit toujours. Envoyer un devis déjà validé passe par les '
+      + 'applications de votre téléphone, hors d’Opus : le blocage ne l’arrête pas. Vous ne '
+      + 'recevez plus aucune '
       + 'notification de la personne que vous avez bloquée — sauf, si vous '
       + 'administrez Opus, une demande d’ouverture de compte professionnel, qui doit '
       + 'pouvoir être examinée ; elle, en revanche, est '
@@ -1816,7 +1905,13 @@ export const CGU = [
    devis de M. Durand, survit au chemin d'avant — fiche, devis et poste de
    Mme Martin supprimés, Opus la proposait encore, « déjà écrit dans Cuisine
    Durand ». « Mes devis » n'a pas de recherche : seul l'artisan sait où il
-   l'a reprise, le texte le lui dit. */
+   l'a reprise, le texte le lui dit.
+
+   ET LA COPIE DÉJÀ PARTIE (étape 2c-4, cahier 2c-4 v3 §8.2, DROIT-M10) :
+   « seule la suppression du devis, ou du compte, les efface » est faux pour
+   ce que l'artisan a déjà transmis à son client par « Envoyer à votre
+   client » — supprimer le devis dans Opus ne l'efface pas chez lui. Une
+   phrase à la fin, servie aux deux branches. */
 const CE_QUI_RESTE_D_UN_CLIENT = 'Supprimer la fiche d’un client ne supprime pas ses '
   + 'devis : ils restent, avec l’adresse des travaux et ce que vous y avez écrit. Pour '
   + 'effacer les données de ce client, supprimez aussi ses devis, et retirez de votre base '
@@ -1825,7 +1920,8 @@ const CE_QUI_RESTE_D_UN_CLIENT = 'Supprimer la fiche d’un client ne supprime p
   + 'devis d’un autre client, elle y reste aussi : corrigez-la dans ce devis. Un devis validé, '
   + 'lui, garde le nom, le numéro SIRET et l’adresse du client, et l’adresse des travaux, tels '
   + 'qu’ils étaient le jour de sa validation, dans son document aussi : seule la suppression du '
-  + 'devis, ou du compte, les efface.';
+  + 'devis, ou du compte, les efface. Ce que vous avez déjà transmis à votre client reste chez '
+  + 'lui : supprimer le devis dans Opus ne l’efface pas chez lui.';
 
 /* LES SOUS-TRAITANTS D'UN ARTISAN (étape 2b-6, cahier §4, critique
    DROIT-11 et sa contradiction) : la phrase du cahier, mot pour mot,
@@ -1849,7 +1945,13 @@ const CE_QUI_RESTE_D_UN_CLIENT = 'Supprimer la fiche d’un client ne supprime p
         enchaînait « vos sous-traitants ». D'où DEUX formes, une par branche,
         chacune tenue mot pour mot par `verifier-legal` — et aucune ne dit
         « sous-traitant », que la même section emploie au sens du RGPD pour
-        Opus : « une entreprise à qui vous sous-traitez des travaux ». */
+        Opus : « une entreprise à qui vous sous-traitez des travaux ».
+   ÉTAPE 2c-4 (cahier 2c-4 v3 §8.2, DROIT-m4) : une phrase à la fin de
+   chaque forme — le justificatif d'un sous-traitant qui détient un label
+   est préparé pour accompagner le devis (`piecesCiteesParLaPage` ne le cite
+   que si la page dit que l'entreprise détient un label), et la copie reste
+   chez le client. « Prépare » et non « l'accompagne » : un justificatif
+   introuvable ne l'accompagne pas (Q3 = B), Opus le dit à l'artisan. */
 const SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE = 'Le nom, le numéro SIRET et le justificatif d’une entreprise '
   + 'à qui vous sous-traitez des travaux concernent cette autre entreprise, qui n’a souvent pas de '
   + 'compte Opus : vous en êtes là aussi le responsable du traitement. Son nom et son numéro SIRET '
@@ -1858,12 +1960,17 @@ const SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE = 'Le nom, le numéro SIRET et le ju
   + 'suppression de votre compte. Un devis validé qui nomme cette entreprise garde son nom, son '
   + 'numéro SIRET et ce qui est dit de son label, tels qu’ils étaient le jour de sa validation, même si '
   + 'vous la retirez de « Mon entreprise » : seule la suppression du devis, ou de votre compte, les '
-  + 'efface.';
+  + 'efface. Quand vous envoyez à votre client un devis qui dit que cette entreprise détient un '
+  + 'label, Opus prépare son justificatif pour l’accompagner ; une fois chez votre client, '
+  + 'supprimer ce devis dans Opus ne l’efface pas chez lui.';
 const SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT = 'Le nom, le numéro SIRET et le justificatif '
   + 'd’une entreprise à qui l’artisan sous-traite des travaux concernent cette autre entreprise, qui '
   + 'n’a souvent pas de compte Opus. Un devis validé qui la nomme garde son nom, son numéro SIRET '
   + 'et ce qui est dit de son label, tels qu’ils étaient le jour de sa validation ; seule la '
-  + 'suppression du devis, ou du compte de l’artisan, les efface.';
+  + 'suppression du devis, ou du compte de l’artisan, les efface. Quand l’artisan envoie à son '
+  + 'client un devis qui dit que cette entreprise détient un label, l’éditeur prépare son '
+  + 'justificatif pour l’accompagner ; une fois chez le client, supprimer ce devis ne l’efface '
+  + 'pas chez lui.';
 
 export const CONFIDENTIALITE = [
   {
@@ -2199,7 +2306,18 @@ export const CONFIDENTIALITE = [
        À tenir à jour : une table, une colonne ou une règle de lecture
        nouvelle se relit contre ce texte, dans le même lot. `verifier-legal`
        en garde l'empreinte, et `verifier-lectures` la liste des colonnes
-       ouvertes de `users` et des fiches pro (USERS_OUVERTES, PRO_FERMEES). */
+       ouvertes de `users` et des fiches pro (USERS_OUVERTES, PRO_FERMEES).
+
+       ÉTAPE 2c-4 (cahier 2c-4 v3 §8.2, DROIT-m6) : une phrase à la fin.
+       ÉCART AU CAHIER, dit dans le commit : le cahier écrivait « ne sortent
+       de ces espaces que quand vous les envoyez vous-même à votre client ».
+       C'est plus que ce que fait le code : « Rouvrir le document » télécharge
+       aussi le document sur le téléphone (`devis-ouverts/`), et
+       l'administration d'Opus lit l'espace `documents`, où vivent les pièces
+       (la phrase qui précède le dit). Ce qui est vrai, et ce que la section
+       veut dire — qui d'AUTRE voit quoi — : le client ne les voit que par
+       l'envoi de l'artisan (aucun écran d'Opus ne les lui montre ; une fiche
+       du carnet n'a aucun lien vers un compte). */
     texte: 'Voici qui peut lire quoi, que l’on ait un compte Opus ou non. C’est la base de données '
       + 'd’Opus qui le tient, pas seulement l’écran. Sans compte, un visiteur ne voit aucun '
       + 'particulier : ni son nom, ni sa photo, ni sa ville. Il voit les fiches des '
@@ -2263,17 +2381,26 @@ export const CONFIDENTIALITE = [
       + 'avec le nom de leur auteur ; et l’entreprise rattachée à chaque compte professionnel. '
       + 'L’éditeur d’Opus, qui administre la base de données, pourrait techniquement lire '
       + 'davantage avec les outils d’administration de l’hébergeur ; pour vos tarifs et vos '
-      + 'prix, il prend l’engagement écrit dans les conditions d’utilisation.',
+      + 'prix, il prend l’engagement écrit dans les conditions d’utilisation. Votre client ne voit '
+      + 'le document d’un devis validé et les pièces qu’il cite que quand vous les lui envoyez '
+      + 'vous-même, depuis votre téléphone.',
   },
   {
     titre: 'Ce que nous ne collectons pas',
+    /* ÉTAPE 2c-4 (cahier 2c-4 v3 §8.2, DROIT-m3) : une phrase à la fin. Opus
+       RÉDIGE le message proposé (`messageDAccompagnement`), que l'artisan
+       peut changer avant qu'il parte, et reçoit de la feuille l'identifiant
+       de l'application choisie, qu'il n'affiche ni ne garde
+       (`issueDuPartage`) — d'où « tel que vous l’envoyez » et « ne garde
+       pas ». */
     texte: 'Aucune publicité ciblée, aucun traceur publicitaire, aucun outil '
       + 'de mesure d’audience tiers. Opus ne vend ni ne loue vos données à '
       + 'personne. Votre position n’est jamais relevée par votre téléphone, et la carte '
       + 'ne connaît que votre commune. Pour un compte professionnel, l’adresse de votre '
       + 'établissement telle que le répertoire Sirene la publie est conservée dans un '
       + 'espace privé, lisible par vous et l’administration d’Opus ; elle ne s’affiche '
-      + 'qu’à vous, dans « Mon entreprise ».',
+      + 'qu’à vous, dans « Mon entreprise ». Quand vous envoyez un devis, Opus ne sait pas à qui, '
+      + 'ne voit pas le message tel que vous l’envoyez, et ne garde pas l’application choisie.',
   },
   {
     titre: 'Vos documents professionnels',
@@ -2304,7 +2431,8 @@ export const CONFIDENTIALITE = [
       + 'dont le justificatif suit les mêmes règles, et ne passe jamais par la '
       + 'messagerie. L’attestation d’assurance, les certificats de vos signes de qualité et les '
       + 'justificatifs de vos sous-traitants que vous joignez dans « Mon entreprise » servent à '
-      + 'accompagner vos devis.',
+      + 'accompagner vos devis. Opus prépare ceux qu’un devis validé cite, pour qu’ils '
+      + 'l’accompagnent quand vous l’envoyez à votre client.',
   },
   {
     titre: 'Pourquoi, et sur quelle base',
@@ -2349,7 +2477,9 @@ export const CONFIDENTIALITE = [
       + 'logo sur vos devis : exécution du contrat. Valider et numéroter vos devis, garder leur copie '
       + 'figée, leur document et le compteur de leurs numéros : exécution du contrat — c’est ce qui '
       + 'fait d’un devis un document daté qui ne change plus — et intérêt légitime à ce qu’un numéro '
-      + 'ne soit jamais donné deux fois dans votre compte. Remettre en avant vos publications et appliquer ses limites '
+      + 'ne soit jamais donné deux fois dans votre compte. Télécharger sur votre téléphone le document '
+      + 'd’un devis validé et ses pièces, pour que vous les transmettiez à votre client : exécution '
+      + 'du contrat. Remettre en avant vos publications et appliquer ses limites '
       + '— une fois tous les sept jours par publication, trois sur sept jours par '
       + 'professionnel — : exécution du contrat.',
   },
@@ -2491,7 +2621,16 @@ export const CONFIDENTIALITE = [
        `est_mon_entreprise`), ce que « Ce que nous collectons » couvre déjà
        par « Aucun écran d’Opus ne les montre ». « Le seul artisan qui y
        tient un carnet ou y prépare des devis » se relit sur la vraie base
-       APRÈS la migration de 2b-6, par la forme (cahier BASE-9). */
+       APRÈS la migration de 2b-6, par la forme (cahier BASE-9).
+
+       LE DOCUMENT QUI PART CHEZ LE CLIENT (étape 2c-4, cahier 2c-4 v3 §8.2,
+       DROIT-M10) : « aucun écran d’Opus ne les montre … ni à votre client »
+       et « ne les transmet à personne » restent vrais à la lettre, mais
+       trompaient : avec « Envoyer à votre client », le document d'un devis
+       validé part chez le client avec son nom, et la copie y reste. Une
+       phrase dans CHAQUE branche, juste après la garantie (la branche
+       affichée) ou après « … les efface sur demande. » (celle du contrat, à
+       la troisième personne). */
     texte: !EDITEUR.contratSousTraitance
       ? 'Si vous êtes artisan, Opus vous permet de tenir un carnet de '
         + 'clients et de préparer des devis. Un devis se rattache à une fiche '
@@ -2511,7 +2650,11 @@ export const CONFIDENTIALITE = [
         + 'un visiteur, ni dans l’espace d’administration ; rien de leur '
         + 'contenu n’apparaît sur votre fiche publique, dans le fil ou dans '
         + 'une notification ; vous pouvez les exporter et les supprimer à '
-        + 'tout moment ; et ils partent entièrement avec votre compte.\n\n'
+        + 'tout moment ; et ils partent entièrement avec votre compte. Le document d’un devis '
+        + 'validé porte le nom de votre client, et son adresse si sa fiche en a une. Quand vous le '
+        + 'lui transmettez, c’est vous qui le faites, par l’application de votre téléphone que vous '
+        + 'choisissez : Opus ne le transmet à personne, et ce que vous lui avez transmis reste chez '
+        + 'lui, même si vous supprimez ensuite le devis ou votre compte.\n\n'
         + SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE + '\n\n'
         + CE_QUI_RESTE_D_UN_CLIENT
         + '\n\nUne exception à dire clairement : quand vous tapez '
@@ -2532,7 +2675,10 @@ export const CONFIDENTIALITE = [
         + 'd’autre — sauf l’adresse tapée dans un champ de lieu (l’adresse d’un '
         + 'client, le lieu des travaux d’un devis), envoyée à la Base Adresse '
         + 'Nationale pour proposer des suggestions —, et les restitue ou les '
-        + 'efface sur demande. '
+        + 'efface sur demande. Le document d’un devis validé porte le nom du client, et son adresse '
+        + 'si sa fiche en a une ; c’est l’artisan qui le lui transmet, par l’application de son '
+        + 'téléphone qu’il choisit : l’éditeur ne le transmet à personne, et ce que l’artisan lui a '
+        + 'transmis reste chez lui, même si le devis ou le compte de l’artisan est supprimé ensuite. '
         + SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT + ' '
         + CE_QUI_RESTE_D_UN_CLIENT,
   },
@@ -2545,7 +2691,11 @@ export const CONFIDENTIALITE = [
        l'ADRESSE D'UN CLIENT, c'est-à-dire d'une personne qui n'a pas de
        compte et qui n'a rien accepté. Une section qui s'appelle « à qui vos
        données sont transmises » et qui oublie un destinataire ne vaut rien,
-       même quand ce destinataire est un service public français. */
+       même quand ce destinataire est un service public français.
+       ÉTAPE 2c-4 (cahier 2c-4 v3 §8.2, DROIT-M9) : une phrase APRÈS celle des
+       clauses contractuelles types — l'application que l'artisan choisit
+       dans la feuille de partage n'est pas un prestataire d'Opus, et Opus ne
+       lui transmet rien lui-même. */
     texte: 'Supabase, pour l’hébergement de la base et des fichiers. '
       + 'Cloudinary, qui compresse et héberge les vidéos et les musiques que vous '
       + 'publiez, et fabrique les montages. L’API Recherche d’entreprises de l’État '
@@ -2579,7 +2729,10 @@ export const CONFIDENTIALITE = [
       + 'son métier, et le texte et la date de ses publications. Rien de tout cela n’est utilisé pour entraîner de '
       + 'modèle. Ces '
       + 'transferts hors Union européenne reposent sur les clauses '
-      + 'contractuelles types de la Commission européenne.',
+      + 'contractuelles types de la Commission européenne. Quand vous envoyez un devis à votre '
+      + 'client, Opus ne le transmet à personne : votre téléphone ouvre sa feuille de partage, et '
+      + 'c’est l’application que vous choisissez qui l’achemine, selon ses propres conditions — ce '
+      + 'n’est pas un prestataire d’Opus.',
   },
   {
     titre: 'Combien de temps',
@@ -2733,6 +2886,19 @@ export const CONFIDENTIALITE = [
   },
   {
     titre: 'Cookies et traceurs',
+    /* ÉTAPE 2c-4 (cahier 2c-4 v3 §8.2, T13, T23, M6) : les fichiers préparés
+       pour la feuille de partage (`Paths.cache/devis-envois/`), effacés au
+       démontage de la fiche, à la préparation suivante, à la purge du
+       montage d'OpusApp et de chaque connexion, et à la déconnexion
+       (`fichiers-envoi.js`, `purgerLesFichiersPrepares`) — jamais à la
+       réponse de la feuille (une messagerie peut les lire après). Et le
+       document rouvert gagne « au plus tard à la prochaine ouverture
+       d’Opus » : la même purge efface `devis-ouverts/`. ÉCART AU CAHIER, dit
+       dans le commit : « juste avant que votre téléphone ouvre sa feuille de
+       partage » est devenu « avant que… » — la feuille ne s'ouvre qu'au
+       second appui de l'artisan, qui peut attendre (garantie 5). « Six
+       éléments » ne change pas : comme l'aperçu, ce sont des fichiers de
+       travail. */
     texte: 'Opus est une application mobile : elle n’utilise pas de cookies. '
       + 'Six éléments peuvent être conservés sur votre téléphone, tous nécessaires au '
       + 'service, et aucun ne suit quoi que ce soit : votre session de connexion — un jeton, '
@@ -2754,7 +2920,12 @@ export const CONFIDENTIALITE = [
       + 'forcée aurait laissés. Le document d’un devis que vous validez y est fabriqué lui aussi : '
       + 'Opus l’efface quand ce téléphone l’a rangé dans votre espace privé et, dans tous les cas, '
       + 'au plus tard à votre déconnexion. Un document que vous rouvrez y est téléchargé, puis '
-      + 'effacé quand vous le fermez, et à votre déconnexion. C’est pourquoi aucun '
+      + 'effacé quand vous le fermez, et à votre déconnexion, et au plus tard à la prochaine '
+      + 'ouverture d’Opus. Le document d’un devis et ses pièces, quand vous les préparez pour '
+      + 'votre client, y sont téléchargés avant que votre téléphone ouvre sa feuille de partage : '
+      + 'Opus les efface quand vous quittez la fiche du devis, quand vous en préparez de nouveaux, '
+      + 'et au plus tard à la prochaine ouverture d’Opus ou à votre déconnexion. L’application que '
+      + 'vous choisissez pour l’envoyer en garde sa propre copie, selon ses règles. C’est pourquoi aucun '
       + 'bandeau de consentement ne vous est présenté : il n’y a rien à '
       + 'consentir. Si une version web d’Opus voit le jour, ce même jeton y '
       + 'sera rangé dans le stockage local du navigateur, avec le même statut.',

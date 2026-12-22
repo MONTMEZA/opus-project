@@ -2171,8 +2171,13 @@ console.log('\nLot S-b — le blocage, les avis, le partenariat refusé : le tex
      à une demande ou à une urgence de cette personne » (OP031 de
      `valider_devis`, section 55.7 ; « tant qu’il reste rattaché » : détacher
      la demande lève le refus, SEC-4), et « un devis déjà validé reste tel
-     quel » (OP003). Rien d'autre. */
-  const BLOQUER_RELU = "Bloquer une personne masque ses publications et ses commentaires des deux côtés, et arrête tout ce qui est nouveau entre vous, dans un sens comme dans l’autre : plus de message, de commentaire, de « j’aime », d’abonnement ni d’avis ; plus de demande de devis, de rappel ou d’urgence, ni de réponse à une demande ou à une annonce ; plus de demande de partenariat, et un artisan ne peut plus accepter une demande, ni y rattacher un nouveau devis. Rien n’est effacé : vos conversations avec cette personne — vos messages et les pièces jointes compris — sont masquées des deux côtés tant que dure le blocage, et reviennent quand plus aucun blocage ne vous sépare. Ce qui engage l’un de vous reste en place : une demande déjà reçue peut encore être refusée ou marquée terminée, un devis déjà commencé reste modifiable — mais ne peut pas être validé tant qu’il reste rattaché à une demande ou à une urgence de cette personne —, un devis déjà validé reste tel quel, un avis déjà écrit reste — et l’artisan qu’il concerne le lit toujours. Vous ne recevez plus aucune notification de la personne que vous avez bloquée — sauf, si vous administrez Opus, une demande d’ouverture de compte professionnel, qui doit pouvoir être examinée ; elle, en revanche, est encore prévenue si vous refusez sa demande, pour qu’elle ne l’attende pas en vain. Aucune notification ne lui annonce le blocage, mais elle peut s’en apercevoir : vos publications et vos commentaires ne lui apparaissent plus. Le blocage se retire quand vous le souhaitez, depuis Profil → Confidentialité et sécurité.";
+     quel » (OP003). Rien d'autre.
+     2c-4b (cahier 2c-4 v3 §8.2, T14, commit 7) : changé EN LE DÉCIDANT —
+     après « … et l’artisan qu’il concerne le lit toujours. », la phrase
+     APPROUVÉE MOT POUR MOT par le propriétaire le 22/12/2026 : « Envoyer un
+     devis déjà validé passe par les applications de votre téléphone, hors
+     d’Opus : le blocage ne l’arrête pas. » Rien d'autre. */
+  const BLOQUER_RELU = "Bloquer une personne masque ses publications et ses commentaires des deux côtés, et arrête tout ce qui est nouveau entre vous, dans un sens comme dans l’autre : plus de message, de commentaire, de « j’aime », d’abonnement ni d’avis ; plus de demande de devis, de rappel ou d’urgence, ni de réponse à une demande ou à une annonce ; plus de demande de partenariat, et un artisan ne peut plus accepter une demande, ni y rattacher un nouveau devis. Rien n’est effacé : vos conversations avec cette personne — vos messages et les pièces jointes compris — sont masquées des deux côtés tant que dure le blocage, et reviennent quand plus aucun blocage ne vous sépare. Ce qui engage l’un de vous reste en place : une demande déjà reçue peut encore être refusée ou marquée terminée, un devis déjà commencé reste modifiable — mais ne peut pas être validé tant qu’il reste rattaché à une demande ou à une urgence de cette personne —, un devis déjà validé reste tel quel, un avis déjà écrit reste — et l’artisan qu’il concerne le lit toujours. Envoyer un devis déjà validé passe par les applications de votre téléphone, hors d’Opus : le blocage ne l’arrête pas. Vous ne recevez plus aucune notification de la personne que vous avez bloquée — sauf, si vous administrez Opus, une demande d’ouverture de compte professionnel, qui doit pouvoir être examinée ; elle, en revanche, est encore prévenue si vous refusez sa demande, pour qu’elle ne l’attende pas en vain. Aucune notification ne lui annonce le blocage, mais elle peut s’en apercevoir : vos publications et vos commentaires ne lui apparaissent plus. Le blocage se retire quand vous le souhaitez, depuis Profil → Confidentialité et sécurité.";
   verifier('« Bloquer quelqu’un » a EXACTEMENT le texte relu contre la base (28/10/2026 ; la validation, 2c-3b-4b)',
     bloquer === BLOQUER_RELU, bloquer);
   /* …et son exception SUIT LA BASE : les notifications que
@@ -2576,11 +2581,24 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
        tard à la déconnexion ; un document rouvert, téléchargé puis effacé.
        « Six éléments » ne change pas : ces fichiers de travail sont dits hors
        de ce compte, comme l'aperçu. Rien d'autre (empreinte d'avant :
-       460ab267…). */
+       460ab267…).
+       Étape 2c-4b (cahier 2c-4 v3 §8.2, T13, T23, commit 7) : la phrase du
+       document rouvert gagne « , et au plus tard à la prochaine ouverture
+       d’Opus » (la purge du montage efface `devis-ouverts/`), et une phrase
+       de plus pour les fichiers préparés pour la feuille de partage — dont
+       l'effacement (quitter la fiche, en préparer de nouveaux, la prochaine
+       ouverture, la déconnexion) et la copie que garde l'application
+       choisie. Rien d'autre (empreinte d'avant : 377339b9…). Gardées en
+       toutes lettres par la section « Étape 2c-4b ». */
     'CONFIDENTIALITE:Cookies et traceurs': [section(CONFIDENTIALITE, 'Cookies et traceurs'),
-      '377339b9f03135bc1fcca9513794c8bcdc2928e3bd17d854400a00926e3d22a2'],
+      '7af046f908c2c5c309ab57d5d6b4c73f1bd7c69353fdf0473b966cfb1a35f779'],
+    /* Étape 2c-4b (cahier 2c-4 v3 §8.2, DROIT-M9, commit 7) : une phrase
+       APRÈS celle des clauses contractuelles types — Opus ne transmet le
+       devis à personne, l'application choisie l'achemine et n'est pas un
+       prestataire d'Opus. Rien d'autre (empreinte d'avant : b67871c0…).
+       Gardée en toutes lettres, et l'ordre, par « Étape 2c-4b ». */
     'CONFIDENTIALITE:À qui vos données sont transmises': [section(CONFIDENTIALITE, 'À qui vos données sont transmises'),
-      'b67871c0b4533494aa7dea5bf6073f67e8355e63138882c0d24c1af2d2000ebf'],
+      'ae6a7c7e13a131803f9bc82608b8f07c97d8435d287fcadd1949936b5c2057df'],
     'CGU:Qui peut s’inscrire': [section(CGU, 'Qui peut s’inscrire'),
       '0fe83b44e5b708324e1c9ccf090af824b20e543de3da53390ca7fd2a3f626bfa'],
     /* Étape M2 (05/12/2026, BS7) : « vos fichiers eux-mêmes » dit son
@@ -2671,9 +2689,15 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
        (empreinte d'avant : fa6e62b2…).
        Étape 2c-3b-4b (plan v2 de la reprise, §E.2) : « …, le logo de vos
        devis et les documents de vos devis validés, eux, sont rangés dans des
-       espaces privés » — rien d'autre (empreinte d'avant : 8da2df69…). */
+       espaces privés » — rien d'autre (empreinte d'avant : 8da2df69…).
+       Étape 2c-4b (cahier 2c-4 v3 §8.2, DROIT-m6, commit 7) : une phrase à
+       la fin, « Votre client ne voit le document d’un devis validé et les
+       pièces qu’il cite que quand vous les lui envoyez vous-même, depuis
+       votre téléphone. » — un ÉCART au cahier, dit dans `legal.js` et dans
+       le commit (« ne sortent de ces espaces que… » disait plus que le
+       code). Rien d'autre (empreinte d'avant : 35eb72ed…). */
     'CONFIDENTIALITE:Ce que les autres voient de vous': [section(CONFIDENTIALITE, 'Ce que les autres voient de vous'),
-      '35eb72edc13289599da8ad7367e6a011d90a1844177cc8b542a92c8d468d18d2'],
+      '5e0c7c493c2a6b1b4731e68ad23701d883f1672005457430ea18bc697e998158'],
   };
   for (const [nom, [texte, attendue]] of Object.entries(TEXTES)) {
     const e = empreinte(texte);
@@ -4521,32 +4545,46 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
   /* N24 : le bloc d'historique SUIT `VERSION`, et la version précédente le
      suit ; il nomme les faits. Il commence par le 17/12 depuis que les
      corrections de la relecture (DROIT-2), commitées ce jour-là, ont fait
-     avancer `VERSION` (la règle du 24/10, dite dans `legal.js`). */
-  const iVersion = sourceLegal.indexOf(`export const VERSION = '${VERSION}';`);
-  const apresVersion = iVersion < 0 ? '' : sourceLegal.slice(iVersion + `export const VERSION = '${VERSION}';`.length).trimStart();
+     avancer `VERSION` (la règle du 24/10, dite dans `legal.js`).
+     2c-4b (cahier 2c-4 v3 §6.5, commit 7), CHANGÉ EN LE DISANT : depuis
+     que `VERSION` a monté (2c-4), ce bloc ne suit plus `VERSION` : il suit
+     « VERSION PRÉCÉDENTE : '2026-12-17' », qui suit le bloc de 2c-4 —
+     cherché par son titre, comme ceux de M2 et de 2b-6 ; la section
+     « Étape 2c-4b », plus bas, tient le bloc qui suit `VERSION`. */
+  const ancre4b = "/* VERSION PRÉCÉDENTE : '2026-12-17'. */";
+  const iAncre4b = sourceLegal.indexOf(ancre4b);
+  const apresVersion = iAncre4b < 0 ? '' : sourceLegal.slice(iAncre4b + ancre4b.length).trimStart();
   const finHist = apresVersion.startsWith('/*') ? apresVersion.indexOf('*/') : -1;
   const histoire = finHist < 0 ? '' : plat(apresVersion.slice(0, finHist));
   const ATTENDUS_HISTOIRE = ['VALIDER ET NUMÉROTER UN DEVIS', '`devis_figes`', '`devis_compteurs`', 'section 56', 'UNE BASE LÉGALE',
     'CE QUI RESTE', 'LE TÉLÉPHONE', 'UNE DÉCISION AUTOMATIQUE DÉJÀ ANNONCÉE', 'OP031', '« Vos devis »', "RIEN D'AUTRE",
     'LA MÊME LIMITE', '2019/1150', 'Q3'];
-  verifier('N24 le bloc d’historique « VALIDER ET NUMÉROTER UN DEVIS » suit IMMÉDIATEMENT `VERSION`, nomme les faits (la copie figée, le '
+  verifier('N24 le bloc d’historique « VALIDER ET NUMÉROTER UN DEVIS » suit IMMÉDIATEMENT « VERSION PRÉCÉDENTE : \'2026-12-17\' » (2c-4b), nomme les faits (la copie figée, le '
     + 'compteur, l’espace `devis`, la base légale, ce qui reste, le téléphone, la décision automatique, OP031, « Vos devis », « RIEN '
     + 'D’AUTRE », la limite connue) — et il est suivi de « VERSION PRÉCÉDENTE : \'2026-12-05\' »',
   histoire.startsWith('/* 17/12/2026 — VALIDER ET NUMÉROTER UN DEVIS') && ATTENDUS_HISTOIRE.every((x) => histoire.includes(x))
     && apresVersion.slice(finHist + 2).trimStart().startsWith("/* VERSION PRÉCÉDENTE : '2026-12-05'. */"),
   histoire ? ATTENDUS_HISTOIRE.filter((x) => !histoire.includes(x)).map((x) => `« ${x} » manque`).join(' · ') || 'la suite'
-    : 'aucun bloc juste après VERSION');
+    : 'aucun bloc juste après « VERSION PRÉCÉDENTE : \'2026-12-17\' »');
 
   /* LA CGU « Vos devis », MOT POUR MOT (texte approuvé le 16/12), après
-     « Votre logo » et avant « Ce qui est interdit ». */
+     « Votre logo » et avant « Ce qui est interdit ».
+     2c-4b (cahier 2c-4 v3 §8.2, §6.5, commit 7), CHANGÉE EN LE DISANT : à
+     la fin, la phrase APPROUVÉE MOT POUR MOT par le propriétaire le
+     22/12/2026 (`docs/travail-2c-4/7-questions.md`) — « Avec « Envoyer à
+     votre client », c’est vous qui transmettez… n’en garde aucune trace. »
+     Rien d'autre ; la CGU entière reste jugée par la règle de 4b (plus bas),
+     et cette phrase ne porte aucun de ses mots. */
   const CGU_VOS_DEVIS = 'Les informations que vous avez déclarées dans Opus et que vos devis impriment — celles de « Mon entreprise », de la '
     + 'fiche de votre client et du devis lui-même — y figurent sous votre responsabilité. C’est vous qui validez chaque devis, avec « Valider '
     + 'et numéroter » : il prend alors un numéro et la date du jour, et il ne se modifie plus. Vous pouvez le supprimer ; son numéro n’est '
     + 'redonné à aucun autre devis de ce compte. Un devis validé pendant l’essai d’Opus porte « Document d’essai — sans valeur » sur chaque '
-    + 'page, et le garde.';
+    + 'page, et le garde. Avec « Envoyer à votre client », c’est vous qui transmettez, sous votre responsabilité, le document d’un devis '
+    + 'validé et ses pièces, par l’application de votre téléphone que vous choisissez — y compris quand Opus vous signale qu’une pièce '
+    + 'manque ou qu’une attestation a pris fin ; Opus ne l’envoie pas lui-même, ne sait pas s’il est arrivé, et n’en garde aucune trace.';
   const titresCgu = CGU.map((b) => b.titre);
   const iVos = titresCgu.indexOf('Vos devis');
-  verifier('la CGU « Vos devis », MOT POUR MOT (approuvée le 16/12), juste après « Votre logo » et avant « Ce qui est interdit »',
+  verifier('la CGU « Vos devis », MOT POUR MOT (approuvée le 16/12, et sa dernière phrase le 22/12), juste après « Votre logo » et avant « Ce qui est interdit »',
     bloc(CGU, 'Vos devis') === CGU_VOS_DEVIS && iVos > 0 && titresCgu[iVos - 1] === 'Votre logo' && titresCgu[iVos + 1] === 'Ce qui est interdit',
     `${JSON.stringify(titresCgu.slice(Math.max(0, iVos - 1), iVos + 2))} : « ${bloc(CGU, 'Vos devis').slice(0, 80)}… »`);
 
@@ -4579,8 +4617,13 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
     'CE_QUI_EST_GARDE': ['const', CE_QUI_EST_GARDE, 'dans son carnet ou dans ses devis, validés compris.'],
     'combien de temps': ['Combien de temps', bloc(CONFIDENTIALITE, 'Combien de temps'),
       'Si vous êtes artisan, vos devis, en préparation ou validés, sont conservés tant que vous ne les supprimez pas, et partent avec votre compte ; un devis validé garde avec lui sa copie figée et son document. Votre base de postes aussi ; supprimer un devis ne retire pas les phrases que vous en avez rangées dans votre base. Le compteur des numéros de vos devis reste tant que votre compte existe, pour qu’un numéro ne soit jamais redonné à un autre devis de ce compte, et part avec lui.'],
+    /* 2c-4b (cahier 2c-4 v3 §8.2, T23, commit 7), CHANGÉ EN LE DISANT : la
+       phrase du document rouvert gagne « , et au plus tard à la prochaine
+       ouverture d’Opus » — la purge du montage d'OpusApp efface
+       `devis-ouverts/`. Rien d'autre ici ; la phrase des fichiers préparés,
+       qui suit, est tenue par la section « Étape 2c-4b ». */
     'cookies': ['Cookies et traceurs', bloc(CONFIDENTIALITE, 'Cookies et traceurs'),
-      'et le prochain aperçu efface ceux qu’une fermeture forcée aurait laissés. Le document d’un devis que vous validez y est fabriqué lui aussi : Opus l’efface quand ce téléphone l’a rangé dans votre espace privé et, dans tous les cas, au plus tard à votre déconnexion. Un document que vous rouvrez y est téléchargé, puis effacé quand vous le fermez, et à votre déconnexion.'],
+      'et le prochain aperçu efface ceux qu’une fermeture forcée aurait laissés. Le document d’un devis que vous validez y est fabriqué lui aussi : Opus l’efface quand ce téléphone l’a rangé dans votre espace privé et, dans tous les cas, au plus tard à votre déconnexion. Un document que vous rouvrez y est téléchargé, puis effacé quand vous le fermez, et à votre déconnexion, et au plus tard à la prochaine ouverture d’Opus.'],
   };
   const absentesE2 = Object.entries(PHRASES_E2).filter(([, [, texte, phrase]]) => typeof texte !== 'string' || !texte.includes(phrase)).map(([n]) => n);
   verifier(`chaque phrase de §E.2 (${Object.keys(PHRASES_E2).length}), en toutes lettres, à sa place — dont la branche du CONTRAT, qui ne s’affiche pas, `
@@ -4767,6 +4810,158 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
     && MOTS_INTERDITS_4B[8][1].test('L’envoi de son document') && !MOTS_INTERDITS_4B[8][1].test('un envoyeur')
     && MOTS_INTERDITS_4B[4][1].test('certifié') && MOTS_INTERDITS_4B[0][1].test('un devis remis') && !MOTS_INTERDITS_4B[0][1].test('un compromis'),
   fautesVocab.join(' · '));
+}
+
+/* ================================================================== */
+/*  2c-4b, COMMIT 7 (cahier 2c-4 v3 §6.5, §8) — ENVOYER UN DEVIS À SON   */
+/*  CLIENT : la version et son bloc d'historique, et chaque phrase de    */
+/*  §8.2 en toutes lettres, À SA PLACE. Les deux phrases des conditions  */
+/*  sont celles que le propriétaire a APPROUVÉES MOT POUR MOT le          */
+/*  22/12/2026 (« Vos devis » : `CGU_VOS_DEVIS` ; « Bloquer quelqu’un » : */
+/*  `BLOQUER_RELU`, plus haut). Une phrase ajoutée APRÈS un fragment figé */
+/*  n'est jugée, côté vocabulaire, que par la règle de 2c-4 (commit 8,   */
+/*  `TEXTES_2C4`) — sauf celle de « Vos devis », jugée AUSSI par la règle */
+/*  de 4b, qui juge la CGU entière (DROIT-m11).                          */
+/* ================================================================== */
+console.log('\nÉtape 2c-4b — envoyer un devis à son client : la version, son historique, et chaque phrase de §8.2 à sa place');
+{
+  const plat = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const bloc = (liste, titre) => (liste.find((b) => b.titre === titre) || {}).texte || '';
+  const sourceLegal = readFileSync('src/data/legal.js', 'utf8');
+  const constanteLegal = (nom) => {
+    const m = new RegExp(`\\nconst ${nom} = ((?:'(?:[^'\\\\]|\\\\.)*'\\s*\\+?\\s*)+);`).exec(sourceLegal);
+    return m ? Function(`return ${m[1]}`)() : null;
+  };
+
+  /* S64 (2c-4) : une version NOUVELLE — jamais celle de 2c-3b-4b (la règle
+     du 24/10 : deux textes ne portent jamais la même version) —, et jamais
+     plus loin que le lendemain (le plafond, M-7). Aucune donnée nouvelle
+     n'est collectée (Q2 = A) : c'est le fond des CONDITIONS qui change. */
+  const demain = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
+  verifier('S64 (2c-4) VERSION est plus récente que celle de 2c-3b-4b (2026-12-17) — les conditions changent (« Vos devis », « Bloquer '
+    + 'quelqu’un ») — et jamais après demain (M-7)',
+  /^\d{4}-\d{2}-\d{2}$/.test(VERSION) && VERSION > '2026-12-17' && VERSION <= demain, `VERSION = ${VERSION}`);
+
+  /* N24 (2c-4) : le bloc d'historique SUIT IMMÉDIATEMENT `VERSION`, porte la
+     date de la version (« JJ/MM/AAAA — ENVOYER UN DEVIS À SON CLIENT (étape
+     2c-4 »), nomme ses faits, et il est suivi de « VERSION PRÉCÉDENTE :
+     '2026-12-17' ». */
+  const iVersion = sourceLegal.indexOf(`export const VERSION = '${VERSION}';`);
+  const apresVersion = iVersion < 0 ? '' : sourceLegal.slice(iVersion + `export const VERSION = '${VERSION}';`.length).trimStart();
+  const finHist = apresVersion.startsWith('/*') ? apresVersion.indexOf('*/') : -1;
+  const histoire = finHist < 0 ? '' : plat(apresVersion.slice(0, finHist));
+  const dateFr = /^\d{4}-\d{2}-\d{2}$/.test(VERSION) ? VERSION.split('-').reverse().join('/') : '';
+  const ATTENDUS_HISTOIRE = ['ENVOYER UN DEVIS À SON CLIENT (étape 2c-4', 'AUCUNE migration', 'UN GESTE NOUVEAU, CELUI DE L\'ARTISAN',
+    '« Envoyer à votre client »', 'feuille de partage', 'CE QU\'OPUS NE VOIT PAS ET NE GARDE PAS', 'LES FICHIERS PRÉPARÉS',
+    'jamais à la réponse de la feuille', 'UNE BASE LÉGALE', 'LE JUSTIFICATIF D\'UN SOUS-TRAITANT PART', 'LA COPIE RESTE CHEZ LE CLIENT',
+    '« BLOQUER QUELQU\'UN »', '« VOS DEVIS », À LA FIN', 'approuvée le 22/12, mot pour mot', 'Q3', 'Q4', "RIEN D'AUTRE",
+    '« Ce que nous collectons » ne change pas', 'LA MÊME LIMITE', '2019/1150', 'ré-accepter'];
+  verifier('N24 (2c-4) le bloc d’historique « ENVOYER UN DEVIS À SON CLIENT » suit IMMÉDIATEMENT `VERSION`, porte sa date, nomme les faits '
+    + '(le geste de l’artisan, ce qu’Opus ne voit pas, les fichiers préparés et leur effacement, la base légale, le justificatif d’un '
+    + 'sous-traitant, la copie qui reste, le blocage, « Vos devis », Q3 et Q4, « RIEN D’AUTRE », la limite connue) — et il est suivi de '
+    + '« VERSION PRÉCÉDENTE : \'2026-12-17\' »',
+  dateFr !== '' && histoire.startsWith(`/* ${dateFr} — ENVOYER UN DEVIS À SON CLIENT (étape 2c-4`)
+    && ATTENDUS_HISTOIRE.every((x) => histoire.includes(x))
+    && apresVersion.slice(finHist + 2).trimStart().startsWith("/* VERSION PRÉCÉDENTE : '2026-12-17'. */"),
+  histoire ? ATTENDUS_HISTOIRE.filter((x) => !histoire.includes(x)).map((x) => `« ${x} » manque`).join(' · ') || `le début ou la suite (${dateFr})`
+    : 'aucun bloc juste après VERSION');
+
+  /* CHAQUE PHRASE DE §8.2, EN TOUTES LETTRES, à SA place : son texte, et
+     le FRAGMENT qui la précède immédiatement (la phrase ne s'insère pas
+     n'importe où — DROIT-M9 pour « À qui… », DROIT-M10 pour les clients).
+     Les écarts au cahier v3, dits dans `legal.js` et dans le commit : « Ce
+     que les autres voient de vous » (le cahier en disait plus que le code)
+     et « Cookies et traceurs » (« avant », plus « juste avant »). */
+  const clients = bloc(CONFIDENTIALITE, 'Les clients que vous enregistrez');
+  const sourceClients = (() => {
+    const i = sourceLegal.indexOf("titre: 'Les clients que vous enregistrez'");
+    return i < 0 ? '' : sourceLegal.slice(i, sourceLegal.indexOf("titre: 'À qui vos données sont transmises'", i));
+  })();
+  /* La branche du contrat ne s'affiche pas : son texte se lit dans la
+     source, entre « : 'Le carnet de clients d’un artisan » et la fin de la
+     section, chaînes jointes. */
+  const brancheContrat = (() => {
+    const m = /\n\s*: ('Le carnet de clients d’un artisan[\s\S]*?),\n\s*\},\n/.exec(sourceClients);
+    if (!m) return '';
+    try {
+      return Function('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT', 'CE_QUI_RESTE_D_UN_CLIENT', `return ${m[1]}`)(
+        constanteLegal('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT'), constanteLegal('CE_QUI_RESTE_D_UN_CLIENT'));
+    } catch (e) { return ''; }
+  })();
+  const PHRASES_2C4 = {
+    'CGU « Vos devis »': [bloc(CGU, 'Vos devis'), 'page, et le garde.',
+      'Avec « Envoyer à votre client », c’est vous qui transmettez, sous votre responsabilité, le document d’un devis validé et ses pièces, par l’application de votre téléphone que vous choisissez — y compris quand Opus vous signale qu’une pièce manque ou qu’une attestation a pris fin ; Opus ne l’envoie pas lui-même, ne sait pas s’il est arrivé, et n’en garde aucune trace.'],
+    'CGU « Bloquer quelqu’un »': [bloc(CGU, 'Bloquer quelqu’un'), 'et l’artisan qu’il concerne le lit toujours.',
+      'Envoyer un devis déjà validé passe par les applications de votre téléphone, hors d’Opus : le blocage ne l’arrête pas.'],
+    'À qui vos données sont transmises': [bloc(CONFIDENTIALITE, 'À qui vos données sont transmises'),
+      'transferts hors Union européenne reposent sur les clauses contractuelles types de la Commission européenne.',
+      'Quand vous envoyez un devis à votre client, Opus ne le transmet à personne : votre téléphone ouvre sa feuille de partage, et c’est l’application que vous choisissez qui l’achemine, selon ses propres conditions — ce n’est pas un prestataire d’Opus.'],
+    'Les clients que vous enregistrez (branche affichée)': [clients, 'vous pouvez les exporter et les supprimer à tout moment ; et ils partent entièrement avec votre compte.',
+      'Le document d’un devis validé porte le nom de votre client, et son adresse si sa fiche en a une. Quand vous le lui transmettez, c’est vous qui le faites, par l’application de votre téléphone que vous choisissez : Opus ne le transmet à personne, et ce que vous lui avez transmis reste chez lui, même si vous supprimez ensuite le devis ou votre compte.'],
+    'Les clients que vous enregistrez (branche du contrat)': [brancheContrat, 'et les restitue ou les efface sur demande.',
+      'Le document d’un devis validé porte le nom du client, et son adresse si sa fiche en a une ; c’est l’artisan qui le lui transmet, par l’application de son téléphone qu’il choisit : l’éditeur ne le transmet à personne, et ce que l’artisan lui a transmis reste chez lui, même si le devis ou le compte de l’artisan est supprimé ensuite.'],
+    'CE_QUI_RESTE_D_UN_CLIENT': [constanteLegal('CE_QUI_RESTE_D_UN_CLIENT'), 'seule la suppression du devis, ou du compte, les efface.',
+      'Ce que vous avez déjà transmis à votre client reste chez lui : supprimer le devis dans Opus ne l’efface pas chez lui.'],
+    'SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE': [constanteLegal('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE'), 'seule la suppression du devis, ou de votre compte, les efface.',
+      'Quand vous envoyez à votre client un devis qui dit que cette entreprise détient un label, Opus prépare son justificatif pour l’accompagner ; une fois chez votre client, supprimer ce devis dans Opus ne l’efface pas chez lui.'],
+    'SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT': [constanteLegal('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT'), 'seule la suppression du devis, ou du compte de l’artisan, les efface.',
+      'Quand l’artisan envoie à son client un devis qui dit que cette entreprise détient un label, l’éditeur prépare son justificatif pour l’accompagner ; une fois chez le client, supprimer ce devis ne l’efface pas chez lui.'],
+    'Cookies et traceurs': [bloc(CONFIDENTIALITE, 'Cookies et traceurs'),
+      'Un document que vous rouvrez y est téléchargé, puis effacé quand vous le fermez, et à votre déconnexion, et au plus tard à la prochaine ouverture d’Opus.',
+      'Le document d’un devis et ses pièces, quand vous les préparez pour votre client, y sont téléchargés avant que votre téléphone ouvre sa feuille de partage : Opus les efface quand vous quittez la fiche du devis, quand vous en préparez de nouveaux, et au plus tard à la prochaine ouverture d’Opus ou à votre déconnexion. L’application que vous choisissez pour l’envoyer en garde sa propre copie, selon ses règles.'],
+    'Pourquoi, et sur quelle base': [bloc(CONFIDENTIALITE, 'Pourquoi, et sur quelle base'), 'et intérêt légitime à ce qu’un numéro ne soit jamais donné deux fois dans votre compte.',
+      'Télécharger sur votre téléphone le document d’un devis validé et ses pièces, pour que vous les transmettiez à votre client : exécution du contrat.'],
+    'Ce que nous ne collectons pas': [bloc(CONFIDENTIALITE, 'Ce que nous ne collectons pas'), 'elle ne s’affiche qu’à vous, dans « Mon entreprise ».',
+      'Quand vous envoyez un devis, Opus ne sait pas à qui, ne voit pas le message tel que vous l’envoyez, et ne garde pas l’application choisie.'],
+    'Vos documents professionnels': [bloc(CONFIDENTIALITE, 'Vos documents professionnels'), 'que vous joignez dans « Mon entreprise » servent à accompagner vos devis.',
+      'Opus prépare ceux qu’un devis validé cite, pour qu’ils l’accompagnent quand vous l’envoyez à votre client.'],
+    'Ce que les autres voient de vous': [bloc(CONFIDENTIALITE, 'Ce que les autres voient de vous'), 'il prend l’engagement écrit dans les conditions d’utilisation.',
+      'Votre client ne voit le document d’un devis validé et les pièces qu’il cite que quand vous les lui envoyez vous-même, depuis votre téléphone.'],
+  };
+  const fautes = [];
+  for (const [nom, [texte, avant, phrase]] of Object.entries(PHRASES_2C4)) {
+    const t = plat(texte);
+    if (!t) { fautes.push(`${nom} : texte introuvable`); continue; }
+    if (t.split(phrase).length !== 2) { fautes.push(`${nom} : la phrase manque, ou est en double`); continue; }
+    if (!t.includes(`${avant} ${phrase}`)) fautes.push(`${nom} : la phrase n’est pas juste après « ${avant.slice(-50)} »`);
+  }
+  verifier(`chaque phrase de §8.2 (${Object.keys(PHRASES_2C4).length}), en toutes lettres, une fois, JUSTE APRÈS son fragment — dont la `
+    + 'branche du CONTRAT, qui ne s’affiche pas, lue dans sa source ; la phrase de « À qui… » APRÈS les clauses contractuelles types (DROIT-M9)',
+  fautes.length === 0, fautes.join(' · '));
+  /* Les phrases de la CGU sont à la FIN de « Vos devis » ; celle de « À
+     qui… », à la FIN de sa section (rien n'est venu après elle). */
+  verifier('la phrase approuvée de « Vos devis » FINIT la CGU, et celle de « À qui… » finit sa section',
+    plat(bloc(CGU, 'Vos devis')).endsWith('n’en garde aucune trace.')
+      && plat(bloc(CONFIDENTIALITE, 'À qui vos données sont transmises')).endsWith('ce n’est pas un prestataire d’Opus.'));
+  /* LES SECTIONS QUE 2c-4 CHANGE, ET QU'AUCUNE EMPREINTE NE TENAIT : sans
+     elle, une phrase CONTRAIRE ajoutée ailleurs dans la même section (« Opus
+     garde l’application choisie pour un envoi », MESURÉ au banc du commit 7)
+     passait, la nôtre restant en place. Leur texte entier se compare donc à
+     une EMPREINTE (espaces réduits), comme les sections de l'étape M2 du lot
+     S-d : changer un de ces textes se DÉCIDE — VERSION, son historique, et
+     cette empreinte. « Les clients que vous enregistrez » : la branche
+     AFFICHÉE (`EDITEUR.contratSousTraitance` faux). */
+  const { createHash } = await import('node:crypto');
+  const empreinte = (t) => createHash('sha256').update(String(t).replace(/\s+/g, ' ').trim()).digest('hex');
+  const EMPREINTES_2C4 = {
+    'Ce que nous ne collectons pas': 'fe979f3e7e83a77431dd38e33b54f3af0e0c482587d5c1f3b7bd510ff518dee3',
+    'Vos documents professionnels': '782c1261c88c658a2433dbdc306793f9b8ed11578a852926f8c3574978223121',
+    'Pourquoi, et sur quelle base': '409da8afb5ad1207cfae3519d34e4a8a7406b69bfa49210a84f07f1530bda02d',
+    'Les clients que vous enregistrez': '1feb8c7c4f8af580881a2d6c8ea849527f2905666efd6eac98096db819cb7c60',
+  };
+  for (const [titre, attendue] of Object.entries(EMPREINTES_2C4)) {
+    const t = bloc(CONFIDENTIALITE, titre);
+    const e = empreinte(t);
+    verifier(`« ${titre} » (2c-4) : mot pour mot le texte relu (empreinte)`, t.length > 0 && e === attendue,
+      t.length === 0 ? 'section introuvable' : `empreinte ${e} — si le changement est voulu : VERSION, historique, puis cette empreinte`);
+  }
+  /* RIEN D'AUTRE (Q2 = A) : aucune donnée collectée en plus — « Ce que nous
+     collectons » ne nomme ni l'envoi, ni l'application choisie, ni le
+     destinataire. Son empreinte, plus haut, n'a pas bougé. */
+  const collecte = bloc(CONFIDENTIALITE, 'Ce que nous collectons');
+  verifier('« Ce que nous collectons » ne change pas (Q2 = A) : il ne nomme ni l’envoi, ni la feuille de partage, ni l’application choisie, '
+    + 'ni le destinataire',
+  !/feuille de partage|Envoyer à votre client|application (?:que vous )?choisi|destinataire|envoi/i.test(collecte));
 }
 
 console.log('');
