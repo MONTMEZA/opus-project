@@ -16,3 +16,5 @@ Les chemins `/tmp/claude-0/…` cités dans ces fichiers sont ceux du dossier
 de travail de la session : les scripts et les journaux de mesure n'y sont
 pas recopiés. Rien de ce dossier n'est encore construit : AUCUN code de
 2c-4 n'est écrit.
+
+- `6-cahier-v3.md` (22/12, après les réponses du propriétaire : Q3 = B, Q4 = B) REMPLACE `6-cahier-v2.md` : c'est désormais LE cahier, celui qui sert ; il se lit seul, et son tableau « Ce qui a changé depuis la v2 » dit tout ce qui bouge.
