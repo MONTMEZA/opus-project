@@ -29,11 +29,27 @@
  *      du PC (un `npm ci` oublié), Opus s'ouvre quand même, et c'est le
  *      partage seul qui ne marche pas. `verifier-imports` exige cette forme.
  *
- * DEUX LIGNES À NE JAMAIS CONFONDRE (la sonde de 2c-4a, M7) : « le module
- * natif manque à cette application » (la sonde dit non : il faut une
- * reconstruction) et « le paquet JavaScript lève en se chargeant » (la sonde
- * dit oui, `paquetCharge()` dit non : `erreurDuPaquet()` rend l'erreur brute,
- * qu'Opus Dev seul affiche).
+ *      CE `try` N'ATTRAPE QUE L'ABSENCE (relecture CODE-1, 22/12/2026,
+ *      MESURÉ avec le vrai polyfill de Metro du dépôt). Un paquet PRÉSENT
+ *      dont le chargement LÈVE (ses constantes natives illisibles…) n'arrive
+ *      pas ici : demandé au RENDU d'un écran, hors de tout chargement de
+ *      module, le `require` passe par `guardedLoadModule`
+ *      (`metro-runtime/src/polyfills/require.js`), qui envoie l'erreur à
+ *      `ErrorUtils.reportFatalError` — l'écran rouge d'Opus Dev, et, dans
+ *      une version publiée, la fermeture d'Opus (DÉDUIT) — puis RENVOIE
+ *      `undefined` sans lever. Ce cas a son repère à lui
+ *      (`paquetAttrapeParMetro`) : jamais « le paquet s'est chargé ».
+ *
+ * TROIS ISSUES À NE JAMAIS CONFONDRE (la sonde de 2c-4a, M7) : « le module
+ * natif est absent ou illisible » (la sonde dit non : il faut, le plus
+ * souvent, une reconstruction — mais `requireOptionalNativeModule` rend
+ * aussi `null` quand les constantes du module lèvent, avec un avertissement
+ * jaune, LU dans `expo-modules-core/src/requireNativeModule.ts`) ; « le
+ * paquet JavaScript a levé, et Metro l'a attrapé » (la sonde dit oui,
+ * `paquetCharge()` dit non, `paquetAttrapeParMetro()` dit oui : le message
+ * est sur l'écran rouge) ; « le paquet a levé jusqu'ici » ou « il s'est
+ * chargé sans sa fonction `open` » (`erreurDuPaquet()` rend l'erreur brute,
+ * qu'Opus Dev seul affiche, ou `null`).
  *
  * LA FEUILLE (`ouvrirLaFeuille`) : les noms des fichiers relus dans le
  * dossier AU MOMENT DE L'APPUI, comparés aux noms attendus
@@ -77,12 +93,16 @@ export function partageDansLApplication() {
 let paquet;
 /* L'erreur levée par son chargement, BRUTE — jamais lue ici. */
 let erreurDuChargement = null;
+/* Vrai quand le `require` a rendu `undefined` SANS lever : Metro a attrapé
+   ce que le chargement du paquet a levé (CODE-1, plus haut). */
+let chargementAttrape = false;
 
 function moduleDePartage() {
   if (paquet !== undefined) return paquet;
   if (!partageDansLApplication()) return null;
   try {
     const charge = require('react-native-share');
+    chargementAttrape = charge === undefined;
     paquet = charge && charge.default && typeof charge.default.open === 'function' ? charge.default : null;
   } catch (e) {
     erreurDuChargement = e;
@@ -101,6 +121,13 @@ export function paquetCharge() {
 export function erreurDuPaquet() {
   moduleDePartage();
   return erreurDuChargement;
+}
+
+/** Le chargement du paquet a-t-il levé SOUS LA GARDE DE METRO (le `require`
+ *  a rendu `undefined`, l'erreur est partie à l'écran rouge) ? (CODE-1.) */
+export function paquetAttrapeParMetro() {
+  moduleDePartage();
+  return chargementAttrape;
 }
 
 /**

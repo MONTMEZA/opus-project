@@ -22146,9 +22146,10 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
         await essai(`hors de l’iPhone (${os})`, { os }, async ({ m, appels }) => {
           const ici = m.partageDansLApplication();
           const charge = m.paquetCharge();
+          const attrape = m.paquetAttrapeParMetro();
           const r = await m.ouvrirLaFeuille(BON);
-          if (ici !== false || charge !== false || appels.sonde.length || appels.require.length || appels.open.length
-            || r.genre !== 'erreur' || r.erreur !== null) return `${ici} ${charge} ${json(appels)} ${json(r)}`;
+          if (ici !== false || charge !== false || attrape !== false || appels.sonde.length || appels.require.length || appels.open.length
+            || r.genre !== 'erreur' || r.erreur !== null) return `${ici} ${charge} ${attrape} ${json(appels)} ${json(r)}`;
           return null;
         });
       }
@@ -22177,7 +22178,7 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
         const err = m.erreurDuPaquet();
         const r = await m.ouvrirLaFeuille(BON);
         const encore = m.paquetCharge();
-        if (charge !== false || err !== E || r.genre !== 'erreur' || r.erreur !== E || encore !== false
+        if (charge !== false || err !== E || r.genre !== 'erreur' || r.erreur !== E || encore !== false || m.paquetAttrapeParMetro() !== false
           || json(appels.require) !== json(['react-native-share']) || appels.open.length) return `${charge} ${err === E} ${json(r)} ${json(appels)}`;
         return null;
       });
@@ -22186,16 +22187,30 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
         await essai(`le paquet chargé ${quoi}`, { paquetCharge: charge }, async ({ m, appels }) => {
           const c = m.paquetCharge();
           const r = await m.ouvrirLaFeuille(BON);
-          if (c !== false || r.genre !== 'erreur' || appels.require.length !== 1 || m.erreurDuPaquet() !== null) return `${c} ${json(r)} ${json(appels)}`;
+          if (c !== false || r.genre !== 'erreur' || appels.require.length !== 1 || m.erreurDuPaquet() !== null
+            || m.paquetAttrapeParMetro() !== false) return `${c} ${json(r)} ${json(appels)} attrapé ${m.paquetAttrapeParMetro()}`;
           return null;
         });
       }
+      /* CODE-1 (relecture du 22/12) : le `require` qui rend `undefined` SANS
+         lever — Metro a attrapé ce que le chargement du paquet a levé
+         (`guardedLoadModule`) — a son repère à lui : `paquetAttrapeParMetro`
+         vrai, aucune erreur brute, rien d'ouvert. */
+      await essai('le paquet attrapé par Metro (le `require` rend `undefined`)', { paquetCharge: () => undefined }, async ({ m, appels }) => {
+        const c = m.paquetCharge();
+        const attrape = m.paquetAttrapeParMetro();
+        const r = await m.ouvrirLaFeuille(BON);
+        if (c !== false || attrape !== true || m.erreurDuPaquet() !== null || r.genre !== 'erreur' || r.erreur !== null
+          || json(appels.require) !== json(['react-native-share']) || appels.open.length) return `${c} ${attrape} ${json(r)} ${json(appels)}`;
+        return null;
+      });
       /* Le chemin heureux : UN appel à `open`, avec UN argument, égal à ce
          que fabrique `optionsDuPartage` (l'ordre des fichiers, `failOnCancel`
          faux, les activités retirées), et l'issue `termine`. */
       await essai('la feuille s’ouvre une fois, avec les options de `optionsDuPartage`', {}, async ({ m, appels }) => {
         const r = await m.ouvrirLaFeuille(BON);
         const r2 = await m.ouvrirLaFeuille(BON);
+        if (m.paquetAttrapeParMetro() !== false) return 'un paquet chargé se dit « attrapé par Metro »';
         if (!isDeepStrictEqual({ ...r }, { genre: 'termine', activite: MAIL }) || !Object.isFrozen(r) || appels.open.length !== 2
           || appels.open.some((a) => a.length !== 1 || !isDeepStrictEqual(a[0], OPTIONS_BON) || a[0].failOnCancel !== false)
           || json(appels.require) !== json(['react-native-share']) || json(appels.noms) !== json([DOSSIER, DOSSIER])) {
@@ -22268,9 +22283,47 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
         return null;
       });
     }
+    /* CODE-1, AVEC LE VRAI POLYFILL `require` DE METRO (celui du dépôt,
+       `metro-runtime/src/polyfills/require.js`, exécuté sous `node`) : un
+       paquet qui LÈVE à son chargement, demandé HORS de tout chargement de
+       module (le rendu de « Mes devis ») — Metro envoie l'erreur à
+       `ErrorUtils.reportFatalError` (l'écran rouge) et le `require` rend
+       `undefined` : la sonde doit le dire « attrapé par Metro », jamais
+       « chargé ». Et la contre-épreuve : demandé PENDANT un chargement de
+       module (sous la garde de Metro), le même paquet LÈVE jusqu'au `try`
+       de `moduleDePartage`, et l'erreur brute est gardée. Si une version
+       future de Metro changeait cela, ces deux lignes rougiraient. */
+    if (fabriquePartage) {
+      const metro = (dansUnChargement) => {
+        const g = {};
+        const fatales = [];
+        g.ErrorUtils = { reportFatalError: (e) => fatales.push(e && e.message) };
+        new Function('global', '__DEV__', '__METRO_GLOBAL_PREFIX__', lire('node_modules/metro-runtime/src/polyfills/require.js'))(g, true, '');
+        g.__d(() => { throw new Error('le paquet lève à son chargement'); }, 1, [], 'react-native-share');
+        const m = fabriquePartage({ OS: 'ios' }, () => ({}), class {}, ENV.optionsDuPartage, ENV.issueDuPartage, ENV.urlsPourLaFeuille,
+          () => [], (spec) => (spec === 'react-native-share' ? g.__r(1) : null));
+        let vu = null;
+        if (dansUnChargement) {
+          g.__d(() => { vu = { charge: m.paquetCharge(), attrape: m.paquetAttrapeParMetro(), erreur: m.erreurDuPaquet() && m.erreurDuPaquet().message }; }, 2, [], 'appelant');
+          g.__r(2);
+        } else vu = { charge: m.paquetCharge(), attrape: m.paquetAttrapeParMetro(), erreur: m.erreurDuPaquet() && m.erreurDuPaquet().message };
+        return { ...vu, fatales };
+      };
+      let auRendu = null;
+      let sousLaGarde = null;
+      try { auRendu = metro(false); sousLaGarde = metro(true); } catch (e) { auRendu = { leve: String(e && e.message) }; }
+      verifier('4a.9 (CODE-1) avec le VRAI polyfill `require` de Metro : un paquet qui lève à son chargement, demandé au RENDU (hors de '
+        + 'tout chargement de module), part à l’écran rouge (`reportFatalError`, une fois), le `require` rend `undefined`, et l’enveloppe '
+        + 'le dit `paquetAttrapeParMetro()` vrai, jamais chargé ni « erreur brute » ; demandé PENDANT un chargement, il lève jusqu’au `try`, '
+        + 'l’erreur brute est gardée, rien ne part à l’écran rouge',
+      isDeepStrictEqual(auRendu, { charge: false, attrape: true, erreur: null, fatales: ['le paquet lève à son chargement'] })
+        && isDeepStrictEqual(sousLaGarde, { charge: false, attrape: false, erreur: 'le paquet lève à son chargement', fatales: [] }),
+      `au rendu ${json(auRendu)} ; sous la garde ${json(sousLaGarde)}`);
+    }
     verifier('4a.9 (T1, T5, CTL-5) le VRAI code de `partage-devis.js`, exécuté avec ses doublures : hors de l’iPhone, `false` AVANT la '
       + 'sonde et rien ne se charge ; la sonde demande « RNShare » et rend `false` sur `null`, `undefined` ou une levée, sans charger le '
-      + 'paquet ; le paquet chargé UNE fois (le résultat gardé), son erreur rendue BRUTE ; `open` appelé une fois par appui, avec UN '
+      + 'paquet ; le paquet chargé UNE fois (le résultat gardé), son erreur rendue BRUTE, un `require` qui rend `undefined` dit « attrapé '
+      + 'par Metro » (CODE-1) et rien d’autre ; `open` appelé une fois par appui, avec UN '
       + 'argument égal à `optionsDuPartage(…)` (les clés en trop de l’appelant ignorées) ; un fichier qui manque, en trop ou absent, ou un '
       + 'dossier qui n’est pas celui d’un envoi → `fichiers_absents`, rien d’ouvert ni chargé ; un rejet, une levée, `null` → `erreur` ; '
       + 'une feuille fermée → `ferme` ; chaque issue gelée ; rien ne lève ni ne bloque',
@@ -22281,11 +22334,11 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
     try {
       const W = await import('../src/lib/partage-devis.web.js');
       const r = await W.ouvrirLaFeuille({ dossier: DOSSIER, attendus: [NOM_PDF] });
-      web = { ici: W.partageDansLApplication(), charge: W.paquetCharge(), erreur: W.erreurDuPaquet(), r: { ...r }, gele: Object.isFrozen(r) };
+      web = { ici: W.partageDansLApplication(), charge: W.paquetCharge(), erreur: W.erreurDuPaquet(), attrape: W.paquetAttrapeParMetro(), r: { ...r }, gele: Object.isFrozen(r) };
     } catch (e) { web = { leve: String(e && e.message) }; }
     verifier('4a.9 bis le jumeau `partage-devis.web.js` ne charge RIEN et ne partage rien : la sonde `false`, le paquet pas chargé, '
-      + 'aucune erreur, et la feuille → `{ genre: \'erreur\', erreur: null }`, gelée',
-    !chargeQuelqueChose(PW_SRC) && isDeepStrictEqual(web, { ici: false, charge: false, erreur: null, r: { genre: 'erreur', erreur: null }, gele: true }),
+      + 'aucune erreur, rien d’attrapé, et la feuille → `{ genre: \'erreur\', erreur: null }`, gelée',
+    !chargeQuelqueChose(PW_SRC) && isDeepStrictEqual(web, { ici: false, charge: false, erreur: null, attrape: false, r: { genre: 'erreur', erreur: null }, gele: true }),
     json(web));
   }
 
@@ -22301,12 +22354,12 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
     const ES_SRC = sansCommentairesJs(lire('src/lib/essai-du-partage.js'));
     const ATTENDUS = {
       react: [],
-      'react-native': ['Image', 'StyleSheet', 'Text', 'View'],
+      'react-native': ['AppState', 'Image', 'StyleSheet', 'Text', 'View'],
       'expo-image-picker': [],
       'expo-file-system': ['File'],
       '../theme': ['C', 'F', 'S', 'T as TAILLES', 'interligne'],
       '../components/ui': ['BtnOutline'],
-      './partage-devis': ['erreurDuPaquet', 'ouvrirLaFeuille', 'paquetCharge', 'partageDansLApplication'],
+      './partage-devis': ['erreurDuPaquet', 'ouvrirLaFeuille', 'paquetAttrapeParMetro', 'paquetCharge', 'partageDansLApplication'],
       './fichiers-envoi': ['dossierDUnEnvoi', 'effacerLesEnvois', 'nomsDans', 'tailleDe', 'telecharger'],
       '../data/photos-demo': ['photoDemo'],
     };
@@ -22315,7 +22368,7 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
     const mods = modulesDe(ES_SRC);
     const requires = [...ES_SRC.matchAll(/\brequire\s*\(\s*(['"`])([^'"`]*)\1\s*\)/g)].map((m) => m[2]);
     const sousDev = [...ES_SRC.matchAll(/return __DEV__ \? require\('([^']+)'\)\.(\w+) : null;/g)].map((m) => `${m[1]}#${m[2]}`);
-    verifier('4a.10 `essai-du-partage.js` n’importe que React, `react-native` (View, Text, Image, StyleSheet), `expo-image-picker`, '
+    verifier('4a.10 `essai-du-partage.js` n’importe que React, `react-native` (View, Text, Image, StyleSheet, AppState), `expo-image-picker`, '
       + '`expo-file-system` (File), le thème, `BtnOutline`, `./partage-devis` et `./fichiers-envoi` (SANS extension), et `photoDemo`, nom par '
       + 'nom ; ses TROIS `require` (les textes d’Opus Dev, le PDF témoin, le logo de démonstration) écrits chacun « return __DEV__ ? '
       + 'require(…).X : null; » (M0, H.4) ; ni `import()`, ni le paquet du partage, ni « RNShare », ni un numéro de devis (T26)',
@@ -22332,13 +22385,19 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
     const LOGO = (/export const LOGO_DEMO = '([^']+)';/.exec(lire('src/data/apercu-exemples.js')) || [])[1] || null;
     const NOMS_SONDE = ['React', 'View', 'Text', 'Image', 'StyleSheet', 'ImagePicker', 'File', 'C', 'F', 'TAILLES', 'S', 'interligne',
       'BtnOutline', 'partageDansLApplication', 'paquetCharge', 'erreurDuPaquet', 'ouvrirLaFeuille', 'dossierDUnEnvoi', 'telecharger',
-      'tailleDe', 'nomsDans', 'effacerLesEnvois', 'photoDemo', 'require', '__DEV__'];
+      'tailleDe', 'nomsDans', 'effacerLesEnvois', 'photoDemo', 'require', '__DEV__',
+      /* Les corrections du 22/12 : `AppState` (MES-1), `paquetAttrapeParMetro`
+         (CODE-1), et le minuteur de la pause de TEL-1 — une DOUBLURE : sans
+         elle, `setTimeout` serait celui de `node`, et la pause attendrait
+         pour de vrai. */
+      'AppState', 'paquetAttrapeParMetro', 'setTimeout'];
     let fabriqueSonde = null;
     let erreurSonde = null;
     try { fabriqueSonde = moduleExecute('src/lib/essai-du-partage.js', NOMS_SONDE); } catch (e) { erreurSonde = String(e && e.message); }
     const MAIL = 'com.apple.UIKit.activity.Mail';
     const SERVIE = 'http://192.168.1.8:8081/assets/assets/demo/peinture-mur.jpg?platform=ios&hash=5f2c';
     const INCONNUE = 'http://192.168.1.8:8081/essai-du-partage-opus/adresse-inconnue.jpg';
+    const LONG = 'http://192.168.1.8:8081/index.bundle?platform=ios&dev=true&minify=false';
     /* Les doublures. `j` garde tout ce que le code a fait, dans l'ordre
        (`ordre`) : les effacements, les dossiers neufs, les fichiers écrits
        et copiés, les feuilles ouvertes (avec leur argument), les
@@ -22346,11 +22405,28 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
        promesse que le scénario tient (`resoudre`). */
     const monterSonde = ({
       dev = true, partage = true, charge = true, erreurPaquet = null, permis = true, photos = [], taillePhoto = 3000000,
-      telechargements = [], dossierNul = false, presents = null,
+      telechargements = [], dossierNul = false, presents = null, attrape = false, dossierLeve = false,
     } = {}) => {
       const j = {
         ordre: [], effacer: 0, dossiers: [], ecrits: [], copies: [], feuilles: [], tele: [], picker: [], requires: [], charge: 0,
-        cleanups: [], rendus: [],
+        cleanups: [], rendus: [], pauses: [], supprimes: [], ecouteurs: [], retires: 0,
+      };
+      /* `emettre(etat)` : Opus change d'état (`AppState`), pour chaque écouteur posé. */
+      j.emettre = (etat) => { j.ecouteurs.forEach((f) => f(etat)); };
+      const AppStateFaux = {
+        addEventListener: (type, fn) => {
+          j.ordre.push(`écoute ${type}`);
+          j.ecouteurs.push(fn);
+          return { remove: () => { j.retires += 1; j.ecouteurs = j.ecouteurs.filter((x) => x !== fn); } };
+        },
+      };
+      /* Le minuteur de la pause : il note sa durée, et rend la main au tour
+         suivant (« fin de pause ») — rien n'attend pour de vrai. */
+      const minuteurFaux = (fn, ms) => {
+        j.ordre.push('pause');
+        j.pauses.push(ms);
+        setImmediate(() => { j.ordre.push('fin de pause'); fn(); });
+        return 0;
       };
       const disque = new Map();
       let n = 0;
@@ -22366,6 +22442,11 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
           j.ordre.push('copier');
           j.copies.push({ de: this.uri, vers: dest.uri });
           disque.set(dest.uri, taillePhoto);
+        }
+        delete() {
+          j.ordre.push('supprimer');
+          j.supprimes.push(this.uri);
+          disque.delete(this.uri);
         }
       }
       const resolveurs = [];
@@ -22399,7 +22480,9 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
       };
       const React = {
         createElement: (type, props, ...enfants) => ({ type, props: props || {}, enfants: enfants.flat() }),
-        useState: (v) => [v, () => {}],
+        /* Le setter COMPTE les rendus demandés (banc C4, S26 à S28) : un
+           écran qui ne s'abonne pas, ou une annonce oubliée, se voit. */
+        useState: (v) => [v, () => { j.rendus.push(1); }],
         useEffect: (fn) => { const c = fn(); if (typeof c === 'function') j.cleanups.push(c); },
       };
       const BtnOutline = function BtnOutline() { return null; };
@@ -22410,7 +22493,15 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
         () => { j.charge += 1; return charge; },
         () => erreurPaquet,
         feuille,
-        () => { j.ordre.push('dossier'); if (dossierNul) return null; n += 1; const d = `${CACHES}/devis-envois/0b0c1d2e-3f40-4a51-8b62-73849a5b6c${String(n).padStart(2, '0')}/`; j.dossiers.push(d); return d; },
+        () => {
+          j.ordre.push('dossier');
+          if (dossierLeve) throw Object.assign(new Error('boum $& dossier'), { code: 'E_BANC' });
+          if (dossierNul) return null;
+          n += 1;
+          const d = `${CACHES}/devis-envois/0b0c1d2e-3f40-4a51-8b62-73849a5b6c${String(n).padStart(2, '0')}/`;
+          j.dossiers.push(d);
+          return d;
+        },
         tele,
         (uri) => (disque.has(uri) ? disque.get(uri) : null),
         (dossier) => (presents ? presents(dossier) : [...disque.keys()].filter((u) => u.startsWith(dossier)).map((u) => decodeURIComponent(u.slice(dossier.length)))),
@@ -22418,11 +22509,19 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
         (cle) => (cle === 'demo:peinture-mur' ? { image: 'servie' } : null),
         requireFaux,
         dev,
+        AppStateFaux,
+        () => attrape,
+        minuteurFaux,
       );
       /* `resoudre(r)` tient la DERNIÈRE feuille ouverte ; `resoudre(r, i)`, la i-ième. */
       return { m, j, disque, resoudre: (r, i = resolveurs.length - 1) => resolveurs[i] && resolveurs[i](r) };
     };
     const attendre = () => new Promise((ok) => { setImmediate(ok); });
+    /* Attendre, tour après tour, qu'une condition devienne vraie (au plus 200 tours). */
+    const jusqua = async (cond) => { for (let i = 0; i < 200 && !cond(); i += 1) await attendre(); };
+    /* Les doublures d'un scénario, pour qu'un téléchargement simulé puisse
+       faire changer Opus d'état PENDANT la boucle (MES-1). */
+    let j4 = null;
     const fautes = [];
     const scenario = async (quoi, reglages, fn) => {
       try {
@@ -22578,12 +22677,15 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
       await scenario('essai D', { photos: [{ uri: 'file:///var/mobile/Containers/Data/Application/X/Library/Caches/ImagePicker/1F2E.HEIC' }] },
         async ({ m, j, resoudre }) => {
           const p = m.lancerUnEssai('D');
-          await attendre(); await attendre();
+          await jusqua(() => j.feuilles.length > 0);
           const photo = remplirT(TX.nomPhoto, { n: 1, ext: 'heic' });
           const o = j.picker[0];
           if (json(o) !== json({ mediaTypes: ['images'], allowsEditing: false, quality: 1, exif: false, base64: false,
             preferredAssetRepresentationMode: 'current', allowsMultipleSelection: false, selectionLimit: 1 })) return `photothèque ${json(o)}`;
-          if (json(j.ordre) !== json(['effacer', 'permission', 'photothèque', 'dossier', 'ecrire', 'copier', 'feuille'])) return `ordre ${json(j.ordre)}`;
+          /* TEL-1 : la feuille n'est demandée qu'APRÈS la pause de 800 ms
+             (attendue : « fin de pause » avant « feuille »). */
+          if (json(j.ordre) !== json(['effacer', 'permission', 'photothèque', 'dossier', 'ecrire', 'copier', 'pause', 'fin de pause', 'feuille'])) return `ordre ${json(j.ordre)}`;
+          if (json(j.pauses) !== json([800])) return `pause ${json(j.pauses)}, attendue [800] (TEL-1)`;
           if (j.copies[0].vers !== `${j.dossiers[0]}${encodeURIComponent(photo)}` || json(j.feuilles[0].attendus) !== json([TX.nomPdf, photo])) return json(j.feuilles[0]);
           resoudre(Object.freeze({ genre: 'termine', activite: MAIL }));
           await p;
@@ -22594,9 +22696,10 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
          20 Mo, la ligne le dit. */
       await scenario('essai E', { photos: [1, 2, 3].map((i) => ({ uri: `file:///x/ImagePicker/${i}.jpeg` })) }, async ({ m, j, resoudre }) => {
         const p = m.lancerUnEssai('E');
-        await attendre(); await attendre(); await attendre(); await attendre();
+        await jusqua(() => j.feuilles.length > 0);
         const o = j.picker[0];
         if (o.allowsMultipleSelection !== true || o.selectionLimit !== 0 || o.quality !== 1) return `photothèque ${json(o)}`;
+        if (json(j.ordre.slice(-3)) !== json(['pause', 'fin de pause', 'feuille']) || json(j.pauses) !== json([800])) return `pause (TEL-1) ${json(j.ordre)} ${json(j.pauses)}`;
         const noms = [1, 2, 3].map((i) => remplirT(TX.nomPhoto, { n: i, ext: 'jpeg' }));
         if (j.ecrits.length !== 0 || json(j.feuilles[0].attendus) !== json(noms)) return json(j.feuilles[0]);
         resoudre(Object.freeze({ genre: 'termine', activite: MAIL }));
@@ -22604,34 +22707,101 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
         const l = m.lignesDuResultat(TX);
         return l.includes(remplirT(TX.moinsDeVingtMo, { poids: 9000000 })) ? null : json(l);
       });
-      /* F : trois téléchargements par `telecharger`, en deux appuis ;
-         aucune feuille ; les rejets BRUTS. */
+      /* F : des téléchargements par `telecharger`, en TROIS appuis ; aucune
+         feuille ; les rejets BRUTS. Le troisième appui (MES-1) : le paquet
+         de développement, en boucle, pendant que l'application change
+         d'état — et la ligne dit si la mesure est faite. */
       {
         const REJET = Object.assign(new Error('Impossible de télécharger : 404'), { code: 'ERR_UNABLE_TO_DOWNLOAD' });
         const AVION = Object.assign(new Error('La connexion Internet semble interrompue.'), { code: 'ERR_UNABLE_TO_DOWNLOAD' });
-        await scenario('essai F', {
-          telechargements: [(d, nom) => ({ ok: true, uri: `${d}${encodeURIComponent(nom)}`, octets: 1234 }),
-            { ok: false, erreur: REJET, raison: null }, { ok: false, erreur: AVION, raison: 'delai' }],
-        }, async ({ m, j }) => {
+        const PERDU = Object.assign(new Error('La connexion réseau a été perdue. $&'), { code: 'ERR_UNABLE_TO_DOWNLOAD' });
+        const OK = (d, nom) => ({ ok: true, uri: `${d}${encodeURIComponent(nom)}`, octets: 1234 });
+        const ligneAttendue1 = () => [
+          remplirT(TX.adresseServie, { adresse: SERVIE }),
+          remplirT(TX.telechargementServi, { issue: remplirT(TX.telechargeOk, { octets: 1234 }) }),
+          remplirT(TX.telechargementInconnu, { issue: remplirT(TX.telechargeRefus, { code: 'ERR_UNABLE_TO_DOWNLOAD', message: REJET.message, raison: TX.valeurAbsente }) }),
+        ];
+        /* Les durées réelles (en millisecondes) remplacées par « N ». */
+        const sansDurees = (x) => String(x).replace(/\d+ ms/g, 'N ms');
+        const ligneAvion = remplirT(TX.telechargementAvion, { issue: remplirT(TX.telechargeRefus, { code: 'ERR_UNABLE_TO_DOWNLOAD', message: AVION.message, raison: 'delai' }) });
+        /* Le troisième appui SANS changement d'état : la boucle va au bout
+           (30 téléchargements), chaque fichier effacé aussitôt, et la ligne
+           dit que la mesure n'est pas faite. */
+        await scenario('essai F', { telechargements: [OK, { ok: false, erreur: REJET, raison: null }, { ok: false, erreur: AVION, raison: 'delai' }] }, async ({ m, j }) => {
           await m.lancerUnEssai('F');
           const l1 = m.lignesDuResultat(TX);
           if (j.tele.length !== 2 || j.tele[0].url !== SERVIE || j.tele[1].url !== INCONNUE
             || j.tele[0].nom !== remplirT(TX.nomTelechargement, { n: 1 }) || j.tele[1].nom !== remplirT(TX.nomTelechargement, { n: 2 })
             || !j.tele.every((t) => json(t.options) === json({ delai: 20000 })) || j.feuilles.length !== 0) return `phase 1 ${json(j.tele)}`;
-          const attendu1 = [
-            remplirT(TX.adresseServie, { adresse: SERVIE }),
-            remplirT(TX.telechargementServi, { issue: remplirT(TX.telechargeOk, { octets: 1234 }) }),
-            remplirT(TX.telechargementInconnu, { issue: remplirT(TX.telechargeRefus, { code: 'ERR_UNABLE_TO_DOWNLOAD', message: REJET.message, raison: TX.valeurAbsente }) }),
-            TX.attendreAvion,
-          ];
-          if (json(l1.slice(0, 4)) !== json(attendu1) || m.etatDeLEssai().phaseF === null) return `lignes 1 ${json(l1)}`;
+          if (json(l1.slice(0, 4)) !== json([...ligneAttendue1(), TX.attendreAvion]) || m.etatDeLEssai().phaseF === null) return `lignes 1 ${json(l1)}`;
           await m.lancerUnEssai('F');
           const l2 = m.lignesDuResultat(TX);
           if (j.tele.length !== 3 || j.tele[2].url !== SERVIE || j.tele[2].nom !== remplirT(TX.nomTelechargement, { n: 3 })) return `phase 2 ${json(j.tele)}`;
-          const attendu2 = [...attendu1.slice(0, 3),
-            remplirT(TX.telechargementAvion, { issue: remplirT(TX.telechargeRefus, { code: 'ERR_UNABLE_TO_DOWNLOAD', message: AVION.message, raison: 'delai' }) })];
-          if (json(l2.slice(0, 4)) !== json(attendu2) || l2.includes(TX.attendreAvion) || m.etatDeLEssai().phaseF !== null) return `lignes 2 ${json(l2)}`;
-          return j.effacer === 2 && j.feuilles.length === 0 ? null : `effacer ${j.effacer}`;
+          if (json(l2.slice(0, 5)) !== json([...ligneAttendue1(), ligneAvion, TX.attendreLong]) || l2.includes(TX.attendreAvion)
+            || m.etatDeLEssai().phaseF === null) return `lignes 2 ${json(l2)}`;
+          await m.lancerUnEssai('F');
+          const l3 = m.lignesDuResultat(TX);
+          const longs = j.tele.slice(3);
+          if (longs.length !== 30 || !longs.every((x, k) => x.url === LONG && x.nom === remplirT(TX.nomTelechargementLong, { n: k + 1 })
+            && json(x.options) === json({ delai: 120000 }))) return `phase 3 : ${longs.length} téléchargement(s) ${json(longs.slice(0, 2))}`;
+          if (j.supprimes.length !== 30 || j.ecouteurs.length !== 0 || j.retires !== 1) return `boucle : ${j.supprimes.length} effacé(s), écouteurs ${j.ecouteurs.length}, retirés ${j.retires}`;
+          const debutL3 = [...ligneAttendue1(), ligneAvion];
+          if (json(l3.slice(0, 4)) !== json(debutL3) || sansDurees(l3[4]) !== remplirT(TX.longTaches, { nombre: 30, duree: 'N' })
+            || l3[5] !== remplirT(TX.longEtats, { etats: TX.etatsVides }) || l3[6] !== TX.longSansArrierePlan
+            || l3.includes(TX.attendreLong) || l3.includes(TX.attendreAvion) || m.etatDeLEssai().phaseF !== null) return `lignes 3 ${json(l3)}`;
+          return j.effacer === 3 && j.feuilles.length === 0 ? null : `effacer ${j.effacer}`;
+        });
+        /* MES-1 : Opus quitte l'écran PENDANT le deuxième téléchargement
+           long, qui échoue — la boucle s'arrête au refus, et c'est lui qui
+           est mesuré, BRUT ; l'écouteur est retiré. */
+        await scenario('essai F, l’arrière-plan pendant un téléchargement', {
+          telechargements: [OK, OK, OK, OK, () => { j4.emettre('inactive'); j4.emettre('background'); return { ok: false, erreur: PERDU, raison: null }; }],
+        }, async ({ m, j }) => {
+          j4 = j;
+          await m.lancerUnEssai('F');
+          await m.lancerUnEssai('F');
+          await m.lancerUnEssai('F');
+          const l = m.lignesDuResultat(TX);
+          if (j.tele.length !== 5 || j.supprimes.length !== 1 || j.retires !== 1 || j.ecouteurs.length !== 0) return `boucle ${j.tele.length} ${j.supprimes.length} ${j.retires}`;
+          const attendu = [
+            remplirT(TX.longTaches, { nombre: 2, duree: 'N' }),
+            remplirT(TX.longEtats, { etats: [remplirT(TX.etatA, { etat: 'inactive', a: 'N' }), remplirT(TX.etatA, { etat: 'background', a: 'N' })].join(', ') }),
+            remplirT(TX.longMesure, { debut: 'N', fin: 'N', issue: remplirT(TX.telechargeRefus, { code: 'ERR_UNABLE_TO_DOWNLOAD', message: PERDU.message, raison: TX.valeurAbsente }) }),
+          ];
+          return json(l.slice(4, 7).map(sansDurees)) === json(attendu) && !l.includes(TX.longSansArrierePlan) ? null : `lignes ${json(l)}`;
+        });
+        /* …et quand Opus revient (`active` après un départ), la boucle
+           s'arrête après le téléchargement en cours ; le mesuré est celui
+           pendant lequel Opus est parti (le premier, 1234 octets — pas le
+           second, 5678, pendant lequel il est revenu). Pendant la boucle, l'aide dit
+           d'aller à l'écran d'accueil ; pendant les deux premiers appuis,
+           d'attendre — jamais l'aide de la feuille de partage. */
+        let enAttente = null;
+        let lignesPendantLong = null;
+        let lignesPendant1 = null;
+        await scenario('essai F, le retour arrête la boucle', {
+          telechargements: [(d, nom) => new Promise((ok) => { enAttente = () => ok(OK(d, nom)); }), OK, OK,
+            (d, nom) => { lignesPendantLong = j4.m.lignesDuResultat(TX); j4.j.emettre('inactive'); return OK(d, nom); },
+            (d, nom) => { j4.j.emettre('active'); return { ok: true, uri: `${d}${encodeURIComponent(nom)}`, octets: 5678 }; }, OK],
+        }, async ({ m, j }) => {
+          j4 = { m, j };
+          const p = m.lancerUnEssai('F');
+          await jusqua(() => enAttente !== null);
+          lignesPendant1 = m.lignesDuResultat(TX);
+          enAttente();
+          await p;
+          await m.lancerUnEssai('F');
+          await m.lancerUnEssai('F');
+          const l = m.lignesDuResultat(TX);
+          if (json(lignesPendant1) !== json([remplirT(TX.enCours, { lettre: 'F' }), TX.aideTelechargement])) return `aide des deux premiers appuis ${json(lignesPendant1)}`;
+          if (json(lignesPendantLong) !== json([remplirT(TX.enCours, { lettre: 'F' }), TX.aideLong])) return `aide de la boucle ${json(lignesPendantLong)}`;
+          if (j.tele.length !== 5) return `la boucle ne s’arrête pas au retour : ${j.tele.length - 3} téléchargement(s) long(s)`;
+          const attendu = [
+            remplirT(TX.longTaches, { nombre: 2, duree: 'N' }),
+            remplirT(TX.longEtats, { etats: [remplirT(TX.etatA, { etat: 'inactive', a: 'N' }), remplirT(TX.etatA, { etat: 'active', a: 'N' })].join(', ') }),
+            remplirT(TX.longMesure, { debut: 'N', fin: 'N', issue: remplirT(TX.telechargeOk, { octets: 1234 }) }),
+          ];
+          return json(l.slice(4, 7).map(sansDurees)) === json(attendu) ? null : `lignes ${json(l)}`;
         });
       }
       /* Les deux lignes d'état (M7) : le paquet n'est jamais chargé quand
@@ -22641,6 +22811,11 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
         [{ partage: true, charge: true }, [TX.partageOui, TX.paquetOui], 1],
         [{ partage: true, charge: false, erreurPaquet: new Error('boum $1') }, [TX.partageOui, remplirT(TX.paquetNon, { erreur: 'boum $1' })], 1],
         [{ partage: true, charge: false, erreurPaquet: null }, [TX.partageOui, remplirT(TX.paquetNon, { erreur: TX.paquetSansOpen })], 1],
+        /* CODE-1, EN LE DISANT : un `require` qui rend `undefined` (Metro a
+           attrapé l'erreur et l'a montrée sur l'écran rouge) ne se dit plus
+           « s'est chargé, mais sans sa fonction open » : la ligne renvoie à
+           l'écran rouge. */
+        [{ partage: true, charge: false, erreurPaquet: null, attrape: true }, [TX.partageOui, remplirT(TX.paquetNon, { erreur: TX.paquetAttrape })], 1],
       ]) {
         await scenario(`lignes d’état ${json(reglages)}`, reglages, async ({ m, j }) => {
           const l = m.lignesDEtat(TX);
@@ -22670,11 +22845,41 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
         return m.etatDeLEssai().enCours === null && m.lignesDuResultat(TX)[0] === remplirT(TX.abandonne, { lettre: 'A' })
           ? null : 'le démontage ne relâche pas le verrou';
       });
+      /* BANC C3 (S18) : un essai qui LÈVE rend la main, relâche le verrou,
+         et la ligne le dit, brute (le filet de `lancerUnEssai`). */
+      await scenario('un essai qui lève (banc C3)', { dossierLeve: true }, async ({ m }) => {
+        const r = await m.lancerUnEssai('A');
+        const l = m.lignesDuResultat(TX);
+        if (r !== true || m.etatDeLEssai().enCours !== null) return `verrou ${r} ${json(m.etatDeLEssai().enCours)}`;
+        return l[0] === remplirT(TX.resultatLeve, { lettre: 'A', message: 'boum $& dossier' }) ? null : json(l);
+      });
+      /* BANC C4 (S26 à S28) : l'écran est PRÉVENU du début et de la fin
+         d'un essai — il demande un rendu à chacun —, et plus après son
+         démontage. */
+      await scenario('l’écran prévenu (banc C4)', {}, async ({ m, j, resoudre }) => {
+        const btn = (r) => r.enfants.filter((e) => e && e.type && e.type.name === 'BtnOutline');
+        const b = btn(m.EssaiDuPartage())[0];
+        const avant = j.rendus.length;
+        b.props.onPress();
+        await attendre();
+        const debut = j.rendus.length;
+        resoudre(Object.freeze({ genre: 'ferme', activite: '' }));
+        await attendre(); await attendre();
+        const fin = j.rendus.length;
+        j.cleanups.forEach((c) => c());
+        const apres = j.rendus.length;
+        const pB = m.lancerUnEssai('B');
+        await attendre();
+        resoudre(Object.freeze({ genre: 'ferme', activite: '' }));
+        await pB;
+        return debut > avant && fin > debut && j.rendus.length === apres
+          ? null : `rendus demandés ${avant} → ${debut} (début) → ${fin} (fin) → ${j.rendus.length} (après le démontage, ${apres} attendus)`;
+      });
       /* T26 : chaque fichier écrit, copié ou téléchargé par la sonde porte
          un nom INVENTÉ, accepté par `estUnNomDeFichierPrepare`, sans aucun
          numéro de devis. */
       const nomsSonde = [TX.nomPdf, TX.nomPng, TX.nomPngAccentue, remplirT(TX.nomPhoto, { n: 1, ext: 'heic' }),
-        remplirT(TX.nomTelechargement, { n: 3 })];
+        remplirT(TX.nomTelechargement, { n: 3 }), remplirT(TX.nomTelechargementLong, { n: 30 })];
       if (!nomsSonde.every((x) => ENV.estUnNomDeFichierPrepare(x) && !/DEV-\d/.test(x) && x.startsWith('Essai du partage Opus - '))) {
         fautes.push(`noms ${json(nomsSonde)}`);
       }
@@ -22683,9 +22888,11 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
       + 'second refusé, « Essai X en cours… »), les envois précédents effacés EN TÊTE de chaque essai et JAMAIS à la résolution de la '
       + 'feuille ; A, B, C : le PDF témoin et le logo de démonstration écrits en base64 sous des noms inventés (C accentué, B avec l’objet '
       + 'et le message d’essai) ; D et E : la Photothèque, telle quelle (`quality: 1`, forme d’origine), D avec le PDF, E sans limite et '
-      + 'sous 20 Mo dit ; F : trois téléchargements en deux appuis, sans feuille, rejets BRUTS ; « fichiers encore là » RELU à chaque '
+      + 'sous 20 Mo dit, la feuille demandée APRÈS une pause de 800 ms (TEL-1) ; F : des téléchargements en trois appuis, sans feuille, '
+      + 'rejets BRUTS, le troisième en boucle pendant l’arrière-plan, la mesure dite faite ou non (MES-1) ; un essai qui lève relâche le '
+      + 'verrou (C3) ; l’écran prévenu du début et de la fin (C4) ; « fichiers encore là » RELU à chaque '
       + 'affichage ; l’abandon relâche le verrou, une réponse tardive ne prend jamais la place d’un essai plus récent ; les deux lignes '
-      + 'd’état (le paquet jamais chargé sans le module natif) ; rien sans `__DEV__`',
+      + 'd’état (le paquet jamais chargé sans le module natif ; « attrapé par Metro » dit à part, CODE-1) ; rien sans `__DEV__`',
     fautes.length === 0, fautes.join(' | '));
   }
   /* ---------------------------------------------------------------- */

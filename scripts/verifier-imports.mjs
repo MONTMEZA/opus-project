@@ -334,6 +334,21 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
      formes ; et `src/data/mentions-devis.js`, les textes IMPRIMÉS, ne charge
      RIEN. */
   const versScripts = [];
+  /* C6 (banc de 2c-4a, 22/12/2026) : QUI CHARGE L'ENVELOPPE DU PARTAGE.
+     La règle des enveloppes tient `react-native-share` dans
+     `partage-devis.js` ; mais un fichier PUBLIÉ qui importe
+     `partage-devis` (pour lire la sonde au rendu, par exemple) fait entrer
+     le paquet dans la version publiée — et rien ici ne le voyait : le
+     parcours du démarrage ne suit que les chargements du niveau du module,
+     et le `require` du paquet est dans `moduleDePartage`. Seul
+     `lire-exports` (le job GitHub) l'aurait refusé. D'où une liste FERMÉE
+     des fichiers qui chargent `partage-devis` (ou son jumeau), sous toutes
+     les formes : en 2c-4a, la SEULE sonde d'Opus Dev, chargée par « Mes
+     devis » sous `__DEV__ ? require(…) : null` (4a.11 de `verifier-devis`).
+     2c-4b y ajoutera la fiche d'un devis validé EN LE DISANT, dans le même
+     commit que l'inversion de la marque du paquet dans `lire-exports`. */
+  const CHARGEURS_DU_PARTAGE = ['src/lib/essai-du-partage.js'];
+  const chargeursDuPartage = [];
   const chargesDesMentions = [];
   const importsDynamiques = [];
   /* 2c-3b-4b, étape 0 — pC (décision 6 du propriétaire, 15/12/2026) : LES
@@ -396,6 +411,9 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
         if (!/^(src\/|App(\.js)?$|index(\.js)?$|assets\/|package\.json$|app\.json$)/.test(cible)) {
           versScripts.push(`${f}:${ligne(n)} → ${forme} '${spec}' (${cible})`);
         }
+        if (cible.replace(/(?:\.web)?(?:\.js)?$/, '') === 'src/lib/partage-devis') {
+          chargeursDuPartage.push({ f, quoi: `${f}:${ligne(n)} → ${forme} '${spec}'` });
+        }
       }
       if (f === 'src/data/mentions-devis.js') chargesDesMentions.push(`${ligne(n)} → ${forme} '${spec}'`);
       if (spec === ICONES || spec.startsWith(`${ICONES}/`)) {
@@ -450,6 +468,13 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
   verifier('2c-2 : rien de `src/`, `App.js` ni `index.js` ne charge un fichier hors de `src/` (ni `scripts/donnees/`, les sources, '
     + 'la liste des mentions, la grille et les mots interdits, qui ne s’impriment pas)', versScripts.length === 0,
   `${versScripts.join('\n      ')}\n      → hors du paquet, par décision (EC17)`);
+  {
+    const fichiersDuPartage = [...new Set(chargeursDuPartage.map((c) => c.f))].sort();
+    verifier(`2c-4a (C6) : l’enveloppe du partage (\`partage-devis\`, ou son jumeau) n’est chargée que par ${CHARGEURS_DU_PARTAGE.join(', ')}, `
+      + 'sous toutes les formes — un fichier publié qui l’importerait ferait entrer `react-native-share` dans la version publiée',
+    JSON.stringify(fichiersDuPartage) === JSON.stringify([...CHARGEURS_DU_PARTAGE].sort()),
+    `chargé par : ${chargeursDuPartage.map((c) => c.quoi).join(' | ') || 'personne'}\n      → la liste se DÉCIDE ici (2c-4b : la fiche, avec lire-exports)`);
+  }
   verifier('2c-2 : `src/data/mentions-devis.js`, les textes imprimés, ne charge RIEN (et il est bien lu)',
     lus.includes('src/data/mentions-devis.js') && chargesDesMentions.length === 0, chargesDesMentions.join(' | '));
   verifier(`${Object.keys(ENVELOPPES).join(', ')} : chargés nulle part hors de leur enveloppe`,

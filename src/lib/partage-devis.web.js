@@ -23,6 +23,10 @@ export function erreurDuPaquet() {
   return null;
 }
 
+export function paquetAttrapeParMetro() {
+  return false;
+}
+
 export async function ouvrirLaFeuille() {
   return Object.freeze({ genre: 'erreur', erreur: null });
 }

@@ -14,7 +14,10 @@
  * D'EFFACEMENT de T13, jouée telle quelle (essai C) ; ce que Mail fait de
  * vraies photos de plusieurs Mo, et au-delà de 20 Mo (essais D et E) ; les
  * erreurs EXACTES d'un téléchargement (essai F), pour que la classification
- * de 2c-4b soit écrite sur des formes mesurées.
+ * de 2c-4b soit écrite sur des formes mesurées ; et ce que devient un
+ * téléchargement EN COURS quand Opus passe en arrière-plan (essai F,
+ * troisième appui, MES-1 : la règle `refusArrierePlan` de 2c-4b, cahier
+ * §9.2).
  *
  * CE QU'ELLE N'EST PAS
  * --------------------
@@ -70,13 +73,13 @@
  * §3.1, E23 ; la règle du compteur d'images du 17/10).
  */
 import React from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
+import { View, Text, Image, StyleSheet, AppState } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import { C, F, T as TAILLES, S, interligne } from '../theme';
 import { BtnOutline } from '../components/ui';
 import {
-  partageDansLApplication, paquetCharge, erreurDuPaquet, ouvrirLaFeuille,
+  partageDansLApplication, paquetCharge, erreurDuPaquet, paquetAttrapeParMetro, ouvrirLaFeuille,
 } from './partage-devis';
 import {
   dossierDUnEnvoi, telecharger, tailleDe, nomsDans, effacerLesEnvois,
@@ -93,6 +96,24 @@ const PHOTO_SERVIE = 'demo:peinture-mur';
 const CHEMIN_INCONNU = '/essai-du-partage-opus/adresse-inconnue.jpg';
 /* Le délai d'un téléchargement de l'essai F, en millisecondes. */
 const DELAI_D_UN_TELECHARGEMENT = 20000;
+/* LE TROISIÈME APPUI DE L'ESSAI F (MES-1) : le paquet de développement
+   d'Opus, servi par le même serveur — un gros fichier (17 580 238 octets,
+   MESURÉ le 22/12 sur un serveur du conteneur ; servi en 0,13 s une fois
+   prêt, mais la PREMIÈRE demande de cette variante fait d'abord tout
+   transformer au serveur : 12 à 20 s ici). Téléchargé EN BOUCLE, au plus 30
+   fois et 90 s, chaque essai avec un délai de 120 s. */
+const CHEMIN_DU_LONG = '/index.bundle?platform=ios&dev=true&minify=false';
+const DELAI_D_UN_LONG = 120000;
+const DUREE_MAX_DES_LONGS = 90000;
+const NOMBRE_MAX_DE_LONGS = 30;
+/* TEL-1 (relecture du 22/12, DÉDUIT de `expo-image-picker` 57.0.22 et de
+   `RCTPresentedViewController`) : la Photothèque rend la main PENDANT
+   qu'elle se ferme (les photos sont copiées avant `dismiss(animated:)`,
+   `ImagePickerHandler.swift`), et une feuille demandée aussitôt serait
+   présentée sur un écran qui présente encore le sélecteur — iOS peut la
+   refuser sans répondre. D'où une pause de 800 ms, au-delà de l'animation
+   de fermeture (environ 0,3 à 0,5 s), avant d'ouvrir la feuille. */
+const PAUSE_APRES_LES_PHOTOS = 800;
 /* Le seuil de l'essai E : 20 Mo, au-delà duquel Mail propose un lien. */
 const VINGT_MO = 20 * 1024 * 1024;
 
@@ -130,8 +151,9 @@ function brut(valeur, T) {
      - `dernier` : le dernier résultat, gelé, ou `null` ;
      - `dernierJeton` : le jeton du dernier essai COMMENCÉ — une réponse
        tardive ne remplace le résultat que s'il est encore le sien ;
-     - `phaseF` : les deux premiers téléchargements de l'essai F, en attente
-       du troisième (en mode avion), ou `null`. */
+     - `phaseF` : les téléchargements déjà faits de l'essai F (deux, puis
+       trois), en attente de l'appui suivant (le mode avion, puis la boucle
+       longue), ou `null`. */
 const ETAT = { enCours: null, dernier: null, dernierJeton: 0, phaseF: null };
 let compteur = 0;
 const abonnes = new Set();
@@ -153,6 +175,11 @@ function poidsDe(dossier, noms) {
     const t = tailleDe(new File(dossier, nom).uri);
     return total + (typeof t === 'number' ? t : 0);
   }, 0);
+}
+
+/* Attendre, sans rien bloquer. */
+function pause(ms) {
+  return new Promise((ok) => { setTimeout(ok, ms); });
 }
 
 /* Écrire un fichier INVENTÉ, en base64, dans le dossier de l'envoi. */
@@ -197,7 +224,8 @@ async function essaiInvente(jeton, lettre, T) {
 /* LES ESSAIS D ET E : des photos que le propriétaire choisit dans SA
    Photothèque, copiées TELLES QUELLES (JPEG ou HEIC, sans réduction :
    `quality: 1`, sans recadrage, dans leur forme d'origine). D : le PDF
-   témoin et UNE photo ; E : plusieurs photos. */
+   témoin et UNE photo ; E : plusieurs photos. Puis la pause de TEL-1 :
+   la feuille n'est demandée qu'une fois la Photothèque fermée. */
 async function essaiPhotos(jeton, lettre, T) {
   let res;
   try {
@@ -234,6 +262,7 @@ async function essaiPhotos(jeton, lettre, T) {
   } catch (e) {
     return { lettre, genre: 'preparation', erreur: e };
   }
+  await pause(PAUSE_APRES_LES_PHOTOS);
   return partager(jeton, lettre, dossier, attendus);
 }
 
@@ -249,16 +278,74 @@ function adresseServie() {
     return null;
   }
 }
-/* La même origine, un chemin que ce serveur ne connaît pas. */
-function adresseInconnue(servie) {
+/* La même origine, un autre chemin : celui que ce serveur ne connaît pas,
+   ou celui du paquet de développement. */
+function memeOrigine(servie, chemin) {
   const m = /^(https?:\/\/[^/?#]+)/.exec(servie || '');
-  return m ? `${m[1]}${CHEMIN_INCONNU}` : null;
+  return m ? `${m[1]}${chemin}` : null;
 }
 
-/* L'ESSAI F : trois téléchargements par `telecharger` (la fonction de
-   2c-4b), sans feuille. Le premier appui fait les deux premiers (l'image
+/* Ce que garde un téléchargement de la boucle : son issue brute, sans
+   l'adresse du fichier (effacé aussitôt). */
+function issueGardee(t) {
+  return t ? { ok: !!t.ok, octets: t.octets, erreur: t.erreur, raison: t.raison } : null;
+}
+
+/* LE TROISIÈME APPUI DE L'ESSAI F (MES-1) : le paquet de développement,
+   téléchargé EN BOUCLE pendant que le propriétaire va à l'écran d'accueil de
+   l'iPhone (30 s) puis revient. Chaque changement d'état d'Opus (`AppState` :
+   `inactive`, `background`, `active`) est daté depuis le début — au moment où
+   le JavaScript le reçoit, qui peut être APRÈS le retour quand l'iPhone a
+   figé Opus. La boucle s'arrête au retour (un `active` après un départ), au
+   premier refus, ou au bout de 90 s ou de 30 téléchargements. Le
+   téléchargement MESURÉ est le premier qui finit après le départ : celui
+   qui était en cours quand Opus a quitté l'écran (ou qui a commencé juste
+   après, avant que l'iPhone ne le fige). Chaque fichier est effacé aussitôt.
+   Sans départ, la ligne dit que la mesure n'est pas faite. */
+async function telechargementsLongs(jeton, dossier, servie, T) {
+  noter(jeton, { etape: 'long' });
+  annoncer();
+  const url = memeOrigine(servie, CHEMIN_DU_LONG);
+  const debut = Date.now();
+  const depuis = () => Date.now() - debut;
+  const etats = [];
+  let parti = false;
+  let revenu = false;
+  let abonnement = null;
+  try {
+    abonnement = AppState.addEventListener('change', (etat) => {
+      etats.push({ etat: String(etat), a: depuis() });
+      if (etat !== 'active') parti = true;
+      else if (parti) revenu = true;
+    });
+  } catch (e) {
+    abonnement = null;
+  }
+  const taches = [];
+  try {
+    for (let n = 1; n <= NOMBRE_MAX_DE_LONGS && !revenu && depuis() < DUREE_MAX_DES_LONGS; n += 1) {
+      const commence = depuis();
+      const t = await telecharger(url, dossier, remplir(T.nomTelechargementLong, { n }), { delai: DELAI_D_UN_LONG });
+      taches.push({ commence, fini: depuis(), partiApres: parti, t: issueGardee(t) });
+      if (!t || !t.ok) break;
+      try { new File(t.uri).delete(); } catch (e) { /* effacé à l'essai suivant */ }
+    }
+  } finally {
+    try { if (abonnement) abonnement.remove(); } catch (e) { /* rien */ }
+  }
+  const mesure = taches.find((x) => x.partiApres) || null;
+  return {
+    nombre: taches.length, duree: depuis(), etats,
+    mesure: mesure ? { commence: mesure.commence, fini: mesure.fini, t: mesure.t } : null,
+  };
+}
+
+/* L'ESSAI F : des téléchargements par `telecharger` (la fonction de 2c-4b),
+   sans feuille, en trois appuis. Le premier fait les deux premiers (l'image
    servie, l'adresse inconnue) ; le second, après le passage en mode avion,
-   refait le premier. Les codes et messages des rejets sont gardés BRUTS. */
+   refait le premier ; le troisième, revenu au Wi-Fi, fait la boucle longue
+   pendant l'arrière-plan (MES-1). Les codes et messages des rejets sont
+   gardés BRUTS. */
 async function essaiTelechargements(jeton, T) {
   const dossier = dossierDUnEnvoi();
   if (!dossier) return { lettre: 'F', genre: 'preparation', erreur: null };
@@ -266,14 +353,20 @@ async function essaiTelechargements(jeton, T) {
   const options = { delai: DELAI_D_UN_TELECHARGEMENT };
   if (!ETAT.phaseF) {
     const t1 = await telecharger(servie, dossier, remplir(T.nomTelechargement, { n: 1 }), options);
-    const t2 = await telecharger(adresseInconnue(servie), dossier, remplir(T.nomTelechargement, { n: 2 }), options);
+    const t2 = await telecharger(memeOrigine(servie, CHEMIN_INCONNU), dossier, remplir(T.nomTelechargement, { n: 2 }), options);
     ETAT.phaseF = { telechargements: [t1, t2] };
-    return { lettre: 'F', genre: 'telechargements', telechargements: [t1, t2], adresse: servie, dossier, troisiemeAttendu: true };
+    return { lettre: 'F', genre: 'telechargements', telechargements: [t1, t2], adresse: servie, dossier, suivant: 'avion' };
   }
-  const t3 = await telecharger(servie, dossier, remplir(T.nomTelechargement, { n: 3 }), options);
-  const telechargements = [...ETAT.phaseF.telechargements, t3];
+  if (ETAT.phaseF.telechargements.length === 2) {
+    const t3 = await telecharger(servie, dossier, remplir(T.nomTelechargement, { n: 3 }), options);
+    const telechargements = [...ETAT.phaseF.telechargements, t3];
+    ETAT.phaseF = { telechargements };
+    return { lettre: 'F', genre: 'telechargements', telechargements, adresse: servie, dossier, suivant: 'long' };
+  }
+  const telechargements = [...ETAT.phaseF.telechargements];
+  const long = await telechargementsLongs(jeton, dossier, servie, T);
   ETAT.phaseF = null;
-  return { lettre: 'F', genre: 'telechargements', telechargements, adresse: servie, dossier, troisiemeAttendu: false };
+  return { lettre: 'F', genre: 'telechargements', telechargements, long, adresse: servie, dossier, suivant: null };
 }
 
 /**
@@ -332,13 +425,21 @@ export function etatDeLEssai() {
  * LES DEUX LIGNES D'ÉTAT (M7) : « Partage dans l'application » (la sonde
  * du module natif, qui ne charge rien) et « Paquet chargé » (le paquet
  * JavaScript, chargé une fois — jamais quand le module natif manque ; sinon
- * le message BRUT de ce qu'il a levé).
+ * le message BRUT de ce qu'il a levé ; et quand Metro a attrapé ce qu'il a
+ * levé — le `require` a rendu `undefined` —, la ligne renvoie à l'écran
+ * rouge, sans jamais dire « s'est chargé » : CODE-1).
  */
 export function lignesDEtat(T) {
   if (!partageDansLApplication()) return [T.partageNon, T.paquetPasEssaye];
   if (paquetCharge()) return [T.partageOui, T.paquetOui];
+  if (paquetAttrapeParMetro()) return [T.partageOui, remplir(T.paquetNon, { erreur: T.paquetAttrape })];
   const e = erreurDuPaquet();
   return [T.partageOui, remplir(T.paquetNon, { erreur: e ? brut(e.message || String(e), T) : T.paquetSansOpen })];
+}
+
+/* Les états d'Opus pendant la boucle longue, datés, ou « aucun changement ». */
+function ligneDesEtats(etats, T) {
+  return etats.length ? etats.map((e) => remplir(T.etatA, { etat: e.etat, a: e.a })).join(', ') : T.etatsVides;
 }
 
 /* La ligne d'un téléchargement de l'essai F, brute. */
@@ -363,10 +464,15 @@ function ligneDesFichiers(r, T) {
  * LA LIGNE DU RÉSULTAT, brute : l'essai en cours (et l'aide si la feuille ne
  * rend pas la main), ou le dernier résultat — `success`, l'activité, le
  * code et le message d'une erreur, « fichiers encore là » relu maintenant,
- * le poids envoyé ; pour F, les trois téléchargements.
+ * le poids envoyé ; pour F, les téléchargements, et, au troisième appui, la
+ * boucle longue (combien, les états d'Opus, le téléchargement mesuré).
  */
 export function lignesDuResultat(T) {
-  if (ETAT.enCours) return [remplir(T.enCours, { lettre: ETAT.enCours.lettre }), T.aideEnCours];
+  if (ETAT.enCours) {
+    const e = ETAT.enCours;
+    const aide = e.lettre !== 'F' ? T.aideEnCours : (e.etape === 'long' ? T.aideLong : T.aideTelechargement);
+    return [remplir(T.enCours, { lettre: e.lettre }), aide];
+  }
   const r = ETAT.dernier;
   if (!r) return [];
   const lettre = r.lettre;
@@ -393,7 +499,15 @@ export function lignesDuResultat(T) {
     const gabarits = [T.telechargementServi, T.telechargementInconnu, T.telechargementAvion];
     lignes.push(remplir(T.adresseServie, { adresse: brut(r.adresse, T) }));
     r.telechargements.forEach((t, i) => lignes.push(remplir(gabarits[i], { issue: issueDUnTelechargement(t, T) })));
-    if (r.troisiemeAttendu) lignes.push(T.attendreAvion);
+    if (r.long) {
+      lignes.push(remplir(T.longTaches, { nombre: r.long.nombre, duree: r.long.duree }));
+      lignes.push(remplir(T.longEtats, { etats: ligneDesEtats(r.long.etats, T) }));
+      lignes.push(r.long.mesure
+        ? remplir(T.longMesure, { debut: r.long.mesure.commence, fin: r.long.mesure.fini, issue: issueDUnTelechargement(r.long.mesure.t, T) })
+        : T.longSansArrierePlan);
+    }
+    if (r.suivant === 'avion') lignes.push(T.attendreAvion);
+    if (r.suivant === 'long') lignes.push(T.attendreLong);
   } else {
     lignes.push(remplir(T.resultatLeve, { lettre, message: brut(r.erreur && (r.erreur.message || String(r.erreur)), T) }));
   }

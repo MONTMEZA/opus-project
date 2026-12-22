@@ -9861,3 +9861,133 @@ savoir :
   sur la vraie base (l'orange « Des changements partent… » dure de l'envoi
   au retour de la liste, au lieu de clignoter), la coche après le titre, et
   VoiceOver sur la ligne.
+
+### Après l'étape 2c-4a — ce qui reste (22/12/2026)
+
+2c-4a — la SONDE du partage, dans Opus Dev seulement, avec des fichiers
+INVENTÉS (`src/lib/essai-du-partage.js`, sous les exemples de « Mes devis ») —
+a été construite le 22/12 (de `b1f8bd0` à `f2f3849`), puis éprouvée par un
+banc de 103 sabotages et relue une fois (« Accélérer »). Les moyens sont
+corrigés dans le commit qui suit cette section (CODE-1, TEL-1, MES-1, et les
+trous C3, C4, C6 du banc) ; la note des corrections est dans le dossier de
+travail de la session. Ce qui reste, et qui ne gêne pas l'essai sur
+l'iPhone :
+
+**(a) Des trous de contrôle (le banc), mineurs :**
+
+- [ ] **C5 — `BtnOutline` peut ignorer `disabled` sans que rien rougisse.**
+  4a.10 vérifie que la sonde PASSE `disabled: true`, jamais que `BtnOutline`
+  (`ui.js`) l'honore ; `verifier-cibles` ne lit pas `disabled` (le cahier lui
+  attribuait S96). En 2c-4a, le verrou de la sonde rattrape l'appui ; mais
+  VoiceOver annoncerait « désactivé » un bouton qui répond, et en 2c-4b
+  « Rouvrir le document » pendant la préparation reposera sur lui. La
+  fermeture est écrite et éprouvée (lire, dans l'arbre de `ui.js`, que le
+  `Pressable` de `BtnOutline` porte `disabled={disabled}`).
+- [ ] **C1 — `estUnDossierDEnvoi` peut accepter un autre niveau sans que
+  4a.2 bis le voie.** Écrite `segments.includes(DOSSIER_DES_ENVOIS)`, la
+  garde laisserait passer `…/devis-envois/<jeton>/<jeton>/` et
+  `…/devis-envois/sous/<jeton>/` — donc `effacerLeDossier` et la feuille.
+  Aucun cas refusé de 4a.2 bis ne finit par un jeton valable sous un mauvais
+  niveau ; deux lignes de plus dans `DOSSIERS_REFUSES` le fermeraient
+  (éprouvé par le banc).
+- [ ] **C2 — rien ne tient la règle « les textes de la sonde vivent dans
+  `TEXTES_D_OPUS_DEV` ».** Un texte écrit en dur dans `essai-du-partage.js`
+  n'est vu ni par H.2 ni par 4a.10. Et la sonde en affiche déjà un :
+  « <nom> : contenu absent », le `throw` d'`ecrireInvente`, montré brut par
+  `resultatPreparation`. Depuis les corrections, les adresses de l'essai F
+  (`/index.bundle?platform=ios&dev=true&minify=false`) sont aussi des
+  littéraux : une liste fermée des littéraux devra les autoriser nommément.
+- [ ] **C7 — un nom fabriqué atteint le module natif.**
+  `globalThis['__turbo' + 'ModuleProxy']('RN' + 'Share')` dans la sonde passe
+  tout : c'est la limite que `verifier-imports` déclare lui-même. La
+  fermeture proposée (refuser tout accès CALCULÉ à `globalThis[…]`,
+  `global[…]`, `window[…]`, `self[…]` dont l'index n'est pas un littéral, dans
+  `src/`, `App.js`, `index.js`) n'a aucun faux positif aujourd'hui.
+- [ ] **O1 (une observation) — la garde pure `estUnDossierDEnvoi` ne lit que
+  les deux derniers segments** : `…/Caches/devis-valides/devis-envois/<jeton>/`
+  passe, et `optionsDuPartage` accepte une adresse placée là. Sans effet
+  aujourd'hui (`dansLesEnvois` exige le cache de l'application, et
+  `ouvrirLaFeuille` relit les noms par `nomsDans`, qui rend `[]` hors de lui) ;
+  mais son commentaire (« un dossier de `devis-valides/` … rend `false` ») en
+  dit plus qu'elle n'en fait : à corriger dans le commentaire, ou à fermer.
+
+**(b) Ce que la sonde mesure mal, ou dit mal (la relecture), mineur :**
+
+- [ ] **MES-2 — la question 2 ne peut pas prouver que `ACTIVITES_EXCLUES`
+  retire quelque chose.** Aucun essai n'ouvre la feuille SANS exclusions :
+  l'absence d'« Enregistrer l'image » ou d'« Attribuer à un contact » avec
+  un PDF et un PNG peut venir d'iOS. Le commentaire « la sonde les mesure »
+  (`envoi-devis.js`) en dit trop (les identifiants sont très probablement
+  justes). Corriger la phrase, ou ajouter une contre-épreuve sans exclusions.
+- [ ] **LIG-1 — essai F, après le premier appui** : la ligne « Fichiers encore
+  là » cherche les fichiers réussis des appuis PRÉCÉDENTS dans le NOUVEAU
+  dossier (le précédent a été effacé) : « non » même quand le dernier fichier
+  est là, et « poids envoyé » pour un téléchargement. La question 10 ne lit
+  pas cette ligne.
+- [ ] **LIG-2 — quitter « Mes devis » pendant l'essai F** affiche « avant que
+  la feuille de partage rende la main » (F n'ouvre aucune feuille) ; et un
+  essai F abandonné qui finit après un nouvel essai F écrit `phaseF` sans
+  regarder son jeton. (Pendant un essai F, l'aide en cours est désormais
+  propre à F ; le texte de l'abandon, lui, n'a pas changé.)
+- [ ] **Q-1 — trois questions se lisent mal.** Question 8 : le « poids
+  envoyé » de D est la somme du PDF témoin (39 553 octets) et de la photo,
+  quand Mail montre chaque pièce arrondie : une réponse « non » ne voudrait
+  rien dire. Question 11 : les lignes sous les boutons sont probablement
+  sous la feuille ouverte (DÉDUIT). Question 4 : « Enregistrer dans
+  Fichiers » et « Copier » laissent les fichiers inventés dans Fichiers et
+  dans le presse-papiers — à faire supprimer ensuite.
+
+**(c) Les fichiers et les données (la relecture), mineur :**
+
+- [ ] **DON-1 — les ORIGINAUX des photos des essais D et E restent dans le
+  cache de l'application** (plusieurs Mo, plus de 20 Mo pour E), copiés par
+  la Photothèque (`Library/Caches/ImagePicker/…`), à la déconnexion, au
+  passage à un autre compte et après une fermeture par iOS ; la sonde
+  n'efface que SA copie dans `devis-envois/`. Ils gardent leur position GPS
+  (`exif: false` ne retire rien du fichier) : la question ne le dit pas
+  (envoyés à soi-même, sans danger).
+- [ ] **DON-2 — la purge de `start()` ne tourne pas qu'« au démarrage et à
+  chaque connexion »** (T23, commentaire d'`OpusApp.js`) : aussi sur
+  « Réessayer » de la bande hors ligne (tous écrans), au passage en compte
+  pro et à la vérification du type en arrière-plan. Dès aujourd'hui, version
+  publiée comprise, un document rouvert affiché par la fiche d'un devis
+  validé (`devis-ouverts/`) peut être effacé sous l'afficheur ; en 2c-4b, les
+  fichiers d'un volet prêt ou fini le seraient aussi. À reprendre AVANT 2c-4b
+  (ne purger qu'à l'entrée d'un compte).
+- [ ] **DON-3 — l'état de la sonde survit à la déconnexion** : il vit au
+  niveau du module, et la déconnexion ne remonte qu'`OpusApp`. Le dernier
+  résultat et `phaseF` passent au compte suivant, contre « Se déconnecter,
+  c'est repartir de zéro ». Données inventées, Opus Dev seulement.
+- [ ] **DON-4 — un échec au milieu des copies de D ou E** rend `preparation`
+  sans effacer le dossier, alors que T13 dit « un refus efface ce qu'il a
+  préparé » ; les photos copiées restent jusqu'à l'essai suivant ou la
+  sortie de « Mes devis ».
+- [ ] **SEC-1 (pour 2c-4b) — `telecharger` accepte `http://` pour toujours**,
+  pour la sonde. Les adresses signées de 2c-4b sont en HTTPS : rien ne part
+  en clair aujourd'hui. En 2c-4b : `http://` sous `__DEV__` seulement.
+
+**(d) Ce que les corrections laissent à l'iPhone :**
+
+- [ ] **La pause de 800 ms de TEL-1 est DÉDUITE**, pas mesurée : rien ne mesure
+  ici l'animation de fermeture de la Photothèque. Si la feuille des essais D
+  ou E ne s'ouvre toujours pas, la question le dira (l'aide en cours le
+  demande) ; la parade suivante serait deux appuis (« Choisir les photos »,
+  puis « Ouvrir la feuille »).
+- [ ] **La boucle longue de l'essai F (MES-1)** télécharge le paquet de
+  développement servi par l'ordinateur (17 580 238 octets, MESURÉ le 22/12
+  sur un serveur du conteneur ; la PREMIÈRE demande de cette variante fait
+  tout transformer au serveur, 12 à 20 s ici, sans doute plus sur le PC).
+  Les états d'Opus sont datés au moment où le JavaScript les reçoit, qui
+  peut être APRÈS le retour : la ligne les montre bruts. Que la mesure soit
+  faite (un téléchargement EN COURS quand Opus quitte l'écran) ne se sait
+  que sur l'iPhone, et la ligne le dit dans les deux cas.
+- [ ] **CODE-1, pour 2c-4b** : un paquet présent dont le chargement LÈVE,
+  demandé au rendu, part à `ErrorUtils.reportFatalError`. Dans Opus Dev,
+  c'est l'écran rouge, et la sonde le dit désormais ; dans une version
+  PUBLIÉE, un rapport fatal ferme Opus (DÉDUIT, non mesuré). Le vrai geste de
+  2c-4b chargera le paquet au premier appui : à trancher avant lui (le
+  charger pendant un chargement de module, sous la garde de Metro, où le
+  `try` l'attrape — mesuré sous `node` —, ou l'accepter).
+- [ ] **Les neutralisations du banc** (le défaut ET la vérification qui le
+  garde retirés ensemble) n'ont pas été jouées : pour la plupart des
+  sabotages de la sonde, 4a.10 est la seule garde.
