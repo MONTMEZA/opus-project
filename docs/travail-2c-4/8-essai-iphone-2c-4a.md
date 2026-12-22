@@ -35,7 +35,7 @@ liste ? » : « Annoter ».
 - **Question 12** : quitter puis rouvrir « Mes devis » efface les fichiers
   préparés.
 
-## Ce qui reste à éclaircir
+## Ce qui restait à éclaircir
 
 - **Question 7, éclaircie par une capture (17 h 39)** : « Essai C : la
   feuille ne s’est pas ouverte — un fichier attendu manquait dans le dossier
@@ -54,8 +54,36 @@ liste ? » : « Annoter ».
   marcher la comparaison ; un nom accentué n'ouvrirait jamais la feuille.
   Et la règle d'effacement T13 (quitter juste après l'envoi) n'a donc PAS
   été jouée par cet essai.
-- **Question 13** : la photo envoyée montre l'écran après le PREMIER appui
-  de l'essai F (« Téléchargement 1 » et « 2 »), pas les lignes 3 et 4.
+- **Questions 10 (suite) et 13, répondues par deux captures (17 h 41 et
+  17 h 44)** : voir la section suivante.
+
+## Les questions 10 et 13 — ce que l'iPhone a MESURÉ
+
+**Un téléchargement en mode avion** (« Téléchargement 3 ») : « refusé — code
+ERR_UNABLE_TO_DOWNLOAD · message UnableToDownloadException: Unable to
+download a file: La connexion Internet semble interrompue. (at
+ExpoFileSystem/FileSystemDownload.swift:296) · raison (non fournie) ».
+C'est la forme RÉELLE d'une coupure sur un iPhone réglé en français : le
+code ne distingue pas une coupure d'un refus HTTP, et le message est
+traduit par iOS. T20 du cahier (ne jamais classer un téléchargement échoué
+par son texte ; relire la LISTE pour savoir si l'objet est absent) est
+donc confirmé sur l'appareil.
+
+**Un téléchargement en cours quand Opus passe en arrière-plan**
+(« Téléchargement 4 », le paquet de développement d'environ 17,5 Mo servi
+par le PC) : « 1 téléchargement(s) en 72746 ms » ; « États d’Opus pendant
+ce temps : inactive à +6008 ms, background à +6762 ms » ; « Celui qui était
+en cours quand Opus a quitté l’écran : commencé à +2 ms, fini à +72746 ms —
+refusé — code ERR_UNABLE_TO_DOWNLOAD · message UnableToDownloadException:
+Unable to download a file: La requête a expiré. (at
+ExpoFileSystem/FileSystemDownload.swift:296) ». Autrement dit : en
+arrière-plan, le téléchargement s'est arrêté, ne s'est pas repris au retour
+du propriétaire dans Opus Dev, et a fini en « La requête a expiré » plus
+d'une minute après. Aucun état « active » n'est noté : le retour n'a pas
+été reçu par le JavaScript avant la fin de la boucle (la cause n'est pas
+établie). **Conséquence pour 2c-4b** : T21 du cahier (si Opus passe en
+arrière-plan pendant la préparation, elle s'arrête et le dit, plutôt que de
+tenir le verrou du devis pendant une minute) est confirmé sur l'appareil.
 
 ## Ce que la photo de la question 10 a montré, et ce qu'on en a MESURÉ
 
