@@ -523,15 +523,22 @@ export function BtnMain({
   );
 }
 
-/* --- .btn-outline / .btn-outline-on --- */
-export function BtnOutline({ label, onPress, on, accessibilityLabel }) {
+/* --- .btn-outline / .btn-outline-on ---
+   `disabled` (2c-4a, 22/12/2026) : comme `BtnMain` — un bouton qui ne peut
+   rien faire maintenant le dit (à VoiceOver aussi) au lieu d'avaler l'appui.
+   Désactivé, `Pressable` ne passe jamais à l'état pressé. */
+export function BtnOutline({
+  label, onPress, on, accessibilityLabel, disabled = false,
+}) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || label}
       aria-selected={!!on}
-      style={({ pressed }) => [s.btnOutline, on && s.btnOutlineOn, pressed && APPUI.plein]}
+      aria-disabled={!!disabled}
+      style={({ pressed }) => [s.btnOutline, on && s.btnOutlineOn, disabled && { opacity: 0.6 }, pressed && APPUI.plein]}
     >
       <Text style={[s.btnOutlineText, on && { color: '#fff' }]}>{label}</Text>
     </Pressable>

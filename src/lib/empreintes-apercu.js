@@ -254,6 +254,59 @@ export const TEXTES_D_OPUS_DEV = Object.freeze({
      inventées). Sa phrase (`exempleValide`) reste dans
      `TEXTES_DE_L_ECRAN` : `phrasesDeLApercu` la lit. */
   exempleDevisValide: 'Exemple : devis validé',
+  /* 2c-4a (cahier 2c-4 v2 §4.8, 22/12/2026) : LA SONDE DU PARTAGE
+     (`essai-du-partage.js`, Opus Dev seulement, iPhone seulement), sous les
+     exemples de « Mes devis ». Ses textes vivent ici, comme ceux des
+     exemples, pour ne jamais partir dans la version publiée (H.2). Les
+     gabarits portent leurs valeurs entre accolades ; la sonde les remplit
+     par une fonction, jamais par une chaîne de remplacement (un message
+     d'erreur brut peut contenir « $& »). Les fichiers sont INVENTÉS, et
+     leurs noms aussi (T26 : jamais le numéro d'un vrai devis). */
+  sondeTitre: 'Essais du partage (Opus Dev seulement) : des fichiers inventés, jamais un devis ni un client',
+  partageOui: 'Partage dans l’application : oui',
+  partageNon: 'Partage dans l’application : non — le module natif du partage manque à cette application (il faut reconstruire Opus Dev)',
+  paquetOui: 'Paquet chargé : oui',
+  paquetPasEssaye: 'Paquet chargé : non — pas essayé, puisque le module natif manque',
+  paquetNon: 'Paquet chargé : non — {erreur}',
+  paquetSansOpen: 'le paquet s’est chargé, mais sans sa fonction « open »',
+  essaiA: 'Essai A : deux fichiers inventés',
+  essaiB: 'Essai B : avec un objet et un message',
+  essaiC: 'Essai C : un nom accentué, puis « ‹ » aussitôt',
+  essaiD: 'Essai D : une de vos photos',
+  essaiE: 'Essai E : plusieurs photos, plus de 20 Mo',
+  essaiF: 'Essai F : trois téléchargements',
+  enCours: 'Essai {lettre} en cours…',
+  aideEnCours: 'Si cette ligne reste affichée après la fermeture de la feuille de partage, quittez « Mes devis » et revenez : l’essai sera libéré, et la ligne dira que la feuille n’avait pas rendu la main.',
+  abandonne: 'Essai {lettre} : vous avez quitté « Mes devis » avant que la feuille de partage rende la main.',
+  resultatTermine: 'Essai {lettre} : success true · activité {activite}',
+  resultatFerme: 'Essai {lettre} : success false · activité {activite}',
+  activiteVide: '(aucune activité rendue)',
+  resultatErreur: 'Essai {lettre} : promesse rejetée — code {code} · message {message}',
+  resultatErreurNulle: 'Essai {lettre} : erreur sans message — le paquet manque, ou il a rendu une valeur inattendue',
+  resultatFichiersAbsents: 'Essai {lettre} : la feuille ne s’est pas ouverte — un fichier attendu manquait dans le dossier de l’envoi',
+  resultatPreparation: 'Essai {lettre} : les fichiers inventés n’ont pas pu être préparés — {message}',
+  resultatPhotosRefusees: 'Essai {lettre} : l’accès aux photos est refusé — autorisez-le pour Opus Dev dans les réglages de l’iPhone',
+  resultatAucunePhoto: 'Essai {lettre} : aucune photo choisie, rien n’a été préparé',
+  resultatLeve: 'Essai {lettre} : l’essai a levé une erreur — {message}',
+  fichiersOui: 'Fichiers encore là : oui · poids envoyé : {poids} octets, en {nombre} fichier(s)',
+  fichiersNon: 'Fichiers encore là : non · poids envoyé : {poids} octets, en {nombre} fichier(s)',
+  moinsDeVingtMo: 'Moins de 20 Mo en tout ({poids} octets) : pour l’essai E, recommencez avec plus de photos.',
+  apresC: 'Pour jouer la règle d’effacement : touchez maintenant « ‹ » en haut à gauche. Quitter « Mes devis » efface les fichiers, pas avant.',
+  telechargementServi: 'Téléchargement 1, une image servie par votre ordinateur : {issue}',
+  telechargementInconnu: 'Téléchargement 2, une adresse inconnue du même serveur : {issue}',
+  telechargementAvion: 'Téléchargement 3, la même image en mode avion : {issue}',
+  telechargeOk: 'téléchargé, {octets} octets',
+  telechargeRefus: 'refusé — code {code} · message {message} · raison {raison}',
+  adresseServie: 'Adresse de l’image : {adresse}',
+  attendreAvion: 'Passez maintenant l’iPhone en mode avion, puis touchez de nouveau « Essai F » pour le troisième téléchargement. Ensuite, quittez le mode avion.',
+  valeurAbsente: '(non fournie)',
+  nomPdf: 'Essai du partage Opus - fichier invente 1.pdf',
+  nomPng: 'Essai du partage Opus - fichier invente 2.png',
+  nomPngAccentue: 'Essai du partage Opus - fichier inventé 2.png',
+  nomPhoto: 'Essai du partage Opus - photo {n}.{ext}',
+  nomTelechargement: 'Essai du partage Opus - telechargement {n}.jpg',
+  objetEssai: 'Essai du partage Opus : un objet inventé',
+  messageEssai: 'Message inventé, envoyé par un essai d’Opus Dev : deux fichiers inventés, sans valeur.',
 });
 
 /* Les sept exemples (trois depuis 2c-1, deux de plus en 2c-2, le sixième,

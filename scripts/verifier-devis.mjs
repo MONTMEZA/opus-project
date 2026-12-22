@@ -22283,6 +22283,406 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
     !chargeQuelqueChose(PW_SRC) && isDeepStrictEqual(web, { ici: false, charge: false, erreur: null, r: { genre: 'erreur', erreur: null }, gele: true }),
     json(web));
   }
+
+  /* ---------------------------------------------------------------- */
+  /* 4a.10 LA SONDE DU PARTAGE (`essai-du-partage.js`, Opus Dev seule- */
+  /*       ment, cahier §4.8, T13, T26, E23) : ses imports, nom par    */
+  /*       nom ; ses trois `require` dans le `?` d'un ternaire sur     */
+  /*       `__DEV__` ; puis son VRAI code, pris dans l'arbre, exécuté  */
+  /*       avec des doublures — les six essais, le verrou, la règle    */
+  /*       d'effacement, la ligne du résultat relue, l'abandon.        */
+  /* ---------------------------------------------------------------- */
+  {
+    const ES_SRC = sansCommentairesJs(lire('src/lib/essai-du-partage.js'));
+    const ATTENDUS = {
+      react: [],
+      'react-native': ['Image', 'StyleSheet', 'Text', 'View'],
+      'expo-image-picker': [],
+      'expo-file-system': ['File'],
+      '../theme': ['C', 'F', 'S', 'T as TAILLES', 'interligne'],
+      '../components/ui': ['BtnOutline'],
+      './partage-devis': ['erreurDuPaquet', 'ouvrirLaFeuille', 'paquetCharge', 'partageDansLApplication'],
+      './fichiers-envoi': ['dossierDUnEnvoi', 'effacerLesEnvois', 'nomsDans', 'tailleDe', 'telecharger'],
+      '../data/photos-demo': ['photoDemo'],
+    };
+    const imps = importsDe(ES_SRC);
+    const fautifs = imps.filter((i) => json(i.noms) !== json([...(ATTENDUS[i.de] || ['?'])].sort())).map((i) => `${i.de} {${i.noms.join(', ')}}`);
+    const mods = modulesDe(ES_SRC);
+    const requires = [...ES_SRC.matchAll(/\brequire\s*\(\s*(['"`])([^'"`]*)\1\s*\)/g)].map((m) => m[2]);
+    const sousDev = [...ES_SRC.matchAll(/return __DEV__ \? require\('([^']+)'\)\.(\w+) : null;/g)].map((m) => `${m[1]}#${m[2]}`);
+    verifier('4a.10 `essai-du-partage.js` n’importe que React, `react-native` (View, Text, Image, StyleSheet), `expo-image-picker`, '
+      + '`expo-file-system` (File), le thème, `BtnOutline`, `./partage-devis` et `./fichiers-envoi` (SANS extension), et `photoDemo`, nom par '
+      + 'nom ; ses TROIS `require` (les textes d’Opus Dev, le PDF témoin, le logo de démonstration) écrits chacun « return __DEV__ ? '
+      + 'require(…).X : null; » (M0, H.4) ; ni `import()`, ni le paquet du partage, ni « RNShare », ni un numéro de devis (T26)',
+    json([...mods].sort()) === json(Object.keys(ATTENDUS).sort()) && instructionsDImport(ES_SRC) === mods.length && fautifs.length === 0
+      && json([...requires].sort()) === json(['../data/apercu-exemples', '../data/pdf-temoin', './empreintes-apercu'])
+      && json([...sousDev].sort()) === json(['../data/apercu-exemples#LOGO_DEMO', '../data/pdf-temoin#PDF_TEMOIN',
+        './empreintes-apercu#TEXTES_D_OPUS_DEV'])
+      && !/\bimport\s*\(/.test(ES_SRC) && !/react-native-share|RNShare/.test(ES_SRC) && !/DEV-\d{4}/.test(ES_SRC),
+    `${json(mods)} ; require ${json(requires)} ; sous __DEV__ ${json(sousDev)} ; ${fautifs.join(' ; ')}`);
+
+    const EA = await import('../src/lib/empreintes-apercu.js');
+    const TX = EA.TEXTES_D_OPUS_DEV;
+    const { PDF_TEMOIN } = await import('../src/data/pdf-temoin.js');
+    const LOGO = (/export const LOGO_DEMO = '([^']+)';/.exec(lire('src/data/apercu-exemples.js')) || [])[1] || null;
+    const NOMS_SONDE = ['React', 'View', 'Text', 'Image', 'StyleSheet', 'ImagePicker', 'File', 'C', 'F', 'TAILLES', 'S', 'interligne',
+      'BtnOutline', 'partageDansLApplication', 'paquetCharge', 'erreurDuPaquet', 'ouvrirLaFeuille', 'dossierDUnEnvoi', 'telecharger',
+      'tailleDe', 'nomsDans', 'effacerLesEnvois', 'photoDemo', 'require', '__DEV__'];
+    let fabriqueSonde = null;
+    let erreurSonde = null;
+    try { fabriqueSonde = moduleExecute('src/lib/essai-du-partage.js', NOMS_SONDE); } catch (e) { erreurSonde = String(e && e.message); }
+    const MAIL = 'com.apple.UIKit.activity.Mail';
+    const SERVIE = 'http://192.168.1.8:8081/assets/assets/demo/peinture-mur.jpg?platform=ios&hash=5f2c';
+    const INCONNUE = 'http://192.168.1.8:8081/essai-du-partage-opus/adresse-inconnue.jpg';
+    /* Les doublures. `j` garde tout ce que le code a fait, dans l'ordre
+       (`ordre`) : les effacements, les dossiers neufs, les fichiers écrits
+       et copiés, les feuilles ouvertes (avec leur argument), les
+       téléchargements, la Photothèque, les `require`. La feuille rend une
+       promesse que le scénario tient (`resoudre`). */
+    const monterSonde = ({
+      dev = true, partage = true, charge = true, erreurPaquet = null, permis = true, photos = [], taillePhoto = 3000000,
+      telechargements = [], dossierNul = false, presents = null,
+    } = {}) => {
+      const j = {
+        ordre: [], effacer: 0, dossiers: [], ecrits: [], copies: [], feuilles: [], tele: [], picker: [], requires: [], charge: 0,
+        cleanups: [], rendus: [],
+      };
+      const disque = new Map();
+      let n = 0;
+      const joindre = (a, b) => `${a.endsWith('/') ? a : `${a}/`}${encodeURIComponent(b)}`;
+      class FauxFichier {
+        constructor(a, b) { this.uri = b === undefined ? String(a) : joindre(typeof a === 'string' ? a : a.uri, b); }
+        write(contenu, options) {
+          j.ordre.push('ecrire');
+          j.ecrits.push({ uri: this.uri, contenu, options });
+          disque.set(this.uri, Buffer.from(String(contenu), 'base64').length);
+        }
+        async copy(dest) {
+          j.ordre.push('copier');
+          j.copies.push({ de: this.uri, vers: dest.uri });
+          disque.set(dest.uri, taillePhoto);
+        }
+      }
+      const resolveurs = [];
+      const feuille = (args) => {
+        j.ordre.push('feuille');
+        j.feuilles.push(args);
+        return new Promise((ok) => { resolveurs.push(ok); });
+      };
+      let iTele = 0;
+      const tele = async (url, dossier, nom, options) => {
+        j.ordre.push('telecharger');
+        j.tele.push({ url, dossier, nom, options });
+        const r = telechargements[iTele] || { ok: true, uri: joindre(dossier, nom), octets: 1234 };
+        iTele += 1;
+        return typeof r === 'function' ? r(dossier, nom) : r;
+      };
+      const requireFaux = (spec) => {
+        j.requires.push(spec);
+        if (spec === './empreintes-apercu') return EA;
+        if (spec === '../data/pdf-temoin') return { PDF_TEMOIN };
+        if (spec === '../data/apercu-exemples') return { LOGO_DEMO: LOGO };
+        throw new Error(`require inattendu : ${spec}`);
+      };
+      const ImagePicker = {
+        requestMediaLibraryPermissionsAsync: async () => { j.ordre.push('permission'); return { granted: permis }; },
+        launchImageLibraryAsync: async (o) => {
+          j.ordre.push('photothèque');
+          j.picker.push(o);
+          return photos.length ? { canceled: false, assets: photos } : { canceled: true, assets: null };
+        },
+      };
+      const React = {
+        createElement: (type, props, ...enfants) => ({ type, props: props || {}, enfants: enfants.flat() }),
+        useState: (v) => [v, () => {}],
+        useEffect: (fn) => { const c = fn(); if (typeof c === 'function') j.cleanups.push(c); },
+      };
+      const BtnOutline = function BtnOutline() { return null; };
+      const m = fabriqueSonde(
+        React, 'View', 'Text', { resolveAssetSource: () => ({ uri: SERVIE }) }, { create: (x) => x }, ImagePicker, FauxFichier,
+        { muted: '#1', ink: '#2' }, { inter: 'Inter' }, { petit: 11 }, { sm: 8 }, (t) => t * 2, BtnOutline,
+        () => partage,
+        () => { j.charge += 1; return charge; },
+        () => erreurPaquet,
+        feuille,
+        () => { j.ordre.push('dossier'); if (dossierNul) return null; n += 1; const d = `${CACHES}/devis-envois/0b0c1d2e-3f40-4a51-8b62-73849a5b6c${String(n).padStart(2, '0')}/`; j.dossiers.push(d); return d; },
+        tele,
+        (uri) => (disque.has(uri) ? disque.get(uri) : null),
+        (dossier) => (presents ? presents(dossier) : [...disque.keys()].filter((u) => u.startsWith(dossier)).map((u) => decodeURIComponent(u.slice(dossier.length)))),
+        () => { j.ordre.push('effacer'); j.effacer += 1; disque.clear(); return 0; },
+        (cle) => (cle === 'demo:peinture-mur' ? { image: 'servie' } : null),
+        requireFaux,
+        dev,
+      );
+      /* `resoudre(r)` tient la DERNIÈRE feuille ouverte ; `resoudre(r, i)`, la i-ième. */
+      return { m, j, disque, resoudre: (r, i = resolveurs.length - 1) => resolveurs[i] && resolveurs[i](r) };
+    };
+    const attendre = () => new Promise((ok) => { setImmediate(ok); });
+    const fautes = [];
+    const scenario = async (quoi, reglages, fn) => {
+      try {
+        const r = await Promise.race([fn(monterSonde(reglages)), new Promise((ok) => { setTimeout(() => ok('__bloque__'), 3000); })]);
+        if (r === '__bloque__') fautes.push(`${quoi} : ne rend pas la main`);
+        else if (typeof r === 'string') fautes.push(`${quoi} : ${r}`);
+      } catch (e) { fautes.push(`${quoi} : lève (${e && e.message})`); }
+    };
+    const remplirT = (g, v) => g.replace(/\{(\w+)\}/g, (t, k) => (k in v ? String(v[k]) : t));
+    const tailleB64 = (b) => Buffer.from(b, 'base64').length;
+    if (!fabriqueSonde) fautes.push(`le module ne s’exécute pas : ${erreurSonde}`);
+    else {
+      /* A : deux fichiers inventés, aucun objet ni message ; le verrou ;
+         l'effacement à l'essai suivant, JAMAIS à la résolution (T13). */
+      await scenario('essai A', {}, async ({ m, j, resoudre }) => {
+        const p = m.lancerUnEssai('A');
+        await attendre();
+        const pendant = m.etatDeLEssai();
+        const second = await m.lancerUnEssai('B');
+        const lignesPendant = m.lignesDuResultat(TX);
+        if (!pendant.enCours || pendant.enCours.lettre !== 'A' || second !== false || j.feuilles.length !== 1) return `verrou ${json({ pendant, second, f: j.feuilles.length })}`;
+        if (json(lignesPendant) !== json([remplirT(TX.enCours, { lettre: 'A' }), TX.aideEnCours])) return `en cours ${json(lignesPendant)}`;
+        if (json(j.ordre) !== json(['effacer', 'dossier', 'ecrire', 'ecrire', 'feuille'])) return `ordre ${json(j.ordre)}`;
+        const d = j.dossiers[0];
+        if (j.ecrits.length !== 2 || j.ecrits[0].uri !== `${d}${encodeURIComponent(TX.nomPdf)}` || j.ecrits[0].contenu !== PDF_TEMOIN
+          || j.ecrits[1].uri !== `${d}${encodeURIComponent(TX.nomPng)}` || j.ecrits[1].contenu !== LOGO
+          || !j.ecrits.every((e) => json(e.options) === json({ encoding: 'base64' }))) return `écrits ${json(j.ecrits.map((e) => [e.uri, e.options]))}`;
+        if (json(j.feuilles[0]) !== json({ dossier: d, attendus: [TX.nomPdf, TX.nomPng] }) || 'objet' in j.feuilles[0] && j.feuilles[0].objet !== undefined) return `feuille ${json(j.feuilles[0])}`;
+        resoudre(Object.freeze({ genre: 'termine', activite: MAIL }));
+        if (await p !== true) return 'lancer ne rend pas true';
+        if (j.effacer !== 1) return `effacé à la résolution (${j.effacer})`;
+        const poids = tailleB64(PDF_TEMOIN) + tailleB64(LOGO);
+        const lignes = m.lignesDuResultat(TX);
+        const attendu = [remplirT(TX.resultatTermine, { lettre: 'A', activite: MAIL }), remplirT(TX.fichiersOui, { poids, nombre: 2 })];
+        if (json(lignes) !== json(attendu)) return `résultat ${json(lignes)} ≠ ${json(attendu)}`;
+        if (poids !== 39553 + 658) return `poids des fichiers inventés ${poids}, attendu 40211 (39 553 + 658, cahier §4.8)`;
+        if (m.etatDeLEssai().enCours !== null || !Object.isFrozen(m.etatDeLEssai().dernier)) return 'verrou gardé, ou résultat non gelé';
+        return null;
+      });
+      /* « fichiers encore là » est RELU à chaque affichage (CTL-21). */
+      {
+        let vides = false;
+        await scenario('fichiers relus', { presents: () => (vides ? [] : [TX.nomPdf, TX.nomPng]) }, async ({ m, resoudre }) => {
+          const p = m.lancerUnEssai('A');
+          await attendre();
+          resoudre(Object.freeze({ genre: 'ferme', activite: '' }));
+          await p;
+          const avant = m.lignesDuResultat(TX);
+          vides = true;
+          const apres = m.lignesDuResultat(TX);
+          const poids = tailleB64(PDF_TEMOIN) + tailleB64(LOGO);
+          if (json(avant) !== json([remplirT(TX.resultatFerme, { lettre: 'A', activite: TX.activiteVide }), remplirT(TX.fichiersOui, { poids, nombre: 2 })])) return `avant ${json(avant)}`;
+          if (apres[1] !== remplirT(TX.fichiersNon, { poids, nombre: 2 })) return `après ${json(apres)}`;
+          return null;
+        });
+      }
+      /* B : l'objet et le message d'essai ; C : le nom accentué, et la
+         ligne qui dit de quitter « Mes devis » aussitôt. */
+      await scenario('essai B', {}, async ({ m, j, resoudre }) => {
+        const p = m.lancerUnEssai('B');
+        await attendre();
+        resoudre(Object.freeze({ genre: 'termine', activite: MAIL }));
+        await p;
+        const f = j.feuilles[0];
+        if (f.objet !== TX.objetEssai || f.message !== TX.messageEssai || json(f.attendus) !== json([TX.nomPdf, TX.nomPng])) return json(f);
+        return m.lignesDuResultat(TX).includes(TX.apresC) ? 'la ligne de C sur B' : null;
+      });
+      await scenario('essai C', {}, async ({ m, j, resoudre }) => {
+        const p = m.lancerUnEssai('C');
+        await attendre();
+        resoudre(Object.freeze({ genre: 'termine', activite: MAIL }));
+        await p;
+        const f = j.feuilles[0];
+        if (json(f.attendus) !== json([TX.nomPdf, TX.nomPngAccentue]) || f.objet !== undefined || f.message !== undefined) return json(f);
+        const l = m.lignesDuResultat(TX);
+        return l[l.length - 1] === TX.apresC && j.effacer === 1 ? null : `${json(l)} effacer ${j.effacer}`;
+      });
+      /* Les issues de la feuille, recopiées BRUTES (une valeur qui contient
+         « $& » reste telle quelle). */
+      for (const [issue, attendue] of [
+        [{ genre: 'erreur', erreur: Object.assign(new Error('a $& b'), { code: 'E_X' }) },
+          remplirT(TX.resultatErreur, { lettre: 'A', code: 'E_X', message: 'a $& b' })],
+        [{ genre: 'erreur', erreur: null }, remplirT(TX.resultatErreurNulle, { lettre: 'A' })],
+        [{ genre: 'fichiers_absents' }, remplirT(TX.resultatFichiersAbsents, { lettre: 'A' })],
+      ]) {
+        await scenario(`issue ${issue.genre}`, {}, async ({ m, resoudre }) => {
+          const p = m.lancerUnEssai('A');
+          await attendre();
+          resoudre(Object.freeze(issue));
+          await p;
+          const l = m.lignesDuResultat(TX);
+          return l[0] === attendue ? null : json(l);
+        });
+      }
+      /* L'abandon : quitter « Mes devis » pendant que la feuille n'a pas
+         rendu la main relâche le verrou ; une réponse tardive ne remplace
+         le résultat que si aucun autre essai n'a commencé. */
+      await scenario('abandon', {}, async ({ m, j, resoudre }) => {
+        const pA = m.lancerUnEssai('A');
+        await attendre();
+        m.quitterLEssai();
+        const l = m.lignesDuResultat(TX);
+        if (m.etatDeLEssai().enCours !== null || l[0] !== remplirT(TX.abandonne, { lettre: 'A' })) return `abandon ${json(l)}`;
+        const pB = m.lancerUnEssai('B');
+        await attendre();
+        if (j.feuilles.length !== 2) return 'le verrou n’est pas relâché';
+        resoudre(Object.freeze({ genre: 'termine', activite: MAIL }), 0);
+        await pA;
+        if (m.etatDeLEssai().enCours === null || m.etatDeLEssai().enCours.lettre !== 'B') return 'la réponse tardive de A a pris le verrou de B';
+        if (m.etatDeLEssai().dernier.genre !== 'abandonne') return `la réponse tardive de A a remplacé l’abandon pendant B : ${json(m.etatDeLEssai().dernier)}`;
+        resoudre(Object.freeze({ genre: 'ferme', activite: '' }), 1);
+        await pB;
+        const l2 = m.lignesDuResultat(TX);
+        return l2[0] === remplirT(TX.resultatFerme, { lettre: 'B', activite: TX.activiteVide }) ? null : `la réponse tardive de A a remplacé B : ${json(l2)}`;
+      });
+      /* …et quand B a déjà répondu, une réponse ENCORE plus tardive de A ne
+         remplace pas celle de B. */
+      await scenario('abandon, B répond, puis A', {}, async ({ m, resoudre }) => {
+        const pA = m.lancerUnEssai('A');
+        await attendre();
+        m.quitterLEssai();
+        const pB = m.lancerUnEssai('B');
+        await attendre();
+        resoudre(Object.freeze({ genre: 'ferme', activite: '' }), 1);
+        await pB;
+        resoudre(Object.freeze({ genre: 'termine', activite: MAIL }), 0);
+        await pA;
+        const l = m.lignesDuResultat(TX);
+        return l[0] === remplirT(TX.resultatFerme, { lettre: 'B', activite: TX.activiteVide }) ? null : `A a remplacé B : ${json(l)}`;
+      });
+      await scenario('abandon puis réponse tardive', {}, async ({ m, resoudre }) => {
+        const pA = m.lancerUnEssai('A');
+        await attendre();
+        m.quitterLEssai();
+        resoudre(Object.freeze({ genre: 'ferme', activite: MAIL }));
+        await pA;
+        const l = m.lignesDuResultat(TX);
+        return l[0] === remplirT(TX.resultatFerme, { lettre: 'A', activite: MAIL }) ? null : json(l);
+      });
+      /* D : la permission, la Photothèque (une photo, telle quelle), le PDF
+         témoin d'abord ; refusée ou annulée, rien n'est préparé. */
+      await scenario('D refusée', { permis: false }, async ({ m, j }) => {
+        await m.lancerUnEssai('D');
+        const l = m.lignesDuResultat(TX);
+        return j.picker.length === 0 && j.feuilles.length === 0 && j.dossiers.length === 0 && l[0] === remplirT(TX.resultatPhotosRefusees, { lettre: 'D' })
+          ? null : `${json(j.ordre)} ${json(l)}`;
+      });
+      await scenario('D annulée', {}, async ({ m, j }) => {
+        await m.lancerUnEssai('D');
+        const l = m.lignesDuResultat(TX);
+        return j.feuilles.length === 0 && j.dossiers.length === 0 && l[0] === remplirT(TX.resultatAucunePhoto, { lettre: 'D' }) ? null : json(l);
+      });
+      await scenario('essai D', { photos: [{ uri: 'file:///var/mobile/Containers/Data/Application/X/Library/Caches/ImagePicker/1F2E.HEIC' }] },
+        async ({ m, j, resoudre }) => {
+          const p = m.lancerUnEssai('D');
+          await attendre(); await attendre();
+          const photo = remplirT(TX.nomPhoto, { n: 1, ext: 'heic' });
+          const o = j.picker[0];
+          if (json(o) !== json({ mediaTypes: ['images'], allowsEditing: false, quality: 1, exif: false, base64: false,
+            preferredAssetRepresentationMode: 'current', allowsMultipleSelection: false, selectionLimit: 1 })) return `photothèque ${json(o)}`;
+          if (json(j.ordre) !== json(['effacer', 'permission', 'photothèque', 'dossier', 'ecrire', 'copier', 'feuille'])) return `ordre ${json(j.ordre)}`;
+          if (j.copies[0].vers !== `${j.dossiers[0]}${encodeURIComponent(photo)}` || json(j.feuilles[0].attendus) !== json([TX.nomPdf, photo])) return json(j.feuilles[0]);
+          resoudre(Object.freeze({ genre: 'termine', activite: MAIL }));
+          await p;
+          const l = m.lignesDuResultat(TX);
+          return l[1] === remplirT(TX.fichiersOui, { poids: tailleB64(PDF_TEMOIN) + 3000000, nombre: 2 }) ? null : json(l);
+        });
+      /* E : plusieurs photos, sans limite de nombre, sans le PDF ; sous
+         20 Mo, la ligne le dit. */
+      await scenario('essai E', { photos: [1, 2, 3].map((i) => ({ uri: `file:///x/ImagePicker/${i}.jpeg` })) }, async ({ m, j, resoudre }) => {
+        const p = m.lancerUnEssai('E');
+        await attendre(); await attendre(); await attendre(); await attendre();
+        const o = j.picker[0];
+        if (o.allowsMultipleSelection !== true || o.selectionLimit !== 0 || o.quality !== 1) return `photothèque ${json(o)}`;
+        const noms = [1, 2, 3].map((i) => remplirT(TX.nomPhoto, { n: i, ext: 'jpeg' }));
+        if (j.ecrits.length !== 0 || json(j.feuilles[0].attendus) !== json(noms)) return json(j.feuilles[0]);
+        resoudre(Object.freeze({ genre: 'termine', activite: MAIL }));
+        await p;
+        const l = m.lignesDuResultat(TX);
+        return l.includes(remplirT(TX.moinsDeVingtMo, { poids: 9000000 })) ? null : json(l);
+      });
+      /* F : trois téléchargements par `telecharger`, en deux appuis ;
+         aucune feuille ; les rejets BRUTS. */
+      {
+        const REJET = Object.assign(new Error('Impossible de télécharger : 404'), { code: 'ERR_UNABLE_TO_DOWNLOAD' });
+        const AVION = Object.assign(new Error('La connexion Internet semble interrompue.'), { code: 'ERR_UNABLE_TO_DOWNLOAD' });
+        await scenario('essai F', {
+          telechargements: [(d, nom) => ({ ok: true, uri: `${d}${encodeURIComponent(nom)}`, octets: 1234 }),
+            { ok: false, erreur: REJET, raison: null }, { ok: false, erreur: AVION, raison: 'delai' }],
+        }, async ({ m, j }) => {
+          await m.lancerUnEssai('F');
+          const l1 = m.lignesDuResultat(TX);
+          if (j.tele.length !== 2 || j.tele[0].url !== SERVIE || j.tele[1].url !== INCONNUE
+            || j.tele[0].nom !== remplirT(TX.nomTelechargement, { n: 1 }) || j.tele[1].nom !== remplirT(TX.nomTelechargement, { n: 2 })
+            || !j.tele.every((t) => json(t.options) === json({ delai: 20000 })) || j.feuilles.length !== 0) return `phase 1 ${json(j.tele)}`;
+          const attendu1 = [
+            remplirT(TX.adresseServie, { adresse: SERVIE }),
+            remplirT(TX.telechargementServi, { issue: remplirT(TX.telechargeOk, { octets: 1234 }) }),
+            remplirT(TX.telechargementInconnu, { issue: remplirT(TX.telechargeRefus, { code: 'ERR_UNABLE_TO_DOWNLOAD', message: REJET.message, raison: TX.valeurAbsente }) }),
+            TX.attendreAvion,
+          ];
+          if (json(l1.slice(0, 4)) !== json(attendu1) || m.etatDeLEssai().phaseF === null) return `lignes 1 ${json(l1)}`;
+          await m.lancerUnEssai('F');
+          const l2 = m.lignesDuResultat(TX);
+          if (j.tele.length !== 3 || j.tele[2].url !== SERVIE || j.tele[2].nom !== remplirT(TX.nomTelechargement, { n: 3 })) return `phase 2 ${json(j.tele)}`;
+          const attendu2 = [...attendu1.slice(0, 3),
+            remplirT(TX.telechargementAvion, { issue: remplirT(TX.telechargeRefus, { code: 'ERR_UNABLE_TO_DOWNLOAD', message: AVION.message, raison: 'delai' }) })];
+          if (json(l2.slice(0, 4)) !== json(attendu2) || l2.includes(TX.attendreAvion) || m.etatDeLEssai().phaseF !== null) return `lignes 2 ${json(l2)}`;
+          return j.effacer === 2 && j.feuilles.length === 0 ? null : `effacer ${j.effacer}`;
+        });
+      }
+      /* Les deux lignes d'état (M7) : le paquet n'est jamais chargé quand
+         le module natif manque ; son erreur, BRUTE. */
+      for (const [reglages, attendu, charges] of [
+        [{ partage: false }, [TX.partageNon, TX.paquetPasEssaye], 0],
+        [{ partage: true, charge: true }, [TX.partageOui, TX.paquetOui], 1],
+        [{ partage: true, charge: false, erreurPaquet: new Error('boum $1') }, [TX.partageOui, remplirT(TX.paquetNon, { erreur: 'boum $1' })], 1],
+        [{ partage: true, charge: false, erreurPaquet: null }, [TX.partageOui, remplirT(TX.paquetNon, { erreur: TX.paquetSansOpen })], 1],
+      ]) {
+        await scenario(`lignes d’état ${json(reglages)}`, reglages, async ({ m, j }) => {
+          const l = m.lignesDEtat(TX);
+          return json(l) === json(attendu) && j.charge === charges ? null : `${json(l)} chargé ${j.charge} fois`;
+        });
+      }
+      /* Opus Dev SEULEMENT, aussi à l'exécution : sans `__DEV__`, aucun
+         texte, aucun essai, rien à l'écran. */
+      await scenario('sans __DEV__', { dev: false }, async ({ m, j }) => {
+        const r = await m.lancerUnEssai('A');
+        const rendu = m.EssaiDuPartage();
+        return r === false && rendu === null && j.ordre.length === 0 && j.requires.length === 0 ? null : json({ r, rendu, ordre: j.ordre });
+      });
+      /* L'écran : six `BtnOutline` dans l'ordre, désactivés pendant un
+         essai ; le démontage relâche le verrou. */
+      await scenario('l’écran', {}, async ({ m, j }) => {
+        const boutons = (r) => r.enfants.filter((e) => e && e.type && e.type.name === 'BtnOutline');
+        const r1 = m.EssaiDuPartage();
+        const b1 = boutons(r1);
+        if (json(b1.map((b) => b.props.label)) !== json(['A', 'B', 'C', 'D', 'E', 'F'].map((x) => TX[`essai${x}`]))
+          || !b1.every((b) => b.props.disabled === false)) return `repos ${json(b1.map((b) => b.props))}`;
+        b1[0].props.onPress();
+        await attendre();
+        const b2 = boutons(m.EssaiDuPartage());
+        if (!b2.every((b) => b.props.disabled === true)) return 'pendant un essai, des boutons restent actifs';
+        j.cleanups.forEach((c) => c());
+        return m.etatDeLEssai().enCours === null && m.lignesDuResultat(TX)[0] === remplirT(TX.abandonne, { lettre: 'A' })
+          ? null : 'le démontage ne relâche pas le verrou';
+      });
+      /* T26 : chaque fichier écrit, copié ou téléchargé par la sonde porte
+         un nom INVENTÉ, accepté par `estUnNomDeFichierPrepare`, sans aucun
+         numéro de devis. */
+      const nomsSonde = [TX.nomPdf, TX.nomPng, TX.nomPngAccentue, remplirT(TX.nomPhoto, { n: 1, ext: 'heic' }),
+        remplirT(TX.nomTelechargement, { n: 3 })];
+      if (!nomsSonde.every((x) => ENV.estUnNomDeFichierPrepare(x) && !/DEV-\d/.test(x) && x.startsWith('Essai du partage Opus - '))) {
+        fautes.push(`noms ${json(nomsSonde)}`);
+      }
+    }
+    verifier('4a.10 (T13, T26, E23, M7) le VRAI code de `essai-du-partage.js`, exécuté avec ses doublures : un essai sous un VERROU (le '
+      + 'second refusé, « Essai X en cours… »), les envois précédents effacés EN TÊTE de chaque essai et JAMAIS à la résolution de la '
+      + 'feuille ; A, B, C : le PDF témoin et le logo de démonstration écrits en base64 sous des noms inventés (C accentué, B avec l’objet '
+      + 'et le message d’essai) ; D et E : la Photothèque, telle quelle (`quality: 1`, forme d’origine), D avec le PDF, E sans limite et '
+      + 'sous 20 Mo dit ; F : trois téléchargements en deux appuis, sans feuille, rejets BRUTS ; « fichiers encore là » RELU à chaque '
+      + 'affichage ; l’abandon relâche le verrou, une réponse tardive ne prend jamais la place d’un essai plus récent ; les deux lignes '
+      + 'd’état (le paquet jamais chargé sans le module natif) ; rien sans `__DEV__`',
+    fautes.length === 0, fautes.join(' | '));
+  }
 }
 
 console.log('');
