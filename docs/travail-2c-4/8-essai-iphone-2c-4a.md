@@ -149,7 +149,13 @@ jai effacement un est effacement deux ».
   préparés à la sortie de « Mes devis » : Mail lit donc au moins l'image
   APRÈS que la feuille a rendu la main (DÉDUIT ; probablement pour proposer
   ses tailles d'image au moment d'envoyer — non établi).
-- Par Messages, les deux fichiers sont arrivés.
+- ~~Par Messages, les deux fichiers sont arrivés.~~ **Corrigé par lui juste
+  après** : « non escuse je te dit des betise cest tous les deux effacement 1
+  je me suis tromper ». Compris ainsi (et redit au propriétaire) : **par
+  Mail ET par Messages, seul le PDF (« effacement 1 ») est arrivé** ; l'image
+  manque dans les deux. Dans l'essai A (questions 3 et 4), sans quitter
+  « Mes devis », les deux fichiers étaient arrivés par Mail comme par
+  Messages.
 - WhatsApp : pas de réponse.
 
 **Ce que ça change, et c'est le cas prévu par le cahier** (§3.1 : « si elle
