@@ -765,6 +765,35 @@ export function classerUnEchec(e, etape, raisonConnue = null) {
   return Object.freeze({ classe: 'inattendu' });
 }
 
+/**
+ * LA RAISON D'UNE ADRESSE SIGNÉE REFUSÉE (T20) — `adresseDuDocument` et
+ * `adresseDUnePiece` (`api.js`) la rendent avec leur échec : `absent` (le
+ * stockage dit « ce fichier n'existe pas »), `reseau` (la forme réseau d'Expo,
+ * ou le délai d'Opus), `autre` pour tout le reste — `classerUnEchec`, à
+ * l'étape « signature ».
+ */
+export function raisonDUneSignature(e) {
+  const c = classerUnEchec(e, 'signature').classe;
+  return c === 'absent' || c === 'reseau' ? c : 'autre';
+}
+
+/**
+ * L'OBJET D'UNE PIÈCE, LU DANS LA LISTE DE SON DOSSIER (`lireUnePiece`,
+ * `api.js`, T20) — la règle d'`objetDuDocumentListe` (`devis.js`), avec le
+ * TYPE en plus : seul l'objet dont le nom vaut EXACTEMENT `nom` compte (la
+ * recherche du stockage est une sous-chaîne), et sa taille, son eTag et son
+ * type se lisent dans `metadata` (`size`, `eTag`, `mimetype`). Rend `{ ok:
+ * true, objet: { octets, etag, type } | null }`, ou `{ ok: false }` quand la
+ * liste n'en est pas une.
+ */
+export function objetDUnePieceListee(liste, nom) {
+  if (!Array.isArray(liste)) return { ok: false };
+  const o = liste.find((x) => x && x.name === nom) || null;
+  if (!o) return { ok: true, objet: null };
+  const m = o.metadata && typeof o.metadata === 'object' ? o.metadata : {};
+  return { ok: true, objet: { octets: m.size ?? null, etag: m.eTag ?? null, type: m.mimetype ?? null } };
+}
+
 /** LE DÉLAI D'UN TÉLÉCHARGEMENT (T21) : 30 s, plus une seconde par
  *  100 000 octets de la taille relue ; une taille inconnue : 30 s. (À
  *  remesurer sur l'iPhone.) */

@@ -26,6 +26,14 @@
  *      téléphone, que les appels du client Supabase ne montrent pas — toute
  *      adresse `/storage/v1/object` appelée autrement qu'en POST, ou vers
  *      `move` / `copy` ;
+ *   B bis (2c-4b). dans TOUT src/, lu par l'arbre syntaxique :
+ *      `/storage/v1/object` hors de ses deux places de `storage.js`,
+ *      `object/authenticated`, un en-tête dans les options d'un
+ *      `downloadFileAsync` ; et la liste FERMÉE des appels à
+ *      `adresseTemporaire` (le document d'un devis et une pièce, d'une
+ *      minute, une fois chacun) ; `list` permis par DEUX permissions
+ *      nommées, chacune une fois (`relireLeDocumentSupabase` sur `devis`,
+ *      `lireUnePieceSupabase` sur `documents`) ;
  *   C. un espace créé dans schema.sql que la fonction Edge `compte` ne vide
  *      pas ;
  *   C bis. (étape 0 de M2) un espace PRIVÉ (`public = false`, posé par
@@ -120,8 +128,19 @@ const REMOVE_PERMIS = Object.freeze({ fichier: 'src/lib/api.js', fonction: 'supp
    l'objet, lus dans le dossier de MON entreprise, par
    `storage.from('devis').list(…)`, une seule fois dans tout `src/`.
    Ailleurs, sur un autre espace, par une variable, ou une seconde fois : il
-   rougit. */
-const LIST_PERMIS = Object.freeze({ fichier: 'src/lib/api.js', fonction: 'relireLeDocumentSupabase', espace: "'devis'" });
+   rougit.
+   DEPUIS 2c-4b (commit 4, cahier v3 §6.3), EN LE DÉCIDANT : DEUX
+   permissions nommées, chacune une seule fois. La seconde est la relecture
+   d'une PIÈCE à joindre (une attestation, un certificat, un justificatif)
+   avant de la donner au client (`lireUnePieceSupabase`, `src/lib/api.js`) :
+   la taille, l'eTag et le type de l'objet, lus dans le dossier de MON
+   entreprise de l'espace PRIVÉ `documents`, par
+   `storage.from('documents').list(…)`. C'est la LISTE qui dit « absent »
+   (T20), jamais une signature refusée. */
+const LISTES_PERMISES = Object.freeze([
+  Object.freeze({ fichier: 'src/lib/api.js', fonction: 'relireLeDocumentSupabase', espace: "'devis'" }),
+  Object.freeze({ fichier: 'src/lib/api.js', fonction: 'lireUnePieceSupabase', espace: "'documents'" }),
+]);
 
 /* LE BANC DE `compte` (partie F) tourne dans un processus À PART : il
    remplace `Deno`, `console` et le client Supabase du processus, et ne doit
@@ -411,10 +430,14 @@ for (const f of fichiers) {
       continue;
     }
     if (m[2] === 'list') {
-      const bornes = nom === LIST_PERMIS.fichier ? bornesDeFonction(code, LIST_PERMIS.fonction) : null;
-      listes.push({
-        nom, espace: m[1].trim(), dedans: !!bornes && m.index > bornes.debut && m.index < bornes.fin,
+      /* Dans quelle permission nommée tombe cet appel (une fonction de la
+         liste, son fichier) ? `null` : dans aucune. */
+      const dans = LISTES_PERMISES.find((lp) => {
+        if (nom !== lp.fichier) return false;
+        const b = bornesDeFonction(code, lp.fonction);
+        return !!b && m.index > b.debut && m.index < b.fin;
       });
+      listes.push({ nom, espace: m[1].trim(), fonction: dans ? dans.fonction : null });
       continue;
     }
     if (!METHODES_PERMISES.has(m[2])) ko(`${nom} : storage.${m[2]}() n'est pas dans la liste permise`);
@@ -444,12 +467,23 @@ else ok(`${appels} appels au stockage, tous dans la liste permise (ou signalés 
   }
 }
 {
-  const l = listes[0] || null;
-  if (listes.length === 1 && l.nom === LIST_PERMIS.fichier && l.dedans && l.espace === LIST_PERMIS.espace) {
-    ok(`un seul \`storage.from('devis').list(…)\` dans src/, dans \`${LIST_PERMIS.fonction}\` (${LIST_PERMIS.fichier}) : la permission nommée (2c-3b-4b)`);
+  /* Exactement un appel par permission, sur SON espace écrit en toutes
+     lettres, et aucun autre `list` dans src/. */
+  const fautes = [];
+  for (const lp of LISTES_PERMISES) {
+    const vus = listes.filter((x) => x.fonction === lp.fonction);
+    if (vus.length !== 1 || vus[0].espace !== lp.espace) {
+      fautes.push(`\`${lp.fonction}\` (${lp.fichier}) : ${vus.length} appel(s) [${vus.map((x) => x.espace).join(', ') || 'aucun'}], `
+        + `attendu UN seul sur ${lp.espace}`);
+    }
+  }
+  const ailleurs = listes.filter((x) => x.fonction === null);
+  if (ailleurs.length) fautes.push(`hors des permissions nommées : ${ailleurs.map((x) => `${x.nom} [${x.espace}]`).join(' ; ')}`);
+  if (!fautes.length && listes.length === LISTES_PERMISES.length) {
+    ok(`${listes.length} \`storage.from(…).list(…)\` dans src/, un par permission nommée : `
+      + `${LISTES_PERMISES.map((lp) => `\`${lp.fonction}\` sur ${lp.espace}`).join(', ')} (2c-3b-4b, 2c-4b)`);
   } else {
-    ko(`\`list\` du stockage : ${listes.length} appel(s) — permis UNE fois, sur l'espace 'devis', dans \`${LIST_PERMIS.fonction}\` `
-      + `(${LIST_PERMIS.fichier}) seulement : ${listes.map((x) => `${x.nom} [${x.espace}]${x.dedans ? '' : ' hors de la fonction'}`).join(' ; ') || 'aucun'}`);
+    ko(`\`list\` du stockage : ${listes.length} appel(s) — permis une fois par permission nommée seulement : ${fautes.join(' ; ') || 'nombre faux'}`);
   }
 }
 /* S63 ter (banc de 2c-3b-4b, le 17/12) : LA SECONDE GARDE de la
@@ -706,6 +740,104 @@ console.log('— B bis. Le chemin HTTP direct du téléphone (storage.js)');
   else ok('l’envoi direct est un POST (créer, jamais remplacer)');
   if (/upsert\s*:\s*false/.test(code)) ok('le client Supabase envoie avec `upsert: false`');
   else ko('storage.js doit envoyer avec `upsert: false` explicitement');
+}
+
+/* « B bis » ÉTENDU À TOUT src/ (2c-4b, commit 4, cahier v3 §6.3, CTL-7).
+   Un envoi au client télécharge des fichiers PRIVÉS (le document du devis,
+   ses pièces) : il les lit par une ADRESSE SIGNÉE d'une minute, jamais par
+   un téléchargement authentifié, que le réseau de diffusion peut servir de
+   son cache (MESURÉ sur la vraie base le 14/12, 2c-3b-3). Ce contrôle lit
+   l'ARBRE syntaxique (TypeScript), donc ni un commentaire ni un texte
+   d'aide ne le trompent, et il refuse, partout dans src/ :
+     - `/storage/v1/object` ailleurs qu'à ses DEUX places de `storage.js`
+       (l’envoi d’un fichier par `envoiTelephone`, l’envoi du document d’un
+       devis par `envoyerLeDocumentDuDevis`) ;
+     - `object/authenticated` (le téléchargement authentifié), partout ;
+     - un en-tête (`headers`, `Authorization`) dans les options d'un
+       `downloadFileAsync` ;
+   et il FIGE la liste FERMÉE des appels à `adresseTemporaire` : leur
+   fonction, leur texte exact, et l'enveloppe `avecDelai`. Les deux formes
+   de 2c-4b — le document d'un devis (`adresseDuDocument`) et une pièce
+   (`adresseDUnePiece`), d'UNE minute — y sont une fois chacune ; une forme
+   d'une heure, ou l'espace par défaut, ou un autre chemin, rougit. */
+const ADRESSES_DU_STOCKAGE = Object.freeze([
+  'src/lib/storage.js › envoiTelephone : /storage/v1/object/${bucket}/${encodeURI(chemin)}',
+  'src/lib/storage.js › envoyerLeDocumentDuDevis : /storage/v1/object/devis/${encodeURI(cheminDuDocument(proId, devisId))}',
+]);
+const APPELS_D_ADRESSE_TEMPORAIRE = Object.freeze([
+  "src/lib/api.js › adresseDuLogoSupabase : adresseTemporaire(chemin, 3600, 'logos')",
+  "src/lib/api.js › documentDuDevisEncoreLa : avecDelai(adresseTemporaire(cheminDuDocument(currentUserId, devisId), 60, 'devis'), …)",
+  "src/lib/api.js › adresseDuDocument : avecDelai(adresseTemporaire(cheminDuDocument(proId, devisId), 60, 'devis'), …)",
+  "src/lib/api.js › adresseDUnePiece : avecDelai(adresseTemporaire(chemin, 60, 'documents'), …)",
+]);
+console.log('— B bis (2c-4b). Tout src/ : les adresses du stockage, le téléchargement authentifié, les adresses signées');
+{
+  const adresses = [];
+  const authentifies = [];
+  const enTetes = [];
+  let telechargements = 0;
+  const appels = [];
+  const imprimeur = ts.createPrinter({ removeComments: true });
+  for (const f of fichiers) {
+    const nom = f.replace(RACINE + '/', '');
+    const texte = readFileSync(f, 'utf8');
+    const sf = ts.createSourceFile(nom, texte, ts.ScriptTarget.Latest, true, /\.tsx?$/.test(f) ? ts.ScriptKind.TSX : ts.ScriptKind.JSX);
+    const imprime = (n) => imprimeur.printNode(ts.EmitHint.Unspecified, n, sf).replace(/\s+/g, ' ').trim();
+    const pile = [];
+    const nomDe = (n) => {
+      if ((ts.isFunctionDeclaration(n) || ts.isMethodDeclaration(n)) && n.name) return n.name.getText(sf);
+      if ((ts.isArrowFunction(n) || ts.isFunctionExpression(n)) && n.parent && ts.isVariableDeclaration(n.parent)) return n.parent.name.getText(sf);
+      return null;
+    };
+    const visite = (n) => {
+      const fn = nomDe(n);
+      if (fn) pile.push(fn);
+      const ou = pile.length ? pile[pile.length - 1] : '(fichier)';
+      if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateExpression(n)) {
+        const t = ts.isTemplateExpression(n) ? n.getText(sf).slice(1, -1) : n.text;
+        if (/object\/authenticated|\/authenticated\//.test(t)) authentifies.push(`${nom} › ${ou}`);
+        for (const m of t.matchAll(/\/?storage\/v1\/object[^`'"]*/g)) adresses.push(`${nom} › ${ou} : ${m[0]}`);
+        if (!/storage\/v1\/object/.test(t) && /storage\/v1/.test(t)) adresses.push(`${nom} › ${ou} : ${t}`);
+      }
+      if (ts.isCallExpression(n)) {
+        const e = n.expression;
+        const appele = ts.isIdentifier(e) ? e.text : (ts.isPropertyAccessExpression(e) ? e.name.text : null);
+        if (appele === 'downloadFileAsync') {
+          telechargements += 1;
+          const args = n.arguments.map((a) => a.getText(sf)).join(', ');
+          if (/\bheaders\b|authorization/i.test(args)) enTetes.push(`${nom} › ${ou} : downloadFileAsync(${args.replace(/\s+/g, ' ')})`);
+        }
+        if (appele === 'adresseTemporaire' && ts.isIdentifier(e)) {
+          const p = n.parent;
+          const enveloppe = p && ts.isCallExpression(p) && ts.isIdentifier(p.expression) && p.expression.text === 'avecDelai' && p.arguments[0] === n;
+          appels.push(`${nom} › ${ou} : ${enveloppe ? `avecDelai(${imprime(n)}, …)` : imprime(n)}`);
+        }
+      }
+      ts.forEachChild(n, visite);
+      if (fn) pile.pop();
+    };
+    visite(sf);
+  }
+  const memes = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+  if (memes(adresses, ADRESSES_DU_STOCKAGE)) {
+    ok(`/storage/v1/object : ${adresses.length} adresses, à leurs deux places de storage.js, et nulle part ailleurs dans src/`);
+  } else {
+    ko(`/storage/v1 dans src/ hors de ses deux places de storage.js — trouvé : ${adresses.join(' ; ') || 'aucune'} `
+      + `— attendu : ${ADRESSES_DU_STOCKAGE.join(' ; ')}`);
+  }
+  if (authentifies.length) ko(`téléchargement authentifié (object/authenticated) : ${authentifies.join(' ; ')} — un fichier privé se lit par une adresse SIGNÉE neuve`);
+  else ok('aucune adresse « object/authenticated » dans src/ (jamais un téléchargement authentifié)');
+  if (telechargements === 0) ko('aucun `downloadFileAsync` trouvé dans src/ : le contrôle ne lit rien');
+  else if (enTetes.length) ko(`en-tête dans les options d’un téléchargement : ${enTetes.join(' ; ')} — un téléchargement ne porte aucun jeton, son adresse est signée`);
+  else ok(`${telechargements} \`downloadFileAsync\`, aucun en-tête (ni headers ni Authorization) dans leurs options`);
+  if (memes(appels, APPELS_D_ADRESSE_TEMPORAIRE)) {
+    ok(`${appels.length} appels à adresseTemporaire, la liste FERMÉE : le document d’un devis et une pièce, d’une minute, une fois chacun (CTL-7)`);
+  } else {
+    const manquent = APPELS_D_ADRESSE_TEMPORAIRE.filter((x) => !appels.includes(x));
+    const enTrop = appels.filter((x) => !APPELS_D_ADRESSE_TEMPORAIRE.includes(x));
+    ko(`appels à adresseTemporaire hors de la liste fermée — manquent : ${manquent.join(' ; ') || 'aucun'} — en trop : ${enTrop.join(' ; ') || 'aucun'} `
+      + `(ou un appel en double : ${appels.length} trouvés, ${APPELS_D_ADRESSE_TEMPORAIRE.length} attendus)`);
+  }
 }
 
 console.log('— D. Le badge suspendu : la règle de l’écran tourne sur les cas de l’essai');

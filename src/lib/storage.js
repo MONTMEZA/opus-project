@@ -69,7 +69,7 @@ import { LIMITE_DU_LOGO_OCTETS } from './logo';
    phrase française d'un refus (`erreurs.js`, qui n'importe rien). */
 import { cheminDuDocument, estDejaLa } from './devis';
 import { TAILLE_MAX_DU_DOCUMENT } from './validation-devis';
-import { messageClair } from './erreurs';
+import { messageClair, objetIntrouvable } from './erreurs';
 
 function tropLourd(octets) {
   const mo = octets / (1024 * 1024);
@@ -276,11 +276,11 @@ export async function lireLeLogo(chemin, { adresse = null } = {}) {
          autres échecs de l'adresse restent `adresse` (le réseau). Rien ne
          change pour l'aperçu : un logo qui n'a pas pu être lu ne le refuse
          jamais (A9). */
-      if (error && logoIntrouvable(error)) return { chemin, echec: 'introuvable' };
+      if (error && objetIntrouvable(error)) return { chemin, echec: 'introuvable' };
       if (error || !data || !data.signedUrl) return { chemin, echec: 'adresse' };
       url = data.signedUrl;
     } catch (e) {
-      return { chemin, echec: logoIntrouvable(e) ? 'introuvable' : 'adresse' };
+      return { chemin, echec: objetIntrouvable(e) ? 'introuvable' : 'adresse' };
     }
   }
   let blob;
@@ -314,16 +314,12 @@ function lireEnDataUrl(blob) {
   });
 }
 
-/* Une erreur de l'adresse signée qui dit « ce fichier n'existe pas » : un
-   404 rendu par le stockage (dans le corps, `statusCode`, ou en statut), ou
-   son message, « Object not found ». Jamais « Bucket not found » (un espace
-   absent n'est pas un fichier absent). */
-function logoIntrouvable(e) {
-  if (!e || typeof e !== 'object') return false;
-  const message = String(e.message || '').toLowerCase();
-  if (message.includes('bucket not found')) return false;
-  return String(e.statusCode) === '404' || e.status === 404 || message.includes('object not found');
-}
+/* « Ce fichier n'existe pas » (un 404 du stockage, dans le corps ou en
+   statut, ou « Object not found » ; jamais « Bucket not found ») : la règle
+   s'appelait ici `logoIntrouvable`. Depuis 2c-4b elle est écrite UNE fois,
+   `objetIntrouvable` (`erreurs.js`), parce que l'envoi d'un devis s'en sert
+   aussi (T20) et que `classerUnEchec` (`envoi-devis.js`, pur) ne peut pas
+   importer ce fichier, qui charge React Native et Supabase. */
 
 /* Le délai de l'envoi du document : une minute (plan v2 §C.2). Au-delà,
    l'envoi est ARRÊTÉ (`AbortController`), et l'écran dit qu'il s'est coupé :

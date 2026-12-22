@@ -77,6 +77,7 @@ import {
    avec ce fichier. La démonstration y prend le MIROIR de la fonction de la
    base (`faitsDuDevis`). */
 import { faitsDuDevis, VERSION_INSTANTANE, VERSIONS_DU_RENDU } from './instantane-devis';
+import { objetDUnePieceListee, raisonDUneSignature } from './envoi-devis';
 /* La base de postes (section 50, lot P). `postes.js` n'importe que quatre
    fichiers purs (`devis.js`, `centimes.js`, `entreprise.js`,
    `rapprochement.js`) : aucun cycle avec ce fichier. Seul le plafond en
@@ -4251,8 +4252,10 @@ export const rangerLeDocument = hasSupabase ? rangerLeDocumentSupabase : rangerL
  * `metadata` — les champs que `mes_devis_en_liste` compare. Jamais un
  * téléchargement : un réseau de diffusion peut le servir de son cache
  * (MESURÉ sur la vraie base le 14/12). Rend `{ ok: true, objet: { octets,
- * etag } | null }`, ou `{ ok: false }` (10 s, « La relecture du
- * document »).
+ * etag } | null }`, ou `{ ok: false, erreur }` (10 s, « La relecture du
+ * document ») — l'erreur BRUTE depuis 2c-4b : l'envoi d'un devis dit « pas
+ * de connexion » seulement sur une PREUVE (`classerUnEchec`, T20), et une
+ * liste qui échoue sans réponse n'en est une que sous la forme réseau.
  */
 async function relireLeDocumentSupabase(proId, devisId) {
   if (proId == null || proId === '' || !devisId) return { ok: false };
@@ -4261,13 +4264,13 @@ async function relireLeDocumentSupabase(proId, devisId) {
   try {
     const { data, error } = await avecDelai(Promise.resolve().then(() => supabase.storage.from('devis').list(String(proId),
       { search: nom, limit: 10 }, controle ? { signal: controle.signal } : undefined)), DELAI_DOCUMENT, 'La relecture du document');
-    if (error) return { ok: false };
+    if (error) return { ok: false, erreur: error };
     return objetDuDocumentListe(data, nom);
   } catch (e) {
     if (controle) {
       try { controle.abort(); } catch (x) { /* rien à annuler */ }
     }
-    return { ok: false };
+    return { ok: false, erreur: e };
   }
 }
 async function relireLeDocumentDemo(proId, devisId) {
@@ -4280,20 +4283,93 @@ async function relireLeDocumentDemo(proId, devisId) {
 export const relireLeDocument = hasSupabase ? relireLeDocumentSupabase : relireLeDocumentDemo;
 
 /**
- * L'ADRESSE POUR « ROUVRIR LE DOCUMENT » — toujours une adresse SIGNÉE NEUVE,
- * d'une minute, dans l'espace privé `devis` : jamais une adresse gardée, que
- * le réseau de diffusion pourrait servir de son cache (2c-3b-3). Rend `{ ok:
- * true, url }`, ou `{ ok: false }` (10 s, « Le téléchargement du
- * document »). En démonstration, il n'y a pas d'espace : `{ ok: false }`.
+ * L'ADRESSE POUR « ROUVRIR LE DOCUMENT », ET POUR L'ENVOYER — toujours une
+ * adresse SIGNÉE NEUVE, d'une minute, dans l'espace privé `devis` : jamais
+ * une adresse gardée, que le réseau de diffusion pourrait servir de son
+ * cache (2c-3b-3). Rend `{ ok: true, url }`, ou `{ ok: false, raison }`
+ * (10 s, « Le téléchargement du document ») — depuis 2c-4b, la RAISON
+ * (`raisonDUneSignature`, T20) : `absent` (le stockage dit « ce fichier
+ * n'existe pas »), `reseau` (la forme réseau d'Expo, ou le délai), `autre`.
+ * En démonstration, il n'y a pas d'espace : `{ ok: false, raison: 'autre' }`.
  */
 export async function adresseDuDocument(proId, devisId) {
-  if (!hasSupabase || proId == null || proId === '' || !devisId) return { ok: false };
+  if (!hasSupabase || proId == null || proId === '' || !devisId) return { ok: false, raison: 'autre' };
   try {
     const url = await avecDelai(adresseTemporaire(cheminDuDocument(proId, devisId), 60, 'devis'),
       DELAI_DOCUMENT, 'Le téléchargement du document');
-    return typeof url === 'string' && url ? { ok: true, url } : { ok: false };
+    return typeof url === 'string' && url ? { ok: true, url } : { ok: false, raison: 'autre' };
   } catch (e) {
-    return { ok: false };
+    return { ok: false, raison: raisonDUneSignature(e) };
+  }
+}
+
+/**
+ * L'ADRESSE D'UNE PIÈCE À JOINDRE (2c-4b) — une attestation décennale, le
+ * justificatif d'un label de l'entreprise ou d'un sous-traitant, au chemin que
+ * le BLOC figé cite (`piecesADonner`), dans l'espace privé `documents` : une
+ * adresse SIGNÉE NEUVE d'une minute, à chaque appel (CTL-7), jamais gardée.
+ * Rend `{ ok: true, url }`, ou `{ ok: false, raison }` : `absent` (la pièce
+ * devient une MANQUANTE, T29), `reseau`, `autre`. En démonstration :
+ * `{ ok: false, raison: 'autre' }` (l'envoi n'existe pas en démonstration).
+ */
+export async function adresseDUnePiece(chemin) {
+  if (!hasSupabase || typeof chemin !== 'string' || !chemin) return { ok: false, raison: 'autre' };
+  try {
+    const url = await avecDelai(adresseTemporaire(chemin, 60, 'documents'), DELAI_DOCUMENT, 'Le téléchargement d’une pièce');
+    return typeof url === 'string' && url ? { ok: true, url } : { ok: false, raison: 'autre' };
+  } catch (e) {
+    return { ok: false, raison: raisonDUneSignature(e) };
+  }
+}
+
+/**
+ * RELIRE L'OBJET D'UNE PIÈCE DANS L'ESPACE PRIVÉ `documents` (2c-4b, T20,
+ * T29) — la liste du dossier de la pièce, cherchée par son nom ; seul l'objet
+ * dont le nom vaut EXACTEMENT celui-là compte (la recherche du stockage est
+ * une sous-chaîne). Sa taille, son eTag et son TYPE, lus dans `metadata`
+ * (`objetDUnePieceListee`). Jamais un téléchargement. C'est la LISTE qui
+ * décide « absente » (une manquante), jamais un téléchargement échoué. Le
+ * signal de la préparation est passé au stockage : « ‹ Devis » arrête la
+ * lecture. Rend `{ ok: true, objet: { octets, etag, type } | null }`, ou
+ * `{ ok: false, erreur }` (10 s, « La relecture d’une pièce »).
+ */
+async function lireUnePieceSupabase(chemin, { signal } = {}) {
+  const i = typeof chemin === 'string' ? chemin.lastIndexOf('/') : -1;
+  if (i <= 0 || i === chemin.length - 1) return { ok: false, erreur: null };
+  const dossier = chemin.slice(0, i);
+  const nom = chemin.slice(i + 1);
+  try {
+    const { data, error } = await avecDelai(Promise.resolve().then(() => supabase.storage.from('documents').list(dossier,
+      { search: nom, limit: 10 }, signal ? { signal } : undefined)), DELAI_DOCUMENT, 'La relecture d’une pièce');
+    if (error) return { ok: false, erreur: error };
+    return objetDUnePieceListee(data, nom);
+  } catch (e) {
+    return { ok: false, erreur: e };
+  }
+}
+async function lireUnePieceDemo() {
+  return { ok: false, erreur: null };
+}
+export const lireUnePiece = hasSupabase ? lireUnePieceSupabase : lireUnePieceDemo;
+
+/**
+ * RELIRE LE BLOC FIGÉ AVANT CHAQUE ENVOI (2c-4b, CTL-17) — la lecture de la
+ * fiche (`unDevisValide` : le devis et son bloc, sous délai), jamais le bloc
+ * qu'elle a gardé : un second rangement récrit le bloc (MESURÉ le 14/12).
+ * Rend `{ ok: true, bloc }` — la ligne de `devis_figes` augmentée de
+ * l'entreprise et du numéro du devis (`pro_id`, `numero`), la forme que lit
+ * `piecesADonner` — ; `{ ok: false, absent: true }` quand le devis n'existe
+ * plus (ou n'est plus à moi) ; `{ ok: false, erreur }` sinon (sans bloc :
+ * `erreur: null`). Ne lève jamais.
+ */
+export async function relireLeBloc(devisId) {
+  try {
+    const lu = await unDevisValide(devisId);
+    if (!lu) return { ok: false, absent: true };
+    if (!lu.devis || !lu.bloc || String(lu.devis.id) !== String(devisId)) return { ok: false, erreur: null };
+    return { ok: true, bloc: { ...lu.bloc, pro_id: lu.devis.proId, numero: lu.devis.numero } };
+  } catch (e) {
+    return { ok: false, erreur: e };
   }
 }
 

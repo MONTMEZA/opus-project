@@ -20843,8 +20843,12 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       relireLeDocumentSupabase: "{ if (proId == null || proId === '' || !devisId) return { ok: false }; const controle = typeof AbortController "
         + "=== 'function' ? new AbortController() : null; const nom = `${devisId}.pdf`; try { const { data, error } = await "
         + "avecDelai(Promise.resolve().then(() => supabase.storage.from('devis').list(String(proId), { search: nom, limit: 10 }, controle ? { "
-        + "signal: controle.signal } : undefined)), DELAI_DOCUMENT, 'La relecture du document'); if (error) return { ok: false }; return "
-        + 'objetDuDocumentListe(data, nom); } catch (e) { if (controle) { try { controle.abort(); } catch (x) { } } return { ok: false }; } }',
+        /* 2c-4b (commit 4), changé EN LE DISANT : l'échec rend l'erreur BRUTE
+           (`{ ok: false, erreur }`) — l'envoi ne dit « pas de connexion »
+           que sur une preuve (T20, `classerUnEchec`). */
+        + "signal: controle.signal } : undefined)), DELAI_DOCUMENT, 'La relecture du document'); if (error) return { ok: false, erreur: error }; "
+        + 'return objetDuDocumentListe(data, nom); } catch (e) { if (controle) { try { controle.abort(); } catch (x) { } } return { ok: false, '
+        + 'erreur: e }; } }',
     };
     const ERRS = arbreDe('src/lib/erreurs.js');
     const CORPS_DES_ERREURS = {
@@ -21470,7 +21474,7 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
       'optionsDuPartage', 'urlsPourLaFeuille'];
     const EXPORTS_2C4B = ['TEXTES_DE_L_ENVOI', 'empreinteDeLEtag', 'piecesADonner', 'typeTransmis', 'nomDuFichier', 'nomsDesFichiers',
       'alerteDecennale', 'classerUnEchec', 'delaiPour', 'avancementLisible', 'avisDesFichiers', 'messageDAccompagnement',
-      'contenuDuVolet', 'VOLET_AU_REPOS', 'voletApres', 'OUTILS_DE_L_ENVOI', 'preparerLEnvoi'];
+      'contenuDuVolet', 'VOLET_AU_REPOS', 'voletApres', 'OUTILS_DE_L_ENVOI', 'preparerLEnvoi', 'raisonDUneSignature', 'objetDUnePieceListee'];
     const TOUS_LES_EXPORTS = [...EXPORTS_2C4A, ...EXPORTS_2C4B].sort();
     const IMPORTS_PERMIS = {
       './document-devis.js': ['DECENNALE_DANS_LA_PHRASE', 'FORME_DU_NUMERO_VALIDE', 'nomImprimeDeLEntete', 'piecesCiteesParLaPage'],
@@ -24662,6 +24666,147 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
       verifier(`4b.14 (garantie 21) le message de CHACUNE des ${pretsJoues.length} préparations jouées ne porte ni « € » (le capital d’une `
         + 'société compris : seule la dénomination entre dans le message), ni adresse, ni nombre de jours, ni référence d’article',
       fautes.length === 0 && pretsJoues.length >= 15, fautes.slice(0, 3).join(' | '));
+    }
+
+    /* ------------------------------------------------------------ */
+    /* 4b.15 LA RAISON D'UNE SIGNATURE ET L'OBJET D'UNE PIÈCE (commit */
+    /*       4, T20), FAITES TOURNER : « absent » vient du stockage    */
+    /*       (« Object not found ») ou de la LISTE, « réseau »         */
+    /*       seulement sur une preuve, tout le reste « autre ».        */
+    /* ------------------------------------------------------------ */
+    {
+      const ERR4 = await import('../src/lib/erreurs.js');
+      const err = (message, plus = {}) => Object.freeze(Object.assign(new Error(message), plus));
+      const abort = (message = '') => { const e = new Error(message); e.name = 'AbortError'; return Object.freeze(e); };
+      /* Le VRAI délai d'Opus (`avecDelai`, une milliseconde), pas une copie
+         de son message : c'est lui que `adresseDUnePiece` rencontre. */
+      let delaiReel = null;
+      try { await ERR4.avecDelai(new Promise(() => {}), 1, 'Le téléchargement d’une pièce'); } catch (e) { delaiReel = e; }
+      const SIGNATURES = [
+        [err('Object not found', { statusCode: '404', status: 400, error: 'not_found' }), 'absent'],
+        [err('Object not found', { status: 404 }), 'absent'],
+        [err('object not found'), 'absent'],
+        [err('fetch failed: La connexion Internet semble interrompue.'), 'reseau'],
+        [err('fetch failed: The network connection was lost.', { name: 'StorageUnknownError' }), 'reseau'],
+        [err('Network request failed'), 'reseau'],
+        [abort(), 'reseau'],
+        [delaiReel, 'reseau'],
+        [err('Bucket not found', { statusCode: '404' }), 'autre'],
+        [err('new row violates row-level security policy', { statusCode: '403' }), 'autre'],
+        [err('Unable to download a file: response has status 404', { code: 'ERR_UNABLE_TO_DOWNLOAD' }), 'autre'],
+        [err('permission denied for table objects', { code: '42501' }), 'autre'],
+        [err('n’importe quoi'), 'autre'], [null, 'autre'], [undefined, 'autre'], ['Object not found', 'autre'],
+      ];
+      const signaturesFausses = SIGNATURES.filter(([e, att]) => E4.raisonDUneSignature(e) !== att)
+        .map(([e, att]) => `« ${e && e.message ? e.message : String(e)} » : ${json(E4.raisonDUneSignature(e))} au lieu de ${att}`);
+      const META = Object.freeze({ size: 48213, eTag: '"9b2cf535f27731c974343645a3985328"', mimetype: 'application/pdf' });
+      const NOM = 'attestation-1765843200000.pdf';
+      const LISTES = [
+        [null, { ok: false }], [undefined, { ok: false }], [{}, { ok: false }], ['liste', { ok: false }],
+        [[], { ok: true, objet: null }],
+        /* La recherche du stockage est une SOUS-CHAÎNE : seul le nom EXACT compte. */
+        [[{ name: `${NOM}.bak`, metadata: META }, { name: `copie-${NOM}`, metadata: META }], { ok: true, objet: null }],
+        [[null, { name: `x${NOM}`, metadata: { size: 1 } }, { name: NOM, metadata: META }],
+          { ok: true, objet: { octets: 48213, etag: '"9b2cf535f27731c974343645a3985328"', type: 'application/pdf' } }],
+        [[{ name: NOM, metadata: null }], { ok: true, objet: { octets: null, etag: null, type: null } }],
+        [[{ name: NOM }], { ok: true, objet: { octets: null, etag: null, type: null } }],
+        /* `eTag` et `mimetype` s'écrivent ainsi dans `metadata` (MESURÉ sur la vraie
+           base le 14/12) : une autre casse n'est pas lue. */
+        [[{ name: NOM, metadata: { size: 7, etag: '"a"', mimeType: 'image/png' } }], { ok: true, objet: { octets: 7, etag: null, type: null } }],
+        [[{ name: NOM, metadata: { size: 0, eTag: '', mimetype: 'image/jpeg' } }], { ok: true, objet: { octets: 0, etag: '', type: 'image/jpeg' } }],
+      ];
+      const listesFausses = LISTES.filter(([l, att]) => !isDeepStrictEqual(E4.objetDUnePieceListee(l, NOM), att))
+        .map(([l, att]) => `${json(l)} : ${json(E4.objetDUnePieceListee(l, NOM))} au lieu de ${json(att)}`);
+      /* La même règle que celle du document (`objetDuDocumentListe`), le type en
+         plus : les deux lisent la même liste du stockage, et ne doivent pas
+         diverger sur la taille ni sur l'eTag. */
+      const divergences = LISTES.filter(([l]) => {
+        const a = E4.objetDUnePieceListee(l, NOM);
+        const b = DV4.objetDuDocumentListe(l, NOM);
+        if (!a.ok || !b.ok) return a.ok !== b.ok;
+        if (a.objet === null || b.objet === null) return a.objet !== b.objet;
+        return a.objet.octets !== b.objet.octets || a.objet.etag !== b.objet.etag;
+      }).map(([l]) => json(l));
+      verifier('4b.15 (commit 4, T20) `raisonDUneSignature` sur des erreurs FIGÉES : « Object not found » (404) → `absent`, les formes '
+        + 'réseau d’Expo et le VRAI délai d’`avecDelai` → `reseau`, « Bucket not found », un refus, un téléchargement refusé, rien du tout → '
+        + '`autre` ; et `objetDUnePieceListee` : le nom EXACT seulement (la recherche est une sous-chaîne), `size`, `eTag` et `mimetype` lus '
+        + 'dans `metadata`, `{ ok: false }` pour ce qui n’est pas une liste — la même taille et le même eTag que `objetDuDocumentListe`',
+      delaiReel !== null && signaturesFausses.length === 0 && listesFausses.length === 0 && divergences.length === 0,
+      [...signaturesFausses, ...listesFausses, ...divergences.map((x) => `diverge de objetDuDocumentListe : ${x}`)].slice(0, 3).join(' | '));
+    }
+
+    /* ------------------------------------------------------------ */
+    /* 4b.16 LES POINTS D'APPEL DE LA VRAIE BASE (commit 4), figés    */
+    /*       ENTIERS (la leçon de F.8 ter, CONTROLES-3) : ils ne      */
+    /*       tournent pas sous `node` (`api.js` charge React Native),   */
+    /*       donc leur FORME est la seule garde ici.                    */
+    /* ------------------------------------------------------------ */
+    {
+      const imprimeur4 = ts.createPrinter({ removeComments: true });
+      const arbre4 = (f) => ts.createSourceFile(f, lire(f), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+      const imprime4 = (n, sf) => imprimeur4.printNode(ts.EmitHint.Unspecified, n, sf).replace(/\s+/g, ' ').trim();
+      const declarations4 = (sf, nom) => {
+        const vus = [];
+        const v = (n) => {
+          if (ts.isFunctionDeclaration(n) && n.name && n.name.text === nom) vus.push(n);
+          else if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === nom) vus.push(n);
+          ts.forEachChild(n, v);
+        };
+        v(sf);
+        return vus;
+      };
+      const ecarts4 = (sf, attendus) => Object.entries(attendus).map(([nom, att]) => {
+        const d = declarations4(sf, nom);
+        if (d.length !== 1) return `${nom} : ${d.length} déclaration(s)`;
+        const lu = ts.isFunctionDeclaration(d[0]) ? imprime4(d[0].body, sf) : imprime4(d[0].initializer, sf);
+        if (lu === att) return null;
+        let i = 0;
+        while (i < lu.length && lu[i] === att[i]) i += 1;
+        return `${nom} : premier écart au caractère ${i} : …${lu.slice(Math.max(0, i - 40), i + 60)}…`;
+      }).filter(Boolean);
+      const CORPS_4 = {
+        adresseDuDocument: "{ if (!hasSupabase || proId == null || proId === '' || !devisId) return { ok: false, raison: 'autre' }; try { const "
+          + "url = await avecDelai(adresseTemporaire(cheminDuDocument(proId, devisId), 60, 'devis'), DELAI_DOCUMENT, 'Le téléchargement du "
+          + "document'); return typeof url === 'string' && url ? { ok: true, url } : { ok: false, raison: 'autre' }; } catch (e) { return { ok: "
+          + 'false, raison: raisonDUneSignature(e) }; } }',
+        adresseDUnePiece: "{ if (!hasSupabase || typeof chemin !== 'string' || !chemin) return { ok: false, raison: 'autre' }; try { const url "
+          + "= await avecDelai(adresseTemporaire(chemin, 60, 'documents'), DELAI_DOCUMENT, 'Le téléchargement d’une pièce'); return typeof url "
+          + "=== 'string' && url ? { ok: true, url } : { ok: false, raison: 'autre' }; } catch (e) { return { ok: false, raison: "
+          + 'raisonDUneSignature(e) }; } }',
+        lireUnePieceSupabase: "{ const i = typeof chemin === 'string' ? chemin.lastIndexOf('/') : -1; if (i <= 0 || i === chemin.length - 1) "
+          + 'return { ok: false, erreur: null }; const dossier = chemin.slice(0, i); const nom = chemin.slice(i + 1); try { const { data, error '
+          + "} = await avecDelai(Promise.resolve().then(() => supabase.storage.from('documents').list(dossier, { search: nom, limit: 10 }, "
+          + "signal ? { signal } : undefined)), DELAI_DOCUMENT, 'La relecture d’une pièce'); if (error) return { ok: false, erreur: error }; "
+          + 'return objetDUnePieceListee(data, nom); } catch (e) { return { ok: false, erreur: e }; } }',
+        lireUnePieceDemo: '{ return { ok: false, erreur: null }; }',
+        relireLeBloc: '{ try { const lu = await unDevisValide(devisId); if (!lu) return { ok: false, absent: true }; if (!lu.devis || !lu.bloc '
+          + '|| String(lu.devis.id) !== String(devisId)) return { ok: false, erreur: null }; return { ok: true, bloc: { ...lu.bloc, pro_id: '
+          + 'lu.devis.proId, numero: lu.devis.numero } }; } catch (e) { return { ok: false, erreur: e }; } }',
+      };
+      const CORPS_ERREURS_4 = {
+        objetIntrouvable: "{ if (!e || typeof e !== 'object') return false; const message = String(e.message || '').toLowerCase(); if "
+          + "(message.includes('bucket not found')) return false; return String(e.statusCode) === '404' || e.status === 404 || "
+          + "message.includes('object not found'); }",
+      };
+      const API4 = arbre4('src/lib/api.js');
+      const ERR4F = arbre4('src/lib/erreurs.js');
+      const SRC_API4 = sansCommentairesJs(lire('src/lib/api.js'));
+      const SRC_STO4 = sansCommentairesJs(lire('src/lib/storage.js'));
+      const branchements4 = ['export const lireUnePiece = hasSupabase ? lireUnePieceSupabase : lireUnePieceDemo;']
+        .filter((x) => !SRC_API4.includes(x));
+      /* `storage.js` lit « introuvable » par la règle écrite UNE fois
+         (`objetIntrouvable`, `erreurs.js`) : aucune copie locale. */
+      const stockage4 = [];
+      if (!/import\s*\{[^}]*\bobjetIntrouvable\b[^}]*\}\s*from\s*'\.\/erreurs'/.test(SRC_STO4)) stockage4.push('storage.js n’importe pas objetIntrouvable');
+      if (/function\s+logoIntrouvable\b|logoIntrouvable\s*=/.test(SRC_STO4)) stockage4.push('storage.js garde une copie locale (logoIntrouvable)');
+      if ((SRC_STO4.match(/\bobjetIntrouvable\(/g) || []).length !== 2) stockage4.push(`storage.js appelle objetIntrouvable ${(SRC_STO4.match(/\bobjetIntrouvable\(/g) || []).length} fois au lieu de 2`);
+      const ecartsC4 = [...ecarts4(API4, CORPS_4), ...ecarts4(ERR4F, CORPS_ERREURS_4)];
+      verifier('4b.16 (commit 4, T20, CTL-7) les points d’appel de l’envoi, figés ENTIERS : `adresseDuDocument` et `adresseDUnePiece` '
+        + '(une adresse SIGNÉE d’une minute, la raison par `raisonDUneSignature`), `lireUnePieceSupabase` (la LISTE du dossier, l’objet par '
+        + '`objetDUnePieceListee`, l’erreur BRUTE), son jumeau de démonstration, `relireLeBloc` (le devis disparu `absent`, la ligne de la '
+        + 'fiche sinon) ; `objetIntrouvable` figé, et `storage.js` sans copie de la règle ; `lireUnePiece` branchée sur la vraie base',
+      ecartsC4.length === 0 && branchements4.length === 0 && stockage4.length === 0,
+      [...ecartsC4, ...branchements4, ...stockage4].slice(0, 3).join(' | '));
     }
   }
 }
