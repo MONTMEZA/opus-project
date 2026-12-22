@@ -21660,6 +21660,401 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
       + 'compris ; une valeur nulle, absente ou d’une autre forme → `erreur` ; chaque issue gelée',
     fautes.length === 0, fautes.join(' | '));
   }
+  /* ---------------------------------------------------------------- */
+  /* 4a.6 LES FICHIERS PRÉPARÉS (`fichiers-envoi.js`, cahier §4.2.1) :   */
+  /*      il n'importe que `expo-file-system` et deux fichiers purs, ne  */
+  /*      charge pas le paquet du partage, ne lit aucun message d'erreur */
+  /*      (CTL-5) ; son jumeau du navigateur ne fait RIEN.               */
+  /* ---------------------------------------------------------------- */
+  const FICHIERS_SRC = sansCommentairesJs(lire('src/lib/fichiers-envoi.js'));
+  {
+    const ATTENDUS = {
+      'expo-file-system': ['Directory', 'File', 'Paths'],
+      './identifiant.js': ['nouvelIdentifiant'],
+      './envoi-devis.js': ['DOSSIER_DES_ENVOIS', 'estUnDossierDEnvoi', 'estUnNomDeFichierPrepare'],
+    };
+    const imps = importsDe(FICHIERS_SRC);
+    const fautifs = imps.filter((i) => json(i.noms) !== json([...(ATTENDUS[i.de] || ['?'])].sort())).map((i) => `${i.de} {${i.noms.join(', ')}}`);
+    const mods = modulesDe(FICHIERS_SRC);
+    verifier('4a.6 `fichiers-envoi.js` n’importe que `expo-file-system` (File, Directory, Paths), `./identifiant.js` '
+      + '(nouvelIdentifiant) et `./envoi-devis.js` (le dossier et ses deux gardes), nom par nom ; ni `require`, ni `import()` ; il ne '
+      + 'nomme ni `react-native-share` ni `Share`, et ne lit aucun `.message` (CTL-5 : l’erreur d’un téléchargement est rendue BRUTE)',
+    json([...mods].sort()) === json(Object.keys(ATTENDUS).sort()) && instructionsDImport(FICHIERS_SRC) === mods.length
+      && fautifs.length === 0 && !/\brequire\s*\(|\bimport\s*\(/.test(FICHIERS_SRC)
+      && !/react-native-share|\bShare\b|RNShare/.test(FICHIERS_SRC) && !/\.message\b|\[\s*['"`]message['"`]\s*\]/.test(FICHIERS_SRC),
+    `${json(mods)} ; ${fautifs.join(' ; ')}`);
+
+    const WEB_SRC = sansCommentairesJs(lire('src/lib/fichiers-envoi.web.js'));
+    let web = null;
+    try {
+      const WEB = await import('../src/lib/fichiers-envoi.web.js');
+      web = {
+        dossier: WEB.dossierDUnEnvoi(),
+        tele: await WEB.telecharger('https://exemple-opus.test/a.pdf', 'file:///x/devis-envois/y/', 'a.pdf', {}),
+        taille: WEB.tailleDe('file:///a'), empreinte: WEB.empreinteDe('file:///a'), noms: WEB.nomsDans('file:///a'),
+        tout: WEB.effacerLesEnvois(), un: WEB.effacerLeDossier('file:///a'),
+      };
+    } catch (e) { web = { leve: String(e && e.message) }; }
+    verifier('4a.6 bis le jumeau `fichiers-envoi.web.js` n’importe RIEN et ne fait rien : aucun dossier (`null`), aucun téléchargement '
+      + '(`{ ok: false, erreur: null, raison: null }`), aucune taille ni empreinte (`null`), aucun nom (`[]`), rien à effacer (0)',
+    !chargeQuelqueChose(WEB_SRC) && isDeepStrictEqual(web, { dossier: null, tele: { ok: false, erreur: null, raison: null }, taille: null,
+      empreinte: null, noms: [], tout: 0, un: 0 }),
+    json(web));
+  }
+
+  /* LE MODULE D'UN FICHIER DU TÉLÉPHONE, EXÉCUTÉ AVEC DES DOUBLURES (le
+     procédé de F.6 sexies, à l'échelle du fichier) : ses instructions de
+     premier niveau prises DANS L'ARBRE et imprimées sans commentaires, ses
+     `import` retirés, ses `export` ôtés, puis exécutées dans une fonction
+     dont les paramètres sont les noms importés et les globaux qu'on maîtrise
+     (l'horloge, les minuteurs). Un nom que le code lirait et qu'on ne lui
+     donne pas lève, et la vérification rougit : rien n'est supposé, et rien
+     n'est recopié ici du fichier jugé. */
+  const imprimeur4a = ts.createPrinter({ removeComments: true });
+  const moduleExecute = (fichier, noms) => {
+    const sf = ts.createSourceFile(fichier, lire(fichier), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+    const exportes = [];
+    const morceaux = [];
+    for (const st of sf.statements) {
+      if (ts.isImportDeclaration(st)) continue;
+      if ((st.modifiers || []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) {
+        if (ts.isFunctionDeclaration(st)) exportes.push(st.name.text);
+        else if (ts.isVariableStatement(st)) st.declarationList.declarations.forEach((d) => exportes.push(d.name.getText(sf)));
+      }
+      morceaux.push(imprimeur4a.printNode(ts.EmitHint.Unspecified, st, sf).replace(/^export\s+/, ''));
+    }
+    return new Function(...noms, `${morceaux.join('\n')}\nreturn { ${exportes.join(', ')} };`);
+  };
+
+  /* UN FAUX DISQUE : des fichiers et des dossiers en mémoire, rangés par
+     adresse, avec la façon d'Expo d'écrire une adresse (le nom encodé, une
+     barre finale pour un dossier) et ses façons d'échouer (`delete()` et
+     `list()` lèvent sur ce qui n'existe pas). */
+  const CACHE_4A = `${CACHES}/`;
+  const ENVOIS_4A = `${CACHE_4A}devis-envois/`;
+  const creerDisque = () => {
+    const etat = { fichiers: new Map(), dossiers: new Set([CACHE_4A]), effaces: [], crees: [], telechargements: [] };
+    const sansBarre = (u) => u.replace(/\/+$/, '');
+    const joindre = (parts) => {
+      const [premier, ...reste] = parts.map((p) => (typeof p === 'string' ? p : p.uri));
+      return [sansBarre(premier), ...reste.map((r) => encodeURIComponent(r))].join('/');
+    };
+    class FauxFichier {
+      constructor(...parts) { this.uri = joindre(parts); }
+      get name() { return decodeURIComponent(this.uri.slice(this.uri.lastIndexOf('/') + 1)); }
+      get exists() { return etat.fichiers.has(this.uri); }
+      get size() { return (etat.fichiers.get(this.uri) || { taille: 0 }).taille; }
+      get md5() { return (etat.fichiers.get(this.uri) || { md5: null }).md5; }
+      delete() {
+        if (!etat.fichiers.has(this.uri)) throw new Error('absent');
+        etat.fichiers.delete(this.uri);
+        etat.effaces.push(this.uri);
+      }
+    }
+    class FauxDossier {
+      constructor(...parts) { this.uri = `${joindre(parts)}/`; }
+      get exists() { return etat.dossiers.has(this.uri); }
+      create(options) { etat.crees.push({ uri: this.uri, options }); etat.dossiers.add(this.uri); }
+      list() {
+        if (!etat.dossiers.has(this.uri)) throw new Error('absent');
+        const enfants = [];
+        for (const u of etat.fichiers.keys()) if (u.startsWith(this.uri) && !u.slice(this.uri.length).includes('/')) enfants.push(new FauxFichier(u));
+        for (const u of etat.dossiers) {
+          if (u !== this.uri && u.startsWith(this.uri) && !u.slice(this.uri.length, -1).includes('/')) enfants.push(new FauxDossier(u));
+        }
+        return enfants;
+      }
+      delete() {
+        if (!etat.dossiers.has(this.uri)) throw new Error('absent');
+        for (const u of [...etat.fichiers.keys()]) if (u.startsWith(this.uri)) etat.fichiers.delete(u);
+        for (const u of [...etat.dossiers]) if (u.startsWith(this.uri)) etat.dossiers.delete(u);
+        etat.effaces.push(this.uri);
+      }
+    }
+    const poser = (uri, taille = 10, md5 = 'a'.repeat(32)) => { etat.fichiers.set(uri, { taille, md5 }); };
+    const poserDossier = (uri) => { etat.dossiers.add(uri); };
+    return { etat, poser, poserDossier, File: FauxFichier, Directory: FauxDossier, Paths: { get cache() { return new FauxDossier(CACHE_4A); } } };
+  };
+  /* Des minuteurs et une horloge VIRTUELS : rien n'attend pour de vrai. */
+  const creerTemps = () => {
+    const t = { maintenant: 1000, minuteurs: [], annules: [] };
+    t.setTimeout = (fn, ms) => { const id = t.minuteurs.length + 1; t.minuteurs.push({ id, fn, ms }); return id; };
+    t.clearTimeout = (id) => { t.annules.push(id); };
+    t.Date = { now: () => t.maintenant };
+    t.declencher = () => { const m = t.minuteurs.find((x) => !t.annules.includes(x.id)); if (m) { t.annules.push(m.id); m.fn(); } };
+    return t;
+  };
+  const NOMS_FICHIERS = ['File', 'Directory', 'Paths', 'nouvelIdentifiant', 'DOSSIER_DES_ENVOIS', 'estUnDossierDEnvoi',
+    'estUnNomDeFichierPrepare', 'setTimeout', 'clearTimeout', 'Date'];
+  let fabriqueFichiers = null;
+  let erreurModule = null;
+  try { fabriqueFichiers = moduleExecute('src/lib/fichiers-envoi.js', NOMS_FICHIERS); } catch (e) { erreurModule = String(e && e.message); }
+  const monterFichiers = ({ disque = creerDisque(), temps = creerTemps(), jeton = JETON } = {}) => ({
+    disque, temps,
+    m: fabriqueFichiers(disque.File, disque.Directory, disque.Paths, () => jeton, ENV.DOSSIER_DES_ENVOIS, ENV.estUnDossierDEnvoi,
+      ENV.estUnNomDeFichierPrepare, temps.setTimeout, temps.clearTimeout, temps.Date),
+  });
+  verifier('4a.6 ter le VRAI code de `fichiers-envoi.js`, pris dans l’arbre, s’exécute avec ses doublures (sept exports)',
+    !!fabriqueFichiers && json(Object.keys(monterFichiers().m).sort()) === json(['dossierDUnEnvoi', 'effacerLeDossier', 'effacerLesEnvois',
+      'empreinteDe', 'nomsDans', 'tailleDe', 'telecharger']),
+    erreurModule || '');
+
+  /* ---------------------------------------------------------------- */
+  /* 4a.7 `telecharger`, FAIT TOURNER (T21, S50) : le signal ARRÊTE le    */
+  /*      transfert ; le délai aussi ; la cible est effacée sur tout échec */
+  /*      et après un arrêt ; l'avancement limité à un appel par 500 ms ; */
+  /*      rien hors d'un dossier d'envoi de CETTE application ; ne lève    */
+  /*      jamais.                                                          */
+  /* ---------------------------------------------------------------- */
+  if (fabriqueFichiers) {
+    const DOSSIER_4A = `${ENVOIS_4A}${JETON}/`;
+    const URL_4A = 'https://lqzqdoiiqgqapqldrewg.supabase.co/storage/v1/object/sign/documents/p/a.pdf?token=essai';
+    const fautes = [];
+    /* Chaque cas a DEUX SECONDES (une vraie minuterie) : un `telecharger`
+       qui ne rendrait jamais la main ferait sinon tourner ce contrôle sans
+       fin, au lieu de le faire rougir. */
+    const cas = async (quoi, fn) => {
+      let minuterie = null;
+      try {
+        const limite = new Promise((_, rejeter) => { minuterie = setTimeout(() => rejeter(new Error('ne rend jamais la main (2 s)')), 2000); });
+        const r = await Promise.race([fn(), limite]);
+        if (r !== true) fautes.push(`${quoi} : ${typeof r === 'string' ? r : json(r)}`);
+      } catch (e) { fautes.push(`${quoi} : a levé ${String(e && e.message)}`); } finally { clearTimeout(minuterie); }
+    };
+    const avecDossier = () => { const disque = creerDisque(); disque.poserDossier(DOSSIER_4A); return disque; };
+    const abort = (raison) => { const e = new Error(raison || 'The operation was aborted.'); e.name = 'AbortError'; return e; };
+
+    await cas('un transfert qui aboutit : `{ ok, uri, octets }`, la cible demandée, le signal et `idempotent: false` passés', async () => {
+      const { m, disque } = monterFichiers({ disque: avecDossier() });
+      disque.File.downloadFileAsync = async (url, to, options) => {
+        disque.etat.telechargements.push({ url, to: to.uri, options });
+        disque.poser(to.uri, 1234);
+        return new disque.File(to.uri);
+      };
+      const r = await m.telecharger(URL_4A, DOSSIER_4A, NOM_PNG, { delai: 5000 });
+      const t = disque.etat.telechargements[0];
+      const cible = `${DOSSIER_4A}${encodeURIComponent(NOM_PNG)}`;
+      return isDeepStrictEqual(r, { ok: true, uri: cible, octets: 1234 }) && disque.etat.telechargements.length === 1 && t.url === URL_4A
+        && t.to === cible && t.options.idempotent === false && t.options.signal instanceof AbortSignal && t.options.onProgress === undefined
+        ? true : { r, t };
+    });
+    await cas('un transfert qui échoue : l’erreur BRUTE rendue (la même), raison `null`, la cible effacée, rien de levé', async () => {
+      const { m, disque } = monterFichiers({ disque: avecDossier() });
+      const E = new Error('Unable to download a file: response has status 400');
+      disque.File.downloadFileAsync = async (url, to) => { disque.poser(to.uri, 3); throw E; };
+      const r = await m.telecharger(URL_4A, DOSSIER_4A, NOM_PDF);
+      return r.ok === false && r.erreur === E && r.raison === null && disque.etat.fichiers.size === 0 ? true : { r, fichiers: [...disque.etat.fichiers.keys()] };
+    });
+    await cas('un transfert qui lève tout de suite (sans promesse) : rattrapé', async () => {
+      const { m, disque } = monterFichiers({ disque: avecDossier() });
+      const E = new TypeError('boom');
+      disque.File.downloadFileAsync = () => { throw E; };
+      const r = await m.telecharger(URL_4A, DOSSIER_4A, NOM_PDF);
+      return r.ok === false && r.erreur === E && r.raison === null ? true : r;
+    });
+    await cas('le DÉLAI : le minuteur posé à la valeur donnée, puis l’arrêt du transfert par son signal, raison `delai`, une erreur '
+      + '`AbortError`, la cible effacée', async () => {
+      const { m, disque, temps } = monterFichiers({ disque: avecDossier() });
+      disque.File.downloadFileAsync = (url, to, options) => new Promise((resoudre, rejeter) => {
+        disque.poser(to.uri, 5);
+        options.signal.addEventListener('abort', () => rejeter(abort()));
+      });
+      const p = m.telecharger(URL_4A, DOSSIER_4A, NOM_PDF, { delai: 37000 });
+      const posé = temps.minuteurs.length === 1 && temps.minuteurs[0].ms === 37000;
+      temps.declencher();
+      const r = await p;
+      return posé && r.ok === false && r.raison === 'delai' && r.erreur && r.erreur.name === 'AbortError' && disque.etat.fichiers.size === 0
+        ? true : { posé, r, fichiers: disque.etat.fichiers.size };
+    });
+    await cas('aucun délai donné (ou nul) : aucun minuteur', async () => {
+      const { m, disque, temps } = monterFichiers({ disque: avecDossier() });
+      disque.File.downloadFileAsync = async (url, to) => { disque.poser(to.uri, 1); return new disque.File(to.uri); };
+      await m.telecharger(URL_4A, DOSSIER_4A, NOM_PDF);
+      await m.telecharger(URL_4A, DOSSIER_4A, 'autre.pdf', { delai: 0 });
+      return temps.minuteurs.length === 0 ? true : temps.minuteurs;
+    });
+    for (const [quoi, raisonDonnee, attendue] of [['sans raison', undefined, 'abandon'], ['« arriere_plan »', 'arriere_plan', 'arriere_plan'],
+      ['une raison qui n’est pas un texte', { x: 1 }, 'abandon']]) {
+      await cas(`l’ABANDON de la chaîne (${quoi}) arrête le transfert : raison « ${attendue} », la cible effacée, le minuteur annulé`, async () => {
+        const { m, disque, temps } = monterFichiers({ disque: avecDossier() });
+        disque.File.downloadFileAsync = (url, to, options) => new Promise((resoudre, rejeter) => {
+          disque.poser(to.uri, 5);
+          options.signal.addEventListener('abort', () => rejeter(abort()));
+        });
+        const ac = new AbortController();
+        const p = m.telecharger(URL_4A, DOSSIER_4A, NOM_PDF, { signal: ac.signal, delai: 9000 });
+        ac.abort(raisonDonnee);
+        const r = await p;
+        return r.ok === false && r.raison === attendue && r.erreur.name === 'AbortError' && disque.etat.fichiers.size === 0
+          && temps.annules.includes(temps.minuteurs[0].id) ? true : r;
+      });
+    }
+    await cas('un signal DÉJÀ abandonné : aucun transfert lancé, aucun fichier', async () => {
+      const { m, disque } = monterFichiers({ disque: avecDossier() });
+      disque.File.downloadFileAsync = async () => { disque.etat.telechargements.push(1); return null; };
+      const ac = new AbortController();
+      ac.abort();
+      const r = await m.telecharger(URL_4A, DOSSIER_4A, NOM_PDF, { signal: ac.signal });
+      return r.ok === false && r.raison === 'abandon' && disque.etat.telechargements.length === 0 && disque.etat.fichiers.size === 0 ? true : r;
+    });
+    await cas('un abandon qui arrive APRÈS la fin du transfert, avant que la chaîne ne le lise : le fichier écrit est EFFACÉ, l’issue '
+      + 'est l’arrêt (après un abandon, rien n’est créé)', async () => {
+      const { m, disque } = monterFichiers({ disque: avecDossier() });
+      let finir = null;
+      disque.File.downloadFileAsync = (url, to) => new Promise((resoudre) => {
+        finir = () => { disque.poser(to.uri, 8); resoudre(new disque.File(to.uri)); };
+      });
+      const ac = new AbortController();
+      const p = m.telecharger(URL_4A, DOSSIER_4A, NOM_PDF, { signal: ac.signal });
+      ac.abort();
+      finir();
+      const r = await p;
+      return r.ok === false && r.raison === 'abandon' && disque.etat.fichiers.size === 0 ? true : { r, fichiers: [...disque.etat.fichiers.keys()] };
+    });
+    await cas('l’écoute du signal de la chaîne est RETIRÉE à la fin (pas de fuite d’un téléchargement à l’autre)', async () => {
+      const { m, disque } = monterFichiers({ disque: avecDossier() });
+      disque.File.downloadFileAsync = async (url, to) => { disque.poser(to.uri, 1); return new disque.File(to.uri); };
+      const journal = [];
+      const signal = { aborted: false, addEventListener: (t, f) => journal.push(['+', t, f]), removeEventListener: (t, f) => journal.push(['-', t, f]) };
+      const r = await m.telecharger(URL_4A, DOSSIER_4A, NOM_PDF, { signal });
+      return r.ok === true && journal.length === 2 && journal[0][0] === '+' && journal[1][0] === '-' && journal[0][1] === 'abort'
+        && journal[0][2] === journal[1][2] ? true : journal.map((x) => x.slice(0, 2));
+    });
+    await cas('l’AVANCEMENT : un appel toutes les 500 ms au plus (horloge virtuelle), le dernier (complet) toujours ; un `onProgress` '
+      + 'qui lève ne casse rien', async () => {
+      const { m, disque, temps } = monterFichiers({ disque: avecDossier() });
+      const vus = [];
+      disque.File.downloadFileAsync = async (url, to, options) => {
+        for (const [t, ecrits] of [[1000, 10], [1100, 20], [1400, 30], [1600, 40], [2100, 50], [2200, 100]]) {
+          temps.maintenant = t;
+          options.onProgress({ bytesWritten: ecrits, totalBytes: 100 });
+        }
+        disque.poser(to.uri, 100);
+        return new disque.File(to.uri);
+      };
+      const r = await m.telecharger(URL_4A, DOSSIER_4A, NOM_PDF, { onProgress: (p) => { vus.push(p.bytesWritten); throw new Error('écran'); } });
+      return r.ok === true && json(vus) === json([10, 40, 50, 100]) ? true : vus;
+    });
+    const REFUS = [
+      ['un dossier des pages à ranger', URL_4A, `${CACHE_4A}devis-valides/${JETON}/`, NOM_PDF],
+      ['un dossier d’envoi hors du cache de l’application', URL_4A, `file:///var/mobile/Containers/Data/Application/X/Documents/devis-envois/${JETON}/`, NOM_PDF],
+      ['un sous-dossier d’un envoi', URL_4A, `${DOSSIER_4A}sous/`, NOM_PDF],
+      ['un nom qui est un chemin', URL_4A, DOSSIER_4A, '../evade.pdf'],
+      ['un nom caché', URL_4A, DOSSIER_4A, '.x.pdf'],
+      ['une adresse locale', `${CACHE_4A}autre.pdf`, DOSSIER_4A, NOM_PDF],
+      ['une adresse « data: »', 'data:application/pdf;base64,JVBERi0=', DOSSIER_4A, NOM_PDF],
+      ['une adresse vide', '', DOSSIER_4A, NOM_PDF],
+      ['une adresse avec une espace', 'https://exemple-opus.test/a b.pdf', DOSSIER_4A, NOM_PDF],
+      ['une adresse absente', undefined, DOSSIER_4A, NOM_PDF],
+    ];
+    for (const [quoi, url, dossier, nom] of REFUS) {
+      await cas(`refusé, sans aucun transfert ni fichier : ${quoi}`, async () => {
+        const { m, disque } = monterFichiers({ disque: avecDossier() });
+        disque.File.downloadFileAsync = async () => { disque.etat.telechargements.push(1); return null; };
+        const r = await m.telecharger(url, dossier, nom);
+        return r.ok === false && r.raison === null && disque.etat.telechargements.length === 0 && disque.etat.fichiers.size === 0 ? true : r;
+      });
+    }
+    verifier('4a.7 (T21, S50) `telecharger`, le VRAI code exécuté avec un faux disque et des minuteurs virtuels : un transfert abouti rend '
+      + 'la taille écrite ; un échec rend l’erreur BRUTE et efface la cible ; le délai et l’abandon de la chaîne ARRÊTENT le transfert par '
+      + 'son signal (raison `delai`, `abandon` ou celle de la chaîne), effacent la cible, même quand l’abandon suit la fin du transfert ; '
+      + 'un signal déjà abandonné ne lance rien ; l’écoute est retirée ; l’avancement est limité à 500 ms ; rien hors d’un dossier '
+      + 'd’envoi de CETTE application, aucun nom qui soit un chemin, aucune adresse qui ne soit http(s) ; jamais rien de levé',
+    fautes.length === 0, fautes.join(' | ') || `${REFUS.length + 12} cas`);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 4a.8 LE DOSSIER NEUF, LES NOMS, LES EFFACEMENTS, LA TAILLE ET       */
+  /*      L'EMPREINTE, FAITS TOURNER : rien n'est effacé hors de          */
+  /*      `devis-envois/<jeton>/` (ni `devis-valides/`, ni                */
+  /*      `devis-ouverts/`), rien ne lève.                                */
+  /* ---------------------------------------------------------------- */
+  if (fabriqueFichiers) {
+    const fautes = [];
+    const DOSSIER_4A = `${ENVOIS_4A}${JETON}/`;
+    const AUTRE = '1c2d3e4f-5061-4728-9a3b-4c5d6e7f8091';
+    const disquePlein = () => {
+      const disque = creerDisque();
+      for (const d of [ENVOIS_4A, DOSSIER_4A, `${ENVOIS_4A}${AUTRE}/`, `${CACHE_4A}devis-valides/`, `${CACHE_4A}devis-ouverts/`]) disque.poserDossier(d);
+      disque.poser(`${DOSSIER_4A}${encodeURIComponent(NOM_PDF)}`, 39553, 'ABCDEF0123456789ABCDEF0123456789');
+      disque.poser(`${DOSSIER_4A}${encodeURIComponent(NOM_PNG)}`, 658, 'pas-un-md5');
+      disque.poserDossier(`${DOSSIER_4A}sous/`);
+      disque.poser(`${ENVOIS_4A}${AUTRE}/b.pdf`, 3);
+      disque.poser(`${CACHE_4A}devis-valides/${JETON}-1.pdf`, 9);
+      disque.poser(`${CACHE_4A}devis-ouverts/${JETON}-1.pdf`, 9);
+      return disque;
+    };
+    const restants = (disque) => [...disque.etat.fichiers.keys()].map((u) => u.slice(CACHE_4A.length)).sort();
+    {
+      const { m, disque } = monterFichiers();
+      const d = m.dossierDUnEnvoi();
+      if (d !== DOSSIER_4A || json(disque.etat.crees) !== json([{ uri: DOSSIER_4A, options: { intermediates: true, idempotent: true } }])) {
+        fautes.push(`dossierDUnEnvoi : ${d} ; ${json(disque.etat.crees)}`);
+      }
+      const sansJeton = monterFichiers({ jeton: null });
+      if (sansJeton.m.dossierDUnEnvoi() !== null || sansJeton.disque.etat.crees.length) fautes.push('sans identifiant : un dossier créé');
+      const jetonFaux = monterFichiers({ jeton: 'pas-un-jeton' });
+      if (jetonFaux.m.dossierDUnEnvoi() !== null || jetonFaux.disque.etat.crees.length) fautes.push('un jeton qui n’est pas un UUID v4 : un dossier créé');
+      const qui = monterFichiers();
+      qui.disque.Directory.prototype.create = () => { throw new Error('disque plein'); };
+      if (qui.m.dossierDUnEnvoi() !== null) fautes.push('une création qui lève : pas `null`');
+    }
+    {
+      const { m } = monterFichiers({ disque: disquePlein() });
+      if (json(m.nomsDans(DOSSIER_4A).sort()) !== json([NOM_PDF, NOM_PNG].sort())) fautes.push(`nomsDans : ${json(m.nomsDans(DOSSIER_4A))}`);
+      if (json(m.nomsDans(DOSSIER_4A.replace(/\/$/, '')).sort()) !== json([NOM_PDF, NOM_PNG].sort())) fautes.push('nomsDans sans barre finale');
+      for (const refuse of [`${CACHE_4A}devis-valides/`, `${CACHE_4A}devis-valides/${JETON}/`, `${DOSSIER_4A}sous/`, ENVOIS_4A, 42]) {
+        if (json(m.nomsDans(refuse)) !== '[]') fautes.push(`nomsDans d’un dossier refusé : ${refuse}`);
+      }
+      if (json(m.nomsDans(`${ENVOIS_4A}2d3e4f50-6172-4839-8a4b-5c6d7e8f9012/`)) !== '[]') fautes.push('nomsDans d’un dossier absent');
+      if (m.tailleDe(`${DOSSIER_4A}${encodeURIComponent(NOM_PDF)}`) !== 39553) fautes.push('tailleDe');
+      if (m.tailleDe(`${DOSSIER_4A}absent.pdf`) !== null) fautes.push('tailleDe d’un absent');
+      if (m.empreinteDe(`${DOSSIER_4A}${encodeURIComponent(NOM_PDF)}`) !== 'abcdef0123456789abcdef0123456789') fautes.push('empreinteDe : pas en minuscules');
+      if (m.empreinteDe(`${DOSSIER_4A}${encodeURIComponent(NOM_PNG)}`) !== null) fautes.push('empreinteDe d’une valeur qui n’est pas un MD5');
+      if (m.empreinteDe(`${DOSSIER_4A}absent.pdf`) !== null) fautes.push('empreinteDe d’un absent');
+    }
+    {
+      const REFUSES = [`${CACHE_4A}devis-valides/${JETON}/`, `${CACHE_4A}devis-ouverts/${JETON}/`, ENVOIS_4A, `${DOSSIER_4A}sous/`,
+        `${CACHE_4A}../Caches/devis-envois/${JETON}/`, `${CACHE_4A}devis-envois/%2e%2e/devis-valides/`, `${ENVOIS_4A}${JETON.toUpperCase()}/`,
+        `file:///var/mobile/Containers/Data/Application/X/Documents/devis-envois/${JETON}/`, CACHE_4A, 42, null];
+      for (const uri of REFUSES) {
+        const { m, disque } = monterFichiers({ disque: disquePlein() });
+        const avant = restants(disque);
+        const n = m.effacerLeDossier(uri);
+        if (n !== 0 || json(restants(disque)) !== json(avant) || disque.etat.effaces.length) fautes.push(`effacerLeDossier a effacé : ${String(uri)}`);
+      }
+      const { m, disque } = monterFichiers({ disque: disquePlein() });
+      const n = m.effacerLeDossier(DOSSIER_4A);
+      if (n !== 1 || json(restants(disque)) !== json([`devis-envois/${AUTRE}/b.pdf`, `devis-ouverts/${JETON}-1.pdf`, `devis-valides/${JETON}-1.pdf`])) {
+        fautes.push(`effacerLeDossier(un envoi) : ${n} ; restent ${json(restants(disque))}`);
+      }
+      const sansBarre = monterFichiers({ disque: disquePlein() });
+      if (sansBarre.m.effacerLeDossier(DOSSIER_4A.replace(/\/$/, '')) !== 1) fautes.push('effacerLeDossier sans barre finale');
+      if (sansBarre.m.effacerLeDossier(DOSSIER_4A) !== 0) fautes.push('effacerLeDossier d’un dossier déjà parti : pas 0');
+      const qui = monterFichiers({ disque: disquePlein() });
+      qui.disque.Directory.prototype.delete = () => { throw new Error('occupé'); };
+      if (qui.m.effacerLeDossier(DOSSIER_4A) !== 0) fautes.push('effacerLeDossier qui lève : pas 0');
+    }
+    {
+      const { m, disque } = monterFichiers({ disque: disquePlein() });
+      const n = m.effacerLesEnvois();
+      if (n !== 2 || json(restants(disque)) !== json([`devis-ouverts/${JETON}-1.pdf`, `devis-valides/${JETON}-1.pdf`])
+        || !disque.etat.dossiers.has(`${CACHE_4A}devis-valides/`)) {
+        fautes.push(`effacerLesEnvois : ${n} ; restent ${json(restants(disque))}`);
+      }
+      const vide = monterFichiers();
+      if (vide.m.effacerLesEnvois() !== 0) fautes.push('effacerLesEnvois sans dossier des envois : pas 0');
+      const qui = monterFichiers({ disque: disquePlein() });
+      qui.disque.Directory.prototype.list = () => { throw new Error('illisible'); };
+      if (qui.m.effacerLesEnvois() !== 0) fautes.push('effacerLesEnvois qui lève : pas 0');
+    }
+    verifier('4a.8 (T13) le VRAI code exécuté avec un faux disque : un dossier NEUF `devis-envois/<jeton>/` (créé avec ses parents, rien '
+      + 'sans identifiant ni avec un jeton qui n’en est pas un) ; `nomsDans` ne rend que les fichiers d’un dossier d’envoi (les noms '
+      + 'décodés, accent compris) ; `effacerLeDossier` n’efface qu’un `devis-envois/<jeton>/` de CETTE application — jamais '
+      + '`devis-valides/`, `devis-ouverts/`, le dossier des envois, un sous-dossier, « .. » — et `effacerLesEnvois` tout `devis-envois/` '
+      + 'et rien d’autre ; la taille, l’empreinte MD5 en minuscules (ou `null`) ; rien ne lève',
+    fautes.length === 0, fautes.join(' | '));
+  }
 }
 
 console.log('');

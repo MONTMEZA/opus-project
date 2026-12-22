@@ -534,6 +534,90 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
     avecExtension.length === 0, avecExtension.join(' | '));
 }
 
+/**
+ * LES JUMEAUX DU NAVIGATEUR — ajouté le 22/12/2026 (étape 2c-4a, cahier 2c-4
+ * v2 §6.1, CTL-8, K12).
+ *
+ * POURQUOI. Un fichier du téléphone qui a un jumeau `.web.js` (Metro prend
+ * le jumeau au navigateur) doit s'importer SANS extension : écrit
+ * `'./fichiers-envoi.js'`, Metro prendrait le fichier du téléphone PARTOUT,
+ * et il chargerait au navigateur un module natif qui n'y existe pas (K12) ;
+ * écrit `'./fichiers-envoi.web'`, il prendrait le jumeau sur le téléphone.
+ * Et les deux doivent exporter EXACTEMENT les mêmes noms : un nom qui manque
+ * au jumeau lève au navigateur — rien ne le dirait avant que quelqu'un y
+ * ouvre l'écran.
+ *
+ * COMMENT IL LIT. Par l'arbre (les mêmes fichiers que la règle des
+ * enveloppes : `src/`, `App.js`, `index.js`), sous toutes les formes de
+ * chargement (`import … from`, `import '…'`, `export … from`, `require`) —
+ * jamais seulement ce que charge le démarrage : un fichier que seul Opus Dev
+ * atteint compte aussi. Les exports se relèvent dans l'arbre de chaque
+ * jumeau (fonctions, constantes, classes, `export { … }`, `export default`).
+ */
+console.log('\nLes jumeaux du navigateur ont les mêmes exports, et s’importent SANS extension');
+{
+  /* 2c-4a, étape 2 : `fichiers-envoi`. Ajouter un jumeau à cette liste se
+     DÉCIDE ici. */
+  const JUMEAUX = ['src/lib/fichiers-envoi'];
+  const AVEC_JUMEAU = ['devis-pdf', 'AfficheurPdf', ...JUMEAUX.map((j) => j.split('/').pop())];
+  const lusJ = [
+    ...execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], { encoding: 'utf8' }).split('\n'),
+    'App.js', 'index.js',
+  ].filter((f) => /\.(js|jsx|mjs|cjs|ts|tsx)$/.test(f) && existsSync(f));
+  const arbre = (f) => ts.createSourceFile(f, readFileSync(f, 'utf8'), ts.ScriptTarget.Latest, true,
+    /\.tsx?$/.test(f) ? ts.ScriptKind.TSX : ts.ScriptKind.JSX);
+  const exportsDe = (f) => {
+    const noms = [];
+    for (const st of arbre(f).statements) {
+      const exporte = (st.modifiers || []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+      const parDefaut = (st.modifiers || []).some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
+      if (exporte && parDefaut) noms.push('default');
+      else if (exporte && (ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st)) && st.name) noms.push(st.name.text);
+      else if (exporte && ts.isVariableStatement(st)) st.declarationList.declarations.forEach((d) => noms.push(d.name.getText()));
+      else if (ts.isExportAssignment(st)) noms.push('default');
+      else if (ts.isExportDeclaration(st)) {
+        if (st.exportClause && ts.isNamedExports(st.exportClause)) st.exportClause.elements.forEach((e) => noms.push(e.name.text));
+        else noms.push(`* de ${st.moduleSpecifier ? st.moduleSpecifier.getText() : '?'}`);
+      }
+    }
+    return noms.sort();
+  };
+  for (const base of JUMEAUX) {
+    const tel = `${base}.js`;
+    const web = `${base}.web.js`;
+    const ok = existsSync(tel) && existsSync(web);
+    const eT = ok ? exportsDe(tel) : [];
+    const eW = ok ? exportsDe(web) : [];
+    verifier(`${tel} et ${web} existent et exportent EXACTEMENT les mêmes noms (${eT.length})`,
+      ok && eT.length > 0 && JSON.stringify(eT) === JSON.stringify(eW),
+      `téléphone : ${eT.join(', ') || '—'}\n      navigateur : ${eW.join(', ') || '—'}`);
+  }
+  const AVEC_EXTENSION = new RegExp(`(?:^|/)(?:${AVEC_JUMEAU.join('|')})(?:\\.web(?:\\.js)?|\\.js)$`);
+  const fautifs = [];
+  for (const f of lusJ) {
+    const sf = arbre(f);
+    const visiter = (n) => {
+      let spec = null;
+      if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier)) {
+        spec = n.moduleSpecifier.text;
+      } else if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'require'
+        && n.arguments[0] && ts.isStringLiteral(n.arguments[0])) spec = n.arguments[0].text;
+      if (spec && AVEC_EXTENSION.test(spec)) fautifs.push(`${f}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} → '${spec}'`);
+      ts.forEachChild(n, visiter);
+    };
+    visiter(sf);
+  }
+  /* La contre-épreuve, écrite ici : le motif DOIT refuser ces formes, et
+     laisser passer le nom nu. */
+  const refusees = ['./fichiers-envoi.js', '../lib/fichiers-envoi.web', '../lib/fichiers-envoi.web.js', './devis-pdf.js', '../components/AfficheurPdf.web.js'];
+  const permises = ['./fichiers-envoi', '../lib/devis-pdf', '../components/AfficheurPdf', './envoi-devis.js'];
+  const contre = [...refusees.filter((s) => !AVEC_EXTENSION.test(s)).map((s) => `pas vu : ${s}`),
+    ...permises.filter((s) => AVEC_EXTENSION.test(s)).map((s) => `refusé à tort : ${s}`)];
+  verifier(`${AVEC_JUMEAU.join(', ')} : jamais chargés avec une extension (« .js », « .web », « .web.js »), dans aucun des `
+    + `${lusJ.length} fichiers du paquet — Metro choisit alors la variante de la plateforme (K12)`,
+  fautifs.length === 0 && contre.length === 0, [...fautifs, ...contre].join('\n      '));
+}
+
 console.log('');
 if (echecs) {
   console.error(`✘ ${echecs} vérification(s) en échec.\n`);
