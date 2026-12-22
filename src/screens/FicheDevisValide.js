@@ -26,6 +26,32 @@
  * « Lecture impossible » et « Réessayer ». Hors de l'iPhone, une phrase et
  * AUCUN bouton : le document se fabrique, se range et s'ouvre sur iPhone.
  *
+ * ENVOYER À VOTRE CLIENT (2c-4b, cahier 2c-4 v3 §4.5.1, §4.5.2). Dans la
+ * branche du document RANGÉ, et dans l'ordre E15, décidé AU RENDU : hors de
+ * l'iPhone, deux phrases et aucun bouton ; en démonstration, deux phrases
+ * (`demonstration`, `documentEnDemonstration`) ; le module du partage absent
+ * de l'application (`partageDansLApplication`, la sonde qui ne charge pas le
+ * paquet) : « Rouvrir le document » et `moduleAbsent` ; un bloc d'ESSAI hors
+ * d'Opus Dev (Q1 = A, T28) : « Rouvrir » et `essaiAilleurs` ; sinon
+ * « Envoyer à votre client », puis « Rouvrir le document » en bouton bordé
+ * (T18). Le premier appui PRÉPARE (`preparerLEnvoi`, la chaîne pure, ses
+ * outils injectés, jamais « Mon entreprise ») ; le volet (`VoletEnvoi`)
+ * remplace alors le contenu de la fiche, piloté UNIQUEMENT par la machine
+ * d'états `voletApres` (T22) : la fiche exécute ses ORDRES, dans l'ordre, et
+ * ne décide rien elle-même. La feuille de partage ne s'ouvre qu'au SECOND
+ * appui (« Ouvrir la feuille de partage », ou « Rouvrir la feuille »), par
+ * `ouvrirDepuisLeBouton` et nulle part ailleurs (garantie 5). Opus passe en
+ * arrière-plan pendant la préparation : elle s'arrête et le dit (T21). La
+ * fiche se démonte : la préparation s'arrête, et les fichiers préparés sont
+ * effacés (T13, garantie 11). Tout appel d'une chaîne est dans le `try`
+ * d'une instruction qui a un `catch` (M4) — `rangerDepuisLaFiche` compris.
+ *
+ * « ROUVRIR LE DOCUMENT » TIENT LA MÊME PREUVE QUE L'ENVOI (T12, garantie
+ * 23) : la taille ET l'empreinte MD5 comparées à celles du bloc ; « absent »
+ * se décide par la LISTE (la signature qui le dit, ou un téléchargement
+ * échoué dont la relecture ne trouve plus l'objet) — la fiche se RELIT alors,
+ * et montre « Ranger le document ».
+ *
  * SUPPRIMER (décision Q2) : « Supprimer ce devis » ouvre la feuille du
  * cahier (§6.5, mot pour mot) ; « Supprimer définitivement » retire le
  * document PUIS le devis (`api.supprimerDevisValide`), puis efface les
@@ -40,7 +66,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  View, Text, ScrollView, Pressable, ActivityIndicator, Platform, StyleSheet,
+  View, Text, ScrollView, Pressable, ActivityIndicator, Platform, StyleSheet, AppState,
 } from 'react-native';
 import {
   C, F, T, S, R, GOUTTIERE, CARTE_PLEINE, TOUCHE, APPUI, interligne, surFond,
@@ -50,6 +76,8 @@ import FeuilleBas from '../components/FeuilleBas';
 /* 2c-3b-4b : l'afficheur du document rangé, écrit SANS extension (Metro
    prend la variante de la plateforme, K12) — il ne s'ouvre que sur l'iPhone. */
 import AfficheurPdf from '../components/AfficheurPdf';
+/* 2c-4b : le volet de l'envoi — un composant de présentation pur. */
+import VoletEnvoi from '../components/VoletEnvoi';
 import { TEXTES_DE_L_ECRAN } from '../lib/etapes-apercu';
 import { FOND_PAR_ETAT } from './DevisScreen';
 import * as api from '../lib/api';
@@ -66,8 +94,27 @@ import {
   ouvrirLeDocumentRange, effacerLesDocumentsOuverts, effacerLeDocumentOuvert,
 } from '../lib/devis-pdf';
 import { rangerDepuisLaFiche, VERROU_DES_DEVIS } from '../lib/validation-devis';
+/* 2c-4b (cahier v3 §4.5) : les décisions de l'envoi (pures, que `node` fait
+   tourner), les fichiers préparés et l'ENVELOPPE du partage — toutes deux
+   écrites SANS extension (Metro prend la variante de la plateforme). */
+import {
+  TEXTES_DE_L_ENVOI, VOLET_AU_REPOS, voletApres, contenuDuVolet, preparerLEnvoi, empreinteDeLEtag, delaiPour,
+} from '../lib/envoi-devis';
+import {
+  effacerLesEnvois, dossierDUnEnvoi, telecharger, tailleDe, empreinteDe, effacerLeDossier,
+} from '../lib/fichiers-envoi';
+import { partageDansLApplication, ouvrirLaFeuille } from '../lib/partage-devis';
+import { jourAParis } from '../lib/formats';
 
 const TX = TEXTES_DE_LA_VALIDATION;
+const TE = TEXTES_DE_L_ENVOI;
+
+/* LES VIBRATIONS QUE LA MACHINE DEMANDE (l'ordre `vibrer`) : une table
+   fermée — un genre inconnu ne vibre pas. */
+const VIBRATIONS = Object.freeze({ decision: retour.decision, avertissement: retour.avertissement, echec: retour.echec });
+
+/* « Réessayez » dans un texte ⇔ un bouton « Réessayer » sous lui (T27). */
+const ditReessayez = (t) => typeof t === 'string' && (t.includes('Réessayez') || t.includes('réessayez'));
 
 /* La taille rangée, en nombre — la base peut la rendre en texte. */
 const octetsDuBloc = (bloc) => {
@@ -113,11 +160,51 @@ export default function FicheDevisValide({
   const [ouvert, setOuvert] = useState(null);
   const verrou = useRef(false);
   const monte = useRef(true);
+  /* 2c-4b — L'ENVOI : l'état du volet (`VOLET_AU_REPOS` quand rien n'est en
+     cours), tenu UNIQUEMENT par `voletApres` (T22) ; sa copie dans une
+     référence, pour que deux événements rapprochés partent chacun de l'état
+     laissé par l'autre ; le contrôleur de la préparation en cours (l'ordre
+     `abandonner`) ; celui du téléchargement de « Rouvrir » (le démontage
+     l'arrête) ; la feuille demandée et pas encore rendue. */
+  const [envoi, setEnvoi] = useState(VOLET_AU_REPOS);
+  const envoiRef = useRef(VOLET_AU_REPOS);
+  const preparationRef = useRef(null);
+  const rouvrirRef = useRef(null);
+  const feuilleRef = useRef(false);
+  /* Le dernier échec de « Rouvrir » dit « Réessayez » : un bouton « Réessayer »
+     sous lui (T27). */
+  const [reessayerRouvrir, setReessayerRouvrir] = useState(false);
+  /* Le document rouvert sans empreinte MD5 dans son bloc (un eTag d'une
+     autre forme) : seule la taille a été comparée, et l'écran du document
+     le dit au-dessus de lui (T12 : « la taille et l'avis »). */
+  const [avisOuvert, setAvisOuvert] = useState(null);
+  /* L'aiguillage des événements, gardé dans une référence (posée après
+     chaque rendu) : la préparation et la feuille, qui rendent la main plus
+     tard, y envoient leur résultat sans dépendre du rendu où elles ont
+     commencé. */
+  const evenementRef = useRef(() => {});
   /* Un document ouvert ne survit pas à la fiche : il porte le nom et
-     l'adresse d'un client. */
+     l'adresse d'un client. Et L'ENVOI NON PLUS (T13, garantie 11) : le
+     démontage arrête la préparation, rend les verrous, et efface les
+     fichiers préparés — c'est la machine qui le décide (`demontage`). */
   useEffect(() => () => {
     monte.current = false;
+    try { evenementRef.current({ type: 'demontage' }); } catch (e) { /* ne lève jamais */ }
+    try { if (rouvrirRef.current) rouvrirRef.current.abort(); } catch (e) { /* rien à arrêter */ }
     try { effacerLesDocumentsOuverts(); } catch (e) { /* ne lève jamais */ }
+  }, []);
+  /* OPUS PASSE EN ARRIÈRE-PLAN (T21, MESURÉ par la sonde le 22/12) : un
+     téléchargement en cours s'arrête et finit en « La requête a expiré »
+     plus d'une minute après — la préparation s'arrête donc tout de suite, et
+     le volet le dit. Pendant la feuille, rien : c'est elle qui couvre
+     l'écran. La machine ignore l'événement hors de la préparation. */
+  useEffect(() => {
+    const abonnement = AppState.addEventListener('change', (etatDeLApplication) => {
+      if (etatDeLApplication === 'background') evenementRef.current({ type: 'arriere_plan' });
+    });
+    return () => {
+      try { abonnement.remove(); } catch (e) { /* rien */ }
+    };
   }, []);
 
   /* LIRE, à chaque ouverture et à chaque « Réessayer ». Un devis absent
@@ -163,12 +250,40 @@ export default function FicheDevisValide({
     : (etatDuDocument === 'range' ? 'valide' : (etatDuDocument === 'a_ranger' ? 'a_ranger' : (devis && devis.etatLu) || null));
   const fiche = lu ? ficheDuDevisValide({ devis: lu.devis, bloc: lu.bloc, etatLu }) : null;
   /* LE GESTE DU DOCUMENT (plan v2 §D.5) : un bouton sur l'iPhone, une
-     phrase ailleurs — jamais un bouton qui ne mènerait nulle part. */
+     phrase ailleurs — jamais un bouton qui ne mènerait nulle part.
+     2c-4b (cahier v3 §4.5.1), CHANGÉ EN LE DISANT : dans la branche du
+     document RANGÉ, l'envoi et « Rouvrir », dans l'ORDRE E15 — la première
+     condition qui vaut, lue AU RENDU (la sonde du partage ne charge pas le
+     paquet, E14) :
+       1. hors de l'iPhone (le navigateur, Android) : `ouvrirSurIphone`, puis
+          `surIphone` ; aucun bouton ;
+       2. en démonstration : `demonstration` à la place de l'envoi,
+          `documentEnDemonstration` à la place de « Rouvrir » (E16) ;
+       3. le module du partage absent de cette application : `moduleAbsent`
+          à la place de l'envoi, puis « Rouvrir » ;
+       4. un bloc d'ESSAI hors d'Opus Dev (Q1 = A, T28) : `essaiAilleurs`,
+          puis « Rouvrir » ;
+       5. sinon : « Envoyer à votre client », puis « Rouvrir le document »,
+          en bouton bordé (T18).
+     Deux PLACES de phrase (`phrase`, `phraseSuivante`), dans l'ordre où la
+     fiche les montre ; « Rouvrir » dit « Téléchargement du document… »
+     pendant son téléchargement (E4). Pendant TOUT geste de la fiche (le
+     document, la suppression, l'envoi), les boutons du document sont
+     désactivés (`occupee`). */
   const surIphone = Platform.OS === 'ios';
+  const enDemonstration = api.mode === 'demo';
   const etatDuGeste = aRangerForce ? 'a_ranger' : etatDuDocument;
-  let doc = { geste: null, bouton: null, phrase: null, reessayer: false };
+  const occupee = !!geste || occupe || envoi.etape !== 'repos';
+  const libelleRouvrir = geste === 'rouvrir' ? TE.rouvrirEnCours : TX.rouvrir;
+  let doc = {
+    geste: null, bouton: null, envoyer: false, rouvrir: null, phrase: null, phraseSuivante: null, reessayer: false,
+  };
   if (etatDuGeste === 'range') {
-    doc = surIphone ? { ...doc, geste: 'rouvrir', bouton: TX.rouvrir } : { ...doc, phrase: TX.ouvrirSurIphone };
+    if (!surIphone) doc = { ...doc, phrase: TX.ouvrirSurIphone, phraseSuivante: TE.surIphone };
+    else if (enDemonstration) doc = { ...doc, phrase: TE.demonstration, phraseSuivante: TE.documentEnDemonstration };
+    else if (!partageDansLApplication()) doc = { ...doc, phrase: TE.moduleAbsent, rouvrir: libelleRouvrir };
+    else if (fiche && fiche.essai && !__DEV__) doc = { ...doc, phrase: TE.essaiAilleurs, rouvrir: libelleRouvrir };
+    else doc = { ...doc, envoyer: true, rouvrir: libelleRouvrir };
   } else if (etatDuGeste === 'a_ranger') {
     doc = surIphone ? { ...doc, geste: 'ranger', bouton: geste === 'ranger' ? TX.etapeRangement : TX.ranger }
       : { ...doc, phrase: TX.rangerSurIphone };
@@ -231,37 +346,64 @@ export default function FicheDevisValide({
     retour.annoncer(issue.phrase);
   }, [lu, onSupprime]);
 
-  /* L'échec d'un geste du document : sous son bouton, en rouge, annoncé. */
-  const direEchecDocument = useCallback((phrase) => {
+  /* L'échec d'un geste du document : sous son bouton, en rouge, annoncé ;
+     « Réessayer » sous lui quand il le dit, et que c'est « Rouvrir » qui a
+     échoué (T27). */
+  const direEchecDocument = useCallback((phrase, depuisRouvrir = false) => {
     if (!monte.current) return;
     setEchecDocument(phrase);
+    setReessayerRouvrir(depuisRouvrir && ditReessayez(phrase));
     retour.echec();
     retour.annoncer(phrase);
   }, []);
 
-  /* « ROUVRIR LE DOCUMENT » (plan v2 §D.5) : une adresse signée NEUVE, le
-     fichier téléchargé, sa taille comparée à celle qui a été rangée ;
-     l'afficheur reçoit le CHEMIN LOCAL. */
+  /* « ROUVRIR LE DOCUMENT » (plan v2 §D.5 ; 2c-4b, cahier v3 §4.4, T12) :
+     une adresse signée NEUVE, le fichier téléchargé (avec son délai, et
+     arrêté au démontage), sa taille ET son empreinte comparées à celles du
+     bloc ; l'afficheur reçoit le CHEMIN LOCAL. « Absent » se décide par la
+     LISTE (T20, garantie 23) : la signature qui le dit, ou un téléchargement
+     échoué dont la relecture ne trouve plus l'objet — la fiche se RELIT
+     alors, et montre « Ranger le document » (`documentAbsent` le dit). */
   const rouvrir = useCallback(async () => {
     if (verrou.current || !lu || !lu.devis || !lu.bloc) return;
     verrou.current = true;
     setGeste('rouvrir');
     setEchecDocument(null);
+    setReessayerRouvrir(false);
+    const controle = new AbortController();
+    rouvrirRef.current = controle;
     try {
       const a = await api.adresseDuDocument(lu.devis.proId, lu.devis.id);
-      if (!a || a.ok !== true) { direEchecDocument(TX.telechargementImpossible); return; }
-      const o = await ouvrirLeDocumentRange({ url: a.url, devisId: lu.devis.id, octetsAttendus: octetsDuBloc(lu.bloc) });
+      if (!a || a.ok !== true) {
+        if (a && a.raison === 'absent') { setRelire((n) => n + 1); direEchecDocument(TX.documentAbsent); return; }
+        direEchecDocument(TX.telechargementImpossible, true);
+        return;
+      }
+      const o = await ouvrirLeDocumentRange({
+        url: a.url, devisId: lu.devis.id, octetsAttendus: octetsDuBloc(lu.bloc),
+        empreinteAttendue: empreinteDeLEtag(lu.bloc.document_etag), delai: delaiPour(octetsDuBloc(lu.bloc)), signal: controle.signal,
+      });
       if (!o || o.ok !== true) {
-        direEchecDocument(o && o.raison === 'taille' ? TX.documentAbsent : TX.telechargementImpossible);
+        if (o && o.raison === 'different') { direEchecDocument(TE.refusDocumentDifferent, true); return; }
+        const l = await api.relireLeDocument(lu.devis.proId, lu.devis.id);
+        if (l && l.ok === true && !l.objet) { setRelire((n) => n + 1); direEchecDocument(TX.documentAbsent); return; }
+        direEchecDocument(TX.telechargementImpossible, true);
         return;
       }
       /* La fiche est partie pendant le téléchargement (une déconnexion la
          démonte, ou l'artisan l'a quittée) : le fichier arrivé ensuite ne
          reste pas — il porte le nom et l'adresse d'un client (relecture
          SECURITE-1). */
-      if (monte.current) setOuvert(o.uri);
-      else effacerLeDocumentOuvert(o.uri);
+      if (monte.current) {
+        setAvisOuvert(o.empreinteComparee === false ? remplirTexte(TE.avisEmpreinte, lu.devis.numero || TX.sansNumero) : null);
+        setOuvert(o.uri);
+      } else effacerLeDocumentOuvert(o.uri);
+    } catch (e) {
+      /* Les quatre outils de « Rouvrir » ne lèvent jamais ; si l'un levait,
+         l'échec se dirait quand même (M4). */
+      direEchecDocument(TX.telechargementImpossible, true);
     } finally {
+      if (rouvrirRef.current === controle) rouvrirRef.current = null;
       verrou.current = false;
       if (monte.current) setGeste(null);
     }
@@ -271,6 +413,7 @@ export default function FicheDevisValide({
   const fermerLeDocument = useCallback(() => {
     try { effacerLesDocumentsOuverts(); } catch (e) { /* ne lève jamais */ }
     setOuvert(null);
+    setAvisOuvert(null);
   }, []);
   const echecDeLAffichage = useCallback(() => {
     fermerLeDocument();
@@ -305,6 +448,13 @@ export default function FicheDevisValide({
         effacerLaPaire: (uri) => effacerLaPaire(uri),
         generation: () => generationDesFichiers(),
       });
+    } catch (e) {
+      /* M4 (cahier 2c-4 v3 §4.5.2) — un défaut EXISTANT, corrigé ici :
+         `rangerDepuisLaFiche` LÈVE quand il lui manque un outil (la forme
+         exacte du défaut « il manque devisId » du 21/12) ; un `try … finally`
+         sans `catch` laissait sortir l'erreur. L'échec se dit, sans rien
+         inventer : le document n'est pas rangé. */
+      issue = null;
     } finally {
       verrou.current = false;
       if (monte.current) setGeste(null);
@@ -320,6 +470,142 @@ export default function FicheDevisValide({
     direEchecDocument(issue && issue.phrase ? issue.phrase : remplirTexte(TX.documentNonRange, lu.devis.numero || TX.sansNumero));
   }, [lu, aRanger, onDocumentRange, direEchecDocument]);
 
+  /* ================================================================ */
+  /*  L'ENVOI (2c-4b, cahier v3 §4.5.2) — la fiche EXÉCUTE les ordres de  */
+  /*  la machine `voletApres`, dans l'ordre, et ne décide rien.          */
+  /* ================================================================ */
+
+  /* LA PRÉPARATION (l'ordre `lancerPreparation`) : la chaîne pure, avec ses
+     outils — la liste FERMÉE `OUTILS_DE_L_ENVOI`, aucun qui lise « Mon
+     entreprise » (Q4 = B, garantie 3). Son résultat, et son avancement,
+     reviennent à la machine avec leur jeton : un résultat d'une préparation
+     abandonnée (« ‹ Devis », l'arrière-plan, le démontage) ne change rien,
+     et s'il a préparé un dossier, la machine le fait effacer. */
+  const lancerLaPreparation = useCallback((jeton) => {
+    if (!lu || !lu.devis) return;
+    const controle = new AbortController();
+    preparationRef.current = controle;
+    const devisId = lu.devis.id;
+    (async () => {
+      let resultat;
+      try {
+        resultat = await preparerLEnvoi({
+          plateforme: Platform.OS,
+          demonstration: api.mode === 'demo',
+          partageDansLApplication,
+          essaiPermis: __DEV__,
+          devisId,
+          proId: lu.devis.proId,
+          relireLeBloc: () => api.relireLeBloc(devisId),
+          verrou: VERROU_DES_DEVIS,
+          effacerLesEnvois,
+          generation: generationDesFichiers,
+          jour: () => jourAParis(new Date()),
+          lireUnePiece: api.lireUnePiece,
+          relireLeDocument: api.relireLeDocument,
+          adresseDuDocument: api.adresseDuDocument,
+          adresseDUnePiece: api.adresseDUnePiece,
+          dossierDUnEnvoi,
+          telecharger,
+          tailleDe,
+          empreinteDe,
+          effacerLeDossier,
+          signal: controle.signal,
+          surAvancement: (avancement) => evenementRef.current({ type: 'avancement', jeton, avancement }),
+        });
+      } catch (e) {
+        /* `preparerLEnvoi` ne lève jamais ; si elle levait, le refus le plus
+           prudent (M4). */
+        resultat = { genre: 'refus', cle: 'refusInattendu' };
+      }
+      if (preparationRef.current === controle) preparationRef.current = null;
+      evenementRef.current({ type: 'preparation_rendue', jeton, resultat });
+    })();
+  }, [lu]);
+
+  /* UN ORDRE DE LA MACHINE — tous, sauf `ouvrirLaFeuille`, que SEUL le
+     second appui exécute (`ouvrirDepuisLeBouton`, garantie 5). */
+  const executerUnOrdre = useCallback((o) => {
+    switch (o && o.type) {
+      case 'prendreVerrouLocal': verrou.current = true; break;
+      case 'rendreVerrouLocal': verrou.current = false; break;
+      case 'effacerLesEchecs':
+        if (monte.current) { setEchec(null); setEchecDocument(null); setReessayerRouvrir(false); }
+        break;
+      case 'lancerPreparation': lancerLaPreparation(o.jeton); break;
+      case 'abandonner':
+        try { if (preparationRef.current) preparationRef.current.abort(); } catch (e) { /* rien à arrêter */ }
+        preparationRef.current = null;
+        break;
+      case 'effacerDossier':
+        try { effacerLeDossier(o.dossier); } catch (e) { /* ne lève jamais */ }
+        break;
+      case 'relireLaFiche': if (monte.current) setRelire((n) => n + 1); break;
+      case 'prendreFeuille': feuilleRef.current = true; break;
+      case 'rendreFeuille': feuilleRef.current = false; break;
+      case 'annoncer': if (o.texte) retour.annoncer(o.texte); break;
+      case 'vibrer': if (VIBRATIONS[o.genre]) VIBRATIONS[o.genre](); break;
+      default: break;
+    }
+  }, [lancerLaPreparation]);
+
+  /* UN ÉVÉNEMENT : l'état suivant, puis ses ordres. */
+  const evenement = useCallback((ev) => {
+    const r = voletApres(envoiRef.current, ev);
+    envoiRef.current = r.etat;
+    if (monte.current) setEnvoi(r.etat);
+    for (const o of r.ordres) executerUnOrdre(o);
+  }, [executerUnOrdre]);
+  useEffect(() => { evenementRef.current = evenement; }, [evenement]);
+
+  /* LE SECOND APPUI — « Ouvrir la feuille de partage » (ou « … quand même »)
+     et « Rouvrir la feuille de partage » : le SEUL chemin qui ouvre la
+     feuille (garantie 5, CTL-9). La génération des fichiers est lue AU
+     MOMENT DE L'APPUI : une déconnexion depuis la préparation, et rien ne
+     s'ouvre (garantie 12). La feuille peut ne jamais rendre la main : la
+     machine ne compte pas dessus (« ‹ Devis » libère tout). */
+  const ouvrirDepuisLeBouton = useCallback(async (type) => {
+    const r = voletApres(envoiRef.current, { type, generation: generationDesFichiers() });
+    envoiRef.current = r.etat;
+    if (monte.current) setEnvoi(r.etat);
+    let demande = null;
+    for (const o of r.ordres) {
+      if (o.type === 'ouvrirLaFeuille') demande = o;
+      else executerUnOrdre(o);
+    }
+    if (!demande) return;
+    let issue;
+    try {
+      issue = await ouvrirLaFeuille(demande.argument);
+    } catch (e) {
+      /* `ouvrirLaFeuille` ne lève jamais ; si elle levait, une erreur de la
+         feuille, jamais son texte (M4). */
+      issue = { genre: 'erreur', erreur: null };
+    }
+    evenementRef.current({ type: 'feuille_rendue', jeton: demande.jeton, issue });
+  }, [executerUnOrdre]);
+
+  /* LE PREMIER APPUI, « Envoyer à votre client ». */
+  const envoyer = useCallback(() => {
+    evenement({ type: 'envoyer', verrouLocalPris: verrou.current });
+  }, [evenement]);
+
+  /* Un bouton du PIED du volet : son événement (`contenuDuVolet`). */
+  const toucherUnBouton = useCallback((b) => {
+    if (!b) return;
+    if (b.evenement === 'ouvrir' || b.evenement === 'rouvrir') {
+      ouvrirDepuisLeBouton(b.evenement);
+      return;
+    }
+    evenement({ type: b.evenement, verrouLocalPris: verrou.current });
+  }, [evenement, ouvrirDepuisLeBouton]);
+
+  /* La barre « ‹ Devis » du volet : la machine décide (arrêter la
+     préparation, ou revenir à la fiche sans rien effacer, T13). */
+  const retourDuVolet = useCallback(() => {
+    evenement({ type: 'retour' });
+  }, [evenement]);
+
   /* LE DOCUMENT OUVERT, À LA PLACE DE LA FICHE : « ‹ Devis » le ferme (et
      efface son fichier). */
   if (ouvert) {
@@ -333,9 +619,21 @@ export default function FicheDevisValide({
         >
           <Text style={s.retourTexte}>{TEXTES_DE_L_ECRAN.retour}</Text>
         </Pressable>
+        {!!avisOuvert && <Text style={s.avisOuvert}>{avisOuvert}</Text>}
         <View style={s.afficheur}>
           <AfficheurPdf key={ouvert} uri={ouvert} onEchec={echecDeLAffichage} />
         </View>
+      </View>
+    );
+  }
+
+  /* LE VOLET DE L'ENVOI, À LA PLACE DU CONTENU DE LA FICHE (§4.5.2) — avant
+     la lecture : la fiche qui se RELIT (un document disparu) laisse le refus
+     à l'écran jusqu'à « Revenir au devis ». */
+  if (envoi.etape !== 'repos') {
+    return (
+      <View style={s.ecran}>
+        <VoletEnvoi contenu={contenuDuVolet(envoi)} onRetour={retourDuVolet} onBouton={toucherUnBouton} />
       </View>
     );
   }
@@ -401,16 +699,13 @@ export default function FicheDevisValide({
         {/* 2c-3b-4b (plan v2 §D.5) — LE DOCUMENT : son geste sur l'iPhone, sa
             phrase ailleurs ; son échec SOUS son bouton, en rouge. */}
         {!!doc.phrase && <Text style={doc.reessayer ? s.erreur : s.phrase}>{doc.phrase}</Text>}
-        {!!doc.bouton && (
-          <BtnMain
-            block
-            label={doc.bouton}
-            disabled={!!geste || occupe}
-            onPress={doc.geste === 'rouvrir' ? rouvrir : ranger}
-          />
-        )}
+        {!!doc.phraseSuivante && <Text style={s.phrase}>{doc.phraseSuivante}</Text>}
+        {doc.envoyer && <BtnMain block label={TE.bouton} disabled={occupee} onPress={envoyer} />}
+        {!!doc.bouton && <BtnMain block label={doc.bouton} disabled={occupee} onPress={ranger} />}
+        {!!doc.rouvrir && <BtnOutline label={doc.rouvrir} disabled={occupee} onPress={rouvrir} />}
         {doc.reessayer && <BtnOutline label={TX.ficheReessayer} onPress={() => setRelire((n) => n + 1)} />}
         {!!echecDocument && <Text style={s.erreur}>{echecDocument}</Text>}
+        {reessayerRouvrir && <BtnOutline label={TE.reessayer} disabled={occupee} onPress={rouvrir} />}
         {/* L'ÉCHEC SE LIT AU-DESSUS DU BOUTON (relecture ÉCRAN-2 de 2c-3b-4a,
             mesuré à 320 × 568) : posé dessous, il tombait sous la barre
             d'onglets, coupé ou invisible, et seule la pastille changeait. */}
@@ -484,4 +779,10 @@ const s = StyleSheet.create({
   retour: { minHeight: TOUCHE, justifyContent: 'center', paddingHorizontal: GOUTTIERE, backgroundColor: C.surface },
   retourTexte: { fontFamily: F.oswald6, fontSize: T.corps, color: C.accent2 },
   afficheur: { flex: 1 },
+  /* L'avis d'un document rouvert dont seule la taille a été comparée : une
+     ligne, sous la barre de retour, au-dessus du document. */
+  avisOuvert: {
+    fontFamily: F.inter, fontSize: T.petit, color: C.ink, lineHeight: interligne(T.petit),
+    paddingHorizontal: GOUTTIERE, paddingVertical: S.sm, backgroundColor: C.surface,
+  },
 });

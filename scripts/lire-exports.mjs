@@ -268,6 +268,14 @@ const MARQUES_DE_DEVELOPPEMENT = [
      développement — MESURÉ le 22/12 : 1 fois dans un `.hbc` iOS où la sonde
      est importée en haut d'`App.js` (dans un clone), 0 dans le vrai. */
   { fichier: 'src/lib/essai-du-partage.js', marque: '/essai-du-partage-opus/adresse-inconnue.jpg' },
+  /* 2c-4b (cahier 2c-4 v3 §4.5.4) : LES ÉTATS DE L'EXEMPLE DU VOLET
+     D'ENVOI (`src/data/volet-exemples.js`, chargé par
+     `ExemplesDuVolet.js`, lui-même chargé par `OpusApp.js` dans une
+     branche « if (__DEV__) »). Une chaîne de SON code, écrite dans ce seul
+     fichier de `src/` : le numéro INVENTÉ du devis de l'exemple (T26 :
+     jamais celui d'un vrai devis). Absente des `.hbc` publiés, présente
+     dans le paquet de développement. */
+  { fichier: 'src/data/volet-exemples.js', marque: 'DEV-2026-0742' },
 ];
 /* LE PAQUET DU PARTAGE, `react-native-share` (2c-4a, 22/12/2026 ; cahier
    2c-4 v2 §6.7, CTL-6) — sa marque : une chaîne du CODE de la source que
@@ -281,7 +289,13 @@ const MARQUES_DE_DEVELOPPEMENT = [
    `partage-devis.js` importé en haut d'`App.js`, la marque est dans le `.hbc`
    iOS publié (la chaîne d'un `throw new Error(…)` survit à la construction).
    EN 2c-4b, le geste charge le paquet dans la version publiée : la condition
-   s'INVERSE (présente dans le `.hbc` iOS), EN LE DISANT ici. */
+   s'INVERSE (présente dans le `.hbc` iOS), EN LE DISANT ici.
+   2c-4b (cahier 2c-4 v3 §3.2, commit 5), FAIT EN LE DISANT : la fiche d'un
+   devis validé importe `partage-devis` (« Envoyer à votre client ») ; la
+   marque est désormais EXIGÉE dans les `.hbc` iOS ET Android publiés
+   (Metro prend `partage-devis.js` pour les deux ; sur Android, la fiche ne
+   montre pas le bouton, mais le paquet y entre — mesuré). Au navigateur,
+   c'est `partage-devis.web.js` : le paquet reste absent de ses sources. */
 const PAQUET_DU_PARTAGE = {
   source: 'node_modules/react-native-share/src/index.tsx',
   marque: 'To share to Instagram Stories you need to provide appId',
@@ -512,11 +526,11 @@ if (paquets['paquet-ios']) {
   verifier(`ni les recettes des mentions (\`commeImprime\`, \`PAIRES\`) : aucune des ${MARQUES_SORTIES_DE_SRC.length} marques n’est dans le .hbc`,
     recettes.length === 0, recettes.map(({ fichier, marque }) => `« ${marque} » (${fichier})`).join(' | '));
   iconesDuBytecode('iOS', b);
-  verifier(`le paquet du partage n’est pas dans le .hbc iOS publié : « ${PAQUET_DU_PARTAGE.marque} » n’y est pas (2c-4a : seule la `
-    + 'sonde d’Opus Dev atteint son enveloppe ; en 2c-4b, la condition s’inverse EN LE DISANT)',
-  !dansLeBytecode(b, PAQUET_DU_PARTAGE.marque),
-  'quelque chose de publié atteint `partage-devis.js` (ou `react-native-share`) : la sonde n’est plus sous sa garde `__DEV__`, ou un '
-    + 'fichier publié importe l’enveloppe');
+  verifier(`le paquet du partage EST dans le .hbc iOS publié : « ${PAQUET_DU_PARTAGE.marque} » y est (2c-4b : la fiche d’un devis `
+    + 'validé charge son enveloppe — la condition de 2c-4a s’est inversée, EN LE DISANT)',
+  dansLeBytecode(b, PAQUET_DU_PARTAGE.marque),
+  'la fiche d’un devis validé n’atteint plus `partage-devis.js` dans la version publiée : « Envoyer à votre client » ne pourrait pas '
+    + 'ouvrir la feuille de partage (ou `react-native-share` a changé de forme : voir PAQUET_DU_PARTAGE)');
   const taille = b.length;
   console.log(`  · taille du .hbc iOS : ${enOctets(taille)} octets · plafond : ${enOctets(PLAFOND_HBC_IOS)} · `
     + `marge : ${enOctets(PLAFOND_HBC_IOS - taille)}`);
@@ -558,8 +572,8 @@ if (paquets['paquet-android']) {
   const b = readFileSync(paquets['paquet-android']);
   verifier('c’est du bytecode Hermes (son en-tête)', b.subarray(0, 8).equals(MAGIE_HERMES), b.subarray(0, 8).toString('hex'));
   iconesDuBytecode('Android', b);
-  verifier(`le paquet du partage n’est pas dans le .hbc Android publié : « ${PAQUET_DU_PARTAGE.marque} » n’y est pas (2c-4a)`,
-    !dansLeBytecode(b, PAQUET_DU_PARTAGE.marque));
+  verifier(`le paquet du partage EST dans le .hbc Android publié : « ${PAQUET_DU_PARTAGE.marque} » y est (2c-4b, EN LE DISANT)`,
+    dansLeBytecode(b, PAQUET_DU_PARTAGE.marque));
   const presentesAndroid = MARQUES_DE_DEVELOPPEMENT.filter(({ fichier }) => fichier === 'src/lib/essai-du-partage.js')
     .filter(({ marque }) => dansLeBytecode(b, marque));
   verifier('la sonde du partage d’Opus Dev n’est pas dans le .hbc Android publié', presentesAndroid.length === 0,
@@ -624,19 +638,21 @@ if (paquets['paquet-ios-dev']) {
      construction publiée — c'est la règle « une chaîne du code » qui le
      tient (ci-dessus). */
   const manquantes = MARQUES_DE_DEVELOPPEMENT.filter(({ marque }) => !js.includes(marque));
-  const modules = ['"src/data/pdf-temoin.js"', '"src/data/apercu-exemples.js"', '"src/lib/empreintes-apercu.js"',
-    '"src/lib/essai-du-partage.js"'].filter((m) => !js.includes(m));
-  verifier(`le PDF témoin, les exemples, le calcul des empreintes et la sonde du partage y sont : les ${MARQUES_DE_DEVELOPPEMENT.length} `
-    + 'marques et leurs quatre modules (Opus Dev les garde)',
+  /* 2c-4b : l'exemple du volet d'envoi (ses états, son écran) y est aussi. */
+  const MODULES_DE_DEVELOPPEMENT = ['"src/data/pdf-temoin.js"', '"src/data/apercu-exemples.js"', '"src/lib/empreintes-apercu.js"',
+    '"src/lib/essai-du-partage.js"', '"src/data/volet-exemples.js"', '"src/components/ExemplesDuVolet.js"'];
+  const modules = MODULES_DE_DEVELOPPEMENT.filter((m) => !js.includes(m));
+  verifier(`le PDF témoin, les exemples, le calcul des empreintes, la sonde du partage et l’exemple du volet y sont : les `
+    + `${MARQUES_DE_DEVELOPPEMENT.length} marques et leurs ${MODULES_DE_DEVELOPPEMENT.length} modules (Opus Dev les garde)`,
     manquantes.length === 0 && modules.length === 0,
     [...manquantes.map(({ fichier, marque }) => `« ${marque} » (${fichier})`), ...modules].join(' | ')
       + ' — Opus Dev perdrait ses exemples ; et la recherche du .hbc ne serait plus éprouvée');
-  /* 2c-4a : le paquet du partage EST dans Opus Dev (la sonde l'atteint) :
-     sa marque et son module y sont — sans eux, l'absence du `.hbc` publié
-     ne prouverait rien. */
-  verifier(`le paquet du partage y est (Opus Dev, la sonde) : « ${PAQUET_DU_PARTAGE.marque} » et son module ${PAQUET_DU_PARTAGE.source}`,
+  /* 2c-4a : le paquet du partage EST dans Opus Dev (la sonde l'atteint).
+     2c-4b : la fiche d'un devis validé l'atteint aussi ; sa marque et son
+     module y sont. */
+  verifier(`le paquet du partage y est (Opus Dev) : « ${PAQUET_DU_PARTAGE.marque} » et son module ${PAQUET_DU_PARTAGE.source}`,
     js.includes(PAQUET_DU_PARTAGE.marque) && js.includes(PAQUET_DU_PARTAGE.source),
-    'la sonde n’atteint plus l’enveloppe dans le paquet de développement : l’absence de la marque dans le .hbc publié ne prouve plus rien');
+    'l’enveloppe du partage n’est plus atteinte dans le paquet de développement');
 }
 
 console.log(echecs

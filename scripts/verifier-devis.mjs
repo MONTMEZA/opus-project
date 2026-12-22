@@ -18955,8 +18955,20 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
     .map((n) => n.initializer);
   const issueDe = tous(corpsSupprimer, (n) => ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'issue')
     .map((n) => netAst(SF_FICHE, n.initializer));
+  /* 2c-4b (cahier 2c-4 v3 §4.5, T21), CHANGÉ EN LE DISANT : la fiche écoute
+     le passage d'Opus en arrière-plan (`AppState`), et le retour de son
+     effet retire cet abonnement par `abonnement.remove()` — ce n'est pas une
+     écriture. Il est PERMIS, et lui seul : UN appel exactement
+     `abonnement.remove()`, où `abonnement` est déclaré UNE fois, comme
+     `AppState.addEventListener('change', …)`. Tout autre `remove` reste
+     refusé (un `remove` du stockage, sur un autre nom). */
+  const abonnementsAppState = tous(SF_FICHE, (n) => ts.isVariableDeclaration(n) && ts.isIdentifier(n.name)
+    && n.name.text === 'abonnement');
+  const abonnementPermis = abonnementsAppState.length === 1 && !!abonnementsAppState[0].initializer
+    && /^AppState\.addEventListener\('change', /.test(netAst(SF_FICHE, abonnementsAppState[0].initializer));
+  const removeAutres = appelsDe(SF_FICHE, 'remove').filter((n) => !(abonnementPermis && netAst(SF_FICHE, n) === 'abonnement.remove()'));
   const autresEcritures = ['ecrireDevis', 'remove', 'supprimerDevis', 'fileDuDevis', 'laisserFileDuDevis']
-    .filter((nom) => appelsDe(SF_FICHE, nom).length > 0);
+    .filter((nom) => (nom === 'remove' ? removeAutres.length > 0 || appelsDe(SF_FICHE, 'remove').length > 1 : appelsDe(SF_FICHE, nom).length > 0));
   verifier('D.2 quater la fiche : `api.supprimerDevisValide` UNE fois, puis `effacerLesFichiersDuDevis` UNE fois, APRÈS elle et sous '
     + '`if (issue.ok)` (l’issue de `issueDeLaSuppression(r, numero)`) ; aucune autre écriture (ni `ecrireDevis`, ni `remove`, ni la '
     + 'suppression d’un brouillon, ni la file)',
@@ -19044,6 +19056,16 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
     const interdits = [/Rouvrir le document/, /Ranger le document/, /valider_devis|validerDevis|validerEtRanger|Valider et numéroter/,
       /api\.unDevis\(/, /\bSTATUT\b|statutDOpus|statut_d_opus|data\/legal/].filter((re) => re.test(src)).map(String);
     const une = (nom) => appelsDe(SF_FICHE, nom).length === 1;
+    /* 2c-4b (cahier 2c-4 v3 §4.4, T12), CHANGÉ EN LE DISANT : l'objet est
+       relu une SECONDE fois, et seulement dans `rouvrir`, après un
+       téléchargement échoué — c'est la LISTE qui dit « absent » (T20), jamais
+       un écart de taille. Deux appels exactement : un dans `rouvrir`, un
+       hors d'elle (la lecture de la fiche, CODE-3). */
+    const corpsRouvrirD3 = tous(SF_FICHE, (n) => ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'rouvrir')
+      .map((n) => n.initializer)[0] || null;
+    const relectures = appelsDe(SF_FICHE, 'relireLeDocument');
+    const relectureLueEtRouvrir = relectures.length === 2 && !!corpsRouvrirD3
+      && relectures.filter((n) => dans(n, corpsRouvrirD3)).length === 1;
     verifier('D.3 ter la fiche fait « Rouvrir » et « Ranger » (4b) — l’objet relu (`relireLeDocument`) et `etatDuDocumentLu` UNE fois '
       + 'chacun (CODE-3), `adresseDuDocument` puis `ouvrirLeDocumentRange`, `rangerDepuisLaFiche`, sur l’iPhone seulement (`Platform.OS === '
       + '\'ios\'`), leurs mots tirés de `TEXTES_DE_LA_VALIDATION` — et ne valide jamais ; elle lit le devis par `api.unDevisValide` (jamais '
@@ -19053,11 +19075,13 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
       && /\{fiche\.essai && <Text style=\{s\.phrase\}>\{TX\.ficheEssai\}<\/Text>\}/.test(src)
       && /\{fiche\.aRanger && <Text style=\{s\.phrase\}>\{TX\.ficheARanger\}<\/Text>\}/.test(src)
       && appelsDe(SF_FICHE, 'ficheDuDevisValide').length === 1
-      && une('relireLeDocument') && une('etatDuDocumentLu') && une('adresseDuDocument') && une('ouvrirLeDocumentRange')
+      && relectureLueEtRouvrir && une('etatDuDocumentLu') && une('adresseDuDocument') && une('ouvrirLeDocumentRange')
       && une('rangerDepuisLaFiche') && /const surIphone = Platform\.OS === 'ios';/.test(src)
       && /TX\.rouvrir\b/.test(src) && /TX\.ranger\b/.test(src) && /TX\.ouvrirSurIphone\b/.test(src) && /TX\.rangerSurIphone\b/.test(src)
       && /TX\.telechargementImpossible\b/.test(src) && /TX\.documentAbsent\b/.test(src),
-    [...interdits, ...textesJsx.map((t) => `texte écrit : « ${t} »`)].join(' ; ') || 'conforme');
+    [...interdits, ...textesJsx.map((t) => `texte écrit : « ${t} »`),
+      ...(relectureLueEtRouvrir ? [] : [`relireLeDocument : ${relectures.length} appel(s), dont ${corpsRouvrirD3 ? relectures.filter((n) => dans(n, corpsRouvrirD3)).length : '?'} dans rouvrir`])]
+      .join(' ; ') || 'conforme');
   }
 
   /* ---------------------------------------------------------------- */
@@ -19197,7 +19221,15 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
        DOCUMENT — sa phrase, son bouton, « Réessayer », puis SON échec, SOUS
        son bouton ; l'échec de la suppression reste juste au-dessus de
        « Supprimer ce devis ». */
-    const DOCUMENT = /\{fiche\.aRanger && <Text style=\{s\.phrase\}>\{TX\.ficheARanger\}<\/Text>\}\s*\{!!doc\.phrase && <Text style=\{doc\.reessayer \? s\.erreur : s\.phrase\}>\{doc\.phrase\}<\/Text>\}\s*\{!!doc\.bouton && \([\s\S]{0,260}?\)\}\s*\{doc\.reessayer && <BtnOutline label=\{TX\.ficheReessayer\} onPress=\{\(\) => setRelire\(\(n\) => n \+ 1\)\} \/>\}\s*\{!!echecDocument && <Text style=\{s\.erreur\}>\{echecDocument\}<\/Text>\}\s*\{!!echec && <Text style=\{s\.erreur\}>\{echec\}<\/Text>\}\s*<Pressable\s+onPress=\{ouvrirFeuille\}/;
+    /* 2c-4b (cahier 2c-4 v3 §4.5.1, E15, T12, T27), CHANGÉ EN LE DISANT :
+       le document a deux phrases (la seconde, `phraseSuivante`), puis
+       « Envoyer à votre client » (`doc.envoyer`, AVANT « Rouvrir »), « Ranger
+       le document » (`doc.bouton`), « Rouvrir le document » en bouton bordé
+       (`doc.rouvrir`), « Réessayer » de la lecture, SON échec, puis le
+       « Réessayer » d'un « Rouvrir » qui peut passer (`reessayerRouvrir`) ;
+       l'échec de la suppression reste juste au-dessus de « Supprimer ce
+       devis ». */
+    const DOCUMENT = /\{fiche\.aRanger && <Text style=\{s\.phrase\}>\{TX\.ficheARanger\}<\/Text>\}\s*\{!!doc\.phrase && <Text style=\{doc\.reessayer \? s\.erreur : s\.phrase\}>\{doc\.phrase\}<\/Text>\}\s*\{!!doc\.phraseSuivante && <Text style=\{s\.phrase\}>\{doc\.phraseSuivante\}<\/Text>\}\s*\{doc\.envoyer && <BtnMain block label=\{TE\.bouton\} disabled=\{occupee\} onPress=\{envoyer\} \/>\}\s*\{!!doc\.bouton && <BtnMain block label=\{doc\.bouton\} disabled=\{occupee\} onPress=\{ranger\} \/>\}\s*\{!!doc\.rouvrir && <BtnOutline label=\{doc\.rouvrir\} disabled=\{occupee\} onPress=\{rouvrir\} \/>\}\s*\{doc\.reessayer && <BtnOutline label=\{TX\.ficheReessayer\} onPress=\{\(\) => setRelire\(\(n\) => n \+ 1\)\} \/>\}\s*\{!!echecDocument && <Text style=\{s\.erreur\}>\{echecDocument\}<\/Text>\}\s*\{reessayerRouvrir && <BtnOutline label=\{TE\.reessayer\} disabled=\{occupee\} onPress=\{rouvrir\} \/>\}\s*\{!!echec && <Text style=\{s\.erreur\}>\{echec\}<\/Text>\}\s*<Pressable\s+onPress=\{ouvrirFeuille\}/;
     verifier('D.7 l’échec de la suppression s’écrit AU-DESSUS de « Supprimer ce devis » (ÉCRAN-2, MESURÉ à 320 × 568 : dessous, il tombait '
       + 'sous la barre d’onglets), une seule fois, entre le document (4b : sa phrase, son bouton, son échec SOUS lui) et le bouton',
     iEchec > 0 && srcF.indexOf(ECHEC, iEchec + 1) < 0 && iBouton > iEchec && DOCUMENT.test(srcF),
@@ -19214,8 +19246,13 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
        document (`doc`, tiré de l'état relu et de la plateforme), son échec
        (`echecDocument`), le document OUVERT (`ouvert`, son chemin local) et
        les textes de la barre de retour (`TEXTES_DE_L_ECRAN`). */
+    /* 2c-4b (cahier 2c-4 v3 §4.4, §4.5.1), CHANGÉ EN LE DISANT : le
+       « Réessayer » d'un « Rouvrir » qui peut passer (`reessayerRouvrir`,
+       un booléen local) et l'avis d'un document rouvert sur la taille seule
+       (`avisOuvert`, un texte composé par la fiche depuis `TE.avisEmpreinte`
+       et le NUMÉRO du bloc). */
     const PERMIS = new Set(['fiche', 'TX', 'REFUS_VALIDATION', 'remplirTexte', 'erreur', 'echec', 'occupe', 'onRevenir', 'feuille',
-      'doc', 'echecDocument', 'ouvert', 'TEXTES_DE_L_ECRAN']);
+      'doc', 'echecDocument', 'ouvert', 'TEXTES_DE_L_ECRAN', 'reessayerRouvrir', 'avisOuvert']);
     const employes = new Map();
     const relever = (n, expr) => {
       if (ts.isJsxAttribute(n) || ts.isJsxAttributes(n)) return;
@@ -20746,18 +20783,35 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
     if (rouvrir) vtr(rouvrir);
     const tryRouvrir = triesRouvrir.length === 1 && instructionsDe(rouvrir).includes(triesRouvrir[0])
       ? triesRouvrir[0].tryBlock.statements.map((x) => imprime(x, FICHE)) : null;
+    /* 2c-4b (cahier 2c-4 v3 §4.4, T12), CHANGÉ EN LE DISANT : « Rouvrir »
+       passe à la même preuve que l'envoi — la taille ET le MD5 du bloc
+       (`empreinteDeLEtag`), un délai (`delaiPour`) et l'abandon au démontage
+       (`controle.signal`). « absent » se décide par l'ADRESSE (`raison:
+       'absent'`) ou par la LISTE relue après un téléchargement échoué —
+       jamais par un écart de taille, qui dit `refusDocumentDifferent` ; la
+       fiche se RELIT alors (« Ranger le document » apparaît). Un échec qui
+       peut passer dit « Réessayez » (le second argument `true`). Et un
+       document rouvert sans MD5 dans son bloc porte l'avis de la taille seule
+       (`avisEmpreinte`), posé AVANT `setOuvert`, dans la même branche. */
     const TRY_ROUVRIR_ATTENDU = [
       'const a = await api.adresseDuDocument(lu.devis.proId, lu.devis.id);',
-      'if (!a || a.ok !== true) { direEchecDocument(TX.telechargementImpossible); return; }',
-      'const o = await ouvrirLeDocumentRange({ url: a.url, devisId: lu.devis.id, octetsAttendus: octetsDuBloc(lu.bloc) });',
-      "if (!o || o.ok !== true) { direEchecDocument(o && o.raison === 'taille' ? TX.documentAbsent : TX.telechargementImpossible); return; }",
-      'if (monte.current) setOuvert(o.uri); else effacerLeDocumentOuvert(o.uri);',
+      "if (!a || a.ok !== true) { if (a && a.raison === 'absent') { setRelire((n) => n + 1); direEchecDocument(TX.documentAbsent); return; } "
+        + 'direEchecDocument(TX.telechargementImpossible, true); return; }',
+      'const o = await ouvrirLeDocumentRange({ url: a.url, devisId: lu.devis.id, octetsAttendus: octetsDuBloc(lu.bloc), empreinteAttendue: '
+        + 'empreinteDeLEtag(lu.bloc.document_etag), delai: delaiPour(octetsDuBloc(lu.bloc)), signal: controle.signal, });',
+      "if (!o || o.ok !== true) { if (o && o.raison === 'different') { direEchecDocument(TE.refusDocumentDifferent, true); return; } const l = await "
+        + 'api.relireLeDocument(lu.devis.proId, lu.devis.id); if (l && l.ok === true && !l.objet) { setRelire((n) => n + 1); '
+        + 'direEchecDocument(TX.documentAbsent); return; } direEchecDocument(TX.telechargementImpossible, true); return; }',
+      'if (monte.current) { setAvisOuvert(o.empreinteComparee === false ? remplirTexte(TE.avisEmpreinte, lu.devis.numero || TX.sansNumero) : '
+        + 'null); setOuvert(o.uri); } else effacerLeDocumentOuvert(o.uri);',
     ];
+    const SI_ROUVRIR_ATTENDU = 'if (monte.current) { setAvisOuvert(o.empreinteComparee === false ? remplirTexte(TE.avisEmpreinte, '
+      + 'lu.devis.numero || TX.sansNumero) : null); setOuvert(o.uri); } else effacerLeDocumentOuvert(o.uri);';
     verifier('F.8 « Rouvrir » (relecture SECURITE-1) : la fiche montée montre le fichier téléchargé, la fiche DÉMONTÉE pendant le '
       + 'téléchargement l’efface — `if (monte.current) setOuvert(o.uri); else effacerLeDocumentOuvert(o.uri);`, en toutes lettres, '
       + '`effacerLeDocumentOuvert` importée de `../lib/devis-pdf` ; et cet `if … else` est ATTEINT : le bloc `try` de `rouvrir` (son seul '
       + '`try`) a EXACTEMENT ses cinq instructions, l’`if … else` en dernier (épreuve des corrections, SEC1-rouvrir-retour-avant)',
-    sisRouvrir.includes('if (monte.current) setOuvert(o.uri); else effacerLeDocumentOuvert(o.uri);')
+    sisRouvrir.includes(SI_ROUVRIR_ATTENDU)
       && !!depuisPdf && depuisPdf.noms.includes('effacerLeDocumentOuvert')
       && json(tryRouvrir) === json(TRY_ROUVRIR_ATTENDU),
     json(json(tryRouvrir) === json(TRY_ROUVRIR_ATTENDU) ? sisRouvrir : { tries: triesRouvrir.length, blocTry: tryRouvrir }));
@@ -20773,21 +20827,40 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
        `devis-pdf.web.js` qui est chargé : aucune mesure ne le verra. */
     const PDF8 = sansCommentairesJs(lire('src/lib/devis-pdf.js'));
     const corpsOuvrir = sansEspaces(corpsDeFonction(PDF8, 'ouvrirLeDocumentRange') || '');
+    /* 2c-4b (cahier 2c-4 v3 §4.4, T12), CHANGÉ EN LE DÉCIDANT : la même
+       preuve que l'envoi. La taille ET le MD5 (`empreinteDuFichier`, figée à
+       part juste après) comparés, un écart rend `raison: 'different'` et
+       efface le fichier ; sans empreinte attendue, la taille seule et
+       `empreinteComparee: false` (l'avis) ; un délai (30 s par défaut) et le
+       signal de la fiche arrêtent le téléchargement (`local.abort()`), le
+       fichier arrivé quand même est effacé ; un échec rend l'erreur brute. */
     const OUVRIR_ATTENDU = "{ if (typeof url !== 'string' || !url || typeof devisId !== 'string' || !UN_UUID.test(devisId)) { return { ok: false, "
-      + "raison: 'telechargement' }; } let cible = null; try { new Directory(dossierDesOuverts()).create({ intermediates: true, idempotent: true }); "
-      + 'const t = Date.now(); dernierOuvert = t > dernierOuvert ? t : dernierOuvert + 1; cible = new File(Paths.cache, \'devis-ouverts\', '
-      + '`${devisId}-${dernierOuvert}.pdf`); const f = await File.downloadFileAsync(url, cible); const uri = f && typeof f.uri === \'string\' ? '
-      + "f.uri : cible.uri; const taille = f && typeof f.size === 'number' ? f.size : null; if (Number.isFinite(octetsAttendus) && taille !== "
-      + "octetsAttendus) { effacerFichier(uri); return { ok: false, raison: 'taille' }; } return { ok: true, uri }; } catch (e) { if (cible) "
-      + "effacerFichier(cible.uri); return { ok: false, raison: 'telechargement' }; } }";
+      + "raison: 'telechargement', erreur: null }; } if (signal && signal.aborted) return { ok: false, raison: 'telechargement', erreur: null }; "
+      + 'const local = new AbortController(); const arreter = () => { try { local.abort(); } catch (e) { } }; let minuteur = null; let cible = '
+      + "null; try { if (signal) signal.addEventListener('abort', arreter); new Directory(dossierDesOuverts()).create({ intermediates: true, "
+      + 'idempotent: true }); const t = Date.now(); dernierOuvert = t > dernierOuvert ? t : dernierOuvert + 1; cible = new File(Paths.cache, '
+      + "'devis-ouverts', `${devisId}-${dernierOuvert}.pdf`); minuteur = setTimeout(arreter, Number.isFinite(delai) && delai > 0 ? delai : "
+      + '30000); const f = await File.downloadFileAsync(url, cible, { signal: local.signal }); const uri = f && typeof f.uri === '
+      + "'string' ? f.uri : cible.uri; const taille = f && typeof f.size === 'number' ? f.size : null; if (local.signal.aborted) { "
+      + "effacerFichier(uri); return { ok: false, raison: 'telechargement', erreur: null }; } if (Number.isFinite(octetsAttendus) && taille "
+      + "!== octetsAttendus) { effacerFichier(uri); return { ok: false, raison: 'different' }; } const empreinteComparee = typeof "
+      + "empreinteAttendue === 'string' && empreinteAttendue !== ''; if (empreinteComparee && empreinteDuFichier(uri) !== empreinteAttendue) { "
+      + "effacerFichier(uri); return { ok: false, raison: 'different' }; } return { ok: true, uri, empreinteComparee }; } catch (e) { if "
+      + "(cible) effacerFichier(cible.uri); return { ok: false, raison: 'telechargement', erreur: e }; } finally { if (minuteur !== null) "
+      + "clearTimeout(minuteur); if (signal) { try { signal.removeEventListener('abort', arreter); } catch (e) { } } } }";
+    const EMPREINTE_DU_FICHIER_ATTENDUE = "{ try { const f = new File(uri); const m = f.exists ? f.md5 : null; if (typeof m !== 'string') return "
+      + "null; const minuscule = m.toLowerCase(); return /^[0-9a-f]{32}$/.test(minuscule) ? minuscule : null; } catch (e) { return null; } }";
+    const corpsEmpreinteDuFichier = sansEspaces(corpsDeFonction(PDF8, 'empreinteDuFichier') || '');
     let ecartOuvrir = 0;
     while (ecartOuvrir < corpsOuvrir.length && corpsOuvrir[ecartOuvrir] === OUVRIR_ATTENDU[ecartOuvrir]) ecartOuvrir += 1;
     verifier('F.8 bis « Rouvrir » (banc du 17/12, S63 quinquies A) : `ouvrirLeDocumentRange` (`devis-pdf.js`), déclarée UNE fois avec sa '
       + 'signature, a EXACTEMENT son corps — elle rend le CHEMIN LOCAL du fichier téléchargé (`return { ok: true, uri }`), jamais l’adresse '
       + 'signée, et compare la taille à celle du bloc (le fichier effacé, `raison: \'taille\'`, si elle diffère)',
     corpsOuvrir === OUVRIR_ATTENDU && (PDF8.match(/\bfunction\s+ouvrirLeDocumentRange\b/g) || []).length === 1
-      && /^export async function ouvrirLeDocumentRange\(\{ url, devisId, octetsAttendus \} = \{\}\) \{$/m.test(PDF8),
-    corpsOuvrir === OUVRIR_ATTENDU ? 'le corps est juste : la signature, ou une seconde déclaration'
+      && /^export async function ouvrirLeDocumentRange\(\{\n {2}url, devisId, octetsAttendus, empreinteAttendue = null, delai, signal,\n\} = \{\}\) \{$/m.test(PDF8)
+      && corpsEmpreinteDuFichier === EMPREINTE_DU_FICHIER_ATTENDUE && (PDF8.match(/\bfunction\s+empreinteDuFichier\b/g) || []).length === 1,
+    corpsOuvrir === OUVRIR_ATTENDU ? `le corps est juste : la signature, une seconde déclaration, ou \`empreinteDuFichier\` (${
+      corpsEmpreinteDuFichier === EMPREINTE_DU_FICHIER_ATTENDUE ? 'juste' : 'changée'})`
       : `premier écart au caractère ${ecartOuvrir} : …${corpsOuvrir.slice(Math.max(0, ecartOuvrir - 60), ecartOuvrir + 80)}…`);
 
     /* Un CORPS de fonction (ou l'initialisation d'une constante) figé ENTIER,
@@ -20994,8 +21067,15 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
     vde(FICHE);
     verifier('F.8 quater la fiche efface les documents rouverts à la FERMETURE de l’afficheur (`fermerLeDocument`, première instruction) ET '
       + 'à son DÉMONTAGE (le retour de son `useEffect(…, [])`) — `effacerLesDocumentsOuverts()`, par son nom',
-    json(fermer) === json(['try { effacerLesDocumentsOuverts(); } catch (e) { }', 'setOuvert(null);'])
-      && demontages.includes('() => { monte.current = false; try { effacerLesDocumentsOuverts(); } catch (e) { } }'),
+    /* 2c-4b (cahier 2c-4 v3 §4.4 et §4.5, T12, T13), CHANGÉ EN LE DISANT :
+       la fermeture retire aussi l'avis de la taille seule ; le démontage
+       envoie d'abord `demontage` à la machine du volet (qui arrête la
+       préparation, rend les verrous et efface les fichiers de l'envoi —
+       garantie 11), arrête un « Rouvrir » en cours, PUIS efface les
+       documents rouverts. */
+    json(fermer) === json(['try { effacerLesDocumentsOuverts(); } catch (e) { }', 'setOuvert(null);', 'setAvisOuvert(null);'])
+      && demontages.includes("() => { monte.current = false; try { evenementRef.current({ type: 'demontage' }); } catch (e) { } try { if "
+        + '(rouvrirRef.current) rouvrirRef.current.abort(); } catch (e) { } try { effacerLesDocumentsOuverts(); } catch (e) { } }'),
     json({ fermer, demontages }));
 
     /* F.8 quinquies (relecture CONTROLES-1, le 17/12) : la garantie 8 (la
@@ -24807,6 +24887,151 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
         + 'fiche sinon) ; `objetIntrouvable` figé, et `storage.js` sans copie de la règle ; `lireUnePiece` branchée sur la vraie base',
       ecartsC4.length === 0 && branchements4.length === 0 && stockage4.length === 0,
       [...ecartsC4, ...branchements4, ...stockage4].slice(0, 3).join(' | '));
+    }
+
+    /* ------------------------------------------------------------ */
+    /* 4b.17 L'ÉCRAN (commit 5, cahier §4.5) : la fiche d'un devis     */
+    /*       validé et le volet de l'envoi, lus dans l'ARBRE.          */
+    /* ------------------------------------------------------------ */
+    {
+      const FICHE5 = 'src/screens/FicheDevisValide.js';
+      const sf5 = ts.createSourceFile(FICHE5, lire(FICHE5), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+      const imprimeur5 = ts.createPrinter({ removeComments: true });
+      const imp5 = (n) => imprimeur5.printNode(ts.EmitHint.Unspecified, n, sf5).replace(/\s+/g, ' ').trim();
+      const tous5 = (racine, pred) => {
+        const r = [];
+        const v = (n) => { if (pred(n)) r.push(n); ts.forEachChild(n, v); };
+        if (racine) v(racine);
+        return r;
+      };
+      const src5 = sansCommentairesJs(lire(FICHE5));
+      const appels5 = (nom) => tous5(sf5, (n) => ts.isCallExpression(n)
+        && ((ts.isIdentifier(n.expression) && n.expression.text === nom)
+          || (ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === nom)));
+      const initDe5 = (nom) => tous5(sf5, (n) => ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === nom)
+        .map((n) => n.initializer);
+      const dans5 = (n, c) => !!n && !!c && n.getStart() >= c.getStart() && n.getEnd() <= c.getEnd();
+      /* M4 : un appel est DANS le bloc `try` d'une instruction qui a un
+         `catch` (jamais dans son `catch` ni son `finally`). */
+      const sousUnTry5 = (n) => {
+        for (let p = n.parent; p; p = p.parent) {
+          if (ts.isTryStatement(p) && p.catchClause && dans5(n, p.tryBlock)) return true;
+          if (ts.isFunctionLike(p)) return false;
+        }
+        return false;
+      };
+      const fautes = [];
+      /* (a) LES CLÉS DE LA FICHE (`CLES_DE_LA_FICHE`, 4b.13) : chacune lue
+         par la fiche, `TE.<clé>`, au moins une fois — sinon c'est une clé
+         MORTE (« le bouton §18 »), que 4b.13 laisserait passer. */
+      if (!/\bconst TE = TEXTES_DE_L_ENVOI;/.test(src5)) fautes.push('`const TE = TEXTES_DE_L_ENVOI;` absent');
+      for (const k of CLES_DE_LA_FICHE) if (!new RegExp(String.raw`\bTE\.${k}\b`).test(src5)) fautes.push(`clé de la fiche non lue : TE.${k}`);
+      /* (b) L'ORDRE E15, en toutes lettres (cahier §4.5.1) : hors de
+         l'iPhone, la démonstration, le module absent, un bloc d'ESSAI hors
+         d'Opus Dev (Q1 = A, T28), puis l'envoi et « Rouvrir ». */
+      const E15 = "if (etatDuGeste === 'range') { if (!surIphone) doc = { ...doc, phrase: TX.ouvrirSurIphone, phraseSuivante: TE.surIphone }; else "
+        + 'if (enDemonstration) doc = { ...doc, phrase: TE.demonstration, phraseSuivante: TE.documentEnDemonstration }; else if '
+        + '(!partageDansLApplication()) doc = { ...doc, phrase: TE.moduleAbsent, rouvrir: libelleRouvrir }; else if (fiche && fiche.essai && '
+        + '!__DEV__) doc = { ...doc, phrase: TE.essaiAilleurs, rouvrir: libelleRouvrir }; else doc = { ...doc, envoyer: true, rouvrir: '
+        + "libelleRouvrir }; } else if (etatDuGeste === 'a_ranger') { doc = surIphone ? { ...doc, geste: 'ranger', bouton: geste === 'ranger' ? "
+        + "TX.etapeRangement : TX.ranger } : { ...doc, phrase: TX.rangerSurIphone }; } else if (etatDuGeste === 'inconnu') { doc = { ...doc, "
+        + 'phrase: TX.ficheLectureImpossible, reessayer: true }; }';
+      const siE15 = tous5(sf5, (n) => ts.isIfStatement(n) && n.expression.getText(sf5) === "etatDuGeste === 'range'").map(imp5);
+      if (json(siE15) !== json([E15])) fautes.push(`ordre E15 : ${json(siE15).slice(0, 160)}`);
+      for (const ligne of ["const surIphone = Platform.OS === 'ios';", "const enDemonstration = api.mode === 'demo';",
+        "const libelleRouvrir = geste === 'rouvrir' ? TE.rouvrirEnCours : TX.rouvrir;",
+        "const occupee = !!geste || occupe || envoi.etape !== 'repos';"]) {
+        if (!src5.includes(ligne)) fautes.push(`absente : ${ligne}`);
+      }
+      /* (c) GARANTIE 5, CTL-9 : la feuille ne s'ouvre QUE par le second
+         appui. `ouvrirLaFeuille` est appelée UNE fois, dans
+         `ouvrirDepuisLeBouton`, sous un `try` qui a un `catch` (M4) ;
+         `ouvrirDepuisLeBouton` UNE fois, dans `toucherUnBouton`, pour
+         « ouvrir » et « rouvrir » seulement ; et `executerUnOrdre` n'exécute
+         JAMAIS l'ordre `ouvrirLaFeuille`. */
+      const ouvrir5 = appels5('ouvrirLaFeuille');
+      const [corpsOuvrirBouton] = initDe5('ouvrirDepuisLeBouton');
+      if (!(ouvrir5.length === 1 && dans5(ouvrir5[0], corpsOuvrirBouton) && sousUnTry5(ouvrir5[0]))) fautes.push(`ouvrirLaFeuille : ${ouvrir5.length} appel(s), hors d’ouvrirDepuisLeBouton ou sans try/catch`);
+      const TOUCHER = "useCallback((b) => { if (!b) return; if (b.evenement === 'ouvrir' || b.evenement === 'rouvrir') { ouvrirDepuisLeBouton(b.evenement); "
+        + 'return; } evenement({ type: b.evenement, verrouLocalPris: verrou.current }); }, [evenement, ouvrirDepuisLeBouton])';
+      if (json(initDe5('toucherUnBouton').map(imp5)) !== json([TOUCHER])) fautes.push('toucherUnBouton n’a pas sa forme');
+      if (appels5('ouvrirDepuisLeBouton').length !== 1) fautes.push(`ouvrirDepuisLeBouton : ${appels5('ouvrirDepuisLeBouton').length} appel(s)`);
+      const [corpsExecuter] = initDe5('executerUnOrdre');
+      const casDeLOrdre = tous5(corpsExecuter, (n) => ts.isCaseClause(n)).map((n) => (ts.isStringLiteral(n.expression) ? n.expression.text : '?'));
+      const ORDRES_DE_LA_FICHE = ['prendreVerrouLocal', 'rendreVerrouLocal', 'effacerLesEchecs', 'lancerPreparation', 'abandonner', 'effacerDossier',
+        'relireLaFiche', 'prendreFeuille', 'rendreFeuille', 'annoncer', 'vibrer'];
+      if (json(casDeLOrdre) !== json(ORDRES_DE_LA_FICHE)) fautes.push(`executerUnOrdre : ${json(casDeLOrdre)}`);
+      /* (d) LA PRÉPARATION : `preparerLEnvoi` UNE fois, dans
+         `lancerLaPreparation`, sous un `try` qui a un `catch` (M4) ; ses
+         outils sont EXACTEMENT la liste fermée `OUTILS_DE_L_ENVOI` ; la
+         plateforme, la démonstration et la permission de l'essai (Opus Dev
+         seulement, Q1 = A) écrites en toutes lettres. */
+      const prep5 = appels5('preparerLEnvoi');
+      const [corpsLancer] = initDe5('lancerLaPreparation');
+      const outils5 = prep5.length === 1 && prep5[0].arguments[0] && ts.isObjectLiteralExpression(prep5[0].arguments[0])
+        ? prep5[0].arguments[0].properties.map((p) => (p.name ? p.name.getText(sf5) : '?')) : [];
+      if (!(prep5.length === 1 && dans5(prep5[0], corpsLancer) && sousUnTry5(prep5[0]))) fautes.push('preparerLEnvoi hors de lancerLaPreparation ou sans try/catch');
+      if (json([...outils5].sort()) !== json([...E4.OUTILS_DE_L_ENVOI].sort()) || outils5.length !== E4.OUTILS_DE_L_ENVOI.length) {
+        fautes.push(`outils de preparerLEnvoi : ${json(outils5)}`);
+      }
+      const propriete5 = (nom) => (prep5[0] && ts.isObjectLiteralExpression(prep5[0].arguments[0])
+        ? prep5[0].arguments[0].properties.filter((p) => p.name && p.name.getText(sf5) === nom).map(imp5) : []);
+      for (const [nom, attendu] of [['plateforme', 'plateforme: Platform.OS'], ['demonstration', "demonstration: api.mode === 'demo'"],
+        ['essaiPermis', 'essaiPermis: __DEV__'], ['partageDansLApplication', 'partageDansLApplication'],
+        ['generation', 'generation: generationDesFichiers'], ['verrou', 'verrou: VERROU_DES_DEVIS'], ['signal', 'signal: controle.signal']]) {
+        if (json(propriete5(nom)) !== json([attendu])) fautes.push(`outil ${nom} : ${json(propriete5(nom))}`);
+      }
+      /* (e) M4 : les autres chaînes de la fiche (le rangement, « Rouvrir »)
+         sous un `try` qui a un `catch`. */
+      for (const nom of ['rangerDepuisLaFiche', 'ouvrirLeDocumentRange', 'adresseDuDocument']) {
+        const a = appels5(nom);
+        if (!(a.length === 1 && sousUnTry5(a[0]))) fautes.push(`${nom} : ${a.length} appel(s), ou hors d’un try/catch`);
+      }
+      /* (f) LE VOLET À LA PLACE DE LA FICHE, dès qu'il n'est plus au repos ;
+         l'arrière-plan (T21) ; le premier appui et « ‹ Devis ». */
+      const VOLET = "if (envoi.etape !== 'repos') { return (<View style={s.ecran}> <VoletEnvoi contenu={contenuDuVolet(envoi)} "
+        + 'onRetour={retourDuVolet} onBouton={toucherUnBouton}/> </View>); }';
+      if (json(tous5(sf5, (n) => ts.isIfStatement(n) && n.expression.getText(sf5) === "envoi.etape !== 'repos'").map(imp5)) !== json([VOLET])) fautes.push('le volet n’est pas rendu à la place de la fiche');
+      if (!src5.includes("if (etatDeLApplication === 'background') evenementRef.current({ type: 'arriere_plan' });")) fautes.push('T21 : l’arrière-plan n’arrête pas la préparation');
+      if (json(initDe5('envoyer').map(imp5)) !== json(["useCallback(() => { evenement({ type: 'envoyer', verrouLocalPris: verrou.current }); }, [evenement])"])) fautes.push('envoyer n’a pas sa forme');
+      if (json(initDe5('retourDuVolet').map(imp5)) !== json(["useCallback(() => { evenement({ type: 'retour' }); }, [evenement])"])) fautes.push('retourDuVolet n’a pas sa forme');
+      verifier('4b.17 (commit 5, cahier §4.5, E15, garantie 5, CTL-9, M4, T21, T28) la fiche : les sept clés de la fiche lues (`TE.<clé>`) ; '
+        + 'l’ordre E15 en toutes lettres (hors de l’iPhone, la démonstration, le module absent, un bloc d’ESSAI hors d’Opus Dev, puis l’envoi '
+        + 'et « Rouvrir ») ; `ouvrirLaFeuille` UNE fois, dans `ouvrirDepuisLeBouton`, appelée par `toucherUnBouton` pour « ouvrir » et '
+        + '« rouvrir » seulement, et `executerUnOrdre` n’exécute jamais cet ordre ; `preparerLEnvoi` UNE fois, ses outils = `OUTILS_DE_L_ENVOI`, '
+        + 'l’essai permis par `__DEV__` ; chaque chaîne sous un `try` qui a un `catch` ; le volet à la place de la fiche ; l’arrière-plan',
+      fautes.length === 0, fautes.slice(0, 4).join(' | '));
+    }
+    /* 4b.17 bis LE VOLET (`VoletEnvoi.js`, cahier §4.5.2) : une
+       présentation SANS texte à elle — tout ce qu'il dit vient de
+       `contenuDuVolet` (son `contenu`) ou des textes de l'écran (la barre
+       « ‹ Devis ») ; le pied HORS du défilement (E9), un bouton par entrée
+       de `contenu.boutons`, `BtnMain` pour le principal ; la roue dite
+       « occupée » à VoiceOver ; et il n'importe rien qui écrive ou lise. */
+    {
+      const VOLET5 = 'src/components/VoletEnvoi.js';
+      const sfv = ts.createSourceFile(VOLET5, lire(VOLET5), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+      const srcv = sansCommentairesJs(lire(VOLET5));
+      const tousv = (pred) => { const r = []; const v = (n) => { if (pred(n)) r.push(n); ts.forEachChild(n, v); }; v(sfv); return r; };
+      const fautes = [];
+      const textesEcrits = tousv((n) => n.kind === ts.SyntaxKind.JsxText && /\p{L}/u.test(n.text)).map((n) => n.text.trim());
+      const attributsTexte = tousv((n) => ts.isJsxAttribute(n) && n.initializer && ts.isStringLiteral(n.initializer)
+        && !/^(accessibilityRole)$/.test(n.name.getText(sfv))).map((n) => n.getText(sfv));
+      if (textesEcrits.length) fautes.push(`texte écrit : ${json(textesEcrits)}`);
+      if (attributsTexte.length) fautes.push(`attribut écrit : ${json(attributsTexte)}`);
+      const imports = importsDe(srcv).map((i) => i.de).sort();
+      if (json(imports) !== json(['../lib/etapes-apercu', '../theme', './ui', 'react', 'react-native'])) fautes.push(`imports : ${json(imports)}`);
+      const iDefile = srcv.indexOf('</ScrollView>');
+      const iPied = srcv.indexOf('<View style={s.pied}>');
+      if (!(iDefile > 0 && iPied > iDefile)) fautes.push('le pied n’est pas après le défilement');
+      if (!srcv.includes("? <BtnMain key={b.cle} block label={b.texte} onPress={() => onBouton(b)} />")
+        || !srcv.includes(': <BtnOutline key={b.cle} label={b.texte} onPress={() => onBouton(b)} />')) fautes.push('les boutons du pied n’ont pas leur forme');
+      if (!/<ActivityIndicator[^>]*accessibilityState=\{\{ busy: true \}\}/.test(srcv)) fautes.push('la roue n’est pas « occupée »');
+      if (!srcv.includes('<Text style={s.retourTexte}>{TEXTES_DE_L_ECRAN.retour}</Text>')) fautes.push('la barre « ‹ Devis » n’a pas son texte');
+      verifier('4b.17 bis le volet (`VoletEnvoi.js`, §4.5.2) n’écrit AUCUN texte (ni dans son JSX, ni dans un attribut) : tout vient de '
+        + '`contenuDuVolet` ou des textes de l’écran ; il n’importe que React, React Native, le thème, `ui` et les textes de l’écran ; son '
+        + 'pied est HORS du défilement, un `BtnMain` pour le principal ; la roue est « occupée » pour VoiceOver',
+      fautes.length === 0, fautes.slice(0, 4).join(' | '));
     }
   }
 }

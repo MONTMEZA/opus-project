@@ -286,10 +286,16 @@ verifier('l’écran ne réinvente pas la règle : il appelle doitProposerLeNom(
   'Une seconde écriture de « trois propositions au plus » se tromperait un '
   + 'jour, et la fenêtre deviendrait insistante sans que rien ne le dise.');
 
-verifier('elle ne s’ouvre pas pendant le démarrage',
-  /!demarrage && !renommerAgent && doitProposerLeNom/.test(app),
+/* 2c-4b (cahier 2c-4 v3 §4.6, T2), CHANGÉ EN LE DISANT : la fenêtre ne
+   s'ouvre pas non plus sur la fiche d'un devis validé — elle se poserait
+   par-dessus le volet de l'envoi, ou par-dessus la feuille de partage qui
+   revient. La condition est écrite en toutes lettres, entre les deux autres
+   gardes et la règle. */
+verifier('elle ne s’ouvre pas pendant le démarrage, ni sur la fiche d’un devis validé (2c-4b, T2)',
+  /!demarrage && !renommerAgent && screen !== 'devisValide' && doitProposerLeNom/.test(app),
   'Une feuille posée par-dessus les barrières de l’ouverture serait la '
-  + 'première chose qu’un artisan verrait d’Opus.');
+  + 'première chose qu’un artisan verrait d’Opus ; posée sur la fiche d’un devis validé, elle couvrirait le '
+  + 'volet de l’envoi.');
 
 /* « PLUS TARD » DOIT COMPTER. C'est le défaut qui annulerait toute la
    section en silence : la fenêtre se fermerait, et reviendrait à chaque

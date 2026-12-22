@@ -160,7 +160,7 @@ function Intervalle() {
 
 export default function DevisScreen({
   devis = [], etat = 'vide', lus = false, tronque = false, enRetard = false, regime = null,
-  onRecharger, onOuvrir, onNouveau, onMaBase = null, onExemple = null,
+  onRecharger, onOuvrir, onNouveau, onMaBase = null, onExemple = null, onExempleVolet = null,
 }) {
   const libelleTotal = regime === 'reel' ? 'Total TTC' : 'Total';
   /* L'appui rend le DEVIS LU (son statut, son état, son numéro), jamais un
@@ -250,6 +250,14 @@ export default function DevisScreen({
           {(__DEV__ ? require('../lib/empreintes-apercu').EXEMPLES_APERCU : []).map((x) => (
             <BtnOutline key={x.fonction} label={x.libelle} onPress={() => onExemple(x.fonction)} />
           ))}
+          {/* 2c-4b (cahier 2c-4 v3 §4.5.4) : l'exemple du VOLET D'ENVOI —
+              ses états passés par la vraie règle, au navigateur aussi. */}
+          {!!onExempleVolet && (
+            <BtnOutline
+              label={__DEV__ ? require('../lib/empreintes-apercu').TEXTES_D_OPUS_DEV.exempleVolet : ''}
+              onPress={onExempleVolet}
+            />
+          )}
         </View>
       )}
       {!!EssaiDuPartage && <EssaiDuPartage />}

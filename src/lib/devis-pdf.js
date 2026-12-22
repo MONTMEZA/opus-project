@@ -363,35 +363,90 @@ const UN_UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0
 let dernierOuvert = 0;
 
 /**
- * « ROUVRIR LE DOCUMENT » (S63 quinquies) : le PDF rangé est TÉLÉCHARGÉ par
- * son adresse signée neuve (`api.adresseDuDocument`) dans
- * `Paths.cache/devis-ouverts/<devis>-<n>.pdf`, puis sa taille est comparée à
- * celle que le bloc a rangée — l'afficheur reçoit le CHEMIN LOCAL, jamais
- * l'adresse signée. Rend `{ ok: true, uri }` ; `{ ok: false, raison:
- * 'taille' }` (le fichier n'est pas celui qui a été rangé : il est effacé) ;
- * `{ ok: false, raison: 'telechargement' }`. Ne lève jamais.
+ * « ROUVRIR LE DOCUMENT » (S63 quinquies ; 2c-4b, cahier 2c-4 v3 §4.4, T12) :
+ * le PDF rangé est TÉLÉCHARGÉ par son adresse signée neuve
+ * (`api.adresseDuDocument`) dans `Paths.cache/devis-ouverts/<devis>-<n>.pdf`,
+ * puis comparé à ce que le bloc a rangé — la TAILLE, puis l'EMPREINTE MD5 —
+ * avant que l'afficheur ne reçoive le CHEMIN LOCAL, jamais l'adresse signée.
+ * « Rouvrir » tient ainsi la MÊME preuve que l'envoi (garantie 23) : un réseau
+ * de diffusion qui servirait de son cache un ancien fichier du même nom
+ * (MESURÉ le 14/12) ne s'ouvre pas pour le document de ce devis.
+ *
+ *   - `empreinteAttendue` : le MD5 du bloc (`empreinteDeLEtag`, en
+ *     minuscules), ou `null` quand l'eTag rangé n'a pas la forme d'un MD5 —
+ *     la taille seule est alors comparée ;
+ *   - `delai` (en millisecondes) : au-delà, le téléchargement est ARRÊTÉ (la
+ *     fiche le calcule par `delaiPour`, la règle de l'envoi) ; sans délai
+ *     lisible, 30 secondes ;
+ *   - `signal` : le démontage de la fiche ARRÊTE le téléchargement.
+ *
+ * Rend `{ ok: true, uri, empreinteComparee }` ; `{ ok: false, raison:
+ * 'different' }` (la taille ou l'empreinte n'est pas celle qui a été rangée :
+ * le fichier est effacé) ; `{ ok: false, raison: 'telechargement', erreur }`
+ * (l'erreur BRUTE, jamais lue ici : c'est la fiche qui relit alors la LISTE
+ * pour savoir si l'objet est absent, T20). Ne lève jamais.
  */
-export async function ouvrirLeDocumentRange({ url, devisId, octetsAttendus } = {}) {
+export async function ouvrirLeDocumentRange({
+  url, devisId, octetsAttendus, empreinteAttendue = null, delai, signal,
+} = {}) {
   if (typeof url !== 'string' || !url || typeof devisId !== 'string' || !UN_UUID.test(devisId)) {
-    return { ok: false, raison: 'telechargement' };
+    return { ok: false, raison: 'telechargement', erreur: null };
   }
+  if (signal && signal.aborted) return { ok: false, raison: 'telechargement', erreur: null };
+  const local = new AbortController();
+  const arreter = () => {
+    try { local.abort(); } catch (e) { /* rien */ }
+  };
+  let minuteur = null;
   let cible = null;
   try {
+    if (signal) signal.addEventListener('abort', arreter);
     new Directory(dossierDesOuverts()).create({ intermediates: true, idempotent: true });
     const t = Date.now();
     dernierOuvert = t > dernierOuvert ? t : dernierOuvert + 1;
     cible = new File(Paths.cache, 'devis-ouverts', `${devisId}-${dernierOuvert}.pdf`);
-    const f = await File.downloadFileAsync(url, cible);
+    minuteur = setTimeout(arreter, Number.isFinite(delai) && delai > 0 ? delai : 30000);
+    const f = await File.downloadFileAsync(url, cible, { signal: local.signal });
     const uri = f && typeof f.uri === 'string' ? f.uri : cible.uri;
     const taille = f && typeof f.size === 'number' ? f.size : null;
+    if (local.signal.aborted) {
+      effacerFichier(uri);
+      return { ok: false, raison: 'telechargement', erreur: null };
+    }
     if (Number.isFinite(octetsAttendus) && taille !== octetsAttendus) {
       effacerFichier(uri);
-      return { ok: false, raison: 'taille' };
+      return { ok: false, raison: 'different' };
     }
-    return { ok: true, uri };
+    const empreinteComparee = typeof empreinteAttendue === 'string' && empreinteAttendue !== '';
+    if (empreinteComparee && empreinteDuFichier(uri) !== empreinteAttendue) {
+      effacerFichier(uri);
+      return { ok: false, raison: 'different' };
+    }
+    return { ok: true, uri, empreinteComparee };
   } catch (e) {
     if (cible) effacerFichier(cible.uri);
-    return { ok: false, raison: 'telechargement' };
+    return { ok: false, raison: 'telechargement', erreur: e };
+  } finally {
+    if (minuteur !== null) clearTimeout(minuteur);
+    if (signal) {
+      try { signal.removeEventListener('abort', arreter); } catch (e) { /* rien */ }
+    }
+  }
+}
+
+/* L'EMPREINTE MD5 d'un fichier rouvert, en hexadécimal MINUSCULE (la forme
+   d'un eTag du stockage une fois ses guillemets retirés), ou `null` —
+   `File.md5` est synchrone (`expo-file-system`). Une empreinte qu'on ne sait
+   pas calculer n'est jamais l'empreinte attendue. */
+function empreinteDuFichier(uri) {
+  try {
+    const f = new File(uri);
+    const m = f.exists ? f.md5 : null;
+    if (typeof m !== 'string') return null;
+    const minuscule = m.toLowerCase();
+    return /^[0-9a-f]{32}$/.test(minuscule) ? minuscule : null;
+  } catch (e) {
+    return null;
   }
 }
 

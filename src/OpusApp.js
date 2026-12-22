@@ -216,6 +216,28 @@ function titreDeLExempleDev() {
   return '';
 }
 
+/* L'EXEMPLE DU VOLET D'ENVOI (2c-4b, cahier 2c-4 v3 §4.5.4) — Opus Dev
+   SEULEMENT : son titre et son écran, chargés par un `require` écrit DANS la
+   branche « if (__DEV__) { … } » (la règle de M0) — la version publiée n'en
+   garde rien, ni l'écran, ni ses états (`volet-exemples.js`), ni ses textes. */
+function textesDuVoletDev() {
+  if (__DEV__) {
+    return require('./lib/empreintes-apercu').TEXTES_D_OPUS_DEV;
+  }
+  return null;
+}
+function titreDeLExempleDuVoletDev() {
+  const textes = textesDuVoletDev();
+  return textes ? textes.titreExempleVolet : '';
+}
+function EcranDesExemplesDuVolet({ onRevenir }) {
+  if (__DEV__) {
+    const ExemplesDuVolet = require('./components/ExemplesDuVolet').default;
+    return <ExemplesDuVolet textes={textesDuVoletDev()} onRevenir={onRevenir} />;
+  }
+  return null;
+}
+
 /* LA PURGE DES FICHIERS PRÉPARÉS (2c-4a, cahier 2c-4 v2 T23, M6, CTL-18)
    — au MONTAGE d'OpusApp (le démarrage, et chaque remontage après une
    déconnexion) et au DÉBUT de chaque `start()` (le démarrage avec une
@@ -3975,7 +3997,11 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
      lot 1 — on anime, et on interrompt, ce qui est prêt, pas ce qui
      attend. Une feuille posée par-dessus les barrières de l'ouverture
      serait aussi la première chose que verrait un artisan d'Opus. */
-  const proposerLeNomAgent = !demarrage && !renommerAgent && doitProposerLeNom({
+  /* 2c-4b (cahier 2c-4 v3 §4.6, T2) : JAMAIS sur la fiche d'un devis validé
+     — la fenêtre se poserait par-dessus le volet de l'envoi, ou par-dessus
+     la feuille de partage qui revient, au moment précis où l'artisan donne
+     son devis à son client. Elle attend qu'il quitte la fiche. */
+  const proposerLeNomAgent = !demarrage && !renommerAgent && screen !== 'devisValide' && doitProposerLeNom({
     estPro: canPublish,
     agentNom: maFichePro ? maFichePro.agentNom : null,
     propositions: maFichePro ? maFichePro.agentPropositions : 0,
@@ -4503,6 +4529,13 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
      `require` ici. Ce qui reste ouvert, et c'est dit : quitter l'écran des
      exemples dans le même instant qu'un choix laisserait la séance neuve
      sans corps (Opus Dev seulement). */
+  /* L'EXEMPLE DU VOLET D'ENVOI (2c-4b) : les deux conditions d'Opus Dev,
+     comme les exemples de l'aperçu ; rien ne se lit ni ne s'écrit. */
+  const ouvrirExempleDuVolet = () => {
+    if (!(__DEV__ && STATUT === 'essai')) return;
+    setScreen('voletExemple');
+  };
+
   const changerPresentationExemple = (presentation, seance) => {
     if (!(__DEV__ && STATUT === 'essai') || !seance) return;
     const neuve = seance.dansLaPresentation(presentation);
@@ -5067,6 +5100,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
     || screen === 'clients' || screen === 'passerPro'
     || screen === 'devis' || screen === 'devisSaisie' || screen === 'devisValide' || screen === 'postes'
     || (__DEV__ && screen === 'apercuExemple')
+    || (__DEV__ && screen === 'voletExemple')
     || (screen === 'messages' && activeConvId);
 
   const backTitle = screen === 'publication' ? 'Publication'
@@ -5086,6 +5120,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
        le connaît qu'en `__DEV__` (son titre, son retour), et son titre vient
        de `titreDeLExempleDev` (2c-3b-2, allègement, pistes A et B). */
     : __DEV__ && screen === 'apercuExemple' ? titreDeLExempleDev()
+    : __DEV__ && screen === 'voletExemple' ? titreDeLExempleDuVoletDev()
     /* En saisie, le titre de la PIÈCE quand une carte de ligne est ouverte :
        on ne voit plus les lignes voisines, le titre dit où l'on est. */
     : screen === 'devisSaisie'
@@ -5127,6 +5162,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             /* L'exemple d'aperçu revient à « Mes devis », d'où il s'ouvre ; le
                corps arrête sa séance en se démontant. */
             if (__DEV__ && screen === 'apercuExemple') { setScreen('devis'); return; }
+            if (__DEV__ && screen === 'voletExemple') { setScreen('devis'); return; }
             /* On revient d'où l'on vient : la cloche. Repartir sur le
                fil ferait perdre la liste qu'on était en train de lire. */
             if (screen === 'publication') {
@@ -5699,6 +5735,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             onNouveau={() => ouvrirDevis({ valeurs: { source: 'manuelle' } }, 'devis')}
             onMaBase={ouvrirMaBase}
             onExemple={ouvrirExemple}
+            onExempleVolet={ouvrirExempleDuVolet}
           />
         )}
 
@@ -5710,6 +5747,8 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             onChoisirPresentation={changerPresentationExemple}
           />
         )}
+
+        {__DEV__ && screen === 'voletExemple' && <EcranDesExemplesDuVolet onRevenir={() => setScreen('devis')} />}
 
         {screen === 'devisValide' && !!devisValideOuvert && (
           <FicheDevisValide

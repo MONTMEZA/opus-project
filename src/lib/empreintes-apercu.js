@@ -254,6 +254,16 @@ export const TEXTES_D_OPUS_DEV = Object.freeze({
      inventées). Sa phrase (`exempleValide`) reste dans
      `TEXTES_DE_L_ECRAN` : `phrasesDeLApercu` la lit. */
   exempleDevisValide: 'Exemple : devis validé',
+  /* 2c-4b (cahier 2c-4 v3 §4.5.4, 22/12/2026) : L'EXEMPLE DU VOLET
+     D'ENVOI — le bouton de « Mes devis » (au navigateur aussi), le titre de
+     son écran, et ses deux boutons qui font défiler les états
+     (`volet-exemples.js`, Opus Dev seulement). Le gabarit porte ses valeurs
+     entre accolades, remplies par une fonction. */
+  exempleVolet: 'Exemple : volet d’envoi',
+  titreExempleVolet: 'Exemple du volet d’envoi',
+  voletPrecedent: 'État précédent',
+  voletSuivant: 'État suivant',
+  voletPosition: 'État {n} sur {total} — étape « {etape} »',
   /* 2c-4a (cahier 2c-4 v2 §4.8, 22/12/2026) : LA SONDE DU PARTAGE
      (`essai-du-partage.js`, Opus Dev seulement, iPhone seulement), sous les
      exemples de « Mes devis ». Ses textes vivent ici, comme ceux des

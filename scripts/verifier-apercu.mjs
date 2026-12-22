@@ -10139,6 +10139,16 @@ await sousGarde('H.2', async () => {
     exempleAvecUnLogo: 'Exemple : avec un logo',
     /* 2c-3b-2 (cahier 2c-3b §4.8) : le septième, la page d'un devis VALIDÉ. */
     exempleDevisValide: 'Exemple : devis validé',
+    /* 2c-4b (cahier 2c-4 v3 §4.5.4), EN LE DÉCIDANT : l'écran des EXEMPLES
+       DU VOLET D'ENVOI (`ExemplesDuVolet.js`, `volet-exemples.js`, Opus Dev
+       seulement) — son bouton dans « Mes devis », son titre, ses deux boutons
+       et sa ligne de position, écrits ici en toutes lettres comme les
+       autres. */
+    exempleVolet: 'Exemple : volet d’envoi',
+    titreExempleVolet: 'Exemple du volet d’envoi',
+    voletPrecedent: 'État précédent',
+    voletSuivant: 'État suivant',
+    voletPosition: 'État {n} sur {total} — étape « {etape} »',
     /* 2c-4a (cahier 2c-4 v2 §4.8), EN LE DÉCIDANT : les textes de la SONDE
        DU PARTAGE (`essai-du-partage.js`, Opus Dev seulement), écrits ici en
        toutes lettres comme les autres — dont les noms INVENTÉS de ses
@@ -11260,7 +11270,12 @@ await sousGarde('H.4', async () => {
        moins se décide ici. */
     ['src/OpusApp.js', './lib/empreintes-apercu'], ['src/screens/DevisScreen.js', '../lib/empreintes-apercu']];
   const manquants = ATTENDUS_SOUS_GARDE.filter(([f, m]) => !gardes.some((g) => g.startsWith(`${f}:`) && g.endsWith(`→ ${m}`)));
-  const COMPTES_SOUS_GARDE = [['src/OpusApp.js', './lib/empreintes-apercu', 2], ['src/screens/DevisScreen.js', '../lib/empreintes-apercu', 2],
+  /* 2c-4b (cahier 2c-4 v3 §4.5.4), EN LE DÉCIDANT : un `require` de plus
+     dans `OpusApp.js` (`textesDuVoletDev`, les textes de l'écran des
+     exemples du volet d'envoi, passés à `ExemplesDuVolet` par `textes`) et
+     un de plus dans `DevisScreen.js` (le bouton « Exemple : volet d’envoi »),
+     chacun sous la garde. */
+  const COMPTES_SOUS_GARDE = [['src/OpusApp.js', './lib/empreintes-apercu', 3], ['src/screens/DevisScreen.js', '../lib/empreintes-apercu', 3],
     ['src/components/ApercuDevis.js', '../lib/empreintes-apercu', 3]];
   COMPTES_SOUS_GARDE.forEach(([f, m, n]) => {
     const vus = gardes.filter((g) => g.startsWith(`${f}:`) && g.endsWith(`→ ${m}`)).length;
