@@ -1,0 +1,69 @@
+# 2c-4a — l'essai de la sonde sur l'iPhone du propriétaire (22/12/2026)
+
+Dans Opus Dev, après `git pull` (jusqu'à `dd75eb3`) et `npx expo start -c`,
+par le propriétaire. Ses réponses, mot pour mot, aux treize questions
+(passation-2 et passation-3 du dossier de travail de la session) :
+
+> « 1 oui / 2 oui / 3 oui il arive est il y a ecris essai du partage opus
+> fichier inventer / 4 oui / 5 oui / 6 oui / 7 le fichier c ne souvre pas /
+> 8 oui / 9 oui / 10 oui / 11 essaie d succes false activite ( aucune
+> activité rendue ) fichier encore la : oui poid envoyé 3030183 octet en 2
+> fichier / 12 oui / 13 je t'envois la photo »
+
+Puis, à la question « y avait-il « Annoter » (ou « Balisage ») dans la
+liste ? » : « Annoter ».
+
+## Ce que ces réponses établissent
+
+- **`react-native-share` tourne dans Opus Dev** (question 1) : le module
+  natif est dans l'application, le paquet se charge sous Hermes, et la
+  feuille de partage s'ouvre avec plusieurs fichiers (2). C'était le premier
+  risque de 2c-4 : il est levé.
+- **Les fichiers arrivent par Mail sous le nom qu'ils ont sur le disque**
+  (3) : « Essai du partage Opus - fichier invente… ».
+- **« Annoter » est dans la feuille** : c'est la condition prévue par T6 du
+  cahier pour exclure `com.apple.UIKit.activity.MarkupAsPDF` en 2c-4b.
+- **Messages et WhatsApp gardent les fichiers quand un objet et un message
+  les accompagnent** (6 : « oui ») : la réponse Q5 = A (un message simple)
+  tient.
+- **Une photo de la Photothèque part** (8, 9), et Mail propose bien ses
+  choix de taille (8 : « oui ») ; plusieurs photos de plus de 20 Mo aussi
+  (9 : « oui »).
+- **Question 11** : après 30 secondes sur l'écran d'accueil, la ligne dit
+  « success false, aucune activité rendue », fichiers encore là, 3 030 183
+  octets en 2 fichiers : la feuille s'est terminée sans activité.
+- **Question 12** : quitter puis rouvrir « Mes devis » efface les fichiers
+  préparés.
+
+## Ce qui reste à éclaircir
+
+- **Question 7** (« le fichier c ne s'ouvre pas ») : la feuille ne s'ouvre
+  pas, ou le fichier reçu ne s'ouvre pas, ou le message arrive sans pièce ?
+  C'est l'essai de la règle d'effacement T13 : à éclaircir AVANT 2c-4b.
+- **Question 13** : la photo envoyée montre l'écran après le PREMIER appui
+  de l'essai F (« Téléchargement 1 » et « 2 »), pas les lignes 3 et 4.
+
+## Ce que la photo de la question 10 a montré, et ce qu'on en a MESURÉ
+
+« Téléchargement 1, une image servie par votre ordinateur : téléchargé,
+60 383 octets » ; « Téléchargement 2, une adresse inconnue du même serveur :
+téléchargé, 1 252 octets ».
+
+Le second n'est PAS une erreur, et ce n'est pas un défaut d'Expo : MESURÉ le
+22/12 sur un serveur `npx expo start` du conteneur, le serveur de
+développement répond **HTTP 200 et la page HTML de l'application web
+(1 252 octets, `text/html`)** à une adresse inconnue, quand la requête ne
+porte pas l'en-tête `expo-platform: ios` ; avec cet en-tête, il répond 404
+(181 octets). Et `File.downloadFileAsync` rejette bien tout statut hors de
+200-299, dans ses deux chemins (LU
+`node_modules/expo-file-system/ios/FileSystemDownload.swift`, la fermeture
+de `URLSession.shared` et `DownloadDelegate.didFinishDownloadingTo`).
+
+Deux conséquences :
+
+1. l'essai F n'a donc **pas mesuré la forme d'un refus HTTP** sur
+   l'iPhone : elle reste LUE (« response has status N ») ;
+2. **une réponse d'erreur peut arriver comme un fichier** quand un serveur
+   répond 200 avec autre chose que le fichier : la comparaison de la taille
+   et de l'empreinte de chaque fichier à ce qui est rangé (T11 du cahier)
+   n'est pas une précaution de trop, c'est la seule garde de ce cas.
