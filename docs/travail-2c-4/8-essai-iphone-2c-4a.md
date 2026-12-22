@@ -139,30 +139,32 @@ après `git pull` et `npx expo start -c`.
 
 ## L'essai C rejoué (22/12/2026, après `17380cf`)
 
-Sa réponse, mot pour mot : « par email jai que effacement 1 est par message
-jai effacement un est effacement deux ».
+Ses réponses, mot pour mot, dans l'ordre :
 
-- **Par Mail, en quittant « Mes devis » juste après l'envoi, seul le PDF
-  (« effacement 1 ») est arrivé : l'image (« effacement 2.png ») manque.**
-  Dans l'essai A (question 3), SANS quitter « Mes devis », les deux fichiers
-  étaient arrivés par Mail. La seule différence est l'effacement des fichiers
-  préparés à la sortie de « Mes devis » : Mail lit donc au moins l'image
-  APRÈS que la feuille a rendu la main (DÉDUIT ; probablement pour proposer
-  ses tailles d'image au moment d'envoyer — non établi).
-- ~~Par Messages, les deux fichiers sont arrivés.~~ **Corrigé par lui juste
-  après** : « non escuse je te dit des betise cest tous les deux effacement 1
-  je me suis tromper ». Compris ainsi (et redit au propriétaire) : **par
-  Mail ET par Messages, seul le PDF (« effacement 1 ») est arrivé** ; l'image
-  manque dans les deux. Dans l'essai A (questions 3 et 4), sans quitter
-  « Mes devis », les deux fichiers étaient arrivés par Mail comme par
-  Messages.
+1. « par email jai que effacement 1 est par message jai effacement un est
+   effacement deux » ;
+2. « non escuse je te dit des betise cest tous les deux effacement 1 je me
+   suis tromper » ;
+3. **« dans les deux cas il y a un fichier pdf qui est ecris effacement 1 est
+   une photo »**.
+
+La troisième fait foi : **par Mail comme par Messages, en quittant « Mes
+devis » aussitôt après l'envoi, les DEUX fichiers sont arrivés** — le PDF,
+sous son nom (« effacement 1 »), et l'image, montrée comme une PHOTO, sans
+son nom. Les deux premières lisaient le nom affiché, pas le nombre de
+fichiers. (Les commits `7ecc339` et `f7acc9d` avaient conclu, sur ces deux
+premières réponses, que l'image se perdait : c'était faux ; un message de
+commit ne se récrit pas, c'est ici qu'on le dit.)
+
+Ce que ça établit pour 2c-4b :
+
+- **la règle d'effacement T13 tient** pour Mail et Messages, avec de PETITS
+  fichiers (un PDF de 39 553 octets, une image de 658 octets) : effacer les
+  fichiers préparés à la sortie de l'écran, juste après l'envoi, ne fait pas
+  partir un message sans pièce. Pas mesuré : une photo de plusieurs Mo, et
+  WhatsApp ;
+- **une image jointe s'affiche chez le client comme une photo, SANS son
+  nom** (Mail et Messages) : le nom lisible d'une attestation photographiée
+  ne lui servira pas à la reconnaître ; c'est le message d'accompagnement
+  (Q5 = A), qui nomme les pièces, qui le fera ;
 - WhatsApp : pas de réponse.
-
-**Ce que ça change, et c'est le cas prévu par le cahier** (§3.1 : « si elle
-montre qu'un effacement fait partir un message sans pièce même avec la règle
-de T13 : 2c-4b s'arrête sur ce point, et la règle est revue avec lui ») :
-la règle T13 du cahier v3 efface les fichiers préparés au démontage de la
-fiche et à l'ouverture d'une autre fiche. Un artisan qui envoie par Mail puis
-quitte la fiche aussitôt enverrait un message SANS l'attestation, si
-l'attestation est une photo (le cas du seul signe de qualité de la vraie
-base, un JPEG). La règle doit être revue AVANT 2c-4b, avec le propriétaire.
