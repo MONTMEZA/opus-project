@@ -139,3 +139,22 @@ Ce que ça change :
 
 Le cahier v2 construit les réponses recommandées : ses parties sur Q3 et Q4
 sont mises à jour dans un cahier v3.
+
+## Les deux phrases des conditions d'utilisation — approuvées le 22/12/2026
+
+Posées au propriétaire mot pour mot (la règle du 16/12 : toute phrase
+ajoutée à une CGU s'approuve avant son commit). Ses réponses : « Oui, cette
+phrase (Recommandé) », deux fois.
+
+- **CGU « Vos devis », à la fin** : « Avec « Envoyer à votre client », c’est
+  vous qui transmettez, sous votre responsabilité, le document d’un devis
+  validé et ses pièces, par l’application de votre téléphone que vous
+  choisissez — y compris quand Opus vous signale qu’une pièce manque ou
+  qu’une attestation a pris fin ; Opus ne l’envoie pas lui-même, ne sait pas
+  s’il est arrivé, et n’en garde aucune trace. »
+- **CGU « Bloquer quelqu’un », après « … et l’artisan qu’il concerne le lit
+  toujours. »** : « Envoyer un devis déjà validé passe par les applications
+  de votre téléphone, hors d’Opus : le blocage ne l’arrête pas. »
+
+Et la sonde (2c-4a) est close : ses résultats sont dans
+`8-essai-iphone-2c-4a.md`.
