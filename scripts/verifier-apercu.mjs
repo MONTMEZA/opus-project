@@ -198,6 +198,11 @@ import {
 import { OPUS as OPUS_IMPRIME, MARQUEURS_DROIT, REPRODUITS as REPRODUITS_IMPRIMES } from '../src/data/mentions-devis.js';
 import { TRAVAUX_ENERGIE } from '../src/data/travaux-energie.js';
 import { MOTS_INTERDITS, juger as jugerUnMot, contreEpreuves as contreEpreuvesDesMots } from './donnees/mots-interdits.mjs';
+/* 2c-4b, commit 1 (cahier 2c-4 v3 §3.2, étape 1 ; T8, CTL-1) : les variantes
+   des pièces, des DONNÉES à la forme de l'instantané, qui entrent ici dans le
+   corpus de B.15 (à la fin de `CAS_A`) ; leur verdict est l'oracle des
+   chemins de `verifier-devis`. */
+import { VARIANTES_DES_PIECES, JOUR_DES_VARIANTES, ENTREPRISE_DES_VARIANTES } from './donnees/variantes-des-pieces.mjs';
 import { C as COULEURS } from '../src/theme.js';
 /* Le préfixe des places « à venir » de 2c-1 : la composition ne les pose plus
    depuis 2c-2 (TEMPS 2, chaque bloc est imprimé) ; il reste écrit ICI pour
@@ -287,7 +292,7 @@ const EMPREINTES_VUES_SUR_L_IPHONE = Object.freeze({
 /* Les six codes vus sur l'iPhone le 30/11/2026 (2c-2) ; Ec, Ek et El ne le
    sont pas encore. */
 const EMPREINTES_VUES_LE_30_11 = Object.freeze(['E1', 'E5', 'E60', 'Eu', 'En', 'tampon']);
-const EMPREINTE_DES_PAGES_SANS_LOGO = '4bfa2e82dc7371b87e9105692788d7fbdfd7bc2b465ac4109f384faacc59b060';
+const EMPREINTE_DES_PAGES_SANS_LOGO = '2ff2737eb391da9d4442049d0299d841ca91f45da489d40b0751c04f3f068d9b';
 /* LA SECONDE RÉFÉRENCE, « AVEC LOGO » (M2, étape 2a ; cahier §3.6, ECT-21 b) :
    le SHA-256 de `scripts/donnees/apercu-pages-avec-logo.json` — les pages des
    cas dont la fiche a un `logo_chemin` (le logo imprimé, ou la page sans
@@ -304,7 +309,7 @@ const EMPREINTE_DES_PAGES_AVEC_LOGO = '867e1f15b90ca74de6c0763351d03a9c42587163d
    `--figer-reference-validees`, et seulement quand cette constante vaut
    `null` DANS LE DIFF. Figée le 11/12/2026, sans avoir été vue sur
    l'iPhone. */
-const EMPREINTE_DES_PAGES_VALIDEES = '0ed853e257529d7e636e51090645a7e30c5347bff6945901c3036742530e5cd3';
+const EMPREINTE_DES_PAGES_VALIDEES = 'd89297b992d4ac6fd0fe31568808f740a377b53d5e47e627e2d95e41c0fe087a';
 /* Tv (2c-3b-2, cahier 2c-3b §4.8) : le témoin (`apercu-chromium-1.pdf`)
    marqué par le tampon d'un devis VALIDÉ (« Document d’essai — sans
    valeur », « DEV-2026-0001 »), en FNV-1a — huit caractères que
@@ -684,6 +689,25 @@ const auPalier = (nom, regime, lignes, tva, totaux) => cas(nom, {
   ...(regime === 'franchise' ? { emetteur: { ...EM, regime_tva: 'franchise' } } : {}), lignes, tva, devis: totaux,
 });
 
+/* UNE VARIANTE DES PIÈCES (2c-4b, commit 1), faite cas de B.15 : ses
+   données (à la forme de l'instantané) redeviennent des LIGNES BRUTES — une
+   assurance gagne un `id` et le `pro_id` de l'entreprise ; un signe et un
+   sous-traitant, le `pro_id` et un `created_at` croissant dans l'ordre de la
+   liste (le miroir range les signes par `created_at` puis `id` : l'ordre de
+   la liste est gardé). Tout le reste est le cas « complet » de `cas()`. Le
+   préfixe du nom les range ensemble, et les distingue de tout cas ancien. */
+const PREFIXE_DES_VARIANTES = '2c-4b, les pièces : ';
+const copieProfonde = (o) => JSON.parse(JSON.stringify(o));
+const casDUneVariante = (v, n) => cas(`${PREFIXE_DES_VARIANTES}${v.nom}`, {
+  devis: copieProfonde(v.devis),
+  assurances: v.assurances.map((a, k) => ({ id: `as-v${String(n + 1).padStart(2, '0')}-${k + 1}`, pro_id: ENTREPRISE_DES_VARIANTES,
+    ...copieProfonde(a) })),
+  labels: v.labels.map((l, k) => ({ pro_id: ENTREPRISE_DES_VARIANTES, ...copieProfonde(l),
+    created_at: `2026-10-01T08:${String(k).padStart(2, '0')}:00+00:00` })),
+  sousTraitants: v.sous_traitants.map((s, k) => ({ pro_id: ENTREPRISE_DES_VARIANTES, ...copieProfonde(s),
+    created_at: `2026-10-01T09:${String(k).padStart(2, '0')}:00+00:00` })),
+});
+
 /* LES CAS A (§8.1 : une trentaine) — chacun avec ce qu'on attend de lui,
    écrit ici. */
 const CAS_A = [
@@ -989,6 +1013,14 @@ const CAS_A = [
   avecLogo('M2 : un logo SVG (signature refusée)', EM_LOGO_PNG, { chemin: CHEMIN_PNG, base64: LOGOS.SVG }),
   avecLogo('M2 : un logo de 5 000 × 100 pixels (au-delà de 4 000 de côté)', EM_LOGO_PNG, { chemin: CHEMIN_PNG, base64: LOGOS.PNG_TROP_LARGE }),
   avecLogo('M2 : un logo JPEG arithmétique (en-tête illisible)', EM_LOGO_JPG, { chemin: CHEMIN_JPG, base64: LOGOS.JPEG_ARITHMETIQUE }),
+  /* LES VARIANTES DES PIÈCES (2c-4b, commit 1 ; cahier 2c-4 v3 §3.2,
+     étape 1, T8, CTL-1), À LA FIN : un cas ajouté ne déplace aucun cas
+     ancien, et la référence des pages ne fait que GAGNER des lignes. Leurs
+     données viennent de `scripts/donnees/variantes-des-pieces.mjs` ; leurs
+     pages sont figées AVANT l'extraction de `piecesCiteesParLaPage`, qui ne
+     doit en changer aucune. A.9 vérifie que l'instantané de chacune porte
+     EXACTEMENT les listes et les réponses de ce fichier. */
+  ...VARIANTES_DES_PIECES.map((v, n) => casDUneVariante(v, n)),
 ];
 
 /* LE RÉSULTAT D'UN CAS : l'instantané (ou ce qui a été levé), et le
@@ -1803,6 +1835,62 @@ try {
      logo_chemin — banc de l'étape 2a, S31) se NOMME, au lieu d'arrêter le
      contrôle sur une pile. */
   verifier('A.8 la section se termine (sinon : la composition, ou le cas de départ « réel, complet », a changé)', false, e && e.message);
+}
+
+/* A.9 LES VARIANTES DES PIÈCES (2c-4b, commit 1 ; cahier 2c-4 v3 §3.2,
+   étape 1, T8, CTL-1). Elles entrent dans le corpus de B.15 pour que leurs
+   pages soient FIGÉES avant l'extraction de `piecesCiteesParLaPage` ; leur
+   verdict (quels fichiers la page cite) est l'oracle des chemins de
+   `verifier-devis`, qui pose les MÊMES données dans un instantané rendu par
+   la vraie base. Ce qui relie les deux, et que cette section tient : le
+   miroir, sur la ligne brute de chaque variante, rend EXACTEMENT ses
+   listes et ses réponses (sinon B.15 figerait une autre page que celle que
+   l'oracle juge). Et les règles des données : chaque chemin distinct, dans
+   le dossier de l'entreprise, à un niveau ; chaque intitulé et chaque
+   raison sociale distincts ; chaque signe sur un travail coché ; les
+   variantes à la FIN de `CAS_A`, dans l'ordre du fichier. */
+section('A.9 (2c-4b) Les variantes des pièces : dans le corpus de B.15, l’instantané du miroir = leurs données, au caractère près');
+{
+  const fautes = [];
+  const debut = CAS_A.length - VARIANTES_DES_PIECES.length;
+  const nomsAttendus = VARIANTES_DES_PIECES.map((v) => `${PREFIXE_DES_VARIANTES}${v.nom}`);
+  if (!egal(CAS_A.slice(debut).map((c) => c.nom), nomsAttendus)) fautes.push('les variantes ne sont pas les derniers cas de CAS_A, dans leur ordre');
+  if (CAS_A.slice(0, debut).some((c) => c.nom.startsWith(PREFIXE_DES_VARIANTES))) fautes.push('un cas ancien porte le préfixe des variantes');
+  for (const [n, v] of VARIANTES_DES_PIECES.entries()) {
+    const x = RESULTATS_A.find(({ c }) => c.nom === nomsAttendus[n]);
+    const i = x && x.r && x.r.instantane;
+    if (!i || !x.r.document) { fautes.push(`${v.nom} : pas d’instantané ou pas de document (${JSON.stringify(x && x.r && (x.r.refus || x.r.leve || x.r.documentLeve))})`); continue; }
+    if (i.jour !== JOUR_DES_VARIANTES) fautes.push(`${v.nom} : le jour ${i.jour}`);
+    /* `pour_qui` n'est pas une colonne de l'instantané : c'est sa réponse
+       VALABLE qu'il garde (le client du devis est celui de la réponse). */
+    for (const k of Object.keys(v.devis).filter((x) => x !== 'pour_qui')) if (!egal(i.devis[k], v.devis[k])) fautes.push(`${v.nom} : devis.${k}`);
+    if (i.devis.pour_qui_valable !== v.devis.pour_qui) fautes.push(`${v.nom} : pour_qui_valable ${i.devis.pour_qui_valable}`);
+    if (Object.prototype.hasOwnProperty.call(i.devis, 'pour_qui')) fautes.push(`${v.nom} : l’instantané garde « pour_qui »`);
+    if (!egal(i.assurances, v.assurances)) fautes.push(`${v.nom} : assurances`);
+    if (!egal(i.labels, v.labels)) fautes.push(`${v.nom} : labels`);
+    /* La seule liste que le miroir écarte : les sous-traitants d'un devis
+       qui ne dit pas « Oui » à la sous-traitance (la variante « Non ») — un
+       oracle écrit ICI : vides, sauf « Oui ». */
+    if (!egal(i.sous_traitants, v.devis.energie_sous_traitance === true ? v.sous_traitants : [])) fautes.push(`${v.nom} : sous_traitants`);
+    const coches = (v.devis.energie_travaux || []).filter((t) => t !== 'aucun');
+    if (v.labels.some((l) => !l.categories.some((t) => coches.includes(t)))) fautes.push(`${v.nom} : un signe sans travail coché`);
+    if (v.devis.energie_sous_traitance === true && !egal(v.sous_traitants.map((s) => s.id), v.devis.energie_sous_traitants)) {
+      fautes.push(`${v.nom} : les sous-traitants ne sont pas dans l’ordre des identifiants choisis`);
+    }
+    const intitules = v.labels.map((l) => l.intitule);
+    const raisons = v.sous_traitants.map((s) => s.raison_sociale);
+    if (new Set(intitules).size !== intitules.length || new Set(raisons).size !== raisons.length) fautes.push(`${v.nom} : un intitulé ou une raison sociale en double`);
+  }
+  const chemins = VARIANTES_DES_PIECES.flatMap((v) => [...v.assurances.map((a) => a.attestation_chemin),
+    ...v.labels.map((l) => l.justificatif_chemin), ...v.sous_traitants.map((s) => s.label_justificatif_chemin)]).filter((c) => c != null);
+  const dansLeDossier = new RegExp(`^${ENTREPRISE_DES_VARIANTES}/[^/]+\\.pdf$`);
+  if (new Set(chemins).size !== chemins.length) fautes.push(`un chemin en double : ${chemins.filter((c, k) => chemins.indexOf(c) !== k).join(', ')}`);
+  if (chemins.some((c) => !dansLeDossier.test(c))) fautes.push(`un chemin hors du dossier de l’entreprise : ${chemins.filter((c) => !dansLeDossier.test(c)).join(', ')}`);
+  verifier(`A.9 les ${VARIANTES_DES_PIECES.length} variantes des pièces sont les derniers cas de CAS_A, dans l’ordre du fichier ; chacune `
+    + 's’instancie et se compose ; son instantané (le miroir, sur ses lignes brutes) porte EXACTEMENT ses réponses, ses assurances, ses '
+    + 'signes et ses sous-traitants (aucun hors « Oui »), au jour du 26/11/2026 ; leurs ' + `${chemins.length} chemins écrits sont distincts, `
+    + 'dans le dossier de l’entreprise, à un niveau ; intitulés et raisons sociales distincts ; chaque signe sur un travail coché',
+  fautes.length === 0 && VARIANTES_DES_PIECES.length >= 14 && chemins.length >= 25, fautes.slice(0, 8).join(' | '));
 }
 
 /* ================================================================== */
@@ -5765,7 +5853,9 @@ await sousGarde('C.5 bis', async () => {
 const FICHIER_REFERENCE = 'scripts/donnees/apercu-pages-sans-logo.json';
 const EN_TETE_REFERENCE = 'La page « Épuré » d’un devis sans logo est celle d’avant M1 (décision du 01/12/2026) ; ses pages « Compact » sont '
   + 'celles de M1, et ses pages « Classique » celles de M1 bis (Classique : les colonnes ajustées au devis, décision du 02/12/2026), '
-  + 'figées le 02/12/2026 sans avoir été vues sur l’iPhone ce jour-là. Les changer est une décision du propriétaire. '
+  + 'figées le 02/12/2026 sans avoir été vues sur l’iPhone ce jour-là. Les cas « 2c-4b, les pièces : … » (les variantes des pièces, '
+  + 'cahier 2c-4 v3 §3.2) y sont entrés le 22/12/2026, sans qu’aucune page déjà là ne change, sans avoir été vus sur l’iPhone. '
+  + 'Les changer est une décision du propriétaire. '
   + 'ENGENDRÉ par « npm run verifier-apercu -- --figer-reference », qui ne l’écrit que si EMPREINTE_DES_PAGES_SANS_LOGO '
   + 'vaut null dans scripts/verifier-apercu.mjs, où le SHA-256 de ce fichier est écrit en dur. Ni --figer ni rien d’autre ne le récrit.';
 const FICHIER_REFERENCE_LOGO = 'scripts/donnees/apercu-pages-avec-logo.json';
@@ -13244,8 +13334,11 @@ function lesCasValides() {
   return liste;
 }
 /* Le nombre de cas de B.15 qui ont une page, EN DUR (cahier §4.5, CT-7 :
-   316 moins 13 refus). */
-const CAS_DE_B15_AVEC_UNE_PAGE = 303;
+   316 moins 13 refus). CHANGÉ EN LE DISANT le 22/12/2026 (2c-4b, commit 1,
+   cahier 2c-4 v3 §3.2, étape 1) : les 14 variantes des pièces entrent dans
+   le corpus de B.15, et toutes ont une page — 330 cas, toujours 13 refus,
+   317 pages. */
+const CAS_DE_B15_AVEC_UNE_PAGE = 317;
 /* Le rang des pages validées du contrôle : « 0001 ». */
 const RANG_DU_CONTROLE = '0001';
 const numeroDuControle = (i) => `DEV-${i.annee}-${RANG_DU_CONTROLE}`;
@@ -13297,7 +13390,7 @@ section('K.1 La page validée = l’aperçu, à cinq remplacements près écrits
 await sousGarde('K.1', async () => {
   const liste = lesCasValides();
   const deB15 = liste.length - 1;
-  verifier(`K.1 les cas : les ${CAS_DE_B15_AVEC_UNE_PAGE} de B.15 qui ont une page (316 moins 13 refus, en dur), plus le cas « statut micro »`,
+  verifier(`K.1 les cas : les ${CAS_DE_B15_AVEC_UNE_PAGE} de B.15 qui ont une page (330 moins 13 refus, en dur : 316 jusqu’à 2c-4b, plus les 14 variantes des pièces), plus le cas « statut micro »`,
     deB15 === CAS_DE_B15_AVEC_UNE_PAGE && liste[liste.length - 1].nom === NOM_DU_CAS_MICRO, `${deB15} cas de B.15`);
   const fautes = [];
   const comptesFaux = [];
@@ -14017,7 +14110,9 @@ const FICHIER_REFERENCE_VALIDEES = 'scripts/donnees/apercu-pages-validees.json';
 const EN_TETE_REFERENCE_VALIDEES = 'Les pages d’un devis VALIDÉ (2c-3b-2, cahier 2c-3b §4.1) : le numéro « DEV-AAAA-0001 », la date de '
   + 'l’instantané, la ligne réservée à la place de « APERÇU », la boîte réservée quand plus aucune marque n’est visible, le titre '
   + '« Devis DEV-AAAA-0001 » — les cas de B.15 qui ont une page, plus le cas « statut micro », dans les trois présentations. Figées le '
-  + '11/12/2026 sans avoir été vues sur l’iPhone. Les changer est une décision du propriétaire. ENGENDRÉ par « npm run verifier-apercu -- '
+  + '11/12/2026 sans avoir été vues sur l’iPhone ; les cas « 2c-4b, les pièces : … » (les variantes des pièces, cahier 2c-4 v3 §3.2) y '
+  + 'sont entrés le 22/12/2026, sans qu’aucune page déjà là ne change, sans avoir été vus sur l’iPhone. Les changer est une décision du '
+  + 'propriétaire. ENGENDRÉ par « npm run verifier-apercu -- '
   + '--figer-reference-validees », qui ne l’écrit que si EMPREINTE_DES_PAGES_VALIDEES vaut null dans scripts/verifier-apercu.mjs, où le '
   + 'SHA-256 de ce fichier est écrit en dur. Ni --figer, ni --figer-reference, ni rien d’autre ne le récrit.';
 

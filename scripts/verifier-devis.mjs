@@ -23023,6 +23023,293 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
   }
 }
 
+/* ================================================================== */
+/*  2c-4b — L'ORACLE DES CHEMINS (cahier 2c-4 v3 §3.2, étape 1 ; §6.2,  */
+/*  T8, CTL-1)                                                          */
+/*                                                                      */
+/*  2c-4b donnera au client le PDF du devis ET les pièces que la page   */
+/*  cite : l'attestation décennale (« à joindre »), le certificat des   */
+/*  signes de qualité, le justificatif des sous-traitants (« à          */
+/*  annexer »). La règle « quelles pièces la page cite » vit aujourd'hui */
+/*  EN LIGNE dans `composerLeDocument` ; 2c-4b l'en sort                 */
+/*  (`piecesCiteesParLaPage`, T8). Or une page n'imprime aucun chemin :  */
+/*  ni B.15 ni les références des pages ne verraient une règle qui       */
+/*  donne le MAUVAIS fichier (MESURÉ par la critique CTL-1 de la v1 :    */
+/*  une parité faite après l'extraction compare la fonction à elle-même, */
+/*  et trois défauts de chemin passaient dans 29, 35 et 27 cas sur 36).  */
+/*                                                                      */
+/*  D'OÙ CET ORACLE, écrit EN TOUTES LETTRES : pour chaque variante de   */
+/*  `scripts/donnees/variantes-des-pieces.mjs` (des données à la forme  */
+/*  de l'instantané, que `verifier-apercu` fait entrer dans le corpus de */
+/*  B.15), la liste exacte des pièces citées — la décennale, les signes, */
+/*  les sous-traitants, dans l'ordre, chaque chemin DISTINCT —, et, pour */
+/*  chaque signe et chaque sous-traitant, la PHRASE que la page imprime. */
+/*  Il est JUGÉ SUR LA COMPOSITION D'AVANT L'EXTRACTION (le commit qui   */
+/*  le pose ne touche pas `src/`) : la ligne de la décennale posée ⇔    */
+/*  une décennale attendue ; les phrases des signes et des              */
+/*  sous-traitants, dans l'ordre de la page, égales aux siennes ; et le  */
+/*  chemin de chaque phrase, retrouvé dans l'instantané par l'intitulé  */
+/*  du signe ou la raison sociale du sous-traitant (distincts), égal au  */
+/*  sien. L'oracle n'est donc pas écrit pour aller avec l'extraction :   */
+/*  il dit ce que la composition d'avant citait déjà. L'extraction le    */
+/*  rejouera sur `piecesCiteesParLaPage` (puis l'envoi sur              */
+/*  `piecesADonner`).                                                   */
+/*                                                                      */
+/*  L'INSTANTANÉ : celui que la VRAIE base a rendu pour la situation 1  */
+/*  de `supabase/cas-instantane.json` (le devis complet), dont les      */
+/*  réponses du devis, les trois listes et le jour sont remplacés par   */
+/*  ceux de la variante. Pour « sous-traitance « Non » », l'oracle GARDE */
+/*  le sous-traitant dans l'instantané (la base l'aurait écarté) : il   */
+/*  ne doit pas être cité quand même.                                   */
+/* ================================================================== */
+console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, écrit en toutes lettres et jugé sur la composition d’avant');
+{
+  const DOC4B = await import('../src/lib/document-devis.js');
+  const VAR4B = await import('./donnees/variantes-des-pieces.mjs');
+
+  /* La ligne de l'attestation décennale, recopiée EN TOUTES LETTRES : une
+     ligne changée dans `document-devis.js` (ou dans `mentions-devis.js`)
+     rougit ici, et se change EN LE DISANT. */
+  const LIGNE_DECENNALE_ECRITE = 'Attestation d’assurance décennale de l’entreprise : à joindre à ce devis.';
+  /* Les deux formes de phrase qui citent une pièce de label (OPUS.energieSigne,
+     OPUS.energieSousTraitantDetient), par leur partie fixe. */
+  const DANS_UNE_PHRASE_DE_SIGNE = ' : l’entreprise détient le label ou signe de qualité « ';
+  const DANS_UNE_PHRASE_DE_SOUS_TRAITANT = ' : détient un label ou signe de qualité pour ';
+
+  /* L'ORACLE, variante par variante, dans l'ordre du fichier des variantes.
+     `decennale` : [{ chemin, fin }] ; `signes` : [{ id, intitule, organisme,
+     chemin, fin, travaux, phrase }] ; `sousTraitants` : [{ id, raisonSociale,
+     siret, chemin (ou null), fin, travaux, phrase }]. Chaque verdict a été
+     RAISONNÉ sur la règle (le rang 11 pour la décennale ; `etatsDesTravaux`
+     et « le premier signe à la date la plus tardive » pour les signes ; le
+     label valable sur au moins un travail coché, justificatif joint ou non,
+     pour un sous-traitant), puis confronté à la composition d'avant. */
+  const ORACLE_DES_CHEMINS = [
+    ['deux décennales valables, la réponse « décennale » vide (elle compte « Oui »)', {
+      decennale: [{ chemin: 'pro-1/v01-attestation-decennale-a.pdf', fin: '2027-03-31' },
+        { chemin: 'pro-1/v01-attestation-decennale-b.pdf', fin: '2027-09-30' }],
+      signes: [], sousTraitants: [] }],
+    ['une décennale échue la veille, une valable jusqu’au jour même, une RC professionnelle', {
+      decennale: [{ chemin: 'pro-1/v02-attestation-decennale-au-jour.pdf', fin: '2026-11-26' }],
+      signes: [], sousTraitants: [] }],
+    ['une décennale échue la veille, seule', { decennale: [], signes: [], sousTraitants: [] }],
+    ['« Ces travaux peuvent-ils engager votre garantie décennale ? » : Non, une décennale valable', {
+      decennale: [], signes: [], sousTraitants: [] }],
+    ['un sous-traitant au label valable, sans justificatif', {
+      decennale: [], signes: [],
+      sousTraitants: [{ id: 'v05-st', raisonSociale: 'Sous-traitant V05', siret: '00000496000019', chemin: null, fin: '2027-05-31',
+        travaux: ['isolation_combles'],
+        phrase: 'Sous-traitant V05, SIRET 000 004 960 00019 : détient un label ou signe de qualité pour Isolation des combles perdus, '
+          + 'valable jusqu’au 31/05/2027, son justificatif à annexer à ce devis.' }] }],
+    ['trois sous-traitants : un label échu la veille, un valable, un échu depuis un mois', {
+      decennale: [], signes: [],
+      sousTraitants: [{ id: 'v06-st-b', raisonSociale: 'Sous-traitant V06 B', siret: '00000496000035', chemin: 'pro-1/v06-justificatif-b.pdf',
+        fin: '2027-01-31', travaux: ['chaudiere'],
+        phrase: 'Sous-traitant V06 B, SIRET 000 004 960 00035 : détient un label ou signe de qualité pour Chaudière à haute performance '
+          + '(condensation, micro-cogénération gaz) et sa régulation, valable jusqu’au 31/01/2027, son justificatif à annexer à ce devis.' }] }],
+    ['un signe de qualité valable, sans certificat', { decennale: [], signes: [], sousTraitants: [] }],
+    ['pour son entreprise : une décennale, un signe et un sous-traitant labellisés', {
+      decennale: [{ chemin: 'pro-1/v08-attestation-decennale.pdf', fin: '2027-06-30' }], signes: [], sousTraitants: [] }],
+    ['sous-traitance « Non », un signe joint, et un sous-traitant labellisé qui ne doit pas venir', {
+      decennale: [],
+      signes: [{ id: 'v09-signe', intitule: 'Signe V09', organisme: 'Organisme V09', chemin: 'pro-1/v09-certificat.pdf', fin: '2027-04-30',
+        travaux: ['isolation_combles'],
+        phrase: 'Isolation des combles perdus : l’entreprise détient le label ou signe de qualité « Signe V09 » (délivré par Organisme V09), '
+          + 'valable jusqu’au 30/04/2027 ; son justificatif est à annexer à ce devis.' }],
+      sousTraitants: [] }],
+    ['des panneaux photovoltaïques seuls, un signe joint avec son numéro', {
+      decennale: [],
+      signes: [{ id: 'v10-signe', intitule: 'Signe V10 photovoltaïque', organisme: 'Organisme V10', chemin: 'pro-1/v10-certificat.pdf',
+        fin: '2027-02-28', travaux: ['photovoltaique'],
+        phrase: 'Panneaux solaires photovoltaïques : l’entreprise détient le label ou signe de qualité « Signe V10 photovoltaïque » (délivré '
+          + 'par Organisme V10, n° QP-10), valable jusqu’au 28/02/2027 ; son justificatif est à annexer à ce devis.' }],
+      sousTraitants: [] }],
+    ['un signe de qualité qui couvre deux travaux cochés', {
+      decennale: [],
+      signes: [{ id: 'v11-signe', intitule: 'Signe V11 deux travaux', organisme: 'Organisme V11', chemin: 'pro-1/v11-certificat.pdf',
+        fin: '2027-04-30', travaux: ['isolation_combles', 'chaudiere'],
+        phrase: 'Isolation des combles perdus, Chaudière à haute performance (condensation, micro-cogénération gaz) et sa régulation : '
+          + 'l’entreprise détient le label ou signe de qualité « Signe V11 deux travaux » (délivré par Organisme V11), valable jusqu’au '
+          + '30/04/2027 ; son justificatif est à annexer à ce devis.' }],
+      sousTraitants: [] }],
+    ['quatre signes pour le même travail : un plus tôt, le plus tardif, un sans certificat plus tardif encore, un à égalité', {
+      decennale: [],
+      signes: [{ id: 'v12-signe-y', intitule: 'Signe V12 Y', organisme: 'Organisme V12', chemin: 'pro-1/v12-certificat-y.pdf', fin: '2027-08-31',
+        travaux: ['fenetres'],
+        phrase: 'Fenêtres, portes-fenêtres, volets isolants, porte d’entrée sur l’extérieur : l’entreprise détient le label ou signe de '
+          + 'qualité « Signe V12 Y » (délivré par Organisme V12), valable jusqu’au 31/08/2027 ; son justificatif est à annexer à ce devis.' }],
+      sousTraitants: [] }],
+    ['un sous-traitant au label pas dit, un autre sans label', { decennale: [], signes: [], sousTraitants: [] }],
+    ['une décennale, deux signes et deux sous-traitants à la fois (et un travail déclaré sans label)', {
+      decennale: [{ chemin: 'pro-1/v14-attestation-decennale.pdf', fin: '2027-06-30' }],
+      signes: [
+        { id: 'v14-signe-a', intitule: 'Signe V14 A', organisme: 'Organisme V14', chemin: 'pro-1/v14-certificat-a.pdf', fin: '2027-05-31',
+          travaux: ['isolation_combles'],
+          phrase: 'Isolation des combles perdus : l’entreprise détient le label ou signe de qualité « Signe V14 A » (délivré par Organisme '
+            + 'V14), valable jusqu’au 31/05/2027 ; son justificatif est à annexer à ce devis.' },
+        { id: 'v14-signe-b', intitule: 'Signe V14 B', organisme: 'Organisme V14', chemin: 'pro-1/v14-certificat-b.pdf', fin: '2027-07-31',
+          travaux: ['fenetres'],
+          phrase: 'Fenêtres, portes-fenêtres, volets isolants, porte d’entrée sur l’extérieur : l’entreprise détient le label ou signe de '
+            + 'qualité « Signe V14 B » (délivré par Organisme V14, n° QB-14), valable jusqu’au 31/07/2027 ; son justificatif est à annexer à '
+            + 'ce devis.' },
+      ],
+      sousTraitants: [
+        { id: 'v14-st-1', raisonSociale: 'Sous-traitant V14 un', siret: '00000496000092', chemin: 'pro-1/v14-justificatif-1.pdf',
+          fin: '2027-01-31', travaux: ['chaudiere'],
+          phrase: 'Sous-traitant V14 un, SIRET 000 004 960 00092 : détient un label ou signe de qualité pour Chaudière à haute performance '
+            + '(condensation, micro-cogénération gaz) et sa régulation, valable jusqu’au 31/01/2027, son justificatif à annexer à ce devis ; '
+            + 'ne détient pas de label ou de signe de qualité pour Isolation des combles perdus, Fenêtres, portes-fenêtres, volets isolants, '
+            + 'porte d’entrée sur l’extérieur.' },
+        { id: 'v14-st-2', raisonSociale: 'Sous-traitant V14 deux', siret: '00000496000100', chemin: 'pro-1/v14-justificatif-2.pdf',
+          fin: '2027-03-31', travaux: ['isolation_combles', 'fenetres'],
+          phrase: 'Sous-traitant V14 deux, SIRET 000 004 960 00100 : détient un label ou signe de qualité pour Isolation des combles perdus, '
+            + 'Fenêtres, portes-fenêtres, volets isolants, porte d’entrée sur l’extérieur, valable jusqu’au 31/03/2027, son justificatif à '
+            + 'annexer à ce devis ; ne détient pas de label ou de signe de qualité pour Chaudière à haute performance (condensation, '
+            + 'micro-cogénération gaz) et sa régulation.' },
+      ] }],
+  ];
+
+  /* L'INSTANTANÉ D'UNE VARIANTE : celui de la VRAIE base (situation 1),
+     ses réponses, ses trois listes et son jour remplacés. `pour_qui`
+     n'est pas une colonne de l'instantané : c'est sa réponse VALABLE
+     (`pour_qui_valable`) qui prend la valeur de la variante — le client de
+     la situation 1 est celui de sa réponse. */
+  const SITUATION_1 = JSON.parse(lire('supabase/cas-instantane.json')).cas.find((c) => c.n === 1);
+  const copie4b = (o) => JSON.parse(JSON.stringify(o));
+  const instantaneDeLaVariante = (v) => {
+    const i = copie4b(SITUATION_1.base);
+    const { pour_qui: pourQui, ...colonnes } = copie4b(v.devis);
+    Object.assign(i.devis, colonnes, { pour_qui_valable: pourQui });
+    i.assurances = copie4b(v.assurances);
+    i.labels = copie4b(v.labels);
+    i.sous_traitants = copie4b(v.sous_traitants);
+    i.jour = VAR4B.JOUR_DES_VARIANTES;
+    i.annee = Number(VAR4B.JOUR_DES_VARIANTES.slice(0, 4));
+    return i;
+  };
+  /* Toutes les chaînes d'un document (la page imprime chacune d'elles,
+     ou une liste que l'écran lit — un chemin n'y est jamais). */
+  const chainesDuDocument = (x, sortie = []) => {
+    if (typeof x === 'string') sortie.push(x);
+    else if (Array.isArray(x)) x.forEach((y) => chainesDuDocument(y, sortie));
+    else if (x && typeof x === 'object') Object.values(x).forEach((y) => chainesDuDocument(y, sortie));
+    return sortie;
+  };
+  /* CE QUE LA COMPOSITION D'AVANT CITE, lu dans sa PAGE : la ligne de la
+     décennale (posée ou non), les phrases des signes et des
+     sous-traitants dans l'ordre où elles s'impriment — et, pour chacune,
+     le chemin de SA pièce, retrouvé dans l'instantané par l'intitulé du
+     signe (entre « et ») ou la raison sociale du sous-traitant (avant
+     « , SIRET »), qui sont distincts dans chaque variante.
+     LA DÉCENNALE : la page imprime UNE ligne sans dire laquelle (T9 : deux
+     décennales valables, les deux partent). Ce qu'elle cite se lit donc en
+     la composant une fois par assurance de l'instantané, SEULE : chaque
+     assurance qui, seule, fait poser la ligne (dans l'ordre de
+     l'instantané), quand la page entière la pose (trouvé au banc du
+     commit 1, O3 : sans cela, un oracle qui attendait la décennale ÉCHUE
+     au lieu de celle valable au jour même passait). */
+  const ligneDecennalePosee = (i) => chainesDuDocument(DOC4B.documentDuDevis(i)).includes(LIGNE_DECENNALE_ECRITE);
+  const decennalesCitees = (i) => (ligneDecennalePosee(i)
+    ? (i.assurances || []).filter((a) => ligneDecennalePosee({ ...i, assurances: [a] })).map((a) => ({ chemin: a.attestation_chemin, fin: a.valide_jusquau }))
+    : []);
+  const ceQueLaPageCite = (i) => {
+    const textes = chainesDuDocument(DOC4B.documentDuDevis(i));
+    const signes = textes.filter((t) => t.includes(DANS_UNE_PHRASE_DE_SIGNE)).map((phrase) => {
+      const intitule = phrase.split(DANS_UNE_PHRASE_DE_SIGNE)[1].split(' »')[0];
+      const trouves = (i.labels || []).filter((l) => l.intitule === intitule);
+      return { phrase, chemin: trouves.length === 1 ? trouves[0].justificatif_chemin : `(${trouves.length} signes « ${intitule} »)` };
+    });
+    const sousTraitants = textes.filter((t) => t.includes(DANS_UNE_PHRASE_DE_SOUS_TRAITANT)).map((phrase) => {
+      const raison = phrase.split(', SIRET ')[0];
+      const trouves = (i.sous_traitants || []).filter((s) => s.raison_sociale === raison);
+      return { phrase, chemin: trouves.length === 1 ? trouves[0].label_justificatif_chemin : `(${trouves.length} sous-traitants « ${raison} »)` };
+    });
+    return { ligneDecennale: textes.includes(LIGNE_DECENNALE_ECRITE), decennale: decennalesCitees(i), signes, sousTraitants };
+  };
+  /* Les couples (genre, chemin), dans l'ordre : la décennale, puis les
+     signes, puis les sous-traitants. */
+  const couplesDeLOracle = (o) => [...o.decennale.map((d) => ['decennale', d.chemin]), ...o.signes.map((s) => ['signe', s.chemin]),
+    ...o.sousTraitants.map((s) => ['sous_traitant', s.chemin])];
+
+  /* 4b.1 a — l'oracle et les variantes : les mêmes, dans le même ordre ; la
+     ligne recopiée = celle du code ; et chaque pièce de l'oracle EXISTE
+     dans les données de SA variante, avec les mêmes valeurs (une faute de
+     frappe dans l'oracle ne doit pas passer pour une erreur de la règle). */
+  {
+    const fautes = [];
+    const nomsOracle = ORACLE_DES_CHEMINS.map(([n]) => n);
+    const nomsVariantes = VAR4B.VARIANTES_DES_PIECES.map((v) => v.nom);
+    if (json(nomsOracle) !== json(nomsVariantes)) fautes.push(`noms : ${json(nomsOracle.filter((n, k) => n !== nomsVariantes[k]).slice(0, 3))}`);
+    if (DOC4B.LIGNE_DECENNALE !== LIGNE_DECENNALE_ECRITE) fautes.push(`LIGNE_DECENNALE : ${json(DOC4B.LIGNE_DECENNALE)}`);
+    const tousLesChemins = [];
+    for (const [nom, o] of ORACLE_DES_CHEMINS) {
+      const v = VAR4B.VARIANTES_DES_PIECES.find((x) => x.nom === nom);
+      if (!v) continue;
+      for (const d of o.decennale) {
+        const a = v.assurances.filter((x) => x.attestation_chemin === d.chemin);
+        if (a.length !== 1 || a[0].nature !== 'decennale' || a[0].valide_jusquau !== d.fin) fautes.push(`${nom} : décennale ${d.chemin}`);
+      }
+      for (const s of o.signes) {
+        const l = v.labels.filter((x) => x.id === s.id);
+        if (l.length !== 1 || l[0].intitule !== s.intitule || l[0].organisme !== s.organisme || l[0].justificatif_chemin !== s.chemin
+          || l[0].valide_jusquau !== s.fin || !s.travaux.every((t) => l[0].categories.includes(t))) fautes.push(`${nom} : signe ${s.id}`);
+      }
+      for (const s of o.sousTraitants) {
+        const x = v.sous_traitants.filter((y) => y.id === s.id);
+        if (x.length !== 1 || x[0].raison_sociale !== s.raisonSociale || x[0].siret !== s.siret || x[0].label_justificatif_chemin !== s.chemin
+          || x[0].label_valide_jusquau !== s.fin || x[0].label_detient !== true || !s.travaux.every((t) => x[0].label_categories.includes(t))) {
+          fautes.push(`${nom} : sous-traitant ${s.id}`);
+        }
+      }
+      tousLesChemins.push(...couplesDeLOracle(o).map(([, c]) => c).filter((c) => c != null));
+    }
+    if (new Set(tousLesChemins).size !== tousLesChemins.length) fautes.push('un chemin cité deux fois dans l’oracle');
+    const genres = ORACLE_DES_CHEMINS.map(([, o]) => [o.decennale.length, o.signes.length, o.sousTraitants.length]);
+    verifier(`4b.1 a l’oracle des chemins nomme les ${VAR4B.VARIANTES_DES_PIECES.length} variantes de variantes-des-pieces.mjs, dans leur ordre ; `
+      + 'sa ligne de la décennale (en toutes lettres) = LIGNE_DECENNALE ; chaque pièce qu’il attend existe dans SA variante avec le même '
+      + 'chemin, la même fin, le même intitulé ou la même raison sociale ; chaque chemin qu’il cite est distinct ; et il attend, quelque '
+      + 'part, deux décennales, un sous-traitant sans justificatif, deux signes, deux sous-traitants, et des variantes qui ne citent rien',
+    fautes.length === 0 && nomsOracle.length >= 14 && genres.some(([dd]) => dd >= 2) && genres.some(([, ss]) => ss >= 2)
+      && genres.some(([, , tt]) => tt >= 2) && genres.some(([dd, ss, tt]) => dd + ss + tt === 0)
+      && ORACLE_DES_CHEMINS.some(([, o]) => o.sousTraitants.some((s) => s.chemin === null)),
+    fautes.slice(0, 8).join(' | '));
+  }
+
+  /* 4b.1 b — JUGÉ SUR LA COMPOSITION D'AVANT L'EXTRACTION (cahier §3.2,
+     étape 1) : sur chaque variante, la page pose la ligne de la décennale
+     si et seulement si l'oracle attend une décennale ; ses phrases de
+     signes et de sous-traitants sont, dans l'ordre, celles de l'oracle ; et
+     les couples (genre, chemin) qu'elle implique sont ceux de l'oracle. */
+  {
+    const fautes = [];
+    let pieces = 0;
+    for (const [nom, o] of ORACLE_DES_CHEMINS) {
+      const v = VAR4B.VARIANTES_DES_PIECES.find((x) => x.nom === nom);
+      if (!v) { fautes.push(`${nom} : aucune variante`); continue; }
+      let page;
+      try { page = ceQueLaPageCite(instantaneDeLaVariante(v)); } catch (e) { fautes.push(`${nom} : la composition LÈVE (${e && e.message})`); continue; }
+      if (page.ligneDecennale !== (o.decennale.length > 0)) fautes.push(`${nom} : ligne de la décennale ${page.ligneDecennale}`);
+      if (json(page.decennale) !== json(o.decennale)) fautes.push(`${nom} : décennales citées ${json(page.decennale)} au lieu de ${json(o.decennale)}`);
+      if (json(page.signes.map((x) => x.phrase)) !== json(o.signes.map((x) => x.phrase))) {
+        fautes.push(`${nom} : phrases des signes ${json(page.signes.map((x) => x.phrase.slice(0, 60)))}`);
+      }
+      if (json(page.sousTraitants.map((x) => x.phrase)) !== json(o.sousTraitants.map((x) => x.phrase))) {
+        fautes.push(`${nom} : phrases des sous-traitants ${json(page.sousTraitants.map((x) => x.phrase.slice(0, 60)))}`);
+      }
+      const impliques = [...page.signes.map((x) => ['signe', x.chemin]), ...page.sousTraitants.map((x) => ['sous_traitant', x.chemin])];
+      const attendus = couplesDeLOracle(o).filter(([g]) => g !== 'decennale');
+      if (json(impliques) !== json(attendus)) fautes.push(`${nom} : chemins ${json(impliques)} au lieu de ${json(attendus)}`);
+      pieces += couplesDeLOracle(o).length;
+    }
+    verifier('4b.1 b (CTL-1) l’oracle est VRAI de la composition d’avant l’extraction, sur chaque variante (dans un instantané rendu par la '
+      + 'vraie base, situation 1) : la ligne de la décennale posée ⇔ une décennale attendue, et les décennales citées (chaque assurance qui, '
+      + 'seule, fait poser la ligne) = les siennes, chemin et fin ; les phrases des signes et des sous-traitants, '
+      + 'dans l’ordre de la page, = les siennes, en toutes lettres ; le chemin de chacune (retrouvé par l’intitulé ou la raison sociale) = '
+      + `le sien — ${pieces} pièces citées en tout`,
+    fautes.length === 0 && pieces >= 12, fautes.slice(0, 8).join(' | '));
+  }
+}
+
 console.log('');
 if (echecs) {
   console.error(`✘ ${echecs} vérification(s) en échec.\n`);
