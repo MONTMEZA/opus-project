@@ -18258,7 +18258,10 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
     /* Relecture CODE-2 de 2c-3b-4a (texte de la relecture, à montrer au
        propriétaire) : le pied d'une liste coupée dit l'ordre RÉEL. */
     piedTronque: 'Opus n’affiche que % devis : d’abord les documents à ranger, puis les brouillons, puis les devis validés, les plus récents d’abord dans chaque groupe. Les autres ne sont pas affichés.',
-    listeVide: 'Vos devis restent ici, en brouillon ou validés. Rien ne part chez un client : l’envoi viendra dans une prochaine version d’Opus.',
+    /* 2c-4b (cahier 2c-4 v3 §4.7), CHANGÉS EN LE DISANT, ici et dans
+       `devis.js` : `listeVide`, `ficheFige`, `ficheARanger` (E19) et
+       `suppressionCorps` (E18, DROIT-M10) — l'envoi existe. */
+    listeVide: 'Vos devis restent ici, en brouillon ou validés. Sur iPhone, la fiche d’un devis validé, une fois son document rangé, vous permet de l’envoyer à votre client par l’application de votre choix.',
     valideLe: 'validé le %',
     carteValide: 'Ouvrir le devis validé %, %',
     carteARanger: ', document à ranger',
@@ -18280,9 +18283,9 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
     ficheTitre: 'DEVIS %',
     ficheValideLe: 'Validé le %',
     ficheValable: ' · valable % à compter de cette date',
-    ficheFige: 'Ce devis est validé : il ne se modifie plus. Rien n’a été envoyé à votre client.',
+    ficheFige: 'Ce devis est validé : il ne se modifie plus. Opus ne garde aucune trace de ce que vous envoyez à votre client.',
     ficheEssai: 'Il a été validé pendant l’essai d’Opus : ses pages portent « Document d’essai — sans valeur », et le garderont.',
-    ficheARanger: 'Son document n’est pas encore rangé dans votre espace privé.',
+    ficheARanger: 'Son document n’est pas encore rangé dans votre espace privé. Pour l’envoyer à votre client, rangez-le d’abord.',
     ficheLecture: 'Lecture du devis…',
     ficheLectureImpossible: 'Lecture impossible',
     ficheSansBloc: 'la copie figée de ce devis n’a pas pu être lue : réessayez.',
@@ -18290,7 +18293,7 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
     ficheRevenir: 'Revenir',
     supprimer: 'Supprimer ce devis',
     suppressionTitre: 'Supprimer ce devis validé ?',
-    suppressionCorps: 'Il partira en entier, avec son document. Vous ne pourrez plus prouver ce que vous aviez validé. Son numéro (%) ne sera redonné à aucun autre devis de ce compte.',
+    suppressionCorps: 'Il sera supprimé d’Opus en entier, avec son document. Vous ne pourrez plus prouver ce que vous aviez validé. S’il est déjà parti chez votre client, sa copie y reste. Son numéro (%) ne sera redonné à aucun autre devis de ce compte.',
     suppressionConfirmer: 'Supprimer définitivement',
     suppressionAnnuler: 'Annuler',
     suppressionEnCours: 'Suppression…',
@@ -23510,6 +23513,7 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
      lui donne : c'est pourquoi l'oracle (4b.1 a à c) juge les CHEMINS. */
   {
     const CA4B = await import('../src/lib/composition-apercu.js');
+    const ET4B = await import('../src/lib/etapes-apercu.js');
     const composer = (i) => DOC4B.documentDuDevis(i, { logo: null });
     const ligneEn = (i) => chainesDuDocument(composer(i)).includes(LIGNE_DECENNALE_ECRITE);
     const fautes = [];
@@ -23517,7 +23521,7 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
       ...JSON.parse(lire('supabase/cas-instantane.json')).cas.filter((c) => c.base).map((c) => [`situation ${c.n}`, c.base]),
       ...VAR4B.VARIANTES_DES_PIECES.map((v) => [v.nom, instantaneDeLaVariante(v)]),
     ];
-    const total = { decennale: 0, signes: 0, sousTraitants: 0 };
+    const total = { decennale: 0, signes: 0, sousTraitants: 0, phrases: 0 };
     for (const [nom, i] of instantanes) {
       let doc; let r;
       try { doc = composer(i); r = DOC4B.piecesCiteesParLaPage(i); } catch (e) { fautes.push(`${nom} : LÈVE (${e && e.message})`); continue; }
@@ -23540,14 +23544,35 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
       const faits = CA4B.faitsDeLApercu(i, doc);
       if (faits.decennale !== (r.decennale.length > 0)) fautes.push(`${nom} : faitsDeLApercu.decennale ${faits.decennale}`);
       if (faits.justificatifs !== r.signes.length + r.sousTraitants.length) fautes.push(`${nom} : faitsDeLApercu.justificatifs ${faits.justificatifs}`);
+      /* E20 (cahier 2c-4 v3 §4.7, §6.2, S94) : la phrase de l'aperçu
+         (`phraseDesPiecesAJoindre`, sur les faits de LA page) annonce les
+         pièces de `piecesCiteesParLaPage` sur le MÊME instantané — la
+         décennale si et seulement si au moins une est citée, et le NOMBRE
+         des justificatifs de label (un : le singulier ; deux ou plus : le
+         pluriel ; aucun : rien), écrit en toutes lettres ici. */
+      const nPieces = r.signes.length + r.sousTraitants.length;
+      const phrase = ET4B.phraseDesPiecesAJoindre(ET4B.faitsDeLaPage(faits).decennale, ET4B.faitsDeLaPage(faits).justificatifs);
+      const attendue = (() => {
+        const fin = (pr) => ` : sur iPhone, la fiche du devis validé ${pr} préparera avec lui pour l’envoi.`;
+        const lesJ = nPieces >= 2 ? 'les justificatifs de label' : 'le justificatif de label';
+        if (r.decennale.length && nPieces) return `L’attestation décennale et ${lesJ} ne sont pas encore joints${fin('les')}`;
+        if (r.decennale.length) return `L’attestation décennale n’est pas encore jointe${fin('la')}`;
+        if (nPieces >= 2) return `Les justificatifs de label ne sont pas encore joints${fin('les')}`;
+        if (nPieces === 1) return `Le justificatif de label n’est pas encore joint${fin('le')}`;
+        return null;
+      })();
+      if (phrase !== attendue) fautes.push(`${nom} : l’aperçu dit ${json(phrase)} pour ${r.decennale.length} décennale(s) et ${nPieces} justificatif(s)`);
+      if (phrase) total.phrases += 1;
       total.decennale += r.decennale.length; total.signes += r.signes.length; total.sousTraitants += r.sousTraitants.length;
     }
     verifier(`4b.1 d (T8) sur ${instantanes.length} instantanés (les situations de la vraie base et les variantes), la page et `
       + 'piecesCiteesParLaPage disent les MÊMES pièces : la ligne de la décennale ⇔ au moins une décennale, et les décennales rendues = '
       + 'celles que la page cite ; autant de phrases de signes et de sous-traitants que de signes et de sous-traitants rendus, dans le même '
-      + 'ordre (l’intitulé, la raison sociale) ; faitsDeLApercu compte les mêmes pièces de label et dit la même chose de la décennale — '
-      + `${total.decennale} décennales, ${total.signes} signes, ${total.sousTraitants} sous-traitants`,
-    fautes.length === 0 && instantanes.length >= 50 && total.decennale >= 20 && total.signes >= 20 && total.sousTraitants >= 20,
+      + 'ordre (l’intitulé, la raison sociale) ; faitsDeLApercu compte les mêmes pièces de label et dit la même chose de la décennale ; et '
+      + '(E20, 2c-4b) la phrase de l’aperçu annonce exactement ces pièces — '
+      + `${total.decennale} décennales, ${total.signes} signes, ${total.sousTraitants} sous-traitants, ${total.phrases} phrases d’aperçu`,
+    fautes.length === 0 && instantanes.length >= 50 && total.decennale >= 20 && total.signes >= 20 && total.sousTraitants >= 20
+      && total.phrases >= 20,
     fautes.slice(0, 6).join(' | '));
   }
 

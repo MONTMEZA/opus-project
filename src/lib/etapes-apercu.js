@@ -411,11 +411,11 @@ export function phraseDesPiecesAJoindre(decennale, justificatifs) {
   const n = Number.isInteger(justificatifs) && justificatifs > 0 ? justificatifs : 0;
   const pieces = n >= 2 ? 'les justificatifs de label' : 'le justificatif de label';
   if (decennale === true && n) {
-    return `L’attestation décennale et ${pieces} ne sont pas encore joints : ils partiront avec le devis quand vous l’enverrez.`;
+    return `L’attestation décennale et ${pieces} ne sont pas encore joints : sur iPhone, la fiche du devis validé les préparera avec lui pour l’envoi.`;
   }
-  if (decennale === true) return 'L’attestation décennale n’est pas encore jointe : elle partira avec le devis quand vous l’enverrez.';
-  if (n >= 2) return 'Les justificatifs de label ne sont pas encore joints : ils partiront avec le devis quand vous l’enverrez.';
-  if (n === 1) return 'Le justificatif de label n’est pas encore joint : il partira avec le devis quand vous l’enverrez.';
+  if (decennale === true) return 'L’attestation décennale n’est pas encore jointe : sur iPhone, la fiche du devis validé la préparera avec lui pour l’envoi.';
+  if (n >= 2) return 'Les justificatifs de label ne sont pas encore joints : sur iPhone, la fiche du devis validé les préparera avec lui pour l’envoi.';
+  if (n === 1) return 'Le justificatif de label n’est pas encore joint : sur iPhone, la fiche du devis validé le préparera avec lui pour l’envoi.';
   return null;
 }
 

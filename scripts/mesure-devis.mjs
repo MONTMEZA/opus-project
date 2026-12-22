@@ -11385,15 +11385,17 @@ const remisLe4a = (id) => (GRAINES_4A.validations.find((v) => v.devisId === id) 
 const JOUR_VALIDE_4A = jourDeParis4a(remisLe4a(DEVIS_DEMO_IDS.valide));
 const JOUR_A_RANGER_4A = jourDeParis4a(remisLe4a(DEVIS_DEMO_IDS.aRanger));
 /* Les textes de la fiche et de la suppression, en toutes lettres (cahier §6.4,
-   §6.5 ; `TEXTES_DE_LA_VALIDATION` les porte, `verifier-devis` B.1 compare). */
-const FIGE_4A = 'Ce devis est validé : il ne se modifie plus. Rien n’a été envoyé à votre client.';
+   §6.5 ; `TEXTES_DE_LA_VALIDATION` les porte, `verifier-devis` B.1 compare).
+   2c-4b (cahier 2c-4 v3 §4.7), CHANGÉS EN LE DISANT : `FIGE_4A`,
+   `A_RANGER_4A` (E19) et `CORPS_4A` (E18). */
+const FIGE_4A = 'Ce devis est validé : il ne se modifie plus. Opus ne garde aucune trace de ce que vous envoyez à votre client.';
 const ESSAI_4A = 'Il a été validé pendant l’essai d’Opus : ses pages portent « Document d’essai — sans valeur », et le garderont.';
-const A_RANGER_4A = 'Son document n’est pas encore rangé dans votre espace privé.';
+const A_RANGER_4A = 'Son document n’est pas encore rangé dans votre espace privé. Pour l’envoyer à votre client, rangez-le d’abord.';
 const ECHEC_DOCUMENT_4A = 'Le document de ce devis n’a pas pu être retiré : rien n’a été supprimé. Réessayez.';
 const ECHEC_DEVIS_4A = 'Le document a été retiré, mais pas le devis : il reste validé, et son document est à ranger. Réessayez la suppression.';
 const FAITE_4A = 'Devis DEV-2026-0001 supprimé. Son numéro ne sera redonné à aucun autre devis de ce compte.';
-const CORPS_4A = 'Il partira en entier, avec son document. Vous ne pourrez plus prouver ce que vous aviez validé. Son numéro '
-  + '(DEV-2026-0001) ne sera redonné à aucun autre devis de ce compte.';
+const CORPS_4A = 'Il sera supprimé d’Opus en entier, avec son document. Vous ne pourrez plus prouver ce que vous aviez validé. S’il est '
+  + 'déjà parti chez votre client, sa copie y reste. Son numéro (DEV-2026-0001) ne sera redonné à aucun autre devis de ce compte.';
 /* 2c-3b-4b (étape F, plan v2 §F.4), CHANGÉ EN LE DISANT : la section 4a
    PERD `RIEN_DE_4B` (« ce qui vient en 4b, et que rien en 4a ne doit
    montrer ») — 4b existe. Ce qui reste vrai, et que la fiche garde au
@@ -11401,6 +11403,9 @@ const CORPS_4A = 'Il partira en entier, avec son document. Vous ne pourrez plus 
    validation (« Rouvrir » et « Ranger le document » vivent sur l'iPhone
    seulement : la fiche dit leurs phrases « sur iPhone » ; « Valider et
    numéroter » vit dans l'aperçu), et l'envoi n'existe nulle part (2c-4).
+   2c-4b (cahier 2c-4 v3 §4.5.1) : l'envoi existe, sur l'iPhone SEULEMENT ;
+   au navigateur, la fiche d'un devis rangé dit « s’ouvre sur iPhone » puis
+   « Pour l’envoyer… », sans aucun bouton — la règle tient toujours ici.
    La règle se juge désormais sur les BOUTONS (leur nom accessible), plus
    sur le texte : la section 4b, elle, lit « Ranger le document » dans un
    bandeau. */

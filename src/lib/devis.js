@@ -9062,7 +9062,7 @@ export const TEXTES_DE_LA_VALIDATION = Object.freeze({
      « vos 200 devis les plus récents », faux dès que la liste est coupée.
      Texte de la relecture, à montrer au propriétaire. */
   piedTronque: 'Opus n’affiche que % devis : d’abord les documents à ranger, puis les brouillons, puis les devis validés, les plus récents d’abord dans chaque groupe. Les autres ne sont pas affichés.',
-  listeVide: 'Vos devis restent ici, en brouillon ou validés. Rien ne part chez un client : l’envoi viendra dans une prochaine version d’Opus.',
+  listeVide: 'Vos devis restent ici, en brouillon ou validés. Sur iPhone, la fiche d’un devis validé, une fois son document rangé, vous permet de l’envoyer à votre client par l’application de votre choix.',
   valideLe: 'validé le %',
   carteValide: 'Ouvrir le devis validé %, %',
   carteARanger: ', document à ranger',
@@ -9086,9 +9086,9 @@ export const TEXTES_DE_LA_VALIDATION = Object.freeze({
   ficheTitre: 'DEVIS %',
   ficheValideLe: 'Validé le %',
   ficheValable: ' · valable % à compter de cette date',
-  ficheFige: 'Ce devis est validé : il ne se modifie plus. Rien n’a été envoyé à votre client.',
+  ficheFige: 'Ce devis est validé : il ne se modifie plus. Opus ne garde aucune trace de ce que vous envoyez à votre client.',
   ficheEssai: 'Il a été validé pendant l’essai d’Opus : ses pages portent « Document d’essai — sans valeur », et le garderont.',
-  ficheARanger: 'Son document n’est pas encore rangé dans votre espace privé.',
+  ficheARanger: 'Son document n’est pas encore rangé dans votre espace privé. Pour l’envoyer à votre client, rangez-le d’abord.',
   ficheLecture: 'Lecture du devis…',
   ficheLectureImpossible: 'Lecture impossible',
   ficheSansBloc: 'la copie figée de ce devis n’a pas pu être lue : réessayez.',
@@ -9100,7 +9100,7 @@ export const TEXTES_DE_LA_VALIDATION = Object.freeze({
      mot. « de ce compte » : le compteur part avec le compte (DR-M7). */
   supprimer: 'Supprimer ce devis',
   suppressionTitre: 'Supprimer ce devis validé ?',
-  suppressionCorps: 'Il partira en entier, avec son document. Vous ne pourrez plus prouver ce que vous aviez validé. Son numéro (%) ne sera redonné à aucun autre devis de ce compte.',
+  suppressionCorps: 'Il sera supprimé d’Opus en entier, avec son document. Vous ne pourrez plus prouver ce que vous aviez validé. S’il est déjà parti chez votre client, sa copie y reste. Son numéro (%) ne sera redonné à aucun autre devis de ce compte.',
   suppressionConfirmer: 'Supprimer définitivement',
   suppressionAnnuler: 'Annuler',
   suppressionEnCours: 'Suppression…',

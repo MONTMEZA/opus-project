@@ -10388,13 +10388,18 @@ await sousGarde('H.2', async () => {
   const A9 = 'Votre logo n’a pas pu être lu : cet aperçu est fait sans lui. Fermez cet aperçu et rouvrez-le ; s’il manque encore, '
     + 'renvoyez-le dans « Mon entreprise ».';
   const X = 'Cet exemple est inventé : il ne se remet jamais.';
-  const DEC = 'L’attestation décennale n’est pas encore jointe : elle partira avec le devis quand vous l’enverrez.';
-  const J1 = 'Le justificatif de label n’est pas encore joint : il partira avec le devis quand vous l’enverrez.';
-  const J2 = 'Les justificatifs de label ne sont pas encore joints : ils partiront avec le devis quand vous l’enverrez.';
-  const DJ1 = 'L’attestation décennale et le justificatif de label ne sont pas encore joints : ils partiront avec le devis quand '
-    + 'vous l’enverrez.';
-  const DJ2 = 'L’attestation décennale et les justificatifs de label ne sont pas encore joints : ils partiront avec le devis quand '
-    + 'vous l’enverrez.';
+  /* 2c-4b (cahier 2c-4 v3 §4.7, E20), CHANGÉ EN LE DISANT : les pièces ne
+     « partiront » plus d'elles-mêmes « quand vous l'enverrez » — c'est la
+     fiche du devis validé, sur iPhone, qui les prépare avec lui pour
+     l'envoi. */
+  const DEC = 'L’attestation décennale n’est pas encore jointe : sur iPhone, la fiche du devis validé la préparera avec lui pour l’envoi.';
+  const J1 = 'Le justificatif de label n’est pas encore joint : sur iPhone, la fiche du devis validé le préparera avec lui pour l’envoi.';
+  const J2 = 'Les justificatifs de label ne sont pas encore joints : sur iPhone, la fiche du devis validé les préparera avec lui pour '
+    + 'l’envoi.';
+  const DJ1 = 'L’attestation décennale et le justificatif de label ne sont pas encore joints : sur iPhone, la fiche du devis validé les '
+    + 'préparera avec lui pour l’envoi.';
+  const DJ2 = 'L’attestation décennale et les justificatifs de label ne sont pas encore joints : sur iPhone, la fiche du devis validé '
+    + 'les préparera avec lui pour l’envoi.';
   const NEUF = ORACLE_ECRAN.neuf;
   const FICHIER = ORACLE_ECRAN.fichier;
   const vrai = (o = {}) => ({ exemple: false, decennale: false, justificatifs: 0, neuf: false, ...o });

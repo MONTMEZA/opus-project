@@ -4650,7 +4650,12 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
   const { PHRASES_DU_DEVIS_VALIDE } = await import('../src/lib/fabrication-apercu.js');
   const { TEXTES_DE_L_ECRAN } = await import('../src/lib/etapes-apercu.js');
   /* N28bis : les 41 clés de 4a, EN TOUTES LETTRES ; chaque clé de
-     `TEXTES_DE_LA_VALIDATION` est classée « de 4a » ou « de 4b ». */
+     `TEXTES_DE_LA_VALIDATION` est classée « de 4a » ou « de 4b ».
+     2c-4b (cahier 2c-4 v3 §4.7, commit 6) : `listeVide`, `ficheFige`,
+     `ficheARanger` et `suppressionCorps` ont changé de texte ; elles
+     RESTENT classées « de 4a » (N28bis garde 83 clés) — la règle de 4b ne
+     les juge pas. Elles entreront dans `TEXTES_2C4`, jugées par la règle de
+     vocabulaire de 2c-4 (§8.3), avec les contrôles de 2c-4 (commit 8). */
   const CLES_4A = ['pastilleBrouillon', 'pastilleValide', 'pastilleARanger', 'titreDevis', 'titreBrouillons', 'piedTronque', 'listeVide',
     'valideLe', 'carteValide', 'carteARanger', 'sansNumero', 'sesDevisValide', 'sesDevisValideSansDate', 'sesDevisLibelleValide', 'copieFigee',
     'unValide', 'plusieursValides', 'ouvrirLeValide', 'ouvrirLeValideLibelle', 'ficheTitre', 'ficheValideLe', 'ficheValable', 'ficheFige',
