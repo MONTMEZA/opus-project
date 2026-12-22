@@ -110,6 +110,16 @@ export function typeDeFichier(source, typeConnu = null) {
   return { ext: 'jpg', type: typeConnu || 'image/jpeg' };
 }
 
+/** « 182 ko », « 2,4 Mo » — jamais un nombre d'octets brut. (Déménagée de
+ *  `ConversationScreen.js` au caractère près, étape 2c-4b, cahier v3
+ *  §4.1.3 : l'envoi d'un devis dit aussi le poids de ses fichiers, et
+ *  `envoi-devis.js` doit pouvoir l'importer sans charger un écran.) */
+export function poidsLisible(octets) {
+  if (!octets) return '';
+  if (octets < 1024 * 1024) return `${Math.max(1, Math.round(octets / 1024))} ko`;
+  return `${(octets / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
+}
+
 /**
  * Un morceau de chemin de stockage SÛR.
  *

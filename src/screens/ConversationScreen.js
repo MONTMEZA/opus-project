@@ -17,13 +17,9 @@ import { cadreApercuMessage } from '../lib/cadre';
 import { refusPiece, urlPiece, urlsPieces } from '../lib/api';
 import * as retour from '../lib/retour';
 import { messageClair } from '../lib/erreurs';
-
-/** « 182 ko », « 2,4 Mo » — jamais un nombre d'octets brut. */
-export function poidsLisible(octets) {
-  if (!octets) return '';
-  if (octets < 1024 * 1024) return `${Math.max(1, Math.round(octets / 1024))} ko`;
-  return `${(octets / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
-}
+/* « 182 ko », « 2,4 Mo » : la règle vit dans `types-fichiers.js` depuis
+   2c-4b (l'envoi d'un devis s'en sert aussi). */
+import { poidsLisible } from '../lib/types-fichiers';
 
 /**
  * LA PIÈCE JOINTE, DANS LA BULLE.

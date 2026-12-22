@@ -185,8 +185,10 @@ const aCompleter = (quoi) => `${PREFIXE_MANQUE}${quoi}]`;
 
 /* Le nom de la décennale DANS une phrase, tiré de `NATURES_ASSURANCE` (donc
    de `pieces-justificatives.js`), jamais recopié — la règle de
-   `verifier-pieces` ; sa première lettre en minuscule. */
-const DECENNALE_DANS_LA_PHRASE = (() => {
+   `verifier-pieces` ; sa première lettre en minuscule. Exporté depuis 2c-4b :
+   l'envoi d'un devis remplit la même place `{assuranceDecennale}` dans ses
+   textes (`envoi-devis.js`, la « porte des noms »), sans réécrire la règle. */
+export const DECENNALE_DANS_LA_PHRASE = (() => {
   const n = NATURES_ASSURANCE.find((x) => x.cle === 'decennale');
   return n ? `${n.libelle.charAt(0).toLowerCase()}${n.libelle.slice(1)}` : 'assurance';
 })();
@@ -672,6 +674,16 @@ export function piecesCiteesParLaPage(instantane) {
   });
 }
 
+/** LE NOM DE L'ENTREPRISE, TEL QUE L'EN-TÊTE L'IMPRIME (2c-4b) : la
+ *  première ligne de `enteteImprimeDetaille`, quand c'est son nom et pas un
+ *  marqueur — celui des coordonnées de la rétractation, du formulaire et des
+ *  signatures, et celui du message d'accompagnement de l'envoi
+ *  (`envoi-devis.js`). Écrit UNE fois ; `null` quand il manque. */
+export function nomImprimeDeLEntete(entete) {
+  const premiere = entete && Array.isArray(entete.identite) ? entete.identite[0] : null;
+  return premiere && premiere.genre === 'nom' && premiere.cle == null ? premiere.texte : null;
+}
+
 export function documentDuDevis(instantane, reglages = {}) {
   return composerLeDocument(instantane, reglages, null);
 }
@@ -804,8 +816,7 @@ function composerLeDocument(instantane, reglages, valide) {
   /* Le NOM de l'entreprise, tel que l'en-tête l'imprime (sa première ligne,
      quand ce n'est pas un marqueur) : celui des coordonnées de la
      rétractation, du formulaire et des signatures. */
-  const premiere = entete.identite[0];
-  const nomImprime = premiere && premiere.genre === 'nom' && premiere.cle == null ? premiere.texte : null;
+  const nomImprime = nomImprimeDeLEntete(entete);
   const contact = {
     nom: nomImprime,
     etablissement: i.entreprise || i.emetteur ? adresseImprimee(i.entreprise, i.emetteur).etablissement : [],

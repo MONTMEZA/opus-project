@@ -21403,15 +21403,25 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
 
   /* Les identifiants écrits ICI en toutes lettres, jamais lus dans le
      fichier jugé : une liste changée dans `envoi-devis.js` seul rougit. */
-  const EXCLUES_ATTENDUES = ['com.apple.UIKit.activity.SaveToCameraRoll', 'com.apple.UIKit.activity.AssignToContact'];
+  /* 2c-4b (22/12) : « Annoter » (`MarkupAsPDF`) y entre, la sonde l'ayant VU
+     dans la feuille de l'iPhone du propriétaire (T6) — changé EN LE DISANT. */
+  const EXCLUES_ATTENDUES = ['com.apple.UIKit.activity.SaveToCameraRoll', 'com.apple.UIKit.activity.AssignToContact',
+    'com.apple.UIKit.activity.MarkupAsPDF'];
   const JETON = '0b0c1d2e-3f40-4a51-8b62-73849a5b6c7d';
   const CACHES = 'file:///var/mobile/Containers/Data/Application/6F1C2D3E-4A5B-4C6D-8E7F-90A1B2C3D4E5/Library/Caches';
   const DOSSIER = `${CACHES}/devis-envois/${JETON}/`;
   const DOSSIER_SANS_BARRE = `${CACHES}/devis-envois/${JETON}`;
   const NOM_PDF = 'Essai du partage Opus - fichier invente 1.pdf';
-  const NOM_PNG = 'Essai du partage Opus - fichier inventé 2.png';
+  /* 2c-4b (22/12) : le second nom n'est plus accentué — sous un nom
+     accentué, la feuille ne s'ouvrait pas sur l'iPhone (la sonde, question
+     7), et `estUnNomDeFichierPrepare` refuse désormais tout caractère hors de
+     l'ASCII imprimable (T10). L'ancien nom reste, À PART : `nomsDans`
+     (`fichiers-envoi.js`) le relit toujours tel quel (4a.8), et la feuille ne
+     l'accepte plus (4a.2). Changé EN LE DISANT. */
+  const NOM_PNG = 'Essai du partage Opus - fichier invente 2.png';
+  const NOM_ACCENTUE = 'Essai du partage Opus - fichier inventé 2.png';
   const URL_PDF = `${DOSSIER}Essai%20du%20partage%20Opus%20-%20fichier%20invente%201.pdf`;
-  const URL_PNG = `${DOSSIER}Essai%20du%20partage%20Opus%20-%20fichier%20invent%C3%A9%202.png`;
+  const URL_PNG = `${DOSSIER}Essai%20du%20partage%20Opus%20-%20fichier%20invente%202.png`;
 
   /* ---------------------------------------------------------------- */
   /* 4a.0 LE FICHIER : il n'importe RIEN, ne lit aucune horloge, n'écrit */
@@ -21450,33 +21460,64 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
       ts.forEachChild(n, visiter);
     };
     visiter(ARBRE_ENV);
+    /* 2c-4b (22/12) — changé EN LE DISANT : le fichier complet importe
+       désormais, NOM PAR NOM, cinq fichiers PURS que `node` ouvre (la règle
+       des pièces, les textes et le remplissage, l'en-tête imprimé, le poids
+       lisible, la reconnaissance d'un échec réseau et d'un objet absent) ;
+       jamais React, jamais le stockage, ni `require`, ni `import()`. Ses
+       exports sont ceux de 2c-4a, plus ceux de 2c-4b, nom par nom. */
     const EXPORTS_2C4A = ['ACTIVITES_EXCLUES', 'DOSSIER_DES_ENVOIS', 'estUnDossierDEnvoi', 'estUnNomDeFichierPrepare', 'issueDuPartage',
       'optionsDuPartage', 'urlsPourLaFeuille'];
-    verifier('4a.0 `envoi-devis.js` n’importe RIEN (ni `import`, ni `require`, ni `import()`) et ne lit aucune horloge : `node` le fait '
-      + 'tourner tel quel ; ses exports sont ceux de 2c-4a, nom par nom (2c-4b les complète EN LE DISANT ici)',
-    !chargeQuelqueChose(SRC_ENV) && !HORLOGE.test(SRC_ENV) && json([...exports].sort()) === json([...EXPORTS_2C4A].sort())
-      && json(Object.keys(ENV).sort()) === json([...EXPORTS_2C4A].sort()),
-    `charge ${chargeQuelqueChose(SRC_ENV)} ; horloge ${(SRC_ENV.match(HORLOGE) || ['aucune'])[0]} ; exports ${json(exports)}`);
+    const EXPORTS_2C4B = ['TEXTES_DE_L_ENVOI', 'empreinteDeLEtag', 'piecesADonner', 'typeTransmis', 'nomDuFichier', 'nomsDesFichiers',
+      'alerteDecennale', 'classerUnEchec', 'delaiPour', 'avancementLisible', 'avisDesFichiers', 'messageDAccompagnement',
+      'contenuDuVolet', 'VOLET_AU_REPOS', 'voletApres', 'OUTILS_DE_L_ENVOI', 'preparerLEnvoi'];
+    const TOUS_LES_EXPORTS = [...EXPORTS_2C4A, ...EXPORTS_2C4B].sort();
+    const IMPORTS_PERMIS = {
+      './document-devis.js': ['DECENNALE_DANS_LA_PHRASE', 'FORME_DU_NUMERO_VALIDE', 'nomImprimeDeLEntete', 'piecesCiteesParLaPage'],
+      './devis.js': ['AVIS_DU_DEVIS', 'TEXTES_DE_LA_VALIDATION', 'remplirTexte'],
+      './emetteur.js': ['enteteImprimeDetaille'],
+      './types-fichiers.js': ['poidsLisible'],
+      './erreurs.js': ['estUnProblemeDeReseau', 'objetIntrouvable'],
+    };
+    const importsLus = {};
+    let importsDautreForme = 0;
+    for (const n of ARBRE_ENV.statements) {
+      if (!ts.isImportDeclaration(n)) continue;
+      const de = n.moduleSpecifier.text;
+      const c = n.importClause;
+      if (!c || c.name || !c.namedBindings || !ts.isNamedImports(c.namedBindings)) { importsDautreForme += 1; continue; }
+      importsLus[de] = [...(importsLus[de] || []), ...c.namedBindings.elements.map((e) => (e.propertyName ? '(renommé)' : e.name.text))].sort();
+    }
+    const sansImports = SRC_ENV.replace(/^import\s*\{[^}]*\}\s*from\s*'[^']+';$/gm, '');
+    verifier('4a.0 `envoi-devis.js` n’importe QUE cinq fichiers purs, nom par nom (document-devis.js, devis.js, emetteur.js, '
+      + 'types-fichiers.js, erreurs.js — 2c-4b, changé EN LE DISANT), ni `require`, ni `import()`, et ne lit aucune horloge : `node` le '
+      + 'fait tourner tel quel ; ses exports sont ceux de 2c-4a et de 2c-4b, nom par nom',
+    importsDautreForme === 0 && isDeepStrictEqual(Object.fromEntries(Object.entries(importsLus).sort()), Object.fromEntries(Object.entries(IMPORTS_PERMIS).sort()))
+      && !chargeQuelqueChose(sansImports) && !HORLOGE.test(SRC_ENV) && json([...exports].sort()) === json(TOUS_LES_EXPORTS)
+      && json(Object.keys(ENV).sort()) === json(TOUS_LES_EXPORTS),
+    `imports ${json(importsLus)} (${importsDautreForme} d’une autre forme) ; charge encore ${chargeQuelqueChose(sansImports)} ; horloge `
+      + `${(SRC_ENV.match(HORLOGE) || ['aucune'])[0]} ; exports ${json(exports)}`);
     verifier('4a.0 bis (T5, CTL-6, CTL-5) le code n’écrit ni `anchor` ni `saveToFiles`, ne connaît pas « User did not share », écrit '
       + '`failOnCancel` UNE fois, `failOnCancel: false` ; ses seules lectures d’un `message` sont le texte reçu par `optionsDuPartage` '
-      + '(`{ message } = entree`) et `r.message`, l’activité, UNE fois, dans `issueDuPartage` — jamais le message d’une erreur',
+      + '(`{ message } = entree`), `r.message`, l’activité, UNE fois, dans `issueDuPartage`, et (2c-4b, changé EN LE DISANT) '
+      + '`e.message`, UNE fois, dans `classerUnEchec`, qui le lit pour CLASSER et ne le rend jamais',
     !/\banchor\b|\bsaveToFiles\b/.test(SRC_ENV) && !/User did not share/.test(SRC_ENV)
       && (SRC_ENV.match(/\bfailOnCancel\b/g) || []).length === 1 && /\bfailOnCancel\s*:\s*false\b/.test(SRC_ENV)
-      && json(lecturesDeMessage) === json(['{ message } de entree dans optionsDuPartage', 'r.message dans issueDuPartage']),
+      && json(lecturesDeMessage) === json(['{ message } de entree dans optionsDuPartage', 'r.message dans issueDuPartage', 'e.message dans classerUnEchec']),
     `lectures de .message : ${json(lecturesDeMessage)}`);
   }
 
   /* ---------------------------------------------------------------- */
-  /* 4a.1 LES ACTIONS EXCLUES (T6) : gelées, les deux identifiants      */
+  /* 4a.1 LES ACTIONS EXCLUES (T6) : gelées, les trois identifiants     */
   /*      COMPLETS — un nom court ne retirerait rien, sans erreur ;      */
-  /*      « Annoter » pas encore (la sonde doit le voir).                */
+  /*      « Annoter » depuis 2c-4b (la sonde l'a vu, 22/12).             */
   /* ---------------------------------------------------------------- */
   verifier('4a.1 (T6) `ACTIVITES_EXCLUES` est gelée et vaut exactement « com.apple.UIKit.activity.SaveToCameraRoll », '
-    + '« com.apple.UIKit.activity.AssignToContact » — identifiants COMPLETS, passés tels quels à iOS ; « MarkupAsPDF » (« Annoter ») '
-    + 'n’y est pas encore : la sonde doit pouvoir le voir dans la feuille',
+    + '« com.apple.UIKit.activity.AssignToContact », « com.apple.UIKit.activity.MarkupAsPDF » — identifiants COMPLETS, passés tels '
+    + 'quels à iOS ; « Annoter » y est depuis 2c-4b : la sonde l’a vu dans la feuille de l’iPhone (22/12) — changé EN LE DISANT',
   Object.isFrozen(ENV.ACTIVITES_EXCLUES) && json([...ENV.ACTIVITES_EXCLUES]) === json(EXCLUES_ATTENDUES)
     && ENV.ACTIVITES_EXCLUES.every((x) => /^com\.apple\.UIKit\.activity\.[A-Za-z]+$/.test(x))
-    && !ENV.ACTIVITES_EXCLUES.some((x) => /MarkupAsPDF/.test(x)) && ENV.DOSSIER_DES_ENVOIS === 'devis-envois',
+    && ENV.ACTIVITES_EXCLUES.some((x) => /MarkupAsPDF/.test(x)) && ENV.DOSSIER_DES_ENVOIS === 'devis-envois',
   json(ENV.ACTIVITES_EXCLUES));
 
   /* ---------------------------------------------------------------- */
@@ -21493,14 +21534,19 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
     const NOMS_REFUSES = [['vide', ''], ['plus de 200 caractères', 'x'.repeat(201)], ['« . »', '.'], ['« .. »', '..'],
       ['caché', '.cache.pdf'], ['une barre oblique', 'a/b.pdf'], ['une barre inverse', 'a\\b.pdf'], ['« % »', 'a%20b.pdf'],
       ['« ? »', 'a?.pdf'], ['« # »', 'a#.pdf'], ['un saut de ligne', `a${NL}b.pdf`], ['un caractère nul', `a${NUL}.pdf`],
-      ['un DEL', `a${DEL}.pdf`], ['un nombre', 42], ['null', null], ['undefined', undefined]];
+      ['un DEL', `a${DEL}.pdf`], ['un nombre', 42], ['null', null], ['undefined', undefined],
+      /* 2c-4b (22/12, la sonde, question 7) : un accent, sous ses deux formes,
+         une espace insécable, un caractère hors du plan de base. */
+      ['un accent (l’ancien nom de la sonde)', NOM_ACCENTUE], ['un accent décomposé', `invente${String.fromCharCode(0x301)} 2.png`],
+      ['une espace insécable', `Devis${String.fromCharCode(160)}DEV-2026-0002.pdf`], ['un caractère hors du plan de base', `a${String.fromCodePoint(0x1f600)}.pdf`]];
     const fauxNoms = [
       ...NOMS_ACCEPTES.filter((n) => !ENV.estUnNomDeFichierPrepare(n)).map((n) => `refusé à tort : ${json(n).slice(0, 60)}`),
       ...NOMS_REFUSES.filter(([, n]) => ENV.estUnNomDeFichierPrepare(n)).map(([q]) => `accepté à tort : ${q}`),
     ];
-    verifier('4a.2 `estUnNomDeFichierPrepare` accepte les noms de la sonde (accents et espaces compris) et ceux que nommera 2c-4b, et '
-      + 'refuse le vide, plus de 200 caractères, « . », « .. », un nom caché, une barre oblique ou inverse, « % », « ? », « # », un '
-      + 'caractère de contrôle, et ce qui n’est pas une chaîne',
+    verifier('4a.2 `estUnNomDeFichierPrepare` accepte les noms de la sonde et ceux que nomme 2c-4b (espaces comprises), et refuse le '
+      + 'vide, plus de 200 caractères, « . », « .. », un nom caché, une barre oblique ou inverse, « % », « ? », « # », un caractère de '
+      + 'contrôle, ce qui n’est pas une chaîne, et (2c-4b, la sonde du 22/12) TOUT caractère hors de l’ASCII imprimable — un accent, '
+      + 'sous ses deux formes, une espace insécable compris',
     fauxNoms.length === 0, fauxNoms.join(' | '));
 
     const DOSSIERS_ACCEPTES = [DOSSIER, DOSSIER_SANS_BARRE, `file:///private/var/mobile/Application%20Support/x/devis-envois/${JETON}/`];
@@ -21547,7 +21593,7 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
     const u2 = ENV.urlsPourLaFeuille(attendus, [NOM_PDF, NOM_PNG], DOSSIER_SANS_BARRE);
     const relus = (u1 || []).map((u) => decodeURIComponent(u.slice(u.lastIndexOf('/') + 1)));
     verifier('4a.3 `urlsPourLaFeuille` rend les adresses RECONSTRUITES depuis le dossier et les noms attendus, dans l’ordre ATTENDU (pas '
-      + 'celui du dossier), chaque nom en `encodeURIComponent` (espaces et accents) — avec ou sans barre finale au dossier ; et ces '
+      + 'celui du dossier), chaque nom en `encodeURIComponent` (les espaces) — avec ou sans barre finale au dossier ; et ces '
       + 'adresses sont celles qu’`optionsDuPartage` accepte',
     isDeepStrictEqual(u1, [URL_PDF, URL_PNG]) && isDeepStrictEqual(u2, [URL_PDF, URL_PNG]) && json(relus) === json(attendus)
       && ENV.optionsDuPartage({ urls: u1 }) !== null,
@@ -21557,7 +21603,7 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
     const CAS_NULS = [
       ['un nom attendu manque au dossier', [NOM_PDF, NOM_PNG], [NOM_PDF], DOSSIER],
       ['un nom en trop dans le dossier', [NOM_PDF], [NOM_PDF, NOM_PNG], DOSSIER],
-      ['un nom changé', [NOM_PDF, NOM_PNG], [NOM_PDF, 'Essai du partage Opus - fichier invente 2.png'], DOSSIER],
+      ['un nom changé', [NOM_PDF, NOM_PNG], [NOM_PDF, 'Essai du partage Opus - fichier invente 3.png'], DOSSIER],
       ['la liste attendue vide', [], [], DOSSIER],
       ['la liste attendue absente', undefined, [NOM_PDF], DOSSIER],
       ['la liste trouvée absente', [NOM_PDF], undefined, DOSSIER],
@@ -22002,7 +22048,7 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
       const disque = creerDisque();
       for (const d of [ENVOIS_4A, DOSSIER_4A, `${ENVOIS_4A}${AUTRE}/`, `${CACHE_4A}devis-valides/`, `${CACHE_4A}devis-ouverts/`]) disque.poserDossier(d);
       disque.poser(`${DOSSIER_4A}${encodeURIComponent(NOM_PDF)}`, 39553, 'ABCDEF0123456789ABCDEF0123456789');
-      disque.poser(`${DOSSIER_4A}${encodeURIComponent(NOM_PNG)}`, 658, 'pas-un-md5');
+      disque.poser(`${DOSSIER_4A}${encodeURIComponent(NOM_ACCENTUE)}`, 658, 'pas-un-md5');
       disque.poserDossier(`${DOSSIER_4A}sous/`);
       disque.poser(`${ENVOIS_4A}${AUTRE}/b.pdf`, 3);
       disque.poser(`${CACHE_4A}devis-valides/${JETON}-1.pdf`, 9);
@@ -22026,8 +22072,8 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
     }
     {
       const { m } = monterFichiers({ disque: disquePlein() });
-      if (json(m.nomsDans(DOSSIER_4A).sort()) !== json([NOM_PDF, NOM_PNG].sort())) fautes.push(`nomsDans : ${json(m.nomsDans(DOSSIER_4A))}`);
-      if (json(m.nomsDans(DOSSIER_4A.replace(/\/$/, '')).sort()) !== json([NOM_PDF, NOM_PNG].sort())) fautes.push('nomsDans sans barre finale');
+      if (json(m.nomsDans(DOSSIER_4A).sort()) !== json([NOM_PDF, NOM_ACCENTUE].sort())) fautes.push(`nomsDans : ${json(m.nomsDans(DOSSIER_4A))}`);
+      if (json(m.nomsDans(DOSSIER_4A.replace(/\/$/, '')).sort()) !== json([NOM_PDF, NOM_ACCENTUE].sort())) fautes.push('nomsDans sans barre finale');
       for (const refuse of [`${CACHE_4A}devis-valides/`, `${CACHE_4A}devis-valides/${JETON}/`, `${DOSSIER_4A}sous/`, ENVOIS_4A, 42]) {
         if (json(m.nomsDans(refuse)) !== '[]') fautes.push(`nomsDans d’un dossier refusé : ${refuse}`);
       }
@@ -22035,7 +22081,7 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
       if (m.tailleDe(`${DOSSIER_4A}${encodeURIComponent(NOM_PDF)}`) !== 39553) fautes.push('tailleDe');
       if (m.tailleDe(`${DOSSIER_4A}absent.pdf`) !== null) fautes.push('tailleDe d’un absent');
       if (m.empreinteDe(`${DOSSIER_4A}${encodeURIComponent(NOM_PDF)}`) !== 'abcdef0123456789abcdef0123456789') fautes.push('empreinteDe : pas en minuscules');
-      if (m.empreinteDe(`${DOSSIER_4A}${encodeURIComponent(NOM_PNG)}`) !== null) fautes.push('empreinteDe d’une valeur qui n’est pas un MD5');
+      if (m.empreinteDe(`${DOSSIER_4A}${encodeURIComponent(NOM_ACCENTUE)}`) !== null) fautes.push('empreinteDe d’une valeur qui n’est pas un MD5');
       if (m.empreinteDe(`${DOSSIER_4A}absent.pdf`) !== null) fautes.push('empreinteDe d’un absent');
     }
     {
@@ -23450,6 +23496,1173 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
       + 'etatsDesTravaux et etatDeLAttestation dans document-devis.js ; composerLeDocument et piecesCiteesParLaPage l’appellent chacune une '
       + 'fois ; les droits ne se calculent qu’une fois (droitsDeLInstantane) ; et composerLeDocument ne cherche aucun signe ni le label d’un '
       + 'sous-traitant', fautes.length === 0, fautes.join(' | '));
+  }
+
+  /* ================================================================ */
+  /*  2c-4b — LES DÉCISIONS PURES DE L'ENVOI, FAITES TOURNER (commit 3) */
+  /*                                                                  */
+  /*  `envoi-devis.js` complet : les pièces à donner, les types         */
+  /*  transmis, les noms (en ASCII, la sonde du 22/12), l'alerte de la  */
+  /*  décennale (Q4 = B), le classement des échecs (T20), les avis, le  */
+  /*  message (Q5 = A), ce que dit le volet, sa machine d'états (T22,   */
+  /*  sur TOUTES les suites de deux à quatre événements) et la chaîne   */
+  /*  `preparerLEnvoi` avec de faux outils (les manquantes de T29,      */
+  /*  Q3 = B). Tout ce qui est attendu est écrit ICI, en toutes         */
+  /*  lettres, jamais relu dans le fichier jugé.                        */
+  /* ================================================================ */
+  console.log('\n2c-4b — les décisions pures de l’envoi (`envoi-devis.js`), FAITES TOURNER');
+  {
+    const E4 = await import('../src/lib/envoi-devis.js');
+    const DV4 = await import('../src/lib/devis.js');
+    const { createHash } = await import('node:crypto');
+    const { isDeepStrictEqual } = await import('node:util');
+    const md5De = (x) => createHash('md5').update(String(x)).digest('hex');
+    const gele = (x) => {
+      if (x === null || typeof x !== 'object') return true;
+      return Object.isFrozen(x) && Object.values(x).every(gele);
+    };
+    const NL4 = String.fromCharCode(10);
+
+    /* LES TEXTES, recopiés EN TOUTES LETTRES (le tableau du cahier v3,
+       §4.5.3, et ses ajouts de la construction, §4.5.5) — `neuf` par
+       RÉFÉRENCE au texte de 2c-2, `{assuranceDecennale}` la place du nom de
+       l'assurance. Un texte changé dans `envoi-devis.js` seul rougit ; il se
+       change ici EN LE DISANT, et se montre au propriétaire. */
+    const TEXTES_ECRITS = {
+      bouton: 'Envoyer à votre client',
+      surIphone: 'Pour l’envoyer à votre client, ouvrez ce devis dans Opus sur votre iPhone.',
+      demonstration: 'En démonstration, l’envoi d’un devis n’est pas possible.',
+      documentEnDemonstration: 'En démonstration, le document d’un devis ne s’ouvre pas.',
+      moduleAbsent: 'Cette version d’Opus ne sait pas encore préparer l’envoi d’un devis : mettez Opus à jour.',
+      essaiAilleurs: 'Ce devis a été validé pendant l’essai d’Opus : son envoi n’est possible que dans Opus Dev, l’application d’essai.',
+      rouvrirEnCours: 'Téléchargement du document…',
+      preparation: 'Préparation du document et des pièces…',
+      avancement: 'Fichier % sur % — % sur %',
+      avancementSansTaille: 'Fichier % sur %',
+      titre: 'Envoyer ce devis à votre client ?',
+      titreEssai: 'Essayer l’envoi de ce devis ?',
+      sousTitre: 'Devis % · %',
+      sousTitreSansClient: 'Devis %',
+      manquanteUne: 'Une pièce que cite ce devis n’a pas pu être préparée : elle ne sera pas dans la feuille de partage.',
+      manquantesPlusieurs: '% pièces que cite ce devis n’ont pas pu être préparées : elles ne seront pas dans la feuille de partage.',
+      manqueDecennale: 'L’attestation d’{assuranceDecennale} de l’entreprise : %',
+      manqueSigne: 'Le justificatif du label « % » : %',
+      manqueSousTraitant: 'Le justificatif du label de % : %',
+      raisonIntrouvable: 'introuvable dans votre espace privé.',
+      raisonSansFichier: 'aucun fichier ne lui est rattaché dans ce devis.',
+      raisonType: 'son fichier n’est ni un PDF ni une image qu’Opus sait préparer (JPEG, PNG, HEIC, WebP, GIF, TIFF).',
+      coutDecennaleManquante: 'La loi demande de joindre l’attestation d’{assuranceDecennale} au devis, quel que soit le client.',
+      coutLabelManquant: 'Pour un client qui commande à titre privé, la loi demande de lui fournir les justificatifs de label avant qu’il signe ; sans eux, le contrat peut être nul.',
+      suiteManquantes: 'Vous pouvez ouvrir la feuille de partage quand même, puis ajouter vous-même au message ce qui manque, si vous l’avez. Pour qu’Opus le prépare, ajoutez-le dans « Mon entreprise », depuis votre profil, puis faites un nouveau devis.',
+      avisDecennaleFinie: 'L’attestation d’{assuranceDecennale} que cite ce devis a pris fin le % : c’est elle qu’Opus a préparée avec le devis. Elle ne couvre en principe que les chantiers qui s’ouvrent jusqu’à cette date. Pour donner à votre client une attestation en cours, ajoutez la nouvelle dans « Mon entreprise », depuis votre profil, puis faites un nouveau devis ; vous pouvez aussi ouvrir la feuille de partage quand même.',
+      avisDecennalesFinies: 'Les attestations d’{assuranceDecennale} que cite ce devis ont toutes pris fin, la dernière le % : ce sont elles qu’Opus a préparées avec le devis. Elles ne couvrent en principe que les chantiers qui s’ouvrent jusqu’à leur date de fin. Pour donner à votre client une attestation en cours, ajoutez la nouvelle dans « Mon entreprise », depuis votre profil, puis faites un nouveau devis ; vous pouvez aussi ouvrir la feuille de partage quand même.',
+      avisDecennalesEnPartieFinies: 'Parmi les attestations d’{assuranceDecennale} que cite ce devis, au moins une a pris fin, et au moins une autre est encore en cours : Opus les a toutes préparées avec le devis.',
+      corps: 'Opus ouvre la feuille de partage de votre iPhone : vous y choisissez l’application et le destinataire. Opus ne saura pas si le message est parti, ni s’il est arrivé.',
+      essai: 'Ce devis a été validé pendant l’essai d’Opus : chaque page porte « Document d’essai — sans valeur ». Ne l’envoyez pas à un vrai client : pour essayer, envoyez-le à vous-même.',
+      accord: 'Par prudence : autrement que sur papier — par e-mail, par message… —, seulement si votre client a accepté de le recevoir ainsi ; gardez le message où il vous l’a dit. Sinon, remettez-le-lui sur papier.',
+      neuf: '(par référence : AVIS_DU_DEVIS.avis_chantier_neuf)',
+      labelAvantSignature: 'Pour un client qui commande à titre privé, la loi demande que les justificatifs de label lui parviennent avant qu’il signe.',
+      listeTitre: 'Fichiers préparés pour la feuille de partage :',
+      ligneDevis: 'Le devis % (PDF, %)',
+      ligneDecennale: 'L’attestation d’{assuranceDecennale} de l’entreprise (%, %)',
+      ligneSigne: 'Le justificatif du label « % » (%, %)',
+      ligneSousTraitant: 'Le justificatif du label de % (%, %)',
+      typePdf: 'PDF',
+      typeImage: 'image %',
+      avisImage: 'Si l’application propose de réduire la taille des images, choisissez « Taille réelle » : une attestation réduite peut devenir illisible.',
+      avisFormatImage: '« % » est une image % : sur certains ordinateurs, votre client pourrait ne pas l’ouvrir.',
+      avisPoids: 'Ces fichiers pèsent % : par e-mail, au-delà de 20 Mo, l’application peut les remplacer par un lien de téléchargement, que votre client ne garde pas. Préférez alors un autre moyen.',
+      avisEmpreinte: 'Pour « % », Opus n’a pu comparer que la taille au fichier rangé.',
+      ouvrir: 'Ouvrir la feuille de partage',
+      ouvrirQuandMeme: 'Ouvrir la feuille de partage quand même',
+      annuler: 'Annuler',
+      feuilleDemandee: 'Opus a demandé à votre iPhone d’ouvrir la feuille de partage. Si elle n’apparaît pas, revenez au devis, puis touchez de nouveau « Envoyer à votre client ».',
+      termine: 'Le partage s’est fait. Opus ne sait pas si le devis est arrivé chez votre client, et n’en garde aucune trace : gardez une copie de votre message.',
+      ferme: 'Partage annulé.',
+      rouvrirFeuille: 'Rouvrir la feuille de partage',
+      erreurFeuille: 'Le partage n’a pas pu se faire : rouvrez la feuille de partage.',
+      fichiersAbsents: 'Les fichiers préparés ne sont plus sur votre iPhone. Réessayez : Opus les préparera de nouveau.',
+      revenir: 'Revenir au devis',
+      reessayer: 'Réessayer',
+      refusReseau: 'Pas de connexion : le document et ses pièces n’ont pas pu être préparés, rien n’est parti. Réessayez ; si cela recommence, vérifiez votre réseau.',
+      refusTelechargement: 'Le document ou une pièce n’a pas pu être téléchargé : rien n’est parti. Réessayez ; si cela recommence, vérifiez votre réseau.',
+      refusLent: 'Le téléchargement est trop lent : rien n’est parti. Réessayez quand votre connexion sera meilleure.',
+      refusArrierePlan: 'La préparation s’est arrêtée quand Opus est passé en arrière-plan : rien n’est parti. Réessayez.',
+      refusDocumentDifferent: 'Le document téléchargé n’est pas celui qui a été rangé pour ce devis : rien n’est parti. Réessayez.',
+      documentAbsentEnvoi: 'Le document de ce devis n’est plus dans votre espace privé : rien n’est parti. Revenez au devis : Opus le relit, et vous pourrez le ranger de nouveau.',
+      refusPieceDifferente: 'Une pièce téléchargée n’est pas identique à celle de votre espace privé : %. Rien n’est parti. Réessayez.',
+      refusDevisDisparu: 'Ce devis n’existe plus, ou n’est plus à vous : rien n’est parti. Revenez à « Mes devis ».',
+      refusBloc: 'La copie figée de ce devis n’a pas pu être lue : rien n’est parti. Réessayez.',
+      refusBlocIllisible: 'La copie figée de ce devis n’est pas complète : rien n’est parti. Faites un nouveau devis.',
+      refusInattendu: 'La préparation s’est interrompue : rien n’est parti. Réessayez.',
+      pieceDecennale: 'l’attestation d’{assuranceDecennale} de l’entreprise',
+      piecesDecennales: 'les attestations d’{assuranceDecennale} de l’entreprise',
+      pieceSigne: 'le justificatif du label « % »',
+      pieceSousTraitant: 'le justificatif du label de %',
+      objetMessage: 'Devis % — %',
+      objetMessageSansEntreprise: 'Devis %',
+      messageEssai: 'Document d’essai, sans valeur : ce devis a été préparé pendant l’essai d’Opus.',
+      messageBonjour: 'Bonjour,',
+      messageSansPiece: 'Voici le devis n° % du %, au format PDF.',
+      messageAvecPieces: 'Voici le devis n° % du %, au format PDF, avec %.',
+    };
+    const CLES_DE_LA_FICHE = ['bouton', 'surIphone', 'demonstration', 'documentEnDemonstration', 'moduleAbsent', 'essaiAilleurs',
+      'rouvrirEnCours'];
+    {
+      const T = E4.TEXTES_DE_L_ENVOI;
+      const fautes = [];
+      if (!Object.isFrozen(T)) fautes.push('TEXTES_DE_L_ENVOI pas gelé');
+      if (json(Object.keys(T)) !== json(Object.keys(TEXTES_ECRITS))) fautes.push(`clés : ${json(Object.keys(T))}`);
+      for (const [k, v] of Object.entries(TEXTES_ECRITS)) {
+        const attendu = k === 'neuf' ? DV4.AVIS_DU_DEVIS.avis_chantier_neuf : v;
+        if (T[k] !== attendu) fautes.push(`${k} : ${json(T[k]).slice(0, 80)}`);
+      }
+      if (typeof DV4.AVIS_DU_DEVIS.avis_chantier_neuf !== 'string' || !DV4.AVIS_DU_DEVIS.avis_chantier_neuf) fautes.push('avis_chantier_neuf absent');
+      for (const [k, v] of Object.entries(T)) {
+        if (/https?:/.test(v) || /Opus a envoyé|Opus envoie/.test(v)) fautes.push(`${k} : un mot interdit`);
+      }
+      verifier('4b.2 (T17) `TEXTES_DE_L_ENVOI` est gelé et égal, clé par clé et mot pour mot, aux textes du cahier v3 (§4.5.3) et à ses '
+        + 'ajouts de la construction (les noms des pièces dans une phrase, le message, `avancementSansTaille`), recopiés ICI — `neuf` par '
+        + 'référence au texte de 2c-2 (`AVIS_DU_DEVIS.avis_chantier_neuf`) ; aucune adresse, et jamais « Opus a envoyé »',
+      fautes.length === 0, fautes.slice(0, 6).join(' | '));
+    }
+
+    /* Un texte de l'envoi, la porte des noms appliquée : le MODÈLE que
+       remplit `remplirTexte`. */
+    const DECENNALE4 = (await import('../src/lib/document-devis.js')).DECENNALE_DANS_LA_PHRASE;
+    const modele = (cle) => {
+      const t = cle === 'gesteEnCours' ? DV4.TEXTES_DE_LA_VALIDATION.gesteEnCours : E4.TEXTES_DE_L_ENVOI[cle];
+      return String(t).split('{assuranceDecennale}').join(DECENNALE4);
+    };
+    const echapperRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, (c) => `\\${c}`);
+    const regleDe = (cle, ancree) => new RegExp(`${ancree ? '^' : ''}${modele(cle).split('%').map(echapperRe).join('[\\s\\S]*?')}${ancree ? '$' : ''}`);
+    const CLES4 = [...Object.keys(E4.TEXTES_DE_L_ENVOI), 'gesteEnCours'];
+    const REGLES_ANCREES = CLES4.map((k) => [k, regleDe(k, true)]);
+    const REGLES_LIBRES = CLES4.map((k) => [k, regleDe(k, false)]);
+    const rendues = new Set();
+    /* CTL-5 : chaque texte rendu par le volet EST un modèle rempli. */
+    const clesDUnTexte = (t) => REGLES_ANCREES.filter(([, re]) => re.test(t)).map(([k]) => k);
+    const noterRendu = (t) => REGLES_LIBRES.forEach(([k, re]) => { if (re.test(t)) rendues.add(k); });
+
+    /* ------------------------------------------------------------ */
+    /* 4b.3 LES PIÈCES À DONNER — sur les 14 variantes, l'oracle des   */
+    /*      chemins ; et ce qui rend un bloc ILLISIBLE.                */
+    /* ------------------------------------------------------------ */
+    const MD5_DEVIS = '0123456789abcdef0123456789abcdef';
+    const DEVIS4 = 'devis-4b';
+    const blocDe = (v, plus = {}) => ({
+      devis_id: DEVIS4, pro_id: VAR4B.ENTREPRISE_DES_VARIANTES, numero: 'DEV-2026-0002', instantane: instantaneDeLaVariante(v),
+      statut_document: 'reel', document_chemin: `${VAR4B.ENTREPRISE_DES_VARIANTES}/${DEVIS4}.pdf`, document_octets: 40000,
+      document_etag: `"${MD5_DEVIS}"`, ...plus,
+    });
+    {
+      const fautes = [];
+      for (const [nom, o] of ORACLE_DES_CHEMINS) {
+        const v = VAR4B.VARIANTES_DES_PIECES.find((x) => x.nom === nom);
+        const p = E4.piecesADonner(blocDe(v));
+        if (!p.ok) { fautes.push(`${nom} : illisible`); continue; }
+        if (!gele(p)) fautes.push(`${nom} : pas gelé`);
+        const [d, ...pieces] = p.fichiers;
+        if (!d || d.genre !== 'devis' || d.espace !== 'devis' || d.chemin !== `pro-1/${DEVIS4}.pdf` || d.octetsAttendus !== 40000
+          || d.empreinteAttendue !== MD5_DEVIS || d.libelle !== 'DEV-2026-0002') fautes.push(`${nom} : le devis ${json(d)}`);
+        const attendus = [
+          ...o.decennale.map((x, k) => ({ genre: 'decennale', chemin: x.chemin, libelle: null, rang: k + 1, fin: x.fin })),
+          ...o.signes.map((x, k) => ({ genre: 'signe', chemin: x.chemin, libelle: x.intitule, rang: k + 1 })),
+          ...o.sousTraitants.filter((x) => x.chemin !== null).map((x) => ({ genre: 'sous_traitant', chemin: x.chemin, libelle: x.raisonSociale })),
+        ];
+        const lus = pieces.map((x) => ({ genre: x.genre, chemin: x.chemin, libelle: x.libelle, ...(x.genre === 'sous_traitant' ? {} : { rang: x.rang }), ...(x.genre === 'decennale' ? { fin: x.fin } : {}) }));
+        if (json(lus) !== json(attendus)) fautes.push(`${nom} : pièces ${json(lus).slice(0, 160)}`);
+        if (pieces.some((x) => x.espace !== 'documents')) fautes.push(`${nom} : un espace autre que documents`);
+        const sans = o.sousTraitants.filter((x) => x.chemin === null).map((x) => x.raisonSociale);
+        if (json(p.sansFichier.map((x) => x.libelle)) !== json(sans) || p.sansFichier.some((x) => x.genre !== 'sous_traitant')) {
+          fautes.push(`${nom} : sans fichier ${json(p.sansFichier)}`);
+        }
+        const ordres = [...p.fichiers, ...p.sansFichier].map((x) => x.ordre).sort((a, b) => a - b);
+        if (json(ordres) !== json(ordres.map((_, k) => k))) fautes.push(`${nom} : ordres ${json(ordres)}`);
+      }
+      verifier('4b.3 (T8, T29) `piecesADonner` rend, sur les 14 variantes, le devis (`<pro_id>/<devis_id>.pdf`, sa taille et son empreinte '
+        + 'du bloc, son numéro) puis EXACTEMENT les pièces de l’oracle des chemins, dans l’ordre de la page, chacune avec son libellé du '
+        + 'BLOC et son rang ; un sous-traitant sans justificatif va dans `sansFichier` (une manquante, jamais un fichier) ; un ordre de page '
+        + 'continu ; gelée', fautes.length === 0, fautes.slice(0, 6).join(' | '));
+    }
+    {
+      const V14 = VAR4B.VARIANTES_DES_PIECES[13];
+      const base = blocDe(V14);
+      const avecPiece = (champ, chemin) => {
+        const b = copie4b(base);
+        if (champ === 'assurance') b.instantane.assurances.find((a) => a.nature === 'decennale').attestation_chemin = chemin;
+        if (champ === 'signe') b.instantane.labels[0].justificatif_chemin = chemin;
+        if (champ === 'st') b.instantane.sous_traitants[0].label_justificatif_chemin = chemin;
+        return b;
+      };
+      const ILLISIBLES = [
+        ['rien', null], ['un nombre', 42],
+        ['sans numéro', { ...base, numero: null }], ['un numéro d’une autre forme', { ...base, numero: 'DEV-26-0002' }],
+        ['un numéro à trois chiffres', { ...base, numero: 'DEV-2026-002' }],
+        ['le document à un autre chemin', { ...base, document_chemin: 'pro-1/autre.pdf' }],
+        ['le document sans chemin', { ...base, document_chemin: null }],
+        ['le document d’une autre entreprise', { ...base, document_chemin: `pro-2/${DEVIS4}.pdf` }],
+        ['une taille nulle', { ...base, document_octets: 0 }], ['une taille négative', { ...base, document_octets: -3 }],
+        ['une taille qui n’est pas un nombre', { ...base, document_octets: 'beaucoup' }], ['une taille décimale', { ...base, document_octets: 3.5 }],
+        ['un jour illisible', { ...base, instantane: { ...base.instantane, jour: '26/11/2026' } }],
+        ['sans instantané', { ...base, instantane: null }], ['un instantané sans devis', { ...base, instantane: { jour: '2026-11-26' } }],
+        ['un identifiant de devis vide', { ...base, devis_id: '' }], ['un identifiant de devis avec une barre', { ...base, devis_id: 'a/b' }],
+        ['une entreprise « .. »', { ...base, pro_id: '..' }],
+        ['une décennale d’une autre entreprise', avecPiece('assurance', 'pro-2/attestation.pdf')],
+        ['une décennale à deux niveaux', avecPiece('assurance', 'pro-1/sous/attestation.pdf')],
+        ['une décennale « .. »', avecPiece('assurance', 'pro-1/..')],
+        ['un signe hors du dossier', avecPiece('signe', '../pro-1/certificat.pdf')],
+        ['un sous-traitant d’une autre entreprise', avecPiece('st', 'pro-2/justificatif.pdf')],
+      ];
+      const faux = ILLISIBLES.filter(([, b]) => {
+        const r = E4.piecesADonner(b);
+        return !(r && r.ok === false && r.raison === 'illisible' && Object.isFrozen(r));
+      }).map(([q]) => q);
+      const enChaine = E4.piecesADonner({ ...base, document_octets: '40000' });
+      if (!enChaine.ok || enChaine.fichiers[0].octetsAttendus !== 40000) faux.push('une taille en chaîne de chiffres refusée');
+      const etagTiret = E4.piecesADonner({ ...base, document_etag: '"0123456789abcdef0123456789abcdef-2"' });
+      if (!etagTiret.ok || etagTiret.fichiers[0].empreinteAttendue !== null) faux.push('un eTag à tiret pris pour un MD5');
+      const ETAGS = [['"0123456789ABCDEF0123456789ABCDEF"', MD5_DEVIS], [MD5_DEVIS, MD5_DEVIS], [` "${MD5_DEVIS}" `, MD5_DEVIS],
+        ['"0123456789abcdef0123456789abcde"', null], ['"0123456789abcdef0123456789abcdeg"', null], [null, null], [42, null], ['', null]];
+      for (const [e, att] of ETAGS) if (E4.empreinteDeLEtag(e) !== att) faux.push(`empreinteDeLEtag(${json(e)})`);
+      verifier('4b.3 bis `piecesADonner` rend `illisible` (gelé) sans numéro validé, sans le chemin `<pro_id>/<devis_id>.pdf`, sans taille '
+        + 'entière d’au moins 1, sans jour, sans instantané que la page sait lire, avec des identifiants qui ne sont pas des segments, ou une '
+        + 'pièce hors du dossier de l’entreprise (une autre entreprise, deux niveaux, « .. ») ; une taille en chaîne de chiffres est lue ; '
+        + '`empreinteDeLEtag` ne rend un MD5 (sans guillemets, en minuscules) que d’un MD5, `null` pour un eTag à tiret',
+      faux.length === 0, faux.join(' | '));
+    }
+
+    /* ------------------------------------------------------------ */
+    /* 4b.4 LES TYPES TRANSMIS (T10) : la liste fermée, le type relu   */
+    /*      d'abord, l'extension du chemin seulement à défaut — jamais  */
+    /*      le « jpg » par défaut de `typeDeFichier` (CTL-16).          */
+    /* ------------------------------------------------------------ */
+    {
+      const P = { type: 'application/pdf', extension: 'pdf', format: 'PDF', image: false, formatRare: false, libelle: 'PDF' };
+      const I = (type, extension, format, formatRare) => ({ type, extension, format, image: true, formatRare, libelle: `image ${format}` });
+      const JPEG = I('image/jpeg', 'jpg', 'JPEG', false);
+      const PNG = I('image/png', 'png', 'PNG', false);
+      const TYPES = [
+        ['un PDF', 'application/pdf', 'pro-1/a.pdf', P], ['un PDF en majuscules, avec un paramètre', ' Application/PDF; charset=binary', 'pro-1/a', P],
+        ['un JPEG', 'image/jpeg', 'pro-1/a.png', JPEG], ['un PNG', 'image/png', 'pro-1/a', PNG],
+        ['un HEIC', 'image/heic', 'pro-1/a.heic', I('image/heic', 'heic', 'HEIC', true)],
+        ['un WebP', 'image/webp', 'pro-1/a', I('image/webp', 'webp', 'WebP', true)], ['un GIF', 'image/gif', 'pro-1/a', I('image/gif', 'gif', 'GIF', true)],
+        ['un TIFF', 'image/tiff', 'pro-1/a.tiff', I('image/tiff', 'tif', 'TIFF', true)],
+        ['sans type, l’extension .pdf', '', 'pro-1/a.PDF', P], ['octet-stream, l’extension .jpeg', 'application/octet-stream', 'pro-1/a.jpeg', JPEG],
+        ['sans type, l’extension .tif', null, 'pro-1/a.tif', I('image/tiff', 'tif', 'TIFF', true)],
+        ['un SVG', 'image/svg+xml', 'pro-1/a.svg', null], ['un BMP', 'image/bmp', 'pro-1/a.png', null],
+        ['du HTML nommé .pdf (le type décide)', 'text/html', 'pro-1/a.pdf', null],
+        ['sans type ni extension', '', 'pro-1/attestation', null], ['sans type, l’extension .svg', undefined, 'pro-1/a.svg', null],
+        ['sans type, un nom qui commence par un point', '', 'pro-1/.pdf', null],
+      ];
+      const faux = TYPES.filter(([, type, chemin, att]) => {
+        const r = E4.typeTransmis({ type, chemin });
+        return att === null ? r !== null : !(isDeepStrictEqual({ ...r }, att) && Object.isFrozen(r));
+      }).map(([q, type, chemin]) => `${q} : ${json(E4.typeTransmis({ type, chemin }))}`);
+      if (E4.typeTransmis() !== null || E4.typeTransmis({}) !== null) faux.push('rien : pas null');
+      verifier('4b.4 (T10, CTL-16) `typeTransmis` : la liste FERMÉE (PDF, JPEG, PNG, HEIC, WebP, GIF, TIFF), le type relu d’abord (ses '
+        + 'paramètres et sa casse retirés), l’extension du chemin seulement sans type ou en `application/octet-stream` ; HEIC, WebP, GIF, '
+        + 'TIFF « moins courants » ; tout le reste `null` — un SVG, un BMP, du HTML nommé .pdf, un nom sans extension — jamais « jpg » par défaut',
+      faux.length === 0, faux.join(' | '));
+    }
+
+    /* ------------------------------------------------------------ */
+    /* 4b.5 LES NOMS (T10, la sonde du 22/12) : mot pour mot, en ASCII */
+    /*      imprimable, uniques sans tenir compte des majuscules.       */
+    /* ------------------------------------------------------------ */
+    {
+      const faux = [];
+      const NOMS = [
+        [{ numero: 'DEV-2026-0002', genre: 'devis', extension: 'pdf' }, 'Devis DEV-2026-0002.pdf'],
+        [{ numero: 'DEV-2026-0002', genre: 'devis', extension: 'pdf', essai: true }, 'Devis DEV-2026-0002 (essai).pdf'],
+        [{ numero: 'DEV-2026-0002', genre: 'decennale', extension: 'jpg' }, 'Devis DEV-2026-0002 - Attestation decennale.jpg'],
+        [{ numero: 'DEV-2026-0002', genre: 'decennale', rang: 2, plusieurs: true, extension: 'pdf' }, 'Devis DEV-2026-0002 - Attestation decennale 2.pdf'],
+        [{ numero: 'DEV-2026-0002', genre: 'signe', rang: 1, extension: 'heic' }, 'Devis DEV-2026-0002 - Justificatif label 1.heic'],
+        [{ numero: 'DEV-2027-12345', genre: 'sous_traitant', rang: 3, extension: 'tif' }, 'Devis DEV-2027-12345 - Justificatif label sous-traitant 3.tif'],
+        [{ numero: 'DEV-26-0002', genre: 'devis', extension: 'pdf' }, null], [{ numero: null, genre: 'devis', extension: 'pdf' }, null],
+        [{ numero: 'DEV-2026-0002', genre: 'devis', extension: 'png' }, null], [{ numero: 'DEV-2026-0002', genre: 'signe', extension: 'pdf' }, null],
+        [{ numero: 'DEV-2026-0002', genre: 'decennale', plusieurs: true, extension: 'pdf' }, null],
+        [{ numero: 'DEV-2026-0002', genre: 'signe', rang: 1, extension: 'jpeg' }, null], [{ numero: 'DEV-2026-0002', genre: 'signe', rang: 1, extension: 'exe' }, null],
+        [{ numero: 'DEV-2026-0002', genre: 'autre', rang: 1, extension: 'pdf' }, null], [{ numero: 'DEV-2026-0002', genre: 'signe', rang: 0, extension: 'pdf' }, null],
+      ];
+      for (const [e, att] of NOMS) if (E4.nomDuFichier(e) !== att) faux.push(`${json(e)} → ${json(E4.nomDuFichier(e))}`);
+      if (E4.nomDuFichier() !== null) faux.push('rien : pas null');
+      /* Tout nom que la règle rend est en ASCII imprimable et passe la
+         garde des noms — sur toutes les combinaisons. */
+      let essayes = 0;
+      for (const numero of ['DEV-2026-0001', 'DEV-2026-9999', 'DEV-2030-123456']) {
+        for (const genre of ['devis', 'decennale', 'signe', 'sous_traitant']) {
+          for (const extension of ['pdf', 'jpg', 'png', 'heic', 'webp', 'gif', 'tif']) {
+            for (const rang of [1, 2, 12]) {
+              for (const plusieurs of [false, true]) {
+                for (const essai of [false, true]) {
+                  const n = E4.nomDuFichier({ numero, genre, rang, plusieurs, extension, essai });
+                  essayes += 1;
+                  if (n !== null && (!/^[ -~]+$/.test(n) || !E4.estUnNomDeFichierPrepare(n))) faux.push(`un nom qui n’est pas en ASCII : ${n}`);
+                }
+              }
+            }
+          }
+        }
+      }
+      const tous = E4.nomsDesFichiers({ numero: 'DEV-2026-0002', essai: true, entrees: [{ genre: 'devis', extension: 'pdf' }, { genre: 'decennale', extension: 'pdf' },
+        { genre: 'decennale', extension: 'jpg' }, { genre: 'signe', extension: 'png' }, { genre: 'sous_traitant', extension: 'pdf' }, { genre: 'signe', extension: 'pdf' }] });
+      const TOUS_ATTENDUS = ['Devis DEV-2026-0002 (essai).pdf', 'Devis DEV-2026-0002 - Attestation decennale 1.pdf',
+        'Devis DEV-2026-0002 - Attestation decennale 2.jpg', 'Devis DEV-2026-0002 - Justificatif label 1.png',
+        'Devis DEV-2026-0002 - Justificatif label sous-traitant 1.pdf', 'Devis DEV-2026-0002 - Justificatif label 2.pdf'];
+      if (!tous.ok || json(tous.noms) !== json(TOUS_ATTENDUS) || !gele(tous)) faux.push(`nomsDesFichiers : ${json(tous)}`);
+      const une = E4.nomsDesFichiers({ numero: 'DEV-2026-0002', entrees: [{ genre: 'devis', extension: 'pdf' }, { genre: 'decennale', extension: 'pdf' }] });
+      if (!une.ok || une.noms[1] !== 'Devis DEV-2026-0002 - Attestation decennale.pdf') faux.push('une seule décennale numérotée');
+      for (const [q, entrees] of [['deux devis', [{ genre: 'devis', extension: 'pdf' }, { genre: 'devis', extension: 'pdf' }]], ['vide', []],
+        ['un nom impossible', [{ genre: 'devis', extension: 'png' }]], ['une entrée nulle', [null]]]) {
+        const r = E4.nomsDesFichiers({ numero: 'DEV-2026-0002', entrees });
+        if (r.ok !== false) faux.push(`nomsDesFichiers (${q}) : ${json(r)}`);
+      }
+      verifier('4b.5 (T10, la sonde du 22/12) `nomDuFichier` rend mot pour mot « Devis DEV-… .pdf », « … (essai).pdf » (le bloc), « … - '
+        + 'Attestation decennale[ n].<ext> », « … - Justificatif label n.<ext> », « … - Justificatif label sous-traitant n.<ext> », et `null` '
+        + `pour un numéro, un genre, un rang ou une extension impossibles ; sur ${essayes} combinaisons, AUCUN nom hors de l’ASCII imprimable `
+        + 'ni refusé par la garde des noms ; `nomsDesFichiers` numérote par genre, et refuse un doublon (sans tenir compte des majuscules)',
+      faux.length === 0, faux.slice(0, 6).join(' | '));
+    }
+
+    /* ------------------------------------------------------------ */
+    /* 4b.6 L'ALERTE DE LA DÉCENNALE (Q4 = B, T30) : sur les fichiers  */
+    /*      PRÉPARÉS, `fin < jour` strictement.                         */
+    /* ------------------------------------------------------------ */
+    {
+      const d = (fin) => ({ genre: 'decennale', fin });
+      const CAS = [
+        ['aucune décennale', [{ genre: 'devis' }, { genre: 'signe' }], '2026-12-22', null],
+        ['une en cours', [d('2027-06-30')], '2026-12-22', null],
+        ['une qui finit le jour même', [d('2026-12-22')], '2026-12-22', null],
+        ['une finie la veille', [d('2026-12-21')], '2026-12-22', { cle: 'avisDecennaleFinie', date: '2026-12-21', quandMeme: true }],
+        ['deux finies', [d('2026-03-31'), d('2026-09-30')], '2026-12-22', { cle: 'avisDecennalesFinies', date: '2026-09-30', quandMeme: true }],
+        ['deux finies, la plus tardive en premier', [d('2026-09-30'), d('2026-03-31')], '2026-12-22', { cle: 'avisDecennalesFinies', date: '2026-09-30', quandMeme: true }],
+        ['deux, une finie', [d('2026-03-31'), d('2027-09-30')], '2026-12-22', { cle: 'avisDecennalesEnPartieFinies', date: null, quandMeme: false }],
+        ['deux, une finie et une au jour même', [d('2026-03-31'), d('2026-12-22')], '2026-12-22', { cle: 'avisDecennalesEnPartieFinies', date: null, quandMeme: false }],
+        ['un jour illisible', [d('2026-12-21')], '22/12/2026', null], ['sans jour', [d('2026-12-21')], undefined, null],
+        ['pas une liste', null, '2026-12-22', null],
+      ];
+      const faux = CAS.filter(([, f, j, att]) => {
+        const r = E4.alerteDecennale(f, j);
+        return att === null ? r !== null : !(isDeepStrictEqual({ ...r }, att) && Object.isFrozen(r));
+      }).map(([q, f, j]) => `${q} : ${json(E4.alerteDecennale(f, j))}`);
+      verifier('4b.6 (Q4 = B, T30) `alerteDecennale` : aucune décennale, ou aucune finie → `null` ; une seule, finie → '
+        + '`avisDecennaleFinie` avec SA fin, `quandMeme` ; plusieurs, toutes finies → `avisDecennalesFinies` avec la PLUS TARDIVE, '
+        + '`quandMeme` ; certaines seulement → `avisDecennalesEnPartieFinies`, sans date, sans `quandMeme` ; une fin égale au jour n’est pas '
+        + 'finie ; un jour illisible ne bloque rien ; gelée', faux.length === 0, faux.join(' | '));
+    }
+
+    /* ------------------------------------------------------------ */
+    /* 4b.7 CLASSER UN ÉCHEC (T20) sur des erreurs FIGÉES : un rejet de */
+    /*      téléchargement n'est JAMAIS « réseau » ni « absent » (G1).  */
+    /* ------------------------------------------------------------ */
+    {
+      const err = (message, plus = {}) => Object.freeze(Object.assign(new Error(message), plus));
+      const abort = (message = '') => { const e = new Error(message); e.name = 'AbortError'; return Object.freeze(e); };
+      const CAS = [
+        ['liste', err('fetch failed: La connexion Internet semble interrompue.'), null, { classe: 'reseau' }],
+        ['liste', err('fetch failed: The network connection was lost.', { name: 'StorageUnknownError' }), null, { classe: 'reseau' }],
+        ['relecture', err('TypeError: fetch failed: UnexpectedException: La connexion Internet semble interrompue.'), null, { classe: 'reseau' }],
+        ['signature', abort(), null, { classe: 'reseau' }],
+        ['liste', err('Network request failed'), null, { classe: 'reseau' }],
+        ['signature', err('Object not found', { statusCode: '404', status: 400, error: 'not_found' }), null, { classe: 'absent' }],
+        ['signature', err('Object not found', { status: 404 }), null, { classe: 'absent' }],
+        ['signature', err('Bucket not found', { statusCode: '404' }), null, { classe: 'inattendu' }],
+        ['signature', err('new row violates row-level security policy', { statusCode: '403' }), null, { classe: 'inattendu' }],
+        ['liste', err('permission denied for table objects', { code: '42501' }), null, { classe: 'inattendu' }],
+        ['telechargement', err('Unable to download a file: response has status 400', { code: 'ERR_UNABLE_TO_DOWNLOAD' }), null, { classe: 'refuse', statut: 400 }],
+        ['telechargement', err('Unable to download a file: response has status 404', { code: 'ERR_UNABLE_TO_DOWNLOAD' }), null, { classe: 'refuse', statut: 404 }],
+        ['telechargement', err('Unable to download a file: response has status 500', { code: 'ERR_UNABLE_TO_DOWNLOAD' }), null, { classe: 'telechargement' }],
+        ['telechargement', err('Unable to download a file: La connexion Internet semble interrompue.', { code: 'ERR_UNABLE_TO_DOWNLOAD' }), null, { classe: 'telechargement' }],
+        ['telechargement', err('Unable to download a file: La requête a expiré.', { code: 'ERR_UNABLE_TO_DOWNLOAD' }), null, { classe: 'telechargement' }],
+        ['telechargement', err('The request timed out.'), null, { classe: 'telechargement' }],
+        ['telechargement', err('fetch failed: La connexion Internet semble interrompue.'), null, { classe: 'telechargement' }],
+        ['telechargement', err('Object not found', { statusCode: '404' }), null, { classe: 'telechargement' }],
+        ['telechargement', err('Destination already exists', { code: 'ERR_DESTINATION_ALREADY_EXISTS' }), null, { classe: 'inattendu' }],
+        ['telechargement', err('File already exists'), null, { classe: 'inattendu' }],
+        ['telechargement', abort('delai'), null, { classe: 'annule', raison: 'delai' }],
+        ['telechargement', abort(), 'arriere_plan', { classe: 'annule', raison: 'arriere_plan' }],
+        ['telechargement', abort(), null, { classe: 'annule', raison: 'abandon' }],
+        ['telechargement', err('n’importe quoi'), 'delai', { classe: 'annule', raison: 'delai' }],
+        ['telechargement', null, null, { classe: 'telechargement' }],
+        ['liste', null, null, { classe: 'inattendu' }], ['autre', err('x'), null, { classe: 'inattendu' }],
+      ];
+      const faux = CAS.filter(([etape, e, raison, att]) => {
+        const r = E4.classerUnEchec(e, etape, raison);
+        return !(isDeepStrictEqual({ ...r }, att) && Object.isFrozen(r) && !('message' in r));
+      }).map(([etape, e, raison]) => `${etape} « ${e && e.message} » : ${json(E4.classerUnEchec(e, etape, raison))}`);
+      const telechargements = CAS.filter(([etape]) => etape === 'telechargement')
+        .filter(([, e, raison]) => ['reseau', 'absent'].includes(E4.classerUnEchec(e, 'telechargement', raison).classe));
+      verifier('4b.7 (T20, G1, M1) `classerUnEchec` sur des erreurs FIGÉES : les formes `fetch failed:` d’Expo et le délai d’Opus → '
+        + '`reseau` (liste, signature, relecture) ; « Object not found » à la signature → `absent`, « Bucket not found » non ; un statut 4xx '
+        + 'de `downloadFileAsync` → `refuse` ; un message traduit par iOS, « The request timed out. », un 500 → `telechargement` ; '
+        + '`DestinationAlreadyExists` → `inattendu` ; un arrêt → `annule` avec sa raison (`delai`, `arriere_plan`, `abandon`) ; un rejet de '
+        + 'téléchargement n’est JAMAIS `reseau` ni `absent` ; le message n’est jamais rendu ; gelée',
+      faux.length === 0 && telechargements.length === 0, faux.join(' | '));
+    }
+
+    /* ------------------------------------------------------------ */
+    /* 4b.8 LE DÉLAI, L'AVANCEMENT, LES AVIS (T10, T11, T21).           */
+    /* ------------------------------------------------------------ */
+    {
+      const faux = [];
+      for (const [o, att] of [[null, 30000], [0, 30000], ['x', 30000], [1, 31000], [100000, 31000], [100001, 32000], ['250000', 33000],
+        [10485760, 135000]]) if (E4.delaiPour(o) !== att) faux.push(`delaiPour(${json(o)}) = ${E4.delaiPour(o)}`);
+      for (const [a, att] of [[[2, 3, 3100000, 7800000], 'Fichier 2 sur 3 — 3,0 Mo sur 7,4 Mo'], [[1, 6, 0, 45000], 'Fichier 1 sur 6 — 0 ko sur 44 ko'],
+        [[1, 1, 500, null], 'Fichier 1 sur 1'], [[3, 4, 10, 0], 'Fichier 3 sur 4']]) {
+        if (E4.avancementLisible(...a) !== att) faux.push(`avancementLisible(${json(a)}) = ${json(E4.avancementLisible(...a))}`);
+      }
+      const f = (nom, plus = {}) => ({ nom, image: false, formatRare: false, empreinteComparee: true, ...plus });
+      const AVIS = [
+        ['aucun avis', [f('a.pdf'), f('b.pdf')], 40000, []],
+        ['une image', [f('a.pdf'), f('b.jpg', { image: true, format: 'JPEG' }), f('c.png', { image: true, format: 'PNG' })], 1, [{ cle: 'avisImage', valeurs: [] }]],
+        ['une image HEIC et une GIF', [f('b.heic', { image: true, formatRare: true, format: 'HEIC' }), f('c.gif', { image: true, formatRare: true, format: 'GIF' })], 1,
+          [{ cle: 'avisImage', valeurs: [] }, { cle: 'avisFormatImage', valeurs: ['b.heic', 'HEIC'] }, { cle: 'avisFormatImage', valeurs: ['c.gif', 'GIF'] }]],
+        ['plus de 20 Mo', [f('a.pdf')], 20971521, [{ cle: 'avisPoids', valeurs: ['20,0 Mo'] }]],
+        ['20 Mo tout juste', [f('a.pdf')], 20971520, []],
+        ['deux tailles seules', [f('a.pdf', { empreinteComparee: false }), f('b.pdf'), f('c.pdf', { empreinteComparee: false })], 1,
+          [{ cle: 'avisEmpreinte', valeurs: ['a.pdf'] }, { cle: 'avisEmpreinte', valeurs: ['c.pdf'] }]],
+      ];
+      for (const [q, fichiers, poids, att] of AVIS) {
+        const r = E4.avisDesFichiers(fichiers, poids);
+        if (!gele(r) || json(r) !== json(att)) faux.push(`${q} : ${json(r)}`);
+      }
+      verifier('4b.8 (T10, T11, T21) `delaiPour` : 30 s, plus une seconde par 100 000 octets (une taille inconnue : 30 s) ; '
+        + '`avancementLisible` : « Fichier n sur N — x sur y », ou « Fichier n sur N » sans taille attendue ; `avisDesFichiers` : `avisImage` '
+        + 'une fois, `avisFormatImage` par image moins courante, `avisPoids` au-delà de 20 Mo, `avisEmpreinte` par fichier comparé à sa taille '
+        + 'seule, dans cet ordre, gelés', faux.length === 0, faux.join(' | '));
+    }
+
+    /* ------------------------------------------------------------ */
+    /* 4b.9 LE MESSAGE (Q5 = A, §4.5.5), mot pour mot.                  */
+    /* ------------------------------------------------------------ */
+    {
+      const DIX = `${NL4}${NL4}`;
+      const fdec = { genre: 'decennale' };
+      const fsig = (libelle) => ({ genre: 'signe', libelle });
+      const fst = (libelle) => ({ genre: 'sous_traitant', libelle });
+      const CAS = [
+        ['sans pièce', { numero: 'DEV-2026-0002', jour: '2026-12-17', entreprise: 'Maçonnerie Exemple', fichiers: [{ genre: 'devis' }] },
+          { objet: 'Devis DEV-2026-0002 — Maçonnerie Exemple',
+            message: `Bonjour,${DIX}Voici le devis n° DEV-2026-0002 du 17/12/2026, au format PDF.${DIX}Maçonnerie Exemple` }],
+        ['une pièce de chaque genre', { numero: 'DEV-2026-0003', jour: '2026-01-05', entreprise: 'Isolations Exemple',
+          fichiers: [{ genre: 'devis' }, fdec, fsig('Signe A'), fst('Sous-traitant B')] },
+          { objet: 'Devis DEV-2026-0003 — Isolations Exemple',
+            message: `Bonjour,${DIX}Voici le devis n° DEV-2026-0003 du 05/01/2026, au format PDF, avec l’attestation d’assurance décennale de `
+              + `l’entreprise, le justificatif du label « Signe A » et le justificatif du label de Sous-traitant B.${DIX}Isolations Exemple` }],
+        ['deux décennales et un signe', { numero: 'DEV-2026-0004', jour: '2026-03-01', entreprise: null,
+          fichiers: [{ genre: 'devis' }, fdec, fdec, fsig('Signe A')] },
+          { objet: 'Devis DEV-2026-0004',
+            message: `Bonjour,${DIX}Voici le devis n° DEV-2026-0004 du 01/03/2026, au format PDF, avec les attestations d’assurance décennale de `
+              + 'l’entreprise et le justificatif du label « Signe A ».' }],
+        ['un essai, sans entreprise, une décennale', { numero: 'DEV-2026-0001', jour: '2026-12-21', entreprise: '  ', fichiers: [{ genre: 'devis' }, fdec], essai: true },
+          { objet: 'Devis DEV-2026-0001',
+            message: `Document d’essai, sans valeur : ce devis a été préparé pendant l’essai d’Opus.${DIX}Bonjour,${DIX}Voici le devis n° `
+              + 'DEV-2026-0001 du 21/12/2026, au format PDF, avec l’attestation d’assurance décennale de l’entreprise.' }],
+      ];
+      const faux = CAS.filter(([, e, att]) => {
+        const r = E4.messageDAccompagnement(e);
+        noterRendu(r.objet);
+        r.message.split(DIX).forEach(noterRendu);
+        return !(isDeepStrictEqual({ ...r }, att) && Object.isFrozen(r));
+      }).map(([q, e]) => `${q} : ${json(E4.messageDAccompagnement(e))}`);
+      verifier('4b.9 (Q5 = A, §4.5.5) `messageDAccompagnement` rend mot pour mot l’objet « Devis DEV-… — <entreprise> » (sans nom : '
+        + '« Devis DEV-… ») et le corps — la ligne d’essai en tête s’il y a lieu, « Bonjour, », « Voici le devis n° … du JJ/MM/AAAA, au format '
+        + 'PDF[, avec …]. » qui nomme les pièces PRÉPARÉES (deux décennales : « les attestations »), le nom de l’entreprise —, gelé',
+      faux.length === 0, faux.join(' | '));
+    }
+
+    /* ------------------------------------------------------------ */
+    /* 4b.10 LA CHAÎNE `preparerLEnvoi`, AVEC DE FAUX OUTILS (§6.2).    */
+    /* ------------------------------------------------------------ */
+    const OUTILS_ECRITS = ['plateforme', 'demonstration', 'partageDansLApplication', 'essaiPermis', 'devisId', 'proId', 'relireLeBloc',
+      'verrou', 'effacerLesEnvois', 'generation', 'jour', 'lireUnePiece', 'relireLeDocument', 'adresseDuDocument', 'adresseDUnePiece',
+      'dossierDUnEnvoi', 'telecharger', 'tailleDe', 'empreinteDe', 'effacerLeDossier', 'signal', 'surAvancement'];
+    const JETON4 = '5e6f7081-92a3-44b5-8c6d-7e8f90a1b2c3';
+    const DOSSIER4 = `file:///var/mobile/Containers/Data/Application/6F1C2D3E-4A5B-4C6D-8E7F-90A1B2C3D4E5/Library/Caches/devis-envois/${JETON4}/`;
+    const V = (k) => VAR4B.VARIANTES_DES_PIECES[k - 1];
+    const CHEMIN_DU_DEVIS = `pro-1/${DEVIS4}.pdf`;
+    /* LE MONDE D'UN SCÉNARIO : le bloc, les objets du stockage (chemin →
+       { octets, etag, type }, ou `null` : absent de la liste), et tout ce
+       que la chaîne a appelé — le journal juge les garanties. */
+    const monde = (o = {}) => {
+      const bloc = o.bloc !== undefined ? o.bloc : blocDe(V(14));
+      const j = {
+        appels: [], apresAbandon: [], verrouPris: 0, verrouRefuse: 0, verrouRendu: 0, purges: 0, generations: 0, listes: [], relectures: 0,
+        signatures: [], urls: new Map(), telecharges: [], fautes: [], crees: [], effaces: [], avancements: [],
+      };
+      const objets = new Map();
+      const p = bloc && bloc.instantane ? E4.piecesADonner(bloc) : { ok: false };
+      if (p.ok) p.fichiers.slice(1).forEach((f, k) => objets.set(f.chemin, { octets: 1000 + k, etag: `"${md5De(f.chemin)}"`, type: 'application/pdf' }));
+      for (const [c, v] of Object.entries(o.objets || {})) objets.set(c, v === null ? null : { ...objets.get(c), ...v });
+      const disque = new Map();
+      const ecouteurs = new Set();
+      const signal = {
+        aborted: false,
+        addEventListener: (t, f) => { if (t === 'abort') ecouteurs.add(f); },
+        removeEventListener: (t, f) => ecouteurs.delete(f),
+      };
+      const abandonner = () => {
+        if (signal.aborted) return;
+        signal.aborted = true;
+        [...ecouteurs].forEach((f) => f());
+        /* T4 : le verrou du devis est rendu DÈS l'abandon, pas à la fin de
+           la chaîne (« ‹ Devis » le rend aussitôt). */
+        j.renduALAbandon = j.verrouRendu;
+      };
+      const compte = {};
+      const outil = (nom, f) => (...a) => {
+        j.appels.push(nom);
+        if (signal.aborted && nom !== 'effacerLeDossier') j.apresAbandon.push(nom);
+        compte[nom] = (compte[nom] || 0) + 1;
+        if (o.leve && o.leve[nom]) throw new Error(`${nom} a levé`);
+        const r = f(...a);
+        const finir = (x) => { if (o.abandonApres === nom || o.abandonApres === `${nom}#${compte[nom]}`) abandonner(); return x; };
+        return r && typeof r.then === 'function' ? r.then(finir) : finir(r);
+      };
+      let n = 0;
+      const signer = (chemin, override) => {
+        if (override) return override;
+        n += 1;
+        const url = `https://stockage.exemple-opus.test/signe/${n}?jeton=${md5De(`${chemin}-${n}`)}`;
+        j.signatures.push(chemin);
+        j.urls.set(url, chemin);
+        j.derniere = j.derniere || new Map();
+        j.derniere.set(chemin, url);
+        return { ok: true, url };
+      };
+      const outils = {
+        plateforme: o.plateforme !== undefined ? o.plateforme : 'ios',
+        demonstration: o.demonstration === true,
+        partageDansLApplication: outil('partageDansLApplication', () => (o.module !== undefined ? o.module : true)),
+        essaiPermis: o.essaiPermis === true,
+        devisId: o.devisId !== undefined ? o.devisId : DEVIS4,
+        proId: 'pro-1',
+        relireLeBloc: outil('relireLeBloc', async () => (o.relireLeBloc ? o.relireLeBloc() : { ok: true, bloc })),
+        verrou: {
+          prendre: () => { if (o.verrouPris) { j.verrouRefuse += 1; return false; } j.verrouPris += 1; return true; },
+          rendre: () => { j.verrouRendu += 1; },
+        },
+        effacerLesEnvois: outil('effacerLesEnvois', () => { j.purges += 1; return 0; }),
+        generation: outil('generation', () => { j.generations += 1; return o.generations ? o.generations[Math.min(j.generations, o.generations.length) - 1] : 7; }),
+        jour: outil('jour', () => (o.jour !== undefined ? o.jour : '2026-12-22')),
+        lireUnePiece: outil('lireUnePiece', async (chemin, opts) => {
+          j.listes.push(chemin);
+          if (!opts || opts.signal !== signal) j.fautes.push(`lireUnePiece sans le signal : ${chemin}`);
+          const fois = j.listes.filter((c) => c === chemin).length;
+          if (o.lister) { const r = o.lister(chemin, fois); if (r !== undefined) return r; }
+          const ob = objets.get(chemin);
+          return { ok: true, objet: ob ? { octets: ob.octets, etag: ob.etag, type: ob.type } : null };
+        }),
+        relireLeDocument: outil('relireLeDocument', async () => {
+          j.relectures += 1;
+          return o.relireLeDocument ? o.relireLeDocument() : { ok: true, objet: { octets: 40000, etag: `"${MD5_DEVIS}"` } };
+        }),
+        adresseDuDocument: outil('adresseDuDocument', async (pro, devis) => {
+          if (pro !== 'pro-1' || devis !== DEVIS4) j.fautes.push(`adresseDuDocument(${pro}, ${devis})`);
+          return signer(CHEMIN_DU_DEVIS, o.signerDocument);
+        }),
+        adresseDUnePiece: outil('adresseDUnePiece', async (chemin) => signer(chemin, o.signerPiece ? o.signerPiece(chemin) : null)),
+        dossierDUnEnvoi: outil('dossierDUnEnvoi', () => { const d = o.dossier !== undefined ? o.dossier : DOSSIER4; if (d) j.crees.push(d); return d; }),
+        telecharger: outil('telecharger', async (url, dossier, nom, opts) => {
+          const chemin = j.urls.get(url);
+          j.telecharges.push({ url, chemin, nom, delai: opts && opts.delai });
+          if (!chemin || (j.derniere && j.derniere.get(chemin) !== url)) j.fautes.push(`téléchargé par une adresse qui n’est pas la dernière signée : ${url}`);
+          if (j.telecharges.filter((x) => x.url === url).length > 1) j.fautes.push(`une adresse utilisée deux fois : ${url}`);
+          if (!opts || opts.signal !== signal || typeof opts.onProgress !== 'function') j.fautes.push(`telecharger sans signal ou sans avancement : ${nom}`);
+          if (o.telecharger) { const r = o.telecharger(chemin, nom); if (r !== undefined) return r; }
+          const ob = chemin === CHEMIN_DU_DEVIS ? { octets: 40000, md5: MD5_DEVIS } : { octets: objets.get(chemin).octets, md5: md5De(chemin) };
+          const uri = `${dossier}${encodeURIComponent(nom)}`;
+          disque.set(uri, {
+            octets: o.tailles && o.tailles[chemin] !== undefined ? o.tailles[chemin] : ob.octets,
+            md5: o.md5s && o.md5s[chemin] !== undefined ? o.md5s[chemin] : ob.md5,
+          });
+          opts.onProgress({ bytesWritten: Math.floor(ob.octets / 2) });
+          return { ok: true, uri, octets: ob.octets };
+        }),
+        tailleDe: outil('tailleDe', (uri) => (disque.has(uri) ? disque.get(uri).octets : null)),
+        empreinteDe: outil('empreinteDe', (uri) => (disque.has(uri) ? disque.get(uri).md5 : null)),
+        effacerLeDossier: outil('effacerLeDossier', (d) => { j.effaces.push(d); }),
+        signal,
+        surAvancement: (a) => { j.avancements.push(a); if (o.avancementLeve) throw new Error('avancement'); },
+      };
+      for (const k of o.retirer || []) delete outils[k];
+      Object.assign(outils, o.ajouter || {});
+      return { outils, j, bloc, abandonner, objets };
+    };
+    /* Les garanties de CHAQUE scénario (§6.2) : rien ne lève, le verrou
+       rendu UNE fois s'il a été pris, le dossier effacé sur un refus ou un
+       abandon, rien d'appelé après un abandon (sauf effacer), chaque chemin
+       signé ou listé appartient aux pièces du bloc, chaque adresse est neuve,
+       l'issue gelée et sans message. */
+    const jouer = async (o = {}) => {
+      const m = monde(o);
+      let r;
+      let leve = null;
+      try { r = await E4.preparerLEnvoi(m.outils); } catch (e) { leve = e; }
+      const g = [];
+      if (leve) g.push(`a levé : ${leve && leve.message}`);
+      else {
+        if (!gele(r)) g.push('issue pas gelée');
+        if (r && 'message' in r) g.push('une clé « message » dans l’issue');
+      }
+      if (m.j.verrouPris > 1 || m.j.verrouRendu !== m.j.verrouPris) g.push(`verrou pris ${m.j.verrouPris}, rendu ${m.j.verrouRendu}`);
+      if (m.j.apresAbandon.length) g.push(`appelé après l’abandon : ${json(m.j.apresAbandon)}`);
+      if (m.j.renduALAbandon !== undefined && m.j.renduALAbandon !== m.j.verrouPris) g.push('le verrou du devis n’est pas rendu dès l’abandon (T4)');
+      const autorises = new Set([CHEMIN_DU_DEVIS, ...(m.bloc && m.bloc.instantane && E4.piecesADonner(m.bloc).ok ? E4.piecesADonner(m.bloc).fichiers.map((f) => f.chemin) : [])]);
+      for (const c of [...m.j.listes, ...m.j.signatures]) if (!autorises.has(c)) g.push(`un chemin hors des pièces : ${c}`);
+      g.push(...m.j.fautes);
+      if (r && ['refus', 'abandonne', 'interrompu'].includes(r.genre)) {
+        for (const d of m.j.crees) if (E4.estUnDossierDEnvoi(d) && !m.j.effaces.includes(d)) g.push(`${r.genre} : le dossier n’est pas effacé`);
+      }
+      if (r && r.genre === 'pret' && m.j.effaces.includes(r.dossier)) g.push('prêt, mais son dossier effacé');
+      return { r, j: m.j, g };
+    };
+    const issue4 = (r) => (r ? `${r.genre}${r.cle ? `:${r.cle}` : ''}` : 'rien');
+    const NOMS_V14 = ['Devis DEV-2026-0002.pdf', 'Devis DEV-2026-0002 - Attestation decennale.pdf', 'Devis DEV-2026-0002 - Justificatif label 1.pdf',
+      'Devis DEV-2026-0002 - Justificatif label 2.pdf', 'Devis DEV-2026-0002 - Justificatif label sous-traitant 1.pdf',
+      'Devis DEV-2026-0002 - Justificatif label sous-traitant 2.pdf'];
+    const PIECES_V14 = ['pro-1/v14-attestation-decennale.pdf', 'pro-1/v14-certificat-a.pdf', 'pro-1/v14-certificat-b.pdf',
+      'pro-1/v14-justificatif-1.pdf', 'pro-1/v14-justificatif-2.pdf'];
+    const pretsJoues = [];
+    {
+      const fautes = [];
+      const { r, j, g } = await jouer();
+      pretsJoues.push(r);
+      fautes.push(...g);
+      if (!r || r.genre !== 'pret') fautes.push(`issue ${issue4(r)}`);
+      else {
+        if (r.dossier !== DOSSIER4) fautes.push(`dossier ${r.dossier}`);
+        if (json(r.fichiers.map((f) => f.nom)) !== json(NOMS_V14)) fautes.push(`noms ${json(r.fichiers.map((f) => f.nom))}`);
+        if (json(r.fichiers.map((f) => f.octets)) !== json([40000, 1000, 1001, 1002, 1003, 1004])) fautes.push('tailles');
+        if (r.fichiers.some((f) => f.empreinteComparee !== true || f.type !== 'application/pdf' || f.libelleType !== 'PDF')) fautes.push('empreintes ou types');
+        if (r.manquantes.length || r.alerte !== null || r.avis.length || r.poidsTotal !== 45010 || r.generation !== 7) fautes.push(`manquantes, alerte, avis, poids ${json([r.manquantes, r.alerte, r.avis, r.poidsTotal])}`);
+        if (!isDeepStrictEqual({ ...r.devis }, { numero: 'DEV-2026-0002', essai: false, client: SITUATION_1.base.client.nom, neuf: false, pourQuiValable: 'consommateur', labelsCites: 4 })) {
+          fautes.push(`devis ${json(r.devis)}`);
+        }
+        if (r.accompagnement.objet !== 'Devis DEV-2026-0002 — ESSAIS 49 A') fautes.push(`objet ${r.accompagnement.objet}`);
+      }
+      if (json(j.listes) !== json(PIECES_V14) || json(j.signatures) !== json([CHEMIN_DU_DEVIS, ...PIECES_V14])) fautes.push(`listes ${json(j.listes)} ; signatures ${json(j.signatures)}`);
+      if (json(j.telecharges.map((t) => t.delai)) !== json([31000, 31000, 31000, 31000, 31000, 31000])) fautes.push(`délais ${json(j.telecharges.map((t) => t.delai))}`);
+      if (j.purges !== 1 || j.generations !== 2 || j.verrouPris !== 1) fautes.push(`purges ${j.purges}, générations ${j.generations}`);
+      if (j.appels.indexOf('effacerLesEnvois') > j.appels.indexOf('lireUnePiece') || j.appels.indexOf('relireLeBloc') > j.appels.indexOf('effacerLesEnvois')) fautes.push(`ordre ${json(j.appels.slice(0, 6))}`);
+      const av = j.avancements;
+      if (!av.length || av.some((a) => a.total !== 6 || a.attendus !== 45010) || av.some((a, k) => k && (a.ecrits < av[k - 1].ecrits || a.n < av[k - 1].n))
+        || json([...new Set(av.map((a) => a.n))]) !== json([1, 2, 3, 4, 5, 6])) fautes.push(`avancement ${json(av.slice(0, 4))}`);
+      verifier('4b.10 a (§6.2, CTL-7) `preparerLEnvoi`, tout va bien (une décennale, deux signes, deux sous-traitants) : `pret`, le dossier '
+        + 'gardé, les six noms, tailles et empreintes comparées, ni manquante, ni alerte, ni avis ; le bloc RELU puis la purge puis les '
+        + 'listes ; chaque pièce listée puis signée UNE fois, et téléchargée par l’adresse NEUVE que sa signature vient de rendre, avec son '
+        + 'délai et le signal ; le verrou pris et rendu une fois ; la génération lue deux fois ; l’avancement cumulé, fichier par fichier',
+      fautes.length === 0, fautes.slice(0, 6).join(' | '));
+    }
+    /* LES ISSUES ATTENDUES, scénario par scénario. */
+    const tailleSeule = (c) => ({ etag: `"${md5De(c)}-2"` });
+    const echecTelechargement = (message) => () => ({ ok: false, erreur: Object.freeze(Object.assign(new Error(message), { code: 'ERR_UNABLE_TO_DOWNLOAD' })), raison: null });
+    const reseau = () => Object.freeze(new Error('fetch failed: La connexion Internet semble interrompue.'));
+    const SCENARIOS = [
+      ['le module du partage absent', { module: false }, 'module_absent:moduleAbsent', (j) => j.verrouPris === 0 && !j.appels.includes('relireLeBloc')],
+      ['la sonde du module qui lève', { leve: { partageDansLApplication: true } }, 'module_absent:moduleAbsent', (j) => j.verrouPris === 0],
+      ['en démonstration', { demonstration: true }, 'indisponible:demonstration', (j) => j.appels.length === 0],
+      ['au navigateur', { plateforme: 'web' }, 'indisponible:surIphone', (j) => j.appels.length === 0],
+      ['sur Android', { plateforme: 'android' }, 'indisponible:surIphone', (j) => j.appels.length === 0],
+      ['le verrou du devis déjà pris', { verrouPris: true }, 'occupe:gesteEnCours', (j) => j.verrouRefuse === 1 && j.verrouRendu === 0 && !j.appels.includes('relireLeBloc')],
+      ['un outil inconnu (« Mon entreprise » lu)', { ajouter: { monEmetteur: () => ({}) } }, 'refus:refusInattendu', (j) => j.appels.length === 0 && j.verrouPris === 0],
+      ['un outil qui manque', { retirer: ['tailleDe'] }, 'refus:refusInattendu', (j) => j.appels.length === 0],
+      ['sans identifiant de devis', { devisId: null }, 'refus:refusInattendu', (j) => j.appels.length === 0],
+      ['un bloc d’essai hors d’Opus Dev', { bloc: blocDe(V(14), { statut_document: 'essai' }) }, 'refus:essaiAilleurs', (j) => j.signatures.length === 0],
+      ['le bloc disparu (absent)', { relireLeBloc: () => ({ ok: false, absent: true }) }, 'refus:refusDevisDisparu', (j) => j.signatures.length === 0],
+      ['le bloc disparu (OP027)', { relireLeBloc: () => ({ ok: false, erreur: { code: 'OP027', message: 'x' } }) }, 'refus:refusDevisDisparu'],
+      ['la relecture du bloc qui lève OP027', { relireLeBloc: () => { const e = new Error('x'); e.code = 'OP027'; throw e; } }, 'refus:refusDevisDisparu'],
+      ['le bloc injoignable (réseau)', { relireLeBloc: () => ({ ok: false, erreur: reseau() }) }, 'refus:refusReseau'],
+      ['le bloc refusé autrement', { relireLeBloc: () => ({ ok: false, erreur: { code: '42501', message: 'permission denied' } }) }, 'refus:refusBloc'],
+      ['un bloc sans numéro', { bloc: blocDe(V(14), { numero: null }) }, 'refus:refusBlocIllisible', (j) => j.signatures.length === 0],
+      ['le bloc d’un autre devis', { relireLeBloc: () => ({ ok: true, bloc: blocDe(V(14), { devis_id: 'un-autre' }) }) }, 'refus:refusBlocIllisible'],
+      ['une liste de pièce injoignable', { lister: () => ({ ok: false, erreur: reseau() }) }, 'refus:refusReseau', (j) => j.signatures.length === 0],
+      ['une liste de pièce refusée autrement', { lister: () => ({ ok: false, erreur: { message: 'permission denied' } }) }, 'refus:refusInattendu'],
+      ['une liste de pièce qui lève', { leve: { lireUnePiece: true } }, 'refus:refusInattendu'],
+      ['une taille de pièce illisible', { objets: { 'pro-1/v14-certificat-a.pdf': { octets: 0 } } }, 'refus:refusInattendu'],
+      ['aucun dossier', { dossier: null }, 'refus:refusInattendu', (j) => j.telecharges.length === 0],
+      ['un dossier qui n’est pas celui d’un envoi', { dossier: 'file:///var/mobile/x/devis-valides/a/' }, 'refus:refusInattendu', (j) => j.telecharges.length === 0],
+      ['la création du dossier qui lève', { leve: { dossierDUnEnvoi: true } }, 'refus:refusInattendu'],
+      ['le PDF absent à la signature', { signerDocument: { ok: false, raison: 'absent' } }, 'refus:documentAbsentEnvoi', (j, r) => r.relireLaFiche === true && j.telecharges.length === 0],
+      ['la signature du PDF sans réseau', { signerDocument: { ok: false, raison: 'reseau' } }, 'refus:refusReseau'],
+      ['la signature du PDF refusée autrement', { signerDocument: { ok: false, raison: 'autre' } }, 'refus:refusInattendu'],
+      ['le PDF de même taille, d’un autre MD5', { md5s: { [CHEMIN_DU_DEVIS]: 'ffffffffffffffffffffffffffffffff' } }, 'refus:refusDocumentDifferent'],
+      ['le PDF d’une autre taille', { tailles: { [CHEMIN_DU_DEVIS]: 39999 } }, 'refus:refusDocumentDifferent'],
+      ['le PDF illisible après téléchargement (taille qui lève)', { leve: { tailleDe: true } }, 'refus:refusDocumentDifferent'],
+      ['le PDF qui ne se télécharge pas, absent de la liste', { telecharger: (c) => (c === CHEMIN_DU_DEVIS ? echecTelechargement('Unable to download a file: La connexion Internet semble interrompue.')() : undefined),
+        relireLeDocument: () => ({ ok: true, objet: null }) }, 'refus:documentAbsentEnvoi', (j, r) => r.relireLaFiche === true && j.relectures === 1],
+      ['le PDF qui ne se télécharge pas, présent dans la liste', { telecharger: (c) => (c === CHEMIN_DU_DEVIS ? echecTelechargement('Unable to download a file: response has status 400')() : undefined) },
+        'refus:refusTelechargement', (j) => j.relectures === 1],
+      ['le PDF qui ne se télécharge pas, la liste injoignable', { telecharger: (c) => (c === CHEMIN_DU_DEVIS ? echecTelechargement('La requête a expiré.')() : undefined),
+        relireLeDocument: () => ({ ok: false, erreur: reseau() }) }, 'refus:refusReseau'],
+      ['le PDF qui ne se télécharge pas, la liste refusée', { telecharger: (c) => (c === CHEMIN_DU_DEVIS ? echecTelechargement('x')() : undefined),
+        relireLeDocument: () => ({ ok: false, erreur: { message: 'permission denied' } }) }, 'refus:refusInattendu'],
+      ['le PDF trop lent (le délai)', { telecharger: (c) => (c === CHEMIN_DU_DEVIS ? { ok: false, erreur: Object.freeze(Object.assign(new Error('delai'), { name: 'AbortError' })), raison: 'delai' } : undefined) },
+        'refus:refusLent', (j) => j.relectures === 0],
+      ['le PDF arrêté en arrière-plan', { telecharger: (c) => (c === CHEMIN_DU_DEVIS ? { ok: false, erreur: null, raison: 'arriere_plan' } : undefined) }, 'refus:refusArrierePlan'],
+      ['deux noms égaux (DestinationAlreadyExists)', { telecharger: (c) => (c === CHEMIN_DU_DEVIS ? { ok: false, erreur: Object.freeze(Object.assign(new Error('Destination already exists'), { code: 'ERR_DESTINATION_ALREADY_EXISTS' })), raison: null } : undefined) },
+        'refus:refusInattendu', (j) => j.relectures === 0],
+      ['un téléchargement qui lève', { leve: { telecharger: true } }, 'refus:refusTelechargement'],
+      ['une pièce d’un autre MD5', { md5s: { 'pro-1/v14-certificat-a.pdf': 'ffffffffffffffffffffffffffffffff' } }, 'refus:refusPieceDifferente',
+        (j, r) => r.valeur === 'le justificatif du label « Signe V14 A »'],
+      ['une pièce d’une autre taille', { tailles: { 'pro-1/v14-justificatif-2.pdf': 5 } }, 'refus:refusPieceDifferente', (j, r) => r.valeur === 'le justificatif du label de Sous-traitant V14 deux'],
+      ['une décennale d’un autre MD5', { md5s: { 'pro-1/v14-attestation-decennale.pdf': 'ffffffffffffffffffffffffffffffff' } }, 'refus:refusPieceDifferente',
+        (j, r) => r.valeur === 'l’attestation d’assurance décennale de l’entreprise'],
+      ['la signature d’une pièce sans réseau', { signerPiece: (c) => (c === 'pro-1/v14-certificat-b.pdf' ? { ok: false, raison: 'reseau' } : null) }, 'refus:refusReseau'],
+      ['la signature d’une pièce refusée autrement', { signerPiece: (c) => (c === 'pro-1/v14-certificat-b.pdf' ? { ok: false, raison: 'autre' } : null) }, 'refus:refusInattendu'],
+      ['une pièce qui ne se télécharge pas, présente dans la liste', { telecharger: (c) => (c === 'pro-1/v14-certificat-b.pdf' ? echecTelechargement('Unable to download a file: response has status 403')() : undefined) },
+        'refus:refusTelechargement', (j) => j.listes.filter((c) => c === 'pro-1/v14-certificat-b.pdf').length === 2],
+      ['une pièce qui ne se télécharge pas, la liste injoignable', { telecharger: (c) => (c === 'pro-1/v14-certificat-b.pdf' ? echecTelechargement('x')() : undefined),
+        lister: (c, fois) => (c === 'pro-1/v14-certificat-b.pdf' && fois === 2 ? { ok: false, erreur: reseau() } : undefined) }, 'refus:refusReseau'],
+      ['une pièce trop lente', { telecharger: (c) => (c === 'pro-1/v14-certificat-b.pdf' ? { ok: false, erreur: null, raison: 'delai' } : undefined) }, 'refus:refusLent'],
+      ['un abandon pendant la relecture du bloc', { abandonApres: 'relireLeBloc' }, 'abandonne', (j) => j.crees.length === 0],
+      ['un abandon pendant la purge', { abandonApres: 'effacerLesEnvois' }, 'abandonne'],
+      ['un abandon pendant une liste', { abandonApres: 'lireUnePiece#2' }, 'abandonne', (j) => j.signatures.length === 0],
+      ['un abandon à la création du dossier', { abandonApres: 'dossierDUnEnvoi' }, 'abandonne', (j) => j.telecharges.length === 0],
+      ['un abandon pendant la signature du PDF', { abandonApres: 'adresseDuDocument' }, 'abandonne', (j) => j.telecharges.length === 0],
+      ['un abandon pendant le téléchargement du PDF', { abandonApres: 'telecharger#1' }, 'abandonne'],
+      ['un abandon pendant la comparaison', { abandonApres: 'empreinteDe#1' }, 'abandonne'],
+      ['un abandon pendant le troisième téléchargement', { abandonApres: 'telecharger#3' }, 'abandonne', (j) => j.telecharges.length === 3],
+      ['un abandon à la dernière comparaison', { abandonApres: 'empreinteDe#6' }, 'abandonne'],
+      ['un abandon à la relecture de la génération', { abandonApres: 'generation#2' }, 'abandonne'],
+      ['un abandon au jour', { abandonApres: 'jour' }, 'abandonne'],
+      ['une déconnexion pendant la préparation (la génération change)', { generations: [7, 8] }, 'interrompu'],
+      ['la génération illisible au départ', { leve: { generation: true } }, 'refus:refusInattendu'],
+      ['la purge qui lève (elle ne bloque rien)', { leve: { effacerLesEnvois: true } }, 'pret'],
+      ['l’avancement qui lève (il ne bloque rien)', { avancementLeve: true }, 'pret'],
+    ];
+    {
+      const fautes = [];
+      for (const [q, o, att, plus] of SCENARIOS) {
+        const { r, j, g } = await jouer(o);
+        if (r && r.genre === 'pret') pretsJoues.push(r);
+        if (issue4(r) !== att) fautes.push(`${q} : ${issue4(r)} au lieu de ${att}`);
+        if (g.length) fautes.push(`${q} : ${g.slice(0, 2).join(' ; ')}`);
+        if (plus && !plus(j, r || {})) fautes.push(`${q} : ${json({ appels: j.appels.slice(0, 8), r }).slice(0, 200)}`);
+        if (r && r.genre === 'refus' && r.cle !== 'documentAbsentEnvoi' && r.relireLaFiche) fautes.push(`${q} : relire la fiche`);
+      }
+      verifier(`4b.10 b (§6.2, T4, T20, T21, CTL-7, CTL-17) \`preparerLEnvoi\` sur ${SCENARIOS.length} scénarios : chacun rend l’issue attendue `
+        + '(le module absent, la démonstration, le navigateur, le verrou pris, un outil inconnu ou absent, un essai hors d’Opus Dev, le bloc '
+        + 'disparu, injoignable, illisible ou d’un autre devis, une liste injoignable, un dossier refusé, le PDF absent, différent, '
+        + 'injoignable, trop lent, arrêté en arrière-plan, deux noms égaux, une pièce différente qui est NOMMÉE, un abandon à chaque étape, '
+        + 'une déconnexion, une exception) ; et dans CHACUN rien ne lève, le verrou est rendu une seule fois — dès l’abandon s’il y en a un '
+        + '(T4) —, le dossier est effacé sur un '
+        + 'refus, un abandon ou une interruption, rien n’est appelé après un abandon, aucun chemin hors des pièces du bloc',
+      fautes.length === 0, fautes.slice(0, 6).join(' | '));
+    }
+    /* LES MANQUANTES (Q3 = B, T29) et la décennale finie (Q4 = B, T30). */
+    {
+      const fautes = [];
+      const MANQUANTES = [
+        ['une pièce sans fichier (un sous-traitant)', { bloc: blocDe(V(5)) },
+          [{ genre: 'sous_traitant', libelle: 'Sous-traitant V05', raison: 'sans_fichier' }], 0],
+        ['une pièce absente de la liste (un signe)', { objets: { 'pro-1/v14-certificat-a.pdf': null } },
+          [{ genre: 'signe', libelle: 'Signe V14 A', raison: 'introuvable' }], 5],
+        ['une pièce d’un type non transmis (un SVG)', { objets: { 'pro-1/v14-justificatif-1.pdf': { type: 'image/svg+xml' } } },
+          [{ genre: 'sous_traitant', libelle: 'Sous-traitant V14 un', raison: 'type' }], 5],
+        ['toutes les pièces manquantes (le PDF seul)', { objets: Object.fromEntries(PIECES_V14.map((c) => [c, null])) },
+          [{ genre: 'decennale', libelle: null, raison: 'introuvable' }, { genre: 'signe', libelle: 'Signe V14 A', raison: 'introuvable' },
+            { genre: 'signe', libelle: 'Signe V14 B', raison: 'introuvable' }, { genre: 'sous_traitant', libelle: 'Sous-traitant V14 un', raison: 'introuvable' },
+            { genre: 'sous_traitant', libelle: 'Sous-traitant V14 deux', raison: 'introuvable' }], 5],
+        ['une pièce absente à la signature', { signerPiece: (c) => (c === 'pro-1/v14-certificat-b.pdf' ? { ok: false, raison: 'absent' } : null) },
+          [{ genre: 'signe', libelle: 'Signe V14 B', raison: 'introuvable' }], 5],
+        ['une pièce qui ne se télécharge pas, absente de la liste relue', { telecharger: (c) => (c === 'pro-1/v14-justificatif-2.pdf' ? echecTelechargement('Unable to download a file: response has status 400')() : undefined),
+          lister: (c, fois) => (c === 'pro-1/v14-justificatif-2.pdf' && fois === 2 ? { ok: true, objet: null } : undefined) },
+          [{ genre: 'sous_traitant', libelle: 'Sous-traitant V14 deux', raison: 'introuvable' }], 5],
+        ['une décennale finie ET introuvable', { bloc: blocDe(V(2)), jour: '2026-12-22', objets: { 'pro-1/v02-attestation-decennale-au-jour.pdf': null } },
+          [{ genre: 'decennale', libelle: null, raison: 'introuvable' }], 1],
+      ];
+      for (const [q, o, att, listees] of MANQUANTES) {
+        const { r, j, g } = await jouer(o);
+        if (g.length) fautes.push(`${q} : ${g.join(' ; ')}`);
+        if (!r || r.genre !== 'pret') { fautes.push(`${q} : ${issue4(r)}`); continue; }
+        pretsJoues.push(r);
+        if (json(r.manquantes) !== json(att)) fautes.push(`${q} : manquantes ${json(r.manquantes)}`);
+        if (r.alerte !== null) fautes.push(`${q} : une alerte`);
+        if (j.listes.filter((c, k, l) => l.indexOf(c) === k).length !== listees) fautes.push(`${q} : ${j.listes.length} listes`);
+        if (r.fichiers.some((f) => att.some((m) => m.libelle && f.libelle === m.libelle))) fautes.push(`${q} : une manquante parmi les fichiers`);
+        if (att.some((m) => r.accompagnement.message.includes(String(m.libelle))) || (att.some((m) => m.genre === 'decennale') && r.accompagnement.message.includes('décennale'))) {
+          fautes.push(`${q} : le message nomme une manquante`);
+        }
+      }
+      /* Une pièce absente de la liste n'est ni signée ni téléchargée. */
+      {
+        const { j } = await jouer({ objets: { 'pro-1/v14-certificat-a.pdf': null, 'pro-1/v14-justificatif-1.pdf': { type: 'image/bmp' } } });
+        if (j.signatures.includes('pro-1/v14-certificat-a.pdf') || j.signatures.includes('pro-1/v14-justificatif-1.pdf')
+          || j.telecharges.some((t) => ['pro-1/v14-certificat-a.pdf', 'pro-1/v14-justificatif-1.pdf'].includes(t.chemin))) {
+          fautes.push('une manquante signée ou téléchargée');
+        }
+      }
+      verifier('4b.10 c (Q3 = B, T29, garantie 28) une pièce sans fichier, absente de la liste, d’un type non transmis, absente à la '
+        + 'signature, ou disparue après un téléchargement échoué devient une MANQUANTE (genre, libellé du bloc, raison) — un `pret`, dans '
+        + 'l’ordre de la page, jamais signée ni téléchargée quand la liste l’a dite absente ou d’un autre type ; toutes manquantes : le PDF '
+        + 'seul ; aucune parmi les fichiers ; le message n’en nomme AUCUNE ; une décennale finie ET introuvable : une manquante, sans alerte',
+      fautes.length === 0, fautes.slice(0, 6).join(' | '));
+    }
+    {
+      const fautes = [];
+      const ALERTES = [
+        ['une décennale finie', { bloc: blocDe(V(2)), jour: '2026-12-22' }, { cle: 'avisDecennaleFinie', date: '2026-11-26', quandMeme: true }],
+        ['une décennale qui finit le jour même', { bloc: blocDe(V(2)), jour: '2026-11-26' }, null],
+        ['deux décennales, une finie', { bloc: blocDe(V(1)), jour: '2027-05-01' }, { cle: 'avisDecennalesEnPartieFinies', date: null, quandMeme: false }],
+        ['deux décennales finies', { bloc: blocDe(V(1)), jour: '2027-12-01' }, { cle: 'avisDecennalesFinies', date: '2027-09-30', quandMeme: true }],
+        ['deux décennales, une au jour même', { bloc: blocDe(V(1)), jour: '2027-03-31' }, null],
+      ];
+      for (const [q, o, att] of ALERTES) {
+        const { r, j, g } = await jouer(o);
+        if (g.length) fautes.push(`${q} : ${g.join(' ; ')}`);
+        if (!r || r.genre !== 'pret') { fautes.push(`${q} : ${issue4(r)}`); continue; }
+        pretsJoues.push(r);
+        if (json(r.alerte) !== json(att)) fautes.push(`${q} : ${json(r.alerte)}`);
+        if (r.manquantes.length) fautes.push(`${q} : une manquante`);
+        if (!j.appels.every((a) => OUTILS_ECRITS.includes(a))) fautes.push(`${q} : un appel hors des outils`);
+        if (!r.accompagnement.message.includes('décennale')) fautes.push(`${q} : le message ne nomme pas l’attestation préparée`);
+      }
+      verifier('4b.10 d (Q4 = B, T30) une décennale finie part TELLE QUE LE DEVIS LA CITE, avec l’alerte (sa fin, `quandMeme`) ; deux finies : '
+        + 'la plus tardive ; une seule des deux : l’alerte sans date ni `quandMeme` ; une fin égale au jour : aucune ; et AUCUN appel hors '
+        + 'de la liste FERMÉE des outils (aucun ne lit « Mon entreprise ») ; le message nomme l’attestation préparée',
+      fautes.length === 0 && json(E4.OUTILS_DE_L_ENVOI) === json(OUTILS_ECRITS) && Object.isFrozen(E4.OUTILS_DE_L_ENVOI),
+      [...fautes, json(E4.OUTILS_DE_L_ENVOI) === json(OUTILS_ECRITS) ? '' : `outils ${json(E4.OUTILS_DE_L_ENVOI)}`].filter(Boolean).join(' | '));
+    }
+    {
+      const fautes = [];
+      /* L'eTag à tiret (une pièce, puis le PDF) : la taille seule, et l'avis. */
+      const t1 = await jouer({ objets: { 'pro-1/v14-certificat-b.pdf': tailleSeule('pro-1/v14-certificat-b.pdf') } });
+      if (!t1.r || t1.r.genre !== 'pret' || json(t1.r.avis) !== json([{ cle: 'avisEmpreinte', valeurs: ['Devis DEV-2026-0002 - Justificatif label 2.pdf'] }])
+        || t1.r.fichiers[3].empreinteComparee !== false || t1.j.appels.filter((a) => a === 'empreinteDe').length !== 5) fautes.push(`une pièce à tiret : ${json(t1.r && t1.r.avis)}`);
+      if (t1.r) pretsJoues.push(t1.r);
+      const t2 = await jouer({ bloc: blocDe(V(14), { document_etag: `"${MD5_DEVIS}-3"` }), md5s: { [CHEMIN_DU_DEVIS]: 'ffffffffffffffffffffffffffffffff' } });
+      if (!t2.r || t2.r.genre !== 'pret' || t2.r.avis[0].cle !== 'avisEmpreinte' || t2.r.avis[0].valeurs[0] !== 'Devis DEV-2026-0002.pdf') fautes.push(`le PDF à tiret : ${issue4(t2.r)}`);
+      /* Des images : leurs types, leurs avis, leurs noms. */
+      const t3 = await jouer({ objets: { 'pro-1/v14-attestation-decennale.pdf': { type: 'image/jpeg' }, 'pro-1/v14-certificat-a.pdf': { type: 'image/heic' },
+        'pro-1/v14-justificatif-2.pdf': { type: '', octets: 25000000 } } });
+      if (!t3.r || t3.r.genre !== 'pret') fautes.push(`des images : ${issue4(t3.r)}`);
+      else {
+        pretsJoues.push(t3.r);
+        if (json(t3.r.fichiers.map((f) => f.nom)) !== json(['Devis DEV-2026-0002.pdf', 'Devis DEV-2026-0002 - Attestation decennale.jpg',
+          'Devis DEV-2026-0002 - Justificatif label 1.heic', 'Devis DEV-2026-0002 - Justificatif label 2.pdf',
+          'Devis DEV-2026-0002 - Justificatif label sous-traitant 1.pdf', 'Devis DEV-2026-0002 - Justificatif label sous-traitant 2.pdf'])) {
+          fautes.push(`noms des images ${json(t3.r.fichiers.map((f) => f.nom))}`);
+        }
+        if (json(t3.r.avis.map((a) => a.cle)) !== json(['avisImage', 'avisFormatImage', 'avisPoids'])) fautes.push(`avis des images ${json(t3.r.avis)}`);
+        if (t3.r.fichiers[1].libelleType !== 'image JPEG' || t3.r.fichiers[2].libelleType !== 'image HEIC') fautes.push('types des images');
+      }
+      /* Un essai DANS Opus Dev, sur le même bloc : le nom dit « (essai) »,
+         d'après le BLOC. */
+      const t4 = await jouer({ bloc: blocDe(V(14), { statut_document: 'essai' }), essaiPermis: true });
+      if (!t4.r || t4.r.genre !== 'pret' || t4.r.fichiers[0].nom !== 'Devis DEV-2026-0002 (essai).pdf' || t4.r.devis.essai !== true
+        || !t4.r.accompagnement.message.startsWith('Document d’essai, sans valeur')) fautes.push(`essai : ${issue4(t4.r)}`);
+      if (t4.r) pretsJoues.push(t4.r);
+      /* Le bloc RELU fait foi (CTL-17) : un bloc relu avec d'autres pièces. */
+      const t5 = await jouer({ relireLeBloc: () => ({ ok: true, bloc: blocDe(V(9)) }) });
+      if (!t5.r || t5.r.genre !== 'pret' || json(t5.j.listes) !== json(['pro-1/v09-certificat.pdf'])) fautes.push(`bloc relu : ${json(t5.j.listes)}`);
+      verifier('4b.10 e (T10, T11, CTL-17) un eTag à tiret (une pièce, ou le PDF dans le bloc) : la taille seule, l’empreinte non comparée, '
+        + 'l’avis qui nomme le fichier ; des images : leur extension et leur type relus, `avisImage`, `avisFormatImage`, `avisPoids` ; un bloc '
+        + 'd’essai dans Opus Dev : « (essai) » dans le nom, d’après le BLOC, et la ligne d’essai du message ; le bloc RELU fait foi',
+      fautes.length === 0, fautes.join(' | '));
+    }
+
+    /* ------------------------------------------------------------ */
+    /* 4b.11 CE QUE DIT LE VOLET (`contenuDuVolet`, CTL-5, T24, T25,   */
+    /*       T27, T29, T30, T31).                                       */
+    /* ------------------------------------------------------------ */
+    const VOLET = (etat) => E4.contenuDuVolet(etat);
+    const etatPret = (r) => ({ ...E4.VOLET_AU_REPOS, etape: 'pret', jeton: 1, pret: r });
+    const textesDuVolet = (c) => [...c.blocs.map((b) => b.texte), ...c.boutons.map((b) => b.texte), ...(c.annonce ? [c.annonce] : [])];
+    const PRETS_SYNTHESE = [];
+    {
+      const base = pretsJoues[0];
+      const avec = (devis, plus = {}) => Object.freeze({ ...base, ...plus, devis: Object.freeze({ ...base.devis, ...devis }) });
+      for (const essai of [false, true]) {
+        for (const pq of ['consommateur', 'non_professionnel', 'professionnel_hors_activite', 'professionnel', null, 'xyz']) {
+          for (const neuf of [false, true]) {
+            for (const labelsCites of [0, 2]) {
+              for (const client of ['Zoé Essai', null]) PRETS_SYNTHESE.push(avec({ essai, pourQuiValable: pq, neuf, labelsCites, client }));
+            }
+          }
+        }
+      }
+      const m = (genre, libelle, raison) => Object.freeze({ genre, libelle, raison });
+      for (const manquantes of [[m('decennale', null, 'introuvable')], [m('signe', 'Signe Z', 'type')], [m('sous_traitant', 'Sous-traitant Y', 'sans_fichier')],
+        [m('decennale', null, 'type'), m('signe', 'Signe Z', 'introuvable'), m('sous_traitant', 'Sous-traitant Y', 'introuvable')]]) {
+        for (const essai of [false, true]) {
+          for (const alerte of [null, Object.freeze({ cle: 'avisDecennaleFinie', date: '2026-11-26', quandMeme: true })]) {
+            PRETS_SYNTHESE.push(avec({ essai }, { manquantes: Object.freeze(manquantes), alerte }));
+          }
+        }
+      }
+      for (const alerte of [{ cle: 'avisDecennaleFinie', date: '2026-11-26', quandMeme: true }, { cle: 'avisDecennalesFinies', date: '2027-09-30', quandMeme: true },
+        { cle: 'avisDecennalesEnPartieFinies', date: null, quandMeme: false }]) PRETS_SYNTHESE.push(avec({}, { alerte: Object.freeze(alerte) }));
+    }
+    {
+      const fautes = [];
+      let vus = 0;
+      for (const r of [...pretsJoues, ...PRETS_SYNTHESE]) {
+        const c = VOLET(etatPret(r));
+        vus += 1;
+        if (!gele(c)) fautes.push('pas gelé');
+        const genres = c.blocs.map((b) => b.genre);
+        const textes = c.blocs.map((b) => b.texte);
+        for (const t of textesDuVolet(c)) { noterRendu(t); if (!clesDUnTexte(t).length) fautes.push(`un texte hors des modèles : ${t.slice(0, 80)}`); }
+        const essai = r.devis.essai === true;
+        const nbAlertes = genres.filter((g) => g === 'alerte').length;
+        /* L'ordre : titre, sous-titre, ALERTES, corps, puis le reste. */
+        const attenduDebut = ['titre', 'sousTitre', ...Array(nbAlertes).fill('alerte'), 'phrase'];
+        if (json(genres.slice(0, attenduDebut.length)) !== json(attenduDebut)) fautes.push(`ordre ${json(genres.slice(0, 6))}`);
+        if (textes[0] !== modele(essai ? 'titreEssai' : 'titre')) fautes.push('titre');
+        if (textes[2 + nbAlertes] !== modele('corps')) fautes.push('corps après les alertes');
+        const a = (k) => textes.includes(modele(k));
+        const manq = r.manquantes || [];
+        const labelManque = manq.some((x) => x.genre !== 'decennale');
+        if (essai !== a('essai') || essai === a('accord')) fautes.push(`essai / accord (essai ${essai})`);
+        if (a('neuf') !== (!essai && r.devis.neuf === true)) fautes.push('neuf');
+        const lAS = !essai && r.devis.labelsCites > 0 && !labelManque && r.devis.pourQuiValable !== 'professionnel';
+        if (a('labelAvantSignature') !== lAS) fautes.push(`labelAvantSignature (${json(r.devis)})`);
+        if (a('labelAvantSignature') && a('coutLabelManquant')) fautes.push('labelAvantSignature avec coutLabelManquant');
+        if (a('coutDecennaleManquante') !== (!essai && manq.some((x) => x.genre === 'decennale'))) fautes.push('coutDecennaleManquante');
+        if (a('coutLabelManquant') !== (!essai && labelManque)) fautes.push('coutLabelManquant');
+        if (a('suiteManquantes') !== (manq.length > 0)) fautes.push('suiteManquantes');
+        if (textes.filter((t) => t === modele('coutDecennaleManquante') || t === modele('coutLabelManquant')).length > 2) fautes.push('un coût deux fois');
+        for (const x of manq) {
+          const ligne = textes.find((t) => (x.libelle ? t.includes(`${x.libelle}`) : t.startsWith(modele('manqueDecennale').split('%')[0])) && genres[textes.indexOf(t)] === 'alerte');
+          const raison = modele({ introuvable: 'raisonIntrouvable', sans_fichier: 'raisonSansFichier', type: 'raisonType' }[x.raison]);
+          if (!ligne || !ligne.endsWith(raison)) fautes.push(`la manquante ${x.libelle} : ${ligne}`);
+        }
+        const quandMeme = manq.length > 0 || !!(r.alerte && r.alerte.quandMeme);
+        if (json(c.boutons.map((b) => [b.cle, b.evenement])) !== json([[quandMeme ? 'ouvrirQuandMeme' : 'ouvrir', 'ouvrir'], ['annuler', 'retour']])) fautes.push('boutons');
+        const alertes = c.blocs.filter((b) => b.genre === 'alerte').map((b) => b.texte);
+        if (c.annonce !== (alertes[0] || textes[0])) fautes.push('annonce');
+        if (alertes.some((t) => /[Rr]éessayez/.test(t))) fautes.push('une alerte dit Réessayez');
+        if (r.alerte && !alertes.includes(remplirAlerte(r.alerte))) fautes.push(`alerte de la décennale : ${json(r.alerte)}`);
+        if (c.roue !== false) fautes.push('roue');
+        const lignes = c.blocs.filter((b) => b.genre === 'ligne');
+        if (lignes.length !== r.fichiers.length) fautes.push('une ligne par fichier');
+      }
+      verifier(`4b.11 a (CTL-5, T24, T25, T29, T30, T31) \`contenuDuVolet\` en \`pret\`, sur ${vus} préparations (jouées et composées : essai ou `
+        + 'non × les cinq réponses « à quel titre », la vide et une non valable × neuf × labels × client ; des manquantes de chaque genre et de '
+        + 'chaque raison ; chaque alerte de la décennale) : chaque texte est un MODÈLE rempli ; titre, sous-titre, PUIS les alertes, PUIS le '
+        + 'corps ; une ligne par manquante qui la nomme et dit SA raison ; le coût de chaque genre présent une fois, jamais en essai ; la suite '
+        + 'dès une manquante ; l’essai OU l’accord ; `neuf`, `labelAvantSignature` (jamais avec `coutLabelManquant`) ; « … quand même » ⇔ une '
+        + 'manquante ou `quandMeme` ; l’annonce = la première alerte, sinon le titre ; aucune alerte ne dit « Réessayez »',
+      fautes.length === 0 && vus >= 100, [...new Set(fautes)].slice(0, 6).join(' | '));
+    }
+    function remplirAlerte(a) {
+      const date = a.date ? `${a.date.slice(8, 10)}/${a.date.slice(5, 7)}/${a.date.slice(0, 4)}` : '';
+      return DV4.remplirTexte(modele(a.cle), date);
+    }
+    {
+      const fautes = [];
+      const CLES_REFUS = Object.keys(E4.TEXTES_DE_L_ENVOI).filter((k) => /^refus|^documentAbsentEnvoi$|^fichiersAbsents$/.test(k));
+      for (const cle of [...CLES_REFUS, 'gesteEnCours', 'surIphone', 'demonstration', 'moduleAbsent', 'essaiAilleurs', 'inconnue', 'neuf']) {
+        const valeur = cle === 'refusPieceDifferente' ? 'le justificatif du label « Signe Q »' : null;
+        const c = VOLET({ ...E4.VOLET_AU_REPOS, etape: 'refus', jeton: 3, refus: { cle, valeur } });
+        const phrase = c.blocs[0] && c.blocs[0].texte;
+        textesDuVolet(c).forEach(noterRendu);
+        const attendue = ['inconnue', 'neuf'].includes(cle) ? modele('refusInattendu')
+          : DV4.remplirTexte(modele(cle), ...(valeur ? [valeur] : []));
+        if (phrase !== attendue) fautes.push(`${cle} : ${phrase}`);
+        const reessaie = /[Rr]éessayez/.test(phrase || '');
+        const attendus = [...(reessaie ? [['reessayer', 'reessayer']] : []), ['revenir', 'retour']];
+        if (json(c.boutons.map((b) => [b.cle, b.evenement])) !== json(attendus)) fautes.push(`${cle} : boutons ${json(c.boutons.map((b) => b.cle))}`);
+        if (c.annonce !== phrase) fautes.push(`${cle} : annonce`);
+      }
+      if (!fautes.length && !VOLET({ ...E4.VOLET_AU_REPOS, etape: 'refus', refus: { cle: 'refusPieceDifferente', valeur: 'X' } }).blocs[0].texte.includes(': X.')) fautes.push('la pièce différente n’est pas nommée');
+      const feuille = VOLET({ ...E4.VOLET_AU_REPOS, etape: 'feuille', jeton: 2, feuilleEnCours: true });
+      textesDuVolet(feuille).forEach(noterRendu);
+      if (json(feuille.blocs.map((b) => b.texte)) !== json([modele('feuilleDemandee')]) || feuille.boutons.length || feuille.annonce !== null) fautes.push('feuille');
+      for (const [issue, cle] of [['termine', 'termine'], ['ferme', 'ferme'], ['erreur', 'erreurFeuille'], ['autre', 'erreurFeuille']]) {
+        const c = VOLET({ ...E4.VOLET_AU_REPOS, etape: 'fini', jeton: 2, pret: pretsJoues[0], fini: { issue } });
+        textesDuVolet(c).forEach(noterRendu);
+        if (c.blocs[0].texte !== modele(cle) || c.annonce !== modele(cle)
+          || json(c.boutons.map((b) => [b.cle, b.evenement])) !== json([['rouvrirFeuille', 'rouvrir'], ['revenir', 'retour']])) fautes.push(`fini ${issue}`);
+      }
+      for (const [av, att] of [[null, null], [{ n: 2, total: 3, ecrits: 3100000, attendus: 7800000 }, 'Fichier 2 sur 3 — 3,0 Mo sur 7,4 Mo'],
+        [{ n: 1, total: 2, ecrits: 0, attendus: 0 }, 'Fichier 1 sur 2']]) {
+        const c = VOLET({ ...E4.VOLET_AU_REPOS, etape: 'preparation', jeton: 1, verrouLocal: true, avancement: av });
+        textesDuVolet(c).forEach(noterRendu);
+        const attendus = [modele('preparation'), ...(att ? [att] : [])];
+        if (json(c.blocs.map((b) => b.texte)) !== json(attendus) || c.roue !== true || c.boutons.length || c.annonce !== modele('preparation')) fautes.push(`préparation ${json(av)}`);
+      }
+      const repos = VOLET(E4.VOLET_AU_REPOS);
+      if (repos.blocs.length || repos.boutons.length || repos.annonce !== null) fautes.push('repos');
+      verifier('4b.11 b (T27, CTL-5) `contenuDuVolet` : chaque REFUS dit sa phrase (une clé inconnue, ou qui n’est pas un refus : '
+        + '`refusInattendu`), avec « Réessayer » si et seulement si elle dit « Réessayez », puis « Revenir au devis », et l’annonce ; la pièce '
+        + 'différente est NOMMÉE ; `feuille` : la phrase seule, sans bouton ni annonce (E12) ; `fini` : `termine`, `ferme` ou `erreurFeuille`, '
+        + 'puis « Rouvrir la feuille de partage » et « Revenir » ; la préparation : sa roue, son avancement ; le repos : rien',
+      fautes.length === 0, fautes.slice(0, 6).join(' | '));
+    }
+
+    /* ------------------------------------------------------------ */
+    /* 4b.12 LA MACHINE D'ÉTATS (T22), sur TOUTES les suites de deux à */
+    /*       quatre événements.                                         */
+    /* ------------------------------------------------------------ */
+    {
+      const TYPES_D_ORDRES = new Set(['prendreVerrouLocal', 'rendreVerrouLocal', 'effacerLesEchecs', 'lancerPreparation', 'abandonner',
+        'effacerDossier', 'relireLaFiche', 'prendreFeuille', 'rendreFeuille', 'ouvrirLaFeuille', 'annoncer', 'vibrer']);
+      const pretDe = (k, plus = {}) => Object.freeze({ ...pretsJoues[0], dossier: `dossier-${k}`, generation: 7, ...plus });
+      const refus = (cle, plus = {}) => Object.freeze({ genre: 'refus', cle, ...plus });
+      /* Les événements, chacun fabriqué POUR l'état courant (son jeton) et
+         pour l'étape k (un dossier distinct par préparation rendue). */
+      const EVENEMENTS = [
+        ['envoyer', () => ({ type: 'envoyer', verrouLocalPris: false })],
+        ['envoyer (verrou local pris)', () => ({ type: 'envoyer', verrouLocalPris: true })],
+        ['réessayer', () => ({ type: 'reessayer', verrouLocalPris: false })],
+        ['avancement', (e) => ({ type: 'avancement', jeton: e.jeton, avancement: { n: 1, total: 2, ecrits: 10, attendus: 20 } })],
+        ['avancement d’un autre jeton', (e) => ({ type: 'avancement', jeton: e.jeton + 9, avancement: { n: 1, total: 2, ecrits: 10, attendus: 20 } })],
+        ['prête', (e, k) => ({ type: 'preparation_rendue', jeton: e.jeton, resultat: pretDe(k) })],
+        ['prête, avec une manquante', (e, k) => ({ type: 'preparation_rendue', jeton: e.jeton, resultat: pretDe(k, { manquantes: Object.freeze([Object.freeze({ genre: 'signe', libelle: 'S', raison: 'introuvable' })]) }) })],
+        ['refus réseau', (e) => ({ type: 'preparation_rendue', jeton: e.jeton, resultat: refus('refusReseau') })],
+        ['refus, PDF absent', (e) => ({ type: 'preparation_rendue', jeton: e.jeton, resultat: refus('documentAbsentEnvoi', { relireLaFiche: true }) })],
+        ['occupé', (e) => ({ type: 'preparation_rendue', jeton: e.jeton, resultat: Object.freeze({ genre: 'occupe', cle: 'gesteEnCours' }) })],
+        ['abandonnée', (e) => ({ type: 'preparation_rendue', jeton: e.jeton, resultat: Object.freeze({ genre: 'abandonne' }) })],
+        ['interrompue', (e) => ({ type: 'preparation_rendue', jeton: e.jeton, resultat: Object.freeze({ genre: 'interrompu' }) })],
+        ['prête, d’un autre jeton', (e, k) => ({ type: 'preparation_rendue', jeton: e.jeton + 9, resultat: pretDe(k) })],
+        ['ouvrir', () => ({ type: 'ouvrir', generation: 7 })],
+        ['ouvrir, la génération changée', () => ({ type: 'ouvrir', generation: 8 })],
+        ['rouvrir', () => ({ type: 'rouvrir', generation: 7 })],
+        ['feuille terminée', (e) => ({ type: 'feuille_rendue', jeton: e.jeton, issue: { genre: 'termine', activite: 'x' } })],
+        ['feuille fermée', (e) => ({ type: 'feuille_rendue', jeton: e.jeton, issue: { genre: 'ferme', activite: '' } })],
+        ['feuille en erreur', (e) => ({ type: 'feuille_rendue', jeton: e.jeton, issue: { genre: 'erreur', erreur: null } })],
+        ['fichiers absents', (e) => ({ type: 'feuille_rendue', jeton: e.jeton, issue: { genre: 'fichiers_absents' } })],
+        ['feuille d’un autre jeton', (e) => ({ type: 'feuille_rendue', jeton: e.jeton + 9, issue: { genre: 'termine', activite: 'x' } })],
+        ['retour', () => ({ type: 'retour' })],
+        ['arrière-plan', () => ({ type: 'arriere_plan' })],
+        ['démontage', () => ({ type: 'demontage' })],
+      ];
+      const AUTRE_JETON = new Set(['avancement d’un autre jeton', 'prête, d’un autre jeton', 'feuille d’un autre jeton']);
+      const fautes = new Set();
+      let suites = 0;
+      let pas = 0;
+      const etapes = new Set();
+      const jouerSuite = (indices) => {
+        let e = E4.VOLET_AU_REPOS;
+        let verrou = 0;
+        let feuille = 0;
+        const prepares = new Set();
+        const effaces = new Set();
+        const nom = indices.map((i) => EVENEMENTS[i][0]).join(' → ');
+        const faute = (t) => fautes.add(`${nom} : ${t}`);
+        const pasDe = (i, k) => {
+          const [quoi, fab] = EVENEMENTS[i];
+          const ev = fab(e, k);
+          const { etat, ordres } = E4.voletApres(e, ev);
+          pas += 1;
+          etapes.add(etat.etape);
+          if (!gele(etat) || !Object.isFrozen(ordres) || !ordres.every(Object.isFrozen)) faute('pas gelé');
+          for (const o of ordres) if (!TYPES_D_ORDRES.has(o.type)) faute(`ordre inconnu ${o.type}`);
+          const types = ordres.map((o) => o.type);
+          verrou += types.filter((t) => t === 'prendreVerrouLocal').length - types.filter((t) => t === 'rendreVerrouLocal').length;
+          feuille += types.filter((t) => t === 'prendreFeuille').length - types.filter((t) => t === 'rendreFeuille').length;
+          if (verrou !== (etat.verrouLocal ? 1 : 0) || verrou < 0) faute(`verrou local ${verrou} (${etat.verrouLocal})`);
+          if (feuille !== (etat.feuilleEnCours ? 1 : 0) || feuille < 0) faute(`feuille ${feuille}`);
+          if (etat.verrouLocal !== (etat.etape === 'preparation')) faute(`verrou local tenu en ${etat.etape}`);
+          if (etat.feuilleEnCours !== (etat.etape === 'feuille')) faute(`feuilleEnCours en ${etat.etape}`);
+          if (etat.etape === 'feuille' && e.etape !== 'feuille' && !['ouvrir', 'rouvrir'].includes(ev.type)) faute('feuille sans appui');
+          if (types.includes('ouvrirLaFeuille')) {
+            const o = ordres.find((x) => x.type === 'ouvrirLaFeuille');
+            if (!['ouvrir', 'rouvrir'].includes(ev.type) || etat.etape !== 'feuille' || !types.includes('prendreFeuille') || o.jeton !== etat.jeton) faute('ouvrirLaFeuille hors d’un appui');
+            const p = e.pret;
+            if (!p || o.argument.dossier !== p.dossier || json(o.argument.attendus) !== json(p.fichiers.map((f) => f.nom))
+              || o.argument.objet !== p.accompagnement.objet || o.argument.message !== p.accompagnement.message
+              || json(Object.keys(o.argument).sort()) !== json(['attendus', 'dossier', 'message', 'objet'])) faute(`argument de la feuille ${json(o.argument).slice(0, 80)}`);
+            if (ev.generation !== 7) faute('ouverte malgré une génération changée');
+            if (!types.includes('vibrer') || ordres.find((x) => x.type === 'vibrer').genre !== 'decision') faute('ouverture sans « décision »');
+          }
+          if (types.includes('lancerPreparation')) {
+            if (!['envoyer', 'reessayer'].includes(ev.type) || ev.verrouLocalPris || etat.etape !== 'preparation'
+              || ordres.find((x) => x.type === 'lancerPreparation').jeton !== etat.jeton || etat.jeton !== e.jeton + 1) faute('préparation lancée à tort');
+          }
+          if (ev.type === 'envoyer' && e.etape !== 'repos' && etat !== e) faute('« Envoyer » hors du repos');
+          if (ev.verrouLocalPris && etat !== e) faute('verrou local pris : l’état a changé');
+          if (AUTRE_JETON.has(quoi)) {
+            if (etat !== e) faute('un autre jeton a changé l’état');
+            const attendu = ev.type === 'preparation_rendue' ? [{ type: 'effacerDossier', dossier: ev.resultat.dossier }] : [];
+            if (json(ordres) !== json(attendu)) faute(`autre jeton : ${json(ordres)}`);
+          }
+          for (const o of ordres) if (o.type === 'effacerDossier') effaces.add(o.dossier);
+          if (ev.type === 'preparation_rendue' && ev.resultat.genre === 'pret' && typeof ev.resultat.dossier === 'string') prepares.add(ev.resultat.dossier);
+          if (etat.etape === 'fini' && e.etape === 'feuille' && types.includes('effacerDossier')) faute('effacé en arrivant à fini (T13)');
+          if (ev.type === 'retour' && ['pret', 'fini'].includes(e.etape) && types.includes('effacerDossier')) faute('effacé au retour de pret ou fini (T13)');
+          if (etat.etape === 'pret' && etat.pret && effaces.has(etat.pret.dossier)) faute('pret avec un dossier effacé');
+          if (types.includes('annoncer')) {
+            const t = ordres.find((x) => x.type === 'annoncer').texte;
+            if (etat.etape === 'feuille' || !t || t !== VOLET(etat).annonce) faute(`annonce ${t}`);
+          }
+          if (types.includes('relireLaFiche') && !(ev.type === 'preparation_rendue' && ev.resultat.relireLaFiche === true && etat.etape === 'refus')) faute('relire la fiche à tort');
+          if (types.includes('abandonner') && e.etape !== 'preparation') faute('abandon hors de la préparation');
+          if (ev.type === 'preparation_rendue' && !AUTRE_JETON.has(quoi) && e.etape === 'preparation' && ['abandonne', 'interrompu'].includes(ev.resultat.genre)
+            && (etat.etape !== 'repos' || types.some((t) => !['rendreVerrouLocal'].includes(t)))) faute('un abandon ou une interruption qui parle (E14 : muets)');
+          if (ev.type === 'demontage') {
+            if (etat.etape !== 'repos' || etat.verrouLocal || etat.feuilleEnCours || etat.pret) faute('démontage incomplet');
+            if (types.includes('rendreVerrouLocal') !== e.verrouLocal || types.includes('rendreFeuille') !== e.feuilleEnCours) faute('démontage : verrous');
+            if (types.includes('abandonner') !== (e.etape === 'preparation')) faute('démontage : abandon');
+          }
+          if (ev.type === 'arriere_plan' && e.etape === 'preparation' && !(etat.etape === 'refus' && etat.refus.cle === 'refusArrierePlan' && types.includes('abandonner'))) faute('arrière-plan');
+          if (ev.type === 'arriere_plan' && e.etape !== 'preparation' && etat !== e) faute('arrière-plan hors de la préparation');
+          e = etat;
+        };
+        indices.forEach((i, k) => pasDe(i, k));
+        /* Le démontage, à la fin : tout est rendu, chaque dossier préparé
+           a été effacé. */
+        pasDe(EVENEMENTS.length - 1, 99);
+        if (verrou !== 0 || feuille !== 0) faute('rien rendu au démontage');
+        for (const d of prepares) if (!effaces.has(d)) faute(`le dossier ${d} n’est jamais effacé`);
+        suites += 1;
+      };
+      const N = EVENEMENTS.length;
+      for (let longueur = 2; longueur <= 4; longueur += 1) {
+        const indices = Array(longueur).fill(0);
+        for (;;) {
+          jouerSuite(indices);
+          let k = longueur - 1;
+          while (k >= 0 && indices[k] === N - 1) { indices[k] = 0; k -= 1; }
+          if (k < 0) break;
+          indices[k] += 1;
+        }
+      }
+      const toutes = ['repos', 'preparation', 'pret', 'refus', 'feuille', 'fini'].every((x) => etapes.has(x));
+      verifier(`4b.12 (T22, T4, T13, CTL-3, CTL-9) \`voletApres\` sur TOUTES les ${suites} suites de deux à quatre événements parmi ${N} (${pas} pas, `
+        + 'chacune finie par un démontage) : jamais `feuille` sans un appui « Ouvrir » ou « Rouvrir » juste avant, et la feuille ouverte avec '
+        + 'EXACTEMENT les fichiers, le dossier et le message préparés, jamais sous une génération changée ; le verrou local tenu ⇔ la '
+        + 'préparation, la feuille en cours ⇔ `feuille`, chacun pris et rendu en nombre égal ; la préparation lancée seulement par « Envoyer » '
+        + 'ou « Réessayer », sous un jeton neuf ; un résultat d’un AUTRE jeton ne change jamais l’état (une préparation tardive fait effacer '
+        + 'son dossier) ; rien d’effacé en arrivant à `fini` ni au retour de `pret` ou `fini` ; chaque annonce = celle du volet, jamais en '
+        + '`feuille` ; un abandon ou une interruption de la préparation sont MUETS (E14) ; l’arrière-plan arrête la préparation ; le '
+        + 'démontage rend tout, et CHAQUE dossier préparé finit effacé',
+      fautes.size === 0 && toutes && suites === N * N + N * N * N + N * N * N * N, [...fautes].slice(0, 6).join(' | '));
+    }
+
+    /* ------------------------------------------------------------ */
+    /* 4b.13 AUCUNE CLÉ MORTE (« le bouton §18 ») : chaque texte de    */
+    /*       l'envoi est rendu par un cas ci-dessus, ou par la fiche.  */
+    /* ------------------------------------------------------------ */
+    {
+      for (const r of pretsJoues) {
+        const a = r.accompagnement;
+        noterRendu(a.objet);
+        a.message.split(`${NL4}${NL4}`).forEach(noterRendu);
+      }
+      noterRendu(E4.avancementLisible(1, 2, 0, 0));
+      const mortes = Object.keys(E4.TEXTES_DE_L_ENVOI).filter((k) => !rendues.has(k) && !CLES_DE_LA_FICHE.includes(k));
+      const ficheAussi = CLES_DE_LA_FICHE.filter((k) => !(k in E4.TEXTES_DE_L_ENVOI));
+      verifier('4b.13 (§6.2, « le bouton §18 ») chaque clé de `TEXTES_DE_L_ENVOI` est rendue par au moins un cas des vérifications 4b.9 à '
+        + '4b.11 (le volet, le message, l’avancement), ou appartient à la liste FERMÉE des clés de la fiche (le bouton, et ce qu’elle montre '
+        + 'à sa place)', mortes.length === 0 && ficheAussi.length === 0, `mortes ${json(mortes)} ; ${json(ficheAussi)}`);
+    }
+    /* Le message, sur CHAQUE préparation jouée : aucun prix, aucun délai,
+       aucune adresse, aucune référence d'article (garantie 21). */
+    {
+      const fautes = [];
+      for (const r of pretsJoues) {
+        const t = `${r.accompagnement.objet}${NL4}${r.accompagnement.message}`;
+        if (/€|https?:|\b[0-9]+\s*jours?\b|\bart(icle|\.)\s*[LRD]?\s*[0-9]/i.test(t)) fautes.push(t.slice(0, 120));
+      }
+      verifier(`4b.14 (garantie 21) le message de CHACUNE des ${pretsJoues.length} préparations jouées ne porte ni « € » (le capital d’une `
+        + 'société compris : seule la dénomination entre dans le message), ni adresse, ni nombre de jours, ni référence d’article',
+      fautes.length === 0 && pretsJoues.length >= 15, fautes.slice(0, 3).join(' | '));
+    }
   }
 }
 

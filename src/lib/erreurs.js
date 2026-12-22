@@ -889,6 +889,32 @@ export function estUnProblemeDeReseau(e) {
 }
 
 /**
+ * UN OBJET DU STOCKAGE QUI N'EXISTE PAS (2c-4b, cahier 2c-4 v3, T20) — une
+ * erreur de l'adresse signée qui dit « ce fichier n'est pas là » : un 404
+ * rendu par le stockage (dans le corps, `statusCode` — le stockage répond
+ * HTTP 400 en portant « 404 » dans son corps, MESURÉ sur la vraie base le
+ * 17/12 —, ou en statut), ou son message, « Object not found ». JAMAIS
+ * « Bucket not found » : un espace absent n'est pas un fichier absent.
+ *
+ * LA RÈGLE DE `logoIntrouvable` (`storage.js`, M2), écrite UNE fois, ici :
+ * `storage.js` la reprend, et l'envoi d'un devis (`classerUnEchec`,
+ * `envoi-devis.js`) aussi — or `envoi-devis.js` doit rester un fichier que
+ * `node` fait tourner, et `storage.js` charge React Native et Supabase. Ce
+ * fichier-ci n'importe rien : c'est la place d'une règle partagée.
+ *
+ * Elle lit le message pour CLASSER, et ne le rend jamais (CTL-5) ; un
+ * téléchargement échoué n'y passe JAMAIS : son texte est traduit par iOS
+ * (MESURÉ sur l'iPhone le 22/12, `ERR_UNABLE_TO_DOWNLOAD`), et seule la
+ * LISTE dit qu'un objet est absent (T20).
+ */
+export function objetIntrouvable(e) {
+  if (!e || typeof e !== 'object') return false;
+  const message = String(e.message || '').toLowerCase();
+  if (message.includes('bucket not found')) return false;
+  return String(e.statusCode) === '404' || e.status === 404 || message.includes('object not found');
+}
+
+/**
  * CE QUE LA VÉRIFICATION D'UN SIRET A RENCONTRÉ, quand ce n'est pas une
  * réponse du serveur.
  *
