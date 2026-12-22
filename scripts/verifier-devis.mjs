@@ -22055,6 +22055,234 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
       + 'et rien d’autre ; la taille, l’empreinte MD5 en minuscules (ou `null`) ; rien ne lève',
     fautes.length === 0, fautes.join(' | '));
   }
+  /* ---------------------------------------------------------------- */
+  /* 4a.9 L'ENVELOPPE DU PARTAGE (`partage-devis.js`, cahier §4.2.2) :   */
+  /*      ses imports, nom par nom ; puis son VRAI code, pris dans       */
+  /*      l'arbre, exécuté avec des doublures (le système, la sonde, le  */
+  /*      disque, le `require` du paquet, le paquet lui-même) ; son      */
+  /*      jumeau du navigateur ne partage RIEN.                          */
+  /* ---------------------------------------------------------------- */
+  {
+    const P_SRC = sansCommentairesJs(lire('src/lib/partage-devis.js'));
+    const ATTENDUS = {
+      'react-native': ['Platform'],
+      expo: ['requireOptionalNativeModule'],
+      'expo-file-system': ['File'],
+      './envoi-devis.js': ['issueDuPartage', 'optionsDuPartage', 'urlsPourLaFeuille'],
+      './fichiers-envoi': ['nomsDans'],
+    };
+    const imps = importsDe(P_SRC);
+    const fautifs = imps.filter((i) => json(i.noms) !== json([...(ATTENDUS[i.de] || ['?'])].sort())).map((i) => `${i.de} {${i.noms.join(', ')}}`);
+    const mods = modulesDe(P_SRC);
+    const requires = [...P_SRC.matchAll(/\brequire\s*\(\s*(['"`])([^'"`]*)\1\s*\)/g)].map((m) => m[2]);
+    verifier('4a.9 `partage-devis.js` n’importe que `react-native` (Platform), `expo` (requireOptionalNativeModule), `expo-file-system` '
+      + '(File), `./envoi-devis.js` (les trois décisions) et `./fichiers-envoi` (nomsDans, SANS extension), nom par nom ; un seul '
+      + '`require`, celui de `react-native-share` ; aucun `import()` ; ni `shareSingle`, ni `isPackageInstalled`, ni `isBase64File` ; et il '
+      + 'ne lit aucun `.message` (CTL-5 : l’erreur du paquet est rendue BRUTE)',
+    json([...mods].sort()) === json(Object.keys(ATTENDUS).sort()) && instructionsDImport(P_SRC) === mods.length && fautifs.length === 0
+      && json(requires) === json(['react-native-share']) && (P_SRC.match(/\brequire\s*\(/g) || []).length === 1
+      && !/\bimport\s*\(/.test(P_SRC) && !/shareSingle|isPackageInstalled|isBase64File/.test(P_SRC)
+      && !/\.message\b|\[\s*['"`]message['"`]\s*\]/.test(P_SRC),
+    `${json(mods)} ; require ${json(requires)} ; ${fautifs.join(' ; ')}`);
+
+    /* Les doublures. `appels` garde tout ce que le code a fait : la sonde
+       (avec son argument), le `require` (avec le sien), les lectures du
+       dossier, et chaque appel à `open` (avec TOUS ses arguments). */
+    const NOMS_PARTAGE = ['Platform', 'requireOptionalNativeModule', 'File', 'optionsDuPartage', 'issueDuPartage', 'urlsPourLaFeuille',
+      'nomsDans', 'require'];
+    let fabriquePartage = null;
+    let erreurPartage = null;
+    try { fabriquePartage = moduleExecute('src/lib/partage-devis.js', NOMS_PARTAGE); } catch (e) { erreurPartage = String(e && e.message); }
+    const MAIL = 'com.apple.UIKit.activity.Mail';
+    const monterPartage = ({
+      os = 'ios', sonde = () => ({}), paquetCharge = () => ({ default: { open: async () => ({ success: true, message: MAIL }) } }),
+      noms = [NOM_PDF, NOM_PNG], presents = [URL_PDF, URL_PNG],
+    } = {}) => {
+      const appels = { sonde: [], require: [], noms: [], open: [] };
+      class FauxFichier {
+        constructor(uri) { this.uri = uri; }
+        get exists() { return presents.includes(this.uri); }
+      }
+      const requireFaux = (spec) => {
+        appels.require.push(spec);
+        const charge = paquetCharge();
+        if (charge && charge.default && typeof charge.default.open === 'function') {
+          const vraiOpen = charge.default.open;
+          return { ...charge, default: { ...charge.default, open: (...args) => { appels.open.push(args); return vraiOpen(...args); } } };
+        }
+        return charge;
+      };
+      const m = fabriquePartage(
+        { OS: os },
+        (nom) => { appels.sonde.push(nom); return sonde(nom); },
+        FauxFichier,
+        ENV.optionsDuPartage, ENV.issueDuPartage, ENV.urlsPourLaFeuille,
+        (d) => { appels.noms.push(d); return typeof noms === 'function' ? noms(d) : noms; },
+        requireFaux,
+      );
+      return { m, appels };
+    };
+    const fautes = [];
+    if (!fabriquePartage) fautes.push(`le module ne s’exécute pas : ${erreurPartage}`);
+    else {
+      const E = new Error('le paquet lève en se chargeant');
+      const BON = { dossier: DOSSIER, attendus: [NOM_PDF, NOM_PNG], objet: 'Devis DEV-2026-0001', message: 'Bonjour, voici le devis.' };
+      const OPTIONS_BON = ENV.optionsDuPartage({ urls: [URL_PDF, URL_PNG], objet: BON.objet, message: BON.message });
+      const essai = async (quoi, reglages, fn) => {
+        try {
+          const r = await Promise.race([fn(monterPartage(reglages)),
+            new Promise((ok) => { setTimeout(() => ok('__bloque__'), 2000); })]);
+          if (r === '__bloque__') fautes.push(`${quoi} : ne rend pas la main`);
+          else if (typeof r === 'string') fautes.push(`${quoi} : ${r}`);
+        } catch (e) { fautes.push(`${quoi} : lève (${e && e.message})`); }
+      };
+      /* Hors de l'iPhone : `false` AVANT la sonde, et rien ne se charge. */
+      for (const os of ['android', 'web', 'windows']) {
+        await essai(`hors de l’iPhone (${os})`, { os }, async ({ m, appels }) => {
+          const ici = m.partageDansLApplication();
+          const charge = m.paquetCharge();
+          const r = await m.ouvrirLaFeuille(BON);
+          if (ici !== false || charge !== false || appels.sonde.length || appels.require.length || appels.open.length
+            || r.genre !== 'erreur' || r.erreur !== null) return `${ici} ${charge} ${json(appels)} ${json(r)}`;
+          return null;
+        });
+      }
+      /* La sonde : `RNShare`, exactement ; `null`, `undefined` ou une
+         levée → `false`, sans jamais charger le paquet. */
+      for (const [quoi, sonde] of [['null', () => null], ['undefined', () => undefined], ['une levée', () => { throw new Error('x'); }]]) {
+        await essai(`la sonde rend ${quoi}`, { sonde }, async ({ m, appels }) => {
+          const ici = m.partageDansLApplication();
+          const charge = m.paquetCharge();
+          const r = await m.ouvrirLaFeuille(BON);
+          if (ici !== false || charge !== false || appels.require.length || appels.open.length || json(appels.sonde.slice(0, 1)) !== json(['RNShare'])
+            || r.genre !== 'erreur' || r.erreur !== null) return `${ici} ${charge} ${json(appels)} ${json(r)}`;
+          return null;
+        });
+      }
+      await essai('la sonde rend un module, sans charger le paquet', {}, async ({ m, appels }) => {
+        const ici = m.partageDansLApplication();
+        if (ici !== true || appels.require.length || json(appels.sonde) !== json(['RNShare'])) return `${ici} ${json(appels)}`;
+        return null;
+      });
+      /* Le paquet qui lève : `paquetCharge` faux, l'erreur BRUTE gardée, le
+         `require` UNE fois (le résultat gardé), et la feuille → `erreur`
+         avec cette erreur, sans rien ouvrir. */
+      await essai('le paquet lève en se chargeant', { paquetCharge: () => { throw E; } }, async ({ m, appels }) => {
+        const charge = m.paquetCharge();
+        const err = m.erreurDuPaquet();
+        const r = await m.ouvrirLaFeuille(BON);
+        const encore = m.paquetCharge();
+        if (charge !== false || err !== E || r.genre !== 'erreur' || r.erreur !== E || encore !== false
+          || json(appels.require) !== json(['react-native-share']) || appels.open.length) return `${charge} ${err === E} ${json(r)} ${json(appels)}`;
+        return null;
+      });
+      for (const [quoi, charge] of [['sans `default`', () => ({ open: async () => ({}) })], ['un `default` sans `open`', () => ({ default: {} })],
+        ['`open` qui n’est pas une fonction', () => ({ default: { open: 'non' } })], ['rien', () => null]]) {
+        await essai(`le paquet chargé ${quoi}`, { paquetCharge: charge }, async ({ m, appels }) => {
+          const c = m.paquetCharge();
+          const r = await m.ouvrirLaFeuille(BON);
+          if (c !== false || r.genre !== 'erreur' || appels.require.length !== 1 || m.erreurDuPaquet() !== null) return `${c} ${json(r)} ${json(appels)}`;
+          return null;
+        });
+      }
+      /* Le chemin heureux : UN appel à `open`, avec UN argument, égal à ce
+         que fabrique `optionsDuPartage` (l'ordre des fichiers, `failOnCancel`
+         faux, les activités retirées), et l'issue `termine`. */
+      await essai('la feuille s’ouvre une fois, avec les options de `optionsDuPartage`', {}, async ({ m, appels }) => {
+        const r = await m.ouvrirLaFeuille(BON);
+        const r2 = await m.ouvrirLaFeuille(BON);
+        if (!isDeepStrictEqual({ ...r }, { genre: 'termine', activite: MAIL }) || !Object.isFrozen(r) || appels.open.length !== 2
+          || appels.open.some((a) => a.length !== 1 || !isDeepStrictEqual(a[0], OPTIONS_BON) || a[0].failOnCancel !== false)
+          || json(appels.require) !== json(['react-native-share']) || json(appels.noms) !== json([DOSSIER, DOSSIER])) {
+          return `${json(r)} ${json(appels)}`;
+        }
+        if (r2.genre !== 'termine') return `second appui : ${json(r2)}`;
+        return null;
+      });
+      await essai('les clés en trop de l’appelant sont ignorées', {}, async ({ m, appels }) => {
+        await m.ouvrirLaFeuille({ ...BON, failOnCancel: true, anchor: 12, saveToFiles: true, urls: ['https://exemple-opus.test/x.pdf'], subject: 'x' });
+        if (appels.open.length !== 1 || !isDeepStrictEqual(appels.open[0][0], OPTIONS_BON)) return json(appels.open);
+        return null;
+      });
+      await essai('sans objet ni message : ni `subject` ni `message`', {}, async ({ m, appels }) => {
+        await m.ouvrirLaFeuille({ dossier: DOSSIER, attendus: [NOM_PNG, NOM_PDF] });
+        const attendu = ENV.optionsDuPartage({ urls: [URL_PNG, URL_PDF] });
+        if (appels.open.length !== 1 || !isDeepStrictEqual(appels.open[0][0], attendu) || 'subject' in appels.open[0][0]
+          || 'message' in appels.open[0][0]) return json(appels.open);
+        return null;
+      });
+      /* Les fichiers : un nom qui manque, un nom en trop, un fichier absent,
+         un dossier qui n'est pas celui d'un envoi, rien d'attendu → rien ne
+         s'ouvre, et le paquet ne se charge même pas. */
+      const ABSENTS = [
+        ['un nom manque au dossier', { noms: [NOM_PDF] }, BON],
+        ['un nom en trop dans le dossier', { noms: [NOM_PDF, NOM_PNG, 'autre.pdf'] }, BON],
+        ['un fichier listé mais absent', { presents: [URL_PDF] }, BON],
+        ['un dossier qui n’est pas celui d’un envoi', {}, { ...BON, dossier: `${CACHES}/devis-valides/${JETON}/` }],
+        ['aucun fichier attendu', { noms: [] }, { ...BON, attendus: [] }],
+        ['des attendus en double', { noms: [NOM_PDF] }, { ...BON, attendus: [NOM_PDF, NOM_PDF] }],
+        ['rien du tout', {}, undefined],
+      ];
+      for (const [quoi, reglages, entree] of ABSENTS) {
+        await essai(quoi, reglages, async ({ m, appels }) => {
+          const r = entree === undefined ? await m.ouvrirLaFeuille() : await m.ouvrirLaFeuille(entree);
+          if (!isDeepStrictEqual({ ...r }, { genre: 'fichiers_absents' }) || !Object.isFrozen(r) || appels.open.length || appels.require.length) {
+            return `${json(r)} ${json(appels)}`;
+          }
+          return null;
+        });
+      }
+      /* Des options refusées (un objet qui n'est pas un texte) : `erreur`,
+         rien d'ouvert. */
+      await essai('des options refusées', {}, async ({ m, appels }) => {
+        const r = await m.ouvrirLaFeuille({ ...BON, objet: 42 });
+        if (r.genre !== 'erreur' || r.erreur !== null || appels.open.length) return `${json(r)} ${json(appels)}`;
+        return null;
+      });
+      /* Ce que rend `open` : un rejet, une levée, une feuille fermée, une
+         valeur nulle. */
+      const E2 = new Error('Le partage a échoué');
+      const E3 = new Error('levée sur-le-champ');
+      const RENDUS = [
+        ['`open` rejette', () => Promise.reject(E2), (r) => r.genre === 'erreur' && r.erreur === E2],
+        ['`open` lève sur-le-champ', () => { throw E3; }, (r) => r.genre === 'erreur' && r.erreur === E3],
+        ['la feuille fermée sans rien choisir', async () => ({ dismissedAction: true, success: false, message: 'com.apple.x' }),
+          (r) => isDeepStrictEqual({ ...r }, { genre: 'ferme', activite: 'com.apple.x' })],
+        ['`open` rend `null`', async () => null, (r) => r.genre === 'erreur' && r.erreur === null],
+      ];
+      for (const [quoi, open, bon] of RENDUS) {
+        await essai(quoi, { paquetCharge: () => ({ default: { open } }) }, async ({ m, appels }) => {
+          const r = await m.ouvrirLaFeuille(BON);
+          if (!bon(r) || !Object.isFrozen(r) || appels.open.length !== 1) return `${json(r)} ${json(appels.open.length)}`;
+          return null;
+        });
+      }
+      await essai('la lecture du dossier qui lève', { noms: () => { throw E2; } }, async ({ m, appels }) => {
+        const r = await m.ouvrirLaFeuille(BON);
+        if (r.genre !== 'erreur' || r.erreur !== E2 || appels.open.length) return `${json(r)} ${json(appels)}`;
+        return null;
+      });
+    }
+    verifier('4a.9 (T1, T5, CTL-5) le VRAI code de `partage-devis.js`, exécuté avec ses doublures : hors de l’iPhone, `false` AVANT la '
+      + 'sonde et rien ne se charge ; la sonde demande « RNShare » et rend `false` sur `null`, `undefined` ou une levée, sans charger le '
+      + 'paquet ; le paquet chargé UNE fois (le résultat gardé), son erreur rendue BRUTE ; `open` appelé une fois par appui, avec UN '
+      + 'argument égal à `optionsDuPartage(…)` (les clés en trop de l’appelant ignorées) ; un fichier qui manque, en trop ou absent, ou un '
+      + 'dossier qui n’est pas celui d’un envoi → `fichiers_absents`, rien d’ouvert ni chargé ; un rejet, une levée, `null` → `erreur` ; '
+      + 'une feuille fermée → `ferme` ; chaque issue gelée ; rien ne lève ni ne bloque',
+    fautes.length === 0, fautes.join(' | '));
+
+    const PW_SRC = sansCommentairesJs(lire('src/lib/partage-devis.web.js'));
+    let web = null;
+    try {
+      const W = await import('../src/lib/partage-devis.web.js');
+      const r = await W.ouvrirLaFeuille({ dossier: DOSSIER, attendus: [NOM_PDF] });
+      web = { ici: W.partageDansLApplication(), charge: W.paquetCharge(), erreur: W.erreurDuPaquet(), r: { ...r }, gele: Object.isFrozen(r) };
+    } catch (e) { web = { leve: String(e && e.message) }; }
+    verifier('4a.9 bis le jumeau `partage-devis.web.js` ne charge RIEN et ne partage rien : la sonde `false`, le paquet pas chargé, '
+      + 'aucune erreur, et la feuille → `{ genre: \'erreur\', erreur: null }`, gelée',
+    !chargeQuelqueChose(PW_SRC) && isDeepStrictEqual(web, { ici: false, charge: false, erreur: null, r: { genre: 'erreur', erreur: null }, gele: true }),
+    json(web));
+  }
 }
 
 console.log('');

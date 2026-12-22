@@ -298,7 +298,9 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
     'expo-print': ['src/lib/devis-pdf.js'],
     'react-native-webview': ['src/components/AfficheurPdf.js'],
     '@cantoo/pdf-lib': ['src/lib/devis-pdf.js'],
-    'react-native-share': [],
+    /* 2c-4a, étape 3 (22/12/2026) : ouverte pour l'enveloppe du partage
+       SEULE, après la reconstruction du 26/11 qui l'a mis dans Opus Dev. */
+    'react-native-share': ['src/lib/partage-devis.js'],
     'expo-splash-screen': ['App.js', 'src/components/Ouverture.js'],
     'expo-web-browser': [],
     'expo-crypto': [],
@@ -515,16 +517,19 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
     }
   }
   const interditsAuDemarrage = [
-    ...['expo-print', 'react-native-webview', '@cantoo/pdf-lib'].filter((m) => paquetsAuDemarrage.has(m)),
+    ...['expo-print', 'react-native-webview', '@cantoo/pdf-lib', 'react-native-share'].filter((m) => paquetsAuDemarrage.has(m)),
     /* Étape 0 bis de M2 (TECHNIQUE-2) : le calcul des empreintes d'Opus Dev
        non plus — il partait dans la version publiée tant qu'il vivait dans
        `composition-apercu.js`, que la saisie charge au démarrage. */
-    ...['src/data/polices-devis.js', 'src/data/apercu-exemples.js', 'src/data/pdf-temoin.js', 'src/lib/empreintes-apercu.js']
+    /* 2c-4a (22/12/2026) : la sonde du partage d'Opus Dev non plus — elle
+       se charge dans une fonction, par `__DEV__ ? require(…) : null`. */
+    ...['src/data/polices-devis.js', 'src/data/apercu-exemples.js', 'src/data/pdf-temoin.js', 'src/lib/empreintes-apercu.js',
+      'src/lib/essai-du-partage.js']
       .filter((x) => statiques.has(x)),
   ];
   verifier(`au démarrage (${statiques.size} fichiers chargés par les imports statiques depuis App.js) : ni expo-print, ni `
-    + 'react-native-webview, ni @cantoo/pdf-lib, ni les polices du devis, ni les exemples, ni le témoin de l’aperçu, ni le calcul '
-    + 'des empreintes d’Opus Dev',
+    + 'react-native-webview, ni @cantoo/pdf-lib, ni react-native-share, ni les polices du devis, ni les exemples, ni le témoin de '
+    + 'l’aperçu, ni le calcul des empreintes d’Opus Dev, ni la sonde du partage',
   interditsAuDemarrage.length === 0 && statiques.size > 50 && statiques.has('src/screens/SaisieDevisScreen.js')
     && statiques.has('src/lib/devis-pdf.js'),
   interditsAuDemarrage.length ? `${interditsAuDemarrage.join(', ')} → chargés au démarrage d’Opus`
@@ -556,9 +561,9 @@ console.log('\nLes modules natifs et l’impression d’un devis ne se chargent 
  */
 console.log('\nLes jumeaux du navigateur ont les mêmes exports, et s’importent SANS extension');
 {
-  /* 2c-4a, étape 2 : `fichiers-envoi`. Ajouter un jumeau à cette liste se
-     DÉCIDE ici. */
-  const JUMEAUX = ['src/lib/fichiers-envoi'];
+  /* 2c-4a, étape 2 : `fichiers-envoi` ; étape 3 : `partage-devis`.
+     Ajouter un jumeau à cette liste se DÉCIDE ici. */
+  const JUMEAUX = ['src/lib/fichiers-envoi', 'src/lib/partage-devis'];
   const AVEC_JUMEAU = ['devis-pdf', 'AfficheurPdf', ...JUMEAUX.map((j) => j.split('/').pop())];
   const lusJ = [
     ...execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], { encoding: 'utf8' }).split('\n'),
@@ -609,13 +614,218 @@ console.log('\nLes jumeaux du navigateur ont les mêmes exports, et s’importen
   }
   /* La contre-épreuve, écrite ici : le motif DOIT refuser ces formes, et
      laisser passer le nom nu. */
-  const refusees = ['./fichiers-envoi.js', '../lib/fichiers-envoi.web', '../lib/fichiers-envoi.web.js', './devis-pdf.js', '../components/AfficheurPdf.web.js'];
-  const permises = ['./fichiers-envoi', '../lib/devis-pdf', '../components/AfficheurPdf', './envoi-devis.js'];
+  const refusees = ['./fichiers-envoi.js', '../lib/fichiers-envoi.web', '../lib/fichiers-envoi.web.js', './devis-pdf.js', '../components/AfficheurPdf.web.js',
+    '../lib/partage-devis.js', './partage-devis.web'];
+  const permises = ['./fichiers-envoi', '../lib/devis-pdf', '../components/AfficheurPdf', './envoi-devis.js', '../lib/partage-devis'];
   const contre = [...refusees.filter((s) => !AVEC_EXTENSION.test(s)).map((s) => `pas vu : ${s}`),
     ...permises.filter((s) => AVEC_EXTENSION.test(s)).map((s) => `refusé à tort : ${s}`)];
   verifier(`${AVEC_JUMEAU.join(', ')} : jamais chargés avec une extension (« .js », « .web », « .web.js »), dans aucun des `
     + `${lusJ.length} fichiers du paquet — Metro choisit alors la variante de la plateforme (K12)`,
   fautifs.length === 0 && contre.length === 0, [...fautifs, ...contre].join('\n      '));
+}
+
+/**
+ * L'ENVELOPPE DU PARTAGE, ET LES CHEMINS DÉTOURNÉS VERS UN MODULE NATIF —
+ * ajouté le 22/12/2026 (étape 2c-4a, cahier 2c-4 v2 §6.1, CTL-4, CTL-8).
+ *
+ * POURQUOI. `react-native-share` s'ouvre avec 2c-4a, pour UN fichier :
+ * `src/lib/partage-devis.js` (la règle des enveloppes, plus haut). Mais une
+ * enveloppe ne protège que si elle a la bonne FORME — le paquet chargé au
+ * geste, APRÈS la sonde, par un `require` qu'un `try` rattrape — et que rien
+ * ne la CONTOURNE : le module natif `RNShare` se joint aussi sans le paquet,
+ * par `TurboModuleRegistry.get('RNShare')`, `NativeModules.RNShare`,
+ * `requireNativeModule('RNShare')`… Écrits n'importe où dans `src/`, ces
+ * chemins échappent à la règle des enveloppes, qui ne lit que les
+ * chargements de paquets — et, sans le module natif, ils lèvent ou rendent
+ * `undefined` au geste.
+ *
+ * LA RÈGLE, lue par l'arbre (un commentaire qui NOMME ces chemins ne fait pas
+ * rougir) :
+ *   - dans `partage-devis.js`, le paquet n'est chargé qu'UNE fois, par un
+ *     `require('react-native-share')` qui est la PREMIÈRE instruction du bloc
+ *     d'un `try`, ce `try` étant une instruction de `moduleDePartage`,
+ *     précédée de `if (!partageDansLApplication()) return null;` ; la sonde
+ *     `partageDansLApplication` a sa forme EXACTE (elle compare le module à
+ *     `null` — une sonde appelée et ignorée ne passe pas) ; `.open` n'est
+ *     appelé qu'UNE fois, avec UN argument, `options`, une constante née de
+ *     `optionsDuPartage(…)` et jamais réécrite ; aucune autre méthode du
+ *     paquet (`shareSingle`, `isPackageInstalled`, `isBase64File`) ;
+ *   - son jumeau du navigateur ne charge RIEN et ne nomme ni le paquet ni
+ *     `RNShare` ;
+ *   - partout (`src/`, `App.js`, `index.js`) : les identifiants
+ *     `TurboModuleRegistry`, `NativeModules`, `NativeModulesProxy`,
+ *     `__turboModuleProxy`, `nativeModuleProxy` et `RNShare` sont refusés ;
+ *     `requireNativeModule` et `requireOptionalNativeModule` ne se nomment que
+ *     dans les trois enveloppes (`partage-devis.js`, `devis-pdf.js`,
+ *     `AfficheurPdf.js`) ; un littéral qui contient `RNShare` (entre
+ *     apostrophes, guillemets ou dans un gabarit) n'existe que dans
+ *     `partage-devis.js`, une seule fois, seul argument de la sonde.
+ * Les contre-épreuves sont ÉCRITES ICI : des textes qui contournent, analysés
+ * par la même fonction, doivent tous être vus. Sa limite, dite : un nom
+ * FABRIQUÉ en morceaux (`'RN' + 'Share'`, `` `RN${x}Share` ``) ne se voit pas
+ * — c'est un geste délibéré, que la relecture tient.
+ */
+console.log('\nL’enveloppe du partage a sa forme, et rien ne joint un module natif par un chemin détourné');
+{
+  const ENVELOPPE = 'src/lib/partage-devis.js';
+  const JUMEAU = 'src/lib/partage-devis.web.js';
+  const PAQUET = 'react-native-share';
+  const IDENTIFIANTS_REFUSES = ['TurboModuleRegistry', 'NativeModules', 'NativeModulesProxy', '__turboModuleProxy', 'nativeModuleProxy', 'RNShare'];
+  const SONDES = ['requireNativeModule', 'requireOptionalNativeModule'];
+  const ENVELOPPES_NATIVES = [ENVELOPPE, 'src/lib/devis-pdf.js', 'src/components/AfficheurPdf.js'];
+  const lusN = [
+    ...execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], { encoding: 'utf8' }).split('\n'),
+    'App.js', 'index.js',
+  ].filter((f) => /\.(js|jsx|mjs|cjs|ts|tsx)$/.test(f) && existsSync(f));
+  const arbreDe = (f, texte) => ts.createSourceFile(f, texte, ts.ScriptTarget.Latest, true,
+    /\.tsx?$/.test(f) ? ts.ScriptKind.TSX : ts.ScriptKind.JSX);
+  const imprimeurN = ts.createPrinter({ removeComments: true });
+  const imprime = (n, sf) => imprimeurN.printNode(ts.EmitHint.Unspecified, n, sf).replace(/\s+/g, ' ').trim();
+
+  /* Les chemins détournés d'un fichier : une liste de « ligne : quoi ». */
+  const detournements = (f, texte) => {
+    const sf = arbreDe(f, texte);
+    const ligne = (n) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
+    const vus = [];
+    const litteraux = [];
+    const visiter = (n) => {
+      if (ts.isIdentifier(n) || ts.isPrivateIdentifier(n)) {
+        if (IDENTIFIANTS_REFUSES.includes(n.text)) vus.push(`${ligne(n)} : l’identifiant ${n.text}`);
+        if (SONDES.includes(n.text) && !ENVELOPPES_NATIVES.includes(f)) vus.push(`${ligne(n)} : ${n.text} hors des trois enveloppes`);
+      }
+      const texteLitteral = (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) || ts.isTemplateHead(n)
+        || ts.isTemplateMiddle(n) || ts.isTemplateTail(n) || ts.isJsxText(n)) ? n.text : null;
+      if (texteLitteral !== null && texteLitteral.includes('RNShare')) litteraux.push(n);
+      ts.forEachChild(n, visiter);
+    };
+    visiter(sf);
+    if (f !== ENVELOPPE) litteraux.forEach((n) => vus.push(`${ligne(n)} : le littéral « ${n.getText(sf).slice(0, 40)} »`));
+    else {
+      const sonde = (n) => ts.isStringLiteral(n) && n.text === 'RNShare' && ts.isCallExpression(n.parent) && n.parent.arguments.length === 1
+        && ts.isIdentifier(n.parent.expression) && n.parent.expression.text === 'requireOptionalNativeModule';
+      if (litteraux.length !== 1 || !sonde(litteraux[0])) {
+        vus.push(`${litteraux.length} littéral(aux) « RNShare » : il en faut UN, seul argument de requireOptionalNativeModule`);
+      }
+    }
+    return vus;
+  };
+
+  const partout = [];
+  for (const f of lusN) detournements(f, readFileSync(f, 'utf8')).forEach((x) => partout.push(`${f}:${x}`));
+  /* Les contre-épreuves : chacune DOIT être vue (des textes, jamais posés
+     dans le dépôt). */
+  const CONTRE = [
+    ['src/lib/x.js', 'NativeModules.RNShare.open({ urls: [] });'],
+    ['src/lib/x.js', "import { TurboModuleRegistry } from 'react-native';\nTurboModuleRegistry.get(\"RNShare\");"],
+    ['src/lib/x.js', 'const t = TurboModuleRegistry.get(`RNShare`);'],
+    ['src/lib/x.js', "import { requireOptionalNativeModule } from 'expo';\nrequireOptionalNativeModule('RNShare');"],
+    ['src/lib/x.js', "const nom = 'RNShare';"],
+    ['src/lib/x.js', "global.__turboModuleProxy('RNShare');"],
+    ['src/lib/x.js', 'const m = globalThis.nativeModuleProxy;'],
+    ['src/lib/x.js', "import { requireNativeModule as r } from 'expo-modules-core';\nr('X');"],
+    ['src/lib/x.js', "import { NativeModulesProxy } from 'expo-modules-core';"],
+    ['src/lib/x.js', 'const p = expo.modules.RNShare;'],
+    ['src/screens/X.js', 'const e = <Text>RNShare</Text>;'],
+    [ENVELOPPE, "requireOptionalNativeModule('RNShare'); const encore = 'RNShare';"],
+    [ENVELOPPE, 'requireOptionalNativeModule(`RNShare`);'],
+  ];
+  const nonVues = CONTRE.filter(([f, t]) => detournements(f, t).length === 0).map(([f, t]) => `${f} : ${t.replace(/\n/g, ' ')}`);
+  const permise = detournements(ENVELOPPE, "export function s() { return requireOptionalNativeModule('RNShare') != null; }");
+  verifier('aucun chemin détourné vers un module natif : ni `TurboModuleRegistry`, ni `NativeModules(Proxy)`, ni `__turboModuleProxy`, '
+    + 'ni `nativeModuleProxy`, ni l’identifiant `RNShare`, nulle part ; `requireNativeModule` et `requireOptionalNativeModule` dans les '
+    + 'trois enveloppes seulement ; le littéral « RNShare » une seule fois, dans `partage-devis.js`, seul argument de la sonde — et les '
+    + `${CONTRE.length} contre-épreuves écrites ici sont toutes vues`,
+  partout.length === 0 && nonVues.length === 0 && permise.length === 0,
+  [...partout, ...nonVues.map((x) => `contre-épreuve NON VUE : ${x}`), ...permise.map((x) => `forme permise refusée : ${x}`)].join('\n      '));
+
+  /* LA FORME DE L'ENVELOPPE. */
+  const ok = existsSync(ENVELOPPE) && existsSync(JUMEAU);
+  const texteE = ok ? readFileSync(ENVELOPPE, 'utf8') : '';
+  const sfE = arbreDe(ENVELOPPE, texteE);
+  const fonctions = new Map();
+  sfE.statements.forEach((st) => { if (ts.isFunctionDeclaration(st) && st.name) fonctions.set(st.name.text, st); });
+  const chargements = [];
+  const appelsOpen = [];
+  const methodes = [];
+  const ecrituresOptions = [];
+  let declarationsOptions = [];
+  const visiterE = (n) => {
+    if ((ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) && n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier)
+      && (n.moduleSpecifier.text === PAQUET || n.moduleSpecifier.text.startsWith(`${PAQUET}/`))) chargements.push({ n, forme: 'import' });
+    if (ts.isCallExpression(n)) {
+      const a = n.arguments[0];
+      const nomAppel = ts.isIdentifier(n.expression) ? n.expression.text : (n.expression.kind === ts.SyntaxKind.ImportKeyword ? 'import' : null);
+      if ((nomAppel === 'require' || nomAppel === 'import') && a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a))
+        && (a.text === PAQUET || a.text.startsWith(`${PAQUET}/`))) chargements.push({ n, forme: nomAppel });
+      if (ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'open') appelsOpen.push(n);
+    }
+    if (ts.isIdentifier(n) && ['shareSingle', 'isPackageInstalled', 'isBase64File'].includes(n.text)) methodes.push(n.text);
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'options') declarationsOptions.push(n);
+    if (ts.isBinaryExpression(n) && n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && n.operatorToken.kind <= ts.SyntaxKind.LastAssignment) {
+      const gauche = n.left;
+      const racine = ts.isPropertyAccessExpression(gauche) || ts.isElementAccessExpression(gauche) ? gauche.expression : gauche;
+      if (ts.isIdentifier(racine) && racine.text === 'options') ecrituresOptions.push(imprime(n, sfE));
+    }
+    ts.forEachChild(n, visiterE);
+  };
+  if (ok) visiterE(sfE);
+
+  /* Le `require` : première instruction du bloc d'un `try`, ce `try` une
+     instruction de `moduleDePartage`, précédée de la garde de la sonde. */
+  let formeRequire = 'aucun chargement';
+  if (chargements.length === 1 && chargements[0].forme === 'require') {
+    const appel = chargements[0].n;
+    let st = appel.parent;
+    while (st && !ts.isStatement(st)) st = st.parent;
+    const bloc = st && st.parent;
+    const essai = bloc && bloc.parent;
+    const fonction = essai && essai.parent && essai.parent.parent;
+    const corps = fonction && fonction.body ? [...fonction.body.statements] : [];
+    const rang = corps.indexOf(essai);
+    const avant = rang > 0 ? corps.slice(0, rang).map((x) => imprime(x, sfE)) : [];
+    if (!st || !ts.isBlock(bloc) || !ts.isTryStatement(essai) || essai.tryBlock !== bloc || bloc.statements[0] !== st) {
+      formeRequire = 'le require n’est pas la PREMIÈRE instruction du bloc d’un try';
+    } else if (!fonction || !ts.isFunctionDeclaration(fonction) || !fonction.name || fonction.name.text !== 'moduleDePartage' || rang < 0) {
+      formeRequire = 'le try du require n’est pas une instruction de moduleDePartage';
+    } else if (!avant.includes('if (!partageDansLApplication()) return null;')) {
+      formeRequire = 'la garde « if (!partageDansLApplication()) return null; » ne précède pas le try';
+    } else if (avant.some((x) => /\brequire\s*\(|\btry\b/.test(x))) {
+      formeRequire = 'un autre try ou un autre require précède celui du paquet';
+    } else formeRequire = 'juste';
+  } else if (chargements.length) formeRequire = `${chargements.length} chargement(s) : ${chargements.map((c) => c.forme).join(', ')}`;
+
+  const SONDE_ATTENDUE = "export function partageDansLApplication() { if (Platform.OS !== 'ios') return false; try { return "
+    + "requireOptionalNativeModule('RNShare') != null; } catch (e) { return false; } }";
+  const sondeLue = fonctions.has('partageDansLApplication') ? imprime(fonctions.get('partageDansLApplication'), sfE) : '(absente)';
+  const decl = declarationsOptions.length === 1 ? declarationsOptions[0] : null;
+  const declJuste = !!decl && ts.isVariableDeclarationList(decl.parent) && (decl.parent.flags & ts.NodeFlags.Const) !== 0
+    && decl.initializer && ts.isCallExpression(decl.initializer) && ts.isIdentifier(decl.initializer.expression)
+    && decl.initializer.expression.text === 'optionsDuPartage' && decl.initializer.arguments.length === 1;
+  const open = appelsOpen.length === 1 ? appelsOpen[0] : null;
+  const openJuste = !!open && open.arguments.length === 1 && ts.isIdentifier(open.arguments[0]) && open.arguments[0].text === 'options';
+  verifier('l’enveloppe `partage-devis.js` (CTL-4, S26, S27) : le paquet chargé UNE fois, par un `require` PREMIÈRE instruction du bloc '
+    + 'd’un `try` de `moduleDePartage`, après `if (!partageDansLApplication()) return null;` ; la sonde à sa forme EXACTE (le module '
+    + 'comparé à `null`) ; `.open` appelé UNE fois avec UN argument, `options`, une constante née de `optionsDuPartage(…)` jamais '
+    + 'réécrite ; aucune autre méthode du paquet',
+  ok && formeRequire === 'juste' && sondeLue === SONDE_ATTENDUE && openJuste && declJuste && ecrituresOptions.length === 0 && methodes.length === 0,
+  `require : ${formeRequire} ; sonde : ${sondeLue === SONDE_ATTENDUE ? 'juste' : sondeLue} ; open : ${appelsOpen.length} appel(s)`
+    + `${open ? `, ${open.arguments.length} argument(s) « ${open.arguments.map((a) => imprime(a, sfE)).join(', ')} »` : ''} ; `
+    + `options : ${declarationsOptions.length} déclaration(s)${declJuste ? '' : ' (pas `const options = optionsDuPartage(…)`)'}, `
+    + `${ecrituresOptions.length} écriture(s) ; méthodes : ${methodes.join(', ') || 'aucune'}`);
+
+  const texteJ = ok ? readFileSync(JUMEAU, 'utf8') : '';
+  const chargeJ = [];
+  const sfJ = arbreDe(JUMEAU, texteJ);
+  const visiterJ = (n) => {
+    if (ts.isImportDeclaration(n) || (ts.isExportDeclaration(n) && n.moduleSpecifier)) chargeJ.push(imprime(n, sfJ));
+    if (ts.isCallExpression(n) && ((ts.isIdentifier(n.expression) && n.expression.text === 'require')
+      || n.expression.kind === ts.SyntaxKind.ImportKeyword)) chargeJ.push(imprime(n, sfJ));
+    ts.forEachChild(n, visiterJ);
+  };
+  visiterJ(sfJ);
+  verifier('le jumeau `partage-devis.web.js` ne charge RIEN (ni `import`, ni `require`) et ne nomme ni le paquet ni `RNShare`, même '
+    + 'dans un commentaire : au navigateur, aucun partage',
+  ok && chargeJ.length === 0 && !texteJ.includes(PAQUET) && !texteJ.includes('RNShare'), chargeJ.join(' | '));
 }
 
 console.log('');
