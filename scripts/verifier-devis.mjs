@@ -21346,6 +21346,322 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
   }
 }
 
+/* ================================================================== */
+/*  2c-4a — DONNER LE DEVIS AU CLIENT : LA SONDE (cahier 2c-4 v2,       */
+/*  §3.1, §4.1.2, §6.2)                                                 */
+/*                                                                      */
+/*  `react-native-share` 12.3.1 est dans Opus Dev depuis le 26/11 et n'a */
+/*  JAMAIS tourné. Avant d'écrire le vrai geste (2c-4b), une sonde       */
+/*  d'Opus Dev le mesure sur l'iPhone, avec des fichiers INVENTÉS. Ce    */
+/*  qu'elle appellera — l'unique argument de `Share.open`, la lecture de */
+/*  ce que rend la feuille, les adresses des fichiers — vit dans         */
+/*  `src/lib/envoi-devis.js`, qui n'importe RIEN : cette section le FAIT */
+/*  TOURNER. Les règles du cahier qu'elle tient :                        */
+/*    - T5 : `failOnCancel` toujours faux ; jamais `anchor` ni           */
+/*      `saveToFiles` ; un seul objet, rien de plus ; des `urls` absentes */
+/*      (ou qui ne sont pas des fichiers préparés) → `null`, rien ne     */
+/*      s'ouvre ;                                                         */
+/*    - T6 : les actions exclues, identifiants COMPLETS ;                */
+/*    - CTL-6 : aucune branche « User did not share » ;                  */
+/*    - m3 : les adresses RECONSTRUITES depuis le dossier connu, après   */
+/*      comparaison des noms (le natif saute en silence une adresse      */
+/*      qu'il ne sait pas convertir).                                    */
+/*  Ce qu'elle NE dit PAS : que la feuille s'ouvre sur l'iPhone, ni ce   */
+/*  que chaque application fait des fichiers — c'est la sonde (§6.11.1). */
+/* ================================================================== */
+console.log('\n2c-4a — donner le devis au client : les décisions pures de l’envoi (`envoi-devis.js`), FAITES TOURNER');
+{
+  const ENV = await import('../src/lib/envoi-devis.js');
+  const { isDeepStrictEqual } = await import('node:util');
+  const SRC_ENV = sansCommentairesJs(lire('src/lib/envoi-devis.js'));
+  const ARBRE_ENV = ts.createSourceFile('envoi-devis.js', lire('src/lib/envoi-devis.js'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+
+  /* Les identifiants écrits ICI en toutes lettres, jamais lus dans le
+     fichier jugé : une liste changée dans `envoi-devis.js` seul rougit. */
+  const EXCLUES_ATTENDUES = ['com.apple.UIKit.activity.SaveToCameraRoll', 'com.apple.UIKit.activity.AssignToContact'];
+  const JETON = '0b0c1d2e-3f40-4a51-8b62-73849a5b6c7d';
+  const CACHES = 'file:///var/mobile/Containers/Data/Application/6F1C2D3E-4A5B-4C6D-8E7F-90A1B2C3D4E5/Library/Caches';
+  const DOSSIER = `${CACHES}/devis-envois/${JETON}/`;
+  const DOSSIER_SANS_BARRE = `${CACHES}/devis-envois/${JETON}`;
+  const NOM_PDF = 'Essai du partage Opus - fichier invente 1.pdf';
+  const NOM_PNG = 'Essai du partage Opus - fichier inventé 2.png';
+  const URL_PDF = `${DOSSIER}Essai%20du%20partage%20Opus%20-%20fichier%20invente%201.pdf`;
+  const URL_PNG = `${DOSSIER}Essai%20du%20partage%20Opus%20-%20fichier%20invent%C3%A9%202.png`;
+
+  /* ---------------------------------------------------------------- */
+  /* 4a.0 LE FICHIER : il n'importe RIEN, ne lit aucune horloge, n'écrit */
+  /*      ni `anchor` ni `saveToFiles`, ne connaît pas « User did not    */
+  /*      share », et sa SEULE lecture d'un `.message` est `r.message`   */
+  /*      dans `issueDuPartage` (l'activité, jamais affichée — CTL-5).   */
+  /* ---------------------------------------------------------------- */
+  {
+    const HORLOGE = /\bnew\s+Date\b|\bDate\s*\.\s*now\b|\bDate\s*\(|\bperformance\s*\.\s*now\b|\bsetTimeout\s*\(|\bsetInterval\s*\(/;
+    const lecturesDeMessage = [];
+    const exports = [];
+    const visiter = (n) => {
+      /* Toutes les formes d'une lecture : `x.message`, `x['message']`,
+         et la déstructuration (`const { message } = x`). */
+      const dans = () => {
+        let f = n.parent;
+        while (f && !ts.isFunctionDeclaration(f)) f = f.parent;
+        return f && f.name ? f.name.text : '(module)';
+      };
+      if (ts.isPropertyAccessExpression(n) && n.name.text === 'message') {
+        lecturesDeMessage.push(`${n.expression.getText(ARBRE_ENV)}.message dans ${dans()}`);
+      }
+      if (ts.isElementAccessExpression(n) && n.argumentExpression && /^['"`]message['"`]$/.test(n.argumentExpression.getText(ARBRE_ENV))) {
+        lecturesDeMessage.push(`${n.expression.getText(ARBRE_ENV)}[message] dans ${dans()}`);
+      }
+      if (ts.isBindingElement(n) && (n.propertyName || n.name).getText(ARBRE_ENV) === 'message') {
+        let d = n.parent;
+        while (d && !ts.isVariableDeclaration(d) && !ts.isParameter(d)) d = d.parent;
+        lecturesDeMessage.push(`{ message } de ${d && d.initializer ? d.initializer.getText(ARBRE_ENV) : 'un paramètre'} dans ${dans()}`);
+      }
+      if ((ts.isFunctionDeclaration(n) || ts.isVariableStatement(n))
+        && (n.modifiers || []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) {
+        if (ts.isFunctionDeclaration(n)) exports.push(n.name.text);
+        else n.declarationList.declarations.forEach((d) => exports.push(d.name.getText(ARBRE_ENV)));
+      }
+      ts.forEachChild(n, visiter);
+    };
+    visiter(ARBRE_ENV);
+    const EXPORTS_2C4A = ['ACTIVITES_EXCLUES', 'DOSSIER_DES_ENVOIS', 'estUnDossierDEnvoi', 'estUnNomDeFichierPrepare', 'issueDuPartage',
+      'optionsDuPartage', 'urlsPourLaFeuille'];
+    verifier('4a.0 `envoi-devis.js` n’importe RIEN (ni `import`, ni `require`, ni `import()`) et ne lit aucune horloge : `node` le fait '
+      + 'tourner tel quel ; ses exports sont ceux de 2c-4a, nom par nom (2c-4b les complète EN LE DISANT ici)',
+    !chargeQuelqueChose(SRC_ENV) && !HORLOGE.test(SRC_ENV) && json([...exports].sort()) === json([...EXPORTS_2C4A].sort())
+      && json(Object.keys(ENV).sort()) === json([...EXPORTS_2C4A].sort()),
+    `charge ${chargeQuelqueChose(SRC_ENV)} ; horloge ${(SRC_ENV.match(HORLOGE) || ['aucune'])[0]} ; exports ${json(exports)}`);
+    verifier('4a.0 bis (T5, CTL-6, CTL-5) le code n’écrit ni `anchor` ni `saveToFiles`, ne connaît pas « User did not share », écrit '
+      + '`failOnCancel` UNE fois, `failOnCancel: false` ; ses seules lectures d’un `message` sont le texte reçu par `optionsDuPartage` '
+      + '(`{ message } = entree`) et `r.message`, l’activité, UNE fois, dans `issueDuPartage` — jamais le message d’une erreur',
+    !/\banchor\b|\bsaveToFiles\b/.test(SRC_ENV) && !/User did not share/.test(SRC_ENV)
+      && (SRC_ENV.match(/\bfailOnCancel\b/g) || []).length === 1 && /\bfailOnCancel\s*:\s*false\b/.test(SRC_ENV)
+      && json(lecturesDeMessage) === json(['{ message } de entree dans optionsDuPartage', 'r.message dans issueDuPartage']),
+    `lectures de .message : ${json(lecturesDeMessage)}`);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 4a.1 LES ACTIONS EXCLUES (T6) : gelées, les deux identifiants      */
+  /*      COMPLETS — un nom court ne retirerait rien, sans erreur ;      */
+  /*      « Annoter » pas encore (la sonde doit le voir).                */
+  /* ---------------------------------------------------------------- */
+  verifier('4a.1 (T6) `ACTIVITES_EXCLUES` est gelée et vaut exactement « com.apple.UIKit.activity.SaveToCameraRoll », '
+    + '« com.apple.UIKit.activity.AssignToContact » — identifiants COMPLETS, passés tels quels à iOS ; « MarkupAsPDF » (« Annoter ») '
+    + 'n’y est pas encore : la sonde doit pouvoir le voir dans la feuille',
+  Object.isFrozen(ENV.ACTIVITES_EXCLUES) && json([...ENV.ACTIVITES_EXCLUES]) === json(EXCLUES_ATTENDUES)
+    && ENV.ACTIVITES_EXCLUES.every((x) => /^com\.apple\.UIKit\.activity\.[A-Za-z]+$/.test(x))
+    && !ENV.ACTIVITES_EXCLUES.some((x) => /MarkupAsPDF/.test(x)) && ENV.DOSSIER_DES_ENVOIS === 'devis-envois',
+  json(ENV.ACTIVITES_EXCLUES));
+
+  /* ---------------------------------------------------------------- */
+  /* 4a.2 LES NOMS ET LES DOSSIERS : un nom de fichier préparé n’est     */
+  /*      jamais un chemin ; un dossier d’envoi est « file:///…/         */
+  /*      devis-envois/<jeton>/ » exactement.                            */
+  /* ---------------------------------------------------------------- */
+  {
+    const NL = String.fromCharCode(10);
+    const NUL = String.fromCharCode(0);
+    const DEL = String.fromCharCode(127);
+    const NOMS_ACCEPTES = [NOM_PDF, NOM_PNG, 'Devis DEV-2026-0002 (essai).pdf', 'Devis DEV-2026-0002 - Attestation decennale 1.pdf',
+      'Devis DEV-2026-0002 - Justificatif label sous-traitant 1.heic', 'a', 'x'.repeat(200)];
+    const NOMS_REFUSES = [['vide', ''], ['plus de 200 caractères', 'x'.repeat(201)], ['« . »', '.'], ['« .. »', '..'],
+      ['caché', '.cache.pdf'], ['une barre oblique', 'a/b.pdf'], ['une barre inverse', 'a\\b.pdf'], ['« % »', 'a%20b.pdf'],
+      ['« ? »', 'a?.pdf'], ['« # »', 'a#.pdf'], ['un saut de ligne', `a${NL}b.pdf`], ['un caractère nul', `a${NUL}.pdf`],
+      ['un DEL', `a${DEL}.pdf`], ['un nombre', 42], ['null', null], ['undefined', undefined]];
+    const fauxNoms = [
+      ...NOMS_ACCEPTES.filter((n) => !ENV.estUnNomDeFichierPrepare(n)).map((n) => `refusé à tort : ${json(n).slice(0, 60)}`),
+      ...NOMS_REFUSES.filter(([, n]) => ENV.estUnNomDeFichierPrepare(n)).map(([q]) => `accepté à tort : ${q}`),
+    ];
+    verifier('4a.2 `estUnNomDeFichierPrepare` accepte les noms de la sonde (accents et espaces compris) et ceux que nommera 2c-4b, et '
+      + 'refuse le vide, plus de 200 caractères, « . », « .. », un nom caché, une barre oblique ou inverse, « % », « ? », « # », un '
+      + 'caractère de contrôle, et ce qui n’est pas une chaîne',
+    fauxNoms.length === 0, fauxNoms.join(' | '));
+
+    const DOSSIERS_ACCEPTES = [DOSSIER, DOSSIER_SANS_BARRE, `file:///private/var/mobile/Application%20Support/x/devis-envois/${JETON}/`];
+    const DOSSIERS_REFUSES = [
+      ['les pages à ranger (`devis-valides/`)', `${CACHES}/devis-valides/${JETON}/`],
+      ['les documents rouverts (`devis-ouverts/`)', `${CACHES}/devis-ouverts/${JETON}/`],
+      ['le dossier `devis-envois/` lui-même', `${CACHES}/devis-envois/`],
+      ['un sous-dossier d’un envoi', `${DOSSIER}sous/`],
+      ['un jeton en majuscules', `${CACHES}/devis-envois/${JETON.toUpperCase()}/`],
+      ['un jeton qui n’est pas un UUID version 4', `${CACHES}/devis-envois/0b0c1d2e-3f40-1a51-8b62-73849a5b6c7d/`],
+      ['un nom de dossier quelconque', `${CACHES}/devis-envois/essai/`],
+      ['« .. » dans le chemin', `${CACHES}/../Caches/devis-envois/${JETON}/`],
+      ['« %2e%2e » dans le chemin', `${CACHES}/%2e%2e/Caches/devis-envois/${JETON}/`],
+      ['« . » dans le chemin', `${CACHES}/./devis-envois/${JETON}/`],
+      ['un segment vide', `${CACHES}//devis-envois/${JETON}/`],
+      ['deux barres finales', `${DOSSIER}/`],
+      ['une adresse https', `https://exemple-opus.test/devis-envois/${JETON}/`],
+      ['un chemin sans « file:// »', `/var/mobile/Library/Caches/devis-envois/${JETON}/`],
+      ['« file://hote/… »', `file://hote/var/devis-envois/${JETON}/`],
+      ['rien avant `devis-envois`', `file:///devis-envois/${JETON}/`],
+      ['« ? »', `${DOSSIER}?x=1`], ['« # »', `${DOSSIER}#a`],
+      ['un encodage invalide', `${CACHES}/%E0%A4%A/devis-envois/${JETON}/`],
+      ['un nombre', 42], ['null', null],
+    ];
+    const fauxDossiers = [
+      ...DOSSIERS_ACCEPTES.filter((d) => !ENV.estUnDossierDEnvoi(d)).map((d) => `refusé à tort : ${d}`),
+      ...DOSSIERS_REFUSES.filter(([, d]) => ENV.estUnDossierDEnvoi(d)).map(([q]) => `accepté à tort : ${q}`),
+    ];
+    verifier('4a.2 bis `estUnDossierDEnvoi` n’accepte qu’une adresse « file:///…/devis-envois/<jeton>/ » (barre finale facultative, '
+      + 'jeton UUID v4 en minuscules) et refuse `devis-valides/`, `devis-ouverts/`, le dossier des envois lui-même, un sous-dossier, '
+      + '« .. » même encodé, un segment vide, une adresse https, un chemin sans « file:// », « ? », « # »',
+    fauxDossiers.length === 0, fauxDossiers.join(' | '));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 4a.3 LES ADRESSES DE LA FEUILLE (m3) : reconstruites depuis le      */
+  /*      dossier connu et les noms ATTENDUS, dans leur ordre ; `null`   */
+  /*      dès qu’un nom manque, qu’un nom est en trop, ou que le dossier */
+  /*      n’est pas celui d’un envoi.                                    */
+  /* ---------------------------------------------------------------- */
+  {
+    const attendus = [NOM_PDF, NOM_PNG];
+    const u1 = ENV.urlsPourLaFeuille(attendus, [NOM_PNG, NOM_PDF], DOSSIER);
+    const u2 = ENV.urlsPourLaFeuille(attendus, [NOM_PDF, NOM_PNG], DOSSIER_SANS_BARRE);
+    const relus = (u1 || []).map((u) => decodeURIComponent(u.slice(u.lastIndexOf('/') + 1)));
+    verifier('4a.3 `urlsPourLaFeuille` rend les adresses RECONSTRUITES depuis le dossier et les noms attendus, dans l’ordre ATTENDU (pas '
+      + 'celui du dossier), chaque nom en `encodeURIComponent` (espaces et accents) — avec ou sans barre finale au dossier ; et ces '
+      + 'adresses sont celles qu’`optionsDuPartage` accepte',
+    isDeepStrictEqual(u1, [URL_PDF, URL_PNG]) && isDeepStrictEqual(u2, [URL_PDF, URL_PNG]) && json(relus) === json(attendus)
+      && ENV.optionsDuPartage({ urls: u1 }) !== null,
+    json(u1));
+
+    const NL = String.fromCharCode(10);
+    const CAS_NULS = [
+      ['un nom attendu manque au dossier', [NOM_PDF, NOM_PNG], [NOM_PDF], DOSSIER],
+      ['un nom en trop dans le dossier', [NOM_PDF], [NOM_PDF, NOM_PNG], DOSSIER],
+      ['un nom changé', [NOM_PDF, NOM_PNG], [NOM_PDF, 'Essai du partage Opus - fichier invente 2.png'], DOSSIER],
+      ['la liste attendue vide', [], [], DOSSIER],
+      ['la liste attendue absente', undefined, [NOM_PDF], DOSSIER],
+      ['la liste trouvée absente', [NOM_PDF], undefined, DOSSIER],
+      ['deux fois le même nom attendu', [NOM_PDF, NOM_PDF], [NOM_PDF], DOSSIER],
+      ['deux fois le même nom trouvé', [NOM_PDF, NOM_PNG], [NOM_PDF, NOM_PDF, NOM_PNG], DOSSIER],
+      ['un nom attendu qui est un chemin', ['../a.pdf'], ['../a.pdf'], DOSSIER],
+      ['un nom attendu avec un saut de ligne', [`a${NL}.pdf`], [`a${NL}.pdf`], DOSSIER],
+      ['un nom attendu qui n’est pas une chaîne', [42], [42], DOSSIER],
+      ['un nom trouvé qui n’est pas une chaîne', [NOM_PDF], [{ name: NOM_PDF }], DOSSIER],
+      ['le dossier des pages à ranger', [NOM_PDF], [NOM_PDF], `${CACHES}/devis-valides/${JETON}/`],
+      ['un sous-dossier d’un envoi', [NOM_PDF], [NOM_PDF], `${DOSSIER}sous/`],
+      ['un dossier absent', [NOM_PDF], [NOM_PDF], undefined],
+      ['une adresse https', [NOM_PDF], [NOM_PDF], `https://exemple-opus.test/devis-envois/${JETON}/`],
+    ];
+    const pasNuls = CAS_NULS.filter(([, a, p, d]) => ENV.urlsPourLaFeuille(a, p, d) !== null).map(([q]) => q);
+    verifier('4a.3 bis `urlsPourLaFeuille` rend `null` — et rien ne s’ouvre — quand un nom manque, qu’un nom est en trop ou changé, que '
+      + 'la liste est vide ou absente, qu’un nom revient deux fois, qu’un nom n’en est pas un, ou que le dossier n’est pas celui d’un envoi',
+    pasNuls.length === 0, pasNuls.join(' | '));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 4a.4 L’UNIQUE ARGUMENT DE `Share.open` (T5, CTL-4), par égalité     */
+  /*      PROFONDE à l’objet attendu, écrit ici en toutes lettres.       */
+  /* ---------------------------------------------------------------- */
+  {
+    const U = [URL_PDF, URL_PNG];
+    const BASE = { urls: [URL_PDF, URL_PNG], failOnCancel: false, excludedActivityTypes: [...EXCLUES_ATTENDUES] };
+    const CAS = [
+      ['les adresses seules', { urls: U }, BASE],
+      ['avec un objet et un message', { urls: U, objet: 'Devis DEV-2026-0002', message: 'Bonjour,\nvoici le devis.' },
+        { ...BASE, subject: 'Devis DEV-2026-0002', message: 'Bonjour,\nvoici le devis.' }],
+      ['un objet seul', { urls: U, objet: 'Essai' }, { ...BASE, subject: 'Essai' }],
+      ['un message seul', { urls: U, message: 'Essai' }, { ...BASE, message: 'Essai' }],
+      ['un objet et un message vides ou blancs : ni `subject` ni `message`', { urls: U, objet: '', message: '   ' }, BASE],
+      ['un objet et un message nuls ou absents', { urls: U, objet: null, message: undefined }, BASE],
+      ['des clés reçues en plus (anchor, saveToFiles, failOnCancel: true, une autre liste d’exclusions, url, filenames, social…) : '
+        + 'IGNORÉES', { urls: U, anchor: 42, saveToFiles: true, failOnCancel: true, excludedActivityTypes: [], url: 'file:///x',
+        filenames: ['a'], social: 'email', activityItemSources: [{}], subject: 'glissé', title: 'x' }, BASE],
+      ['une seule adresse', { urls: [URL_PDF] }, { ...BASE, urls: [URL_PDF] }],
+    ];
+    const fautes = [];
+    for (const [quoi, entree, attendu] of CAS) {
+      const r = ENV.optionsDuPartage(entree);
+      if (!isDeepStrictEqual(r, attendu)) fautes.push(`${quoi} : ${json(r)}`);
+      else if (json(Object.keys(r)) !== json(Object.keys(attendu))) fautes.push(`${quoi} : clés ${json(Object.keys(r))}`);
+    }
+    verifier('4a.4 (T5, CTL-4) `optionsDuPartage` rend EXACTEMENT `{ urls, failOnCancel: false, excludedActivityTypes }`, plus `subject` '
+      + 'et `message` quand ils disent quelque chose — égalité PROFONDE à l’objet écrit dans ce contrôle, clés comprises : une clé reçue '
+      + 'en plus (`anchor`, `saveToFiles`, `failOnCancel: true`…) ne passe JAMAIS',
+    fautes.length === 0, fautes.join(' | '));
+
+    const autreJeton = '1c2d3e4f-5061-4728-9a3b-4c5d6e7f8091';
+    const NULS = [
+      ['rien du tout', undefined], ['null', null], ['un objet sans `urls`', {}], ['`urls` vide', { urls: [] }],
+      ['`urls` une chaîne', { urls: URL_PDF }], ['une adresse https', { urls: ['https://exemple-opus.test/devis.pdf'] }],
+      ['une adresse http', { urls: [`http://exemple-opus.test/devis-envois/${JETON}/a.pdf`] }],
+      ['une adresse « data: »', { urls: ['data:application/pdf;base64,JVBERi0='] }],
+      ['un fichier des pages à ranger', { urls: [`${CACHES}/devis-valides/${JETON}.pdf`] }],
+      ['un fichier rouvert', { urls: [`${CACHES}/devis-ouverts/${JETON}-1.pdf`] }],
+      ['un fichier posé dans `devis-envois/` sans jeton', { urls: [`${CACHES}/devis-envois/a.pdf`] }],
+      ['un fichier d’un sous-dossier d’un envoi', { urls: [`${DOSSIER}sous/a.pdf`] }],
+      ['un nom encodé qui n’en est pas un (« %2F »)', { urls: [`${DOSSIER}a%2Fb.pdf`] }],
+      ['le dossier lui-même', { urls: [DOSSIER] }],
+      ['deux envois mêlés', { urls: [URL_PDF, `${CACHES}/devis-envois/${autreJeton}/b.pdf`] }],
+      ['la même adresse deux fois', { urls: [URL_PDF, URL_PDF] }],
+      ['une adresse qui n’est pas une chaîne', { urls: [URL_PDF, 42] }],
+      ['un objet qui n’est pas une chaîne', { urls: U, objet: 42 }],
+      ['un message qui n’est pas une chaîne', { urls: U, message: { texte: 'x' } }],
+    ];
+    const pasNuls = NULS.filter(([, e]) => ENV.optionsDuPartage(e) !== null).map(([q]) => q);
+    verifier('4a.4 bis (T5, S24, S50) `optionsDuPartage` rend `null` — et l’enveloppe n’ouvre RIEN — sans adresses, ou dès qu’une '
+      + 'adresse n’est pas celle d’un fichier préparé d’un SEUL envoi (https, http, data, `devis-valides/`, `devis-ouverts/`, un '
+      + 'sous-dossier, un nom qui n’en est pas un, deux envois mêlés, un doublon), ou qu’un objet ou un message n’est pas une chaîne',
+    pasNuls.length === 0, pasNuls.join(' | '));
+
+    const entree = { urls: [URL_PDF, URL_PNG] };
+    const r = ENV.optionsDuPartage(entree);
+    entree.urls.push(`${DOSSIER}en-trop.pdf`);
+    if (r) r.excludedActivityTypes.push('com.apple.UIKit.activity.Print');
+    verifier('4a.4 ter `urls` et les actions exclues sont des COPIES : changer la liste reçue après coup ne change pas l’argument, et '
+      + 'changer l’argument ne change pas `ACTIVITES_EXCLUES`',
+    !!r && r.urls.length === 2 && json([...ENV.ACTIVITES_EXCLUES]) === json(EXCLUES_ATTENDUES) && r.excludedActivityTypes !== ENV.ACTIVITES_EXCLUES,
+    json(r));
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* 4a.5 CE QUE REND LA FEUILLE (`issueDuPartage`) : les formes que     */
+  /*      rend le paquet avec `failOnCancel: false` (MESURÉES par la      */
+  /*      lecture « module » du 22/12, simulacre du JS publié : un Mail   */
+  /*      envoyé, la feuille fermée, un Mail ouvert puis abandonné,       */
+  /*      « Copier »), un rejet, et les valeurs que le paquet ne rend     */
+  /*      jamais.                                                         */
+  /* ---------------------------------------------------------------- */
+  {
+    const MAIL = 'com.apple.UIKit.activity.Mail';
+    const COPIER = 'com.apple.UIKit.activity.CopyToPasteboard';
+    const E = new Error('activityError');
+    const PAS_PARTAGE = new Error('User did not share');
+    const CAS = [
+      ['un Mail envoyé', [{ success: true, message: MAIL }], { genre: 'termine', activite: MAIL }],
+      ['« Copier » (une action terminée, pas un envoi)', [{ success: true, message: COPIER }], { genre: 'termine', activite: COPIER }],
+      ['la feuille fermée sans rien choisir', [{ dismissedAction: true, success: false, message: '' }], { genre: 'ferme', activite: '' }],
+      ['un Mail ouvert puis abandonné', [{ dismissedAction: true, success: false, message: MAIL }], { genre: 'ferme', activite: MAIL }],
+      ['une action terminée sans identifiant', [{ success: true }], { genre: 'termine', activite: '' }],
+      ['un identifiant qui n’est pas une chaîne', [{ success: false, message: 42 }], { genre: 'ferme', activite: '' }],
+      ['un rejet (l’erreur gardée telle quelle)', [null, E], { genre: 'erreur', erreur: E }],
+      ['un rejet sans valeur', [null, undefined], { genre: 'erreur', erreur: undefined }],
+      ['« User did not share » : une ERREUR, jamais une feuille fermée (CTL-6)', [null, PAS_PARTAGE], { genre: 'erreur', erreur: PAS_PARTAGE }],
+      ['une valeur ET une erreur : l’erreur l’emporte', [{ success: true, message: MAIL }, E], { genre: 'erreur', erreur: E }],
+      ['une valeur nulle', [null], { genre: 'erreur', erreur: null }],
+      ['rien du tout', [], { genre: 'erreur', erreur: null }],
+      ['un objet vide', [{}], { genre: 'erreur', erreur: null }],
+      ['un `success` en texte', [{ success: 'true', message: MAIL }], { genre: 'erreur', erreur: null }],
+      ['un `success` en nombre', [{ success: 1 }], { genre: 'erreur', erreur: null }],
+      ['une chaîne', ['termine'], { genre: 'erreur', erreur: null }],
+    ];
+    const fautes = [];
+    for (const [quoi, args, attendu] of CAS) {
+      const r = ENV.issueDuPartage(...args);
+      const memeErreur = !('erreur' in attendu) || r.erreur === attendu.erreur;
+      if (!isDeepStrictEqual({ ...r }, attendu) || !memeErreur || !Object.isFrozen(r)) fautes.push(`${quoi} : ${json(r)}`);
+    }
+    verifier('4a.5 (CTL-6) `issueDuPartage` : `success` vrai → `termine` avec l’identifiant de l’action ; faux → `ferme` (l’identifiant '
+      + 'd’une application abandonnée gardé pour la sonde) ; un rejet → `erreur`, l’erreur gardée telle quelle, « User did not share » '
+      + 'compris ; une valeur nulle, absente ou d’une autre forme → `erreur` ; chaque issue gelée',
+    fautes.length === 0, fautes.join(' | '));
+  }
+}
+
 console.log('');
 if (echecs) {
   console.error(`✘ ${echecs} vérification(s) en échec.\n`);
