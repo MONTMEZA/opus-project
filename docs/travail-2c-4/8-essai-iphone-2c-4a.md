@@ -109,3 +109,30 @@ Deux conséquences :
    répond 200 avec autre chose que le fichier : la comparaison de la taille
    et de l'empreinte de chaque fichier à ce qui est rangé (T11 du cahier)
    n'est pas une précaution de trop, c'est la seule garde de ce cas.
+
+## L'essai C corrigé (22/12)
+
+Le commit « 2c-4a : l'essai C de la sonde sous des noms en ASCII » (celui
+qui ajoute ce paragraphe) garde le but de l'essai C — envoyer par Mail,
+Messages, WhatsApp, puis toucher « ‹ » aussitôt, pour jouer la règle
+d'effacement de T13 — et change seulement ses noms : ses deux fichiers
+s'appellent désormais « Essai du partage Opus - effacement 1.pdf » et
+« Essai du partage Opus - effacement 2.png » (ASCII, distincts de ceux de
+A et B : un envoi de C se reconnaît à l'arrivée). Le bouton dit « Essai C :
+envoyer, puis « ‹ » aussitôt » ; la ligne qui suit l'envoi (« touchez
+maintenant « ‹ » ») ne change pas. **Aucun essai accentué n'est gardé** :
+qu'un nom accentué empêche la feuille de s'ouvrir est acquis (plus haut).
+Changés avec lui : `TEXTES_D_OPUS_DEV` (`essaiC`, `nomPdfEffacement` et
+`nomPngEffacement` à la place de `nomPngAccentue`), l'oracle H.2 de
+`verifier-apercu`, et les scénarios de 4a.10 de `verifier-devis`, qui
+gagne une vérification : AUCUN nom non ASCII parmi les fichiers que la
+sonde écrit, copie ou télécharge, ni parmi ceux qu'une feuille attend, dans
+tous ses scénarios — les doublures rendent les noms tels qu'écrits, et le
+scénario C passait au vert sur un nom accentué. Éprouvée dans un clone :
+un nom accentué glissé dans un texte ET son oracle (C, une photo, un
+téléchargement long) est refusé par elle seule, et la retirer de la
+collecte la rend rouge (elle n'est pas aveugle). Le commentaire
+d'`estUnNomDeFichierPrepare` (`envoi-devis.js`, « la sonde mesure ce que
+les applications font d'un nom accentué ») n'est pas touché : c'est 2c-4b,
+avec T10, qui en décidera. **L'essai C reste à rejouer sur l'iPhone**,
+après `git pull` et `npx expo start -c`.

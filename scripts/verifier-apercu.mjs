@@ -10063,7 +10063,7 @@ await sousGarde('H.2', async () => {
     paquetAttrape: 'le paquet a levé en se chargeant, et Metro l’a attrapé : son message est sur l’écran rouge d’Opus Dev — recopiez-le',
     essaiA: 'Essai A : deux fichiers inventés',
     essaiB: 'Essai B : avec un objet et un message',
-    essaiC: 'Essai C : un nom accentué, puis « ‹ » aussitôt',
+    essaiC: 'Essai C : envoyer, puis « ‹ » aussitôt',
     essaiD: 'Essai D : une de vos photos',
     essaiE: 'Essai E : plusieurs photos, plus de 20 Mo',
     essaiF: 'Essai F : des téléchargements, en trois appuis',
@@ -10103,7 +10103,11 @@ await sousGarde('H.2', async () => {
     valeurAbsente: '(non fournie)',
     nomPdf: 'Essai du partage Opus - fichier invente 1.pdf',
     nomPng: 'Essai du partage Opus - fichier invente 2.png',
-    nomPngAccentue: 'Essai du partage Opus - fichier inventé 2.png',
+    /* L'essai C sous ses deux noms à lui, en ASCII (22/12, EN LE DÉCIDANT :
+       le nom accentué empêchait la feuille de s'ouvrir, ce résultat est
+       acquis ; l'essai C garde son but, la règle d'effacement de T13). */
+    nomPdfEffacement: 'Essai du partage Opus - effacement 1.pdf',
+    nomPngEffacement: 'Essai du partage Opus - effacement 2.png',
     nomPhoto: 'Essai du partage Opus - photo {n}.{ext}',
     nomTelechargement: 'Essai du partage Opus - telechargement {n}.jpg',
     nomTelechargementLong: 'Essai du partage Opus - telechargement long {n}.js',

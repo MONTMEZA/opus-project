@@ -9,9 +9,11 @@
  * client » (2c-4b), il faut MESURER sur l'iPhone ce que rien ne mesure dans
  * ce conteneur : que le module natif est là et que le paquet se charge (deux
  * lignes qu'on ne confond plus, M7) ; que la feuille s'ouvre avec plusieurs
- * fichiers ; ce qu'elle rend pour chaque application ; les noms reçus, un
- * nom accentué ; l'effet d'un objet et d'un message ; la RÈGLE
- * D'EFFACEMENT de T13, jouée telle quelle (essai C) ; ce que Mail fait de
+ * fichiers ; ce qu'elle rend pour chaque application ; les noms reçus ;
+ * l'effet d'un objet et d'un message ; la RÈGLE D'EFFACEMENT de T13, jouée
+ * telle quelle (essai C, sous des noms en ASCII : l'essai du 22/12 a montré
+ * qu'un nom accentué empêchait la feuille de s'ouvrir, et ce résultat est
+ * acquis — `docs/travail-2c-4/8-essai-iphone-2c-4a.md`) ; ce que Mail fait de
  * vraies photos de plusieurs Mo, et au-delà de 20 Mo (essais D et E) ; les
  * erreurs EXACTES d'un téléchargement (essai F), pour que la classification
  * de 2c-4b soit écrite sur des formes mesurées ; et ce que devient un
@@ -206,19 +208,21 @@ async function partager(jeton, lettre, dossier, attendus, { objet, message } = {
   };
 }
 
-/* LES ESSAIS A, B, C : deux fichiers inventés écrits dans un dossier neuf. */
+/* LES ESSAIS A, B, C : deux fichiers inventés écrits dans un dossier neuf.
+   C porte ses deux noms à lui, en ASCII comme ceux de A et B, mais
+   distincts : un envoi de l'essai C se reconnaît à l'arrivée. */
 async function essaiInvente(jeton, lettre, T) {
   const dossier = dossierDUnEnvoi();
   if (!dossier) return { lettre, genre: 'preparation', erreur: null };
-  const second = lettre === 'C' ? T.nomPngAccentue : T.nomPng;
+  const [premier, second] = lettre === 'C' ? [T.nomPdfEffacement, T.nomPngEffacement] : [T.nomPdf, T.nomPng];
   try {
-    ecrireInvente(dossier, T.nomPdf, pdfTemoin());
+    ecrireInvente(dossier, premier, pdfTemoin());
     ecrireInvente(dossier, second, logoDemo());
   } catch (e) {
     return { lettre, genre: 'preparation', erreur: e };
   }
   const options = lettre === 'B' ? { objet: T.objetEssai, message: T.messageEssai } : {};
-  return partager(jeton, lettre, dossier, [T.nomPdf, second], options);
+  return partager(jeton, lettre, dossier, [premier, second], options);
 }
 
 /* LES ESSAIS D ET E : des photos que le propriétaire choisit dans SA

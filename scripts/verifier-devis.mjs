@@ -22402,7 +22402,10 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
        (`ordre`) : les effacements, les dossiers neufs, les fichiers écrits
        et copiés, les feuilles ouvertes (avec leur argument), les
        téléchargements, la Photothèque, les `require`. La feuille rend une
-       promesse que le scénario tient (`resoudre`). */
+       promesse que le scénario tient (`resoudre`). Chaque `j` est aussi
+       gardé dans `tousLesJ` : la vérification des noms (22/12, plus bas)
+       relit ce que la sonde a FAIT dans tous les scénarios. */
+    const tousLesJ = [];
     const monterSonde = ({
       dev = true, partage = true, charge = true, erreurPaquet = null, permis = true, photos = [], taillePhoto = 3000000,
       telechargements = [], dossierNul = false, presents = null, attrape = false, dossierLeve = false,
@@ -22411,6 +22414,7 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
         ordre: [], effacer: 0, dossiers: [], ecrits: [], copies: [], feuilles: [], tele: [], picker: [], requires: [], charge: 0,
         cleanups: [], rendus: [], pauses: [], supprimes: [], ecouteurs: [], retires: 0,
       };
+      tousLesJ.push(j);
       /* `emettre(etat)` : Opus change d'état (`AppState`), pour chaque écouteur posé. */
       j.emettre = (etat) => { j.ecouteurs.forEach((f) => f(etat)); };
       const AppStateFaux = {
@@ -22578,8 +22582,12 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
           return null;
         });
       }
-      /* B : l'objet et le message d'essai ; C : le nom accentué, et la
-         ligne qui dit de quitter « Mes devis » aussitôt. */
+      /* B : l'objet et le message d'essai ; C : ses deux noms à lui, en
+         ASCII et distincts de ceux de A (depuis l'essai du 22/12 : sous un
+         nom accentué, la feuille ne s'ouvrait pas, et l'essai C ne jouait
+         pas la règle d'effacement — ce résultat est acquis, et aucun essai
+         accentué n'est gardé), et la ligne qui dit de quitter « Mes devis »
+         aussitôt. */
       await scenario('essai B', {}, async ({ m, j, resoudre }) => {
         const p = m.lancerUnEssai('B');
         await attendre();
@@ -22595,8 +22603,15 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
         resoudre(Object.freeze({ genre: 'termine', activite: MAIL }));
         await p;
         const f = j.feuilles[0];
-        if (json(f.attendus) !== json([TX.nomPdf, TX.nomPngAccentue]) || f.objet !== undefined || f.message !== undefined) return json(f);
+        const d = j.dossiers[0];
+        const nomsC = [TX.nomPdfEffacement, TX.nomPngEffacement];
+        if (json(f.attendus) !== json(nomsC) || f.objet !== undefined || f.message !== undefined) return json(f);
+        if (nomsC.some((x) => [TX.nomPdf, TX.nomPng].includes(x)) || nomsC[0] === nomsC[1]) return `les noms de C ne lui sont pas propres ${json(nomsC)}`;
+        const ecrits = j.ecrits.map((e) => [e.uri, e.contenu === PDF_TEMOIN ? 'pdf' : (e.contenu === LOGO ? 'logo' : '?')]);
+        if (json(ecrits) !== json([[`${d}${encodeURIComponent(nomsC[0])}`, 'pdf'], [`${d}${encodeURIComponent(nomsC[1])}`, 'logo']])) return `écrits ${json(ecrits)}`;
         const l = m.lignesDuResultat(TX);
+        const poids = tailleB64(PDF_TEMOIN) + tailleB64(LOGO);
+        if (!l.includes(remplirT(TX.fichiersOui, { poids, nombre: 2 }))) return `fichiers relus ${json(l)}`;
         return l[l.length - 1] === TX.apresC && j.effacer === 1 ? null : `${json(l)} effacer ${j.effacer}`;
       });
       /* Les issues de la feuille, recopiées BRUTES (une valeur qui contient
@@ -22878,7 +22893,7 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
       /* T26 : chaque fichier écrit, copié ou téléchargé par la sonde porte
          un nom INVENTÉ, accepté par `estUnNomDeFichierPrepare`, sans aucun
          numéro de devis. */
-      const nomsSonde = [TX.nomPdf, TX.nomPng, TX.nomPngAccentue, remplirT(TX.nomPhoto, { n: 1, ext: 'heic' }),
+      const nomsSonde = [TX.nomPdf, TX.nomPng, TX.nomPdfEffacement, TX.nomPngEffacement, remplirT(TX.nomPhoto, { n: 1, ext: 'heic' }),
         remplirT(TX.nomTelechargement, { n: 3 }), remplirT(TX.nomTelechargementLong, { n: 30 })];
       if (!nomsSonde.every((x) => ENV.estUnNomDeFichierPrepare(x) && !/DEV-\d/.test(x) && x.startsWith('Essai du partage Opus - '))) {
         fautes.push(`noms ${json(nomsSonde)}`);
@@ -22886,7 +22901,8 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
     }
     verifier('4a.10 (T13, T26, E23, M7) le VRAI code de `essai-du-partage.js`, exécuté avec ses doublures : un essai sous un VERROU (le '
       + 'second refusé, « Essai X en cours… »), les envois précédents effacés EN TÊTE de chaque essai et JAMAIS à la résolution de la '
-      + 'feuille ; A, B, C : le PDF témoin et le logo de démonstration écrits en base64 sous des noms inventés (C accentué, B avec l’objet '
+      + 'feuille ; A, B, C : le PDF témoin et le logo de démonstration écrits en base64 sous des noms inventés (C sous ses deux noms à '
+      + 'lui, en ASCII ; B avec l’objet '
       + 'et le message d’essai) ; D et E : la Photothèque, telle quelle (`quality: 1`, forme d’origine), D avec le PDF, E sans limite et '
       + 'sous 20 Mo dit, la feuille demandée APRÈS une pause de 800 ms (TEL-1) ; F : des téléchargements en trois appuis, sans feuille, '
       + 'rejets BRUTS, le troisième en boucle pendant l’arrière-plan, la mesure dite faite ou non (MES-1) ; un essai qui lève relâche le '
@@ -22894,6 +22910,39 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
       + 'affichage ; l’abandon relâche le verrou, une réponse tardive ne prend jamais la place d’un essai plus récent ; les deux lignes '
       + 'd’état (le paquet jamais chargé sans le module natif ; « attrapé par Metro » dit à part, CODE-1) ; rien sans `__DEV__`',
     fautes.length === 0, fautes.join(' | '));
+
+    /* L'ESSAI C N'A PAS PU JOUER LA RÈGLE D'EFFACEMENT (essai de la sonde
+       sur l'iPhone, 22/12, question 7 ; `docs/travail-2c-4/8-essai-iphone-
+       2c-4a.md`) : sous le nom accentué « fichier inventé 2.png », la
+       feuille ne s'ouvrait pas — `nomsDans` ne retrouvait pas ce nom dans le
+       dossier de l'envoi (cause probable, DÉDUITE : iOS rend les noms d'un
+       dossier décomposés). Les doublures de ce contrôle, elles, rendent les
+       noms tels qu'écrits : le scénario C passait au vert. D'où LA PROPRIÉTÉ,
+       sur ce que la sonde FAIT et non sur ses textes : chaque nom de fichier
+       qu'elle écrit, copie ou télécharge, dans TOUS les scénarios ci-dessus,
+       et chaque nom qu'une feuille attend, est en ASCII imprimable (les
+       codes 32 à 126, comparés sans aucune séquence d'échappement). Et elle
+       n'est pas aveugle : les noms des essais A et C, d'une photo, d'un
+       téléchargement et d'un téléchargement long sont bien parmi eux. */
+    const nomDuFichier = (uri) => decodeURIComponent(String(uri).split('/').pop());
+    const nomsFaits = new Set();
+    for (const jj of tousLesJ) {
+      jj.ecrits.forEach((e) => nomsFaits.add(nomDuFichier(e.uri)));
+      jj.copies.forEach((c) => nomsFaits.add(nomDuFichier(c.vers)));
+      jj.tele.forEach((t) => nomsFaits.add(String(t.nom)));
+      jj.feuilles.forEach((f) => (Array.isArray(f.attendus) ? f.attendus : []).forEach((x) => nomsFaits.add(String(x))));
+    }
+    const enAscii = (x) => x.length > 0 && [...x].every((c) => c.codePointAt(0) >= 32 && c.codePointAt(0) <= 126);
+    const nomsNonAscii = [...nomsFaits].filter((x) => !enAscii(x));
+    const temoinsDesNoms = [TX.nomPdf, TX.nomPng, TX.nomPdfEffacement, TX.nomPngEffacement, remplirT(TX.nomPhoto, { n: 1, ext: 'heic' }),
+      remplirT(TX.nomTelechargement, { n: 1 }), remplirT(TX.nomTelechargementLong, { n: 1 })];
+    const temoinsAbsents = temoinsDesNoms.filter((x) => !nomsFaits.has(x));
+    verifier('4a.10 (essai du 22/12, question 7) AUCUN nom non ASCII parmi les fichiers que la sonde écrit, copie ou télécharge, ni parmi '
+      + 'ceux qu’une feuille attend, dans tous les scénarios — sous un nom accentué, la feuille ne s’ouvrait pas sur l’iPhone, et '
+      + 'l’essai C ne jouait plus la règle d’effacement de T13 ; et les noms des essais A et C, d’une photo et des téléchargements y sont '
+      + `(${nomsFaits.size} noms relus)`,
+    nomsNonAscii.length === 0 && temoinsAbsents.length === 0 && nomsFaits.size >= temoinsDesNoms.length,
+    `non ASCII ${json(nomsNonAscii)} ; absents ${json(temoinsAbsents)}`);
   }
   /* ---------------------------------------------------------------- */
   /* 4a.11 LES FICHIERS PRÉPARÉS S'EFFACENT AUX BONNES PLACES (T13,    */

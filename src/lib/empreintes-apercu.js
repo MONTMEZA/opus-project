@@ -272,7 +272,7 @@ export const TEXTES_D_OPUS_DEV = Object.freeze({
   paquetAttrape: 'le paquet a levé en se chargeant, et Metro l’a attrapé : son message est sur l’écran rouge d’Opus Dev — recopiez-le',
   essaiA: 'Essai A : deux fichiers inventés',
   essaiB: 'Essai B : avec un objet et un message',
-  essaiC: 'Essai C : un nom accentué, puis « ‹ » aussitôt',
+  essaiC: 'Essai C : envoyer, puis « ‹ » aussitôt',
   essaiD: 'Essai D : une de vos photos',
   essaiE: 'Essai E : plusieurs photos, plus de 20 Mo',
   essaiF: 'Essai F : des téléchargements, en trois appuis',
@@ -312,7 +312,12 @@ export const TEXTES_D_OPUS_DEV = Object.freeze({
   valeurAbsente: '(non fournie)',
   nomPdf: 'Essai du partage Opus - fichier invente 1.pdf',
   nomPng: 'Essai du partage Opus - fichier invente 2.png',
-  nomPngAccentue: 'Essai du partage Opus - fichier inventé 2.png',
+  /* L'essai C a ses deux noms à lui, en ASCII, distincts de ceux de A et B
+     (22/12 : sous un nom accentué, la feuille ne s'ouvrait pas — le nom
+     n'était pas retrouvé dans le dossier de l'envoi ; acquis, et noté dans
+     `docs/travail-2c-4/8-essai-iphone-2c-4a.md`). */
+  nomPdfEffacement: 'Essai du partage Opus - effacement 1.pdf',
+  nomPngEffacement: 'Essai du partage Opus - effacement 2.png',
   nomPhoto: 'Essai du partage Opus - photo {n}.{ext}',
   nomTelechargement: 'Essai du partage Opus - telechargement {n}.jpg',
   nomTelechargementLong: 'Essai du partage Opus - telechargement long {n}.js',
