@@ -9991,3 +9991,138 @@ l'iPhone :
 - [ ] **Les neutralisations du banc** (le défaut ET la vérification qui le
   garde retirés ensemble) n'ont pas été jouées : pour la plupart des
   sabotages de la sonde, 4a.10 est la seule garde.
+
+### Après l'étape 2c-4b — ce qui reste (23/12/2026)
+
+2c-4b — le bouton « Envoyer à votre client » sur la fiche d'un devis validé,
+le volet qui prépare le document et ses pièces, puis la feuille de partage
+de l'iPhone — a été construite le 22/12 (de `5eaf377` à `5da8223`), puis
+éprouvée par un banc de 180 sabotages et relue une fois (« Accélérer »),
+sous trois angles. Les quatre graves et les onze moyens du banc, et le moyen
+de la relecture (C1), étaient tous des TROUS DE CONTRÔLE — le code
+d'aujourd'hui est juste, mais la fiche et le volet ne tournent ni sous `node`
+ni au navigateur, et rien ne refusait qu'on les casse. Ils sont fermés par
+une vérification nouvelle, 4b.19 (`verifier-devis`), qui fige ENTIERS la
+colle de la fiche et `VoletEnvoi.js` (le commit qui suit cette section) ;
+aucun fichier de `src/` n'a changé. Ce qui reste, et qui ne gêne pas l'essai
+sur l'iPhone :
+
+**(a) Ce que 4b.19 coûte, et ce qu'elle ne fait pas :**
+
+- [ ] **Toute retouche de la colle de la fiche ou du volet fait rougir
+  4b.19** — `executerUnOrdre`, `lancerLaPreparation`, `ouvrirDepuisLeBouton`,
+  `evenement`, les quatre effets, les places qui nomment un geste de
+  l'envoi, la liste des `api.<nom>`, les imports, et `VoletEnvoi.js` entier
+  (styles compris). C'est voulu : la retouche se DÉCIDE, en recopiant la
+  forme entière et en le disant dans le message du commit. Le refus ne
+  montre que le premier écart.
+- [ ] **4b.19 dit que rien n'a BOUGÉ, pas que c'est JUSTE.** Une fonction
+  pure qui construirait les outils de la préparation (avec une horloge
+  injectée), que `verifier-devis` ferait tourner, garderait le jour de
+  l'alerte (B77) par son comportement : proposé par le banc, non fait.
+- [ ] **`mesure-devis` (au navigateur, hors de `npm run verifier` et de
+  GitHub) verrait probablement un volet sans alertes (B72)** : lu dans sa
+  section 2c-4b, NON JOUÉ. Le faire tourner en CI fermerait la même famille
+  par le comportement.
+- [ ] **Les neutralisations du banc** (le défaut ET la vérification qui le
+  garde retirés ensemble) n'ont pas été jouées ; ni quelques secondes formes
+  des sabotages du cahier (S20 f1, S23 f1, S24 f2, S28 f1 et f3, S99 f1,
+  S100 f2, S108 f2, S18 avec un en-tête `Authorization`).
+
+**(b) Des trous de contrôle mineurs (le banc) :**
+
+- [ ] **B45b — après une suppression qui a retiré le document mais pas le
+  devis, « Envoyer » reste affiché.** `etatDuGeste` pourrait oublier
+  `aRangerForce` sans que rien rougisse ; la chaîne refuse proprement
+  (`documentAbsentEnvoi`) et la fiche se relit. La fermeture (figer
+  `etatDuGeste`) est écrite et éprouvée par le banc (K6).
+- [ ] **B105 — `BtnOutline` peut ignorer `disabled`** (déjà noté en 2c-4a,
+  C5). « Rouvrir » regarde de toute façon `verrou.current`, les flèches des
+  exemples bornent leur rang : aucun effet visible, mais VoiceOver ne dirait
+  plus « estompé ». Fermeture éprouvée (K12 bis).
+- [ ] **C17 — la garde `devis_id` / `pro_id` de `preparerSousLeVerrou` peut
+  disparaître sans que rien rougisse** (un bloc relu d'un autre devis ou
+  d'une autre entreprise serait accepté). C'est une seconde garde : la
+  première est dans `api.relireLeBloc`, figée par 4b.16. Fermeture éprouvée
+  (KC1 : `preparerLEnvoi` qu'on fait tourner sur un bloc minimal fabriqué).
+- [ ] **C47 — le verrou du devis pourrait être rendu dès le DÉBUT de la
+  préparation** : les faux outils comptent « pris une fois, rendu une fois »,
+  pas le moment. Le verrou local de la fiche bloque déjà la suppression et
+  le rangement : aucun effet visible aujourd'hui. Fermeture éprouvée (KC2).
+- [ ] **C62 — `phraseDuRefus` afficherait la valeur d'un `refusInattendu`**
+  si une étape en portait une : défaut latent (aucune n'en porte), et dès
+  qu'une étape y mettrait `e.message`, 4a.0 bis refuse. Fermeture éprouvée
+  (KC3).
+- (Fermés en passant par 4b.19, rien à faire : **B09** — la fiche qui lirait
+  « Mon entreprise » « pour information » ; **B40** — la génération pas relue
+  au second appui.)
+
+**(c) Ce que la relecture « droit et écran » laisse ouvert, mineur :**
+
+- [ ] **DROIT-1 — `coutDecennaleManquante` dit « La loi demande de joindre
+  l’attestation d’assurance décennale au devis, quel que soit le client. »**
+  aussi quand la page ne cite la décennale que PAR PRUDENCE (la question
+  « Ces travaux peuvent-ils engager votre garantie décennale ? » restée
+  vide, qui vaut « Oui »). L. 243-2 ne vise que les personnes soumises à
+  L. 241-1 ; Opus distingue ailleurs les deux natures (rang 11 :
+  `devis_attestation` « La loi », `devis_decennale` « Par prudence »).
+- [ ] **DROIT-2 — des phrases ajoutées par 2c-4b promettent l'envoi sans
+  condition** : `listeVide` (« … vous permet de l’envoyer à votre
+  client… »), `ficheARanger` (« Pour l’envoyer à votre client, rangez-le
+  d’abord. ») et les quatre formes de `phraseDesPiecesAJoindre` (« … la fiche
+  du devis validé les préparera avec lui pour l’envoi »). Tant que `STATUT`
+  vaut `'essai'`, tout devis validé est un devis d'essai, et hors d'Opus Dev
+  la fiche dit `essaiAilleurs` : une future version PUBLIÉE construite
+  pendant l'essai porterait les deux textes, contradictoires.
+- [ ] **ECRAN-1 et C2 — après « Ce devis n’existe plus, ou n’est plus à
+  vous : rien n’est parti. Revenez à « Mes devis ». »**, le seul bouton,
+  « Revenir au devis », ramène à la fiche, qui ne se RELIT pas (aucun ordre
+  `relireLaFiche` sur ce refus) : le devis supprimé y paraît encore
+  « Validé », avec « Envoyer à votre client », qui refusera de nouveau.
+- [ ] **ECRAN-2 — un échec d'AFFICHAGE du document rouvert** dit « Le document
+  n’a pas pu être téléchargé : vérifiez votre réseau, puis réessayez. »
+  (`echecDeLAffichage`) sans bouton « Réessayer » (T27 n'est pas tenu sur ce
+  chemin), alors que le fichier montré est LOCAL, déjà vérifié par sa taille
+  et son MD5 : ce n'est ni un téléchargement ni le réseau.
+- [ ] **ECRAN-3 — une image jointe arrive chez le client comme une PHOTO,
+  sans son nom** (mesuré par la sonde de 2c-4a) : deux justificatifs en image
+  arrivent comme deux photos que le message nomme sans pouvoir dire laquelle
+  est laquelle, et rien ne le dit à l'artisan (la passation de la
+  construction affirmait le contraire). `avisFormatImage` nomme le fichier
+  technique (« Devis DEV-2026-0742 - Justificatif label sous-traitant
+  1.heic »), que personne ne voit, et dit « sous-traitant 1 » au lieu du
+  nom ; `avisImage` parle d'« une attestation réduite » pour des
+  justificatifs de label.
+- [ ] **ECRAN-4 — deux attestations décennales citées (T9)** : la liste du
+  volet porte deux lignes identiques au poids près, et l'alerte « au moins
+  une a pris fin » ne dit pas laquelle.
+- [ ] **ECRAN-5 — VoiceOver dans le volet** : le titre « Envoyer ce devis à
+  votre client ? » n'a pas `accessibilityRole="header"` (le projet le pose
+  43 fois, dont dans `ApercuDevis.js`), et la roue (`ActivityIndicator`)
+  porte « occupée » mais aucun nom. (Toucher `VoletEnvoi.js` fera rougir
+  4b.19 : c'est attendu, la forme se refige en le disant.)
+
+**(d) Ce que la relecture « code et contrôles » laisse ouvert, mineur :**
+
+- [ ] **C3 — « Rouvrir le document » reprend sur un écart le refus de
+  l'envoi**, qui dit « rien n’est parti » alors que rien ne part ; son
+  « Réessayer » recompare au bloc lu à l'ouverture, sans relire la fiche :
+  un bloc récrit ailleurs (un second rangement) fait revenir le refus à
+  chaque appui.
+- [ ] **C4 — `feuilleRef` est écrite (ordres `prendreFeuille`,
+  `rendreFeuille`) et jamais lue** : du code mort (la machine tient déjà
+  `feuilleEnCours`). 4b.19 le fige avec le reste : le retirer se refige.
+- [ ] **C5 — `telecharger` accepte encore `http://`** (déjà noté en 2c-4a,
+  SEC-1), alors que la sonde, sa seule utilisatrice, est retirée. Aucun
+  chemin exploitable : la chaîne ne passe que l'adresse signée HTTPS qu'elle
+  vient de demander.
+- [ ] **C6 — `paquetCharge`, `erreurDuPaquet` et `paquetAttrapeParMetro`
+  n'ont plus d'appelant dans `src/`**, mais restent dans la version publiée
+  (des octets du `.hbc`, dont la marge sous l'alarme est d'environ 28 Ko).
+- [ ] **C7 — `lireUnePieceSupabase` n'arrête pas sa requête quand le délai
+  d'Opus (10 s) expire** : seul le signal de la préparation l'arrête ;
+  `relireLeDocumentSupabase`, lui, l'arrête par son propre contrôleur.
+
+**(e) Rien de tout cela n'a tourné sur l'iPhone ni sur la vraie base** : les
+effets sont DÉDUITS du code, sauf ceux des exports, mesurés. L'essai sur la
+vraie base (cahier v3 §6.10) et les questions de l'iPhone restent à faire.

@@ -24528,6 +24528,282 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
         + 'le nombre exact de ses `return` (10) et de ses `if` (22)',
       fautes.length === 0, fautes.slice(0, 4).join(' | '));
     }
+
+    /* 4b.19 LA COLLE DE LA FICHE ET LE VOLET, FIGÉS ENTIERS (corrections de
+       2c-4b, après le banc et la relecture du 23/12/2026). La fiche et le
+       volet ne tournent ni sous `node` (ils chargent React Native) ni au
+       navigateur (le vrai volet ne s'ouvre que sur l'iPhone) : ce que la
+       fiche EXÉCUTE — les outils qu'elle passe à `preparerLEnvoi` (le jour
+       d'AUJOURD'HUI, le bloc RELU, une adresse NEUVE pour chaque pièce), les
+       ordres de la machine (rendre le verrou, arrêter la préparation, effacer
+       le dossier, annoncer), le second appui qui lit la RÉFÉRENCE — et ce que
+       le volet MONTRE (les alertes, toutes les lignes, « ‹ Devis » actif)
+       n'étaient gardés que par leur NOM. Au banc, quinze défauts posés là
+       passaient les 60 contrôles : B77 (l'alerte de l'attestation finie
+       jugée au jour de la VALIDATION, donc jamais : Q4 = B tombait en
+       silence), B72 (le volet sans ses alertes), B42 (la feuille ouverte par
+       un effet, par-dessus les alertes), C01 (les assurances de « Mon
+       entreprise » glissées dans le bloc relu, contre Q4 = B et T7), B35,
+       B37, B39 et C52 (un ordre sans effet), B73, B73b, B128, B128b, B81,
+       B85, B129 ; et la relecture C1 (R1 à R6, R12). D'où, ENTIÈRES,
+       imprimées par TypeScript sans commentaires (la méthode de 4b.16 et de
+       F.8 quater) :
+         (a) les formes d'`executerUnOrdre` (chaque ordre ET son corps), de
+             `lancerLaPreparation` (chaque outil ET sa valeur), de
+             `ouvrirDepuisLeBouton` et d'`evenement` — une déclaration
+             chacune ;
+         (b) les EFFETS de la fiche, en nombre et en forme (aucun effet de
+             plus : B42) ;
+         (c) chaque place qui nomme un geste de l'envoi (`ouvrirLaFeuille`,
+             `ouvrirDepuisLeBouton`, `toucherUnBouton`, `executerUnOrdre`,
+             `lancerLaPreparation`, `preparerLEnvoi`, `voletApres`,
+             `evenement`) ou une de ses références (`evenementRef`,
+             `envoiRef`, `preparationRef`), avec l'instruction de la fiche
+             qui la porte ;
+         (d) la liste FERMÉE des `api.<nom>` de la fiche — « Mon entreprise »
+             (`monEmetteur`) n'y est pas ;
+         (e) ses imports, nom par nom, et AUCUN nom importé redéclaré dans la
+             fiche (un `const effacerLeDossier = () => 0` garderait la forme
+             de (a) en rendant l'outil muet) ;
+         (f) `VoletEnvoi.js` ENTIER (son composant, `enGroupes`, ses
+             styles : une alerte en `display: 'none'` se verrait ici).
+       Un contrôle qui fige une forme fige aussi son défaut : ces formes sont
+       celles de `5da8223`, que le banc et les deux relectures ont jugées
+       justes (`feuilleRef`, écrite et jamais lue, y reste : mineur C4, dans
+       docs/A-FAIRE.md). Retoucher l'une d'elles se DÉCIDE : le refus montre
+       le premier écart ; on recopie ici la forme ENTIÈRE que lit l'extraction
+       de ce bloc, et on le dit dans le message du commit. */
+    {
+      const FICHE19 = 'src/screens/FicheDevisValide.js';
+      const VOLET19 = 'src/components/VoletEnvoi.js';
+      const sf19 = ts.createSourceFile(FICHE19, lire(FICHE19), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+      const sv19 = ts.createSourceFile(VOLET19, lire(VOLET19), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+      const imprimeur19 = ts.createPrinter({ removeComments: true });
+      const imp19 = (n) => imprimeur19.printNode(ts.EmitHint.Unspecified, n, sf19).replace(/\s+/g, ' ').trim();
+      const tous19 = (depart, pred) => { const vus = []; const v = (n) => { if (pred(n)) vus.push(n); ts.forEachChild(n, v); }; v(depart); return vus; };
+      const estUnEffet19 = (n) => ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'useEffect';
+      const effets19 = tous19(sf19, estUnEffet19);
+      const [composant19] = tous19(sf19, (n) => ts.isFunctionDeclaration(n) && n.name && n.name.text === 'FicheDevisValide');
+      const ouEst19 = (n) => {
+        let p = n;
+        while (p.parent && !(composant19 && p.parent === composant19.body) && !ts.isSourceFile(p.parent)) p = p.parent;
+        if (ts.isVariableStatement(p)) return p.declarationList.declarations.map((d) => d.name.getText(sf19)).join(',');
+        if (ts.isFunctionDeclaration(p)) return p.name ? p.name.text : '?';
+        if (ts.isReturnStatement(p)) return 'le rendu';
+        if (ts.isExpressionStatement(p) && estUnEffet19(p.expression)) return `useEffect n° ${effets19.indexOf(p.expression) + 1}`;
+        if (ts.isIfStatement(p)) return `if (${p.expression.getText(sf19)})`;
+        return ts.SyntaxKind[p.kind];
+      };
+      const r = {};
+      r.formes = Object.fromEntries(['executerUnOrdre', 'lancerLaPreparation', 'ouvrirDepuisLeBouton', 'evenement'].map((nom) => [nom,
+        tous19(sf19, (n) => ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === nom).map((n) => imp19(n.initializer))]));
+      r.effets = effets19.map(imp19);
+      const NOMS19 = ['ouvrirLaFeuille', 'ouvrirDepuisLeBouton', 'toucherUnBouton', 'executerUnOrdre', 'lancerLaPreparation', 'preparerLEnvoi',
+        'voletApres', 'evenement', 'evenementRef', 'envoiRef', 'preparationRef'];
+      r.references = tous19(sf19, (n) => ts.isIdentifier(n) && NOMS19.includes(n.text)
+        && !(ts.isVariableDeclaration(n.parent) && n.parent.name === n) && !ts.isImportSpecifier(n.parent)
+        && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n) && !(ts.isPropertyAssignment(n.parent) && n.parent.name === n))
+        .map((n) => `${n.text} (${ts.SyntaxKind[n.parent.kind]}) dans ${ouEst19(n)}`).sort();
+      r.api = [...new Set(tous19(sf19, (n) => ts.isPropertyAccessExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'api')
+        .map((n) => n.name.text))].sort();
+      const lies19 = new Set();
+      r.imports = sf19.statements.filter(ts.isImportDeclaration).map((d) => {
+        const c = d.importClause;
+        const noms = [];
+        if (c && c.name) { noms.push(`(défaut) ${c.name.text}`); lies19.add(c.name.text); }
+        if (c && c.namedBindings && ts.isNamespaceImport(c.namedBindings)) { noms.push(`* as ${c.namedBindings.name.text}`); lies19.add(c.namedBindings.name.text); }
+        if (c && c.namedBindings && ts.isNamedImports(c.namedBindings)) {
+          for (const e of c.namedBindings.elements) {
+            noms.push(e.propertyName ? `${e.propertyName.text} as ${e.name.text}` : e.name.text);
+            lies19.add(e.name.text);
+          }
+        }
+        return `${d.moduleSpecifier.text} : ${noms.sort().join(', ')}`;
+      });
+      r.ombres = tous19(sf19, (n) => (ts.isVariableDeclaration(n) || ts.isParameter(n) || ts.isBindingElement(n) || ts.isFunctionDeclaration(n)
+        || ts.isClassDeclaration(n)) && n.name && ts.isIdentifier(n.name) && lies19.has(n.name.text)).map((n) => n.name.text);
+      r.volet = imprimeur19.printFile(sv19).replace(/\s+/g, ' ').trim();
+      const ATTENDU_19 = {
+        formes: {
+          executerUnOrdre:
+            "useCallback((o) => { switch (o && o.type) { case 'prendreVerrouLocal': verrou.current = true; break; case "
+            + "'rendreVerrouLocal': verrou.current = false; break; case 'effacerLesEchecs': if (monte.current) { setEchec(null); "
+            + "setEchecDocument(null); setReessayerRouvrir(false); } break; case 'lancerPreparation': lancerLaPreparation(o.jeton); "
+            + "break; case 'abandonner': try { if (preparationRef.current) preparationRef.current.abort(); } catch (e) { } "
+            + "preparationRef.current = null; break; case 'effacerDossier': try { effacerLeDossier(o.dossier); } catch (e) { } break; "
+            + "case 'relireLaFiche': if (monte.current) setRelire((n) => n + 1); break; case 'prendreFeuille': feuilleRef.current = "
+            + "true; break; case 'rendreFeuille': feuilleRef.current = false; break; case 'annoncer': if (o.texte) "
+            + "retour.annoncer(o.texte); break; case 'vibrer': if (VIBRATIONS[o.genre]) VIBRATIONS[o.genre](); break; default: break; "
+            + "} }, [lancerLaPreparation])",
+          lancerLaPreparation:
+            "useCallback((jeton) => { if (!lu || !lu.devis) return; const controle = new AbortController(); preparationRef.current "
+            + "= controle; const devisId = lu.devis.id; (async () => { let resultat; try { resultat = await preparerLEnvoi({ "
+            + "plateforme: Platform.OS, demonstration: api.mode === 'demo', partageDansLApplication, essaiPermis: __DEV__, devisId, "
+            + "proId: lu.devis.proId, relireLeBloc: () => api.relireLeBloc(devisId), verrou: VERROU_DES_DEVIS, effacerLesEnvois, "
+            + "generation: generationDesFichiers, jour: () => jourAParis(new Date()), lireUnePiece: api.lireUnePiece, "
+            + "relireLeDocument: api.relireLeDocument, adresseDuDocument: api.adresseDuDocument, adresseDUnePiece: "
+            + "api.adresseDUnePiece, dossierDUnEnvoi, telecharger, tailleDe, empreinteDe, effacerLeDossier, signal: controle.signal, "
+            + "surAvancement: (avancement) => evenementRef.current({ type: 'avancement', jeton, avancement }), }); } catch (e) { "
+            + "resultat = { genre: 'refus', cle: 'refusInattendu' }; } if (preparationRef.current === controle) "
+            + "preparationRef.current = null; evenementRef.current({ type: 'preparation_rendue', jeton, resultat }); })(); }, [lu])",
+          ouvrirDepuisLeBouton:
+            "useCallback(async (type) => { const r = voletApres(envoiRef.current, { type, generation: generationDesFichiers() }); "
+            + "envoiRef.current = r.etat; if (monte.current) setEnvoi(r.etat); let demande = null; for (const o of r.ordres) { if "
+            + "(o.type === 'ouvrirLaFeuille') demande = o; else executerUnOrdre(o); } if (!demande) return; let issue; try { issue = "
+            + "await ouvrirLaFeuille(demande.argument); } catch (e) { issue = { genre: 'erreur', erreur: null }; } "
+            + "evenementRef.current({ type: 'feuille_rendue', jeton: demande.jeton, issue }); }, [executerUnOrdre])",
+          evenement:
+            "useCallback((ev) => { const r = voletApres(envoiRef.current, ev); envoiRef.current = r.etat; if (monte.current) "
+            + "setEnvoi(r.etat); for (const o of r.ordres) executerUnOrdre(o); }, [executerUnOrdre])",
+        },
+        effets: [
+          "useEffect(() => () => { monte.current = false; try { evenementRef.current({ type: 'demontage' }); } catch (e) { } try "
+          + "{ if (rouvrirRef.current) rouvrirRef.current.abort(); } catch (e) { } try { effacerLesDocumentsOuverts(); } catch (e) "
+          + "{ } }, [])",
+          "useEffect(() => { const abonnement = AppState.addEventListener('change', (etatDeLApplication) => { if "
+          + "(etatDeLApplication === 'background') evenementRef.current({ type: 'arriere_plan' }); }); return () => { try { "
+          + "abonnement.remove(); } catch (e) { } }; }, [])",
+          "useEffect(() => { let vivant = true; if (!id) return () => { vivant = false; }; const ici = `${id}:${relire}`; "
+          + "api.unDevisValide(id).then((r) => { if (!vivant) return; if (!r || !r.devis) { setReponse({ cle: ici, etat: 'absent', "
+          + "lu: null, erreur: null }); return; } if (r.devis.statut !== 'remis' || !r.bloc) { setReponse({ cle: ici, etat: "
+          + "'echec', lu: null, erreur: TX.ficheSansBloc }); return; } api.relireLeDocument(r.devis.proId, id).then((o) => { if "
+          + "(!vivant) return; const document = etatDuDocumentLu({ bloc: r.bloc, objet: o && o.ok === true ? (o.objet || null) : "
+          + "null, lecture: o && o.ok === true ? 'ok' : 'echec', entreprise: r.devis.proId, }); setReponse({ cle: ici, etat: "
+          + "'pret', lu: r, erreur: null, document }); }, () => { if (!vivant) return; setReponse({ cle: ici, etat: 'pret', lu: r, "
+          + "erreur: null, document: 'inconnu' }); }); }, (e) => { if (!vivant) return; setReponse({ cle: ici, etat: 'echec', lu: "
+          + "null, erreur: messageClair(e, 'Ce devis', { rienAffiche: true }) }); }); return () => { vivant = false; }; }, [id, "
+          + "relire])",
+          "useEffect(() => { evenementRef.current = evenement; }, [evenement])",
+        ],
+        references: [
+          "envoiRef (PropertyAccessExpression) dans evenement",
+          "envoiRef (PropertyAccessExpression) dans evenement",
+          "envoiRef (PropertyAccessExpression) dans ouvrirDepuisLeBouton",
+          "envoiRef (PropertyAccessExpression) dans ouvrirDepuisLeBouton",
+          "evenement (ArrayLiteralExpression) dans envoyer",
+          "evenement (ArrayLiteralExpression) dans retourDuVolet",
+          "evenement (ArrayLiteralExpression) dans toucherUnBouton",
+          "evenement (ArrayLiteralExpression) dans useEffect n° 4",
+          "evenement (BinaryExpression) dans useEffect n° 4",
+          "evenement (CallExpression) dans envoyer",
+          "evenement (CallExpression) dans retourDuVolet",
+          "evenement (CallExpression) dans toucherUnBouton",
+          "evenementRef (PropertyAccessExpression) dans lancerLaPreparation",
+          "evenementRef (PropertyAccessExpression) dans lancerLaPreparation",
+          "evenementRef (PropertyAccessExpression) dans ouvrirDepuisLeBouton",
+          "evenementRef (PropertyAccessExpression) dans useEffect n° 1",
+          "evenementRef (PropertyAccessExpression) dans useEffect n° 2",
+          "evenementRef (PropertyAccessExpression) dans useEffect n° 4",
+          "executerUnOrdre (ArrayLiteralExpression) dans evenement",
+          "executerUnOrdre (ArrayLiteralExpression) dans ouvrirDepuisLeBouton",
+          "executerUnOrdre (CallExpression) dans evenement",
+          "executerUnOrdre (CallExpression) dans ouvrirDepuisLeBouton",
+          "lancerLaPreparation (ArrayLiteralExpression) dans executerUnOrdre",
+          "lancerLaPreparation (CallExpression) dans executerUnOrdre",
+          "ouvrirDepuisLeBouton (ArrayLiteralExpression) dans toucherUnBouton",
+          "ouvrirDepuisLeBouton (CallExpression) dans toucherUnBouton",
+          "ouvrirLaFeuille (CallExpression) dans ouvrirDepuisLeBouton",
+          "preparationRef (PropertyAccessExpression) dans executerUnOrdre",
+          "preparationRef (PropertyAccessExpression) dans executerUnOrdre",
+          "preparationRef (PropertyAccessExpression) dans executerUnOrdre",
+          "preparationRef (PropertyAccessExpression) dans lancerLaPreparation",
+          "preparationRef (PropertyAccessExpression) dans lancerLaPreparation",
+          "preparationRef (PropertyAccessExpression) dans lancerLaPreparation",
+          "preparerLEnvoi (CallExpression) dans lancerLaPreparation",
+          "toucherUnBouton (JsxExpression) dans if (envoi.etape !== 'repos')",
+          "voletApres (CallExpression) dans evenement",
+          "voletApres (CallExpression) dans ouvrirDepuisLeBouton",
+        ],
+        api: ["adresseDUnePiece","adresseDuDocument","envoyerLeDocument","lireMonLogo","lireUnePiece","mode","rangerLeDocument","relireLeBloc","relireLeDocument","supprimerDevisValide","unDevisValide"],
+        imports: [
+          "react : (défaut) React, useCallback, useEffect, useRef, useState",
+          "react-native : ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View",
+          "../theme : APPUI, C, CARTE_PLEINE, F, GOUTTIERE, R, S, T, TOUCHE, interligne, surFond",
+          "../components/ui : BtnMain, BtnOutline",
+          "../components/FeuilleBas : (défaut) FeuilleBas",
+          "../components/AfficheurPdf : (défaut) AfficheurPdf",
+          "../components/VoletEnvoi : (défaut) VoletEnvoi",
+          "../lib/etapes-apercu : TEXTES_DE_L_ECRAN",
+          "./DevisScreen : FOND_PAR_ETAT",
+          "../lib/api : * as api",
+          "../lib/retour : * as retour",
+          "../lib/erreurs : REFUS_VALIDATION, messageClair",
+          "../lib/devis : TEXTES_DE_LA_VALIDATION, etatDuDocumentLu, ficheDuDevisValide, issueDeLaSuppression, remplirTexte",
+          "../lib/devis-pdf : documentDejaFabrique, effacerLaPaire, effacerLeDocumentOuvert, effacerLesDocumentsOuverts, "
+          + "effacerLesFichiersDuDevis, fabriquerLeDocumentDuDevis, generationDesFichiers, ouvrirLeDocumentRange, "
+          + "purgerLesDevisValides",
+          "../lib/validation-devis : VERROU_DES_DEVIS, rangerDepuisLaFiche",
+          "../lib/envoi-devis : TEXTES_DE_L_ENVOI, VOLET_AU_REPOS, contenuDuVolet, delaiPour, empreinteDeLEtag, preparerLEnvoi, "
+          + "voletApres",
+          "../lib/fichiers-envoi : dossierDUnEnvoi, effacerLeDossier, effacerLesEnvois, empreinteDe, tailleDe, telecharger",
+          "../lib/partage-devis : ouvrirLaFeuille, partageDansLApplication",
+          "../lib/formats : jourAParis",
+        ],
+        volet: "import React from 'react'; import { View, Text, ScrollView, Pressable, ActivityIndicator, StyleSheet, } from "
+          + "'react-native'; import { C, F, T, S, GOUTTIERE, TOUCHE, APPUI, interligne, } from '../theme'; import { BtnMain, "
+          + "BtnOutline } from './ui'; import { TEXTES_DE_L_ECRAN } from '../lib/etapes-apercu'; function enGroupes(blocs) { const "
+          + "groupes = []; for (const b of Array.isArray(blocs) ? blocs : []) { const dernier = groupes[groupes.length - 1]; if "
+          + "((b.genre === 'alerte' || b.genre === 'ligne') && dernier && dernier.genre === b.genre) dernier.textes.push(b.texte); "
+          + "else groupes.push({ genre: b.genre, textes: [b.texte] }); } return groupes; } const STYLE_DU_GENRE = { titre: 'titre', "
+          + "sousTitre: 'sousTitre', phrase: 'phrase', avancement: 'meta', listeTitre: 'listeTitre', avis: 'avis', }; export "
+          + "default function VoletEnvoi({ contenu, onRetour, onBouton }) { const c = contenu && typeof contenu === 'object' ? "
+          + "contenu : { blocs: [], boutons: [], roue: false }; const groupes = enGroupes(c.blocs); const boutons = "
+          + "Array.isArray(c.boutons) ? c.boutons : []; return (<View style={s.volet}> <Pressable onPress={onRetour} "
+          + "accessibilityRole=\"button\" accessibilityLabel={TEXTES_DE_L_ECRAN.retourVoix} style={({ pressed }) => [s.retour, "
+          + "pressed && APPUI.discret]}> <Text style={s.retourTexte}>{TEXTES_DE_L_ECRAN.retour}</Text> </Pressable> <ScrollView "
+          + "style={s.defile} contentContainerStyle={s.contenu}> {c.roue && (<ActivityIndicator color={C.accent} "
+          + "accessibilityState={{ busy: true }} style={s.roue}/>)} {groupes.map((g, i) => { const cle = `${g.genre}-${i}`; if "
+          + "(g.genre === 'alerte') { return (<View key={cle} style={s.alertes}> {g.textes.map((t, j) => <Text key={`${cle}-${j}`} "
+          + "style={j === 0 ? s.alertePremiere : s.alerte}>{t}</Text>)} </View>); } if (g.genre === 'ligne') { return (<View "
+          + "key={cle} style={s.liste}> {g.textes.map((t, j) => <Text key={`${cle}-${j}`} style={s.ligne}>{t}</Text>)} </View>); } "
+          + "return <Text key={cle} style={s[STYLE_DU_GENRE[g.genre] || 'phrase']}>{g.textes[0]}</Text>; })} </ScrollView> "
+          + "{boutons.length > 0 && (<View style={s.pied}> {boutons.map((b) => (b.principal ? <BtnMain key={b.cle} block "
+          + "label={b.texte} onPress={() => onBouton(b)}/> : <BtnOutline key={b.cle} label={b.texte} onPress={() => "
+          + "onBouton(b)}/>))} </View>)} </View>); } const s = StyleSheet.create({ volet: { flex: 1, backgroundColor: C.bg }, "
+          + "retour: { minHeight: TOUCHE, justifyContent: 'center', paddingHorizontal: GOUTTIERE, backgroundColor: C.surface }, "
+          + "retourTexte: { fontFamily: F.oswald6, fontSize: T.corps, color: C.accent2 }, defile: { flex: 1 }, contenu: { padding: "
+          + "GOUTTIERE, gap: S.md }, roue: { alignSelf: 'flex-start' }, titre: { fontFamily: F.oswald6, fontSize: T.titre, color: "
+          + "C.ink }, sousTitre: { fontFamily: F.inter6, fontSize: T.corps, color: C.ink, lineHeight: interligne(T.corps) }, "
+          + "phrase: { fontFamily: F.inter, fontSize: T.corps, color: C.ink, lineHeight: interligne(T.corps) }, meta: { fontFamily: "
+          + "F.inter, fontSize: T.petit, color: C.muted, lineHeight: interligne(T.petit) }, alertes: { backgroundColor: C.surface, "
+          + "borderLeftWidth: 3, borderLeftColor: C.accentTexte, padding: S.md, gap: S.sm, }, alertePremiere: { fontFamily: "
+          + "F.inter6, fontSize: T.corps, color: C.ink, lineHeight: interligne(T.corps) }, alerte: { fontFamily: F.inter, fontSize: "
+          + "T.corps, color: C.ink, lineHeight: interligne(T.corps) }, listeTitre: { fontFamily: F.inter6, fontSize: T.corps, "
+          + "color: C.ink, lineHeight: interligne(T.corps) }, liste: { gap: S.xs }, ligne: { fontFamily: F.inter, fontSize: "
+          + "T.corps, color: C.ink, lineHeight: interligne(T.corps) }, avis: { fontFamily: F.inter, fontSize: T.petit, color: "
+          + "C.muted, lineHeight: interligne(T.petit) }, pied: { paddingHorizontal: GOUTTIERE, paddingVertical: S.md, gap: S.sm, "
+          + "backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, }, });",
+      };
+      const premierEcart19 = (lu, att) => {
+        let i = 0;
+        while (i < lu.length && lu[i] === att[i]) i += 1;
+        return `premier écart au caractère ${i} : …${lu.slice(Math.max(0, i - 40), i + 60)}…`;
+      };
+      const fautes = [];
+      for (const [nom, att] of Object.entries(ATTENDU_19.formes)) {
+        const lus = r.formes[nom];
+        if (lus.length !== 1) fautes.push(`${nom} : ${lus.length} déclaration(s)`);
+        else if (lus[0] !== att) fautes.push(`${nom} : ${premierEcart19(lus[0], att)}`);
+      }
+      for (const cle of ['effets', 'references', 'imports']) {
+        const lus = r[cle];
+        const att = ATTENDU_19[cle];
+        if (json(lus) === json(att)) continue;
+        const k = lus.findIndex((x, j) => x !== att[j]);
+        fautes.push(`${cle} : ${lus.length} au lieu de ${att.length} ; le n° ${k + 1} lu : ${json(lus[k] === undefined ? null : lus[k]).slice(0, 160)}`
+          + ` — attendu : ${json(att[k] === undefined ? null : att[k]).slice(0, 160)}`);
+      }
+      if (json(r.api) !== json(ATTENDU_19.api)) fautes.push(`api.<nom> de la fiche : ${json(r.api)}`);
+      if (r.ombres.length) fautes.push(`nom importé redéclaré dans la fiche : ${json(r.ombres)}`);
+      if (r.volet !== ATTENDU_19.volet) fautes.push(`VoletEnvoi.js : ${premierEcart19(r.volet, ATTENDU_19.volet)}`);
+      verifier('4b.19 (corrections de 2c-4b : banc B77, B72, B42, C01, B35, B37, B39, B73, B73b, B81, B85, B128, B128b, B129, C52 ; '
+        + 'relecture C1) la colle de la fiche et le volet, figés ENTIERS : `executerUnOrdre` (chaque ordre et son corps), '
+        + '`lancerLaPreparation` (chaque outil et sa valeur : le jour d’aujourd’hui, le bloc relu, une adresse neuve par pièce), '
+        + '`ouvrirDepuisLeBouton` (la référence lue au moment de l’appui) et `evenement` ; les quatre effets de la fiche, aucun de plus ; '
+        + 'chaque place qui nomme un geste de l’envoi ; la liste fermée des `api.<nom>` (« Mon entreprise » n’y est pas) ; les imports, '
+        + 'aucun nom importé redéclaré ; `VoletEnvoi.js` entier (les alertes, toutes les lignes, « ‹ Devis » actif)',
+      fautes.length === 0, fautes.slice(0, 4).join(' | '));
+    }
   }
 }
 
