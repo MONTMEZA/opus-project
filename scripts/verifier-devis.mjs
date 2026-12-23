@@ -21557,7 +21557,11 @@ console.log('\n2c-4a — donner le devis au client : les décisions pures de l�
       'optionsDuPartage', 'urlsPourLaFeuille'];
     const EXPORTS_2C4B = ['TEXTES_DE_L_ENVOI', 'empreinteDeLEtag', 'piecesADonner', 'typeTransmis', 'nomDuFichier', 'nomsDesFichiers',
       'alerteDecennale', 'classerUnEchec', 'delaiPour', 'avancementLisible', 'avisDesFichiers', 'messageDAccompagnement',
-      'contenuDuVolet', 'VOLET_AU_REPOS', 'voletApres', 'OUTILS_DE_L_ENVOI', 'preparerLEnvoi', 'raisonDUneSignature', 'objetDUnePieceListee'];
+      'contenuDuVolet', 'VOLET_AU_REPOS', 'voletApres', 'OUTILS_DE_L_ENVOI', 'preparerLEnvoi', 'raisonDUneSignature', 'objetDUnePieceListee',
+      /* l'essai sur la vraie base (23/12) : « de » ou « d’ » devant la raison
+         sociale d'un sous-traitant — exportée pour que 4b.9 bis la fasse
+         tourner. */
+      'deDevant'];
     const TOUS_LES_EXPORTS = [...EXPORTS_2C4A, ...EXPORTS_2C4B].sort();
     const IMPORTS_PERMIS = {
       './document-devis.js': ['DECENNALE_DANS_LA_PHRASE', 'FORME_DU_NUMERO_VALIDE', 'nomImprimeDeLEntete', 'piecesCiteesParLaPage'],
@@ -23062,7 +23066,7 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
       manquantesPlusieurs: '% pièces que cite ce devis n’ont pas pu être préparées : elles ne seront pas dans la feuille de partage.',
       manqueDecennale: 'L’attestation d’{assuranceDecennale} de l’entreprise : %',
       manqueSigne: 'Le justificatif du label « % » : %',
-      manqueSousTraitant: 'Le justificatif du label de % : %',
+      manqueSousTraitant: 'Le justificatif du label % : %',
       raisonIntrouvable: 'introuvable dans votre espace privé.',
       raisonSansFichier: 'aucun fichier ne lui est rattaché dans ce devis.',
       raisonType: 'son fichier n’est ni un PDF ni une image qu’Opus sait préparer (JPEG, PNG, HEIC, WebP, GIF, TIFF).',
@@ -23081,7 +23085,7 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
       ligneDevis: 'Le devis % (PDF, %)',
       ligneDecennale: 'L’attestation d’{assuranceDecennale} de l’entreprise (%, %)',
       ligneSigne: 'Le justificatif du label « % » (%, %)',
-      ligneSousTraitant: 'Le justificatif du label de % (%, %)',
+      ligneSousTraitant: 'Le justificatif du label % (%, %)',
       typePdf: 'PDF',
       typeImage: 'image %',
       avisImage: 'Si l’application propose de réduire la taille des images, choisissez « Taille réelle » : une attestation réduite peut devenir illisible.',
@@ -23113,7 +23117,7 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
       pieceDecennale: 'l’attestation d’{assuranceDecennale} de l’entreprise',
       piecesDecennales: 'les attestations d’{assuranceDecennale} de l’entreprise',
       pieceSigne: 'le justificatif du label « % »',
-      pieceSousTraitant: 'le justificatif du label de %',
+      pieceSousTraitant: 'le justificatif du label %',
       objetMessage: 'Devis % — %',
       objetMessageSansEntreprise: 'Devis %',
       messageEssai: 'Document d’essai, sans valeur : ce devis a été préparé pendant l’essai d’Opus.',
@@ -23475,6 +23479,14 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
           { objet: 'Devis DEV-2026-0001',
             message: `Document d’essai, sans valeur : ce devis a été préparé pendant l’essai d’Opus.${DIX}Bonjour,${DIX}Voici le devis n° `
               + 'DEV-2026-0001 du 21/12/2026, au format PDF, avec l’attestation d’assurance décennale de l’entreprise.' }],
+        /* L'essai sur la vraie base (23/12) : une raison sociale qui commence
+           par une voyelle écrivait « du label de Isolations… » dans le
+           message. « d’ » devant une voyelle, « de » devant un « h ». */
+        ['un sous-traitant dont le nom commence par une voyelle', { numero: 'DEV-2026-0005', jour: '2026-12-23', entreprise: 'Maçonnerie Exemple',
+          fichiers: [{ genre: 'devis' }, fst('Isolations de démonstration'), fst('Habitat Exemple')] },
+          { objet: 'Devis DEV-2026-0005 — Maçonnerie Exemple',
+            message: `Bonjour,${DIX}Voici le devis n° DEV-2026-0005 du 23/12/2026, au format PDF, avec le justificatif du label d’Isolations de `
+              + `démonstration et le justificatif du label de Habitat Exemple.${DIX}Maçonnerie Exemple` }],
       ];
       const faux = CAS.filter(([, e, att]) => {
         const r = E4.messageDAccompagnement(e);
@@ -23486,6 +23498,31 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
         + '« Devis DEV-… ») et le corps — la ligne d’essai en tête s’il y a lieu, « Bonjour, », « Voici le devis n° … du JJ/MM/AAAA, au format '
         + 'PDF[, avec …]. » qui nomme les pièces PRÉPARÉES (deux décennales : « les attestations »), le nom de l’entreprise —, gelé',
       faux.length === 0, faux.join(' | '));
+    }
+
+    /* 4b.9 bis — « de » ou « d’ » devant la raison sociale d'un
+       sous-traitant (l'essai sur la vraie base, 23/12) : la règle, puis les
+       trois textes qui la lisent. */
+    {
+      const fautes = [];
+      const CAS_DE = [
+        ['Isolations de démonstration', 'd’Isolations de démonstration'], ['Électricité Exemple', 'd’Électricité Exemple'],
+        ['élec Exemple', 'd’élec Exemple'], ['Atelier Exemple', 'd’Atelier Exemple'], ['Œuvre Exemple', 'd’Œuvre Exemple'],
+        ['Yves Bâtiment', 'd’Yves Bâtiment'], ['Ultra Exemple', 'd’Ultra Exemple'], ['Habitat Exemple', 'de Habitat Exemple'],
+        ['Maçonnerie Exemple', 'de Maçonnerie Exemple'], ['3D Bâtiment', 'de 3D Bâtiment'], ['—', 'de —'], ['« Isolations »', 'de « Isolations »'],
+      ];
+      if (typeof E4.deDevant !== 'function') fautes.push('deDevant absente');
+      else for (const [nom, att] of CAS_DE) if (E4.deDevant(nom) !== att) fautes.push(`${nom} → ${json(E4.deDevant(nom))}`);
+      const src = sansCommentairesJs(lire('src/lib/envoi-devis.js'));
+      for (const cle of ['pieceSousTraitant', 'manqueSousTraitant', 'ligneSousTraitant']) {
+        const n = (src.match(new RegExp(`texte\\('${cle}', deDevant\\(`, 'g')) || []).length;
+        if (n !== 1) fautes.push(`${cle} : ${n} appel(s) par deDevant`);
+        if (/label de %/.test(E4.TEXTES_DE_L_ENVOI[cle])) fautes.push(`${cle} : « label de % » est revenu`);
+      }
+      verifier('4b.9 bis (essai sur la vraie base, 23/12) `deDevant` écrit « d’ » devant une raison sociale qui commence par une voyelle '
+        + '(accentuée, « Œ » et « y » compris), « de » devant un « h », un chiffre, un tiret ou un guillemet — et les trois textes du '
+        + 'sous-traitant (le message, la liste du volet, une manquante) passent par elle, une fois chacun',
+      fautes.length === 0, fautes.join(' | '));
     }
 
     /* ------------------------------------------------------------ */

@@ -10123,6 +10123,52 @@ sur l'iPhone :
   d'Opus (10 s) expire** : seul le signal de la préparation l'arrête ;
   `relireLeDocumentSupabase`, lui, l'arrête par son propre contrôleur.
 
-**(e) Rien de tout cela n'a tourné sur l'iPhone ni sur la vraie base** : les
-effets sont DÉDUITS du code, sauf ceux des exports, mesurés. L'essai sur la
-vraie base (cahier v3 §6.10) et les questions de l'iPhone restent à faire.
+**(e) Rien de tout cela n'avait tourné sur l'iPhone ni sur la vraie base**
+quand cette section a été écrite (le 23/12 au matin). L'essai sur la vraie
+base est FAIT depuis (le point suivant) ; les questions de l'iPhone restent
+à faire.
+
+**(f) L'essai sur la vraie base (23/12/2026, de 11 h 36 à 11 h 57 UTC)** —
+cahier v3 §6.10, avec l'accord du propriétaire (« Oui, Opus est fermé »),
+trois comptes jetables à Brest, 124 vérifications justes, 0 en échec, 312
+requêtes ; base revenue à l'identique, relevée deux fois ; contrôlé par un
+second agent : « fidèle, avec réserves ». Le compte rendu entier :
+`docs/travail-2c-4/9-essai-vraie-base-2c-4b.md`. Ce qu'il laisse :
+
+- [x] **L'élision devant la raison sociale d'un sous-traitant** : « le
+  justificatif du label de Isolations… », dans le MESSAGE que l'artisan
+  envoie à son client, dans la liste du volet et dans une pièce manquante.
+  Corrigé le 23/12 (`deDevant`, `envoi-devis.js`, et 4b.9 bis) : « d’ »
+  devant une voyelle (accentuée, « Œ » et « y » compris), « de » sinon — le
+  « h » garde « de », Opus ne sait pas s'il est muet ou aspiré. Les trois
+  modèles s'écrivent désormais « le justificatif du label % », le « % »
+  recevant la préposition ET le nom : à montrer au propriétaire.
+- [ ] **Les vérifications du TEXTE du volet et du message comparent
+  l'application à ses propres textes** (`TEXTES_DE_L_ENVOI`) : elles disent
+  quels blocs apparaissent, dans quel ordre, pas que la phrase est juste —
+  l'attendu contenait lui-même « du label de Isolations ». L'élision a été
+  trouvée en RELISANT. Les textes de l'envoi restent à montrer au
+  propriétaire, un par un.
+- [ ] **Une pièce de plus de 10 Mio, envoyée en un seul POST, est rangée en
+  morceaux** : son eTag finit par « -2 » (mesuré à 20 866 662 octets ; à
+  10 485 760, c'est encore un MD5). `empreinteDeLEtag` rend alors vide, et
+  l'envoi ne compare que la taille (`avisEmpreinte`, prévu par T11). Une
+  attestation ou un certificat de cette taille est rare, mais l'espace
+  `documents` en accepte jusqu'à 20 Mio (`schema.sql`, section 13) : entre
+  10 et 20 Mio, l'envoi part avec l'avis « Opus n’a pu comparer que la
+  taille ».
+- [ ] **Tant qu'Opus est en essai, aucun volet ne dit les phrases du coût**
+  (`coutDecennaleManquante`, `coutLabelManquant`) : un bloc d'essai ne les
+  montre pas (E10, voulu). Vues seulement sur une copie du résultat « hors
+  essai ».
+- [ ] **Ce que l'essai n'a pas joué** : la feuille de partage, le volet à
+  l'écran et `ouvrirLaFeuille` (iPhone seulement) ; les téléchargements par
+  `File.downloadFileAsync` (faits par `curl` sous `node`) ; le JPEG de 8 Mo
+  envoyé par le chemin du NAVIGATEUR de l'application, pas par celui du
+  téléphone ; des devis validés par l'API, pas par le bouton.
+- [ ] **Trois connexions temps réel** (`GET /realtime/v1/websocket`, 101,
+  une par ouverture du navigateur) : la quatrième fois, cause toujours pas
+  établie.
+- [ ] **Les relevés de fin ne gardent pas leurs sorties brutes** (le
+  contrôleur a dû reconstituer les requêtes des empreintes) : un prochain
+  essai range la sortie de chaque relevé à côté de son journal.

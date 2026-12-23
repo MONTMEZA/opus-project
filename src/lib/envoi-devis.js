@@ -121,7 +121,7 @@ export const TEXTES_DE_L_ENVOI = Object.freeze({
   manquantesPlusieurs: '% pièces que cite ce devis n’ont pas pu être préparées : elles ne seront pas dans la feuille de partage.',
   manqueDecennale: 'L’attestation d’{assuranceDecennale} de l’entreprise : %',
   manqueSigne: 'Le justificatif du label « % » : %',
-  manqueSousTraitant: 'Le justificatif du label de % : %',
+  manqueSousTraitant: 'Le justificatif du label % : %',
   raisonIntrouvable: 'introuvable dans votre espace privé.',
   raisonSansFichier: 'aucun fichier ne lui est rattaché dans ce devis.',
   raisonType: 'son fichier n’est ni un PDF ni une image qu’Opus sait préparer (JPEG, PNG, HEIC, WebP, GIF, TIFF).',
@@ -142,7 +142,7 @@ export const TEXTES_DE_L_ENVOI = Object.freeze({
   ligneDevis: 'Le devis % (PDF, %)',
   ligneDecennale: 'L’attestation d’{assuranceDecennale} de l’entreprise (%, %)',
   ligneSigne: 'Le justificatif du label « % » (%, %)',
-  ligneSousTraitant: 'Le justificatif du label de % (%, %)',
+  ligneSousTraitant: 'Le justificatif du label % (%, %)',
   typePdf: 'PDF',
   typeImage: 'image %',
   avisImage: 'Si l’application propose de réduire la taille des images, choisissez « Taille réelle » : une attestation réduite peut devenir illisible.',
@@ -176,7 +176,7 @@ export const TEXTES_DE_L_ENVOI = Object.freeze({
   pieceDecennale: 'l’attestation d’{assuranceDecennale} de l’entreprise',
   piecesDecennales: 'les attestations d’{assuranceDecennale} de l’entreprise',
   pieceSigne: 'le justificatif du label « % »',
-  pieceSousTraitant: 'le justificatif du label de %',
+  pieceSousTraitant: 'le justificatif du label %',
   /* Le message (Q5 = A, §4.5.5) : sans prix, sans délai, sans phrase de
      droit, sans adresse — l'artisan le change dans l'application choisie. */
   objetMessage: 'Devis % — %',
@@ -198,6 +198,22 @@ function remplirNoms(modele) {
 
 /* Un texte de l'envoi, rempli : la porte des noms, puis les valeurs. */
 const texte = (cle, ...valeurs) => remplirTexte(remplirNoms(TEXTES_DE_L_ENVOI[cle]), ...valeurs);
+
+/* « de » ou « d’ » DEVANT LA RAISON SOCIALE D'UN SOUS-TRAITANT (essai de
+   2c-4b sur la vraie base, 23/12) : les trois textes du sous-traitant
+   (`manqueSousTraitant`, `ligneSousTraitant`, `pieceSousTraitant`) écrivaient
+   « le justificatif du label de % », et une raison sociale qui commence par
+   une voyelle donnait « du label de Isolations… » — dans le message que
+   l'artisan envoie à son client. Le « % » de ces trois modèles reçoit donc
+   la préposition ET le nom : « d’ » devant une voyelle (accentuée ou non, y
+   compris le « y » : « d’Yves Bâtiment »), « de » sinon. Le « h » garde
+   « de » : Opus ne sait pas s'il est muet ou aspiré. Un tiret (nom absent)
+   garde « de ». */
+const VOYELLE_EN_TETE = /^[aeiouyàâäæéèêëîïôöœùûüÿ]/iu;
+export function deDevant(nom) {
+  const n = String(nom == null ? '' : nom);
+  return VOYELLE_EN_TETE.test(n) ? `d’${n}` : `de ${n}`;
+}
 
 /* Deux textes de la validation que le volet reprend tels quels : un geste en
    cours sur ce devis (le verrou), et rien d'autre. */
@@ -491,7 +507,7 @@ function jourFrancais(jour) {
 function nomDeLaPiece(f) {
   if (f.genre === 'decennale') return texte('pieceDecennale');
   if (f.genre === 'signe') return texte('pieceSigne', f.libelle || '—');
-  return texte('pieceSousTraitant', f.libelle || '—');
+  return texte('pieceSousTraitant', deDevant(f.libelle || '—'));
 }
 
 /**
@@ -946,7 +962,7 @@ function ligneDeManquante(m) {
   const raison = texte(RAISONS_DES_MANQUANTES[m.raison] || 'raisonIntrouvable');
   if (m.genre === 'decennale') return texte('manqueDecennale', raison);
   if (m.genre === 'signe') return texte('manqueSigne', m.libelle || '—', raison);
-  return texte('manqueSousTraitant', m.libelle || '—', raison);
+  return texte('manqueSousTraitant', deDevant(m.libelle || '—'), raison);
 }
 
 /* La ligne d'un fichier préparé, dans la liste du volet. */
@@ -955,7 +971,7 @@ function ligneDuFichier(f, numero) {
   if (f.genre === 'devis') return texte('ligneDevis', numero, poids);
   if (f.genre === 'decennale') return texte('ligneDecennale', f.libelleType, poids);
   if (f.genre === 'signe') return texte('ligneSigne', f.libelle || '—', f.libelleType, poids);
-  return texte('ligneSousTraitant', f.libelle || '—', f.libelleType, poids);
+  return texte('ligneSousTraitant', deDevant(f.libelle || '—'), f.libelleType, poids);
 }
 
 /* Le texte d'un avis. */
