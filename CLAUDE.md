@@ -13905,6 +13905,14 @@ la connexion sont seulement INSTALLÉS dans l'application. C'est la première
 | « Opus Dev », l'application de test À CÔTÉ | `app.config.js`, quand `APP_VARIANT` vaut `development` — et seul le profil `development` d'`eas.json` la pose | tout de suite |
 | les mises à jour en attente du SDK 57 | `expo` ~57.0.34, `expo-dev-client`, `expo-notifications`, `expo-image-manipulator`, `expo-image-picker` ; **pas de SDK 58** | — |
 
+> **Depuis le 22-23/12/2026 (2c-4)**, `react-native-share` a tourné : la
+> sonde de 2c-4a l'a appelé dans Opus Dev, sur l'iPhone du propriétaire, le
+> 22/12 (le module natif est dans l'application, son paquet se charge, la
+> feuille de partage s'ouvre avec plusieurs fichiers), et « Envoyer à votre
+> client » (2c-4b) s'en sert ; son paquet entre dans la version publiée. Le
+> geste de 2c-4b, lui, n'a pas encore été essayé sur l'iPhone. Voir « Donner
+> le devis au client — étape 2c-4 ».
+
 Puis le commit B, sans nouvelle construction : `App.js` appelle
 `SplashScreen.preventAutoHideAsync()` au niveau du FICHIER (dans un
 composant, l'ordre arriverait trop tard) ; `Ouverture.js` pose, par-dessus
@@ -13984,6 +13992,13 @@ font planter au démarrage. Deux autres se taisent (`expo-splash-screen`,
 > celui, écrit dans un `try`, de `devis-pdf.js` (« L'aperçu du devis en pages
 > A4 — étape 2c-1 »). Restent vides `react-native-share` (2c-4) et les trois
 > de la connexion.
+
+> **Depuis le 22/12/2026 (2c-4a), cinq enveloppes sont ouvertes** :
+> `react-native-share` l'est pour `src/lib/partage-devis.js` seul, et ceux
+> qui chargent ce fichier sont une liste fermée (`CHARGEURS_DU_PARTAGE` de
+> `verifier-imports` : depuis 2c-4b, `src/screens/FicheDevisValide.js`
+> seul). Restent vides les trois de la connexion. Voir « Donner le devis au
+> client — étape 2c-4 ».
 
 Elle lit `src/`, `App.js` et `index.js` par l'arbre syntaxique, sous toutes
 les formes (`import`, `export … from`, `require`, `import()`, un
@@ -14161,6 +14176,12 @@ Paris) :
   (vrai le 26/11 ; depuis le 27/11, `expo-print` et `react-native-webview`
   ont tourné sur l'iPhone, avec l'aperçu de 2c-1) ;
   `react-native-share` n'est pas validé par Expo pour le SDK 57 ;
+
+  > **Depuis le 22/12/2026 (2c-4a)**, `react-native-share` a tourné dans
+  > Opus Dev, sur l'iPhone du propriétaire (la sonde du partage) ; il n'est
+  > toujours pas dans la liste d'Expo pour le SDK 57. Voir « Donner le devis
+  > au client — étape 2c-4 ».
+
 - la langue de la fenêtre du réseau local (ci-dessus) ; la demande
   d'autorisation du MICRO ; celle d'« Enregistrer dans Photos » ; une pièce
   jointe dans une conversation (question 9, pas faite) ; la langue de
@@ -14374,6 +14395,10 @@ change dans Supabase ; **aucune reconstruction** : `expo-print` et
   cela, ni les polices, ni les exemples, ni le témoin, n'entre dans ce que
   charge le démarrage depuis `App.js`. `react-native-share` reste sans
   enveloppe (2c-4).
+
+  > **Depuis le 22/12/2026 (2c-4a)**, son enveloppe est ouverte, pour
+  > `src/lib/partage-devis.js` seul.
+
 - **Les contrôles** : `verifier-apercu` FAIT TOURNER la chaîne entière avec
   le vrai `pdf-lib` (sections A à I : l'instantané, la composition, le
   gabarit, les polices, le tampon, la fabrication, l'afficheur, la séance,
@@ -14874,6 +14899,14 @@ PC, `git pull`, puis `npx expo start -c` ; Opus Dev n'est pas reconstruit.
 - **« À joindre », jamais « jointe »** : rien ne part avec le devis avant
   2c-4, qui joindra les fichiers. Et aucun vrai devis ne se remettra entre
   2c-3 et 2c-4.
+
+  > **Depuis le 22-23/12/2026 (2c-4)**, « Envoyer à votre client » prépare
+  > le document d'un devis validé ET les pièces que sa page dit « à joindre »
+  > ou « à annexer », pour la même feuille de partage de l'iPhone ; la page,
+  > figée, garde « à joindre » (écrire « jointe » demanderait de la
+  > recomposer après l'envoi : C10 et J-E4, au juriste). Et toujours aucun
+  > vrai devis pour un vrai client avant la réponse d'un juriste à J-V1.
+
 - **Trois textes officiels reproduits mot pour mot** (l'information sur la
   rétractation, le formulaire, les pièces remplacées) et **les deux modèles
   de certification** de l'administration, dans `REPRODUITS`. Chacun se
@@ -18258,6 +18291,11 @@ par la décision du poids (une marge de 15 022 octets, mesurée par GitHub) — 
 > **2c-4**, donner le devis au client — voir « La suite », à la fin de la
 > sous-section 2c-3b-4b.
 
+> **Depuis le 22-23/12/2026, 2c-4 est construite** (« Envoyer à votre
+> client », sur la fiche d'un devis validé), essayée sur la vraie base ;
+> sur l'iPhone, la sonde du partage (2c-4a) l'a été le 22/12, pas encore
+> le geste (2c-4b) : voir « Donner le devis au client — étape 2c-4 ».
+
 #### 2c-3b-4a — « Mes devis » en trois états, la fiche d'un devis validé, sa suppression (14-15/12/2026)
 
 Commits `0a46ed1` (la construction, le 14/12 au soir), `2ef3e90` (les
@@ -18785,6 +18823,437 @@ puis, dans un lot à part, la signature du client dans Opus. **Avant le
 premier VRAI devis** : l'écran qui fait ré-accepter les conditions
 d'utilisation (Q3), et la réponse d'un juriste à J-V1.
 
+> **Depuis le 22-23/12/2026, 2c-4 est construite** : la sonde du partage
+> (2c-4a) a appelé `react-native-share` sur l'iPhone le 22/12, son enveloppe
+> est ouverte, et « Envoyer à votre client » (2c-4b) prépare le document et
+> ses pièces pour la feuille de partage ; essayé sur la vraie base le 23/12,
+> pas encore sur l'iPhone. L'étape suivante est **2c-5**. Voir « Donner le
+> devis au client — étape 2c-4 ».
+
+### Donner le devis au client — étape 2c-4 (22-23/12/2026)
+
+Ce qui DÉCIDE vit dans des fichiers que `node` fait tourner :
+`src/lib/envoi-devis.js` (nouveau : la chaîne `preparerLEnvoi` et sa liste
+fermée d'outils `OUTILS_DE_L_ENVOI`, la machine d'états du volet
+`voletApres`, `contenuDuVolet`, le message, les noms des fichiers,
+`classerUnEchec`, `alerteDecennale`, `deDevant`, les textes
+`TEXTES_DE_L_ENVOI`), `piecesCiteesParLaPage` (`src/lib/document-devis.js`,
+extraite de la composition), `objetIntrouvable` (`src/lib/erreurs.js`),
+`poidsLisible` (déménagée de `ConversationScreen.js` dans
+`src/lib/types-fichiers.js`).
+Ce qui branche le téléphone : `src/lib/fichiers-envoi.js` et
+`src/lib/partage-devis.js`, chacun avec son jumeau `.web.js` ; `src/lib/api.js`
+(`relireLeBloc`, `lireUnePiece`, `adresseDUnePiece`, `adresseDuDocument`
+qui dit sa raison) ; `src/lib/storage.js` ; `src/lib/devis-pdf.js`
+(« Rouvrir le document » à la même preuve, T12). L'écran :
+`src/screens/FicheDevisValide.js`, `src/components/VoletEnvoi.js`
+(nouveau), `src/OpusApp.js`, `src/components/ui.js` (`BtnOutline` et son
+`disabled`), `src/screens/DevisScreen.js` ; Opus Dev seulement,
+`src/data/volet-exemples.js` et `src/components/ExemplesDuVolet.js`. Les
+textes légaux : `src/data/legal.js`. Les contrôles : `verifier-devis`
+(sections « 2c-4a » et « 2c-4b » : 4a.0 à 4a.11 — 4a.10 est partie avec la
+sonde —, 4b.1 à 4b.19 et 4b.9 bis), `verifier-imports`, `verifier-legal`
+(`TEXTES_2C4`, la règle de vocabulaire de 2c-4), `verifier-etats`,
+`verifier-stockage`, `verifier-apercu`, `verifier-agent-nom`,
+`lire-exports`, et `mesure-devis` (au navigateur, hors `npm run verifier`).
+
+Commits, du 22 et du 23/12 : le plan `bd7f54a`, les réponses du
+propriétaire `78a9cf1`, le cahier v3 `97c7f1c` ; **2c-4a** de `b1f8bd0` à
+`f2f3849`, ses corrections `dd75eb3`, son essai sur l'iPhone de `8ede773` à
+`10c386d` ; l'approbation des deux phrases des CGU, notée par `d3a64ff`
+(elles entrent dans `legal.js` avec `3af8a92`, 7/8) ; **2c-4b** de
+`5eaf377` (1/8) à `76f98ca` (8/8), avec le retrait de la sonde `e412827`,
+puis `5da8223`, `a7216d9` (4b.19) et `ac1e2f5` (l'essai sur la vraie base
+et l'élision) ; `a58967a` (le 24/12, les comptes rendus recopiés). Le
+cahier (sa v3, qui sert), ses critiques, les questions, les deux essais et
+les comptes rendus de construction, des bancs et des relectures sont dans
+`docs/travail-2c-4/` (à fondre dans `docs/CAHIER-LOT-2C-4.md`, dit son
+`LISEZ-MOI.md`). Une relecture par sous-étape (« Accélérer »).
+
+**Aucune migration** (`git diff 4306de9 HEAD -- supabase/schema.sql` est
+vide, MESURÉ le 24/12), **aucun module natif, aucun paquet nouveau**
+(`package.json`, le verrou, `app.json`, `app.config.js` et `eas.json`
+inchangés depuis `3ed50ac`) : sur le PC, `git pull`, puis
+`npx expo start -c`. **Aucune page de devis ne change** : aucune version ne
+monte, aucune entrée existante de B.15 ni des deux références ne bouge
+(14 cas y sont seulement AJOUTÉS, par `5eaf377`), et les onze empreintes de
+« Détails de la fabrication » sont identiques. **Rien de l'envoi n'est
+gardé** (Q2). Et rien ne part chez un vrai client : tout reste en essai.
+
+#### 2c-4a — la sonde du partage (22/12/2026)
+
+`react-native-share` 12.3.1 avait compilé le 26/11 sans jamais tourner (il
+n'est pas dans la liste d'Expo pour le SDK 57). D'où une **sonde**, dans
+Opus Dev seulement, avec des fichiers INVENTÉS (« Essai du partage Opus -
+… »), AVANT le vrai geste :
+
+- `partage-devis.js` : `partageDansLApplication()`
+  (`requireOptionalNativeModule('RNShare')` : ne charge pas le paquet, ne
+  lève pas, `false` hors iOS) ; le paquet chargé au moment du geste, par un
+  `require` en première instruction d'un `try`, dans une fonction ;
+  `ouvrirLaFeuille`, qui relit les noms du dossier, exige exactement ceux
+  attendus, puis fait UN `Share.open` (`failOnCancel: false`). Elle ne lève
+  jamais ;
+- `fichiers-envoi.js` : `dossierDUnEnvoi()`
+  (`Paths.cache/devis-envois/<jeton>/`), `telecharger` (le signal, un délai,
+  l'avancement), `tailleDe`, `empreinteDe` (le MD5 natif), `nomsDans`,
+  `effacerLeDossier`, `effacerLesEnvois` ;
+- `essai-du-partage.js` (chargé par `__DEV__ ? require(…) : null`) : six
+  essais, A à F, sous les exemples de « Mes devis » ;
+- `effacerLesEnvois()` branché dès 2c-4a : la sortie de « Mes devis », la
+  déconnexion, et `purgerLesFichiersPrepares` au montage d'`OpusApp` et en
+  tête de `start()` (`devis-envois/` et `devis-ouverts/`, jamais
+  `devis-valides/` : T23) ;
+- l'enveloppe de `react-native-share` s'ouvre dans `verifier-imports`, pour
+  `src/lib/partage-devis.js` seul, et ceux qui chargent l'enveloppe sont une
+  liste fermée (`CHARGEURS_DU_PARTAGE` : depuis 2c-4b,
+  `src/screens/FicheDevisValide.js` seul).
+
+Banc final : 103 sabotages, 94 refusés, 9 verts, chacun avec sa fermeture
+éprouvée dans un clone. Relecture : aucun grave, trois moyens (CODE-1,
+TEL-1, MES-1), corrigés avec trois trous du banc (C3, C4, C6) par `dd75eb3`
+(épreuve : 29 sabotages sur 29) ; le reste dans `docs/A-FAIRE.md`, « Après
+l'étape 2c-4a ». **La sonde est retirée** avec 2c-4b (`e412827`, E23 : un
+instrument de diagnostic se retire dans le commit qui clôt son diagnostic),
+et 4a.11 refuse son retour ; la purge et l'effacement restent.
+
+#### 2c-4b — « Envoyer à votre client » (22-23/12/2026)
+
+- **La fiche d'un devis validé au document RANGÉ**, la première condition
+  qui vaut (l'ordre E15) : au navigateur ou sur Android, « Le document de ce
+  devis s’ouvre sur iPhone. » puis « Pour l’envoyer à votre client, ouvrez
+  ce devis dans Opus sur votre iPhone. », aucun bouton ; en démonstration,
+  « En démonstration, l’envoi d’un devis n’est pas possible. » ; sans le
+  module natif, `moduleAbsent` ; un bloc d'ESSAI hors d'Opus Dev (`__DEV__`
+  faux), `essaiAilleurs` (Q1) ; sinon **« Envoyer à votre client »** (plein),
+  puis « Rouvrir le document » (bordé).
+- **Le volet REMPLACE la fiche** (aucune `Modal` sur le chemin de la
+  feuille, et la fenêtre « nommer votre agent » jamais sur cette fiche :
+  T2) : « Préparation du document et des pièces… », « Fichier 2 sur 3 —
+  3,1 Mo sur 7,8 Mo », puis le titre (« Essayer l’envoi de ce devis ? » pour
+  un bloc d'essai, avec « … pour essayer, envoyez-le à vous-même. »), les
+  alertes EN TÊTE (T31), et « Fichiers préparés pour la feuille de
+  partage : ». La feuille ne s'ouvre qu'au SECOND appui, « Ouvrir la feuille
+  de partage » (« … quand même » dès qu'une pièce manque, ou que toutes les
+  décennales préparées ont pris fin), dans un pied fixe. Après : « Le
+  partage s’est fait. Opus ne sait pas si le devis est arrivé chez votre
+  client, et n’en garde aucune trace : gardez une copie de votre message. »,
+  ou « Partage annulé. », et « Rouvrir la feuille de partage ». « ‹ Devis »
+  arrête tout, à tout moment.
+- **La chaîne** (`preparerLEnvoi`, ne lève jamais) relit le BLOC figé
+  (`relireLeBloc`), en compare `devis_id` et `pro_id`, et ne prend que ce
+  qu'il cite (`piecesADonner`) : le PDF au chemin exact
+  `<pro_id>/<devis_id>.pdf`, puis, dans l'ordre de la page, chaque
+  attestation décennale valable le jour de la validation (deux valables,
+  deux partent : T9), le justificatif de chaque signe de qualité retenu,
+  celui de chaque sous-traitant au label, chacun sous `^<pro_id>/[^/]+$`.
+  Chaque pièce : relue par la LISTE de son dossier (`lireUnePiece`), signée
+  neuve pour une minute, téléchargée (délai : 30 s plus 1 s par 100 000
+  octets), puis **comparée, taille ET MD5, à l'eTag** (le PDF, à
+  `document_octets` et `document_etag`). Un eTag qui n'est pas un MD5 : la
+  taille seule, et un avis. **Aucun outil ne lit « Mon entreprise »** (T7).
+- **Les noms**, en ASCII, portent le numéro : « Devis DEV-2026-0002
+  (essai).pdf » (« (essai) » quand le BLOC le dit), « Devis DEV-2026-0002 -
+  Attestation decennale.pdf », « … - Justificatif label 1.jpg », « … -
+  Justificatif label sous-traitant 1.pdf ». Les types : une liste fermée
+  (PDF, JPEG, PNG, HEIC, WebP, GIF, TIFF).
+- **Q3 = B** : une pièce citée qu'Opus ne peut pas donner — introuvable,
+  sans fichier, ou d'un type hors de la liste (un SVG joint depuis Fichiers :
+  `valider_devis` ne juge d'une pièce que son existence et sa taille, LU) —
+  est une MANQUANTE. Elle n'arrête rien, n'est ni signée ni téléchargée ; le
+  volet la nomme en tête, avec sa raison, ce que son absence peut coûter
+  (hors essai) et la suite ; le message ne la nomme jamais. Restent des
+  refus : le PDF du devis lui-même, et une pièce TROUVÉE mais différente de
+  ce qui est rangé.
+- **Q4 = B** : `alerteDecennale` compare la fin FIGÉE de chaque décennale
+  PRÉPARÉE au jour de Paris (l'horloge du téléphone) ; passée, « L’attestation
+  d’assurance décennale que cite ce devis a pris fin le … ». Elle ne bloque
+  rien ; rien ne remplace l'attestation.
+- **Le message** (Q5) : l'objet « Devis DEV-… — <le nom que l'en-tête
+  imprime> » (pour une société, sa seule dénomination ; sans nom imprimé,
+  « Devis DEV-… »), puis « Bonjour, » et « Voici le devis n° … du …, au
+  format PDF, avec … » (pour un bloc d'essai, d'abord « Document d’essai,
+  sans valeur : ce devis a été préparé pendant l’essai d’Opus. ») ; sans
+  prix (jamais la ligne qui porte le capital), sans délai, sans phrase de
+  droit, sans lien — le support durable est le FICHIER ; il ne nomme que
+  les fichiers préparés.
+- **Exclues de la feuille**, par identifiants complets : `SaveToCameraRoll`,
+  `AssignToContact`, `MarkupAsPDF` (« Annoter », vu par la sonde).
+- **Les verrous** (T4) : le verrou du devis et celui de la fiche ne sont
+  tenus que pendant la PRÉPARATION ; `feuilleEnCours` n'interdit que deux
+  feuilles à la fois. En arrière-plan, la préparation s'arrête et le dit
+  (`refusArrierePlan`, T21).
+- **« Rouvrir le document » passe à la même preuve** (taille ET MD5,
+  « absent » décidé par la liste : T12).
+- **Les textes de l'application** : `listeVide`, `ficheFige`,
+  `ficheARanger`, `suppressionCorps` (« … S’il est déjà parti chez votre
+  client, sa copie y reste. … »), et les phrases des pièces de l'aperçu
+  (« … sur iPhone, la fiche du devis validé les préparera avec lui pour
+  l’envoi. »). **Les textes légaux** : `VERSION = '2026-12-22'`, les deux
+  phrases des CGU (plus bas), et les autres phrases de §8.2 du cahier
+  (« À qui vos données sont transmises », « Cookies et traceurs », « Ce que
+  nous ne collectons pas », la copie qui reste chez le client…) ; « Ce que
+  nous collectons » ne change pas. **Aucun écran ne fait encore
+  ré-accepter les conditions** (Q3 du 10/12).
+- **Opus Dev seulement** : « Exemple : volet d’envoi », dans « Mes devis »,
+  30 états du vrai volet (le numéro inventé `DEV-2026-0742`). **Le paquet
+  du partage entre dans la version publiée** (voulu) : `lire-exports` exige
+  sa marque dans les `.hbc` iOS et Android publiés, et son absence au
+  navigateur.
+
+#### Les décisions du propriétaire
+
+| date | question | sa réponse, mot pour mot | ce qu'elle a construit |
+|---|---|---|---|
+| 22/12 | Q1 — pendant l'essai, où envoyer un devis d'essai à soi-même ? | « Seulement Opus Dev (Recommandé) » | le bouton d'un devis d'essai n'existe que dans Opus Dev (`__DEV__`) ; ailleurs, `essaiAilleurs` ; la chaîne le garde par `essaiPermis` (T28) |
+| 22/12 | Q2 — garder une trace des envois, ou de l'accord du client ? | « Rien n'est gardé (Recommandé) » | aucune migration, aucune donnée nouvelle ; la fiche ne dit jamais qu'un devis est parti |
+| 22/12 | Q3 — une pièce citée n'est plus dans Opus | **« Il envoie sans elle »** (la recommandée : « Il bloque l'envoi ») | les manquantes (T29), nommées en tête ; « … quand même » (T31) ; un type hors liste traité comme une absence (T10) |
+| 22/12 | Q4 — l'attestation décennale a expiré | **« L'ancienne, avec une alerte »** (la recommandée : « Il ajoute la nouvelle ») | aucune lecture de « Mon entreprise » à l'envoi (T7) ; l'alerte (T30) |
+| 22/12 | Q5 — un court message avec les fichiers ? | « Oui, un message simple (Recommandé) » | `messageDAccompagnement` ; la sonde : il ne fait perdre aucun fichier |
+| 22/12 | Q6 — le formulaire de rétractation en fichier à part ? | « Plus tard (Recommandé) » | il reste dans le devis, seul sur sa dernière page |
+| 22/12 | Q7 — une pièce qui est une photo | « Telle quelle (Recommandé) » | la photo part telle qu'elle est rangée, avec l'avis « Taille réelle » |
+| 22/12 | la phrase de la fin de la CGU « Vos devis » | « Oui, cette phrase (Recommandé) » | « Avec « Envoyer à votre client », c’est vous qui transmettez, sous votre responsabilité, le document d’un devis validé et ses pièces, par l’application de votre téléphone que vous choisissez — y compris quand Opus vous signale qu’une pièce manque ou qu’une attestation a pris fin ; Opus ne l’envoie pas lui-même, ne sait pas s’il est arrivé, et n’en garde aucune trace. » |
+| 22/12 | la phrase de la CGU « Bloquer quelqu’un », après « … et l’artisan qu’il concerne le lit toujours. » | « Oui, cette phrase (Recommandé) » | « Envoyer un devis déjà validé passe par les applications de votre téléphone, hors d’Opus : le blocage ne l’arrête pas. » |
+| 23/12 | l'essai sur la vraie base, Opus fermé sur les deux iPhone | « Oui, Opus est fermé » | l'essai, avec trois comptes jetables (plus bas) |
+| 24/12 | l'essai de 2c-4b sur son iPhone | « Plus tard » | rien de 2c-4b n'est encore essayé sur l'iPhone |
+
+Les deux phrases des CGU sont dans `legal.js` au caractère près (relues à la
+machine). Les autres phrases de `legal.js`, les textes du volet, du message
+et des alertes, et les trois modèles du sous-traitant changés par
+`deDevant` ont été écrits par la session : **aucun n'a encore été montré au
+propriétaire un par un**, ni lu par un juriste.
+
+#### Ce qu'il ne faut pas redécouvrir
+
+> **Un nom de fichier préparé s'écrit en ASCII.** Sur l'iPhone, l'essai C
+> de la sonde, sous un nom accentué (« fichier inventé 2.png »), n'a pas
+> ouvert la feuille : « un fichier attendu manquait dans le dossier de
+> l’envoi » (MESURÉ le 22/12). La cause la plus probable (DÉDUIT) : iOS rend
+> les noms d'un dossier sous leur forme DÉCOMPOSÉE (« é » en « e » +
+> accent), et la comparaison des noms échoue — MESURÉ sous `node`, les deux
+> formes diffèrent (46 caractères contre 45). D'où « Attestation decennale »,
+> et `estUnNomDeFichierPrepare` qui refuse tout hors de l'ASCII imprimable.
+
+> **On efface à la SORTIE, jamais à la réponse de la feuille** (T13) : une
+> messagerie peut lire les fichiers APRÈS avoir rendu la main. MESURÉ par
+> l'essai C rejoué en ASCII : en quittant « Mes devis » aussitôt après
+> l'envoi, par Mail comme par Messages, les deux fichiers sont arrivés — de
+> PETITS fichiers (39 553 et 658 octets) ; ni une photo de plusieurs Mo, ni
+> WhatsApp. L'image arrive chez le client comme une PHOTO, sans son nom :
+> c'est le message, qui nomme les pièces, qui la fait reconnaître — tant
+> qu'il n'y en a qu'une : deux justificatifs en image arrivent comme deux
+> photos que rien ne distingue (ECRAN-3, `docs/A-FAIRE.md`). Et une
+> réponse de l'iPhone se relit : les commits `7ecc339` et `f7acc9d` avaient
+> conclu que l'image se perdait ; les deux premières réponses du
+> propriétaire lisaient le NOM affiché, pas le nombre de fichiers.
+
+> **Un `try` autour d'un `require` n'attrape qu'un paquet ABSENT** (CODE-1).
+> Un paquet présent dont le chargement LÈVE, demandé après le démarrage,
+> passe par `guardedLoadModule` : l'erreur part à
+> `ErrorUtils.reportFatalError` (l'écran rouge d'Opus Dev ; dans une version
+> publiée, Opus fermé : DÉDUIT) et le `require` RENVOIE `undefined` sans
+> lever — MESURÉ sous `node` avec le vrai polyfill de Metro. Le paquet s'est
+> chargé sur l'iPhone (la sonde) ; la question reste ouverte pour une
+> version publiée (`docs/A-FAIRE.md`, 2c-4a, (d)).
+
+> **« Absent » se décide par la LISTE, jamais par l'échec d'un
+> téléchargement (T20).** Le stockage dit « ce fichier n'existe pas » par un
+> HTTP 400 portant `"statusCode":"404"`, et c'est la SIGNATURE qui échoue,
+> avant tout téléchargement (MESURÉ sur la vraie base le 23/12). Un
+> téléchargement refusé rend `ERR_UNABLE_TO_DOWNLOAD` pour une coupure
+> (MESURÉ sur l'iPhone, au message TRADUIT par iOS : en mode avion,
+> « Unable to download a file: La connexion Internet semble interrompue. »)
+> comme pour un refus HTTP (LU dans `FileSystemDownload.swift` : « …
+> response has status N »). `classerUnEchec` ne le classe donc jamais
+> « réseau » ni « absent » : la chaîne relit la liste. Et ces rejets ne
+> passent pas par `estUnProblemeDeReseau`, qui prend « The request timed
+> out. » pour une coupure (MESURÉ) : `verifier-etats` le tient.
+
+> **Le serveur de développement répond HTTP 200 et une page HTML à une
+> adresse inconnue** (1 252 octets, sans l'en-tête `expo-platform: ios` ;
+> 404 avec ; MESURÉ le 22/12). Une réponse d'erreur peut arriver comme un
+> FICHIER : la comparaison de la taille ET du MD5 à ce qui est rangé en est
+> la seule garde. La forme d'un refus HTTP sur l'iPhone, elle, reste LUE.
+
+> **L'eTag est le MD5 au moins jusqu'à 10 Mio ; à 19,9 Mo, il ne l'est
+> plus.** MESURÉ sur la vraie base le 23/12 : un certificat de 8 Mo envoyé
+> par l'application au navigateur, des fichiers de 10 485 760 et
+> 10 380 902 octets ont un eTag MD5 ; une pièce de 20 866 662 octets, partie
+> en UN POST, est rangée en morceaux (`"…-2"`), et l'envoi ne compare que
+> sa taille, avec l'avis (T11). L'espace `documents` accepte jusqu'à
+> 20 Mio ; le seuil n'est pas cherché.
+
+> **En arrière-plan, un téléchargement s'arrête et ne reprend pas.** MESURÉ
+> sur l'iPhone le 22/12 (question 13 de la sonde) : Opus parti à l'écran
+> d'accueil vers 6 s, le téléchargement a fini en « La requête a expiré. »
+> à 72 746 ms, sans reprendre au retour. D'où T21 : la préparation s'arrête
+> et le dit (« … rien n’est parti. Réessayez. »), plutôt que de tenir le
+> verrou du devis.
+
+> **La feuille de partage peut ne jamais rendre la main** (LU dans
+> `RNShare.mm` : des sorties sans réponse, et une présentation refusée).
+> Aucun verrou n'est donc tenu pendant que le volet est prêt, pendant la
+> feuille ou après elle : tenu, le verrou de la fiche aurait bloqué
+> « Supprimer », « Rouvrir » et « Envoyer » EN SILENCE jusqu'au démontage
+> (`if (verrou.current) return;`).
+
+> **La règle « quelles pièces la page cite » s'écrit UNE fois, et s'extrait
+> sans changer un document (T8).** Une parité entre la composition et
+> l'envoi, écrite APRÈS l'extraction, compare la fonction à elle-même :
+> MESURÉ par la critique du cahier, trois défauts de chemin donnaient le
+> mauvais fichier dans 29, 35 et 27 cas sur 36, jamais vus (un chemin ne
+> s'imprime pas). D'où l'ordre : d'abord 14 variantes aux chemins DISTINCTS
+> dans le corpus de B.15 et un oracle des chemins écrit en toutes lettres,
+> jugé sur la composition d'AVANT (`5eaf377` : `--figer` et
+> `--figer-reference` n'ont fait qu'AJOUTER ces 14 cas — références 294 →
+> 308 et 304 → 318, empreintes 316 → 330, 0 entrée changée) ; puis
+> l'extraction (`cfcba2b`), qui ne touche aucun fichier de
+> `scripts/donnees/` et n'a changé aucune page, sans aucun `--figer`
+> (MESURÉ par la relecture).
+
+> **Une vérification qui compare l'application à ses propres textes dit
+> quels blocs viennent, pas que la phrase est juste.** L'essai sur la vraie
+> base a trouvé, en RELISANT le message que l'artisan enverrait, « le
+> justificatif du label de Isolations de démonstration » : l'attendu,
+> construit avec `TEXTES_DE_L_ENVOI`, portait la faute. Corrigé par
+> `deDevant` (« d’ » devant une voyelle, accentuée, « Œ » et « y » compris ;
+> « de » sinon, le « h » gardant « de ») et 4b.9 bis, sur douze noms.
+
+> **Ce qui ne tourne ni sous `node` ni au navigateur se fige ENTIER
+> (4b.19).** La fiche et le volet réels ne s'ouvrent que sur l'iPhone ; le
+> banc a posé là quinze défauts que rien ne gardait — treize passaient les
+> 60 contrôles, deux (B128, B129) n'étaient refusés que par le cliquet du
+> linter, une garde qui se consomme —, dont B77 (l'alerte de la décennale
+> jugée au jour de la VALIDATION, donc jamais), B72 (le volet sans ses
+> alertes), B42 (la feuille ouverte par un effet, sans le second appui) et
+> C01 (les assurances de « Mon entreprise » glissées dans le bloc relu).
+> 4b.19 fige, imprimés par TypeScript sans commentaires et écrits en toutes
+> lettres dans le contrôle, `executerUnOrdre`, `lancerLaPreparation`
+> (chaque outil et sa valeur), `ouvrirDepuisLeBouton`,
+> `evenement`, les quatre effets de la fiche, chaque place qui nomme un geste
+> de l'envoi, la liste fermée de ses `api.<nom>`, ses imports, et
+> `VoletEnvoi.js` entier, styles compris. **Toute retouche de la colle de la
+> fiche (ces quatre fonctions, ses quatre effets, les places de l'envoi, ses
+> `api.<nom>`, ses imports) ou du volet fait rougir 4b.19 : elle se décide
+> en recopiant la forme, et le message du commit le dit.** 4b.19 dit que
+> rien n'a BOUGÉ, pas que c'est JUSTE.
+
+> **Un exemple ajouté à « Mes devis » change, dans le même commit, l'oracle
+> des exemples de `mesure-devis`.** « Exemple : volet d’envoi » l'a fait
+> rougir au passage complet, corrigé par `5da8223` : la troisième fois (M2,
+> 2c-3b-2, 2c-4b), parce qu'un constructeur ne joue que ses sections
+> (`SEULEMENT=`) ; `verifier-devis` ne le tient pas.
+
+#### Vérifié, et comment
+
+| | relevé |
+|---|---|
+| `npm run verifier` | 60 sur 60, code 0, avant chaque commit de code ; sur GitHub, les deux jobs (`verifier`, `essais-sql`) verts sur chacun des 30 commits de `bd7f54a` à `a58967a` (relevé le 24/12 par `gh api`) |
+| le linter | 32, le cliquet ; aucune alerte `no-undef` |
+| `npm run essais-sql` | 49 sur 49 à la vérification d'ensemble de 2c-4b (`supabase/` n'a pas changé) |
+| `mesure-devis`, passage complet | 1 345 justes, 1 en échec (l'oracle des exemples, corrigé par `5da8223`, sa section rejouée : verte) — passage complet joué sur `76f98ca`, pas rejoué en entier depuis |
+| au navigateur, en démonstration | « Mes devis » sans la sonde ; la fiche rangée et la fiche « à ranger », sans bouton d'envoi ; les 30 états de l'exemple du volet à 320 × 568 et 393 × 852 ; 0 erreur |
+| le paquet iOS (`.hbc`) | 8 201 642 octets sur `ac1e2f5` (GitHub), **26 091 sous l'alarme** de 8 227 733 ; 8 201 655 dans le conteneur (`TMPDIR` sous `/dev/shm`, `--clear`). Il était de 8 074 219 sur `3ed50ac` : le paquet du partage et l'envoi entrent dans la version publiée |
+| les bancs de 2c-4a | par étape, 29, 27, 37, 24 et 14 sabotages (deux trous fermés en route) ; le banc final, 103 ; l'épreuve des corrections, 29 sur 29 |
+| les bancs de 2c-4b | par commit, de 5 à 40 sabotages, tous refusés (un trou fermé en route) ; le banc final, **180** : 156 refusés, 22 constats (4 graves, 11 moyens, 7 mineurs), TOUS des trous de contrôle ; l'épreuve de 4b.19, 34 sur 34, et un commentaire ou des retours à la ligne la laissent verte |
+| la relecture de 2c-4b | deux relecteurs : code, sécurité et contrôles (C1 moyen, fermé par 4b.19 ; six mineurs) ; droit, textes et écran (aucun grave ni moyen ; sept mineurs) |
+
+#### L'essai sur la vraie base (23/12/2026)
+
+De 11 h 36 à 11 h 57 UTC, à `a7216d9`, avec l'accord du propriétaire, trois
+comptes jetables à Brest (deux artisans A et B, un particulier P), sur les
+deux preuves SIRET d'essai réécrites pour eux (SIRET fictifs, cherchés
+absents du répertoire Sirene), des pièces INVENTÉES. **124 vérifications
+justes, 0 en échec, 312 requêtes.**
+
+| | résultat |
+|---|---|
+| `piecesADonner` sur le VRAI bloc d'un devis validé de A | le PDF, puis la décennale, le signe, le sous-traitant, dans l'ordre de la page |
+| chaque pièce : la liste, une adresse signée neuve, le MD5 téléchargé | égal à l'eTag et au MD5 envoyé, le certificat de 8 Mo compris |
+| 21 téléchargements par une adresse signée | 0 servi par le cache (journaux de la base) ; relue après 70 s, une adresse rend 400 `InvalidJWT` |
+| un document retiré : l'ancienne adresse, une signature neuve | HTTP 400 portant « 404 » ; à la signature, `absent` ; un rejet de téléchargement, `refuse` |
+| B, P, un visiteur | listes vides, signatures « introuvables » comme un fichier absent ; le bloc figé : 401 au visiteur |
+| la VRAIE `preparerLEnvoi`, un SVG et un chemin inventé à la place de deux pièces | `pret`, deux manquantes nommées, « … quand même » ; ni signature ni téléchargement pour elles ; le message ne les nomme pas |
+| `jour()` le lendemain de la fin de la décennale · le jour même | l'alerte, « … quand même » · aucune alerte |
+| pendant chaque préparation | aucune requête vers `emetteur` ni `emetteur_assurances` (confirmé dans les journaux) |
+| la fiche au navigateur | les deux phrases « sur iPhone », aucun bouton d'envoi |
+| le ménage | la fonction `compte` : 6 pièces et 1 document retirés pour A, aucun « Ménage incomplet » ; base revenue à l'identique, relevée deux fois |
+
+Contrôle indépendant du journal : **« fidèle, avec réserves »** (des comptes
+un peu larges, une exception du script non dite, « les 21 … MISS » faux à
+la lettre : 19 MISS et deux refus). L'élision a été trouvée là et corrigée
+le jour même. Trois connexions temps réel (101, HeadlessChrome) : la
+quatrième fois, cause toujours non établie. Pas joués : la feuille, le volet
+à l'écran, `File.downloadFileAsync` (les téléchargements par `curl`), le
+chemin d'envoi du TÉLÉPHONE pour le certificat de 8 Mo, le bouton
+« Valider et numéroter » (les devis validés par l'API). Le compte rendu :
+`docs/travail-2c-4/9-essai-vraie-base-2c-4b.md`.
+
+#### PAS ENCORE ESSAYÉ SUR L'IPHONE (2c-4b)
+
+**Ce que la sonde de 2c-4a a établi sur l'iPhone du propriétaire, le
+22/12**, dans Opus Dev (`docs/travail-2c-4/8-essai-iphone-2c-4a.md`) :
+`react-native-share` est dans l'application et son paquet se charge — le
+premier risque de 2c-4, levé ; la feuille s'ouvre avec plusieurs fichiers ;
+par Mail, le PDF arrive sous son nom sur le disque (une image, elle,
+s'affiche comme une photo, sans nom) ; « Annoter » est dans la feuille ; un
+objet et un message ne font perdre aucun fichier à Messages ni à
+WhatsApp ; une photo de la Photothèque part (Mail propose de la réduire),
+et plusieurs photos de plus de 20 Mo aussi ; un nom accentué n'ouvre pas la
+feuille ; la forme réelle d'un téléchargement en mode avion ; après 30 s
+sur l'écran d'accueil, feuille ouverte, « success false, aucune activité
+rendue » ; quitter « Mes devis » efface les fichiers ; l'arrière-plan arrête
+un téléchargement ; l'effacement à la sortie ne fait partir aucun message
+sans pièce (Mail, Messages ; WhatsApp sans réponse).
+
+**Pour 2c-4b, rien** : le propriétaire a répondu « Plus tard » (le
+24/12, le lendemain de l'essai sur la vraie base). Les treize questions sont prêtes
+(`docs/travail-2c-4/construction/2c-4b-questions-iphone.md`). **À lui dire
+AVANT** : un brouillon d'ESSAI créé exprès, envoyé à lui-même ; le
+compteur 2026 de son compte vaut 1, donc ce devis prendra
+**`DEV-2026-0002` pour toujours** (ou `DEV-2027-0001` à partir du
+1er janvier) ; son attestation décennale finit vers le 01/01/2027
+(`docs/A-FAIRE.md`) — finie, un devis qui ne répond pas « Non » à la
+décennale (la réponse vide vaut « Oui ») ne se valide plus : répondre
+« Non », ou joindre d'abord la nouvelle dans « Mon entreprise ».
+
+#### Ce qui n'a PAS été vérifié
+
+- **rien de 2c-4b sur l'iPhone** : la feuille ouverte par la fiche, le MD5
+  de « Rouvrir » et des pièces par `expo-file-system`, l'arrière-plan
+  pendant une vraie préparation, « Annoter » vraiment retiré, le délai par
+  fichier (T21), la hauteur du pied du volet, VoiceOver (le titre du volet
+  n'est pas un titre : ECRAN-5) ;
+- **le volet réel au navigateur** : il ne s'y ouvre jamais ; seuls ses 30
+  états d'exemple sont mesurés, dans un écran qui ajoute sa propre
+  navigation (à 320 × 568, une alerte longue y finit sous le pied) ;
+- ce que rend la feuille quand Mail « Enregistre le brouillon » ; la forme
+  d'un refus HTTP d'un téléchargement sur l'iPhone ;
+- **tant qu'Opus est en essai, le volet ne dit ni la phrase de l'accord du
+  client, ni le coût d'une pièce manquante** (E10) : sur la vraie base,
+  elles n'ont été vues que sur une copie « hors essai » du résultat ;
+- les neutralisations des bancs ; les bancs par commit de 2c-4b n'ont pas
+  été rejoués (le banc final de 180 sabotages, sur `5da8223`, couvre le code
+  de tous les commits avec d'autres sabotages) ;
+- **la purge de `start()`** ne tourne pas qu'au démarrage et à la connexion
+  (DON-2 de 2c-4a, « À reprendre AVANT 2c-4b ») : pas reprise ;
+- **le droit** : aucun texte nouveau lu par un juriste ; J-E3 (une
+  attestation finie qui part) et J-E11 (une pièce citée qui manque)
+  s'ajoutent à J-V1 ; « La loi demande de joindre l’attestation… » se dit
+  aussi quand la page ne cite la décennale que par prudence (DROIT-1) ;
+  les mineurs : `docs/A-FAIRE.md`, « Après l'étape 2c-4a » et « 2c-4b ».
+
+#### La suite
+
+L'essai de 2c-4b sur l'iPhone, quand le propriétaire le voudra. Puis
+**2c-5** : ranger les devis remis, et la version 2 ; puis, dans un lot à
+part, la signature du client dans Opus. **Avant le premier VRAI devis** :
+l'écran qui fait ré-accepter les conditions d'utilisation (Q3 du 10/12 ; la
+`VERSION` a encore changé), et la réponse d'un juriste à J-V1 (un devis de
+fourniture et pose est-il une vente ?). Le poids : 26 091 octets de marge ;
+la règle des 15 000 ne mord pas, mais la prochaine étape le remesure
+d'abord.
+
 ## L'icône d'Opus — le logo du propriétaire (02/11/2026)
 
 Remise par lui le 02/11 : le casque de chantier et le mot « OPUS », en encre
@@ -18880,3 +19349,9 @@ pour autant, mais il se vérifie plus : `react-native-share` 12.3.1 n'y est
 pas pour le SDK 57 ; sa compatibilité avec React Native 0.86 a été LUE, puis
 la construction du 26/11 l'a compilé. Qu'il marche au doigt, on le saura en
 2c-4.
+
+> **Depuis le 22/12/2026 (2c-4a)**, il a tourné sur l'iPhone du propriétaire,
+> dans Opus Dev : la sonde du partage a ouvert la feuille avec plusieurs
+> fichiers, par Mail et par Messages. Le vrai geste, « Envoyer à votre
+> client » (2c-4b), n'y a pas encore été essayé. Voir « Donner le devis au
+> client — étape 2c-4 ».

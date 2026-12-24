@@ -5323,6 +5323,12 @@ comment »). Rien de ce qui suit n'est corrigé : règle « Accélérer ».
   micro (filmer une vidéo avec le son) et « Enregistrer dans Photos » (rien
   ne s'en sert encore : 2c-4 décidera). La phrase sous la question doit être
   en français.
+  > **24/12/2026** : 2c-4 a décidé pour « Enregistrer dans Photos » —
+  > « Enregistrer l'image » est exclue de la feuille de partage d'un devis
+  > (`ACTIVITES_EXCLUES`, `envoi-devis.js`), qui ne devrait donc pas
+  > demander cette autorisation (DÉDUIT : identifiants tirés de la
+  > documentation d'Apple, exclusion pas encore vue sur l'iPhone, voir
+  > MES-2). Le micro reste à voir.
 
 **Pour les étapes suivantes de 2c**
 
@@ -5336,10 +5342,17 @@ comment »). Rien de ce qui suit n'est corrigé : règle « Accélérer ».
   `src/components/AfficheurPdf.js`) sont ouvertes, et `@cantoo/pdf-lib`,
   qui n'est pas natif, est entré dans la liste pour `devis-pdf.js` seul.
   Restent vides `react-native-share` (2c-4) et les trois de la connexion.
-- [ ] **`react-native-share` n'est pas dans la liste d'Expo pour le SDK
+  > **24/12/2026 — fait pour 2c-4** : l'enveloppe de `react-native-share`
+  > est ouverte pour `src/lib/partage-devis.js` seul (`e229c8f`, 22/12) ;
+  > depuis 2c-4b, seule `src/screens/FicheDevisValide.js` charge cette
+  > enveloppe. Restent vides les trois de la connexion.
+- [x] **`react-native-share` n'est pas dans la liste d'Expo pour le SDK
   57** : il a compilé le 26/11, il n'a jamais tourné. S'il ne marchait pas
   en 2c-4, la parade est un petit module Expo local — une construction de
   plus.
+  > **24/12/2026 — il a tourné le 22/12** dans Opus Dev (la sonde de 2c-4a,
+  > question 1) : la feuille de partage s'ouvre avec plusieurs fichiers ; le
+  > module Expo local n'a pas servi.
 - [ ] **m8 — `verifier-demarrage` lit `app.json`, pas la configuration
   évaluée.** Compensé au commit B par les deux `expo config` lus à la main.
   Un contrôle qui lirait `npx expo config --type public --json` dans les
@@ -6859,6 +6872,11 @@ publie », appliquée à l'envoi : l'agent écrit, l'artisan envoie).
   > devis, et l'aperçu le lit ; migration appliquée le 08/12 à 19 h 06
   > (heure de Paris). Voir « Après l'étape 2c-3a — ce qui reste
   > (08/12/2026) », plus bas. Restent 2c-3b, 2c-4 et 2c-5.
+  > **24/12/2026** : 2c-3b faite le 21/12, essayée sur l'iPhone ; 2c-4
+  > construite le 22-23/12, essayée sur la vraie base le 23/12, pas encore
+  > sur l'iPhone. Reste 2c-5 — ranger les devis remis, et la version 2 ; la
+  > signature du client viendra dans un lot à part (`docs/PLAN-DEVIS.md`
+  > 10.35).
 
 **Pas vérifié, à savoir** : M1 a été essayé en bloc sur votre iPhone le
 02/12, mais rien en détail — ni la rangée au pouce, ni le dépliant, ni
@@ -7291,6 +7309,12 @@ ne lit vos brouillons. Les sept questions du cahier (§10.2) :
 - [ ] 4. **Les conditions d'utilisation** : leur ré-acceptation, et la
   phrase des déclarations de l'artisan, en 2c-3b ou en 2c-4 (la première
   étape où un texte part chez quelqu'un).
+  > **24/12/2026** : la phrase des déclarations est entrée avec 2c-3b-4b (la
+  > CGU « Vos devis », approuvée le 16/12), et 2c-4 a ajouté deux phrases
+  > aux conditions — à la fin de « Vos devis » et dans « Bloquer quelqu’un »
+  > (approuvées le 22/12, `VERSION` au 22/12). La ré-acceptation : la
+  > décision Q3 du 10/12, une petite étape à part avant le premier vrai
+  > devis — toujours à faire.
 - [ ] 5. **Quatre petites questions** : le TTC d'une option au centime ;
   détacher une déclaration de TVA jointe ; « Revenir au devis » qui ramène
   en haut ; une nouvelle version redemande-t-elle la confirmation du
@@ -8019,6 +8043,9 @@ aucun écran ne valide encore un devis (ce sera 2c-3b-4b).
   > à compléter (`marqueursSurLaPage`). **Reste ouvert côté BASE** : un
   > appel direct à `valider_devis` (un client modifié) passe encore ; voir
   > « Après l'étape 2c-3b-4b », (c).
+  > **24/12/2026** : 2c-4b ne recompte pas les crochets à l'envoi (T15 du
+  > cahier 2c-4 v3) : un devis validé par un client modifié partirait tel
+  > quel. Reste ouvert côté base.
 - [ ] **SEC-3 (mineur, et plus large qu'écrit) — OP032 refuse pour un fichier
   que la page ne cite pas** : l'attestation manquante d'une RC pro, même
   VALABLE, ou le certificat d'un signe de qualité échu, bloquent la
@@ -8044,6 +8071,11 @@ aucun écran ne valide encore un devis (ce sera 2c-3b-4b).
   pas. C'est la limite déjà écrite (le blocage suit un compte, pas une fiche
   du carnet), maintenant dite dans le commentaire de la validation. La
   question se posera vraiment à l'envoi : pour 2c-4.
+  > **24/12/2026 — pour l'envoi, tranché par 2c-4** (T14 du cahier v3) : un
+  > blocage n'arrête pas l'envoi d'un devis déjà validé, qui passe par les
+  > applications du téléphone, hors d'Opus ; la CGU « Bloquer quelqu’un » le
+  > dit (phrase approuvée le 22/12). Le contournement d'OP031 à la
+  > validation reste ouvert.
 - [ ] **CON-2 (mineur)** : le rang suit l'ordre d'obtention du compteur, pas
   la date de validation (MESURÉ : DEV-…-0002 daté quelques millisecondes
   AVANT DEV-…-0001, deux validations simultanées du même compte). Pour un
@@ -8640,6 +8672,11 @@ l'essai, avec ses quatre gestes de plus.
   rangement récrit l'eTag, la taille et la date. C'est la décision du cahier
   (la preuve du contenu est le bloc figé). Pour 2c-4 : garder l'eTag du
   fichier ENVOYÉ avec l'envoi, et ne pas élargir la suppression d'ici là.
+  > **24/12/2026** : avec la réponse Q2 du 22/12 (« Rien n'est gardé
+  > (Recommandé) »), 2c-4 ne garde rien de l'envoi, ni l'eTag du fichier
+  > envoyé : l'envoi compare le PDF téléchargé à la taille et à l'eTag du
+  > BLOC tels qu'ils sont au moment de l'envoi (T11). Un second rangement
+  > récrit toujours le bloc : reste ouvert.
 - [x] **STO-3 — `ranger_le_document` refuse (OP034) un PDF dont le type
   porte un paramètre ou des majuscules** (`application/pdf; charset=binary`,
   `Application/PDF`), que l'espace accepte (storage-api garde l'en-tête brut :
@@ -8717,6 +8754,17 @@ l'essai, avec ses quatre gestes de plus.
   jamais conclure d'une relecture authentifiée qu'un fichier est là ou n'y
   est plus ; lire la liste, ou les journaux du stockage. La durée de ce
   cache n'est pas mesurée.
+  > **24/12/2026 — tenu par 2c-4b** : l'envoi et « Rouvrir le document »
+  > passent par une adresse signée neuve d'une minute (`adresseDUnePiece`,
+  > `adresseDuDocument`) et comparent la taille ET le MD5 : le PDF à ceux du
+  > bloc, chaque pièce à l'objet relu par la liste de son dossier (T11,
+  > T12) ; un eTag qui n'est pas un MD5 (une pièce de 19,9 Mo envoyée en un
+  > POST, rangée en deux morceaux, MESURÉ le 23/12 ; à 10 Mio, encore un
+  > MD5) ne laisse comparer que la taille, avec un avis. Sur la vraie base,
+  > le 23/12, aucun des 21 téléchargements d'une adresse signée n'est venu
+  > du cache (19 MISS, 1 DYNAMIC, 1 BYPASS ;
+  > `docs/travail-2c-4/9-essai-vraie-base-2c-4b.md`). La durée du cache des
+  > lectures authentifiées reste non mesurée.
 - [ ] **Un PNG annoncé `application/pdf` est accepté par l'espace ET rangé
   par `ranger_le_document`** (MESURÉ) : le stockage croit le type ANNONCÉ, et
   la base ne lit que ce type, jamais le contenu. Seul un client modifié peut
@@ -8947,8 +8995,12 @@ d'« Accélérer » :
   téléphone) est annoncé en vert « Devis validé : … » par ce geste.
 - [ ] **CODE-3 = SECURITE-2** (LU) : après un échec de suppression « sans
   document », la fiche ne se relit pas, et « Rouvrir » accuse le réseau.
-- [ ] **SECURITE-3** (LU) : un objet absent est pris pour une panne de réseau
+- [x] **SECURITE-3** (LU) : un objet absent est pris pour une panne de réseau
   par « Rouvrir ».
+  > **24/12/2026 — corrigé par 2c-4b** (T12, `823b03f`) : « Rouvrir le
+  > document » décide « absent » par l'adresse signée ou par la liste relue,
+  > relit la fiche et le dit (`documentAbsent`) — LU dans
+  > `FicheDevisValide.js`, pas vu sur l'iPhone.
 - [ ] **CODE-4** (DÉDUIT) : la confirmation ouverte quand l'affichage échoue —
   l'appui ferme la feuille et ne fait rien.
 - [ ] **CODE-5** (LU) : quitter la fiche pendant « Ranger le document » —
@@ -9089,6 +9141,8 @@ essai) :
   décision Q3 du 10/12 : « Phrase maintenant, écran après ») : la CGU « Vos
   devis » est dans les textes depuis la `VERSION` du 17/12, mais rien ne fait
   ré-accepter un compte inscrit avant. Une petite étape à part.
+  > **24/12/2026** : la `VERSION` est passée au 22/12 avec 2c-4 (deux
+  > phrases de plus, approuvées le 22/12) ; rien ne fait encore ré-accepter.
 - [ ] **La réponse d'un juriste à J-V1** (« … un devis de fourniture et pose
   est-il une vente ou un service ? ») : toujours « Pas encore ». Et les trois
   drapeaux `MENTIONS_RELUES_*`, vides.
@@ -9873,9 +9927,23 @@ trous C3, C4, C6 du banc) ; la note des corrections est dans le dossier de
 travail de la session. Ce qui reste, et qui ne gêne pas l'essai sur
 l'iPhone :
 
+> **24/12/2026 — la sonde est RETIRÉE** depuis le 22/12 (`e412827`, E23 du
+> cahier 2c-4 v3) : `src/lib/essai-du-partage.js` n'existe plus, « Mes
+> devis » ne la charge plus, et 4a.11 (`verifier-devis`) refuse qu'elle
+> revienne. Son essai sur l'iPhone est fait (22/12,
+> `docs/travail-2c-4/8-essai-iphone-2c-4a.md`), et la note des corrections,
+> « dans le dossier de travail de la session » plus haut, est recopiée dans
+> le dépôt (`docs/travail-2c-4/construction/2c-4a-corrections.md`,
+> `a58967a`). Ci-dessous : ce qui ne parlait que de la sonde est coché
+> « sans objet » ; ce que l'iPhone a tranché le 22/12 est coché, avec sa
+> mesure ; ce que 2c-4b a repris sous un autre nom est coché « repris sous
+> … » et reste ouvert là-bas ; le reste (l'enveloppe, les fichiers préparés,
+> la purge, les contrôles) reste ouvert, avec une note quand 2c-4b l'a
+> changé.
+
 **(a) Des trous de contrôle (le banc), mineurs :**
 
-- [ ] **C5 — `BtnOutline` peut ignorer `disabled` sans que rien rougisse.**
+- [x] **C5 — `BtnOutline` peut ignorer `disabled` sans que rien rougisse.**
   4a.10 vérifie que la sonde PASSE `disabled: true`, jamais que `BtnOutline`
   (`ui.js`) l'honore ; `verifier-cibles` ne lit pas `disabled` (le cahier lui
   attribuait S96). En 2c-4a, le verrou de la sonde rattrape l'appui ; mais
@@ -9883,6 +9951,8 @@ l'iPhone :
   « Rouvrir le document » pendant la préparation reposera sur lui. La
   fermeture est écrite et éprouvée (lire, dans l'arbre de `ui.js`, que le
   `Pressable` de `BtnOutline` porte `disabled={disabled}`).
+  > **24/12/2026 — repris sous B105** (« Après l'étape 2c-4b », (b)), où il
+  > reste ouvert : la sonde est retirée (`e412827`).
 - [ ] **C1 — `estUnDossierDEnvoi` peut accepter un autre niveau sans que
   4a.2 bis le voie.** Écrite `segments.includes(DOSSIER_DES_ENVOIS)`, la
   garde laisserait passer `…/devis-envois/<jeton>/<jeton>/` et
@@ -9890,19 +9960,25 @@ l'iPhone :
   Aucun cas refusé de 4a.2 bis ne finit par un jeton valable sous un mauvais
   niveau ; deux lignes de plus dans `DOSSIERS_REFUSES` le fermeraient
   (éprouvé par le banc).
-- [ ] **C2 — rien ne tient la règle « les textes de la sonde vivent dans
+- [x] **C2 — rien ne tient la règle « les textes de la sonde vivent dans
   `TEXTES_D_OPUS_DEV` ».** Un texte écrit en dur dans `essai-du-partage.js`
   n'est vu ni par H.2 ni par 4a.10. Et la sonde en affiche déjà un :
   « <nom> : contenu absent », le `throw` d'`ecrireInvente`, montré brut par
   `resultatPreparation`. Depuis les corrections, les adresses de l'essai F
   (`/index.bundle?platform=ios&dev=true&minify=false`) sont aussi des
   littéraux : une liste fermée des littéraux devra les autoriser nommément.
+  > **24/12/2026 — sans objet** : la sonde est retirée (`e412827`) ; ses
+  > textes ont quitté `TEXTES_D_OPUS_DEV` et l'oracle H.2, et 4a.11 refuse
+  > qu'elle revienne.
 - [ ] **C7 — un nom fabriqué atteint le module natif.**
   `globalThis['__turbo' + 'ModuleProxy']('RN' + 'Share')` dans la sonde passe
   tout : c'est la limite que `verifier-imports` déclare lui-même. La
   fermeture proposée (refuser tout accès CALCULÉ à `globalThis[…]`,
   `global[…]`, `window[…]`, `self[…]` dont l'index n'est pas un littéral, dans
   `src/`, `App.js`, `index.js`) n'a aucun faux positif aujourd'hui.
+  > **24/12/2026** — la sonde est retirée, mais la limite reste pour tout
+  > fichier de `src/` : un nom fabriqué atteindrait le module natif sans que
+  > `verifier-imports` le voie. La fermeture proposée vaut toujours.
 - [ ] **O1 (une observation) — la garde pure `estUnDossierDEnvoi` ne lit que
   les deux derniers segments** : `…/Caches/devis-valides/devis-envois/<jeton>/`
   passe, et `optionsDuPartage` accepte une adresse placée là. Sans effet
@@ -9919,33 +9995,52 @@ l'iPhone :
   un PDF et un PNG peut venir d'iOS. Le commentaire « la sonde les mesure »
   (`envoi-devis.js`) en dit trop (les identifiants sont très probablement
   justes). Corriger la phrase, ou ajouter une contre-épreuve sans exclusions.
-- [ ] **LIG-1 — essai F, après le premier appui** : la ligne « Fichiers encore
+  > **24/12/2026 — la phrase est corrigée** (`2a5ba23`) : « la sonde les
+  > mesure » est retiré du commentaire d'`ACTIVITES_EXCLUES`
+  > (`envoi-devis.js`), qui laisse à l'essai de 2c-4b sur l'iPhone de dire
+  > si « Annoter » a quitté la feuille. Les treize questions de cet essai ne
+  > le demandent pas
+  > (`docs/travail-2c-4/construction/2c-4b-questions-iphone.md`) : à
+  > ajouter. La contre-épreuve sans exclusions ne se fera plus par la sonde,
+  > retirée.
+- [x] **LIG-1 — essai F, après le premier appui** : la ligne « Fichiers encore
   là » cherche les fichiers réussis des appuis PRÉCÉDENTS dans le NOUVEAU
   dossier (le précédent a été effacé) : « non » même quand le dernier fichier
   est là, et « poids envoyé » pour un téléchargement. La question 10 ne lit
   pas cette ligne.
-- [ ] **LIG-2 — quitter « Mes devis » pendant l'essai F** affiche « avant que
+  > **24/12/2026 — sans objet** : la sonde est retirée (`e412827`) ; la
+  > question 10 a été répondue le 22/12 sans lire cette ligne.
+- [x] **LIG-2 — quitter « Mes devis » pendant l'essai F** affiche « avant que
   la feuille de partage rende la main » (F n'ouvre aucune feuille) ; et un
   essai F abandonné qui finit après un nouvel essai F écrit `phaseF` sans
   regarder son jeton. (Pendant un essai F, l'aide en cours est désormais
   propre à F ; le texte de l'abandon, lui, n'a pas changé.)
-- [ ] **Q-1 — trois questions se lisent mal.** Question 8 : le « poids
+  > **24/12/2026 — sans objet** : la sonde est retirée (`e412827`).
+- [x] **Q-1 — trois questions se lisent mal.** Question 8 : le « poids
   envoyé » de D est la somme du PDF témoin (39 553 octets) et de la photo,
   quand Mail montre chaque pièce arrondie : une réponse « non » ne voudrait
   rien dire. Question 11 : les lignes sous les boutons sont probablement
   sous la feuille ouverte (DÉDUIT). Question 4 : « Enregistrer dans
   Fichiers » et « Copier » laissent les fichiers inventés dans Fichiers et
   dans le presse-papiers — à faire supprimer ensuite.
+  > **24/12/2026 — sans objet** : l'essai de la sonde est fait (22/12) et la
+  > sonde est retirée. Si « Enregistrer dans Fichiers » ou « Copier » ont
+  > servi à la question 4, des fichiers inventés peuvent rester dans
+  > Fichiers ou dans le presse-papiers de l'iPhone : rien ne le dit.
 
 **(c) Les fichiers et les données (la relecture), mineur :**
 
-- [ ] **DON-1 — les ORIGINAUX des photos des essais D et E restent dans le
+- [x] **DON-1 — les ORIGINAUX des photos des essais D et E restent dans le
   cache de l'application** (plusieurs Mo, plus de 20 Mo pour E), copiés par
   la Photothèque (`Library/Caches/ImagePicker/…`), à la déconnexion, au
   passage à un autre compte et après une fermeture par iOS ; la sonde
   n'efface que SA copie dans `devis-envois/`. Ils gardent leur position GPS
   (`exif: false` ne retire rien du fichier) : la question ne le dit pas
   (envoyés à soi-même, sans danger).
+  > **24/12/2026 — sans objet pour la suite** : la sonde est retirée, plus
+  > rien ne copie ces photos. Les originaux des essais D et E du 22/12
+  > restent dans le cache d'Opus Dev, sur le seul iPhone du propriétaire,
+  > tant qu'iOS ne le vide pas (DÉDUIT).
 - [ ] **DON-2 — la purge de `start()` ne tourne pas qu'« au démarrage et à
   chaque connexion »** (T23, commentaire d'`OpusApp.js`) : aussi sur
   « Réessayer » de la bande hors ligne (tous écrans), au passage en compte
@@ -9954,26 +10049,41 @@ l'iPhone :
   validé (`devis-ouverts/`) peut être effacé sous l'afficheur ; en 2c-4b, les
   fichiers d'un volet prêt ou fini le seraient aussi. À reprendre AVANT 2c-4b
   (ne purger qu'à l'entrée d'un compte).
-- [ ] **DON-3 — l'état de la sonde survit à la déconnexion** : il vit au
+  > **24/12/2026 — PAS repris avant 2c-4b** : `start()` commence toujours
+  > par la purge (`purgerLesFichiersPrepares`), et « Réessayer » de la bande
+  > hors ligne l'appelle (LU `src/OpusApp.js`). Sur la fiche d'un devis
+  > validé, les fichiers d'un volet prêt ou fini, ou le document rouvert,
+  > peuvent donc être effacés sous l'écran (DÉDUIT, pas mesuré). À reprendre
+  > avant une version publiée.
+- [x] **DON-3 — l'état de la sonde survit à la déconnexion** : il vit au
   niveau du module, et la déconnexion ne remonte qu'`OpusApp`. Le dernier
   résultat et `phaseF` passent au compte suivant, contre « Se déconnecter,
   c'est repartir de zéro ». Données inventées, Opus Dev seulement.
-- [ ] **DON-4 — un échec au milieu des copies de D ou E** rend `preparation`
+  > **24/12/2026 — sans objet** : la sonde est retirée (`e412827`).
+- [x] **DON-4 — un échec au milieu des copies de D ou E** rend `preparation`
   sans effacer le dossier, alors que T13 dit « un refus efface ce qu'il a
   préparé » ; les photos copiées restent jusqu'à l'essai suivant ou la
   sortie de « Mes devis ».
-- [ ] **SEC-1 (pour 2c-4b) — `telecharger` accepte `http://` pour toujours**,
+  > **24/12/2026 — sans objet** : la sonde est retirée (`e412827`).
+- [x] **SEC-1 (pour 2c-4b) — `telecharger` accepte `http://` pour toujours**,
   pour la sonde. Les adresses signées de 2c-4b sont en HTTPS : rien ne part
   en clair aujourd'hui. En 2c-4b : `http://` sous `__DEV__` seulement.
+  > **24/12/2026 — repris sous C5 de la relecture « code et contrôles » de
+  > 2c-4b** (« Après l'étape 2c-4b », (d)) : la sonde, seule utilisatrice de
+  > `http://`, est retirée ; `telecharger` l'accepte encore.
 
 **(d) Ce que les corrections laissent à l'iPhone :**
 
-- [ ] **La pause de 800 ms de TEL-1 est DÉDUITE**, pas mesurée : rien ne mesure
+- [x] **La pause de 800 ms de TEL-1 est DÉDUITE**, pas mesurée : rien ne mesure
   ici l'animation de fermeture de la Photothèque. Si la feuille des essais D
   ou E ne s'ouvre toujours pas, la question le dira (l'aide en cours le
   demande) ; la parade suivante serait deux appuis (« Choisir les photos »,
   puis « Ouvrir la feuille »).
-- [ ] **La boucle longue de l'essai F (MES-1)** télécharge le paquet de
+  > **24/12/2026 — vu sur l'iPhone le 22/12** : questions 8 et 9, « oui » —
+  > la feuille s'est ouverte avec les photos de la Photothèque, et Mail a
+  > proposé ses tailles (`docs/travail-2c-4/8-essai-iphone-2c-4a.md`). La
+  > sonde est retirée.
+- [x] **La boucle longue de l'essai F (MES-1)** télécharge le paquet de
   développement servi par l'ordinateur (17 580 238 octets, MESURÉ le 22/12
   sur un serveur du conteneur ; la PREMIÈRE demande de cette variante fait
   tout transformer au serveur, 12 à 20 s ici, sans doute plus sur le PC).
@@ -9981,6 +10091,11 @@ l'iPhone :
   peut être APRÈS le retour : la ligne les montre bruts. Que la mesure soit
   faite (un téléchargement EN COURS quand Opus quitte l'écran) ne se sait
   que sur l'iPhone, et la ligne le dit dans les deux cas.
+  > **24/12/2026 — MESURÉ sur l'iPhone le 22/12** (question 13) : le
+  > téléchargement en cours quand Opus est passé en arrière-plan s'est
+  > arrêté, et a fini en « La requête a expiré » à +72 746 ms ; aucun état
+  > « active » noté (cause non établie). 2c-4b en tient compte : la fiche
+  > abandonne la préparation en arrière-plan (T21).
 - [ ] **CODE-1, pour 2c-4b** : un paquet présent dont le chargement LÈVE,
   demandé au rendu, part à `ErrorUtils.reportFatalError`. Dans Opus Dev,
   c'est l'écran rouge, et la sonde le dit désormais ; dans une version
@@ -9988,11 +10103,32 @@ l'iPhone :
   2c-4b chargera le paquet au premier appui : à trancher avant lui (le
   charger pendant un chargement de module, sous la garde de Metro, où le
   `try` l'attrape — mesuré sous `node` —, ou l'accepter).
-- [ ] **Les neutralisations du banc** (le défaut ET la vérification qui le
+  > **24/12/2026 — PAS tranché par 2c-4b** : la fiche fait charger le paquet
+  > au premier appui sur « Ouvrir la feuille de partage », le second geste
+  > de l'envoi (`moduleDePartage`, appelée par `ouvrirLaFeuille`,
+  > `partage-devis.js`, dont le commentaire redit le risque) ; la sonde du
+  > rendu (`partageDansLApplication`) ne le charge pas. Reste à trancher
+  > avant une version publiée.
+- [x] **Les neutralisations du banc** (le défaut ET la vérification qui le
   garde retirés ensemble) n'ont pas été jouées : pour la plupart des
   sabotages de la sonde, 4a.10 est la seule garde.
+  > **24/12/2026 — sans objet** : 4a.10, leur seule garde, est partie avec
+  > la sonde (`e412827`) ; 4a.11 vérifie qu'elle ne revient pas.
 
 ### Après l'étape 2c-4b — ce qui reste (23/12/2026)
+
+**Essai sur l'iPhone : pas encore fait.** Une version simplifiée des treize
+questions (`docs/travail-2c-4/construction/2c-4b-questions-iphone.md`,
+écrites le 22/12) a été posée au propriétaire le 23/12 ; sa réponse, le
+24/12 : « Plus tard ». Sur le PC : `git pull`, puis `npx expo start -c` (ni
+migration, ni `npm ci`, ni reconstruction) ; l'essai se fait dans Opus Dev,
+sur un brouillon d'essai créé exprès, envoyé à lui-même. Il prendra
+`DEV-2026-0002` sur son compte, pour toujours (ou `DEV-2027-0001` à partir
+du 1er janvier) ; et son attestation décennale finit vers le 01/01/2027
+(voir (h) de « Après l'étape 2c-3b-4b ») : finie, un devis qui répond
+« Oui » — ou ne répond pas — à la question décennale ne se valide plus sans
+une attestation valable ; sur le devis d'essai, répondre « Non », ou ranger
+d'abord la nouvelle attestation.
 
 2c-4b — le bouton « Envoyer à votre client » sur la fiche d'un devis validé,
 le volet qui prépare le document et ses pièces, puis la feuille de partage
@@ -10119,6 +10255,8 @@ sur l'iPhone :
 - [ ] **C6 — `paquetCharge`, `erreurDuPaquet` et `paquetAttrapeParMetro`
   n'ont plus d'appelant dans `src/`**, mais restent dans la version publiée
   (des octets du `.hbc`, dont la marge sous l'alarme est d'environ 28 Ko).
+  > **24/12/2026** : la marge est de 26 091 octets sur `ac1e2f5` (mesuré par
+  > GitHub).
 - [ ] **C7 — `lireUnePieceSupabase` n'arrête pas sa requête quand le délai
   d'Opus (10 s) expire** : seul le signal de la préparation l'arrête ;
   `relireLeDocumentSupabase`, lui, l'arrête par son propre contrôleur.
@@ -10172,3 +10310,31 @@ second agent : « fidèle, avec réserves ». Le compte rendu entier :
 - [ ] **Les relevés de fin ne gardent pas leurs sorties brutes** (le
   contrôleur a dû reconstituer les requêtes des empreintes) : un prochain
   essai range la sortie de chaque relevé à côté de son journal.
+
+**(g) Au juriste, pour 2c-4** (cahier 2c-4 v3, §9 et §10 ; les questions J-E
+sont écrites dans `docs/travail-2c-4/3-lecture-droit.md`, §5) — à joindre à
+la liste « Au juriste » de « Après l'étape 2c-2 », (c). Rien ne bloque un
+devis d'essai ; tout est à relire avant un vrai devis :
+
+- [ ] **J-E3** — l'attestation décennale citée par un devis validé a pris
+  fin entre la validation et l'envoi : laquelle joindre (A. 243-3) ? Le
+  propriétaire a choisi l'ancienne, avec une alerte à l'artisan (Q4 :
+  « L'ancienne, avec une alerte ») : est-ce assez ?
+- [ ] **J-E11** — un devis dont la page dit « à joindre » ou « à annexer »
+  une pièce part sans elle, parce qu'Opus ne l'a pas trouvée ou ne sait pas
+  préparer son fichier (Q3 : « Il envoie sans elle ») : quelle conséquence,
+  pour l'attestation décennale (C. assur. L. 243-2) et pour un justificatif
+  de label (C. conso. L. 224-114 II, L. 224-115, L. 242-51 II) ? L'artisan
+  qui la joint lui-même s'acquitte-t-il de l'obligation ? Le message doit-il
+  dire qu'elle manque ?
+- [ ] **J-E4** (complète C10) — la page figée dit « à joindre à ce devis »
+  et « à annexer à ce devis », et ne pourra jamais dire « jointe » : envoyée
+  dans le même message que les pièces, dont le nom porte le numéro du devis,
+  est-ce suffisant ? Faut-il un autre mot pour les devis à venir ?
+- [ ] **Le formulaire de rétractation en fichier à part est reporté** (Q6 :
+  « Plus tard (Recommandé) ») : 2c-2 l'avait promis pour 2c-4 (le cahier
+  2c-2, D8 : « 2c-4 l'enverra AUSSI en fichier à part ») ; il reste dans le
+  PDF, seul sur sa dernière page, parce qu'Opus ne sait pas encore prouver
+  quelle page du PDF est le formulaire. Au juriste avec J-V3 (« Après
+  l'étape 2c-2 », (c)) et J-E10 (deux exemplaires du formulaire, si l'un est
+  rempli et pas l'autre).

@@ -4323,6 +4323,9 @@ incomplet).
 > d'un devis, et l'aperçu le lit depuis la base ; migration appliquée le
 > 08/12 à 19 h 06 (heure de Paris). Restent 2c-3b, 2c-4 et 2c-5.
 
+> **Fait le 21/12 pour 2c-3b, et le 22-23/12 pour 2c-4** (10.34, 10.35) :
+> reste 2c-5 ; 2c-4 n'est pas encore essayée sur l'iPhone.
+
 | question | réponse du propriétaire | ce qu'elle change |
 |---|---|---|
 | 2c en essai ? | **« Oui, que des essais »** | `STATUT` reste `'essai'` pendant tout 2c ; chaque PDF porte « Document d'essai — sans valeur » ; aucun ne part chez un vrai client |
@@ -4459,14 +4462,19 @@ Ce que 2c doit savoir :
   **Fait pour 2c-1 le 27/11** (10.28) : `expo-print` et `@cantoo/pdf-lib`
   pour `src/lib/devis-pdf.js`, `react-native-webview` pour
   `src/components/AfficheurPdf.js` ; `@cantoo/pdf-lib` n'est pas natif, mais
-  son seul `require`, écrit dans un `try`, doit rester celui-là ;
+  son seul `require`, écrit dans un `try`, doit rester celui-là.
+  **Fait pour 2c-4 le 22/12** (10.35) : `react-native-share` pour
+  `src/lib/partage-devis.js` seul, que seule
+  `src/screens/FicheDevisValide.js` charge depuis 2c-4b ;
 - **la « preview » n'est pas encore construite** (l'étape 7, quand il
   voudra) : c'est elle qui montrera le nom « Opus », l'icône orange et le
   démarrage sans le lanceur. Elle ne remplacera plus Opus Dev : les deux
   identités diffèrent ;
 - **`react-native-share` n'est pas validé par Expo pour le SDK 57** : il a
   compilé, il n'a jamais tourné. S'il échoue en 2c-4, un petit module Expo
-  local, et une construction de plus ;
+  local, et une construction de plus. **Il a tourné le 22/12** dans Opus Dev
+  (la sonde de 2c-4a, 10.35) : la feuille s'ouvre avec plusieurs fichiers,
+  et le plan B n'a pas servi ;
 - **`eas-cli` est resté en 24.14.0** : à mettre à jour avant la prochaine
   construction, en relisant ses questions ;
 - **les essais du code NEUF se font désormais dans Opus Dev** (une
@@ -4690,7 +4698,9 @@ Ce que la suite doit savoir :
   refuse un `STATUT` hors d'essai sans eux ;
 - **le geste du propriétaire** (cahier §11.7), toujours ouvert : copier-coller
   depuis Légifrance et le BOFiP les cinq textes officiels avant le premier
-  VRAI devis ; et « à joindre », jamais « jointe », jusqu'à 2c-4 ;
+  VRAI devis ; et « à joindre », jamais « jointe », jusqu'à 2c-4 — et
+  après : une page figée ne peut pas dire « jointe », la jonction passe par
+  l'envoi (10.35 ; C10 et J-E4 au juriste) ;
 - **le bâtiment neuf reste sans bloc à lui** : si le juriste dit qu'un devis
   doit porter l'information du code de la construction, ce sera une
   décision, et sans doute le rang 15 écarté par Q2, donc une migration ; si
@@ -5202,7 +5212,7 @@ saura le refaire.
   du cache du réseau de diffusion (5 sur 7 pour A, l'ancien fichier compris) ;
   une adresse signée neuve, elle, a été servie par le stockage (une seule mesurée) — **pour 2c-4, ouvrir et envoyer par une
   adresse signée neuve, et ne jamais prendre un fichier relu pour le fichier
-  rangé sans comparer son empreinte à l'eTag du bloc** ; un PNG annoncé `application/pdf` est accepté et rangé (la base ne
+  rangé sans comparer son empreinte à l'eTag du bloc** (fait en 2c-4b, 10.35) ; un PNG annoncé `application/pdf` est accepté et rangé (la base ne
   lit que le type annoncé) ; « vider l'espace » est refusé à tout compte
   connecté ; `docs/A-FAIRE.md`, « Après l'étape 2c-3b-3 », (e) ;
 - **la décision du poids revient au DÉBUT de 2c-3b-4** (15 à 45 Ko de plus,
@@ -5311,3 +5321,154 @@ pièces jointes (l'attestation décennale, les justificatifs) ; puis **2c-5**,
 ranger les devis remis, et la version 2 (10.28) ; puis, dans un lot à part,
 la signature du client dans Opus. **Aucun vrai devis avant l'écran de
 ré-acceptation des conditions et la réponse d'un juriste à J-V1.**
+
+> **Fait le 22-23/12/2026** (10.35) : 2c-4 est construite et essayée sur la
+> vraie base le 23/12 ; `react-native-share` a tourné le 22/12 dans Opus
+> Dev, et le document part par la feuille de partage avec ses pièces,
+> préparées par des adresses signées neuves. Pas encore essayée sur
+> l'iPhone.
+
+### 10.35 Donner le devis au client — 2c-4 (sonde 2c-4a et 2c-4b), construite le 22-23/12/2026, essayée sur la vraie base le 23/12
+
+**Pourquoi cette étape** : un devis validé (2c-3b) ne pouvait que se
+rouvrir. Il doit partir chez le client avec les pièces que la page dit « à
+joindre » ou « à annexer », en un seul envoi parti de l'adresse de l'artisan
+(10.25). `react-native-share` n'avait jamais tourné : d'où **2c-4a**, une
+sonde dans Opus Dev aux fichiers INVENTÉS, essayée sur l'iPhone avant
+l'écran, puis **2c-4b**, le geste. **Aucune migration** (`schema.sql`
+inchangé depuis `4306de9`, MESURÉ), aucun module natif, aucun paquet nouveau.
+
+**Les décisions du propriétaire** (22/12, `docs/travail-2c-4/7-questions.md`) :
+Q1 **« Seulement Opus Dev (Recommandé) »** (le bouton d'un devis d'essai) ;
+Q2 **« Rien n'est gardé (Recommandé) »** (aucune trace de l'envoi ni de
+l'accord du client, donc aucune migration) ; Q3 **« Il envoie sans elle »**
+(pas la recommandée : une pièce citée introuvable n'arrête rien, le volet la
+nomme) ; Q4 **« L'ancienne, avec une alerte »** (pas la recommandée : une
+attestation décennale finie part telle que le devis la cite, avec une alerte ;
+l'envoi ne relit jamais « Mon entreprise ») ; Q5 **« Oui, un message simple
+(Recommandé) »** ; Q6 **« Plus tard (Recommandé) »** (le formulaire de
+rétractation reste dans le PDF) ; Q7 **« Telle quelle (Recommandé) »**. Puis
+**« Oui, cette phrase (Recommandé) »**, deux fois (22/12), pour les deux
+phrases des CGU — à la fin de « Vos devis » (« … Opus ne l’envoie pas
+lui-même, ne sait pas s’il est arrivé, et n’en garde aucune trace. ») et dans
+« Bloquer quelqu’un » (« … hors d’Opus : le blocage ne l’arrête pas. ») ;
+**« Oui, Opus est fermé »** (23/12, l'essai sur la vraie base) ; et, pour
+l'essai de 2c-4b sur son iPhone, **« Plus tard »**.
+
+**Ce qui est fait** :
+
+- **le plan** (`bd7f54a`, `78a9cf1`, `97c7f1c`, le 22/12) : trois lectures, un cahier
+  v1, quatre critiques (85 constats), puis le cahier v3, qui construit
+  Q3 = B et Q4 = B (`docs/travail-2c-4/6-cahier-v3.md`) ;
+- **2c-4a, la sonde** (`b1f8bd0` à `f2f3849`) : `envoi-devis.js` réduit, les
+  fichiers préparés dans `Paths.cache/devis-envois/<jeton>/`
+  (`fichiers-envoi.js`), l'enveloppe du partage (`partage-devis.js`, la seule
+  porte vers `react-native-share`, son enveloppe de `verifier-imports` ouverte
+  pour ce fichier seul) et la sonde sous les exemples de « Mes devis » ; un
+  banc de 103 sabotages, une relecture (aucun grave), les moyens corrigés par
+  `dd75eb3` ;
+- **l'essai de la sonde sur l'iPhone** (22/12, treize questions répondues,
+  `docs/travail-2c-4/8-essai-iphone-2c-4a.md`), MESURÉ : `react-native-share`
+  TOURNE, la feuille s'ouvre avec plusieurs fichiers ; « Annoter » y est,
+  d'où `MarkupAsPDF` exclu ; **un nom accentué empêche la feuille de
+  s'ouvrir** (la cause, iOS qui décompose les noms, est DÉDUITE), d'où des
+  noms en ASCII ; Mail et Messages gardent les deux fichiers (petits) quand
+  on quitte l'écran aussitôt ; une image arrive comme une photo, sans nom ; en
+  arrière-plan, un téléchargement finit en « La requête a expiré » vers
+  72,7 s ; une adresse inconnue du serveur de développement a été
+  « téléchargée » (1 252 octets) : le serveur répond 200 avec sa page HTML
+  (MESURÉ dans le conteneur), et seule la comparaison taille et MD5 garde ce
+  cas. La sonde est RETIRÉE par `e412827` (22/12), et 4a.11 refuse qu'elle
+  revienne ;
+- **2c-4b, le geste** (`5eaf377` à `5da8223`, le 22/12 au soir et dans la
+  nuit du 23/12) : le corpus de B.15 et un oracle des chemins d'abord, puis
+  `piecesCiteesParLaPage`, la règle des pièces écrite UNE fois (aucune
+  version ne monte, aucune page ne change : MESURÉ par la relecture) ; la
+  chaîne pure (`envoi-devis.js` : la
+  préparation, la machine d'états `voletApres`, les pièces manquantes,
+  `alerteDecennale`, le message) ; une pièce relue par la LISTE de son
+  dossier, deux adresses signées neuves d'une minute ; l'écran
+  (`FicheDevisValide.js`, `VoletEnvoi.js`) ; les textes légaux
+  (`VERSION = '2026-12-22'`) ; les contrôles (4b.1 à 4b.18, `verifier-legal`,
+  et `lire-exports`, qui EXIGE le paquet du partage dans les `.hbc` publiés) ;
+- **ce que l'artisan verra sur l'iPhone** (LU dans le code, jamais encore vu
+  sur un iPhone) : sur la fiche d'un devis validé rangé, « Envoyer à votre
+  client », puis « Rouvrir le document » en bouton bordé. Le volet relit la
+  copie figée, télécharge le PDF et les pièces sous des noms ASCII
+  (« Devis DEV-… (essai).pdf »…), compare taille ET MD5, et met EN TÊTE une
+  pièce qui manque ou une attestation finie ; « Ouvrir la feuille de
+  partage » (« … quand même » quand une pièce manque, ou quand toutes les
+  attestations décennales préparées ont pris fin) ouvre la feuille avec tous
+  les fichiers et un message qui ne nomme que les fichiers préparés ; au
+  retour, « Le partage s’est fait. Opus ne sait pas si le devis est arrivé
+  chez votre client… ». Restent des refus : le PDF lui-même, et une pièce
+  trouvée mais différente. Au navigateur (MESURÉ sur la vraie base le 23/12)
+  et sur Android (LU) : « Le document de ce devis s’ouvre sur iPhone. »,
+  puis « Pour l’envoyer à votre client, ouvrez ce devis dans Opus sur votre
+  iPhone. », sans bouton d'envoi ;
+- **le banc et la relecture** : 180 sabotages, 22 constats (4 graves, 11
+  moyens), tous des TROUS DE CONTRÔLE ; une relecture : aucun grave, un
+  moyen (C1, la colle de la fiche gardée par sa seule forme) ; graves et
+  moyens, des deux, fermés par 4b.19 (`a7216d9`), qui fige ENTIERS la colle
+  de la fiche et `VoletEnvoi.js` : **toute retouche de la fiche ou du volet
+  se décide**.
+
+**Livré dans l'ordre** : 2c-4a, essayée sur l'iPhone, close ; 2c-4b, la
+sonde retirée, relue, corrigée ; puis **l'essai sur la vraie base, le 23/12
+de 11 h 36 à 11 h 57 UTC** (à `a7216d9`, trois comptes jetables à Brest,
+pièces inventées) : **124 vérifications justes, 0 en échec, 312 requêtes**,
+la base revenue à son état de départ ; contrôle : « fidèle, avec réserves »
+(`docs/travail-2c-4/9-essai-vraie-base-2c-4b.md`). MESURÉ là : l'eTag d'une
+pièce est son MD5 jusqu'à 10 Mio, mais 19,9 Mo envoyés en un POST sont rangés
+en deux morceaux (eTag « …-2 ») et l'envoi ne compare plus que la taille ;
+aucun des 21 téléchargements d'adresses signées n'est venu du cache (19 MISS,
+1 DYNAMIC, 1 BYPASS) ; aucune lecture de « Mon entreprise » pendant la
+préparation. **Un défaut**, « le justificatif du label de Isolations… » dans
+le message au client, corrigé le jour même (`ac1e2f5`, `deDevant`, 4b.9 bis).
+
+**Vérifié** : sur `ac1e2f5`, `npm run verifier` (60), le linter à 32 ;
+GitHub vert sur `ac1e2f5` et `a58967a` ; avant, `npm run essais-sql` 49 sur 49
+et `mesure-devis` complet (1 345 justes, 1 en échec, corrigé par `5da8223`). Le
+`.hbc` iOS publié : **8 201 642 octets** (GitHub, `ac1e2f5`), **26 091 sous
+l'alarme**, contre 153 514 sur `3ed50ac` : tout 2c-4 y est entré, dont le
+paquet du partage (sa part n'est pas mesurée à part).
+
+**Ce que la suite doit savoir** :
+
+- **rien de 2c-4b n'est encore vu sur l'iPhone** : une version simplifiée
+  des treize questions (`docs/travail-2c-4/construction/2c-4b-questions-iphone.md`,
+  écrites le 22/12) lui a été posée le 23/12 ; sa réponse, le 24/12 : « Plus tard ».
+  **L'essai prendra `DEV-2026-0002` sur son compte, pour toujours** (ou
+  `DEV-2027-0001` dès le 1er janvier) ; son attestation décennale finit vers
+  le 01/01/2027 : finie, un devis qui répond « Oui » — ou ne répond pas — à
+  la question décennale ne se valide plus sans une attestation valable ; sur
+  le devis d'essai, répondre « Non », ou ranger d'abord la nouvelle
+  attestation ;
+- **« Validé » veut dire « PDF produit et rangé », jamais « envoyé »** (Q2) :
+  2c-5 ne pourra s'appuyer sur aucune date d'envoi ;
+- **la page garde « à joindre » / « à annexer »** : la jonction passe par
+  l'envoi, le numéro dans le nom des fichiers et le message (C10, J-E4) ;
+- **au juriste**, en plus de J-V1 : J-E3 (l'attestation finie entre la
+  validation et l'envoi) et J-E11 (un devis qui part sans une pièce qu'il dit
+  « à joindre ») ; elles sont écrites, avec J-E4 et le formulaire de
+  rétractation en fichier à part (reporté, Q6), dans `docs/A-FAIRE.md`,
+  « Après l'étape 2c-4b », (g) ; les textes du volet et de `legal.js`, hors
+  les deux phrases des CGU, n'ont été lus ni par le propriétaire un par un ni
+  par un juriste ;
+- **avant une version PUBLIÉE** : un paquet qui lève au premier appui sur
+  « Ouvrir la feuille de partage » (le second geste de l'envoi) part au
+  rapport fatal de Metro (la fermeture d'Opus, DÉDUIT), et la purge en tête de
+  `start()` tourne aussi sur « Réessayer » (DON-2) ;
+- **ce qui reste** : `docs/A-FAIRE.md`, « Après l'étape 2c-4a » et « Après
+  l'étape 2c-4b » ; le poids se remesure à la prochaine étape.
+
+**La suite** : l'essai de 2c-4b sur l'iPhone, quand le propriétaire le
+voudra. Sur le PC : `git pull`, puis `npx expo start -c` — ni migration, ni
+`npm ci`, ni reconstruction ; l'essai se fait dans Opus Dev, sur un
+brouillon d'essai créé exprès, envoyé à lui-même. Puis **2c-5**, ranger les
+devis remis, et la version 2 (10.25 ; l'ordre : 10.28) ; puis, dans un lot
+à part, la signature du client. `docs/travail-2c-4/` est à fondre dans
+`docs/CAHIER-LOT-2C-4.md`, puis à retirer (son LISEZ-MOI ; le cahier v3 y
+est archivé tel qu'il a servi, cahier §3.4). **Aucun vrai devis pour un
+vrai client avant l'écran de ré-acceptation des conditions et la réponse
+d'un juriste à J-V1.**
