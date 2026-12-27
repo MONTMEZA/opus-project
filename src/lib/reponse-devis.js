@@ -193,6 +193,35 @@ export const TEXTES_DE_LA_REPONSE = Object.freeze({
      date de fin n'y a plus de sens) : « Validé le … (valable 30 jours) ».
      Un des treize textes écrits après le premier passage du cahier. */
   ficheValableNote: 'Validé le % (valable %)',
+  /* L'ÉCRAN (constructeur 3 de 2c-5a, 27/12). Quatre textes que le cahier
+     NOMME sans les écrire dans §5.6 : le bouton du pied du mode
+     (« Enregistrer », §5.4), son attente (« Enregistrement… », §5.4), le
+     bouton du retrait (« Retirer la réponse notée », §10.1, question 8) et
+     le bouton d'une confirmation (« Annuler », permis en toutes lettres par
+     §6.3). */
+  enregistrer: 'Enregistrer',
+  enregistrement: 'Enregistrement…',
+  retirerLaReponse: 'Retirer la réponse notée',
+  annuler: 'Annuler',
+  /* …et SEPT textes ÉCRITS PAR LE CONSTRUCTEUR 3, faute de leur forme dans
+     le cahier — à montrer au propriétaire :
+       - les boutons qui CONFIRMENT après `tardif`, `changerAccepte` et la
+         confirmation d'un retrait (ces phrases finissent par une question) ;
+       - la ligne de la fiche quand le rangement n'a pas pu être lu (cahier
+         §4.5 : « la fiche dit qu'elle n'a pas pu le lire » — sans phrase) ;
+       - ce que dit « Mes devis » quand le devis qu'on vient de quitter est
+         dans une case COUPÉE (T35 : « l'écran le dit au lieu de défiler
+         vers rien (la forme se décide à la construction) ») ;
+       - les devis dont la base a rendu une case que cette version ne
+         connaît pas (`rangementLu` rend `null` : jamais une case
+         inventée), au singulier et au pluriel. */
+  confirmerTardif: 'Le noter accepté',
+  confirmerChangement: 'Le noter autrement',
+  confirmerRetrait: 'Retirer la réponse',
+  nonLue: 'La réponse notée de ce devis n’a pas pu être lue.',
+  cibleCachee: 'Le devis que vous venez de quitter est dans cette case, parmi ceux qui ne sont pas affichés.',
+  nonClasse: '1 devis n’a pas pu être classé dans une case : le voici.',
+  nonClasses: '% devis n’ont pas pu être classés dans une case : les voici.',
 });
 
 /* Pose les valeurs aux places « % », dans l'ordre. Un texte tapé n'y est
@@ -613,6 +642,78 @@ export function phraseDeLaCase(zone, { total = 0, affichees = 0 } = {}) {
   if (caches <= 0) return null;
   if (zone === 'en_attente') return caches === 1 ? T.partielUnAttente : remplir(T.partielsAttente, caches);
   return caches === 1 ? T.partielUn : remplir(T.partiels, caches);
+}
+
+/**
+ * LA CASE D'UNE CARTE de « Mes devis » : celle que la BASE a rendue
+ * (`rangement.zone`, lue par `rangementLu`) — jamais recalculée. Une seule
+ * exception, et elle n'invente rien : un brouillon que la saisie vient de
+ * poser dans la liste (`rangerDansMesDevis`, T40) n'a pas encore été relu,
+ * donc pas de rangement ; c'est un brouillon (`statut`), et la règle de la
+ * base le met dans « Brouillons » quoi qu'il arrive (sa ligne 1). `null`
+ * pour un devis VALIDÉ dont la case ne se lit pas : l'écran le dit
+ * (`nonClasse`), jamais une case devinée.
+ */
+export function caseDeLaCarte(devis) {
+  const r = rangementLu(devis && devis.rangement);
+  if (r) return r.zone;
+  return devis && devis.statut === 'brouillon' ? 'brouillon' : null;
+}
+
+/** Le nombre de cartes de CHAQUE case (les sept, la bande comprise) dans une
+ *  liste — et `null` à part, pour les cartes qui ne se classent pas. */
+export function comptesDesCartes(liste) {
+  const c = Object.fromEntries([...CASES_DE_LA_LISTE.map((k) => [k, 0]), ['null', 0]]);
+  for (const d of Array.isArray(liste) ? liste : []) {
+    const k = caseDeLaCarte(d);
+    c[k === null ? 'null' : k] += 1;
+  }
+  return c;
+}
+
+/**
+ * LES NOMBRES MONTRÉS SUR LES CASES (T40) : ceux que la base a comptés AVANT
+ * la coupe (`totauxLus`), ajustés de ce que l'écran a changé depuis la
+ * lecture — un brouillon posé par la saisie (+1 dans « Brouillons »), un
+ * devis supprimé (−1 dans sa case). Ils se DÉDUISENT des cartes : le nombre
+ * de cartes de chaque case maintenant, moins celui de la lecture
+ * (`comptesLus`, `comptesDesCartes` de la liste lue). Écrits ainsi, deux
+ * écritures rapprochées du même brouillon ne le comptent jamais deux fois
+ * (un compteur « +1 » le ferait). Jamais sous 0. La liste est RELUE au
+ * retour d'un devis : ces nombres ne vivent que jusque-là.
+ */
+export function totauxAffiches(totauxLus, comptesLus, liste) {
+  const t = totauxLus && typeof totauxLus === 'object' ? totauxLus : {};
+  const avant = comptesLus && typeof comptesLus === 'object' ? comptesLus : {};
+  const maintenant = comptesDesCartes(liste);
+  return Object.fromEntries(CASES_DE_LA_LISTE.map((c) => {
+    const lu = Number(t[c]);
+    const base = Number.isSafeInteger(lu) && lu >= 0 ? lu : 0;
+    const a = Number.isSafeInteger(avant[c]) ? avant[c] : maintenant[c];
+    return [c, Math.max(0, base + maintenant[c] - a)];
+  }));
+}
+
+/**
+ * LA CASE OÙ REVENIR après la fiche d'un devis (T35) : celle du rangement
+ * que la fiche a LU — jamais celle d'un rangement qu'une écriture vient de
+ * changer sans relecture (`zone_a_relire` : la case dépend de la base, pas
+ * de l'écran). La bande (`a_ranger`) n'est pas une case : on reste dans la
+ * case choisie, la carte est au-dessus de la grille. `null` : on ne sait pas
+ * (la liste relue le dira).
+ */
+export function caseDuRetour(rangement) {
+  const r = rangementLu(rangement);
+  if (!r || r.zone_a_relire === true) return null;
+  return ZONES.includes(r.zone) ? r.zone : null;
+}
+
+/** La phrase des cartes qui ne se classent pas (`nonClasse`, `nonClasses`),
+ *  ou `null` quand il n'y en a aucune. */
+export function phraseDesNonClasses(n) {
+  const v = Number(n);
+  if (!Number.isSafeInteger(v) || v <= 0) return null;
+  return v === 1 ? TEXTES_DE_LA_REPONSE.nonClasse : remplir(TEXTES_DE_LA_REPONSE.nonClasses, v);
 }
 
 /** Le titre de la bande des documents à ranger : « 1 document à ranger »,

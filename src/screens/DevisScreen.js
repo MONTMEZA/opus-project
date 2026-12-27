@@ -14,7 +14,9 @@
  *     moi » du 05/10 : un travail qui n'a pas pu se faire ne ressemble
  *     jamais à un travail fait). Une base où la section 49 n'est pas posée
  *     le dit aussi : « la base n'est pas à jour » ;
- *   - BORNÉE À 200, et elle le DIT au-delà : une liste coupée en silence
+ *   - BORNÉE, et elle le DIT : depuis 2c-5a, chaque CASE porte au plus 28
+ *     cartes, et une case coupée dit combien elle n'affiche pas (le pied de
+ *     2c-3b-4a, `piedTronque`, a disparu) — une liste coupée en silence
  *     cache du travail ;
  *   - DANS L'ORDRE DE LA BASE (2c-3b-4a, cahier §6.6) : `mes_devis_en_liste`
  *     range d'abord ce qui attend — un devis validé dont le document n'est
@@ -32,9 +34,9 @@
  *     TVA, et un régime qu'on n'a pas pu lire ne permet pas de nommer la
  *     taxe.
  *
- * « MA BASE DE POSTES » (lot P) : une porte pleine largeur, sous la ligne
- * du compte — à 390 points de large, l'en-tête n'a pas la place d'un
- * second bouton à côté de « Nouveau devis ». C'est l'une des deux portes ;
+ * « MA BASE DE POSTES » (lot P) : une porte pleine largeur — sous la ligne
+ * du compte jusqu'à 2c-5a, au PIED de la liste depuis (la grille des cases
+ * vient juste sous « Nouveau devis », cahier 2c-5 v2 §5.2). C'est l'une des deux portes ;
  * l'autre est dans « Mon profil », parce que cet en-tête n'existe pas
  * pendant la toute première lecture de la liste.
  *
@@ -49,6 +51,21 @@
  * `empreintes-apercu.js` depuis l'allègement de 2c-3b-2 : ils partaient
  * d'ici dans la version publiée ; ils sont lus dans le `?` d'un ternaire sur
  * `__DEV__`, la seule forme que Metro retire du paquet publié (M0).
+ *
+ * EN CASES (2c-5a, cahier 2c-5 v2 §5.2, T35 à T40). Deux rangées de trois
+ * cases de même largeur — « Brouillons · En attente · À modifier » /
+ * « Acceptés · Refusés · Sans suite » —, chacune un bouton d'au moins 44
+ * points, 96 points réservés, qui ne sautent jamais. Le nombre d'une case
+ * vient de ce que la BASE a compté avant la coupe (`totaux`), jamais du
+ * nombre de cartes reçues. La case d'une carte est celle que la base a
+ * rendue (`rangement.zone`), jamais recalculée ici (T15). Les cartes dont
+ * le document est à ranger s'épinglent dans une BANDE au-dessus de la
+ * grille, quelle que soit la case (T38). Une case vide dit où arrive un
+ * devis ; une case coupée dit combien ne sont pas affichés ; JAMAIS
+ * « Aucun… » sous une case qui en compte (T17). La case choisie vit dans
+ * `OpusApp` (T35) : au retour d'un devis, c'est la sienne, et la liste
+ * défile jusqu'à lui. Aucune grille quand l'artisan n'a aucun devis
+ * (ECRAN-22). Les exemples d'Opus Dev passent en PIED de liste (ECRAN-16).
  *
  * LA SONDE DU PARTAGE (2c-4a) a vécu ici, dans Opus Dev, le temps de son
  * diagnostic (l'essai du 22/12 sur l'iPhone) ; elle est RETIRÉE avec 2c-4b
@@ -68,12 +85,19 @@ import {
 import { FileText, ChevronRight } from '../components/icons';
 import { CLAVIER } from '../lib/clavier';
 import {
-  PLAFOND_LISTE, origineLisible, depuisLisible, libelleCarteDevis, libelleCarteDevisValide,
+  origineLisible, depuisLisible, libelleCarteDevis, libelleCarteDevisValide,
   TEXTES_DE_LA_VALIDATION, compteDesDevis, titreDeLaListe, etatDansMesDevis, estValide, pastilleDeLaListe, jourDeValidation,
   remplirTexte, libelleDuTotalFige,
 } from '../lib/devis';
 import { dateFrancaise } from '../lib/entreprise';
 import { STATUT } from '../data/legal';
+import {
+  ZONES, TEXTES_DE_LA_REPONSE, caseDeLaCarte, nomDeLaCase, phraseDeLaCase, mentionDeLaCarte, titreDeLaBande,
+  phraseDesNonClasses,
+} from '../lib/reponse-devis';
+
+/* La grille, dans l'ordre du propriétaire (Q1) : deux rangées de trois. */
+const RANGEES_DE_LA_GRILLE = Object.freeze([ZONES.slice(0, 3), ZONES.slice(3, 6)]);
 
 /* Le fond de chaque pastille — son ENCRE se calcule (`surFond`) : écrite en
    dur, elle serait fausse le jour où ce fond change. Les fonds du cahier
@@ -93,7 +117,7 @@ export const FOND_PAR_ETAT = Object.freeze({ brouillon: C.accent2, valide: C.ink
    à choisir » : il en a un, figé dans le devis). */
 const CarteDevis = React.memo(function CarteDevis({
   id, etat = 'brouillon', numero = null, valideLe = null, objet, client, origine, total, libelleTotal, reduction = false,
-  modifie, commence, onOuvrir,
+  modifie, commence, mention = null, onOuvrir,
 }) {
   const valide = etat === 'valide' || etat === 'a_ranger';
   const fond = FOND_PAR_ETAT[etat] || FOND_PAR_ETAT.brouillon;
@@ -107,7 +131,7 @@ const CarteDevis = React.memo(function CarteDevis({
          le brouillon » ne compte que les brouillons. */
       accessibilityLabel={valide
         ? libelleCarteDevisValide({
-          numero, objet, client, libelleTotal, total, reduction, aRanger: etat === 'a_ranger',
+          numero, objet, client, libelleTotal, total, reduction, aRanger: etat === 'a_ranger', mention,
         })
         : libelleCarteDevis({
           objet, client, libelleTotal, total, reduction,
@@ -136,6 +160,9 @@ const CarteDevis = React.memo(function CarteDevis({
               <Text style={s.meta} numberOfLines={1}>{remplirTexte(TEXTES_DE_LA_VALIDATION.valideLe, valideLe)}</Text>
             ))
             : (!!commence && <Text style={s.meta} numberOfLines={1}>{`commencé le ${commence}`}</Text>)}
+          {/* 2c-5a (§5.2, ECRAN-9) : la MENTION de la case — 170 points au
+              plus, sur une ligne : la date partait la première. */}
+          {!!mention && <Text style={s.mention} numberOfLines={1}>{mention}</Text>}
         </View>
         <View style={s.droite}>
           <Text style={s.libelle}>{libelleTotal}</Text>
@@ -154,8 +181,28 @@ function Intervalle() {
   return <View style={s.intervalle} />;
 }
 
+/* UNE CASE DE LA GRILLE : un bouton d'onglet, de 44 points de haut quoi
+   qu'il arrive (la grille ne saute jamais), qui dit son nom ET son nombre ;
+   choisie, elle se remplit d'encre — et le dit à VoiceOver (`selected`,
+   `aria-selected` au navigateur), jamais par la couleur seule. */
+function CaseDeLaGrille({ zone, libelle, choisie, onChoisir }) {
+  return (
+    <Pressable
+      onPress={() => onChoisir(zone)}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: !!choisie }}
+      aria-selected={!!choisie}
+      accessibilityLabel={libelle}
+      style={({ pressed }) => [s.case_, choisie && s.caseChoisie, pressed && APPUI.plein]}
+    >
+      <Text style={[s.caseTexte, choisie && s.caseTexteChoisie]} numberOfLines={2}>{libelle}</Text>
+    </Pressable>
+  );
+}
+
 export default function DevisScreen({
-  devis = [], etat = 'vide', lus = false, tronque = false, enRetard = false, regime = null,
+  devis = [], etat = 'vide', lus = false, enRetard = false, regime = null,
+  totaux = null, zone = null, onZone = null, cible = null, onCibleVue = null,
   onRecharger, onOuvrir, onNouveau, onMaBase = null, onExemple = null, onExempleVolet = null,
 }) {
   const libelleTotal = regime === 'reel' ? 'Total TTC' : 'Total';
@@ -166,6 +213,39 @@ export default function DevisScreen({
     const d = parId.get(String(id));
     if (d && onOuvrir) onOuvrir(d);
   }, [parId, onOuvrir]);
+  const liste = React.useRef(null);
+
+  /* LES CARTES, PAR CASE — la case que la base a rendue (`caseDeLaCarte`),
+     dans l'ordre de la liste lue, jamais retriée (D.4). */
+  const parCase = React.useMemo(() => {
+    const m = new Map([...['a_ranger', ...ZONES].map((z) => [z, []]), [null, []]]);
+    for (const d of devis) {
+      const z = caseDeLaCarte(d);
+      (m.get(m.has(z) ? z : null)).push(d);
+    }
+    return m;
+  }, [devis]);
+  const t = totaux && typeof totaux === 'object' ? totaux : {};
+  const nombre = (z) => (Number.isSafeInteger(Number(t[z])) && Number(t[z]) > 0 ? Number(t[z]) : 0);
+  const choisie = ZONES.includes(zone) ? zone : 'brouillon';
+  const cartes = parCase.get(choisie) || [];
+  const bande = parCase.get('a_ranger') || [];
+  const nonClasses = parCase.get(null) || [];
+
+  /* LE DEVIS QU'ON VIENT DE QUITTER (T35) : s'il est parmi les cartes de sa
+     case, la liste défile jusqu'à lui, une fois ; s'il n'y est pas alors
+     que la case est coupée, une phrase le dit — jamais un défilement vers
+     rien. */
+  const indexCible = cible && cible.zone === choisie ? cartes.findIndex((d) => String(d.id) === String(cible.id)) : -1;
+  const cibleCachee = !!cible && cible.zone === choisie && indexCible < 0 && nombre(choisie) > cartes.length;
+  React.useEffect(() => {
+    if (indexCible < 0 || !liste.current) return undefined;
+    const minuterie = setTimeout(() => {
+      try { liste.current.scrollToIndex({ index: indexCible, viewPosition: 0.3, animated: true }); } catch (e) { /* plus haut */ }
+      if (onCibleVue) onCibleVue();
+    }, 50);
+    return () => clearTimeout(minuterie);
+  }, [indexCible, onCibleVue]);
 
   if ((etat === 'chargement' || etat === 'vide') && devis.length === 0) {
     return (
@@ -175,6 +255,18 @@ export default function DevisScreen({
       </View>
     );
   }
+
+  /* UNE RELECTURE RATÉE NE VIDE PAS L'ÉCRAN DE TRAVAIL (relecture « écran »
+     des étapes 4 à 7, B3) : la liste est relue à chaque retour d'un devis, et
+     sur un chantier le réseau va et vient. Ce qui a déjà été lu RESTE, sous
+     une rangée qui dit qu'il n'est pas à jour. « Lecture impossible » plein
+     écran, seulement quand rien n'a jamais été lu. */
+  const echec = etat === 'echec';
+  const garderLaListe = echec && lus;
+  /* AUCUN DEVIS DU TOUT (ECRAN-22) : ni grille, ni bande — la phrase qui
+     dit ce qu'est « Mes devis » et où arrive un devis. Jugé sur ce que la
+     base a COMPTÉ, pas sur des cartes : une case coupée n'est pas vide. */
+  const aucun = !echec && devis.length === 0 && ['a_ranger', ...ZONES].every((z) => nombre(z) === 0);
 
   const vide = etat === 'echec'
     ? (
@@ -198,14 +290,6 @@ export default function DevisScreen({
       </EmptyState>
     );
 
-  /* UNE RELECTURE RATÉE NE VIDE PAS L'ÉCRAN DE TRAVAIL (relecture « écran »
-     des étapes 4 à 7, B3) : la liste est relue à chaque retour d'un devis, et
-     sur un chantier le réseau va et vient. Ce qui a déjà été lu RESTE, sous
-     une rangée qui dit qu'il n'est pas à jour. « Lecture impossible » plein
-     écran, seulement quand rien n'a jamais été lu. */
-  const echec = etat === 'echec';
-  const garderLaListe = echec && lus;
-
   /* LE COMPTE NE SE DIT QUE D'UNE LECTURE RÉUSSIE : au-dessus de « Lecture
      impossible », « 0 brouillon » disait exactement « Aucun devis » — ce que
      la règle interdit (B2). Depuis 2c-3b-4a, il dit les trois états, chaque
@@ -213,6 +297,39 @@ export default function DevisScreen({
      dès qu'un devis validé est dans la liste gardée, « Mes brouillons »
      autrement. */
   const compte = etat === 'ok' ? compteDesDevis(devis) : '';
+
+  /* UNE CARTE — écrite UNE fois, pour la bande comme pour la liste (le nom
+     figé du client et le libellé de son total ne s'écrivent qu'ici). */
+  const carte = (item) => (
+    <CarteDevis
+      id={item.id}
+      etat={etatDansMesDevis(item) || 'brouillon'}
+      numero={item.numero}
+      valideLe={jourDeValidation(item)}
+      objet={item.objet}
+      /* LE NOM DU CARNET NE VA QU'AUX BROUILLONS (relecture ÉCRAN-1 de
+         2c-3b-4a) : celui d'un devis validé est FIGÉ dans son bloc, et
+         la fiche du carnet peut avoir été renommée depuis — la carte
+         aurait dit un autre nom que la fiche du même devis.
+         2c-3b-4b (décision 4, plan v2 §D.6, M-14) : la carte d'un devis
+         validé dit le nom FIGÉ, lu par la projection (`item.fige`) ;
+         illisible → aucun nom, JAMAIS celui du carnet d'aujourd'hui. Son
+         libellé de total suit le régime FIGÉ ; un brouillon garde celui
+         d'aujourd'hui. */
+      client={estValide(item) ? (item.fige ? item.fige.clientNom : null) : (item.client && item.client.nom)}
+      origine={origineLisible(item)}
+      total={item.totalTtcCentimes}
+      libelleTotal={estValide(item) ? libelleDuTotalFige(item.fige ? item.fige.regime : null) : libelleTotal}
+      reduction={Number(item.remiseHtCentimes) > 0}
+      modifie={depuisLisible(item.modifieLe)}
+      commence={dateFrancaise(item.createdAt)}
+      mention={estValide(item) ? mentionDeLaCarte(item.rangement) : null}
+      onOuvrir={ouvrir}
+    />
+  );
+
+  const phraseCase = phraseDeLaCase(choisie, { total: nombre(choisie), affichees: cartes.length });
+  const titreBande = titreDeLaBande(bande.length);
   const entete = (
     <View style={s.entete}>
       <View style={s.ligneHaut}>
@@ -221,6 +338,70 @@ export default function DevisScreen({
         </Text>
         <BtnMain label="Nouveau devis" onPress={onNouveau} />
       </View>
+      {garderLaListe && (
+        <View style={s.nonActualisee} accessibilityLiveRegion="polite">
+          <Text style={s.nonActualiseeTexte}>
+            {enRetard
+              ? 'Liste non actualisée : la base n’est pas encore à jour pour les devis. Ce qui est affiché date de votre dernière lecture.'
+              : 'Liste non actualisée : vos devis n’ont pas pu être relus. Ce qui est affiché date de votre dernière lecture.'}
+          </Text>
+          {!!onRecharger && <BtnOutline label="Réessayer" onPress={onRecharger} />}
+        </View>
+      )}
+      {/* LA BANDE (T38) : au-dessus de la grille, quelle que soit la case —
+          au navigateur, la phrase qui dit que le document se range sur
+          iPhone. */}
+      {!aucun && bande.length > 0 && (
+        <View style={s.bande}>
+          <Text style={s.bandeTitre}>{titreBande}</Text>
+          {Platform.OS !== 'ios' && <Text style={s.phraseCase}>{TEXTES_DE_LA_REPONSE.bandeSurIphone}</Text>}
+          {bande.map((d) => <View key={String(d.id)}>{carte(d)}</View>)}
+        </View>
+      )}
+      {/* LA GRILLE (T36, ECRAN-1) : deux rangées de trois cases égales. */}
+      {!aucun && (
+        <View style={s.grille} accessibilityRole="tablist">
+          {RANGEES_DE_LA_GRILLE.map((rangee) => (
+            <View key={rangee.join('-')} style={s.rangee}>
+              {rangee.map((z) => (
+                <CaseDeLaGrille
+                  key={z}
+                  zone={z}
+                  libelle={nomDeLaCase(z, t)}
+                  choisie={z === choisie}
+                  onChoisir={(x) => { if (onZone) onZone(x); }}
+                />
+              ))}
+            </View>
+          ))}
+        </View>
+      )}
+      {/* Une carte que cette version ne sait pas classer : montrée, et dite
+          — jamais une case inventée. */}
+      {!aucun && nonClasses.length > 0 && (
+        <View style={s.bande}>
+          <Text style={s.phraseCase}>{phraseDesNonClasses(nonClasses.length)}</Text>
+          {nonClasses.map((d) => <View key={String(d.id)}>{carte(d)}</View>)}
+        </View>
+      )}
+      {!aucun && cibleCachee && <Text style={s.phraseCase} accessibilityLiveRegion="polite">{TEXTES_DE_LA_REPONSE.cibleCachee}</Text>}
+      {/* Une case VIDE dit où arrive un devis (T17) — sous la grille. */}
+      {!aucun && cartes.length === 0 && !!phraseCase && <Text style={s.phraseCase}>{phraseCase}</Text>}
+    </View>
+  );
+
+  /* LE PIED : une case COUPÉE dit combien ne sont pas affichés (T17) — elle
+     ne dit jamais « Aucun… » quand son total est positif ; puis les exemples
+     d'Opus Dev (ECRAN-16 : en tête, sous huit boutons, la première carte
+     tombait à y = 666). */
+  const pied = (
+    <View style={s.piedBoite}>
+      {cartes.length > 0 && !!phraseCase && <Text style={s.pied}>{phraseCase}</Text>}
+      {/* « MA BASE DE POSTES » DESCEND AU PIED (2c-5a) : le cahier v2 (§5.2)
+          veut l'en-tête réduit au titre et à « Nouveau devis », PUIS la
+          grille — à 320 × 568, la porte poussait la seconde rangée de
+          cases sous la barre d'onglets (MESURÉ au navigateur). La seconde
+          porte reste dans « Mon profil ». */}
       {!!onMaBase && (
         <BtnOutline
           label="Ma base de postes"
@@ -228,6 +409,7 @@ export default function DevisScreen({
           onPress={onMaBase}
         />
       )}
+
       {/* Jamais sur Android : l'aperçu en pages A4 se fait sur iPhone, et un
           exemple y finirait sur « mettez Opus à jour », qui est faux
           (relectures « technique » et « écran » du 27/11). */}
@@ -249,70 +431,30 @@ export default function DevisScreen({
           )}
         </View>
       )}
-      {garderLaListe && (
-        <View style={s.nonActualisee} accessibilityLiveRegion="polite">
-          <Text style={s.nonActualiseeTexte}>
-            {enRetard
-              ? 'Liste non actualisée : la base n’est pas encore à jour pour les devis. Ce qui est affiché date de votre dernière lecture.'
-              : 'Liste non actualisée : vos devis n’ont pas pu être relus. Ce qui est affiché date de votre dernière lecture.'}
-          </Text>
-          {!!onRecharger && <BtnOutline label="Réessayer" onPress={onRecharger} />}
-        </View>
-      )}
     </View>
   );
-
-  /* LA TRONCATURE SE DIT — et elle se dit de ce que la LECTURE a rendu
-     (`tronque` : la base avait plus de PLAFOND_LISTE devis), jamais d'un
-     compte de cartes : 200 devis exactement ne sont pas une liste coupée.
-     ET ELLE DIT L'ORDRE RÉEL (relecture CODE-2 de 2c-3b-4a) : depuis 4a, la
-     base range d'abord ce qui est à ranger, puis TOUS les brouillons, puis
-     les devis validés — « vos 200 devis les plus récents » était faux dès
-     que la liste était coupée (des brouillons anciens montrés, des devis
-     validés récents cachés). */
-  const pied = tronque
-    ? <Text style={s.pied}>{remplirTexte(TEXTES_DE_LA_VALIDATION.piedTronque, PLAFOND_LISTE)}</Text>
-    : null;
 
   return (
     <FlatList
       {...CLAVIER}
-      data={echec && !garderLaListe ? [] : devis}
+      ref={liste}
+      data={(echec && !garderLaListe) || aucun ? [] : cartes}
       keyExtractor={(d) => String(d.id)}
-      renderItem={({ item }) => (
-        <CarteDevis
-          id={item.id}
-          etat={etatDansMesDevis(item) || 'brouillon'}
-          numero={item.numero}
-          valideLe={jourDeValidation(item)}
-          objet={item.objet}
-          /* LE NOM DU CARNET NE VA QU'AUX BROUILLONS (relecture ÉCRAN-1 de
-             2c-3b-4a) : celui d'un devis validé est FIGÉ dans son bloc, et
-             la fiche du carnet peut avoir été renommée depuis — la carte
-             aurait dit un autre nom que la fiche du même devis.
-             2c-3b-4b (décision 4, plan v2 §D.6, M-14) : la carte d'un devis
-             validé dit le nom FIGÉ, lu par la projection (`item.fige`) ;
-             illisible → aucun nom, JAMAIS celui du carnet d'aujourd'hui. Son
-             libellé de total suit le régime FIGÉ ; un brouillon garde celui
-             d'aujourd'hui. */
-          client={estValide(item) ? (item.fige ? item.fige.clientNom : null) : (item.client && item.client.nom)}
-          origine={origineLisible(item)}
-          total={item.totalTtcCentimes}
-          libelleTotal={estValide(item) ? libelleDuTotalFige(item.fige ? item.fige.regime : null) : libelleTotal}
-          reduction={Number(item.remiseHtCentimes) > 0}
-          modifie={depuisLisible(item.modifieLe)}
-          commence={dateFrancaise(item.createdAt)}
-          onOuvrir={ouvrir}
-        />
-      )}
+      renderItem={({ item }) => carte(item)}
       ListHeaderComponent={entete}
       ListHeaderComponentStyle={s.enteteBoite}
-      ListEmptyComponent={vide}
+      ListEmptyComponent={echec || aucun ? vide : null}
       ListFooterComponent={pied}
       ItemSeparatorComponent={Intervalle}
       initialNumToRender={8}
       maxToRenderPerBatch={8}
       windowSize={5}
+      /* Le devis à montrer n'est pas encore mesuré : on approche, puis on
+         recale — jamais une erreur. */
+      onScrollToIndexFailed={(x) => {
+        if (!liste.current) return;
+        try { liste.current.scrollToOffset({ offset: Math.max(0, x.averageItemLength * x.index), animated: false }); } catch (e) { /* rien */ }
+      }}
       contentContainerStyle={s.contenu}
     />
   );
@@ -353,7 +495,30 @@ const s = StyleSheet.create({
   libelle: { fontFamily: F.inter, fontSize: T.micro, color: C.muted },
   pied: {
     fontFamily: F.inter, fontSize: T.petit, color: C.muted, textAlign: 'center',
-    marginTop: S.md, lineHeight: interligne(T.petit),
+    lineHeight: interligne(T.petit),
+  },
+  piedBoite: { gap: S.md, marginTop: S.md },
+  /* 2c-5a — LA GRILLE : 2 × 44 points + l'intervalle = 96 points, réservés
+     quoi qu'il arrive. Une case FLOTTE (on appuie dessus) : arrondie. */
+  grille: { gap: S.sm },
+  rangee: { flexDirection: 'row', gap: S.sm },
+  case_: {
+    flex: 1, minWidth: 0, height: TOUCHE, justifyContent: 'center', alignItems: 'center', paddingHorizontal: S.xs,
+    borderWidth: 1, borderColor: C.bordChamp, borderRadius: R.doux, backgroundColor: C.surface,
+  },
+  caseChoisie: { backgroundColor: C.ink, borderColor: C.ink },
+  caseTexte: {
+    fontFamily: F.oswald6, fontSize: T.petit, color: C.ink, textAlign: 'center', lineHeight: interligne(T.petit),
+  },
+  caseTexteChoisie: { color: surFond(C.ink) },
+  /* La bande des documents à ranger : ses cartes gardent leur pastille
+     orange pâle (« Document à ranger ») — la couleur de ce qui attend. */
+  bande: { gap: S.sm },
+  bandeTitre: { fontFamily: F.oswald6, fontSize: T.corps, color: C.ink },
+  phraseCase: { fontFamily: F.inter, fontSize: T.petit, color: C.muted, lineHeight: interligne(T.petit) },
+  /* La mention de la carte : 170 points au plus (ECRAN-9). */
+  mention: {
+    fontFamily: F.inter6, fontSize: T.petit, color: C.ink, lineHeight: interligne(T.petit), maxWidth: 170, marginTop: S.xs,
   },
   attente: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: S.sm, backgroundColor: C.bg },
   attenteTexte: { fontFamily: F.inter, fontSize: T.corps, color: C.muted },

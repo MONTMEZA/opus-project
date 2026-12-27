@@ -9272,12 +9272,17 @@ export function jourDeValidation(devis) {
  */
 export function libelleCarteDevisValide({
   numero = null, objet = null, client = null, libelleTotal = 'Total', total = null, reduction = false, aRanger = false,
+  mention = null,
 } = {}) {
   const T = TEXTES_DE_LA_VALIDATION;
   const montant = present(total) ? centimesLisibles(total) : 'montant inconnu';
+  /* 2c-5a (cahier v2 §5.2, ECRAN-10) : la MENTION de la carte (« Valable
+     jusqu’au … », « Accord du … »…, `mentionDeLaCarte`) entre aussi dans ce
+     que VoiceOver dit — l'étiquette REMPLACE celles des enfants. */
   return `${remplirTexte(T.carteValide, numero || T.sansNumero, objet || 'sans objet')}`
     + `${client ? `, ${client}` : ''}, ${libelleTotal} ${montant}`
-    + `${reduction ? ', réduction comprise' : ''}${aRanger ? T.carteARanger : ''}`;
+    + `${reduction ? ', réduction comprise' : ''}${aRanger ? T.carteARanger : ''}`
+    + `${mention ? `, ${mention}` : ''}`;
 }
 
 /**
@@ -9572,21 +9577,47 @@ export function estUnFichierDuDevis(nom, devisId) {
  * FAITE TOURNER : `retire`, il part ; sinon il remplace sa ligne (ou entre),
  * avec l'heure de la base quand on la connaît (`d.modifieLe`), sinon
  * `maintenant` ; son état : celui qu'il porte, sinon celui de son statut,
- * sinon celui qu'il avait ; et la liste reprend l'ORDRE DE LA BASE
- * (`trierCommeLaBase`) — un brouillon enregistré ne passe pas devant un
- * « Document à ranger ». Rend une copie.
+ * sinon celui qu'il avait. Rend une copie.
+ *
+ * DEPUIS 2c-5a (cahier v2 §5.2, T40, CONTROLES-8), IL NE RANGE PLUS QUE LES
+ * BROUILLONS. La case et l'ordre d'un devis VALIDÉ ne viennent que de la
+ * BASE (la section 57 : « En attente » par fin de validité, « Sans suite »
+ * à rebours…) ; une seconde écriture de cet ordre au téléphone finirait par
+ * diverger. Donc :
+ *   - un devis validé garde SA place (remplacé là où il est ; ajouté à la
+ *     fin s'il n'y était pas — la liste est RELUE au retour d'un devis) ;
+ *   - les brouillons, et eux seuls, se rangent entre eux par date de
+ *     modification décroissante (la règle de « Brouillons », ligne 1 de la
+ *     case) : un brouillon enregistré remonte en tête de sa case ; ils
+ *     reprennent les places qu'occupaient déjà des brouillons (un brouillon
+ *     nouveau ajoute la sienne à la fin) — les cases se FILTRENT à l'écran,
+ *     l'ordre entre deux cases ne se voit pas.
+ * Les nombres des cases se déduisent ensuite des cartes (`totauxAffiches`,
+ * `reponse-devis.js`) : +1 dans « Brouillons » pour un brouillon nouveau,
+ * −1 dans sa case pour un devis retiré — jamais un compteur qu'on incrémente.
  */
 export function rangerDansMesDevis(liste, d, { retire = false, maintenant = null } = {}) {
   const l = Array.isArray(liste) ? liste : [];
   if (!d || d.id == null) return l;
-  const autres = l.filter((x) => String(x.id) !== String(d.id));
-  if (retire) return autres;
-  const avant = l.find((x) => String(x.id) === String(d.id)) || {};
+  if (retire) return l.filter((x) => String(x.id) !== String(d.id));
+  const i = l.findIndex((x) => String(x.id) === String(d.id));
+  const avant = i >= 0 ? l[i] : {};
   const range = { ...avant, ...d, modifieLe: d.modifieLe || maintenant };
   const etat = (d.etat !== undefined ? d.etat : null) || (d.statut ? etatDansMesDevis({ statut: d.statut }) : null)
     || avant.etat || etatDansMesDevis(range);
-  return trierCommeLaBase([{ ...range, etat }, ...autres].map((x) => ({ devis: x, etat: x.etat })))
-    .map((x) => x.devis);
+  const ligne = { ...range, etat };
+  const copie = l.slice();
+  if (i >= 0) copie[i] = ligne;
+  else copie.push(ligne);
+  if (etat !== 'brouillon') return copie;
+  const places = [];
+  const brouillons = [];
+  copie.forEach((x, k) => {
+    if (x && x.etat === 'brouillon') { places.push(k); brouillons.push(x); }
+  });
+  const ranges = trierCommeLaBase(brouillons.map((x) => ({ devis: x, etat: x.etat }))).map((x) => x.devis);
+  places.forEach((k, n) => { copie[k] = ranges[n]; });
+  return copie;
 }
 
 /* ================================================================== */

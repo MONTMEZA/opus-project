@@ -78,6 +78,15 @@ import FeuilleBas from '../components/FeuilleBas';
 import AfficheurPdf from '../components/AfficheurPdf';
 /* 2c-4b : le volet de l'envoi — un composant de présentation pur. */
 import VoletEnvoi from '../components/VoletEnvoi';
+/* 2c-5a (cahier 2c-5 v2 §5.3, §5.4, T20) : LA RÉPONSE DU CLIENT — ses deux
+   lignes, son bouton, la phrase de plus de la suppression et le mode plein
+   écran « Qu’a répondu votre client ? ». L'UNIQUE import de plus que le
+   cahier permet à cette fiche : aucun effet ni aucun `api.<nom>` de plus —
+   le rangement est lu par `OpusApp` (`reponseDuClient`), et l'écriture passe par
+   son rappel (`onEcrireLaReponse`), qui rend la ligne écrite. */
+import LigneDeValidite, {
+  LigneDeLaReponse, BoutonDeLaReponse, PhraseDeLaSuppression, ModeDeLaReponse,
+} from '../components/ReponseDuDevis';
 import { TEXTES_DE_L_ECRAN } from '../lib/etapes-apercu';
 import { FOND_PAR_ETAT } from './DevisScreen';
 import * as api from '../lib/api';
@@ -128,9 +137,14 @@ const octetsDuBloc = (bloc) => {
  * (la purge de « Ranger le document » les garde) ; `onDocumentRange(id,
  * phrase)` : le document vient d'être rangé — `OpusApp` dit le bandeau vert
  * et relit « Mes devis ».
+ * 2c-5a : `reponseDuClient` — `{ etat, rangement }`, le rangement de ce devis LU
+ * par `OpusApp` (`api.rangementDuDevis`), ou `null` ; `onEcrireLaReponse(id,
+ * saisie)` — noter, changer ou retirer la réponse du client, par `OpusApp`
+ * (le verrou du devis, puis la relecture de « Mes devis ») ; il rend
+ * l'issue de l'écriture, avec la ligne écrite.
  */
 export default function FicheDevisValide({
-  devis, onSupprime, onRevenir, aRanger = null, onDocumentRange = null,
+  devis, onSupprime, onRevenir, aRanger = null, onDocumentRange = null, reponseDuClient = null, onEcrireLaReponse = null,
 }) {
   const id = devis && devis.id ? devis.id : null;
   const [relire, setRelire] = useState(0);
@@ -174,6 +188,11 @@ export default function FicheDevisValide({
   /* Le dernier échec de « Rouvrir » dit « Réessayez » : un bouton « Réessayer »
      sous lui (T27). */
   const [reessayerRouvrir, setReessayerRouvrir] = useState(false);
+  /* 2c-5a (§5.4, T37) : le mode « Qu’a répondu votre client ? », qui
+     REMPLACE le contenu de la fiche (comme le volet de l'envoi) ; et ce
+     qu'il laisse à dire en revenant (« modifiée entre-temps »). */
+  const [modeReponse, setModeReponse] = useState(false);
+  const [avisReponse, setAvisReponse] = useState(null);
   /* Le document rouvert sans empreinte MD5 dans son bloc (un eTag d'une
      autre forme) : seule la taille a été comparée, et l'écran du document
      le dit au-dessus de lui (T12 : « la taille et l'avis »). */
@@ -606,6 +625,43 @@ export default function FicheDevisValide({
     evenement({ type: 'retour' });
   }, [evenement]);
 
+  /* ================================================================ */
+  /*  LA RÉPONSE DU CLIENT (2c-5a, cahier v2 §5.4, T20, T37)            */
+  /* ================================================================ */
+
+  /* « Noter la réponse de votre client » : le mode s'ouvre — jamais
+     pendant un autre geste de la fiche (le verrou, une préparation
+     d'envoi, une suppression). */
+  const ouvrirLaReponse = () => {
+    if (verrou.current || occupee) return;
+    setAvisReponse(null);
+    setModeReponse(true);
+  };
+  /* « ‹ Devis » du mode : la fiche revient, rien n'est écrit. */
+  const fermerLaReponse = () => { setModeReponse(false); };
+  /* L'écriture : par le rappel d'`OpusApp`, qui prend le verrou du devis ;
+     le verrou de la fiche est tenu pendant ce temps (aucun autre geste ne
+     part). Ne lève jamais : un refus inattendu se dit dans le mode. */
+  const ecrireLaReponse = async (saisie) => {
+    if (!onEcrireLaReponse || !lu || !lu.devis) return { ok: false, erreur: null, definitif: true };
+    if (verrou.current) return { ok: false, phrase: TX.gesteEnCours, definitif: false };
+    verrou.current = true;
+    try {
+      return await onEcrireLaReponse(lu.devis.id, saisie);
+    } catch (e) {
+      return { ok: false, erreur: e, definitif: false };
+    } finally {
+      verrou.current = false;
+    }
+  };
+  /* Le mode a fini : la fiche reprend sa place ; `phrase` (« modifiée
+     entre-temps ») s'affiche sous la réponse, qu'`OpusApp` relit. */
+  const reponseEcrite = (phrase) => {
+    if (!monte.current) return;
+    setModeReponse(false);
+    setAvisReponse(phrase || null);
+  };
+
   /* LE DOCUMENT OUVERT, À LA PLACE DE LA FICHE : « ‹ Devis » le ferme (et
      efface son fichier). */
   if (ouvert) {
@@ -634,6 +690,23 @@ export default function FicheDevisValide({
     return (
       <View style={s.ecran}>
         <VoletEnvoi contenu={contenuDuVolet(envoi)} onRetour={retourDuVolet} onBouton={toucherUnBouton} />
+      </View>
+    );
+  }
+
+  /* LE MODE « QU’A RÉPONDU VOTRE CLIENT ? », À LA PLACE DU CONTENU DE LA
+     FICHE (T37) — seulement sur une fiche LUE. */
+  if (modeReponse && lu && lu.devis) {
+    return (
+      <View style={s.ecran}>
+        <ModeDeLaReponse
+          reponse={reponseDuClient}
+          retourTexte={TEXTES_DE_L_ECRAN.retour}
+          retourVoix={TEXTES_DE_L_ECRAN.retourVoix}
+          onRetour={fermerLaReponse}
+          onEcrire={ecrireLaReponse}
+          onFini={reponseEcrite}
+        />
       </View>
     );
   }
@@ -673,6 +746,12 @@ export default function FicheDevisValide({
   }
 
   const fond = FOND_PAR_ETAT[fiche.etat] || FOND_PAR_ETAT.valide;
+  /* 2c-5a : le document a-t-il été rangé UNE fois au moins (T4, la
+     définition de la base : le bloc porte un chemin) ? Jamais rangé : on ne
+     note pas de réponse. Et la validité vient du bloc figé. */
+  const jamaisRange = !(lu.bloc && lu.bloc.document_chemin);
+  const joursDeValidite = Number(lu.bloc && lu.bloc.instantane && lu.bloc.instantane.devis
+    ? lu.bloc.instantane.devis.validite_jours : null);
   return (
     <View style={s.ecran}>
       <ScrollView style={s.defile} contentContainerStyle={s.contenu}>
@@ -683,7 +762,13 @@ export default function FicheDevisValide({
               <Text style={[s.pastilleTexte, { color: surFond(fond) }]}>{fiche.pastille}</Text>
             </View>
           </View>
-          {!!fiche.date && <Text style={s.meta}>{fiche.date}</Text>}
+          {/* 2c-5a (§5.3) : la validité, à la place de la date (la date
+              d'avant tant que le rangement ne se lit pas). */}
+          <LigneDeValidite
+            reponse={reponseDuClient}
+            validiteJours={Number.isInteger(joursDeValidite) ? joursDeValidite : null}
+            dateDeRepli={fiche.date}
+          />
           {!!fiche.client && <Text style={s.client}>{fiche.client}</Text>}
           <Text style={s.objet}>{fiche.objet}</Text>
           {!!fiche.total && (
@@ -692,6 +777,8 @@ export default function FicheDevisValide({
               <Text style={s.totalMontant}>{fiche.total}</Text>
             </View>
           )}
+          {/* 2c-5a (§5.3) : la réponse notée, sous le total, sans appui. */}
+          <LigneDeLaReponse reponse={reponseDuClient} jamaisRange={jamaisRange} avis={avisReponse} />
         </View>
         <Text style={s.phrase}>{TX.ficheFige}</Text>
         {fiche.essai && <Text style={s.phrase}>{TX.ficheEssai}</Text>}
@@ -706,6 +793,11 @@ export default function FicheDevisValide({
         {doc.reessayer && <BtnOutline label={TX.ficheReessayer} onPress={() => setRelire((n) => n + 1)} />}
         {!!echecDocument && <Text style={s.erreur}>{echecDocument}</Text>}
         {reessayerRouvrir && <BtnOutline label={TE.reessayer} disabled={occupee} onPress={rouvrir} />}
+        {/* 2c-5a (§5.3) : « Noter la réponse de votre client » ou « Changer
+            la réponse notée », bordé, APRÈS les boutons du document et
+            avant « Supprimer » ; absent tant que le document n'a jamais été
+            rangé. */}
+        <BoutonDeLaReponse reponse={reponseDuClient} jamaisRange={jamaisRange} disabled={occupee} onPress={ouvrirLaReponse} />
         {/* L'ÉCHEC SE LIT AU-DESSUS DU BOUTON (relecture ÉCRAN-2 de 2c-3b-4a,
             mesuré à 320 × 568) : posé dessous, il tombait sous la barre
             d'onglets, coupé ou invisible, et seule la pastille changeait. */}
@@ -724,6 +816,9 @@ export default function FicheDevisValide({
       {feuille && (
         <FeuilleBas titre={TX.suppressionTitre} onFermer={fermerFeuille}>
           <Text style={s.phrase}>{remplirTexte(TX.suppressionCorps, fiche.numero)}</Text>
+          {/* 2c-5a (Q4 = A, ECRAN-5) : ce que la suppression ne défait pas —
+              l'offre qui court, ou le contrat d'un devis noté accepté. */}
+          <PhraseDeLaSuppression reponse={reponseDuClient} />
           <View style={s.boutons}>
             <BtnMain
               block

@@ -1035,8 +1035,12 @@ console.log('\nSur le TÉLÉPHONE, une coupure se dit en français (le fetch d�
   JSON.stringify(succes.sort()) === JSON.stringify(['onDocumentRange:true', 'retour.reussite:true']) && appelsEchec.length === 1
     && /\{!!echecDocument && <Text style=\{s\.erreur\}>\{echecDocument\}<\/Text>\}/.test(fiche)
     && /erreur:\s*\{[^}]*color:\s*C\.bad/.test(fiche)
+    /* 2c-5a (constructeur 3, T20), CHANGÉ EN LE DISANT : `documentRange`
+       relit AUSSI le rangement de la fiche (rangé, le devis quitte la
+       bande et sa réponse peut se noter) — une lecture, pas un bandeau. */
     && !!range && JSON.stringify(range.body.statements.map((x) => imp(x, APP)))
-      === JSON.stringify(['if (phrase) showBanner(phrase);', "if (devisLus && devisEtat !== 'chargement') chargerDevis();"]),
+      === JSON.stringify(['if (phrase) showBanner(phrase);', "if (devisLus && devisEtat !== 'chargement') chargerDevis();",
+        'lireLeRangementDeLaFiche(id, { discret: true });']),
   `${JSON.stringify(succes)} ; ${appelsEchec.length} échec(s)`);
 }
 

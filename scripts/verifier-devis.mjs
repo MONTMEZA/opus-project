@@ -1308,6 +1308,9 @@ console.log('\n  5. les lignes rangées, les demandes, le régime, les phrases d
        comme les autres ; 2b-6 (cahier §2.8 bis) : la carte « Énergie et label
        RGE », de même. */
     'src/components/DechetsDevis.js', 'src/components/EnergieDevis.js',
+    /* 2c-5a (constructeur 3) : le bloc de la réponse du client sur la fiche,
+       et son mode plein écran. */
+    'src/components/ReponseDuDevis.js',
     /* 2b-6, relecture (banc des sabotages, S44 et S44c) : la liste était
        écrite à la main, et rien ne disait qu'elle était COMPLÈTE — retirer
        la carte « Énergie et label RGE » de la liste, puis y écrire « un an »
@@ -7048,10 +7051,18 @@ console.log('\n  29. « Mes devis » : la pastille, la troncature, l’échec');
      la liste était coupée. Le pied dit l'ORDRE RÉEL, par
      `TEXTES_DE_LA_VALIDATION.piedTronque` (sa copie, en toutes lettres, en
      B.1), avec `PLAFOND_LISTE` ; l'ancienne phrase ne revient pas. */
-  verifier('le pied de troncature dépend de `tronque` (ce que la lecture a rendu), et le DIT avec `PLAFOND_LISTE` — par '
-    + '`piedTronque`, qui dit l’ordre RÉEL de la base (CODE-2), jamais « vos 200 devis les plus récents »',
-    /const pied = tronque\s*\?\s*<Text style=\{s\.pied\}>\{remplirTexte\(TEXTES_DE_LA_VALIDATION\.piedTronque, PLAFOND_LISTE\)\}<\/Text>\s*:\s*null;/
-      .test(sansCommentairesJs(ECR.liste))
+  /* 2c-5a (constructeur 3, 27/12), CHANGÉE EN LE DISANT (cahier v2 §5.2,
+     T17) : « Le pied de 2c-3b-4a (`piedTronque`) disparaît ». La coupe se dit
+     désormais PAR CASE : la phrase de la case (`phraseDeLaCase`, qui compare
+     le total compté par la BASE avant la coupe aux cartes reçues) dans le
+     pied quand la case a des cartes, sous la grille quand elle n'en a pas —
+     jamais d'un compte de cartes seul. */
+  verifier('la coupe se dit PAR CASE (2c-5a, T17) : `piedTronque` a quitté l’écran, la phrase de la case vient de `phraseDeLaCase` '
+    + '(le total compté par la base, et les cartes reçues), dans le pied quand la case a des cartes, sous la grille sinon',
+    !/piedTronque|PLAFOND_LISTE/.test(sansCommentairesJs(ECR.liste))
+    && /const phraseCase = phraseDeLaCase\(choisie, \{ total: nombre\(choisie\), affichees: cartes\.length \}\);/.test(ECR.liste)
+    && /\{cartes\.length > 0 && !!phraseCase && <Text style=\{s\.pied\}>\{phraseCase\}<\/Text>\}/.test(ECR.liste)
+    && /\{!aucun && cartes\.length === 0 && !!phraseCase && <Text style=\{s\.phraseCase\}>\{phraseCase\}<\/Text>\}/.test(ECR.liste)
     && !/plus récents\. Les plus anciens|Les plus anciens ne sont pas affichés/.test(sansCommentairesJs(ECR.liste))
     && /ListFooterComponent=\{pied\}/.test(ECR.liste));
   const iVide = ECR.liste.indexOf("const vide = etat === 'echec'");
@@ -7071,7 +7082,10 @@ console.log('\n  29. « Mes devis » : la pastille, la troncature, l’échec');
      d'une lecture réussie : la même règle, une autre écriture. */
   /const compte = etat === 'ok' \? compteDesDevis\(devis\) : '';/.test(ECR.liste) && /\{compte \|\| titreDeLaListe\(devis\)\}/.test(ECR.liste)
     && /const garderLaListe = echec && lus;/.test(ECR.liste)
-    && /data=\{echec && !garderLaListe \? \[\] : devis\}/.test(ECR.liste) && /Liste non actualisée/.test(ECR.liste)
+    /* 2c-5a, CHANGÉ EN LE DISANT : la liste ne montre que les cartes de la
+       CASE choisie (`cartes`), et rien quand l'artisan n'a aucun devis
+       (`aucun`, ECRAN-22) — la même règle de l'échec. */
+    && /data=\{\(echec && !garderLaListe\) \|\| aucun \? \[\] : cartes\}/.test(ECR.liste) && /Liste non actualisée/.test(ECR.liste)
     && /garderLaListe && \([\s\S]{0,700}label="Réessayer"/.test(ECR.liste) && /lus=\{devisLus\}/.test(APP29)
     && /setDevisLus\(true\)/.test(APP29)
     && /messageClair\(e, "Vos devis n'ont pas pu être lus", \{ rienAffiche: !devisLus \}\)/.test(APP29));
@@ -8086,7 +8100,11 @@ console.log('\n  35. le lot 2a — les conditions, FAITES TOURNER');
          devis VALIDÉ a son propre libellé, au préfixe distinct (« Ouvrir le
          devis validé … ») — « Ouvrir le brouillon » ne compte que les
          brouillons, et `mesure-devis` en dépend. */
-      && /accessibilityLabel=\{valide\s*\?\s*libelleCarteDevisValide\(\{\s*numero, objet, client, libelleTotal, total, reduction, aRanger: etat === 'a_ranger',\s*\}\)\s*:\s*libelleCarteDevis\(\{\s*objet, client, libelleTotal, total, reduction,\s*\}\)\}/.test(ecranDevis)
+      /* 2c-5a (ECRAN-10), CHANGÉ EN LE DISANT : la MENTION de la case entre
+         dans l'étiquette d'un devis validé. */
+      && /accessibilityLabel=\{valide\s*\?\s*libelleCarteDevisValide\(\{\s*numero, objet, client, libelleTotal, total, reduction, aRanger: etat === 'a_ranger', mention,\s*\}\)\s*:\s*libelleCarteDevis\(\{\s*objet, client, libelleTotal, total, reduction,\s*\}\)\}/.test(ecranDevis)
+      && n(D.libelleCarteDevisValide({ numero: 'DEV-2026-0003', objet: 'Toit', total: 100, mention: 'Accord du 05/01/2027' }))
+        === 'Ouvrir le devis validé DEV-2026-0003, Toit, Total 1,00 €, Accord du 05/01/2027'
       && n(D.libelleCarteDevisValide({ numero: 'DEV-2026-0001', objet: 'Ballon', client: 'M. X', libelleTotal: 'Total TTC', total: 151630, aRanger: true }))
         === 'Ouvrir le devis validé DEV-2026-0001, Ballon, M. X, Total TTC 1 516,30 €, document à ranger'
       && n(D.libelleCarteDevisValide({ numero: 'DEV-2026-0002', objet: 'Enduit', total: 0 })) === 'Ouvrir le devis validé DEV-2026-0002, Enduit, Total 0,00 €');
@@ -18778,7 +18796,10 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
      (`documentRange` : le bandeau vert, « Mes devis » relu). */
   verifier('B.4 ter l’écran `devisValide` : la fiche (`FicheDevisValide`) ne s’affiche qu’avec son devis, la barre de retour dit le '
     + 'NUMÉRO, et le retour passe par `revenirDuDevis` (la liste est relue) ; 4b : `aRanger` et `onDocumentRange`',
-    /\{screen === 'devisValide' && !!devisValideOuvert && \(\s*<FicheDevisValide\s+devis=\{devisValideOuvert\}\s+onSupprime=\{devisValideSupprime\}\s+onRevenir=\{revenirDuDevis\}\s+aRanger=\{devisARanger\}\s+onDocumentRange=\{documentRange\}\s+\/>\s*\)\}/.test(APP_B)
+    /* 2c-5a (constructeur 3, T20), CHANGÉ EN LE DISANT : la fiche reçoit
+       AUSSI la réponse du client lue par `OpusApp` (`reponseDuClient`, la
+       sienne seulement) et le rappel qui l'écrit (`onEcrireLaReponse`). */
+    /\{screen === 'devisValide' && !!devisValideOuvert && \(\s*<FicheDevisValide\s+devis=\{devisValideOuvert\}\s+onSupprime=\{devisValideSupprime\}\s+onRevenir=\{revenirDuDevis\}\s+aRanger=\{devisARanger\}\s+onDocumentRange=\{documentRange\}\s+reponseDuClient=\{reponseFiche && devisValideOuvert && String\(reponseFiche\.id\) === String\(devisValideOuvert\.id\) \? reponseFiche : null\}\s+onEcrireLaReponse=\{ecrireLaReponse\}\s+\/>\s*\)\}/.test(APP_B)
     && /if \(screen === 'devisValide'\) \{ revenirDuDevis\(\); return; \}/.test(APP_B)
     && /\(devisValideOuvert && devisValideOuvert\.numero\) \|\| 'Devis validé'/.test(APP_B));
 
@@ -19368,6 +19389,13 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
   /*     (MESURÉ). `chargerDevis` pose la liste TELLE QUE LUE ;          */
   /*     `rangerDevis` n'est que `rangerDansMesDevis` (`devis.js`),     */
   /*     FAITE TOURNER ici.                                              */
+  /*     2c-5a (constructeur 3, 27/12), CHANGÉE EN LE DISANT (T40,       */
+  /*     CONTROLES-8) : `rangerDansMesDevis` ne range plus que les       */
+  /*     BROUILLONS — un devis validé garde SA place (r3, r6 : « en      */
+  /*     place », plus « avec les validés »), un validé nouveau va à la  */
+  /*     fin (r7), et un brouillon nouveau prend une place de brouillon  */
+  /*     (r1) : la case et l'ordre d'un devis validé ne viennent que de  */
+  /*     la base, les cases se FILTRENT à l'écran.                       */
   /* ---------------------------------------------------------------- */
   {
     const APPD = sansCommentairesJs(lire('src/OpusApp.js'));
@@ -19401,23 +19429,28 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
     /* 5. retiré. 6. un état porté l'emporte. */
     const r5 = D.rangerDansMesDevis(liste, { id: 'B1' }, { retire: true });
     const r6 = D.rangerDansMesDevis(liste, { id: 'V', etat: 'a_ranger' }, { maintenant: MAINTENANT });
+    /* 7. (2c-5a) un devis VALIDÉ qui n'était pas dans la liste : à la fin,
+          jamais rangé parmi les autres (la liste sera relue). */
+    const r7 = D.rangerDansMesDevis(liste, { id: 'V0', statut: 'remis', remisLe: '2026-12-01T07:30:00Z' }, { maintenant: MAINTENANT });
     const gele = Object.isFrozen(liste) || ids(liste) === 'A,B1,B2,V';
     verifier('D.4 bis la liste qu’`OpusApp` pose : `chargerDevis` la pose TELLE QUE LUE (`setDevis(r.devis || []);`, aucun retri), '
       + '`rangerDevis` n’est que `rangerDansMesDevis` (CTL-3, CTL-5) — et `rangerDansMesDevis`, faite tourner : un brouillon neuf va en tête '
-      + 'des BROUILLONS (jamais devant « à ranger ») en gardant l’heure de la base qu’il porte, un brouillon retouché garde ce qu’il avait et '
-      + 'prend l’heure du téléphone sans celle de la base, un statut `remis` le range « valide », sans statut il garde son état, `retire` l’enlève, un état porté l’emporte',
+      + 'des BROUILLONS, sur une place de brouillon, en gardant l’heure de la base qu’il porte, un brouillon retouché garde ce qu’il avait et '
+      + 'prend l’heure du téléphone sans celle de la base, un statut `remis` le dit « valide » SANS le déplacer, sans statut il garde son état, '
+      + '`retire` l’enlève, un état porté l’emporte sans déplacer, un validé nouveau va à la fin (2c-5a, T40 : seuls les brouillons se rangent)',
     /setDevis\(r\.devis \|\| \[\]\);/.test(corpsCharger) && !/\.sort\(|\.reverse\(|trierCommeLaBase\(|\.toSorted\(/.test(corpsCharger)
       && net1(corpsRanger) === '=> { setDevis((liste) => rangerDansMesDevis(liste, d, { retire, maintenant: new Date().toISOString() })); }'
       && posesListe === 2
-      && ids(r1) === 'A,B3,B1,B2,V' && (r1.find((x) => x.id === 'B3') || {}).etat === 'brouillon'
+      && ids(r1) === 'A,B3,B1,V,B2' && (r1.find((x) => x.id === 'B3') || {}).etat === 'brouillon'
       /* l'heure de la BASE, quand le devis la porte, l'emporte sur celle du
          téléphone (l'épreuve de la relecture, K3e : `maintenant || d.modifieLe`
          passait tout, l'ordre restant le même) */
       && (r1.find((x) => x.id === 'B3') || {}).modifieLe === '2026-12-15T07:00:00Z'
       && ids(r2) === 'A,B2,B1,V' && b2.objet === 'Garde' && b2.modifieLe === MAINTENANT && b2.etat === 'brouillon'
-      && ids(r3) === 'A,B2,B1,V' && (r3.find((x) => x.id === 'B1') || {}).etat === 'valide'
+      && ids(r3) === 'A,B1,B2,V' && (r3.find((x) => x.id === 'B1') || {}).etat === 'valide'
       && (r4.find((x) => x.id === 'A') || {}).etat === 'a_ranger' && ids(r4) === 'A,B1,B2,V'
-      && ids(r5) === 'A,B2,V' && ids(r6) === 'V,A,B1,B2' && gele,
+      && ids(r5) === 'A,B2,V' && ids(r6) === 'A,B1,B2,V' && (r6.find((x) => x.id === 'V') || {}).etat === 'a_ranger'
+      && ids(r7) === 'A,B1,B2,V,V0' && gele,
     json({ charger: corpsCharger.slice(0, 120), ranger: net1(corpsRanger), poses: posesListe, r1: ids(r1), r2: ids(r2), r3: ids(r3), r5: ids(r5), r6: ids(r6) }));
   }
 
@@ -19471,7 +19504,13 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
        « Réessayer » d'un « Rouvrir » qui peut passer (`reessayerRouvrir`) ;
        l'échec de la suppression reste juste au-dessus de « Supprimer ce
        devis ». */
-    const DOCUMENT = /\{fiche\.aRanger && <Text style=\{s\.phrase\}>\{TX\.ficheARanger\}<\/Text>\}\s*\{!!doc\.phrase && <Text style=\{doc\.reessayer \? s\.erreur : s\.phrase\}>\{doc\.phrase\}<\/Text>\}\s*\{!!doc\.phraseSuivante && <Text style=\{s\.phrase\}>\{doc\.phraseSuivante\}<\/Text>\}\s*\{doc\.envoyer && <BtnMain block label=\{TE\.bouton\} disabled=\{occupee\} onPress=\{envoyer\} \/>\}\s*\{!!doc\.bouton && <BtnMain block label=\{doc\.bouton\} disabled=\{occupee\} onPress=\{ranger\} \/>\}\s*\{!!doc\.rouvrir && <BtnOutline label=\{doc\.rouvrir\} disabled=\{occupee\} onPress=\{rouvrir\} \/>\}\s*\{doc\.reessayer && <BtnOutline label=\{TX\.ficheReessayer\} onPress=\{\(\) => setRelire\(\(n\) => n \+ 1\)\} \/>\}\s*\{!!echecDocument && <Text style=\{s\.erreur\}>\{echecDocument\}<\/Text>\}\s*\{reessayerRouvrir && <BtnOutline label=\{TE\.reessayer\} disabled=\{occupee\} onPress=\{rouvrir\} \/>\}\s*\{!!echec && <Text style=\{s\.erreur\}>\{echec\}<\/Text>\}\s*<Pressable\s+onPress=\{ouvrirFeuille\}/;
+    /* 2c-5a (constructeur 3, cahier v2 §5.3, T20), CHANGÉ EN LE DISANT :
+       « Noter la réponse de votre client » / « Changer la réponse notée »
+       (`BoutonDeLaReponse`, bordé) vient APRÈS les boutons du document et
+       leur échec, et AVANT l'échec de la suppression et « Supprimer ce
+       devis » — l'ordre du cahier : Envoyer (plein), Rouvrir (bordé), Noter
+       (bordé), Supprimer. */
+    const DOCUMENT = /\{fiche\.aRanger && <Text style=\{s\.phrase\}>\{TX\.ficheARanger\}<\/Text>\}\s*\{!!doc\.phrase && <Text style=\{doc\.reessayer \? s\.erreur : s\.phrase\}>\{doc\.phrase\}<\/Text>\}\s*\{!!doc\.phraseSuivante && <Text style=\{s\.phrase\}>\{doc\.phraseSuivante\}<\/Text>\}\s*\{doc\.envoyer && <BtnMain block label=\{TE\.bouton\} disabled=\{occupee\} onPress=\{envoyer\} \/>\}\s*\{!!doc\.bouton && <BtnMain block label=\{doc\.bouton\} disabled=\{occupee\} onPress=\{ranger\} \/>\}\s*\{!!doc\.rouvrir && <BtnOutline label=\{doc\.rouvrir\} disabled=\{occupee\} onPress=\{rouvrir\} \/>\}\s*\{doc\.reessayer && <BtnOutline label=\{TX\.ficheReessayer\} onPress=\{\(\) => setRelire\(\(n\) => n \+ 1\)\} \/>\}\s*\{!!echecDocument && <Text style=\{s\.erreur\}>\{echecDocument\}<\/Text>\}\s*\{reessayerRouvrir && <BtnOutline label=\{TE\.reessayer\} disabled=\{occupee\} onPress=\{rouvrir\} \/>\}\s*<BoutonDeLaReponse reponse=\{reponseDuClient\} jamaisRange=\{jamaisRange\} disabled=\{occupee\} onPress=\{ouvrirLaReponse\} \/>\s*\{!!echec && <Text style=\{s\.erreur\}>\{echec\}<\/Text>\}\s*<Pressable\s+onPress=\{ouvrirFeuille\}/;
     verifier('D.7 l’échec de la suppression s’écrit AU-DESSUS de « Supprimer ce devis » (ÉCRAN-2, MESURÉ à 320 × 568 : dessous, il tombait '
       + 'sous la barre d’onglets), une seule fois, entre le document (4b : sa phrase, son bouton, son échec SOUS lui) et le bouton',
     iEchec > 0 && srcF.indexOf(ECHEC, iEchec + 1) < 0 && iBouton > iEchec && DOCUMENT.test(srcF),
@@ -25006,6 +25045,13 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
           "../components/FeuilleBas : (défaut) FeuilleBas",
           "../components/AfficheurPdf : (défaut) AfficheurPdf",
           "../components/VoletEnvoi : (défaut) VoletEnvoi",
+          /* 2c-5a (constructeur 3, cahier v2 §5.3, T20), RECOPIÉ EN LE
+             DISANT : l'UNIQUE import de plus que le cahier permet à la fiche
+             — le bloc de la réponse du client et son mode plein écran ;
+             aucun effet ni aucun `api.<nom>` de plus (le rangement est lu
+             par `OpusApp`, l'écriture passe par son rappel). */
+          "../components/ReponseDuDevis : (défaut) LigneDeValidite, BoutonDeLaReponse, LigneDeLaReponse, ModeDeLaReponse, "
+          + "PhraseDeLaSuppression",
           "../lib/etapes-apercu : TEXTES_DE_L_ECRAN",
           "./DevisScreen : FOND_PAR_ETAT",
           "../lib/api : * as api",
@@ -25107,7 +25153,13 @@ console.log('\n2c-5a — la réponse notée et « Mes devis » en cases, ce qui 
         rougit. Trois sont du constructeur 2 (`partielUn`,
         `partielUnAttente`, `bandePlusieurs`), deux des treize écrits après
         le premier passage du cahier (`retirerSansDestination`,
-        `ficheValableNote`). Changer un texte se DÉCIDE, ici et là. */
+        `ficheValableNote`). Le constructeur 3 (l'écran, 27/12) en ajoute
+        onze, À LA FIN : quatre que le cahier nomme sans les écrire
+        (`enregistrer`, `enregistrement`, `retirerLaReponse`, `annuler`) et
+        sept qu'il a écrits lui-même, faute de leur forme (`confirmerTardif`,
+        `confirmerChangement`, `confirmerRetrait`, `nonLue`, `cibleCachee`,
+        `nonClasse`, `nonClasses`) — à montrer au propriétaire. Changer un
+        texte se DÉCIDE, ici et là. */
   const TEXTES_ECRITS = {
     "zones": {
       "brouillon": "Brouillons",
@@ -25195,7 +25247,18 @@ console.log('\n2c-5a — la réponse notée et « Mes devis » en cases, ce qui 
     },
     "ficheValableJusquau": "Validé le % · valable jusqu’au % (%)",
     "ficheFinie": "Validité finie le %. Si votre client vous avait donné son accord avant, notez-le.",
-    "ficheValableNote": "Validé le % (valable %)"
+    "ficheValableNote": "Validé le % (valable %)",
+    "enregistrer": "Enregistrer",
+    "enregistrement": "Enregistrement…",
+    "retirerLaReponse": "Retirer la réponse notée",
+    "annuler": "Annuler",
+    "confirmerTardif": "Le noter accepté",
+    "confirmerChangement": "Le noter autrement",
+    "confirmerRetrait": "Retirer la réponse",
+    "nonLue": "La réponse notée de ce devis n’a pas pu être lue.",
+    "cibleCachee": "Le devis que vous venez de quitter est dans cette case, parmi ceux qui ne sont pas affichés.",
+    "nonClasse": "1 devis n’a pas pu être classé dans une case : le voici.",
+    "nonClasses": "% devis n’ont pas pu être classés dans une case : les voici."
   };
   const ecart = (a, b, chemin = '') => {
     if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return a === b ? null : `${chemin} : « ${a} » au lieu de « ${b} »`;
@@ -25482,6 +25545,131 @@ console.log('\n2c-5a — la réponse notée et « Mes devis » en cases, ce qui 
   verifier('2c-5a.h la liste du jumeau au-delà de ce que la parité porte : 31 devis « En attente » → 28 cartes, les nombres comptés avant '
     + 'la coupe (31, et 2 « Sans suite »), « En attente » par fin croissante (les 28 plus pressés, même quand les identifiants vont à '
     + 'rebours), « Sans suite » par fin décroissante', fautesH.length === 0, fautesH.slice(0, 3).join(' | '));
+
+  /* i. L'ÉCRAN DE « MES DEVIS » (constructeur 3, 27/12, cahier v2 §5.2,
+        T35, T40) — ce qu'il décide, FAIT TOURNER : la case d'une carte est
+        celle que la BASE a rendue (un brouillon que la saisie vient de poser,
+        sans rangement : « Brouillons » ; un devis validé sans case lisible :
+        `null`, jamais une case inventée) ; les nombres montrés se DÉDUISENT
+        des cartes (+1 pour un brouillon posé, −1 pour un devis retiré, sans
+        jamais compter deux fois ni passer sous 0) ; la case du retour est
+        celle du rangement LU, jamais celle d'une écriture pas encore relue,
+        jamais la bande. */
+  const fautesI = [];
+  {
+    const R5 = REPONSE;
+    const rg = (zone, extra = {}) => ({ rangement: { zone, ...extra } });
+    if (R5.caseDeLaCarte(rg('accepte')) !== 'accepte') fautesI.push('la case lue');
+    if (R5.caseDeLaCarte({ statut: 'brouillon' }) !== 'brouillon') fautesI.push('un brouillon posé sans rangement');
+    if (R5.caseDeLaCarte({ statut: 'remis' }) !== null) fautesI.push('un devis validé sans rangement doit rendre null');
+    if (R5.caseDeLaCarte({ statut: 'remis', rangement: { zone: 'inconnue' } }) !== null) fautesI.push('une case inconnue doit rendre null');
+    if (R5.caseDeLaCarte({ statut: 'brouillon', rangement: { zone: 'a_ranger' } }) !== 'a_ranger') fautesI.push('la case de la base l’emporte');
+    const lue = [{ statut: 'brouillon' }, rg('en_attente'), rg('en_attente'), rg('a_ranger'), { statut: 'remis' }];
+    const comptes = R5.comptesDesCartes(lue);
+    if (comptes.brouillon !== 1 || comptes.en_attente !== 2 || comptes.a_ranger !== 1 || comptes.null !== 1) fautesI.push(`comptesDesCartes : ${json(comptes)}`);
+    const totaux = { a_ranger: 1, brouillon: 3, en_attente: 40, a_modifier: 0, accepte: 0, refuse: 0, sans_suite: 0 };
+    const memeListe = R5.totauxAffiches(totaux, comptes, lue);
+    if (json(memeListe) !== json(totaux)) fautesI.push(`la liste lue : ${json(memeListe)}`);
+    const plusUn = R5.totauxAffiches(totaux, comptes, [{ statut: 'brouillon' }, ...lue]);
+    if (plusUn.brouillon !== 4 || plusUn.en_attente !== 40) fautesI.push(`un brouillon posé : ${json(plusUn)}`);
+    const moinsUn = R5.totauxAffiches(totaux, comptes, lue.filter((x, k) => k !== 1));
+    if (moinsUn.en_attente !== 39) fautesI.push(`un devis retiré : ${json(moinsUn)}`);
+    const sous0 = R5.totauxAffiches({ ...totaux, brouillon: 0 }, comptes, lue.slice(1));
+    if (sous0.brouillon !== 0) fautesI.push(`jamais sous 0 : ${sous0.brouillon}`);
+    if (R5.caseDuRetour({ zone: 'refuse' }) !== 'refuse') fautesI.push('le retour : la case lue');
+    if (R5.caseDuRetour({ zone: 'refuse', zone_a_relire: true }) !== null) fautesI.push('le retour : une écriture pas relue ne décide pas');
+    if (R5.caseDuRetour({ zone: 'a_ranger' }) !== null) fautesI.push('le retour : la bande n’est pas une case');
+    if (R5.caseDuRetour(null) !== null) fautesI.push('le retour : rien de lu');
+    if (R5.phraseDesNonClasses(0) !== null || R5.phraseDesNonClasses(1) !== R5.TEXTES_DE_LA_REPONSE.nonClasse
+      || R5.phraseDesNonClasses(3) !== '3 devis n’ont pas pu être classés dans une case : les voici.') fautesI.push('phraseDesNonClasses');
+  }
+  verifier('2c-5a.i « Mes devis » (l’écran, T35, T40), FAIT TOURNER : la case d’une carte est celle de la base (un brouillon posé sans '
+    + 'rangement : « Brouillons » ; un validé sans case lisible : aucune) ; les nombres montrés se déduisent des cartes (+1, −1, jamais sous 0) ; '
+    + 'la case du retour est celle du rangement lu, jamais une écriture pas relue ni la bande', fautesI.length === 0, fautesI.slice(0, 3).join(' | '));
+
+  /* j. L'ÉCRAN NE RECALCULE PAS, ET NE RANGE QUE LES BROUILLONS — lu dans
+        les fichiers : « Mes devis » classe par `caseDeLaCarte`, nomme une
+        case par `nomDeLaCase`, ne trie rien ; la grille est faite de six
+        boutons d'onglet (`accessibilityRole="tab"`, `aria-selected`), 44
+        points de haut ; la case choisie vit dans `OpusApp` (`zoneMesDevis`,
+        passée par `zone=`) ; « Mes devis » n'importe rien de `devis-demo.js`. */
+  const DS5 = sansCommentairesJs(lire('src/screens/DevisScreen.js'));
+  const APP5 = sansCommentairesJs(lire('src/OpusApp.js'));
+  const baliseDevis5 = (APP5.match(/<DevisScreen[\s\S]*?\/>/) || [''])[0];
+  verifier('2c-5a.j « Mes devis » classe par `caseDeLaCarte` et nomme par `nomDeLaCase` (jamais une case recalculée, aucun tri) ; six cases '
+    + 'd’onglet (`accessibilityRole="tab"`, `aria-selected`) de 44 points (`height: TOUCHE`) ; la case choisie et le devis à montrer viennent '
+    + 'd’`OpusApp` (`zone={zoneMesDevis}`, `cible={cibleMesDevis}`), les nombres de `totauxAffiches`',
+  /const z = caseDeLaCarte\(d\);/.test(DS5) && /libelle=\{nomDeLaCase\(z, t\)\}/.test(DS5) && !/\.sort\(|\.reverse\(|toSorted/.test(DS5)
+    && /accessibilityRole="tab"/.test(DS5) && /aria-selected=\{!!choisie\}/.test(DS5) && /accessibilityState=\{\{ selected: !!choisie \}\}/.test(DS5)
+    && /case_: \{[^}]*height: TOUCHE/.test(DS5) && /RANGEES_DE_LA_GRILLE = Object\.freeze\(\[ZONES\.slice\(0, 3\), ZONES\.slice\(3, 6\)\]\)/.test(DS5)
+    && /zone=\{zoneMesDevis\}/.test(baliseDevis5) && /cible=\{cibleMesDevis\}/.test(baliseDevis5)
+    && /totaux=\{devisTotauxLus \? totauxAffiches\(devisTotauxLus, devisComptesLus, devis\) : null\}/.test(baliseDevis5)
+    && !/devis-demo/.test(DS5),
+  baliseDevis5.slice(0, 200));
+
+  /* k. LE MODE « QU’A RÉPONDU VOTRE CLIENT ? » (§5.4, T37) — lu dans
+        `ReponseDuDevis.js` : AUCUNE réponse pré-choisie (l'état part de
+        `etatInitialDeLaReponse`, et rien d'autre ne pose un choix qu'un
+        appui) ; le calendrier EN LIGNE, borné par `bornesDuCalendrier`
+        (`minimum` ET `maximum`), jamais une feuille (`FeuilleBas`, `Modal`)
+        dans ce fichier ; « Hier » fermé par `hierPermis` ; « Enregistrer »
+        n'écrit qu'après `manqueDeLaReponse` ; aucun appel à la base
+        (l'écriture passe par `onEcrire`). Et `Calendrier` ferme un jour
+        après `maximum` comme un jour avant `minimum`. */
+  const RD5 = sansCommentairesJs(lire('src/components/ReponseDuDevis.js'));
+  const CAL5 = sansCommentairesJs(lire('src/components/Calendrier.js'));
+  const poses = [...RD5.matchAll(/setChoix\(/g)].length;
+  verifier('2c-5a.k le mode : aucune réponse pré-choisie (`useState(etatInitialDeLaReponse)`, et `setChoix` seulement dans `poser`, appelé par '
+    + 'un appui) ; le calendrier EN LIGNE, borné par `minimum` ET `maximum` ; aucune feuille dans le mode ; « Hier » par `hierPermis` ; '
+    + '`manqueDeLaReponse` avant toute écriture ; aucun `api` ; et `Calendrier` ferme un jour après `maximum`',
+  /useState\(etatInitialDeLaReponse\)/.test(RD5) && poses === 1 && /const poser = \(patch\) => \{[\s\S]{0,200}setChoix\(\(c\) => \(\{ \.\.\.c, \.\.\.patch \}\)\);/.test(RD5)
+    && /minimum=\{bornes\.minimum\}\s+maximum=\{bornes\.maximum\}/.test(RD5) && !/FeuilleBas|<Modal|FeuilleDates/.test(RD5)
+    && /const hierOuvert = hierPermis\(rangement\);/.test(RD5)
+    && RD5.indexOf('manqueDeLaReponse(rangement, choix)') > 0 && RD5.indexOf('manqueDeLaReponse(rangement, choix)') < RD5.indexOf('ecrire(saisie);')
+    && !/\bapi\.|from '\.\.\/lib\/api'/.test(RD5) && !/useEffect/.test(RD5)
+    && /const trop_tot = \(minimum && iso < minimum\) \|\| \(maximum && iso > maximum\);/.test(CAL5) && /minimum = null, maximum = null/.test(CAL5),
+  `${poses} setChoix`);
+
+  /* l. LA FICHE (§5.3, T4, Q4 = A) — lue dans `FicheDevisValide.js` : le
+        bouton de la réponse n'existe que pour un document rangé UNE fois au
+        moins (le chemin du bloc, la définition de la base) ; la phrase de
+        plus de la suppression vient juste sous le corps de 2c-3b-4a ; le
+        mode remplace le contenu de la fiche APRÈS le volet de l'envoi (un
+        envoi en cours n'est jamais caché par lui) et ne s'ouvre pas pendant
+        un autre geste (`verrou.current || occupee`). */
+  const FD5 = sansCommentairesJs(lire('src/screens/FicheDevisValide.js'));
+  const iVolet = FD5.indexOf("if (envoi.etape !== 'repos') {");
+  const iMode = FD5.indexOf('if (modeReponse && lu && lu.devis) {');
+  verifier('2c-5a.l la fiche : la réponse ne se note que sur un document rangé une fois (`!(lu.bloc && lu.bloc.document_chemin)`) ; la phrase '
+    + 'de la suppression juste sous son corps ; le mode APRÈS le volet de l’envoi, et jamais pendant un autre geste',
+  /const jamaisRange = !\(lu\.bloc && lu\.bloc\.document_chemin\);/.test(FD5)
+    && /<Text style=\{s\.phrase\}>\{remplirTexte\(TX\.suppressionCorps, fiche\.numero\)\}<\/Text>\s*<PhraseDeLaSuppression reponse=\{reponseDuClient\} \/>/.test(FD5)
+    && iVolet > 0 && iMode > iVolet && /const ouvrirLaReponse = \(\) => \{\s*if \(verrou\.current \|\| occupee\) return;/.test(FD5),
+  `volet ${iVolet}, mode ${iMode}`);
+  /* m. L'ÉCRITURE DE LA RÉPONSE PASSE PAR `OpusApp` (T20), SOUS LE VERROU
+        DU DEVIS (constructeur 3, 27/12) — lue dans `OpusApp.js` : rien ne
+        s'écrit sans un rangement LU pour CE devis ; le verrou
+        (`VERROU_DES_DEVIS`) est pris AVANT le premier appel à la base et
+        rendu dans un `finally` ; trois écritures et pas une de plus
+        (`noterLaReponse`, `changerLaReponse`, `retirerLaReponse`), toutes
+        dans le bloc gardé ; la ligne écrite est rendue (`return issue;`). */
+  {
+    const iE = APP5.indexOf('const ecrireLaReponse = async (devisId, saisie) => {');
+    const finE = iE < 0 ? -1 : APP5.indexOf('\n  };\n', iE);
+    const corpsE = iE < 0 || finE < 0 ? '' : APP5.slice(iE, finE);
+    const iPrend = corpsE.indexOf('if (!VERROU_DES_DEVIS.prendre(leDevis)) return');
+    const iTry = corpsE.indexOf('try {');
+    const iFinally = corpsE.indexOf('} finally {\n      VERROU_DES_DEVIS.rendre(leDevis);\n    }');
+    const appels = [...corpsE.matchAll(/\bapi\.([A-Za-z]+)\(/g)].map((m) => m[1]);
+    const premierAppel = corpsE.search(/\bapi\./);
+    verifier('2c-5a.m `ecrireLaReponse` (OpusApp, T20) : rien sans un rangement lu pour CE devis ; le verrou du devis pris AVANT la base et rendu '
+      + 'dans un `finally` ; trois écritures (noter, changer, retirer), toutes dans le bloc gardé ; la ligne écrite rendue',
+    corpsE.length > 0 && /const rangement = r && String\(r\.id\) === leDevis && r\.etat === 'lu' \? r\.rangement : null;\s*if \(!rangement\) return \{ ok: false, erreur: null, definitif: true \};/.test(corpsE)
+      && iPrend > 0 && iTry > iPrend && premierAppel > iTry && iFinally > premierAppel
+      && json(appels.slice().sort()) === json(['changerLaReponse', 'noterLaReponse', 'retirerLaReponse'])
+      && corpsE.lastIndexOf('api.') < iFinally && /\n    return issue;$/.test(corpsE),
+    `appels ${json(appels)} ; prend ${iPrend}, try ${iTry}, finally ${iFinally}`);
+  }
 }
 
 console.log('');

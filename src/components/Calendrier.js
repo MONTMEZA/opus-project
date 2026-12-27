@@ -69,10 +69,20 @@ import FeuilleBas from './FeuilleBas';
  * choisit sans un appui sur un JOUR. Le calcul est `anneeDecalee`
  * (`formats.js`), que `verifier-annonces` fait tourner.
  */
+/*
+ * `maximum` (étape 2c-5a, cahier 2c-5 v2 §5.4, ECRAN-8) : la borne HAUTE,
+ * le pendant de `minimum` — un jour après elle est fermé, comme un jour
+ * avant `minimum`. Pour « Qu’a répondu votre client ? » : l'accord d'un
+ * client ne peut pas dater d'après aujourd'hui (le jour que la base a
+ * rendu). Sans elle, la grille s'ouvre sur le mois de `debut`, puis sur
+ * celui d'aujourd'hui, comme avant ; avec elle et sans `debut`, sur le mois
+ * de la borne haute. Derrière une prop qui vaut `null` par défaut : la Place
+ * des pros et « Mon entreprise » ne changent pas d'un pixel.
+ */
 export function Calendrier({
-  debut, fin, minimum = null, onJour, annees = false,
+  debut, fin, minimum = null, maximum = null, onJour, annees = false,
 }) {
-  const [mois, setMois] = useState(moisDe(debut) || moisDe(jourCourant()));
+  const [mois, setMois] = useState(moisDe(debut) || (maximum ? moisDe(maximum) : null) || moisDe(jourCourant()));
   const semaines = grilleMois(mois);
   const aujourdhui = jourCourant();
   const anneeAvant = annees ? anneeDecalee(mois, -1) : null;
@@ -152,7 +162,7 @@ export function Calendrier({
           <View key={i} style={s.semaine}>
             {sem.map((iso, k) => {
               if (!iso) return <View key={k} style={s.case_} />;
-              const trop_tot = minimum && iso < minimum;
+              const trop_tot = (minimum && iso < minimum) || (maximum && iso > maximum);
               const bout = iso === debut || (fin && iso === fin);
               const dedans = dansIntervalle(iso, debut, fin);
               return (

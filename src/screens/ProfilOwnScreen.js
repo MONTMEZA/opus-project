@@ -365,11 +365,10 @@ export default function ProfilOwnScreen({
           et la rangée n'existe pas. */}
       {!!onDevis && (
         <View style={s.pad}>
-          <BtnOutline
-            label="Mes devis"
-            accessibilityLabel="Mes devis : les brouillons de chiffrage"
-            onPress={onDevis}
-          />
+          {/* 2c-5a (cahier v2 §5.2, ECRAN-27) : « Mes devis » tout court —
+              la liste porte aussi les devis validés, en cases ; l'ancienne
+              étiquette (« … les brouillons de chiffrage ») disait faux. */}
+          <BtnOutline label="Mes devis" onPress={onDevis} />
         </View>
       )}
 

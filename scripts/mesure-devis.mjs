@@ -899,12 +899,21 @@ const section = async (titre, f) => {
   }
 };
 /** Aller sur « Mes devis » depuis n'importe où (par la barre du bas). */
-const allerAMesDevis = async () => {
+const allerAMesDevis = async ({ caseVoulue = 'Brouillons' } = {}) => {
   await toucher(page.getByRole('tab', { name: 'Profil' }));
   await attendre(900);
-  await toucher(parLibelle('Mes devis : les brouillons de chiffrage'));
+  await toucher(parLibelle('Mes devis'));
   await page.getByText('Nouveau devis', { exact: true }).first().waitFor({ timeout: 8000 });
   await attendre(500);
+  /* 2c-5a (cahier 2c-5 v2 §5.2) : « Mes devis » est en CASES, et la case
+     choisie vit dans `OpusApp` — à la première ouverture « En attente »
+     quand elle compte un devis (la démonstration en a un). Les mesures
+     d'avant 2c-5a parlent des BROUILLONS : on choisit leur case. `null` :
+     on garde la case où l'on est. */
+  if (caseVoulue) {
+    const c = page.getByRole('tab', { name: new RegExp(`^${caseVoulue} \\(\\d+\\)$`) }).first();
+    if (await c.count()) { await toucher(c); await attendre(400); }
+  }
 };
 const ouvrirLeDevis = async (objet) => {
   await toucher(page.locator(`button[aria-label^="Ouvrir le brouillon ${objet}"]`).first());
@@ -1267,10 +1276,13 @@ await section('« Mon profil » → « Mes devis »', async () => {
   await toucher(page.getByRole('tab', { name: 'Profil' }));
   await attendre(1200);
   const clients = await parLibelle('Mes clients').boundingBox();
-  const devis = await parLibelle('Mes devis : les brouillons de chiffrage').boundingBox();
+  const devis = await parLibelle('Mes devis').boundingBox();
   verifier('« Mes devis » est sous « Mes clients »', !!clients && !!devis && devis.y > clients.y);
   verifier(`…et sa rangée fait 44 points (${devis && Math.round(devis.height)})`, !!devis && devis.height >= TOUCHE - 0.5);
-  await toucher(parLibelle('Mes devis : les brouillons de chiffrage'));
+  await toucher(parLibelle('Mes devis'));
+  /* 2c-5a : la case des brouillons (la première ouverture choisit « En
+     attente », qui compte le devis validé de la démonstration). */
+  await toucher(page.getByRole('tab', { name: /^Brouillons \(\d+\)$/ }).first());
   await page.getByText('Rénovation salle de bains').first().waitFor({ timeout: 8000 });
   await attendre(600);
   const t = await texte();
@@ -3194,7 +3206,7 @@ await section('« Ma base de postes » : deux portes, une page (lot P)', async (
   verifier(`…elle ouvre la MÊME page (« ${base.length} postes »)`, (await texte()).includes(`${base.length} postes`));
   await toucher(parLibelle('Revenir en arrière'));
   await attendre(900);
-  verifier('…et le retour ramène à « Mon profil »', (await page.getByLabel('Mes devis : les brouillons de chiffrage', { exact: true }).count()) === 1);
+  verifier('…et le retour ramène à « Mon profil »', (await page.getByLabel('Mes devis', { exact: true }).count()) === 1);
 });
 
 await section('Dans la page : fixer, changer, retirer un prix de référence (lot P)', async () => {
@@ -10895,7 +10907,7 @@ await section('Un particulier n’a pas « Mes devis »', async () => {
   await toucher(page.getByRole('tab', { name: 'Profil' }));
   await attendre(1200);
   verifier('le profil d’un particulier ne montre ni « Mes devis » ni « Mes clients »',
-    (await page.getByLabel('Mes devis : les brouillons de chiffrage', { exact: true }).count()) === 0
+    (await page.getByLabel('Mes devis', { exact: true }).count()) === 0
     && (await page.getByLabel('Mes clients', { exact: true }).count()) === 0);
   await capture('31-particulier');
 });
@@ -11285,7 +11297,7 @@ await section('2c-1 : la rangée « Aperçu du devis (page A4) » — dans le ba
     if (await page.getByText('Plus tard').first().count()) { await toucher(page.getByText('Plus tard').first()); await attendre(800); }
     await toucher(page.getByRole('tab', { name: 'Profil' }));
     await attendre(900);
-    if ((await parLibelle('Mes devis : les brouillons de chiffrage').count()) === 0) {
+    if ((await parLibelle('Mes devis').count()) === 0) {
       await toucher(page.getByText('Se déconnecter', { exact: true }).first());
       await page.getByText('JE SUIS UN PROFESSIONNEL').first().waitFor({ timeout: 10000 });
       await toucher(page.getByText('JE SUIS UN PROFESSIONNEL').first());
@@ -11444,7 +11456,19 @@ const pastillesDeMesDevis = () => page.locator(CARTES_4A).evaluateAll((es) => es
 }));
 const nombre4a = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
 const ouvrirLaFicheDepuisMesDevis = async (numero) => {
-  await toucher(page.locator(`button[aria-label^="Ouvrir le devis validé ${numero}, "]`).first());
+  /* 2c-5a (cahier 2c-5 v2 §5.2), CHANGÉ EN LE DISANT : « Mes devis » est
+     en CASES ; un devis validé qui n'est pas « à ranger » (la bande) est
+     dans la sienne — on la cherche, case par case, quand sa carte n'est pas
+     affichée. */
+  const carte = page.locator(`button[aria-label^="Ouvrir le devis validé ${numero}, "]`);
+  if (!(await carte.count())) {
+    for (const nom of ['En attente', 'À modifier', 'Acceptés', 'Refusés', 'Sans suite']) {
+      const c = page.getByRole('tab', { name: new RegExp(`^${nom} \\(\\d+\\)$`) }).first();
+      if (await c.count()) { await toucher(c); await attendre(300); }
+      if (await carte.count()) break;
+    }
+  }
+  await toucher(carte.first());
   await page.getByText(`DEVIS ${numero}`, { exact: true }).first().waitFor({ timeout: 8000 });
   await attendre(500);
 };
@@ -11453,7 +11477,20 @@ await section('2c-3b-4a : « Mes devis » — les devis validés parmi les broui
   await allerAMesDevis();
   await page.getByText('Reprise d’un enduit de façade').first().waitFor({ timeout: 8000 });
   await attendre(500);
-  const cartes = await cartesDeMesDevis();
+  /* 2c-5a (cahier 2c-5 v2 §5.2, T38), CHANGÉ EN LE DISANT : « Mes devis »
+     est en CASES — la bande (DEV-2026-0002, « à ranger ») au-dessus de la
+     grille, les brouillons dans « Brouillons », DEV-2026-0001 dans « En
+     attente ». Les cartes (et leurs pastilles) se relèvent donc dans les
+     deux cases, la bande une seule fois : la suite juge la même suite de
+     cartes qu'avant — la bande, les brouillons, puis le devis validé. */
+  const vueB = await cartesDeMesDevis();
+  const pasB = await pastillesDeMesDevis();
+  await toucher(page.getByRole('tab', { name: /^En attente \(\d+\)$/ }).first());
+  await attendre(500);
+  const vueA = await cartesDeMesDevis();
+  const pasA = await pastillesDeMesDevis();
+  const nouvelles = vueA.map((c, k) => [c, pasA[k]]).filter(([c]) => !vueB.some((b) => b.libelle === c.libelle));
+  const cartes = [...vueB, ...nouvelles.map(([c]) => c)];
   const brouillons = cartes.filter((c) => c.libelle.startsWith('Ouvrir le brouillon '));
   const valides = cartes.filter((c) => c.libelle.startsWith('Ouvrir le devis validé '));
   verifier(`deux cartes « Ouvrir le devis validé … » parmi ${cartes.length} (${brouillons.length} brouillons) — les brouillons de la `
@@ -11469,11 +11506,14 @@ await section('2c-3b-4a : « Mes devis » — les devis validés parmi les broui
     /* 2c-3b-4b (étape D, décision 4, plan v2 §D.6), CHANGÉ EN LE DISANT :
        le libellé d'un devis validé nomme son client FIGÉ. */
     /^Ouvrir le devis validé DEV-2026-0002, Reprise d’un enduit de façade, M\. Rossi, Total TTC 800,80 €, document à ranger$/.test(net(cartes[0].libelle))
-    && /^Ouvrir le devis validé DEV-2026-0001, Remplacement du ballon d’eau chaude, Mme Martin, Total TTC 1 210,00 €$/.test(net(cartes[cartes.length - 1].libelle))
+    /* 2c-5a (ECRAN-10), CHANGÉ EN LE DISANT : l'étiquette d'un devis
+       validé finit par la mention de sa carte (« En attente » : sa
+       validité). */
+    && /^Ouvrir le devis validé DEV-2026-0001, Remplacement du ballon d’eau chaude, Mme Martin, Total TTC 1 210,00 €, (?:Valable [^,]+|Dernier jour de validité)$/.test(net(cartes[cartes.length - 1].libelle))
     && cartes.slice(1, -1).every((c) => c.libelle.startsWith('Ouvrir le brouillon ')),
   cartes.map((c) => net(c.libelle)).join(' | '));
   /* LES PASTILLES : le texte dit l'état ; leur encre se calcule (`surFond`). */
-  const pas = await pastillesDeMesDevis();
+  const pas = [...pasB, ...nouvelles.map(([, p]) => p)];
   const ACCENT2 = rgbDuTheme('accent2');
   const ACCENT_BG = rgbDuTheme('accentBg');
   /* 2c-3b-4b (étape D, décision 3, plan v2 §D.6), CHANGÉ EN LE DISANT :
@@ -11520,8 +11560,12 @@ await section('2c-3b-4a : la fiche d’un devis « à ranger », puis celle d’
   verifier('« DEV-2026-0002 » : la FICHE (aucun bandeau de saisie), son titre, son numéro dans la barre de retour, « Document à ranger »',
     !t.includes(BANDEAU) && t.includes('DEVIS DEV-2026-0002') && t.includes('Document à ranger')
     && (await page.getByText('DEV-2026-0002', { exact: true }).count()) >= 1, t.slice(0, 300));
-  verifier(`…« Validé le ${JOUR_A_RANGER_4A} · valable 30 jours à compter de cette date », « M. Rossi », l’objet, « Total TTC » et 800,80 €`,
-    t.includes(`Validé le ${JOUR_A_RANGER_4A} · valable 30 jours à compter de cette date`) && t.includes('M. Rossi')
+  /* 2c-5a (cahier 2c-5 v2 §5.3, T7), CHANGÉ EN LE DISANT : la ligne de la
+     date devient celle de la VALIDITÉ (« Validé le … · valable jusqu’au …
+     (30 jours) »), lue dans le rangement de la base. */
+  const VALIDITE_4A = (jour) => new RegExp(`Validé le ${echapper(jour)} · valable jusqu’au \\d\\d/\\d\\d/\\d{4} \\(30 jours\\)`);
+  verifier(`…« Validé le ${JOUR_A_RANGER_4A} · valable jusqu’au … (30 jours) », « M. Rossi », l’objet, « Total TTC » et 800,80 €`,
+    VALIDITE_4A(JOUR_A_RANGER_4A).test(t) && t.includes('M. Rossi')
     && t.includes('Reprise d’un enduit de façade') && t.includes('Total TTC') && t.includes('800,80 €'), t.slice(0, 400));
   verifier('…ses trois phrases : le figé, l’essai, le document pas rangé', t.includes(FIGE_4A) && t.includes(ESSAI_4A) && t.includes(A_RANGER_4A));
   /* 2c-3b-4b (étape D, plan v2 §D.5), AJOUTÉ EN LE DISANT : au navigateur,
@@ -11539,13 +11583,17 @@ await section('2c-3b-4a : la fiche d’un devis « à ranger », puis celle d’
   await page.getByText('Nouveau devis', { exact: true }).first().waitFor({ timeout: 8000 });
   await attendre(500);
   verifier('le retour ramène à « Mes devis »', (await texteLu()).includes('2 validés, dont 1 document à ranger'));
+  /* 2c-5a, AJOUTÉ EN LE DISANT : DEV-2026-0001 est dans la case « En
+     attente ». */
+  await toucher(page.getByRole('tab', { name: /^En attente \(\d+\)$/ }).first());
+  await attendre(400);
   await ouvrirLaFicheDepuisMesDevis('DEV-2026-0001');
   t = net(await texteLu());
   const manques1 = Object.entries({
     titre: t.includes('DEVIS DEV-2026-0001'),
     pasARanger: !t.includes('Document à ranger'),
     pastille: (await page.getByText('Validé', { exact: true }).count()) >= 1,
-    date: t.includes(`Validé le ${JOUR_VALIDE_4A} · valable 30 jours à compter de cette date`),
+    date: VALIDITE_4A(JOUR_VALIDE_4A).test(t),
     client: t.includes('Mme Martin'),
     objet: t.includes('Remplacement du ballon d’eau chaude'),
     total: t.includes('1 210,00 €'),
@@ -11559,7 +11607,7 @@ await section('2c-3b-4a : la fiche d’un devis « à ranger », puis celle d’
     ouvrirSurIphone: t.includes(OUVRIR_SUR_IPHONE_4B) && !t.includes(RANGER_SUR_IPHONE_4B),
     pasDeSaisie: !t.includes(BANDEAU),
   }).filter(([, ok]) => !ok).map(([k]) => k);
-  verifier(`« DEV-2026-0001 » : « Validé » (pas « Document à ranger »), « Validé le ${JOUR_VALIDE_4A} · … », « Mme Martin », 1 210,00 €, le figé et `
+  verifier(`« DEV-2026-0001 » : « Validé » (pas « Document à ranger »), « Validé le ${JOUR_VALIDE_4A} · valable jusqu’au … », « Mme Martin », 1 210,00 €, le figé et `
     + 'l’essai, SANS la phrase du document pas rangé', manques1.length === 0, `manque : ${manques1.join(', ')} — ${t.slice(0, 600)}`);
   await capture('4a-03-fiche-validee');
   await toucher(parLibelle('Revenir en arrière'));
@@ -11662,11 +11710,19 @@ await section('2c-3b-4a : supprimer un devis validé — la feuille et son numé
     await page.getByText('Nouveau devis', { exact: true }).first().waitFor({ timeout: 8000 });
     await attendre(600);
     t = net(await texteLu());
+    /* 2c-5a (cahier 2c-5 v2 §5.2), CHANGÉ EN LE DISANT : « Mes devis » est
+       en CASES — les brouillons se comptent dans la leur, et la carte partie
+       se cherche aussi dans « En attente », où elle était. */
+    await toucher(page.getByRole('tab', { name: /^Brouillons \(\d+\)$/ }).first());
+    await attendre(400);
     const cartes = await cartesDeMesDevis();
+    await toucher(page.getByRole('tab', { name: /^En attente \(\d+\)$/ }).first());
+    await attendre(400);
+    const cartesA = await cartesDeMesDevis();
     const brouillons = cartes.filter((c) => c.libelle.startsWith('Ouvrir le brouillon ')).length;
     const compte = `${nombre4a(brouillons, 'brouillon', 'brouillons')} · 1 validé, dont 1 document à ranger`;
     verifier(`la réussite : le bandeau « ${FAITE_4A} », le retour à « Mes devis », la carte partie, « ${compte} »`,
-      vuF && !cartes.some((c) => c.libelle.includes('DEV-2026-0001')) && cartes.some((c) => c.libelle.includes('DEV-2026-0002'))
+      vuF && ![...cartes, ...cartesA].some((c) => c.libelle.includes('DEV-2026-0001')) && cartes.some((c) => c.libelle.includes('DEV-2026-0002'))
       && t.includes(compte), `${t.slice(0, 300)} || ${cartes.map((c) => c.libelle).join(' | ')}`);
     await capture('4a-08-supprime');
   } finally {
@@ -11969,6 +12025,11 @@ await section('2c-3b-4b : « Valider et numéroter » — le bouton (44 × 361 �
     verifier('« Mes devis » : DEV-2026-0003, « Muret de clôture », le client FIGÉ (Mme Martin), « Total TTC » FIGÉ, document à ranger',
       libelles.includes('Ouvrir le devis validé DEV-2026-0003, Muret de clôture, Mme Martin, Total TTC 2 098,80 €, document à ranger'),
     libelles.join(' | '));
+    /* 2c-5a (cahier 2c-5 v2 §5.2), AJOUTÉ EN LE DISANT : un devis validé
+       qui n'est pas « à ranger » est dans SA case (« En attente » pour
+       DEV-2026-0001, en démonstration) — sa pastille s'y lit. */
+    await toucher(page.getByRole('tab', { name: /^En attente \(\d+\)$/ }).first());
+    await attendre(400);
     const pas = await pastillesDeMesDevis();
     const valide = pas.find((p) => p && p.texte === 'Validé');
     verifier(`la pastille « Validé » sur l’encre (${valide && valide.fond}, \`C.ink\`)`, !!valide && valide.fond === rgbDuTheme('ink')
@@ -12308,6 +12369,115 @@ await section('2c-4b : la fiche d’un devis validé au navigateur, et le volet 
   }
 });
 
+await section('2c-5a : « Mes devis » en cases (six cases de 44 points, la bande, une case vide qui le dit) ; la fiche d’un devis validé, la réponse notée par le mode plein écran (rien de pré-choisi, le calendrier borné, la confirmation du changement et du retrait), et le RETOUR dans la case du devis (cahier 2c-5 v2 §5.2 à §5.4, T35, T37)', async () => {
+  const tailleAvant = page.viewportSize();
+  try {
+    for (const [W, H] of [[320, 568], [393, 852]]) {
+      await page.setViewportSize({ width: W, height: H });
+      await allerAMesDevis({ caseVoulue: null });
+      await attendre(600);
+      const grille = await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')]
+        .filter((e) => / \(\d+\)$/.test(e.getAttribute('aria-label') || ''))
+        .map((e) => { const r = e.getBoundingClientRect(); return { l: e.getAttribute('aria-label'), sel: e.getAttribute('aria-selected'), y: r.y, h: r.height, w: r.width }; }));
+      /* La bande (T38) porte les CARTES à ranger, au-dessus de la grille :
+         avec plus d'une carte, à 320 × 568, la grille descend sous la barre
+         d'onglets — voulu par le cahier (§5.2), dit ici, pas refusé. Avec au
+         plus une carte (la graine), toute la grille se voit sans défiler. */
+      const yGrille = Math.min(...grille.map((g) => g.y));
+      const dansLaBande = await page.evaluate((y) => [...document.querySelectorAll('[aria-label^="Ouvrir le devis validé "]')]
+        .filter((e) => e.getBoundingClientRect().y < y).length, yGrille);
+      verifier(`${W} × ${H} : six cases, chacune de 44 points, de même largeur${dansLaBande <= 1 ? ', toutes au-dessus de la barre d’onglets' : ''} (${grille.map((g) => g.l).join(' · ')} ; ${dansLaBande} carte(s) dans la bande)`,
+        grille.length === 6 && grille.every((g) => g.h >= TOUCHE - 0.5 && g.y >= 0 && (dansLaBande > 1 || g.y + g.h <= H - 69))
+        && Math.max(...grille.map((g) => g.w)) - Math.min(...grille.map((g) => g.w)) <= 1);
+      if (dansLaBande > 1) noter(`${W} × ${H} : la grille sous la bande (${dansLaBande} cartes à ranger)`, `haut de la grille à ${Math.round(yGrille)} points, barre d’onglets à ${H - 69}`);
+      verifier(`${W} × ${H} : une seule case choisie (aria-selected)`, grille.filter((g) => g.sel === 'true').length === 1);
+    }
+    const t0 = await texte();
+    /* Un document à ranger au moins : la graine DEV-2026-0002, plus ceux
+       que les sections de 2c-3b-4b viennent de valider au navigateur. */
+    verifier('la bande des documents à ranger est au-dessus de la grille (« N document(s) à ranger »), sans le pied de 2c-3b-4a',
+      /\d+ documents? à ranger/.test(t0) && !/Opus n’affiche que/.test(t0));
+    await toucher(page.getByRole('tab', { name: /^Refusés \(0\)$/ }).first());
+    await attendre(300);
+    verifier('une case vide dit où arrive un devis (« Aucun devis noté refusé. »)', /Aucun devis noté refusé\./.test(await texte()));
+    await toucher(page.getByRole('tab', { name: /^En attente \(\d+\)$/ }).first());
+    await attendre(300);
+    const carte = page.locator('[aria-label^="Ouvrir le devis validé DEV-2026-0001"]').first();
+    verifier('la carte « En attente » dit sa mention, dans son étiquette aussi (ECRAN-10)', /Valable/.test(await carte.getAttribute('aria-label')));
+    await toucher(carte);
+    await page.getByRole('button', { name: 'Noter la réponse de votre client', exact: true }).first().waitFor({ timeout: 8000 });
+    const tf = await texte();
+    verifier('la fiche : « Validé le … · valable jusqu’au … (30 jours) » et « Aucune réponse notée »',
+      /Validé le \d\d\/\d\d\/\d{4} · valable jusqu’au \d\d\/\d\d\/\d{4} \(30 jours\)/.test(tf) && /Aucune réponse notée/.test(tf));
+    await toucher(page.getByRole('button', { name: 'Noter la réponse de votre client', exact: true }).first());
+    await attendre(500);
+    const radios = await page.evaluate(() => [...document.querySelectorAll('[role="radio"]')].map((e) => e.getAttribute('aria-checked')));
+    verifier('le mode « Qu’a répondu votre client ? » : rien de pré-choisi', /Qu’a répondu votre client \?/.test(await texte()) && radios.every((x) => x === 'false'));
+    await toucher(page.getByRole('button', { name: 'Enregistrer', exact: true }).first());
+    await attendre(300);
+    verifier('« Enregistrer » sans choix n’écrit rien et dit ce qui manque', /Choisissez sa réponse\./.test(await texte()));
+    await toucher(page.getByRole('radio', { name: 'Accepté', exact: true }).first());
+    await toucher(page.getByRole('radio', { name: 'Une autre date', exact: true }).first());
+    await attendre(400);
+    const fermes = await page.evaluate(() => [...document.querySelectorAll('[role="button"][aria-label]')]
+      .filter((e) => /^\d{1,2} [a-zéû]+ \d{4}$/.test(e.getAttribute('aria-label')))
+      .map((e) => e.getAttribute('aria-disabled') === 'true'));
+    /* Le devis de démonstration a six jours : au plus SEPT jours ouverts
+       (moins si son jour tombe le mois d'avant — la grille s'ouvre sur le
+       mois d'aujourd'hui). */
+    verifier('le calendrier, en ligne : des jours fermés après aujourd’hui ou avant le devis, et au plus sept ouverts (le devis de démonstration a six jours)',
+      fermes.length >= 28 && fermes.some((f) => f) && fermes.filter((f) => !f).length >= 1 && fermes.filter((f) => !f).length <= 7);
+    await toucher(page.getByRole('radio', { name: 'Aujourd’hui', exact: true }).first());
+    await toucher(page.getByRole('radio', { name: 'Par écrit (e-mail, SMS…)', exact: true }).first());
+    await toucher(page.getByRole('button', { name: 'Enregistrer', exact: true }).first());
+    await page.getByRole('button', { name: 'Changer la réponse notée', exact: true }).first().waitFor({ timeout: 8000 });
+    verifier('noté accepté : la fiche dit « Vous l’avez noté accepté le … : accord du …, par écrit. »',
+      /Vous l’avez noté accepté le \d\d\/\d\d\/\d{4} : accord du \d\d\/\d\d\/\d{4}, par écrit\./.test(await texte()));
+    await toucher(page.getByRole('button', { name: 'Supprimer ce devis' }).first());
+    await attendre(500);
+    const tsup = await texte();
+    verifier('la suppression d’un devis noté accepté prévient du contrat, jamais « il peut encore l’accepter » (Q4, ECRAN-5)',
+      /c’est un contrat/.test(tsup) && !/peut encore l’accepter/.test(tsup));
+    await toucher(page.getByRole('button', { name: 'Annuler', exact: true }).last());
+    await attendre(500);
+    await toucher(page.getByLabel('Revenir en arrière', { exact: true }).first());
+    await attendre(1500);
+    const choisie = await page.evaluate(() => [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].map((e) => e.getAttribute('aria-label')));
+    verifier(`le RETOUR ouvre la case où est le devis maintenant (« Acceptés (1) » : ${choisie.join(', ')})`, choisie.some((l) => /^Acceptés \(1\)$/.test(l)));
+    /* Le devis de démonstration revient « En attente » : les sections qui
+       suivent n'y comptent pas, mais on laisse la démonstration comme on l'a
+       trouvée. */
+    await toucher(page.locator('[aria-label^="Ouvrir le devis validé DEV-2026-0001"]').first());
+    await toucher(page.getByRole('button', { name: 'Changer la réponse notée', exact: true }).first());
+    await toucher(page.getByRole('button', { name: 'Retirer la réponse notée', exact: true }).first());
+    await attendre(300);
+    /* Un devis noté ACCEPTÉ : la confirmation prévient du contrat (Q4), elle
+       ne promet aucune case. */
+    verifier('le retrait d’un devis noté accepté prévient du contrat (« … retirer la note ne le défait pas. »)',
+      /Retirer la réponse notée \? S’il l’a vraiment accepté, le contrat existe : retirer la note ne le défait pas\./.test(await texte()));
+    await toucher(page.getByRole('button', { name: 'Retirer la réponse', exact: true }).first());
+    await page.getByRole('button', { name: 'Noter la réponse de votre client', exact: true }).first().waitFor({ timeout: 8000 });
+    /* Puis un devis noté REFUSÉ : la confirmation nomme la case où il ira,
+       la vraie (ECRAN-4) — ici « En attente », sa validité court. */
+    await toucher(page.getByRole('button', { name: 'Noter la réponse de votre client', exact: true }).first());
+    await toucher(page.getByRole('radio', { name: 'Refusé', exact: true }).first());
+    await toucher(page.getByRole('button', { name: 'Enregistrer', exact: true }).first());
+    await page.getByRole('button', { name: 'Changer la réponse notée', exact: true }).first().waitFor({ timeout: 8000 });
+    await toucher(page.getByRole('button', { name: 'Changer la réponse notée', exact: true }).first());
+    await toucher(page.getByRole('button', { name: 'Retirer la réponse notée', exact: true }).first());
+    await attendre(300);
+    verifier('la confirmation du retrait d’un devis noté refusé nomme la case réelle (« Ce devis ira dans « En attente ». », ECRAN-4)',
+      /Retirer la réponse notée \? Ce devis ira dans « En attente »\./.test(await texte()));
+    await toucher(page.getByRole('button', { name: 'Retirer la réponse', exact: true }).first());
+    await page.getByRole('button', { name: 'Noter la réponse de votre client', exact: true }).first().waitFor({ timeout: 8000 });
+    await toucher(page.getByLabel('Revenir en arrière', { exact: true }).first());
+    await attendre(1200);
+  } finally {
+    await page.setViewportSize(tailleAvant).catch(() => {});
+    await attendre(300);
+  }
+});
+
 await section('Pour le remettre passe au VERT quand rien ne manque — « Muret de clôture », l’entreprise complétée par l’écran : le filet, le titre, la coche, l’étiquette, la hauteur à 393 et 320 ; jamais de vert pendant un envoi, sur une ligne non enregistrée ni sur une lecture coupée (demande du 25/11/2026)', async () => {
   const tailleAvant = page.viewportSize();
   try {
@@ -12329,7 +12499,7 @@ await section('Pour le remettre passe au VERT quand rien ne manque — « Muret 
     if (await page.getByText('Plus tard').first().count()) { await toucher(page.getByText('Plus tard').first()); await attendre(800); }
     await toucher(page.getByRole('tab', { name: 'Profil' }));
     await attendre(900);
-    if ((await parLibelle('Mes devis : les brouillons de chiffrage').count()) === 0) {
+    if ((await parLibelle('Mes devis').count()) === 0) {
       await toucher(page.getByText('Se déconnecter', { exact: true }).first());
       await page.getByText('JE SUIS UN PROFESSIONNEL').first().waitFor({ timeout: 10000 });
       await toucher(page.getByText('JE SUIS UN PROFESSIONNEL').first());
@@ -12880,7 +13050,6 @@ await section('M2 : « Mon entreprise » → « Présentation de vos devis » �
     await attendre(400);
   }
 });
-
 
 /* LA PROPRIÉTÉ DES RANGÉES, en un chiffre : combien de propositions ont été
    jugées, dont combien à 320 points, et combien de détails la garde d'une

@@ -110,11 +110,19 @@ import SaisieDevisScreen from './screens/SaisieDevisScreen';
 import PostesScreen from './screens/PostesScreen';
 import {
   devisDepuisClient, devisDepuisDemande, devisDepuisDemandeEtFiche, rangerDansMesDevis,
-  issueDeLaSuppression,
+  issueDeLaSuppression, TEXTES_DE_LA_VALIDATION,
 } from './lib/devis';
 /* La fiche d'un devis validé (2c-3b-4a) : l'écran que la porte unique ouvre
    pour un devis dont le statut est « remis ». */
 import FicheDevisValide from './screens/FicheDevisValide';
+/* 2c-5a (cahier 2c-5 v2 §5.2, §5.7) : la réponse du client et « Mes devis »
+   en cases — les mises en forme PURES (`reponse-devis.js`, que `node` fait
+   tourner), et le verrou d'un devis (un seul geste à la fois sur lui). */
+import {
+  ZONES, comptesDesCartes, totauxAffiches, totauxDeLaListe, zoneParDefaut, caseDuRetour, caseDeLaCarte,
+  reponseDansLeRangement,
+} from './lib/reponse-devis';
+import { VERROU_DES_DEVIS } from './lib/validation-devis';
 import { etatAuDepartDeLaLecture, issueDeLaLecture } from './lib/postes';
 import { maFiche } from './lib/ma-fiche';
 import { CONVERSATION_IMPOSSIBLE } from './lib/profil-public';
@@ -4186,6 +4194,34 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
      plein écran, seulement quand rien n'a jamais été lu (relecture « écran »
      des étapes 4 à 7, B3). */
   const [devisLus, setDevisLus] = useState(false);
+  /* 2c-5a (cahier v2 §5.2, T40) — LES NOMBRES DES CASES : ceux que la base a
+     comptés AVANT la coupe (`totaux`), et le nombre de cartes de chaque
+     case dans la liste LUE ; les nombres montrés s'en DÉDUISENT
+     (`totauxAffiches`) : un brouillon posé par la saisie compte +1, un devis
+     supprimé −1, jusqu'à la relecture. */
+  const [devisTotauxLus, setDevisTotauxLus] = useState(null);
+  const [devisComptesLus, setDevisComptesLus] = useState(null);
+  /* LA CASE CHOISIE (T35, ECRAN-2) : elle vit ICI, pas dans l'écran — chaque
+     changement d'écran démonte le bloc (`key={screen}`), et l'artisan qui
+     ouvre un devis la retrouve en revenant. `null` : la première ouverture,
+     où `zoneParDefaut` décide. Et LE DEVIS QU'ON VIENT DE QUITTER
+     (`{ id, zone }`) : la liste défile jusqu'à lui, ou dit qu'il est parmi
+     ceux qu'elle n'affiche pas. */
+  const [zoneMesDevis, setZoneMesDevis] = useState(null);
+  const [cibleMesDevis, setCibleMesDevis] = useState(null);
+  /* Le dernier devis que la saisie a rangé : au retour de la saisie, c'est
+     lui que « Mes devis » montre (un brouillon neuf n'a son identifiant que
+     dans la saisie). */
+  const dernierDevisRange = useRef(null);
+  /* LA RÉPONSE DU CLIENT DE LA FICHE OUVERTE (T20) : `{ id, etat, rangement }`
+     — lue ICI (`api.rangementDuDevis`), jamais par la fiche, qui ne gagne
+     aucun appel à la base ; une génération pour qu'une lecture lente d'un
+     autre devis n'écrase pas celle-ci. Sa copie dans une référence : le
+     rappel d'écriture lit la DERNIÈRE. */
+  const [reponseFiche, setReponseFiche] = useState(null);
+  const reponseFicheRef = useRef(null);
+  useEffect(() => { reponseFicheRef.current = reponseFiche; }, [reponseFiche]);
+  const generationReponse = useRef(0);
   /* Le devis ouvert dans la saisie : `{ devisId }` pour un brouillon en
      base, `{ valeurs, demande, urgence, demandeSource, client }` pour un
      brouillon neuf pré-rempli. */
@@ -4372,6 +4408,24 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
     try {
       const r = await api.mesDevis();
       setDevis(r.devis || []);
+      /* 2c-5a : les nombres comptés par la base, et ceux des cartes lues —
+         les nombres montrés s'en déduisent (`totauxAffiches`). */
+      const totaux = r.totaux && typeof r.totaux === 'object' ? totauxDeLaListe([{ totaux: r.totaux }]) : null;
+      setDevisTotauxLus(totaux);
+      setDevisComptesLus(comptesDesCartes(r.devis || []));
+      /* La case de la PREMIÈRE ouverture (T35) — jamais changée ensuite par
+         une relecture. */
+      if (totaux) setZoneMesDevis((z) => z || zoneParDefaut(totaux));
+      /* Le devis qu'on vient de quitter, dont la case n'était pas encore
+         sûre (une réponse écrite, pas encore relue) : la liste relue la dit,
+         s'il y est. */
+      setCibleMesDevis((c) => {
+        if (!c || c.zone) return c;
+        const trouve = (r.devis || []).find((x) => x && String(x.id) === String(c.id));
+        const z = trouve ? caseDeLaCarte(trouve) : null;
+        if (z && ZONES.includes(z)) setZoneMesDevis(z);
+        return trouve ? { id: c.id, zone: z } : null;
+      });
       setDevisTronque(!!r.tronque);
       setDevisEnRetard(false);
       setDevisLus(true);
@@ -4599,9 +4653,42 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
   const rangerDevis = useCallback((d, { retire = false } = {}) => {
     setDevis((liste) => rangerDansMesDevis(liste, d, { retire, maintenant: new Date().toISOString() }));
   }, []);
+  /* 2c-5a (T35) : le brouillon que la saisie vient de ranger — au retour, «
+     Mes devis » s'ouvre sur « Brouillons » et défile jusqu'à lui. Gardé à
+     part de `rangerDevis`, dont la forme est figée (D.4 bis). */
+  const rangerDevisDeLaSaisie = useCallback((d, options) => {
+    if (d && d.id != null && !(options && options.retire)) dernierDevisRange.current = String(d.id);
+    rangerDevis(d, options);
+  }, [rangerDevis]);
+
+  /* 2c-5a (T35) — LA CASE OÙ REVENIR, et le devis à montrer : de la saisie,
+     « Brouillons » (« Nouveau devis » y ramène aussi) ; de la fiche d'un
+     devis validé, la case de SON rangement lu — une réponse écrite et pas
+     encore relue laisse la liste relue la dire ; un devis « à ranger » est
+     dans la bande, au-dessus de la grille, quelle que soit la case. */
+  const poserLaCaseDuRetour = () => {
+    if (ecranRef.current === 'devisSaisie') {
+      setZoneMesDevis('brouillon');
+      const id = (devisOuvert && devisOuvert.devisId) || dernierDevisRange.current;
+      setCibleMesDevis(id ? { id: String(id), zone: 'brouillon' } : null);
+      return;
+    }
+    if (ecranRef.current === 'devisValide' && devisValideOuvert) {
+      const id = String(devisValideOuvert.id);
+      const r = reponseFicheRef.current;
+      const lu = r && String(r.id) === id && r.etat === 'lu' ? r.rangement : null;
+      const z = caseDuRetour(lu);
+      if (z) {
+        setZoneMesDevis(z);
+        setCibleMesDevis({ id, zone: z });
+      } else if (lu && lu.zone === 'a_ranger') setCibleMesDevis(null);
+      else setCibleMesDevis({ id, zone: null });
+    }
+  };
 
   /* Revenir d'où l'on vient — APRÈS la garde. */
   const revenirDuDevis = () => {
+    poserLaCaseDuRetour();
     setTitreCarteDevis(null);
     if (origineDevis === 'clients') setScreen('clients');
     else if (origineDevis === 'decouvrir') setScreen('decouvrir');
@@ -4638,6 +4725,8 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
     rangerDevis({ id }, { retire: true });
     showBanner('Le brouillon a été supprimé.');
     revenirDuDevis();
+    /* Il n'existe plus : la liste n'a rien à montrer (T35). */
+    setCibleMesDevis(null);
   };
 
   /* Un devis VALIDÉ supprimé depuis sa fiche (2c-3b-4a, étape C, décision
@@ -4649,6 +4738,8 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
     rangerDevis({ id }, { retire: true });
     showBanner(issueDeLaSuppression({ ok: true }, numero).phrase);
     revenirDuDevis();
+    /* Il n'existe plus : la case reste, la liste n'a rien à montrer (T35). */
+    setCibleMesDevis(null);
   };
 
   /**
@@ -4673,9 +4764,80 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
      saisie (`devisDevenuValide`), où il n'y a plus rien à garder ; ouverte
      par la porte unique APRÈS la garde, comme la saisie (une saisie en cours
      ne se démonte pas sans avoir été lue). */
+  /* 2c-5a (T20) : LE RANGEMENT DE LA FICHE OUVERTE, lu ICI. `discret` : une
+     relecture qui garde ce qui est déjà affiché tant qu'elle n'a pas
+     répondu (après une écriture, après « Ranger le document »). Un échec
+     garde un rangement déjà lu (la fiche n'a rien à perdre), et ne dit
+     « n'a pas pu être lue » que s'il n'y en avait aucun. Ne lève jamais. */
+  const lireLeRangementDeLaFiche = (id, { discret = false } = {}) => {
+    if (!id) return;
+    generationReponse.current += 1;
+    const g = generationReponse.current;
+    if (!discret) {
+      setReponseFiche((r) => (r && String(r.id) === String(id) && r.etat === 'lu' ? r : { id, etat: 'lecture', rangement: null }));
+    }
+    api.rangementDuDevis(id).then((x) => {
+      if (generationReponse.current !== g) return;
+      if (x && x.ok === true) setReponseFiche({ id, etat: 'lu', rangement: x.rangement });
+      else setReponseFiche((r) => (r && String(r.id) === String(id) && r.etat === 'lu' ? r : { id, etat: 'illisible', rangement: null }));
+    }, () => {
+      if (generationReponse.current !== g) return;
+      setReponseFiche((r) => (r && String(r.id) === String(id) && r.etat === 'lu' ? r : { id, etat: 'illisible', rangement: null }));
+    });
+  };
+
+  /* 2c-5a (T20, §5.4) — NOTER, CHANGER OU RETIRER LA RÉPONSE, le rappel de
+     la fiche : le verrou du devis (une suppression, une validation ou un
+     rangement de CE devis en cours, et la réponse attend), l'écriture
+     conditionnée par la note relue (`note_le`, une chaîne, jamais une
+     date), puis la fiche montre la ligne RENDUE par l'écriture ; « Mes
+     devis » est relu s'il a déjà été lu, et le rangement aussi (sa case).
+     Rend l'issue telle quelle. */
+  const ecrireLaReponse = async (devisId, saisie) => {
+    const leDevis = String(devisId);
+    const r = reponseFicheRef.current;
+    const rangement = r && String(r.id) === leDevis && r.etat === 'lu' ? r.rangement : null;
+    if (!rangement) return { ok: false, erreur: null, definitif: true };
+    if (!VERROU_DES_DEVIS.prendre(leDevis)) return { ok: false, phrase: TEXTES_DE_LA_VALIDATION.gesteEnCours, definitif: false };
+    const noteLe = rangement.suite && typeof rangement.suite === 'object' ? rangement.suite.note_le : null;
+    let issue;
+    try {
+      if (saisie && saisie.retirer) issue = await api.retirerLaReponse({ devisId: leDevis, noteLe });
+      else if (noteLe) {
+        issue = await api.changerLaReponse({
+          devisId: leDevis, noteLe, suite: saisie.suite, accordLe: saisie.accordLe, accordMoyen: saisie.accordMoyen,
+        });
+      } else {
+        issue = await api.noterLaReponse({
+          devisId: leDevis, suite: saisie.suite, accordLe: saisie.accordLe, accordMoyen: saisie.accordMoyen,
+        });
+      }
+    } catch (e) {
+      issue = { ok: false, erreur: e, definitif: false };
+    } finally {
+      VERROU_DES_DEVIS.rendre(leDevis);
+    }
+    if (issue && issue.ok === true) {
+      generationReponse.current += 1;
+      setReponseFiche((x) => (x && String(x.id) === leDevis
+        ? { ...x, etat: 'lu', rangement: reponseDansLeRangement(x.rangement, issue.reponse || null) } : x));
+      if (devisLus && devisEtat !== 'chargement') chargerDevis();
+      lireLeRangementDeLaFiche(leDevis, { discret: true });
+    } else if (issue && (issue.entreTemps || issue.existeDeja)) {
+      lireLeRangementDeLaFiche(leDevis, { discret: true });
+    }
+    return issue;
+  };
+
   const poserFicheDuDevis = (devis, depuis) => {
     setOrigineDevis(depuis);
     setTitreCarteDevis(null);
+    /* 2c-5a : le rangement que « Mes devis » a lu, tout de suite ; puis
+       relu (une carte d'une autre porte n'en a pas). */
+    generationReponse.current += 1;
+    setReponseFiche(devis && devis.rangement && typeof devis.rangement === 'object'
+      ? { id: devis.id, etat: 'lu', rangement: devis.rangement } : { id: devis.id, etat: 'lecture', rangement: null });
+    lireLeRangementDeLaFiche(devis.id, { discret: !!(devis && devis.rangement) });
     setDevisValideOuvert({
       id: devis.id,
       numero: devis.numero ?? null,
@@ -4737,6 +4899,9 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
   const documentRange = (id, phrase) => {
     if (phrase) showBanner(phrase);
     if (devisLus && devisEtat !== 'chargement') chargerDevis();
+    /* 2c-5a : rangé, le devis quitte la bande — et sa réponse peut se
+       noter. */
+    lireLeRangementDeLaFiche(id, { discret: true });
   };
 
   /**
@@ -5731,6 +5896,11 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             tronque={devisTronque}
             enRetard={devisEnRetard}
             regime={monRegime}
+            totaux={devisTotauxLus ? totauxAffiches(devisTotauxLus, devisComptesLus, devis) : null}
+            zone={zoneMesDevis}
+            onZone={(z) => { setZoneMesDevis(z); setCibleMesDevis(null); }}
+            cible={cibleMesDevis}
+            onCibleVue={() => setCibleMesDevis(null)}
             onRecharger={chargerDevis}
             onOuvrir={(d) => ouvrirUnDevis(d, 'devis')}
             onNouveau={() => ouvrirDevis({ valeurs: { source: 'manuelle' } }, 'devis')}
@@ -5758,6 +5928,8 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             onRevenir={revenirDuDevis}
             aRanger={devisARanger}
             onDocumentRange={documentRange}
+            reponseDuClient={reponseFiche && devisValideOuvert && String(reponseFiche.id) === String(devisValideOuvert.id) ? reponseFiche : null}
+            onEcrireLaReponse={ecrireLaReponse}
           />
         )}
 
@@ -5806,7 +5978,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             onChargerClients={chargerClients}
             onNouveauClient={(depuis, apres) => ouvrirFicheClient(null, depuis, apres)}
             onCarte={setTitreCarteDevis}
-            onRanger={rangerDevis}
+            onRanger={rangerDevisDeLaSaisie}
             onSupprime={devisSupprime}
             /* 2c-3b-4a : le devis ouvert est validé (lu tel, ou OP003) — la
                saisie se ferme, sa fiche s'ouvre, SANS la garde. */

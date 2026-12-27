@@ -1499,7 +1499,10 @@ if (SANS_APPLICATION) {
 
     titre('II.2 « Mes devis » : les exemples d’Opus Dev');
     await appuyer(page.getByRole('tab', { name: 'Profil' }));
-    await appuyer(parLibelle('Mes devis : les brouillons de chiffrage'));
+    await appuyer(parLibelle('Mes devis'));
+    /* 2c-5a : « Mes devis » s'ouvre sur une case (« En attente » quand il y
+       en a un, en démonstration) ; les brouillons sont dans la leur. */
+    await appuyer(page.getByRole('tab', { name: /^Brouillons \(\d+\)$/ }).first());
     await page.getByText('Rénovation salle de bains').first().waitFor({ timeout: 8000 });
     await attendre(500);
     verifier(`la ligne « ${TEXTES_D_OPUS_DEV.exemplesTitre} »`, (await texte()).includes(TEXTES_D_OPUS_DEV.exemplesTitre));
@@ -1997,7 +2000,9 @@ if (SANS_APPLICATION) {
     await attendre(2500);
     if (await pt.getByText('Plus tard').first().count()) await toucherT(pt.getByText('Plus tard').first());
     await toucherT(pt.getByRole('tab', { name: 'Profil' }));
-    await toucherT(parLibelleT('Mes devis : les brouillons de chiffrage'));
+    await toucherT(parLibelleT('Mes devis'));
+    /* 2c-5a : les brouillons sont dans leur case. */
+    await toucherT(pt.getByRole('tab', { name: /^Brouillons \(\d+\)$/ }).first());
     await pt.getByText('Rénovation salle de bains').first().waitFor({ timeout: 8000 });
 
     /* 1. SUR UN EXEMPLE. */
