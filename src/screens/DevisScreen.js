@@ -225,8 +225,14 @@ export default function DevisScreen({
     }
     return m;
   }, [devis]);
-  const t = totaux && typeof totaux === 'object' ? totaux : {};
-  const nombre = (z) => (Number.isSafeInteger(Number(t[z])) && Number(t[z]) > 0 ? Number(t[z]) : 0);
+  /* LES NOMBRES DES CASES, ou `null` tant qu'ils ne sont pas connus (la
+     liste n'a jamais été lue : la saisie a pu y poser un brouillon) — les
+     cases s'écrivent alors SANS nombre, et aucune phrase de case ne se dit
+     (relecture CODE-3 : « Brouillons (0) » et « Aucun brouillon. » sous la
+     carte d'un brouillon). `nombre` vaut 0 pour un nombre inconnu : « aucun
+     devis » ne se juge que sur la liste. */
+  const t = totaux && typeof totaux === 'object' ? totaux : null;
+  const nombre = (z) => (t && Number.isSafeInteger(Number(t[z])) && Number(t[z]) > 0 ? Number(t[z]) : 0);
   const choisie = ZONES.includes(zone) ? zone : 'brouillon';
   const cartes = parCase.get(choisie) || [];
   const bande = parCase.get('a_ranger') || [];
@@ -331,7 +337,7 @@ export default function DevisScreen({
     />
   );
 
-  const phraseCase = phraseDeLaCase(choisie, { total: nombre(choisie), affichees: cartes.length });
+  const phraseCase = phraseDeLaCase(choisie, { total: t ? nombre(choisie) : null, affichees: cartes.length });
   const titreBande = titreDeLaBande(bande.length);
   const entete = (
     <View style={s.entete}>

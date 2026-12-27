@@ -5464,14 +5464,17 @@ console.log('\nÉtape 2c-5a — la réponse du client : la version, son historiq
     'suppressionOffre', 'suppressionAccepte', 'suppressionCompte', 'vides', 'partiels', 'partielsAttente', 'partielUn', 'partielUnAttente',
     'bande', 'bandePlusieurs', 'bandeSurIphone', 'mentions', 'ficheValableJusquau', 'ficheFinie', 'ficheValableNote', 'enregistrer',
     'enregistrement', 'retirerLaReponse', 'annuler', 'confirmerTardif', 'confirmerChangement', 'confirmerRetrait', 'nonLue', 'cibleCachee',
-    'nonClasse', 'nonClasses'];
+    'nonClasse', 'nonClasses',
+    /* Les quatre du correcteur de 2c-5a (27/12 : DROIT-A1 et E-1) — à
+       montrer au propriétaire, et les trois premières au juriste (J-C15). */
+    'changerAccepteTardif', 'retirerAccepteTardif', 'suppressionAccepteTardif', 'jourChange'];
   const clesReponse = Object.keys(TR);
   const nonEcrites = clesReponse.filter((k) => !CLES_DE_LA_REPONSE.includes(k));
   const fantomesCles = CLES_DE_LA_REPONSE.filter((k) => !clesReponse.includes(k));
   verifier(`2c-5 : les ${CLES_DE_LA_REPONSE.length} clés de \`TEXTES_DE_LA_REPONSE\` sont écrites en toutes lettres dans le contrôle — une clé `
     + 'nouvelle se classe, et la règle de vocabulaire de 2c-5 la juge',
-  CLES_DE_LA_REPONSE.length === 53 && clesReponse.length === 53 && nonEcrites.length === 0 && fantomesCles.length === 0
-    && new Set(CLES_DE_LA_REPONSE).size === 53, `non écrites : ${nonEcrites.join(', ')} ; fantômes : ${fantomesCles.join(', ')}`);
+  CLES_DE_LA_REPONSE.length === 57 && clesReponse.length === 57 && nonEcrites.length === 0 && fantomesCles.length === 0
+    && new Set(CLES_DE_LA_REPONSE).size === 57, `non écrites : ${nonEcrites.join(', ')} ; fantômes : ${fantomesCles.join(', ')}`);
   const feuilles = (prefixe, x) => (typeof x === 'string' ? [[prefixe, x]]
     : Object.entries(x || {}).flatMap(([k, v]) => feuilles(`${prefixe}.${k}`, v)));
   const TEXTES_2C5 = [
@@ -5480,9 +5483,9 @@ console.log('\nÉtape 2c-5a — la réponse du client : la version, son historiq
     ...Object.entries(PHRASES_2C5).map(([nom, [, , phrase]]) => [`§6 ${nom}`, phrase]),
   ];
   const sansTexte = TEXTES_2C5.filter(([, t]) => typeof t !== 'string' || !t.trim()).map(([n]) => n);
-  verifier(`2c-5 : chacun des ${TEXTES_2C5.length} noms de la liste FERMÉE \`TEXTES_2C5\` a son texte (82 textes de la réponse + 4 phrases `
+  verifier(`2c-5 : chacun des ${TEXTES_2C5.length} noms de la liste FERMÉE \`TEXTES_2C5\` a son texte (86 textes de la réponse + 4 phrases `
     + 'd’OP035 + 6 phrases de §6) — un nom sans texte rougit',
-  sansTexte.length === 0 && TEXTES_2C5.length === 82 + 4 + 6, `${TEXTES_2C5.length} ; sans texte : ${sansTexte.join(', ')}`);
+  sansTexte.length === 0 && TEXTES_2C5.length === 86 + 4 + 6, `${TEXTES_2C5.length} ; sans texte : ${sansTexte.join(', ')}`);
 
   /* LA RÈGLE : une frontière de mot à la main (`\b` ne voit pas une lettre
      accentuée), le drapeau `u`, la casse ignorée. Chaque ligne du tableau
@@ -5537,6 +5540,14 @@ console.log('\nÉtape 2c-5a — la réponse du client : la version, son historiq
     ['ce qui peut le prouver, c’est d’abord', 'ce que le CLIENT a signé ou écrit, jamais Opus (la CGU, `aide`)'],
     ['S’il l’a vraiment accepté, le contrat existe', 'une condition (`changerAccepte`, `retirerAccepte`)'],
     ['si votre client l’a accepté, c’est un contrat', 'une condition (`suppressionAccepte`)'],
+    /* Les deux du correcteur de 2c-5a (DROIT-A1, 27/12) : l'accord noté
+       APRÈS la fin de validité ne forme le contrat que si l'artisan a
+       accepté à son tour (C. civ. 1117 ; la phrase `tardif` le dit déjà).
+       Des CONDITIONS, comme les deux au-dessus — à montrer au propriétaire
+       et au juriste (J-C15). */
+    ['S’il l’a vraiment accepté et que vous avez accepté sa réponse à votre tour, le contrat existe',
+      'une condition (`changerAccepteTardif`, `retirerAccepteTardif`)'],
+    ['si vous avez accepté sa réponse à votre tour, c’est un contrat', 'une condition (`suppressionAccepteTardif`)'],
     ['quand vous notez qu’il a accepté un devis', 'ce que l’artisan note, jamais ce qu’Opus affirme (« Ce que nous ne collectons pas »)'],
     ['quand le document de ce devis sera rangé', 'ranger le DOCUMENT (`pasEncore`)'],
     ['Le document de ce devis n’est pas encore rangé : rangez-le d’abord', 'ranger le DOCUMENT (OP035 `non_range`)'],
@@ -5544,7 +5555,8 @@ console.log('\nÉtape 2c-5a — la réponse du client : la version, son historiq
     ['documents à ranger', 'ranger les DOCUMENTS (`bandePlusieurs`)', ['TEXTES_DE_LA_REPONSE.bandePlusieurs']],
     ['ouvrez ces devis pour ranger leur document', 'ranger le DOCUMENT (`bandeSurIphone`)'],
     ['Annuler', 'le bouton d’une confirmation, jamais une offre (§6.3)', ['TEXTES_DE_LA_REPONSE.annuler']],
-    ['conserver plusieurs années', 'ce que la loi peut demander à l’artisan, sans chiffre (DROIT-16)', ['TEXTES_DE_LA_REPONSE.suppressionAccepte']],
+    ['conserver plusieurs années', 'ce que la loi peut demander à l’artisan, sans chiffre (DROIT-16)',
+      ['TEXTES_DE_LA_REPONSE.suppressionAccepte', 'TEXTES_DE_LA_REPONSE.suppressionAccepteTardif']],
   ];
   const servies = new Set();
   const passagesRefuses = (nom, texte) => {
@@ -5593,7 +5605,10 @@ console.log('\nÉtape 2c-5a — la réponse du client : la version, son historiq
     'Elle ne prouve que l’accord de votre client.', 'Ce qui va le prouver, c’est d’abord ce qu’il a écrit.',
     'Il l’a vraiment accepté, le contrat existe.', 'Puisque votre client l’a accepté, c’est un contrat.',
     'Quand il a accepté un devis, c’est votre déclaration.', 'Le devis de ce client sera rangé.', 'Annuler',
-    'Vous devez le conserver plusieurs années.'];
+    'Vous devez le conserver plusieurs années.',
+    /* …et les deux phrases permises du correcteur de 2c-5a, changées d'un mot : */
+    'S’il l’a vraiment accepté et que vous l’avez accepté à votre tour, le contrat existe.',
+    'Si vous avez accepté sa réponse, c’est un contrat.'];
   const PASSENT = ['Cette note est la vôtre : Opus ne sait pas si elle est exacte.', 'Elle ne prouve pas l’accord de votre client.',
     'S’il l’a vraiment accepté, le contrat existe : changer la note ne le défait pas.', 'Vous l’avez noté accepté le 12/01/2027.',
     'Quand avez-vous eu son accord ?', 'Retirer la réponse notée ? Ce devis ira dans « En attente ».'];

@@ -475,6 +475,27 @@ function importsDe(src) {
    31/12/2025 à 23 h 30 UTC, et les deux changements d'heure de 2026)
    rendent les mêmes jours à Paris, aux Antilles et à Kiritimati. Rien ne
    passe par `new Date('AAAA-MM-JJ')`. */
+if (process.argv[2] === '--bords-2c5a') {
+  /* La seconde garde des jours du jumeau (2c-5a.w, correcteur 27/12) :
+     d'autres paires que `--fuseau-2c5a`, et « à ranger » avant une réponse. */
+  const M = await import('../src/data/devis-demo.js');
+  const faux = [];
+  let cas = 0;
+  const vaut = (quoi, recu, attendu) => {
+    cas += 1;
+    if (JSON.stringify(recu) !== JSON.stringify(attendu)) faux.push(`${quoi} → ${JSON.stringify(recu)}, attendu ${JSON.stringify(attendu)}`);
+  };
+  vaut('fin, validé le 31/12 à 23 h 45 UTC', M.finDeValidite('2026-12-31T23:45:00Z', 10), '2027-01-11');
+  vaut('fin, validé le 01/01 à 0 h 15 UTC', M.finDeValidite('2027-01-01T00:15:00Z', 10), '2027-01-11');
+  vaut('fin, validé le 15/06 à 22 h 30 UTC (déjà le 16 à Paris)', M.finDeValidite('2026-06-15T22:30:00Z', 1), '2026-06-17');
+  vaut('fin, validé le 15/06 à 21 h 30 UTC (encore le 15 à Paris)', M.finDeValidite('2026-06-15T21:30:00Z', 1), '2026-06-16');
+  vaut('à ranger avant accepté', M.zoneDe('remis', true, 'accepte', '2026-06-20', '2026-06-25', null), 'a_ranger');
+  vaut('à ranger avant refusé', M.zoneDe('remis', true, 'refuse', '2026-06-20', '2026-06-10', null), 'a_ranger');
+  vaut('à ranger avant à modifier', M.zoneDe('remis', true, 'a_modifier', '2026-06-20', '2026-06-25', true), 'a_ranger');
+  vaut('rangé : accepté', M.zoneDe('remis', false, 'accepte', '2026-06-20', '2026-06-25', null), 'accepte');
+  process.stdout.write(JSON.stringify({ tz: process.env.TZ, cas, faux }));
+  process.exit(0);
+}
 if (process.argv[2] === '--fuseau-2c5a') {
   const R = await import('../src/lib/reponse-devis.js');
   const M = await import('../src/data/devis-demo.js');
@@ -7056,11 +7077,14 @@ console.log('\n  29. « Mes devis » : la pastille, la troncature, l’échec');
      désormais PAR CASE : la phrase de la case (`phraseDeLaCase`, qui compare
      le total compté par la BASE avant la coupe aux cartes reçues) dans le
      pied quand la case a des cartes, sous la grille quand elle n'en a pas —
-     jamais d'un compte de cartes seul. */
+     jamais d'un compte de cartes seul. CHANGÉE EN LE DISANT (correction
+     CODE-3 de la relecture, 27/12) : tant que « Mes devis » n'a jamais été
+     lu, le total est `null`, et la phrase ne dit rien (`total: t ? … : null`)
+     — un total nul disait « Aucun brouillon. » sous une carte. */
   verifier('la coupe se dit PAR CASE (2c-5a, T17) : `piedTronque` a quitté l’écran, la phrase de la case vient de `phraseDeLaCase` '
     + '(le total compté par la base, et les cartes reçues), dans le pied quand la case a des cartes, sous la grille sinon',
     !/piedTronque|PLAFOND_LISTE/.test(sansCommentairesJs(ECR.liste))
-    && /const phraseCase = phraseDeLaCase\(choisie, \{ total: nombre\(choisie\), affichees: cartes\.length \}\);/.test(ECR.liste)
+    && /const phraseCase = phraseDeLaCase\(choisie, \{ total: t \? nombre\(choisie\) : null, affichees: cartes\.length \}\);/.test(ECR.liste)
     && /\{cartes\.length > 0 && !!phraseCase && <Text style=\{s\.pied\}>\{phraseCase\}<\/Text>\}/.test(ECR.liste)
     && /\{!aucun && cartes\.length === 0 && !!phraseCase && <Text style=\{s\.phraseCase\}>\{phraseCase\}<\/Text>\}/.test(ECR.liste)
     && !/plus récents\. Les plus anciens|Les plus anciens ne sont pas affichés/.test(sansCommentairesJs(ECR.liste))
@@ -21786,8 +21810,15 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
         lieux: me.lieux || [], labels: me.labels || [], sousTraitants: me.sousTraitants || [], client, maintenant: maintenant.getTime() });
       if (!f.ok) { resultats.push({ nom, faute: 'faits' }); continue; }
       const c = COMPF.composerLApercu({ faitsDeLaBase: f.faits, statut: 'essai', mode: 'apercu', logo: null }, maintenant, POL.POLICES_DEVIS, {});
+      /* `jour` : le jour de `maintenant`, JAMAIS celui de l'horloge réelle
+         (correction CTL-1 de la relecture de 2c-5a, 27/12) — sans lui,
+         `motifsDeRemise` jugeait au jour RÉEL l'attestation de l'émetteur de
+         démonstration, fabriqué au 15/06/2026 et valable jusqu'au
+         01/01/2027 : F.13 rougissait à partir du 02/01/2027 (MESURÉ par la
+         relecture sous `faketime`), sur un dépôt immobile. */
       const motifs = D.motifsDeRemise({ devis: lu.devis, lignes: lu.lignes, regime: emetteur.regime_tva, motifsEmetteur: [],
-        assurances: me.assurances, lieux: me.lieux, labels: me.labels, sousTraitants: me.sousTraitants });
+        assurances: me.assurances, lieux: me.lieux, labels: me.labels, sousTraitants: me.sousTraitants,
+        jour: D.jourDuTelephone(maintenant) });
       resultats.push({ nom, motifs: motifs.length, crochets: c && c.ok ? c.crochets : null });
     }
     const sansPoint = resultats.filter((r) => r.motifs === 0);
@@ -25365,8 +25396,16 @@ console.log('\n2c-5a — la réponse notée et « Mes devis » en cases, ce qui 
     "nonLue": "La réponse notée de ce devis n’a pas pu être lue.",
     "cibleCachee": "Le devis que vous venez de quitter est dans cette case, parmi ceux qui ne sont pas affichés.",
     "nonClasse": "1 devis n’a pas pu être classé dans une case : le voici.",
-    "nonClasses": "% devis n’ont pas pu être classés dans une case : les voici."
+    "nonClasses": "% devis n’ont pas pu être classés dans une case : les voici.",
+    "changerAccepteTardif": "Vous l’aviez noté accepté (accord du %), après la fin de validité. Le noter autrement ? S’il l’a vraiment accepté et que vous avez accepté sa réponse à votre tour, le contrat existe : changer la note ne le défait pas.",
+    "retirerAccepteTardif": "Retirer la réponse notée ? S’il l’a vraiment accepté et que vous avez accepté sa réponse à votre tour, le contrat existe : retirer la note ne le défait pas.",
+    "suppressionAccepteTardif": "Vous l’avez noté accepté après la fin de validité : si vous avez accepté sa réponse à votre tour, c’est un contrat, que la loi peut vous obliger à conserver plusieurs années, avec ce que votre client vous a signé ou écrit. Gardez-en d’abord une copie hors d’Opus.",
+    "jourChange": "Le jour a changé depuis l’ouverture de cette fiche : « Aujourd’hui » et « Hier » ne sont plus les mêmes jours. Vérifiez quand vous avez eu son accord, puis touchez de nouveau « Enregistrer ». Rien n’a été enregistré."
   };
+  /* Les QUATRE dernières (correction de la relecture de 2c-5a, 27/12 :
+     DROIT-A1 et E-1) sont écrites par le correcteur, et non par le cahier :
+     à montrer au propriétaire — et les trois premières au juriste, avec
+     J-C15. */
   const ecart = (a, b, chemin = '') => {
     if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return a === b ? null : `${chemin} : « ${a} » au lieu de « ${b} »`;
     const cles = [...new Set([...Object.keys(a), ...Object.keys(b)])];
@@ -25770,12 +25809,405 @@ console.log('\n2c-5a — la réponse notée et « Mes devis » en cases, ce qui 
     const appels = [...corpsE.matchAll(/\bapi\.([A-Za-z]+)\(/g)].map((m) => m[1]);
     const premierAppel = corpsE.search(/\bapi\./);
     verifier('2c-5a.m `ecrireLaReponse` (OpusApp, T20) : rien sans un rangement lu pour CE devis ; le verrou du devis pris AVANT la base et rendu '
-      + 'dans un `finally` ; trois écritures (noter, changer, retirer), toutes dans le bloc gardé ; la ligne écrite rendue',
+      + 'dans un `finally` ; trois écritures (noter, changer, retirer) et une relecture du rangement, toutes dans le bloc gardé, la relecture '
+      + 'AVANT toute écriture (CHANGÉE EN LE DISANT, correction E-1 du 27/12) ; la ligne écrite rendue',
     corpsE.length > 0 && /const rangement = r && String\(r\.id\) === leDevis && r\.etat === 'lu' \? r\.rangement : null;\s*if \(!rangement\) return \{ ok: false, erreur: null, definitif: true \};/.test(corpsE)
       && iPrend > 0 && iTry > iPrend && premierAppel > iTry && iFinally > premierAppel
-      && json(appels.slice().sort()) === json(['changerLaReponse', 'noterLaReponse', 'retirerLaReponse'])
+      && json(appels.slice().sort()) === json(['changerLaReponse', 'noterLaReponse', 'rangementDuDevis', 'retirerLaReponse'])
+      && corpsE.indexOf('api.rangementDuDevis(') === premierAppel
       && corpsE.lastIndexOf('api.') < iFinally && /\n    return issue;$/.test(corpsE),
     `appels ${json(appels)} ; prend ${iPrend}, try ${iTry}, finally ${iFinally}`);
+  }
+  /* n. E-1 ET CODE-2, FAITS TOURNER (corrections de la relecture, 27/12) —
+        le VRAI corps d'`ecrireLaReponse`, pris dans l'arbre d'`OpusApp.js`
+        (imprimé sans commentaires, jamais recopié ici) et exécuté avec des
+        doublures de ce qu'il lit autour de lui : un nom qu'on ne lui donne
+        pas lève, et la vérification rougit. Ce qu'il doit faire :
+        - E-1 : un ACCORD relit le rangement AVANT d'écrire ; si le jour de
+          la base a changé depuis la lecture de la fiche, RIEN n'est écrit,
+          l'issue dit `jourChange` (la phrase du correcteur, sans
+          « Réessayer »), et la fiche reçoit le rangement relu ; le même
+          jour, l'écriture part ; une relecture qui échoue n'arrête rien ;
+          un refus, un retrait ne relisent rien ;
+        - CODE-2 : la fiche QUITTÉE pendant l'écriture (l'écran a changé, ou
+          une AUTRE fiche s'est ouverte) n'est plus touchée — ni sa réponse,
+          ni sa génération, ni une relecture du rangement — ; « Mes devis »
+          est relu s'il l'a déjà été, la case de ce devis repart de la liste
+          relue ; un échec se dit en bandeau ; la fiche restée ouverte, elle,
+          garde son comportement (la ligne rendue, puis la relecture) ;
+        - le verrou est rendu dans tous les cas. */
+  {
+    const VD = await import('../src/lib/validation-devis.js');
+    const sfE = ts.createSourceFile('OpusApp.js', lire('src/OpusApp.js'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+    const imprE = ts.createPrinter({ removeComments: true });
+    let fnE = null;
+    (function chercher(n) {
+      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'ecrireLaReponse' && n.initializer
+        && ts.isArrowFunction(n.initializer)) fnE = n.initializer;
+      ts.forEachChild(n, chercher);
+    }(sfE));
+    const NOMS_E = ['reponseFicheRef', 'VERROU_DES_DEVIS', 'TEXTES_DE_LA_VALIDATION', 'ouvertureFiche', 'api', 'TEXTES_DE_LA_REPONSE',
+      'ecranRef', 'generationReponse', 'setReponseFiche', 'reponseDansLeRangement', 'lireLeRangementDeLaFiche', 'setCibleMesDevis',
+      'devisLusRef', 'chargerDevis', 'showErreur', 'messageClair'];
+    const fabriqueE = fnE ? new Function(...NOMS_E, `return (${imprE.printNode(ts.EmitHint.Unspecified, fnE, sfE)});`) : null;
+    const RANGEMENT_E = {
+      zone: 'en_attente', jour: '2026-03-01', jour_du_devis: '2026-02-01', fin_validite: '2026-03-03', zone_sans_reponse: 'en_attente', suite: null,
+    };
+    const NOTE_E = { suite: 'accepte', accord_le: '2026-03-01', accord_moyen: 'message', note_le: '2026-03-01T09:00:00.5+00:00', accord_tardif: false };
+    const jouerE = async ({ saisie, relu = { ok: true, rangement: RANGEMENT_E }, quitter = null, lus = true, ecriture = 'ok' }) => {
+      const t = { appels: [], fiche: [], generation: 0, relectures: [], cibles: [], listes: 0, bandeaux: [] };
+      const verrou = VD.creerVerrouDesDevis();
+      const ecran = { current: 'devisValide' };
+      const ouverture = { current: 7 };
+      const etatFiche = { id: 'D1', etat: 'lu', rangement: RANGEMENT_E };
+      const ecrire = (nom) => async (x) => {
+        t.appels.push({ nom, ...x });
+        if (quitter === 'ecran') ecran.current = 'devis';
+        if (quitter === 'autre') ouverture.current += 1;
+        if (ecriture === 'coupure') return { ok: false, erreur: new Error('Network request failed'), definitif: false };
+        return { ok: true, reponse: NOTE_E };
+      };
+      const apiE = {
+        rangementDuDevis: async (id) => { t.appels.push({ nom: 'rangementDuDevis', id }); return relu; },
+        noterLaReponse: ecrire('noterLaReponse'),
+        changerLaReponse: ecrire('changerLaReponse'),
+        retirerLaReponse: ecrire('retirerLaReponse'),
+      };
+      let issue = null;
+      let leve = null;
+      try {
+        const ecrireLaReponse = fabriqueE({ current: etatFiche }, verrou, D.TEXTES_DE_LA_VALIDATION, ouverture, apiE, REPONSE.TEXTES_DE_LA_REPONSE,
+          ecran, { get current() { return t.generation; }, set current(v) { t.generation = v; } },
+          (f) => { t.fiche.push(typeof f === 'function' ? f(etatFiche) : f); }, REPONSE.reponseDansLeRangement,
+          (id, o) => { t.relectures.push({ id, ...o }); }, (f) => { t.cibles.push(f({ id: 'D1', zone: 'en_attente' })); },
+          { current: lus }, () => { t.listes += 1; }, (m) => { t.bandeaux.push(m); }, ERR.messageClair);
+        issue = await ecrireLaReponse('D1', saisie);
+      } catch (e) { leve = String(e && e.message ? e.message : e); }
+      t.verrouRendu = verrou.prendre('D1');
+      return { issue, leve, t };
+    };
+    const ACCORD = { suite: 'accepte', accordLe: '2026-03-01', accordMoyen: 'message' };
+    const fautesE = [];
+    const noms = (t) => t.appels.map((a) => a.nom).join(',');
+    /* 1. le jour a changé : rien n'est écrit. */
+    {
+      const r2 = { ...RANGEMENT_E, jour: '2026-03-02' };
+      const { issue, leve, t } = await jouerE({ saisie: ACCORD, relu: { ok: true, rangement: r2 } });
+      if (leve || noms(t) !== 'rangementDuDevis' || !issue || issue.ok !== false || issue.jourChange !== true || issue.definitif !== true
+        || issue.phrase !== REPONSE.TEXTES_DE_LA_REPONSE.jourChange || t.fiche.length !== 1 || !t.fiche[0] || t.fiche[0].rangement !== r2
+        || t.generation !== 1 || t.relectures.length || t.listes || t.bandeaux.length || !t.verrouRendu) {
+        fautesE.push(`jour changé : ${leve || json({ appels: noms(t), issue, fiche: t.fiche.length, gen: t.generation })}`);
+      }
+    }
+    /* 2. le même jour : la note part, une fois, avec ce que l'artisan a choisi. */
+    {
+      const { issue, leve, t } = await jouerE({ saisie: ACCORD });
+      const ecrit = t.appels.find((a) => a.nom === 'noterLaReponse');
+      if (leve || noms(t) !== 'rangementDuDevis,noterLaReponse' || !ecrit || ecrit.accordLe !== '2026-03-01' || !issue || issue.ok !== true
+        || t.fiche.length !== 1 || t.relectures.length !== 1 || t.relectures[0].discret !== true || t.listes !== 1 || t.bandeaux.length
+        || !t.cibles.length || t.cibles[0].zone !== null || !t.verrouRendu) {
+        fautesE.push(`même jour : ${leve || json({ appels: noms(t), issue, relectures: t.relectures, listes: t.listes })}`);
+      }
+    }
+    /* 3. une relecture qui échoue n'arrête rien. */
+    {
+      const { leve, t } = await jouerE({ saisie: ACCORD, relu: { ok: false, erreur: null } });
+      if (leve || noms(t) !== 'rangementDuDevis,noterLaReponse') fautesE.push(`relecture ratée : ${leve || noms(t)}`);
+    }
+    /* 4. un refus, un retrait : aucune relecture. */
+    {
+      const a = await jouerE({ saisie: { suite: 'refuse', accordLe: null, accordMoyen: null } });
+      const b = await jouerE({ saisie: { retirer: true } });
+      if (a.leve || noms(a.t) !== 'noterLaReponse' || b.leve || noms(b.t) !== 'retirerLaReponse') {
+        fautesE.push(`refus, retrait : ${a.leve || noms(a.t)} ; ${b.leve || noms(b.t)}`);
+      }
+    }
+    /* 5. la fiche quittée (l'écran a changé), puis une AUTRE fiche ouverte :
+          rien ne touche la fiche ; la liste est relue, la case repart d'elle. */
+    for (const quitter of ['ecran', 'autre']) {
+      const { issue, leve, t } = await jouerE({ saisie: ACCORD, quitter });
+      if (leve || !issue || issue.ok !== true || t.fiche.length || t.generation || t.relectures.length || t.listes !== 1
+        || !t.cibles.length || t.cibles[0].zone !== null || t.bandeaux.length || !t.verrouRendu) {
+        fautesE.push(`fiche quittée (${quitter}) : ${leve || json({ fiche: t.fiche.length, gen: t.generation, relectures: t.relectures, listes: t.listes })}`);
+      }
+    }
+    /* 6. la fiche quittée et l'écriture COUPÉE : le bandeau le dit ; la fiche
+          restée ouverte, elle, le laisse dire au mode. */
+    {
+      const a = await jouerE({ saisie: ACCORD, quitter: 'ecran', ecriture: 'coupure' });
+      const b = await jouerE({ saisie: ACCORD, ecriture: 'coupure' });
+      if (a.leve || a.t.bandeaux.length !== 1 || !/pas de connexion/i.test(a.t.bandeaux[0] || '') || b.leve || b.t.bandeaux.length) {
+        fautesE.push(`coupure : ${a.leve || json(a.t.bandeaux)} ; ${b.leve || json(b.t.bandeaux)}`);
+      }
+    }
+    /* 7. « Mes devis » jamais lu : pas de relecture de la liste. */
+    {
+      const { leve, t } = await jouerE({ saisie: ACCORD, lus: false });
+      if (leve || t.listes) fautesE.push(`liste jamais lue : ${leve || t.listes}`);
+    }
+    verifier('2c-5a.n E-1 et CODE-2 (relecture, 27/12) : le VRAI corps d’`ecrireLaReponse`, pris dans l’arbre et exécuté — un accord relit le '
+      + 'rangement AVANT d’écrire, et n’écrit RIEN si le jour de la base a changé (`jourChange`, la fiche reçoit le jour nouveau) ; le même jour, '
+      + 'une relecture ratée, un refus, un retrait écrivent ; une fiche QUITTÉE pendant l’écriture n’est plus touchée, « Mes devis » est relu '
+      + 'et la case du devis repart de lui, un échec se dit en bandeau ; le verrou toujours rendu',
+    !!fabriqueE && fautesE.length === 0, fautesE.join(' | '));
+  }
+  /* o. CE QUI ENTOURE `ecrireLaReponse` (E-1, CODE-2) — lu dans `OpusApp.js` :
+        chaque ouverture de fiche se compte (`ouvertureFiche`, première
+        instruction de `poserFicheDuDevis`) ; « Mes devis » lu suit l'état
+        dans une référence ; la liste a une GÉNÉRATION (seule la dernière
+        lecture partie se pose, en réussite comme en échec) ; et une fiche
+        qui reste ouverte relit son rangement quand le jour de Paris du
+        téléphone change — au retour au premier plan, et chaque minute —,
+        par une référence à la fonction de lecture, en se désabonnant. */
+  {
+    const net = (x) => x.replace(/\s+/g, ' ').trim();
+    const corpsCharger = corpsFleche(APP5, 'const chargerDevis = async () =>');
+    const corpsPoser = corpsFleche(APP5, 'const poserFicheDuDevis = (devis, depuis) =>');
+    const iJour = APP5.indexOf('const idFicheOuverte = ');
+    const blocJour = iJour < 0 ? '' : APP5.slice(iJour, APP5.indexOf('}, [idFicheOuverte]);', iJour) + 21);
+    verifier('2c-5a.o ce qui entoure l’écriture (E-1, CODE-2) : `ouvertureFiche` comptée à chaque fiche posée, « Mes devis » lu dans une '
+      + 'référence, une génération pour la liste (la dernière lecture partie gagne), et la fiche ouverte qui relit son rangement quand le jour '
+      + 'de Paris du téléphone change (premier plan, chaque minute)',
+    /^=> \{ ouvertureFiche\.current \+= 1;/.test(net(corpsPoser))
+      && /useEffect\(\(\) => \{ devisLusRef\.current = devisLus; \}, \[devisLus\]\);/.test(APP5)
+      && /^=> \{ generationDevis\.current \+= 1; const g = generationDevis\.current; setDevisEtat\('chargement'\); try \{ const r = await api\.mesDevis\(\); if \(generationDevis\.current !== g\) return;/.test(net(corpsCharger))
+      && /\} catch \(e\) \{ if \(generationDevis\.current !== g\) return;/.test(net(corpsCharger))
+      && /useEffect\(\(\) => \{ lireLaFicheRef\.current = lireLeRangementDeLaFiche; \}\);/.test(APP5)
+      && net(blocJour) === net(`const idFicheOuverte = screen === 'devisValide' && devisValideOuvert ? String(devisValideOuvert.id) : null;
+  useEffect(() => {
+    if (!idFicheOuverte) return undefined;
+    let jourVu = jourAParis(new Date());
+    const regarder = () => {
+      const j = jourAParis(new Date());
+      if (j === jourVu) return;
+      jourVu = j;
+      if (lireLaFicheRef.current) lireLaFicheRef.current(idFicheOuverte, { discret: true });
+    };
+    const abonnement = AppState.addEventListener('change', (etat) => { if (etat === 'active') regarder(); });
+    const minuteur = setInterval(regarder, 60000);
+    return () => { abonnement.remove(); clearInterval(minuteur); };
+  }, [idFicheOuverte]);`),
+    `charger ${corpsCharger.length}, poser ${corpsPoser.length}, jour ${blocJour.length}`);
+  }
+  /* ================================================================ */
+  /*  LES FERMETURES DU BANC ET DE LA RELECTURE DE 2c-5a (correcteur,  */
+  /*  27/12) — chaque vérification ci-dessous ferme un sabotage resté   */
+  /*  VERT au banc (`docs/travail-2c-5/construction/banc-2c-5a.md`), ou  */
+  /*  une neutralisation qui n'avait qu'UNE garde, ou un constat de la   */
+  /*  relecture. Les fonctions PURES sont faites tourner sur leurs BORDS */
+  /*  (le dernier jour, « 29 comptés, 0 affiché », un accepté, l'état    */
+  /*  initial) ; la COLLE (OpusApp, ReponseDuDevis, DevisScreen, api.js) */
+  /*  est lue dans sa forme. Éprouvées en remettant chaque défaut dans   */
+  /*  un clone (`corrections-2c-5a.md`).                                 */
+  /* ================================================================ */
+  {
+    const T5 = REPONSE.TEXTES_DE_LA_REPONSE;
+    const rAttente = { zone: 'en_attente', jour: '2026-03-01', jour_du_devis: '2026-02-01', fin_validite: '2026-03-03',
+      zone_sans_reponse: 'en_attente', suite: null };
+    const rAccepte = { zone: 'accepte', jour: '2026-03-20', jour_du_devis: '2026-02-01', fin_validite: '2026-03-03', zone_sans_reponse: 'sans_suite',
+      suite: { suite: 'accepte', accord_le: '2026-03-02', accord_moyen: 'message', note_le: '2026-03-04T10:00:00.123456+00:00', accord_tardif: false } };
+    const rTardif = { ...rAccepte, suite: { ...rAccepte.suite, accord_le: '2026-03-05', accord_moyen: 'papier', accord_tardif: true } };
+    /* p. LES BORDS DES FONCTIONS PURES (banc : S24a, D16, D17, D21, D31, D34,
+          D36b ; neutralisations N-D19, N-D22 ; relecture CODE-3). */
+    /* Une fonction qui LÈVE sur un bord (un `totaux` vide lu sans garde)
+       doit faire rougir CETTE vérification, pas planter tout le contrôle
+       sans un « ✘ » (épreuve des corrections, C3b). */
+    const sansLever = (f) => { try { return f(); } catch (e) { return `a levé : ${e && e.message}`; } };
+    const apres = REPONSE.reponseDansLeRangement(rAttente, { suite: 'refuse', accord_le: null, accord_moyen: null, note_le: '2026-03-01T09:00:00.5+00:00' });
+    const psA = REPONSE.phraseDeLaSuppression({ ...rAccepte, jour: '2026-03-02' });
+    const bordsP = [
+      ['S24a l’état initial du mode ne pré-choisit rien', json(REPONSE.etatInitialDeLaReponse()), json({ suite: null, quand: null, autreDate: null, accordMoyen: null })],
+      ['D16 le dernier jour de validité n’est pas tardif', REPONSE.accordTardif(rAttente, '2026-03-03'), false],
+      ['D16 le lendemain l’est', REPONSE.accordTardif(rAttente, '2026-03-04'), true],
+      ['D16 pas de rappel le dernier jour', REPONSE.phraseTardif(rAttente, '2026-03-03'), null],
+      ['D17 « Aujourd’hui » est le jour de la base', REPONSE.jourDeLAccord(rAttente, { quand: 'aujourdhui' }), '2026-03-01'],
+      ['D21 la carte d’un accepté dit son accord', REPONSE.mentionDeLaCarte(rAccepte), 'Accord du 02/03/2026'],
+      ['D31 la suppression d’un accepté, validité qui court', psA, T5.suppressionAccepte],
+      ['D34 après une écriture, la case est à relire', !!apres && apres.zone_a_relire === true && REPONSE.caseDuRetour(apres) === null, true],
+      ['D36b 29 comptés, 0 affiché', REPONSE.phraseDeLaCase('accepte', { total: 29, affichees: 0 }), '29 devis de cette case ne sont pas affichés : les plus anciens.'],
+      ['N-D22 la fiche d’un accepté ne dit pas sa fin', REPONSE.ligneDeValidite(rAccepte, 30), 'Validé le 01/02/2026 (valable 30 jours)'],
+      ['CODE-3 une case sans nombre connu se nomme sans « (0) »', sansLever(() => REPONSE.nomDeLaCase('brouillon', null)), 'Brouillons'],
+      ['CODE-3 une case sans nombre connu ne dit rien', sansLever(() => REPONSE.phraseDeLaCase('brouillon', { total: null, affichees: 1 })), null],
+      ['CODE-3 une case lue vide dit qu’elle l’est', sansLever(() => REPONSE.phraseDeLaCase('brouillon', { total: 0, affichees: 0 })), T5.vides.brouillon],
+    ];
+    /* N-D19 : `totauxAffiches` suit ce que l'écran a changé depuis la
+       lecture (un brouillon posé, un devis retiré), sans toucher les cases
+       qui n'ont pas bougé — une seconde garde, avec d'autres nombres que
+       2c-5a.i. */
+    const cartesTa = [
+      ...[1, 2, 3, 4].map((n) => ({ id: `b${n}`, statut: 'brouillon' })),
+      { id: 'e1', statut: 'remis', rangement: rAttente },
+      ...[1, 2, 3, 4, 5].map((n) => ({ id: `a${n}`, statut: 'remis', rangement: rAccepte })),
+    ];
+    const ta = REPONSE.totauxAffiches({ brouillon: 4, en_attente: 2, accepte: 7 }, { brouillon: 3, en_attente: 2, accepte: 5 }, cartesTa);
+    bordsP.push(['N-D19 un brouillon posé, un devis en attente retiré', ta && [ta.brouillon, ta.en_attente, ta.accepte].join(','), '5,1,7']);
+    const fautesP = bordsP.filter(([, recu, attendu]) => recu !== attendu).map(([quoi, recu, attendu]) => `${quoi} : ${json(recu)} au lieu de ${json(attendu)}`);
+    if (/encore\s+l’accepter/.test(String(psA))) fautesP.push('D31 « il peut encore l’accepter » sur un accepté');
+    verifier('2c-5a.p les BORDS des fonctions pures (banc 2c-5a : S24a, D16, D17, D21, D31, D34, D36b ; N-D19, N-D22 ; relecture CODE-3) : rien '
+      + 'de pré-choisi, le dernier jour valable n’est pas tardif, « Aujourd’hui » est le jour de la base, un accepté dit son accord et ne parle '
+      + 'pas de sa fin, sa suppression ne dit pas « encore l’accepter », la case d’une réponse écrite est à relire, une case coupée ne se dit '
+      + 'jamais vide, une case sans nombre connu ne dit ni « (0) » ni « Aucun… »',
+    fautesP.length === 0, fautesP.join(' | '));
+    /* q. L'ACCORD NOTÉ APRÈS LA FIN DE VALIDITÉ (relecture DROIT-A1) : changer,
+          retirer ou supprimer un « Accepté » TARDIF ne dit jamais « s’il l’a
+          vraiment accepté, le contrat existe » tout court — le contrat ne se
+          forme que si l'artisan a accepté à son tour (la phrase `tardif`
+          le dit au moment de noter). `accord_tardif` est celui de la BASE. */
+    const fautesQ = [];
+    const vu = (quoi, recu, attendu) => { if (recu !== attendu) fautesQ.push(`${quoi} : ${json(recu)}`); };
+    vu('changer, tardif', REPONSE.confirmationDuChangement(rTardif), T5.changerAccepteTardif.replace('%', '05/03/2026'));
+    vu('changer, dans les temps', REPONSE.confirmationDuChangement(rAccepte), T5.changerAccepte.replace('%', '02/03/2026'));
+    vu('retirer, tardif', REPONSE.confirmationDuRetrait(rTardif), T5.retirerAccepteTardif);
+    vu('retirer, dans les temps', REPONSE.confirmationDuRetrait(rAccepte), T5.retirerAccepte);
+    vu('supprimer, tardif', REPONSE.phraseDeLaSuppression(rTardif), T5.suppressionAccepteTardif);
+    vu('supprimer, dans les temps', REPONSE.phraseDeLaSuppression(rAccepte), T5.suppressionAccepte);
+    /* « vraie » mais pas `true` : la phrase ordinaire (la base dit `true` ou `false`). */
+    vu('supprimer, tardif « oui »', REPONSE.phraseDeLaSuppression({ ...rAccepte, suite: { ...rAccepte.suite, accord_tardif: 'oui' } }), T5.suppressionAccepte);
+    for (const k of ['changerAccepteTardif', 'retirerAccepteTardif', 'suppressionAccepteTardif']) {
+      if (!/accepté sa réponse à votre tour/.test(T5[k])) fautesQ.push(`${k} ne dit plus « accepté sa réponse à votre tour »`);
+    }
+    verifier('2c-5a.q un accord noté APRÈS la fin de validité (relecture DROIT-A1) : changer, retirer et supprimer disent que le contrat n’existe '
+      + 'que si l’artisan a accepté à son tour (`…Tardif`), selon `accord_tardif` de la base (`true` seulement) ; dans les temps, les phrases '
+      + 'd’avant', fautesQ.length === 0, fautesQ.join(' | '));
+    /* r. LA COLLE (banc : D29, D30, D33, D35, D40, D39b, D41, D42, D43, D44,
+          D45 ; relecture E-2) — lue dans sa forme : ce qui ne tourne ni sous
+          `node` ni dans `mesure-devis` se fige (la leçon de 4b.19). */
+    const APPr = sansCommentairesJs(lire('src/OpusApp.js'));
+    const DSr = sansCommentairesJs(lire('src/screens/DevisScreen.js'));
+    const RDr = sansCommentairesJs(lire('src/components/ReponseDuDevis.js'));
+    const APIr = sansCommentairesJs(lire('src/lib/api.js'));
+    const iUV = APIr.indexOf('async function unDevisValideSupabase(id) {');
+    const corpsUV = iUV < 0 ? '' : APIr.slice(iUV, APIr.indexOf('\n}\n', iUV));
+    const iEnr = RDr.indexOf('const enregistrer = () => {');
+    const corpsEnr = iEnr < 0 ? '' : RDr.slice(iEnr, RDr.indexOf('\n  };\n', iEnr));
+    const iTard = corpsEnr.indexOf("if (saisie.suite === 'accepte' && accordTardif(rangement, saisie.accordLe)) {");
+    const iRet = RDr.indexOf('const demanderLeRetrait = () => {');
+    const corpsRet = iRet < 0 ? '' : RDr.slice(iRet, RDr.indexOf('\n  };\n', iRet));
+    const iDefile = RDr.indexOf('<ScrollView');
+    const finDefile = RDr.indexOf('</ScrollView>', iDefile);
+    const iPied = RDr.indexOf('<View style={s.pied}>', finDefile);
+    const pied = iPied < 0 ? '' : RDr.slice(iPied, RDr.indexOf('\n      </View>\n', iPied));
+    const dansLeDefile = iDefile < 0 || finDefile < 0 ? '' : RDr.slice(iDefile, finDefile);
+    const posesMessage = [...RDr.matchAll(/setMessage\(\{/g)].length;
+    const posesMessageVersLeBas = [...RDr.matchAll(/versLeBas\.current = true;\s*setMessage\(\{/g)].length;
+    const posesConfirmation = [...RDr.matchAll(/setAttente\(\{ genre:/g)].length;
+    const posesConfirmationVersLeBas = [...RDr.matchAll(/versLeBas\.current = true;\s*setAttente\(\{ genre:/g)].length;
+    const colle = [
+      ['D29 `revenirDuDevis` commence par `poserLaCaseDuRetour()`', /const revenirDuDevis = \(\) => \{\s*poserLaCaseDuRetour\(\);/.test(APPr)],
+      ['D30 la case de la PREMIÈRE ouverture seulement', /setZoneMesDevis\(\(z\) => z \|\| zoneParDefaut\(totaux\)\)/.test(APPr) && !/setZoneMesDevis\(zoneParDefaut\(/.test(APPr)],
+      ['D33 `unDevisValideSupabase` ne lit pas le rangement', corpsUV.length > 0 && !/rangement/.test(corpsUV) && (corpsUV.match(/supabase\./g) || []).length === 2],
+      ['D40 la bande des documents à ranger', /\{!aucun && bande\.length > 0 && \(/.test(DSr) && /bande\.map\(\(d\) => <View key=\{String\(d\.id\)\}>\{carte\(d\)\}<\/View>\)/.test(DSr)],
+      ['D35 les cartes non classées', /\{!aucun && nonClasses\.length > 0 && \(/.test(DSr) && /nonClasses\.map\(\(d\) => <View key=\{String\(d\.id\)\}>\{carte\(d\)\}<\/View>\)/.test(DSr)],
+      ['D39b une case de la grille partage sa rangée', /case_: \{\s*flex: 1, minWidth: 0,/.test(DSr) && !/case_: \{[^}]*\bwidth:/.test(DSr)],
+      ['D42 changer un « Accepté » se confirme', /if \(deja && deja\.suite === 'accepte'\) \{\s*const phrase = confirmationDuChangement\(rangement\);\s*if \(phrase\) \{\s*versLeBas\.current = true;\s*setAttente\(\{ genre: 'changer'/.test(corpsEnr)],
+      ['D41 un accord tardif se confirme, avant `ecrire(saisie)`', iTard > 0
+        && /versLeBas\.current = true;\s*setAttente\(\{ genre: 'tardif', phrase, bouton: TR\.confirmerTardif, saisie \}\);\s*retour\.annoncer\(phrase\);\s*return;/.test(corpsEnr.slice(iTard))
+        && corpsEnr.lastIndexOf('ecrire(saisie);') > iTard],
+      ['D43 « Retirer la réponse notée » se confirme et n’écrit rien', /setAttente\(\{ genre: 'retirer', phrase, bouton: TR\.confirmerRetrait \}\);/.test(corpsRet) && !/ecrire\(/.test(corpsRet)],
+      ['D44 « De vive voix » : la phrase de la loi', /\{choix\.accordMoyen === 'oral' && <Text style=\{s\.phrase\}>\{TR\.oral\}<\/Text>\}/.test(RDr)],
+      ['D45 retirer, CHANGER quand une note existe, noter sinon', /\} else if \(saisie && saisie\.retirer\) issue = await api\.retirerLaReponse\(\{ devisId: leDevis, noteLe \}\);\s*else if \(noteLe\) \{\s*issue = await api\.changerLaReponse\(/.test(APPr)],
+      ['E-2 la phrase d’un refus et celle d’une confirmation DÉFILENT', /\{!!message && \(\s*<Text style=\{s\.erreur\} accessibilityLiveRegion="polite">\{message\.texte\}<\/Text>\s*\)\}/.test(dansLeDefile)
+        && /\{!!confirmation && <Text style=\{s\.phrase\}>\{confirmation\.phrase\}<\/Text>\}/.test(dansLeDefile)],
+      ['E-2 le pied fixe ne porte que des boutons', pied.length > 0 && !/<Text\b/.test(pied) && /<BtnMain block label=\{confirmation\.bouton\} onPress=\{confirmer\} \/>/.test(pied)],
+      ['E-2 chaque phrase posée fait défiler jusqu’à elle', posesMessage >= 2 && posesMessage === posesMessageVersLeBas && posesConfirmation >= 4
+        && posesConfirmation === posesConfirmationVersLeBas
+        && /onContentSizeChange=\{\(\) => \{\s*if \(!versLeBas\.current\) return;\s*versLeBas\.current = false;\s*try \{ if \(defile\.current\) defile\.current\.scrollToEnd\(\{ animated: true \}\); \}/.test(RDr)],
+    ];
+    const fautesR = colle.filter(([, ok]) => !ok).map(([quoi]) => quoi);
+    verifier('2c-5a.r la colle de la réponse et de « Mes devis » (banc 2c-5a : D29, D30, D33, D35, D40, D39b, D41 à D45 ; relecture E-2) : la case '
+      + 'du retour, la case de la première ouverture, l’envoi qui ne dépend pas du rangement, la bande et les non classés montrés, une case '
+      + 'qui se partage la rangée, les deux confirmations d’« Enregistrer » et celle du retrait, la phrase de « De vive voix », le changement '
+      + 'quand une note existe, et les phrases qui défilent au-dessus d’un pied de boutons', fautesR.length === 0, fautesR.join(' | '));
+    /* s. LES CONTRAINTES DE LA RÉPONSE, EN ENTIER (banc : D8, D9 ; et S5) —
+          lues dans `schema.sql` : un refus ne porte ni date ni façon
+          (BASE-6), et la base prend EXACTEMENT les façons et les réponses que
+          le mode propose (sans « autre », la base refusait « Autre » : la
+          famille du `montage`, que la démonstration ne voit pas). L'essai
+          57 (cas 9 g) relit les deux premières dans le catalogue. */
+    const regS = (nom) => {
+      const m = new RegExp(`add constraint ${nom}\\s+check\\s*([\\s\\S]*?);`).exec(SQL);
+      return m ? m[1].replace(/\s+/g, ' ').trim() : '';
+    };
+    const moyen = /accord_moyen in \(([^)]*)\)/.exec(regS('devis_suite_moyen_check'));
+    const faconsBase = moyen ? moyen[1].split(',').map((x) => x.trim().replace(/^'|'$/g, '')) : null;
+    const s5 = /add constraint devis_suite_check\s+check \(suite in \(([^)]*)\)\)/.exec(SQL);
+    const suitesBase = s5 ? s5[1].split(',').map((x) => x.trim().replace(/^'|'$/g, '')) : null;
+    verifier('2c-5a.s les contraintes de la réponse (banc 2c-5a : D8, D9, S5) : `devis_suite_accord_check` en entier (un refus ne porte ni date ni '
+      + 'façon), les façons de `devis_suite_moyen_check` = `FACONS` (« autre » comprise), les réponses de `devis_suite_check` = `SUITES`',
+    regS('devis_suite_accord_check') === "((suite = 'accepte' and accord_le is not null and accord_moyen is not null) or (suite <> 'accepte' and accord_le is null and accord_moyen is null))"
+      && json(faconsBase) === json([...REPONSE.FACONS]) && json(suitesBase) === json([...REPONSE.SUITES]),
+    `${regS('devis_suite_accord_check')} ; façons ${json(faconsBase)} ; réponses ${json(suitesBase)}`);
+    /* t. LA FORME FIGÉE DES SIX FONCTIONS DE LA SECTION 57 (banc : F-57 ; S5,
+          S6, S16a, S42, S43, S45, D4 n'étaient vus que par l'essai 57) — une
+          seule définition chacune ; signature, attributs et corps (sans
+          commentaires, blancs réduits), RECOPIÉS ICI comme
+          `FORME_MES_DEVIS_EN_LISTE`. Changer leur SQL se DÉCIDE ici, avec
+          l'essai 57. Aucune barre oblique inverse (le transport du
+          connecteur). */
+    const FORMES_57 = {
+    fin_de_validite: String.raw`p_remis timestamptz, p_jours integer) returns date language sql immutable set search_path = public $$ select (p_remis at time zone 'Europe/Paris')::date + p_jours $$`,
+    borne_de_l_accord: String.raw`p_jour_du_devis date, p_accord date, p_jour date) returns text language sql immutable set search_path = public $$ select case when p_accord < p_jour_du_devis then 'avant' when p_accord > p_jour then 'futur' end $$`,
+    zone_de: String.raw`p_statut text, p_a_ranger boolean, p_suite text, p_fin date, p_jour date, p_plus_recente boolean) returns text language sql immutable set search_path = public $$ select case when p_statut = 'brouillon' then 'brouillon' when p_a_ranger is true then 'a_ranger' when p_suite = 'accepte' then 'accepte' when p_suite = 'refuse' then 'refuse' when p_suite = 'a_modifier' then case when p_fin < p_jour and p_plus_recente is true then 'sans_suite' else 'a_modifier' end when p_fin < p_jour then 'sans_suite' else 'en_attente' end $$`,
+    rangement_de: String.raw`p_statut text, p_a_ranger boolean, p_remis timestamptz, p_validite integer, p_jour date, p_suite text, p_accord_le date, p_accord_moyen text, p_note_le timestamptz, p_plus_recente jsonb, p_fait_suite_a jsonb) returns jsonb language sql immutable set search_path = public set timezone = 'UTC' $$ select jsonb_build_object( 'zone', public.zone_de(p_statut, p_a_ranger, p_suite, v.fin, p_jour, v.plus_recente), 'jour', p_jour, 'jour_du_devis', (p_remis at time zone 'Europe/Paris')::date, 'fin_validite', v.fin, 'zone_sans_reponse', public.zone_de(p_statut, p_a_ranger, null, v.fin, p_jour, v.plus_recente), 'suite', case when p_suite is null then null else jsonb_build_object('suite', p_suite, 'accord_le', p_accord_le, 'accord_moyen', p_accord_moyen, 'note_le', p_note_le, 'accord_tardif', coalesce(p_accord_le > v.fin, false)) end, 'version_plus_recente', p_plus_recente, 'fait_suite_a', p_fait_suite_a) from (select public.fin_de_validite(p_remis, p_validite) as fin, (p_plus_recente ->> 'statut') = 'remis' as plus_recente) v $$`,
+    tient_la_suite_du_devis: String.raw`) returns trigger language plpgsql security invoker set search_path = public $$ declare v_jour date; v_statut text; v_remis timestamptz; v_chemin text; v_jour_devis date; v_borne text; begin v_jour := (now() at time zone 'Europe/Paris')::date; if tg_op = 'UPDATE' then new.devis_id := old.devis_id; new.pro_id := old.pro_id; end if; select d.statut, d.remis_le, f.document_chemin into v_statut, v_remis, v_chemin from public.devis d left join public.devis_figes f on f.devis_id = d.id where d.id = new.devis_id and d.pro_id = new.pro_id; if not found or v_statut is distinct from 'remis' then raise exception 'On ne note la réponse que d’un devis validé. Rien n’a été enregistré.' using errcode = 'OP035', detail = 'non_valide'; end if; if v_chemin is null then raise exception 'Le document de ce devis n’est pas encore rangé : rangez-le d’abord, puis notez la réponse de votre client. Rien n’a été enregistré.' using errcode = 'OP035', detail = 'non_range'; end if; if new.suite is distinct from 'accepte' then new.accord_le := null; new.accord_moyen := null; else v_jour_devis := (v_remis at time zone 'Europe/Paris')::date; v_borne := public.borne_de_l_accord(v_jour_devis, new.accord_le, v_jour); if v_borne = 'avant' then raise exception 'Cette date est avant celle du devis (le %) : choisissez une autre date. Rien n’a été enregistré.', to_char(v_jour_devis, 'DD/MM/YYYY') using errcode = 'OP035', detail = 'avant'; elsif v_borne = 'futur' then raise exception 'Cette date est après aujourd’hui : choisissez une autre date. Rien n’a été enregistré.' using errcode = 'OP035', detail = 'futur'; end if; end if; new.note_le := clock_timestamp(); return new; end; $$`,
+    rangement_du_devis: String.raw`p_devis uuid) returns jsonb language plpgsql stable security invoker set search_path = public $$ declare v_rangement jsonb; begin select public.rangement_de(d.statut, (f.document_chemin is null or not exists (select 1 from storage.objects o where o.bucket_id = 'devis' and o.name collate "C" = f.document_chemin and o.metadata ->> 'eTag' = f.document_etag and o.metadata ->> 'size' = f.document_octets::text)), d.remis_le, d.validite_jours, j.jour, s.suite, s.accord_le, s.accord_moyen, s.note_le, null, null) into v_rangement from (select (now() at time zone 'Europe/Paris')::date as jour) j cross join public.devis d left join public.devis_figes f on f.devis_id = d.id left join public.devis_suites s on s.devis_id = d.id where d.id = p_devis and public.est_mon_entreprise(d.pro_id); if not found then raise exception 'Ce devis n’existe pas, ou il n’est pas le vôtre.' using errcode = 'OP027'; end if; return v_rangement; end; $$`,
+    };
+    const ecartForme57 = (vuF, attendu) => {
+      let i = 0;
+      while (i < vuF.length && i < attendu.length && vuF[i] === attendu[i]) i += 1;
+      return `diffère au caractère ${i} : reçu « …${vuF.slice(Math.max(0, i - 40), i + 80)}… », attendu « …${attendu.slice(Math.max(0, i - 40), i + 80)}… »`;
+    };
+    const fautesT = [];
+    for (const [nom, attendu] of Object.entries(FORMES_57)) {
+      const defs = FONCTIONS.filter((f) => f.nom === nom);
+      const vuF = defs.length === 1 ? `${sansEspaces(defs[0].attributs)} $$ ${sansEspaces(defs[0].corps)} $$` : `(${defs.length} définition(s))`;
+      if (vuF !== attendu || vuF.includes(String.fromCharCode(92))) fautesT.push(`${nom} : ${vuF.startsWith('(') ? vuF : ecartForme57(vuF, attendu)}`);
+    }
+    verifier('2c-5a.t les six fonctions de la section 57 (`fin_de_validite`, `borne_de_l_accord`, `zone_de`, `rangement_de`, '
+      + '`tient_la_suite_du_devis`, `rangement_du_devis`) ont EXACTEMENT leur forme décidée (banc 2c-5a, F-57)', fautesT.length === 0,
+    fautesT.join(' | '));
+    /* u. LES ÉCRITURES DE LA RÉPONSE, EN ENTIER (seconde garde des
+          neutralisations N-S23 et N-D47 : 2c-5a.e les fait tourner ; si elle
+          tombait, un retrait sans `note_le` effaçait une note plus récente,
+          et une `note_le` envoyée par le téléphone faisait refuser toute
+          note). Leurs corps Supabase, recopiés ici. */
+    const corpsDe = (nom) => {
+      const i = APIr.indexOf(`async function ${nom}(`);
+      return i < 0 ? '' : APIr.slice(i, APIr.indexOf('\n}\n', i) + 2).replace(/\s+/g, ' ').trim();
+    };
+    const ECRITURES_U = {
+      noterLaReponseSupabase: "async function noterLaReponseSupabase({ devisId, suite, accordLe = null, accordMoyen = null } = {}) { if (!currentUserId || !devisId) return { ok: false, erreur: null }; try { const { data, error } = await avecDelai(Promise.resolve().then(() => supabase.from('devis_suites') .insert({ devis_id: devisId, pro_id: currentUserId, suite, accord_le: accordLe, accord_moyen: accordMoyen }) .select(COLONNES_DE_LA_REPONSE)), DELAI_ECRITURE, 'L’enregistrement de la réponse'); return issueDeLaReponse('noter', { data, error }); } catch (e) { return issueDeLaReponse('noter', { error: e }); } }",
+      changerLaReponseSupabase: "async function changerLaReponseSupabase({ devisId, noteLe, suite, accordLe = null, accordMoyen = null } = {}) { if (!devisId || typeof noteLe !== 'string' || noteLe === '') return { ok: false, erreur: null }; try { const { data, error } = await avecDelai(Promise.resolve().then(() => supabase.from('devis_suites') .update({ suite, accord_le: accordLe, accord_moyen: accordMoyen }) .eq('devis_id', devisId) .eq('note_le', noteLe) .select(COLONNES_DE_LA_REPONSE)), DELAI_ECRITURE, 'L’enregistrement de la réponse'); return issueDeLaReponse('changer', { data, error }); } catch (e) { return issueDeLaReponse('changer', { error: e }); } }",
+      retirerLaReponseSupabase: "async function retirerLaReponseSupabase({ devisId, noteLe } = {}) { if (!devisId || typeof noteLe !== 'string' || noteLe === '') return { ok: false, erreur: null }; try { const { data, error } = await avecDelai(Promise.resolve().then(() => supabase.from('devis_suites') .delete() .eq('devis_id', devisId) .eq('note_le', noteLe) .select('devis_id')), DELAI_ECRITURE, 'Le retrait de la réponse'); return issueDeLaReponse('retirer', { data, error }); } catch (e) { return issueDeLaReponse('retirer', { error: e }); } }",
+    };
+    const fautesU = Object.entries(ECRITURES_U).filter(([nom, attendu]) => corpsDe(nom) !== attendu).map(([nom]) => `${nom} : ${corpsDe(nom).slice(0, 160)}`);
+    verifier('2c-5a.u les trois écritures de la réponse (Supabase) ont EXACTEMENT leur forme (seconde garde de N-S23 et N-D47) : noter sans '
+      + '`note_le`, changer et retirer conditionnés par `devis_id` ET `note_le`', fautesU.length === 0, fautesU.join(' | '));
+    /* v. LES SECONDES GARDES DE CE QUE LE LINTER SEUL REFUSAIT (banc : N-D32,
+          N-D28 ; et D29, plus haut) : la phrase de plus de la suppression,
+          sur la fiche, juste sous son corps, UNE fois ; et l'écran de
+          suppression du compte qui dit à un artisan que ses devis partent. */
+    const FDv = sansCommentairesJs(lire('src/screens/FicheDevisValide.js'));
+    const CONFv = sansCommentairesJs(lire('src/screens/ConfidentialiteScreen.js'));
+    verifier('2c-5a.v la fiche porte la phrase de plus de la suppression UNE fois, juste sous son corps (N-D32) ; l’écran de suppression du '
+      + 'compte dit à un artisan, et à lui seul, que ses devis partent (N-D28)',
+    [...FDv.matchAll(/<PhraseDeLaSuppression reponse=\{reponseDuClient\} \/>/g)].length === 1
+      && /\{remplirTexte\(TX\.suppressionCorps, fiche\.numero\)\}<\/Text>\s*<PhraseDeLaSuppression reponse=\{reponseDuClient\} \/>/.test(FDv)
+      && [...CONFv.matchAll(/TEXTES_DE_LA_REPONSE\.suppressionCompte/g)].length === 1
+      && /\{CE_QUI_EST_GARDE\}\s*\{artisan \? `\\n\\n\$\{TEXTES_DE_LA_REPONSE\.suppressionCompte\}` : null\}/.test(CONFv));
+    /* w. LES JOURS DU MIROIR AUX ANTILLES ET À KIRITIMATI (seconde garde de
+          N-S9 et N-S30 : 2c-5a.b les tient) — un processus enfant à part
+          (`--bords-2c5a`), sur d'autres paires que celles de 2c-5a.b : la
+          fin de validité du jumeau par le jour de PARIS (jamais
+          `new Date('AAAA-MM-JJ')` ni l'heure du téléphone), et « à ranger »
+          qui l'emporte sur une réponse notée. */
+    const bords = ['America/Martinique', 'Pacific/Kiritimati'].map((tz) => {
+      const rr = spawnSync(process.execPath, [ICI, '--bords-2c5a'], { encoding: 'utf8', env: { ...process.env, TZ: tz } });
+      try { return JSON.parse(rr.stdout); } catch { return { tz, cas: 0, faux: [`le processus n’a rien rendu (${(rr.stderr || '').slice(0, 200)})`] }; }
+    });
+    verifier('2c-5a.w le jumeau de la démonstration, aux Antilles et à Kiritimati : la fin de validité au jour de Paris, « à ranger » avant une '
+      + 'réponse notée (seconde garde de N-S9 et N-S30)', bords.every((b) => b.cas >= 8 && b.faux.length === 0),
+    bords.flatMap((b) => b.faux.map((x) => `${b.tz} : ${x}`)).slice(0, 3).join(' | ') || bords.map((b) => `${b.tz} ${b.cas}`).join(', '));
   }
 }
 

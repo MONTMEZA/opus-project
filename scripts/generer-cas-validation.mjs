@@ -411,6 +411,15 @@ const SUITE = [
   { geste: 'changer', acteur: 'A', devis: 'P2', args: { note: 'N3', suite: 'accepte', accord: 'J-10', moyen: 'papier', nomme: 'N6' } },
   { geste: 'rangement', acteur: 'A', devis: 'P2' },
   { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  /* Le correcteur de 2c-5a (27/12, banc N-S30) : un devis NOTÉ ACCEPTÉ dont
+     le fichier quitte le stockage redevient « à ranger » — la bande
+     l'emporte sur la réponse (57.1, la règle de la case, sa deuxième
+     ligne), et la réponse reste. Aucun geste ne portait un « à ranger »
+     AVEC une réponse : le jumeau pouvait juger la réponse d'abord sans que
+     la parité le voie (seul 2c-5a.b le voyait). Ajoutés À LA FIN. */
+  { geste: 'retirer_objet', acteur: 'A', devis: 'P2' },
+  { geste: 'rangement', acteur: 'A', devis: 'P2' },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
 ];
 
 /* Les noms de l'application (ceux de la file d'écriture) vers ceux de la
@@ -896,6 +905,8 @@ const casBis = casDe(sorties[1]);
     && c.attendu.code === 'OP027').length === 3);
   garde('un accord le jour même de la fin de validité : PAS tardif', rg('accepte', (r) => r.suite && r.suite.accord_le === r.fin_validite
     && r.suite.accord_tardif === false));
+  garde('un devis noté accepté dont le fichier a quitté le stockage : « à ranger », sa réponse gardée (banc N-S30)',
+    rg('a_ranger', (r) => r.suite && r.suite.suite === 'accepte'));
   const derniere = cas.filter((c) => c.geste === 'liste' && c.acteur === 'A').pop();
   const dansLaCase = (z) => (derniere ? derniere.attendu.liste.filter((x) => x.zone === z).map((x) => x.devis) : []);
   garde('« en attente » porte deux fins différentes (P5 à J+20, P6 à J+25)', ['P5', 'P6'].every((d) => dansLaCase('en_attente').includes(d)));

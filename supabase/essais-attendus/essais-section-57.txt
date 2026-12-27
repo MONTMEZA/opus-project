@@ -9,7 +9,7 @@ essai: essais-section-57
 
 [partie essai]
 erreurs: 8
-valeurs-jugees: 145
+valeurs-jugees: 147
 [erreurs]
 | @ --- 2 a. un visiteur lit les réponses (attendu : ERROR permission denied for table devis_suites)
 |   42501 permission denied for table devis_suites
@@ -173,6 +173,8 @@ valeurs-jugees: 145
 | avant_insertion_et_modification_attendu_t = t
 | invoker_attendu_t = t
 | appelable_par_personne_attendu_t = t
+| accord_en_entier_attendu_t = t
+| quatre_facons_attendu_t = t
 [sortie]
 | NOTICE function public.essai_57_tente(text) does not exist, skipping
 |
@@ -779,6 +781,18 @@ valeurs-jugees: 145
 | avant_insertion_et_modification_attendu_t | invoker_attendu_t | appelable_par_personne_attendu_t
 | ----
 | t | t | t
+| (1 row)
+|
+| --- 9 g. (correcteur de 2c-5a, banc D8 et D9) les deux contraintes de la réponse, EN ENTIER : un refus ne porte ni date ni façon (BASE-6), et les quatre façons, « autre » comprise (attendu : t | t)
+| conname | definition
+| ----
+| devis_suite_accord_check | CHECK ((((suite = 'accepte'::text) AND (accord_le IS NOT NULL) AND (accord_moyen IS NOT NULL)) OR ((suite <> 'accepte'::text) AND (accord_le IS NULL) AND (accord_moyen IS NULL))))
+| devis_suite_moyen_check | CHECK (((accord_moyen IS NULL) OR (accord_moyen = ANY (ARRAY['message'::text, 'papier'::text, 'oral'::text, 'autre'::text]))))
+| (2 rows)
+|
+| accord_en_entier_attendu_t | quatre_facons_attendu_t
+| ----
+| t | t
 | (1 row)
 |
 |

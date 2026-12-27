@@ -28,7 +28,11 @@
  *     « Enregistrer » dans un pied FIXE. Aucun champ à taper, donc aucun
  *     clavier ; le calendrier EN LIGNE, jamais une feuille dans une feuille
  *     (deux `Modal` empilées laissent un voile qui avale les touches) ; les
- *     confirmations aussi s'écrivent dans le pied, sans `Modal`.
+ *     confirmations aussi, sans `Modal` : leur PHRASE (et celle d'un refus)
+ *     au bout de ce qui défile, leurs BOUTONS seuls dans le pied — en texte
+ *     agrandi sur un petit iPhone, une phrase posée dans le pied fixe
+ *     poussait ses boutons hors de l'écran (relecture E-2, mesuré par une
+ *     simulation au navigateur).
  *
  * CE QUI N'EST JAMAIS FAIT ICI : calculer la case, la fin de validité ou
  * les bornes d'un accord. Tout se LIT dans le `rangement` rendu par la base
@@ -155,6 +159,13 @@ export function ModeDeLaReponse({
   /* Un geste à la fois : deux appuis rapprochés partiraient tous les deux
      avant le rendu suivant (une référence, pas l'état). */
   const enCours = useRef(false);
+  /* CE QUI DÉFILE, et la demande d'en montrer le BOUT au prochain
+     changement de taille (relecture E-2) : la phrase d'une confirmation ou
+     d'un refus y arrive, sous les choix ; sans le défilement, elle naîtrait
+     hors de la vue. Une référence et `onContentSizeChange` — aucun effet
+     (2c-5a.k). */
+  const defile = useRef(null);
+  const versLeBas = useRef(false);
 
   const bornes = bornesDuCalendrier(rangement);
   const hierOuvert = hierPermis(rangement);
@@ -210,6 +221,7 @@ export function ModeDeLaReponse({
        `gesteEnCours`) se dit telle quelle ; sinon `messageClair`, qui
        connaît OP035 et la coupure réseau. */
     const phrase = issue && issue.phrase ? issue.phrase : messageClair(issue ? issue.erreur : null, 'La réponse de votre client');
+    versLeBas.current = true;
     setMessage({ texte: phrase, reessayer: !definitif, saisie });
     retour.echec();
     retour.annoncer(phrase);
@@ -223,6 +235,7 @@ export function ModeDeLaReponse({
     if (enCours.current || ecriture) return;
     const manque = manqueDeLaReponse(rangement, choix);
     if (manque) {
+      versLeBas.current = true;
       setMessage({ texte: manque, reessayer: false });
       retour.echec();
       retour.annoncer(manque);
@@ -236,6 +249,7 @@ export function ModeDeLaReponse({
     if (deja && deja.suite === 'accepte') {
       const phrase = confirmationDuChangement(rangement);
       if (phrase) {
+        versLeBas.current = true;
         setAttente({ genre: 'changer', phrase, bouton: TR.confirmerChangement, saisie });
         retour.annoncer(phrase);
         return;
@@ -243,6 +257,7 @@ export function ModeDeLaReponse({
     }
     if (saisie.suite === 'accepte' && accordTardif(rangement, saisie.accordLe)) {
       const phrase = phraseTardif(rangement, saisie.accordLe);
+      versLeBas.current = true;
       setAttente({ genre: 'tardif', phrase, bouton: TR.confirmerTardif, saisie });
       retour.annoncer(phrase);
       return;
@@ -259,6 +274,7 @@ export function ModeDeLaReponse({
     if (attente.genre === 'changer' && attente.saisie && attente.saisie.suite === 'accepte'
       && accordTardif(rangement, attente.saisie.accordLe)) {
       const phrase = phraseTardif(rangement, attente.saisie.accordLe);
+      versLeBas.current = true;
       setAttente({ genre: 'tardif', phrase, bouton: TR.confirmerTardif, saisie: attente.saisie });
       retour.annoncer(phrase);
       return;
@@ -273,6 +289,7 @@ export function ModeDeLaReponse({
     const phrase = confirmationDuRetrait(rangement);
     if (!phrase) return;
     setMessage(null);
+    versLeBas.current = true;
     setAttente({ genre: 'retirer', phrase, bouton: TR.confirmerRetrait });
     retour.annoncer(phrase);
   };
@@ -296,7 +313,17 @@ export function ModeDeLaReponse({
       >
         <Text style={s.retourTexte}>{retourTexte}</Text>
       </Pressable>
-      <ScrollView style={s.defile} contentContainerStyle={s.contenu} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={defile}
+        style={s.defile}
+        contentContainerStyle={s.contenu}
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() => {
+          if (!versLeBas.current) return;
+          versLeBas.current = false;
+          try { if (defile.current) defile.current.scrollToEnd({ animated: true }); } catch (e) { /* rien à défiler */ }
+        }}
+      >
         <Text style={s.titre} accessibilityRole="header">{TR.titre}</Text>
         {SUITES.map((k) => (
           <Option key={k} choisi={choix.suite === k} libelle={TR.choix[k]} onPress={() => poser({ suite: k })} />
@@ -356,19 +383,24 @@ export function ModeDeLaReponse({
         {!!deja && (
           <BtnOutline label={TR.retirerLaReponse} disabled={ecriture} onPress={demanderLeRetrait} />
         )}
-      </ScrollView>
-      {/* LE PIED FIXE : ce qui manque ou le refus, puis « Enregistrer » — ou
-          la confirmation en attente, avec son bouton et « Annuler ». */}
-      <View style={s.pied}>
+        {/* CE QUE LE MODE DIT AVANT D'ÉCRIRE, AU BOUT DE CE QUI DÉFILE
+            (relecture E-2) : ce qui manque, un refus, ou la phrase de la
+            confirmation en attente — jamais dans le pied fixe, où une phrase
+            longue, en texte agrandi, poussait les boutons hors de l'écran. */}
         {!!message && (
           <Text style={s.erreur} accessibilityLiveRegion="polite">{message.texte}</Text>
         )}
+        {!!confirmation && <Text style={s.phrase}>{confirmation.phrase}</Text>}
+      </ScrollView>
+      {/* LE PIED FIXE : des BOUTONS seulement — « Réessayer » après une
+          coupure, puis « Enregistrer », ou la confirmation en attente (son
+          bouton et « Annuler »). */}
+      <View style={s.pied}>
         {!!message && message.reessayer && !!message.saisie && (
           <BtnOutline label="Réessayer" disabled={ecriture} onPress={() => ecrire(message.saisie)} />
         )}
         {confirmation ? (
           <>
-            <Text style={s.phrase}>{confirmation.phrase}</Text>
             <BtnMain block label={confirmation.bouton} onPress={confirmer} />
             <BtnOutline label={TR.annuler} onPress={annuler} />
           </>

@@ -8,7 +8,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, StyleSheet, KeyboardAvoidingView, Platform,
+  View, StyleSheet, KeyboardAvoidingView, Platform, AppState,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
@@ -53,6 +53,7 @@ import { avecAvisPublie, avecAvisRetire, avgReviews } from './lib/notes-pro';
 import { METIER_PAR_DEFAUT, nomMetier , metiersDe } from './lib/metiers';
 import { etapesPourLeRecit } from './lib/recit';
 import { FORMATS_VISUELS, FORMATS_VIDEO, POST_GRADIENTS } from './lib/formats-publication';
+import { jourAParis } from './lib/formats';
 import * as api from './lib/api';
 import * as retour from './lib/retour';
 import { useMouvementReduit } from './lib/retour';
@@ -120,7 +121,7 @@ import FicheDevisValide from './screens/FicheDevisValide';
    tourner), et le verrou d'un devis (un seul geste à la fois sur lui). */
 import {
   ZONES, comptesDesCartes, totauxAffiches, totauxDeLaListe, zoneParDefaut, caseDuRetour, caseDeLaCarte,
-  reponseDansLeRangement,
+  reponseDansLeRangement, TEXTES_DE_LA_REPONSE,
 } from './lib/reponse-devis';
 import { VERROU_DES_DEVIS } from './lib/validation-devis';
 import { etatAuDepartDeLaLecture, issueDeLaLecture } from './lib/postes';
@@ -4222,6 +4223,14 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
   const reponseFicheRef = useRef(null);
   useEffect(() => { reponseFicheRef.current = reponseFiche; }, [reponseFiche]);
   const generationReponse = useRef(0);
+  /* CHAQUE OUVERTURE d'une fiche de devis validé (correction CODE-2 de
+     2c-5a) : une écriture de la réponse qui finit après qu'on a quitté la
+     fiche — ou ouvert celle d'un AUTRE devis — ne touche plus à la fiche à
+     l'écran. Et « Mes devis » déjà lu, dans une référence : une écriture
+     qui finit plusieurs secondes plus tard lit la DERNIÈRE valeur. */
+  const ouvertureFiche = useRef(0);
+  const devisLusRef = useRef(false);
+  useEffect(() => { devisLusRef.current = devisLus; }, [devisLus]);
   /* Le devis ouvert dans la saisie : `{ devisId }` pour un brouillon en
      base, `{ valeurs, demande, urgence, demandeSource, client }` pour un
      brouillon neuf pré-rempli. */
@@ -4403,10 +4412,19 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
     });
   }, []);
 
+  /* Une GÉNÉRATION pour la liste (correction CODE-2 de 2c-5a, 27/12) : deux
+     lectures peuvent se croiser — le retour d'une fiche en lance une, une
+     réponse enregistrée une autre ; seule la DERNIÈRE PARTIE se pose. Sans
+     elle, une lecture partie avant l'écriture et revenue après rendait la
+     case et la mention d'avant. */
+  const generationDevis = useRef(0);
   const chargerDevis = async () => {
+    generationDevis.current += 1;
+    const g = generationDevis.current;
     setDevisEtat('chargement');
     try {
       const r = await api.mesDevis();
+      if (generationDevis.current !== g) return;
       setDevis(r.devis || []);
       /* 2c-5a : les nombres comptés par la base, et ceux des cartes lues —
          les nombres montrés s'en déduisent (`totauxAffiches`). */
@@ -4431,6 +4449,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
       setDevisLus(true);
       setDevisEtat('ok');
     } catch (e) {
+      if (generationDevis.current !== g) return;
       /* « Lecture impossible », JAMAIS « Aucun devis » : un travail qui n'a
          pas pu se faire ne ressemble pas à un travail fait. */
       setDevisEnRetard(!!(e && e.baseEnRetard));
@@ -4792,17 +4811,38 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
      conditionnée par la note relue (`note_le`, une chaîne, jamais une
      date), puis la fiche montre la ligne RENDUE par l'écriture ; « Mes
      devis » est relu s'il a déjà été lu, et le rangement aussi (sa case).
-     Rend l'issue telle quelle. */
+     Rend l'issue telle quelle.
+
+     Deux corrections de la relecture (27/12) :
+     - E-1 / CODE-1 : « Aujourd’hui » et « Hier » se calculent sur le jour
+       que la base a rendu à la DERNIÈRE lecture. Une fiche laissée ouverte
+       au-delà de minuit gardait la veille : « Aujourd’hui » écrivait hier,
+       sans erreur. Avant d'écrire un ACCORD, le rangement est donc relu,
+       sous le verrou : si le jour de la base a changé, rien n'est écrit, la
+       fiche reçoit le jour nouveau, et le mode dit pourquoi (`jourChange`).
+       Une relecture qui échoue n'arrête rien : la base refuse d'elle-même
+       un accord futur, ou antérieur au devis.
+     - CODE-2 : la barre de retour de l'application reste active pendant
+       l'écriture. Ce qui suit l'écriture ne touche donc la fiche que si
+       c'est ENCORE la même ouverture de la fiche (`ouvertureFiche`) — sinon
+       une fiche voisine, ouverte entre-temps, perdait sa réponse ; « Mes
+       devis » est relu dans tous les cas (la case de ce devis repart de la
+       liste relue) ; et un échec sans fiche à l'écran se dit en bandeau. */
   const ecrireLaReponse = async (devisId, saisie) => {
     const leDevis = String(devisId);
     const r = reponseFicheRef.current;
     const rangement = r && String(r.id) === leDevis && r.etat === 'lu' ? r.rangement : null;
     if (!rangement) return { ok: false, erreur: null, definitif: true };
     if (!VERROU_DES_DEVIS.prendre(leDevis)) return { ok: false, phrase: TEXTES_DE_LA_VALIDATION.gesteEnCours, definitif: false };
+    const ouverture = ouvertureFiche.current;
     const noteLe = rangement.suite && typeof rangement.suite === 'object' ? rangement.suite.note_le : null;
     let issue;
     try {
-      if (saisie && saisie.retirer) issue = await api.retirerLaReponse({ devisId: leDevis, noteLe });
+      const relu = saisie && !saisie.retirer && saisie.suite === 'accepte'
+        ? await api.rangementDuDevis(leDevis).then((x) => x, () => null) : null;
+      if (relu && relu.ok === true && relu.rangement && relu.rangement.jour !== rangement.jour) {
+        issue = { ok: false, jourChange: true, rangement: relu.rangement, phrase: TEXTES_DE_LA_REPONSE.jourChange, definitif: true };
+      } else if (saisie && saisie.retirer) issue = await api.retirerLaReponse({ devisId: leDevis, noteLe });
       else if (noteLe) {
         issue = await api.changerLaReponse({
           devisId: leDevis, noteLe, suite: saisie.suite, accordLe: saisie.accordLe, accordMoyen: saisie.accordMoyen,
@@ -4817,19 +4857,63 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
     } finally {
       VERROU_DES_DEVIS.rendre(leDevis);
     }
+    const memeFiche = ecranRef.current === 'devisValide' && ouvertureFiche.current === ouverture;
     if (issue && issue.ok === true) {
-      generationReponse.current += 1;
-      setReponseFiche((x) => (x && String(x.id) === leDevis
-        ? { ...x, etat: 'lu', rangement: reponseDansLeRangement(x.rangement, issue.reponse || null) } : x));
-      if (devisLus && devisEtat !== 'chargement') chargerDevis();
-      lireLeRangementDeLaFiche(leDevis, { discret: true });
+      if (memeFiche) {
+        generationReponse.current += 1;
+        setReponseFiche((x) => (x && String(x.id) === leDevis
+          ? { ...x, etat: 'lu', rangement: reponseDansLeRangement(x.rangement, issue.reponse || null) } : x));
+        lireLeRangementDeLaFiche(leDevis, { discret: true });
+      }
+      /* Sa case repart de la liste relue (T35) : la case du retour, posée
+         avant la fin de l'écriture, était celle d'AVANT. */
+      setCibleMesDevis((c) => (c && String(c.id) === leDevis ? { id: c.id, zone: null } : c));
+      if (devisLusRef.current) chargerDevis();
+    } else if (issue && issue.jourChange) {
+      if (memeFiche) {
+        generationReponse.current += 1;
+        setReponseFiche((x) => (x && String(x.id) === leDevis ? { id: x.id, etat: 'lu', rangement: issue.rangement } : x));
+      }
     } else if (issue && (issue.entreTemps || issue.existeDeja)) {
-      lireLeRangementDeLaFiche(leDevis, { discret: true });
+      if (memeFiche) lireLeRangementDeLaFiche(leDevis, { discret: true });
+      if (devisLusRef.current) chargerDevis();
+    }
+    if (!memeFiche && !(issue && issue.ok === true)) {
+      showErreur(issue && issue.phrase ? issue.phrase : messageClair(issue ? issue.erreur : null, 'La réponse de votre client'));
     }
     return issue;
   };
 
+  /* 2c-5a, E-1 (correction du 27/12) — LE JOUR D'UNE FICHE QUI RESTE
+     OUVERTE. L'iPhone garde une application suspendue toute une nuit : une
+     fiche ouverte le soir montrait encore, le lendemain, « Hier » fermé pour
+     un devis validé « aujourd’hui », et un calendrier qui s'arrêtait à la
+     veille. Au retour au premier plan, et une fois par minute tant que la
+     fiche est ouverte, le jour de Paris du TÉLÉPHONE est comparé au dernier
+     vu ; s'il a changé, le rangement est relu (sans rien effacer de ce qui
+     est affiché). C'est le jour de la BASE qui reste celui de l'accord
+     (`ecrireLaReponse` le relit avant d'écrire) : le téléphone ne fait que
+     dire QUAND relire. La fonction de lecture passe par une référence : un
+     effet qui s'abonne une fois par fiche, pas à chaque rendu. */
+  const lireLaFicheRef = useRef(null);
+  useEffect(() => { lireLaFicheRef.current = lireLeRangementDeLaFiche; });
+  const idFicheOuverte = screen === 'devisValide' && devisValideOuvert ? String(devisValideOuvert.id) : null;
+  useEffect(() => {
+    if (!idFicheOuverte) return undefined;
+    let jourVu = jourAParis(new Date());
+    const regarder = () => {
+      const j = jourAParis(new Date());
+      if (j === jourVu) return;
+      jourVu = j;
+      if (lireLaFicheRef.current) lireLaFicheRef.current(idFicheOuverte, { discret: true });
+    };
+    const abonnement = AppState.addEventListener('change', (etat) => { if (etat === 'active') regarder(); });
+    const minuteur = setInterval(regarder, 60000);
+    return () => { abonnement.remove(); clearInterval(minuteur); };
+  }, [idFicheOuverte]);
+
   const poserFicheDuDevis = (devis, depuis) => {
+    ouvertureFiche.current += 1;
     setOrigineDevis(depuis);
     setTitreCarteDevis(null);
     /* 2c-5a : le rangement que « Mes devis » a lu, tout de suite ; puis
@@ -5320,7 +5404,10 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             }
             if (screen === 'devis') { setScreen('profil'); return; }
             /* La fiche d'un devis validé revient d'où on l'a ouverte (« Mes
-               devis » relit sa liste) — aucune garde : rien ne s'y écrit. */
+               devis » relit sa liste) — aucune garde : la seule écriture de
+               la fiche, la réponse du client (2c-5a), finit sans elle et ne
+               touche plus la fiche quittée (`ouvertureFiche`, correction
+               CODE-2) ; un échec se dit alors en bandeau. */
             if (screen === 'devisValide') { revenirDuDevis(); return; }
             /* On revient d'où l'on a ouvert la base : « Mes devis » ou le
                profil. */

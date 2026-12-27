@@ -73,9 +73,21 @@ seulement après.
    noter autrement ») ? Puis « Changer la réponse notée » → « Retirer la
    réponse notée » : la confirmation dit-elle « Ce devis ira dans « En
    attente ». » ?
+   *(Ajouté par le correcteur, 27/12 : la phrase de la confirmation — comme
+   l'erreur d'un refus — est maintenant AU BOUT de ce qui défile, juste
+   au-dessus des boutons ; le pied ne porte plus que les boutons. La
+   vois-tu sans chercher ? Et un accord noté APRÈS la fin de validité dit
+   autre chose quand on le change, le retire ou supprime le devis : « S’il
+   l’a vraiment accepté et que vous avez accepté sa réponse à votre tour,
+   le contrat existe… » — des textes du correcteur, à relire.)*
 9. **En mode avion**, note une réponse et touche « Enregistrer » : le message
    est-il en français, et rien n'a-t-il changé (en revenant, le devis est
    toujours dans sa case) ? Puis remets le réseau.
+   *(Ajouté par le correcteur, 27/12 : refais-le, mais touche tout de suite
+   la flèche de retour d'Opus, en haut, pendant « Enregistrement… » : un
+   bandeau rouge dit-il que la réponse n'a pas été enregistrée ? Et si tu
+   ouvres aussitôt la fiche d'un AUTRE devis, garde-t-elle sa ligne de
+   réponse ?)*
 10. *(Facultatif, avec VoiceOver)* La carte d'un devis validé dit-elle sa
     mention (« Valable jusqu’au … ») ?
 11. Supprime le devis d'essai (« Supprimer ce devis », sur sa fiche) : tant
@@ -95,6 +107,21 @@ seulement après.
     que vous avez notés acceptés aussi : gardez d’abord, hors d’Opus, une
     copie de ceux que vous devez conserver, avec ce que vos clients vous ont
     signé ou écrit. » ? Puis quitte cet écran **sans rien supprimer**.
+
+15. *(Facultatif, ajouté par le correcteur — le texte agrandi)* Dans
+    Réglages → Accessibilité → Affichage et taille du texte → Police plus
+    grande, mets le curseur au maximum ; puis, sur un devis d'essai noté
+    « Accepté », « Changer la réponse notée » → « Refusé » → « Enregistrer » :
+    la phrase de la confirmation et le bouton « Le noter autrement »
+    restent-ils atteignables (en faisant défiler) ? Remets ensuite la taille
+    d'avant.
+16. *(Facultatif, ajouté par le correcteur — le passage de minuit)* Le soir,
+    laisse la fiche d'un devis d'essai ouverte, verrouille l'iPhone ; le
+    lendemain matin, déverrouille : dans « Noter la réponse de votre
+    client », « Hier » et le calendrier sont-ils ceux du NOUVEAU jour ? Si
+    tu notes « Aujourd’hui », la fiche dit-elle bien l'accord du jour ? (Si
+    jamais l'écran disait « Le jour a changé depuis l’ouverture de cette
+    fiche… », c'est voulu : touche de nouveau « Enregistrer ».)
 
 ## Après l'essai
 

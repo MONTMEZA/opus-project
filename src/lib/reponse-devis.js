@@ -222,6 +222,28 @@ export const TEXTES_DE_LA_REPONSE = Object.freeze({
   cibleCachee: 'Le devis que vous venez de quitter est dans cette case, parmi ceux qui ne sont pas affichés.',
   nonClasse: '1 devis n’a pas pu être classé dans une case : le voici.',
   nonClasses: '% devis n’ont pas pu être classés dans une case : les voici.',
+  /* …et QUATRE textes ÉCRITS PAR LE CORRECTEUR de 2c-5a (27/12, après la
+     relecture), à montrer au propriétaire — et les trois premiers au
+     juriste, avec J-C15 :
+       - un accord noté APRÈS la fin de validité (Q3 = A) : le contrat ne se
+         forme que si l'artisan a accepté à son tour (C. civ. 1117, 1118
+         al. 3, 1113, 1121 ; la phrase `tardif`, montrée avant de noter, le
+         dit). Les trois confirmations qui disaient « s'il l'a vraiment
+         accepté, le contrat existe » le disent aussi, quand la BASE a rendu
+         `accord_tardif` (relecture DROIT-A1) ;
+       - le jour a changé (minuit à Paris) depuis la lecture de la fiche :
+         « Aujourd’hui » et « Hier » ne sont plus les mêmes jours, rien n'est
+         écrit, et l'artisan vérifie avant d'enregistrer de nouveau
+         (relectures E-1 et CODE-1). */
+  changerAccepteTardif: 'Vous l’aviez noté accepté (accord du %), après la fin de validité. Le noter autrement ? S’il l’a '
+    + 'vraiment accepté et que vous avez accepté sa réponse à votre tour, le contrat existe : changer la note ne le défait pas.',
+  retirerAccepteTardif: 'Retirer la réponse notée ? S’il l’a vraiment accepté et que vous avez accepté sa réponse à votre tour, le '
+    + 'contrat existe : retirer la note ne le défait pas.',
+  suppressionAccepteTardif: 'Vous l’avez noté accepté après la fin de validité : si vous avez accepté sa réponse à votre tour, c’est '
+    + 'un contrat, que la loi peut vous obliger à conserver plusieurs années, avec ce que votre client vous a signé ou écrit. '
+    + 'Gardez-en d’abord une copie hors d’Opus.',
+  jourChange: 'Le jour a changé depuis l’ouverture de cette fiche : « Aujourd’hui » et « Hier » ne sont plus les mêmes jours. '
+    + 'Vérifiez quand vous avez eu son accord, puis touchez de nouveau « Enregistrer ». Rien n’a été enregistré.',
 });
 
 /* Pose les valeurs aux places « % », dans l'ordre. Un texte tapé n'y est
@@ -541,19 +563,25 @@ export function phraseTardif(rangement, accordLe) {
 
 /** La confirmation avant de CHANGER une réponse notée « accepté »
  *  (`changerAccepte`, avec le jour de l'accord) ; `null` sinon — changer un
- *  refus ou une demande de modifications ne demande rien. */
+ *  refus ou une demande de modifications ne demande rien. Un accord noté
+ *  APRÈS la fin de validité (`accord_tardif`, rendu par la BASE, jamais
+ *  recalculé ici) : `changerAccepteTardif` — le contrat n'existe que si
+ *  l'artisan a accepté à son tour (relecture DROIT-A1). */
 export function confirmationDuChangement(rangement) {
   const r = rangementLu(rangement);
   const s = r && r.suite && typeof r.suite === 'object' ? r.suite : null;
   if (!s || s.suite !== 'accepte') return null;
   const accord = dateCourte(s.accord_le);
-  return accord ? remplir(TEXTES_DE_LA_REPONSE.changerAccepte, accord) : null;
+  if (!accord) return null;
+  return remplir(s.accord_tardif === true ? TEXTES_DE_LA_REPONSE.changerAccepteTardif : TEXTES_DE_LA_REPONSE.changerAccepte, accord);
 }
 
 /**
  * LA CONFIRMATION DE « RETIRER LA RÉPONSE NOTÉE » (ECRAN-4, DROIT-13) : une
  * phrase par cas, jamais deux —
- *   - noté accepté : `retirerAccepte` (le contrat ne se défait pas) ;
+ *   - noté accepté : `retirerAccepte` (le contrat ne se défait pas) ; un
+ *     accord noté après la fin de validité (`accord_tardif`, de la base) :
+ *     `retirerAccepteTardif` (relecture DROIT-A1) ;
  *   - sinon, la case RÉELLE où ira le devis, lue dans `zone_sans_reponse` :
  *     « Sans suite » (`retirerSansSuite`), « En attente » (`retirer`), ou,
  *     pour un devis dont le document est à ranger, sans destination.
@@ -564,7 +592,7 @@ export function confirmationDuRetrait(rangement) {
   const s = r && r.suite && typeof r.suite === 'object' ? r.suite : null;
   if (!s) return null;
   const T = TEXTES_DE_LA_REPONSE;
-  if (s.suite === 'accepte') return T.retirerAccepte;
+  if (s.suite === 'accepte') return s.accord_tardif === true ? T.retirerAccepteTardif : T.retirerAccepte;
   if (r.zone_sans_reponse === 'sans_suite') return T.retirerSansSuite;
   if (r.zone_sans_reponse === 'en_attente') return T.retirer;
   return T.retirerSansDestination;
@@ -573,7 +601,9 @@ export function confirmationDuRetrait(rangement) {
 /**
  * CE QUE DIT LA CONFIRMATION DE SUPPRESSION d'un devis validé, en plus de
  * celle de 2c-3b-4a (T32, Q4 = A) — UNE phrase, jamais deux :
- *   - noté accepté : `suppressionAccepte` ;
+ *   - noté accepté : `suppressionAccepte` ; un accord noté après la fin de
+ *     validité (`accord_tardif`, de la base) : `suppressionAccepteTardif`
+ *     (relecture DROIT-A1) ;
  *   - noté refusé : rien (l'offre a été refusée) ;
  *   - sinon, tant que la validité court : `suppressionOffre` (« jusqu’au … ») ;
  *   - la validité finie : rien.
@@ -582,7 +612,9 @@ export function phraseDeLaSuppression(rangement) {
   const r = rangementLu(rangement);
   if (!r || r.zone === 'brouillon') return null;
   const s = r.suite && typeof r.suite === 'object' ? r.suite : null;
-  if (s && s.suite === 'accepte') return TEXTES_DE_LA_REPONSE.suppressionAccepte;
+  if (s && s.suite === 'accepte') {
+    return s.accord_tardif === true ? TEXTES_DE_LA_REPONSE.suppressionAccepteTardif : TEXTES_DE_LA_REPONSE.suppressionAccepte;
+  }
   if (s && s.suite === 'refuse') return null;
   const fin = jourLisible(r.fin_validite);
   const jour = jourLisible(r.jour);
@@ -616,11 +648,15 @@ export function reponseDansLeRangement(rangement, reponse) {
 /*  « MES DEVIS » — les phrases d'une case                              */
 /* ================================================================== */
 
-/** Le nom d'une case, avec son nombre : « En attente (2) ». */
+/** Le nom d'une case, avec son nombre : « En attente (2) ». SANS nombre
+ *  quand les nombres ne sont pas connus (`totaux` absent : la liste n'a
+ *  jamais été lue, ou la base ne les compte pas) — « Brouillons (0) » au
+ *  dessus d'une carte de brouillon serait faux (relecture CODE-3). */
 export function nomDeLaCase(zone, totaux) {
   const nom = TEXTES_DE_LA_REPONSE.zones[zone];
   if (!nom) return null;
-  const n = Number(totaux && totaux[zone]);
+  if (!totaux || typeof totaux !== 'object') return nom;
+  const n = Number(totaux[zone]);
   return `${nom} (${Number.isSafeInteger(n) && n >= 0 ? n : 0})`;
 }
 
@@ -630,11 +666,14 @@ export function nomDeLaCase(zone, totaux) {
  * « En attente » `partielsAttente`) ; sinon `null`. Une case ne dit JAMAIS
  * « Aucun devis … » quand son total est positif : `affichees` (les cartes
  * reçues) et `total` (compté par la base avant la coupe) ne se confondent
- * pas.
+ * pas. `total: null` — le nombre n'est pas connu (la liste n'a jamais été
+ * lue) : la case ne dit RIEN, ni « Aucun… » ni « … ne sont pas affichés »
+ * (relecture CODE-3).
  */
 export function phraseDeLaCase(zone, { total = 0, affichees = 0 } = {}) {
   const T = TEXTES_DE_LA_REPONSE;
   if (!ZONES.includes(zone)) return null;
+  if (total === null) return null;
   const t = Number.isSafeInteger(total) && total > 0 ? total : 0;
   const a = Number.isSafeInteger(affichees) && affichees > 0 ? affichees : 0;
   if (t === 0) return T.vides[zone];

@@ -889,5 +889,19 @@ select (select count(*) from pg_trigger t where t.tgrelid = 'public.devis_suites
        not has_function_privilege('authenticated', 'public.tient_la_suite_du_devis()', 'execute')
          and not has_function_privilege('anon', 'public.tient_la_suite_du_devis()', 'execute') as appelable_par_personne_attendu_t;
 
+\echo '--- 9 g. (correcteur de 2c-5a, banc D8 et D9) les deux contraintes de la réponse, EN ENTIER : un refus ne porte ni date ni façon (BASE-6), et les quatre façons, « autre » comprise (attendu : t | t)'
+select conname, pg_get_constraintdef(oid) as definition
+  from pg_constraint
+ where conrelid = 'public.devis_suites'::regclass and conname in ('devis_suite_accord_check', 'devis_suite_moyen_check')
+ order by conname;
+select (select pg_get_constraintdef(oid) from pg_constraint
+         where conrelid = 'public.devis_suites'::regclass and conname = 'devis_suite_accord_check')
+         = 'CHECK ((((suite = ''accepte''::text) AND (accord_le IS NOT NULL) AND (accord_moyen IS NOT NULL)) OR ((suite <> ''accepte''::text) AND (accord_le IS NULL) AND (accord_moyen IS NULL))))'
+         as accord_en_entier_attendu_t,
+       (select pg_get_constraintdef(oid) from pg_constraint
+         where conrelid = 'public.devis_suites'::regclass and conname = 'devis_suite_moyen_check')
+         = 'CHECK (((accord_moyen IS NULL) OR (accord_moyen = ANY (ARRAY[''message''::text, ''papier''::text, ''oral''::text, ''autre''::text]))))'
+         as quatre_facons_attendu_t;
+
 \echo ''
 \echo '##### FIN — 8 refus attendus #####'

@@ -10450,3 +10450,167 @@ Ce qu'il laisse :
 
 La suite : 2c-5, en remesurant d'abord le poids du paquet iOS (marge
 d'environ 26 000 octets sous l'alarme de 8 227 733).
+
+## Après l'étape 2c-5a — ce qui reste
+
+Écrit le 27/12/2026 par le correcteur de 2c-5a, après le banc
+(`docs/travail-2c-5/construction/banc-2c-5a.md`) et les quatre relectures
+(`relecture-droit-2c-5a.md`, `relecture-base-2c-5a.md`,
+`relecture-ecran-2c-5a.md`, `relecture-code-2c-5a.md`). Les constats graves
+et moyens sont corrigés (`corrections-2c-5a.md`, dans le même dossier) ;
+ce qui suit est ce qui reste : les mineurs, que la règle « Accélérer » ne
+fait pas corriger, et ce que les corrections laissent ouvert. **La migration
+de 2c-5a n'est pas appliquée** : rien de 2c-5a n'existe encore sur la vraie
+base, ni sur l'iPhone.
+
+### (a) À montrer au propriétaire, puis au juriste
+
+- [ ] **Quatre textes écrits par le correcteur** (`TEXTES_DE_LA_REPONSE`,
+  `src/lib/reponse-devis.js`), qu'aucun cahier n'a donnés et que personne
+  n'a approuvés :
+  - `changerAccepteTardif` — « Vous l’aviez noté accepté (accord du …),
+    après la fin de validité. Le noter autrement ? S’il l’a vraiment accepté
+    et que vous avez accepté sa réponse à votre tour, le contrat existe :
+    changer la note ne le défait pas. » ;
+  - `retirerAccepteTardif` — « Retirer la réponse notée ? S’il l’a vraiment
+    accepté et que vous avez accepté sa réponse à votre tour, le contrat
+    existe : retirer la note ne le défait pas. » ;
+  - `suppressionAccepteTardif` — « Vous l’avez noté accepté après la fin de
+    validité : si vous avez accepté sa réponse à votre tour, c’est un
+    contrat, que la loi peut vous obliger à conserver plusieurs années, avec
+    ce que votre client vous a signé ou écrit. Gardez-en d’abord une copie
+    hors d’Opus. » ;
+  - `jourChange` — « Le jour a changé depuis l’ouverture de cette fiche :
+    « Aujourd’hui » et « Hier » ne sont plus les mêmes jours. Vérifiez quand
+    vous avez eu son accord, puis touchez de nouveau « Enregistrer ». Rien
+    n’a été enregistré. »
+  Les trois premiers (DROIT-A1) disent qu'après la fin de validité, la
+  réponse du client ne forme le contrat que si l'artisan l'a acceptée à son
+  tour (C. civ. 1117, ce que la phrase `tardif` dit déjà au moment de
+  noter). **J-C15, au juriste** : ces trois phrases suffisent-elles, et
+  « à votre tour » est-il juste quand l'artisan a commencé les travaux sans
+  rien écrire ?
+- [ ] **La phrase CGU de 2c-5a n'a pas bougé** (approuvée mot pour mot le
+  27/12) : aucune correction ne la touche. Sa fin, « Opus ne garde aucun
+  devis au-delà de votre compte », n'est pas tenue par le code dans deux cas
+  (DROIT-A4, plus bas) : à trancher avec le propriétaire avant la mise en
+  ligne.
+
+### (b) Les mineurs des relectures
+
+- [ ] **DROIT-A2** (le jour « Aujourd’hui » d'une lecture de la veille) :
+  **réglé par la correction E-1 / CODE-1** (la fiche ouverte relit son
+  rangement quand le jour de Paris du téléphone change, et
+  `ecrireLaReponse` relit avant d'écrire un accord). Reste ce qu'aucun
+  contrôle ne fait tourner au téléphone : l'effet de l'écouteur `AppState`
+  sur l'iPhone (question 16 de `questions-iphone-2c-5a.md`).
+- [ ] **DROIT-A3 / CODE-8** : la phrase Q4 de la suppression
+  (`suppressionAccepte`, `suppressionOffre`) se tait quand le rangement de
+  la fiche n'a pas pu se lire ; la confirmation garde son corps de 2c-3b-4a,
+  sans dire que l'avertissement manque.
+- [ ] **DROIT-A4** : la fonction `compte` supprime le compte de connexion
+  même après un « Ménage incomplet » d'un espace du stockage, et sa liste
+  s'arrête à 1 000 documents (`LIMITE_LISTE`) : la fin de la CGU de 2c-5a
+  n'est pas garantie au-delà.
+- [ ] **DROIT-A5** : `vides.en_attente` (« un devis validé vient ici tant que
+  vous n’avez pas noté la réponse ») oublie la validité qui court et le
+  document rangé (texte du cahier, approuvé : à reprendre avec le
+  propriétaire).
+- [ ] **DROIT-A6** (préexistant, élargi) : un particulier qui supprime son
+  compte n'apprend pas que la note de SA réponse reste chez l'artisan
+  (`CE_QUI_EST_GARDE`, « Combien de temps »).
+- [ ] **DROIT-A7** : le rappel `oral` (« De vive voix… ») dit moins que
+  L. 221-9 (la signature des deux parties ; c'est l'artisan qui fournit la
+  confirmation) — au juriste.
+- [ ] **BASE-R1** : `mes_devis_en_liste` trie toutes les lignes (plus de
+  tas borné à 201) et écrit des fichiers temporaires au-delà de quelques
+  milliers de devis sous le `work_mem` de la vraie base (2 184 kB, mesuré) ;
+  sans effet aujourd'hui (3 devis).
+- [ ] **BASE-R2** : la case est calculée DEUX fois dans la liste
+  (`zone_de` pour couper et compter, `rangement_de` pour afficher) ; égales
+  tant que 2c-5b ne passe pas `p_plus_recente` : un piège pour 2c-5b.
+- [ ] **BASE-R3 / CTL-4** : la parité `cas-validation` et l'essai 57
+  rougissent s'ils passent à cheval sur minuit à Paris (quelques secondes par
+  jour) — un « Run failed » sans défaut.
+- [ ] **BASE-R4** : entre la migration et le `git pull`, l'application
+  d'avant reçoit au plus 28 devis par case sans le dire (aucun effet
+  aujourd'hui : 3 brouillons).
+- [ ] **E-3** : la grille déborde en texte agrandi (AX1 et au-delà : les
+  rangées se chevauchent ; la case a une hauteur fixe).
+- [ ] **E-4** : quitter pendant l'écriture ramenait dans l'ancienne case —
+  **réglé en passant par CODE-2** (la cible du devis repart à vide, la liste
+  relue dit sa case) ; pas revu au navigateur.
+- [ ] **E-5** : VoiceOver — les choix du mode ne forment pas un
+  `radiogroup`, les questions ne sont pas des titres, « Hier » fermé n'est
+  pas annoncé comme tel, le changement de case au retour n'est pas annoncé.
+- [ ] **E-6** : à 320 × 568, deux cartes « à ranger » poussent la grille sous
+  la barre du bas au premier affichage.
+- [ ] **E-7 / CODE-5** : `dernierDevisRange` n'est jamais vidé (« Nouveau
+  devis » quitté sans rien écrire vise un ancien brouillon) ; et
+  `poserLaCaseDuRetour` pose la case et la cible de « Mes devis » même pour
+  un retour vers « Pour moi » ou le carnet.
+- [ ] **E-8** : une lecture du rangement ratée cache « Noter » sans
+  « Réessayer » (il faut quitter et rouvrir la fiche).
+- [ ] **E-9** : `ficheFinie` dit « notez-le » sur un devis « à ranger » (où
+  l'on ne peut pas noter) et sur un « à modifier » fini déjà noté.
+- [ ] **E-10** : changer seulement la date ou la façon d'un « Accepté »
+  demande la confirmation `changerAccepte`, qui parle de défaire l'accord.
+- [ ] **E-11 / CODE-4** : après sa propre écriture partie dans un délai
+  dépassé, l'écran dit « modifiée entre-temps : la voici » (et, après un
+  retrait, ne montre rien).
+- [ ] **E-12** : `questions-iphone-2c-5a.md` — Q14 parle d'un « texte
+  rouge » (c'est le paragraphe en encre, sous un titre rouge), et Q3 dit
+  « sans rien écrire » d'un geste qui n'écrit rien. Non corrigé (mineur) : à
+  dire en posant les questions.
+- [ ] **E-13** : « Ma base de postes » est au pied de la liste, après
+  jusqu'à 28 cartes (la porte existe aussi dans « Mon profil »).
+- [ ] **CODE-6** : `chargerDevis` appelle `setZoneMesDevis` à l'intérieur
+  de la fonction passée à `setCibleMesDevis` (React veut ces fonctions
+  pures).
+- [ ] **CODE-7** (préexistant, aggravé) : « Mes devis » ne se relit pas en
+  se rouvrant ; depuis 2c-5a, la case dépend du jour (une liste de la veille
+  garde « En attente » pour un devis passé « Sans suite » à minuit).
+- [ ] **CTL-2** : un succès qui ne relit plus rien passait les 60 contrôles
+  — **fermé par 2c-5a.n** (le vrai corps d'`ecrireLaReponse`, exécuté,
+  exige la relecture de la fiche et de la liste).
+- [ ] **CTL-3** : le défilement vers la carte du devis quitté ne recale
+  jamais (`onScrollToIndexFailed` approche sans la hauteur de l'en-tête) ; sur
+  l'iPhone, une cible au-delà des 8 cartes montées peut tomber hors de
+  l'écran ; rien ne le mesure (le navigateur ne virtualise pas comme iOS).
+- [ ] **CTL-5** (information) : `2c-5a.j`, `k`, `l` lisent des formes ;
+  depuis la correction, `2c-5a.n` fait tourner `ecrireLaReponse`, mais
+  `revenirDuDevis`, `poserLaCaseDuRetour` et l'effet du jour ne tournent
+  nulle part hors du téléphone.
+- [ ] **V-D8** (banc) : `devis_suite_accord_check` sous sa forme fautive
+  passait `npm run verifier` — **fermé en passant par 2c-5a.s** (la même
+  lecture que D9).
+- [ ] **CAHIER-ATTRIB** (banc) : le cahier §8 attribuait S3, S13, S24, S30,
+  S43, S45, S16 (a), S2 et S50 à des contrôles qui ne les voient pas ; la
+  table « Ce que le cahier annonçait, et qui ne tient pas » du banc est la
+  bonne. Depuis la correction : S43, S45, S16 (a) sont vus par 2c-5a.t, S30
+  par 2c-5a.w et la parité.
+
+### (c) Ce que les corrections laissent ouvert
+
+- [ ] **Les neutralisations qui n'ont encore qu'UNE garde** (banc) :
+  N-S17a (« Mes devis » recalculerait la case : 2c-5a.i seul), N-S24b (le
+  composant pré-choisirait « Aujourd’hui » : 2c-5a.k seul — 2c-5a.p tient
+  la fonction, pas le composant), N-D20 (`compteDesDevis` : B.2 ter seul),
+  N-D36a (l'écran jugerait la case vide sur les cartes : « la coupe se dit
+  PAR CASE » seul), N-D39 (la grille en trois rangées : 2c-5a.j seul),
+  N-S50 (`zone_de` deux fois par ligne : la forme figée de la liste seule),
+  N-S28a (un `api.<nom>` de plus dans la fiche : 4b.19 seul), N-S26 et
+  N-S25b (la règle de vocabulaire de 2c-5 seule ; 2c-5a.a bis ne voit pas
+  le féminin « signée »). Fermées par la correction : N-S23, N-D47
+  (2c-5a.u), N-S9, N-S30 (2c-5a.w, et la parité pour N-S30), N-D19, N-D22
+  (2c-5a.p), N-D32, N-D28 (2c-5a.v).
+- [ ] **Trois sabotages de la base ne sont vus que par l'essai 57** (le
+  catalogue) : S12 (la politique `to public`), S13 (`revoke … from anon`
+  retiré), S14 (la clé étrangère réduite) — l'essai 57 tourne sur GitHub
+  (`essais-sql`), pas dans `npm run verifier`.
+- [ ] **L'effet du jour (E-1) ne se juge qu'au téléphone** : l'écouteur
+  `AppState` et le minuteur d'une minute sont tenus par leur FORME
+  (2c-5a.o) ; la relecture avant écriture, elle, tourne (2c-5a.n).
+- [ ] **Le bandeau d'un échec après avoir quitté la fiche (CODE-2)** dit
+  la phrase de l'issue (ou celle de `messageClair`) : jamais vu au
+  navigateur ni sur l'iPhone (question 9 complétée).
