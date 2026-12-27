@@ -83,6 +83,10 @@ import { objetDUnePieceListee, raisonDUneSignature } from './envoi-devis';
    `rapprochement.js`) : aucun cycle avec ce fichier. Seul le plafond en
    vient — la lecture demande exactement ce nombre de lignes. */
 import { POSTES_MAX } from './postes';
+/* La réponse du client, notée par l'artisan (2c-5a, section 57).
+   `reponse-devis.js` n'importe que deux fichiers purs (`formats.js`,
+   `erreurs.js`) : aucun cycle avec ce fichier. */
+import { rangementLu, totauxDeLaListe, issueDeLaReponse } from './reponse-devis';
 
 export const mode = hasSupabase ? 'supabase' : 'demo';
 
@@ -3902,8 +3906,9 @@ async function mesDevisSupabase() {
     if (r.error) leverLecture(r.error);
     return r.data || [];
   }));
-  const liste = avecLesLiens(data, liens.flat()).map((d) => ({ ...rowToDevis(d), etat: d.etat }));
-  return decouperListe(avecLesBlocs(liste, await projectionsDesBlocsSupabase(idsDesBlocsALire(liste))));
+  const liste = avecLesLiens(data, liens.flat()).map((d) => ({ ...rowToDevis(d), etat: d.etat, rangement: rangementLu(d.rangement) }));
+  return { ...decouperListe(avecLesBlocs(liste, await projectionsDesBlocsSupabase(idsDesBlocsALire(liste)))),
+    totaux: totauxDeLaListe(data.map((x) => x && x.devis)) };
 }
 /* LA PROJECTION DU BLOC FIGÉ (2c-3b-4b, plan v2 §C.1, décisions 3 et 4 du
    15/12/2026, M-14) : la carte d'un devis validé montre le nom du client et
@@ -3941,7 +3946,8 @@ async function mesDevisDemo() {
   const liste = avecLesLiens(lignes, liens);
   let projections = null;
   try { projections = await base.projectionsDe(moi, idsDesBlocsALire(liste)); } catch (e) { projections = null; }
-  return decouperListe(avecLesBlocs(liste, projections));
+  return { ...decouperListe(avecLesBlocs(liste.map((d) => ({ ...d, rangement: rangementLu(d.rangement) })), projections)),
+    totaux: totauxDeLaListe(lignes.map((x) => x && x.devis)) };
 }
 export const mesDevis = hasSupabase ? mesDevisSupabase : mesDevisDemo;
 
@@ -4036,6 +4042,130 @@ async function unDevisValideDemo(id) {
   return baseDevisDeDemo().unValide(moiEnDemo(), id);
 }
 export const unDevisValide = hasSupabase ? unDevisValideSupabase : unDevisValideDemo;
+
+/* ==========================================================================
+   2c-5a — LA RÉPONSE DU CLIENT, NOTÉE PAR L'ARTISAN (section 57)
+
+   LE RANGEMENT D'UN DEVIS (`rangement_du_devis`, 57.5), pour sa fiche : sa
+   case, le jour de Paris que la base a utilisé, la fin de validité, la case
+   sans réponse et la réponse notée — l'objet de `rangement_de`, aux noms de
+   la base, JAMAIS recalculé ici. UNE LECTURE À PART : `unDevisValide` ne
+   l'appelle pas, parce que l'envoi (`relireLeBloc`) et la validation
+   (`relireLeDevisValide`) l'appellent aussi, et qu'un échec de cette
+   lecture ne doit jamais changer leur issue (cahier §4.5). Rend
+   `{ ok: true, rangement }` ou `{ ok: false, erreur }` — un rangement
+   illisible n'est jamais une case inventée (`erreur: null`). OP027 (un
+   devis disparu, ou d'un autre) arrive dans `erreur`. Ne lève jamais.
+
+   NOTER, CHANGER, RETIRER (57.2 à 57.4) — les TROIS SEULS écrivains de
+   `devis_suites` (`verifier-devis` le tient) :
+     - NOTER : un `insert` des cinq colonnes du droit, UNE fois, jamais
+       d'`upsert` (le piège du lot T) ; 23505 si une réponse existe déjà ;
+     - CHANGER, RETIRER : une écriture CONDITIONNÉE sur `note_le`, la CHAÎNE
+       que la base a rendue, renvoyée TELLE QUELLE (T12) — jamais passée par
+       `new Date()`, qui perd la microseconde et ne retrouverait plus la
+       ligne (CONTROLES-5) ; `.select()`, jamais `.single()` : aucune ligne
+       se lit « changée entre-temps », pas comme une erreur.
+   `note_le` n'est jamais ENVOYÉE comme valeur : elle n'est dans aucun droit
+   (42501 sur la requête entière) ; la base la pose. L'issue se lit par
+   `issueDeLaReponse` (`reponse-devis.js`, que `node` fait tourner). Ne
+   lèvent jamais.
+   ========================================================================== */
+const COLONNES_DE_LA_REPONSE = 'suite, accord_le, accord_moyen, note_le';
+async function rangementDuDevisSupabase(id) {
+  try {
+    const { data, error } = await lectureDevis('La lecture de la réponse de ce devis', (signal) => avecSignal(
+      supabase.rpc('rangement_du_devis', { p_devis: id }), signal));
+    if (error) {
+      if (fonctionAbsente(error, 'rangement_du_devis')) error.baseEnRetard = true;
+      return { ok: false, erreur: error };
+    }
+    const rangement = rangementLu(data);
+    return rangement ? { ok: true, rangement } : { ok: false, erreur: null };
+  } catch (e) {
+    return { ok: false, erreur: e };
+  }
+}
+async function rangementDuDevisDemo(id) {
+  try {
+    const rangement = rangementLu(await baseDevisDeDemo().rangementDuDevis(moiEnDemo(), id));
+    return rangement ? { ok: true, rangement } : { ok: false, erreur: null };
+  } catch (e) {
+    return { ok: false, erreur: e };
+  }
+}
+export const rangementDuDevis = hasSupabase ? rangementDuDevisSupabase : rangementDuDevisDemo;
+
+async function noterLaReponseSupabase({ devisId, suite, accordLe = null, accordMoyen = null } = {}) {
+  if (!currentUserId || !devisId) return { ok: false, erreur: null };
+  try {
+    const { data, error } = await avecDelai(Promise.resolve().then(() => supabase.from('devis_suites')
+      .insert({ devis_id: devisId, pro_id: currentUserId, suite, accord_le: accordLe, accord_moyen: accordMoyen })
+      .select(COLONNES_DE_LA_REPONSE)), DELAI_ECRITURE, 'L’enregistrement de la réponse');
+    return issueDeLaReponse('noter', { data, error });
+  } catch (e) {
+    return issueDeLaReponse('noter', { error: e });
+  }
+}
+async function noterLaReponseDemo({ devisId, suite, accordLe = null, accordMoyen = null } = {}) {
+  try {
+    const ligne = await baseDevisDeDemo().noterReponse(moiEnDemo(), {
+      devis_id: devisId, pro_id: moiEnDemo(), suite, accord_le: accordLe, accord_moyen: accordMoyen,
+    });
+    return issueDeLaReponse('noter', { data: [ligne] });
+  } catch (e) {
+    return issueDeLaReponse('noter', { error: e });
+  }
+}
+export const noterLaReponse = hasSupabase ? noterLaReponseSupabase : noterLaReponseDemo;
+
+async function changerLaReponseSupabase({ devisId, noteLe, suite, accordLe = null, accordMoyen = null } = {}) {
+  if (!devisId || typeof noteLe !== 'string' || noteLe === '') return { ok: false, erreur: null };
+  try {
+    const { data, error } = await avecDelai(Promise.resolve().then(() => supabase.from('devis_suites')
+      .update({ suite, accord_le: accordLe, accord_moyen: accordMoyen })
+      .eq('devis_id', devisId)
+      .eq('note_le', noteLe)
+      .select(COLONNES_DE_LA_REPONSE)), DELAI_ECRITURE, 'L’enregistrement de la réponse');
+    return issueDeLaReponse('changer', { data, error });
+  } catch (e) {
+    return issueDeLaReponse('changer', { error: e });
+  }
+}
+async function changerLaReponseDemo({ devisId, noteLe, suite, accordLe = null, accordMoyen = null } = {}) {
+  if (!devisId || typeof noteLe !== 'string' || noteLe === '') return { ok: false, erreur: null };
+  try {
+    const lignes = await baseDevisDeDemo().changerReponse(moiEnDemo(), devisId, noteLe,
+      { suite, accord_le: accordLe, accord_moyen: accordMoyen });
+    return issueDeLaReponse('changer', { data: lignes });
+  } catch (e) {
+    return issueDeLaReponse('changer', { error: e });
+  }
+}
+export const changerLaReponse = hasSupabase ? changerLaReponseSupabase : changerLaReponseDemo;
+
+async function retirerLaReponseSupabase({ devisId, noteLe } = {}) {
+  if (!devisId || typeof noteLe !== 'string' || noteLe === '') return { ok: false, erreur: null };
+  try {
+    const { data, error } = await avecDelai(Promise.resolve().then(() => supabase.from('devis_suites')
+      .delete()
+      .eq('devis_id', devisId)
+      .eq('note_le', noteLe)
+      .select('devis_id')), DELAI_ECRITURE, 'Le retrait de la réponse');
+    return issueDeLaReponse('retirer', { data, error });
+  } catch (e) {
+    return issueDeLaReponse('retirer', { error: e });
+  }
+}
+async function retirerLaReponseDemo({ devisId, noteLe } = {}) {
+  if (!devisId || typeof noteLe !== 'string' || noteLe === '') return { ok: false, erreur: null };
+  try {
+    return issueDeLaReponse('retirer', { data: await baseDevisDeDemo().retirerReponse(moiEnDemo(), devisId, noteLe) });
+  } catch (e) {
+    return issueDeLaReponse('retirer', { error: e });
+  }
+}
+export const retirerLaReponse = hasSupabase ? retirerLaReponseSupabase : retirerLaReponseDemo;
 
 async function supprimerDevisValideSupabase({ devisId, generation } = {}) {
   if (!currentUserId || !devisId) return { ok: false, etape: 'document', erreur: null };

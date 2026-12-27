@@ -527,6 +527,33 @@ export const REFUS_VALIDATION = Object.freeze({
 });
 
 /**
+ * LES REFUS DE LA RÉPONSE NOTÉE (2c-5a, section 57.4 de `schema.sql`, le
+ * déclencheur `tient_la_suite_du_devis`), AU CARACTÈRE PRÈS — OP035, et son
+ * `detail` : `non_valide` (le devis n'est pas validé, n'existe pas, ou n'est
+ * pas le vôtre : la MÊME phrase, aucun oracle), `non_range` (son document
+ * n'a jamais été rangé), `avant` (le jour déclaré précède celui du devis),
+ * `futur` (il dépasse aujourd'hui). La clé est `OP035_<detail>`.
+ *
+ * La même raison que `REFUS_VALIDATION` : `messageClair` rend la phrase de
+ * la base TELLE QUELLE ; ces copies servent à la DÉMONSTRATION
+ * (`devis-demo.js`), qui refuse avec les mots exacts de la base.
+ * `verifier-devis` les compare au texte de la section 57.4, octet pour
+ * octet. Le `%` d'`OP035_avant` est la place que la base remplit : la date
+ * du devis, en JJ/MM/AAAA.
+ *
+ * OP035 est un refus DÉFINITIF (`estUnRefusDefinitif`) : la même réponse,
+ * renvoyée, sera refusée pareil — on change la date, ou on range d'abord le
+ * document.
+ */
+export const REFUS_REPONSE = Object.freeze({
+  OP035_non_valide: 'On ne note la réponse que d’un devis validé. Rien n’a été enregistré.',
+  OP035_non_range: 'Le document de ce devis n’est pas encore rangé : rangez-le d’abord, puis notez la réponse de '
+    + 'votre client. Rien n’a été enregistré.',
+  OP035_avant: 'Cette date est avant celle du devis (le %) : choisissez une autre date. Rien n’a été enregistré.',
+  OP035_futur: 'Cette date est après aujourd’hui : choisissez une autre date. Rien n’a été enregistré.',
+});
+
+/**
  * LE REFUS QUE LA BASE ÉCRIT ELLE-MÊME POUR UN POSTE (section 50.4 de
  * `schema.sql`), AU MOT PRÈS — OP018, le plafond de 1 000 postes par
  * entreprise.
@@ -610,9 +637,15 @@ export class ErreurDeLaBase extends Error {
  * validé PAR UN ESSAI existe sur la vraie base ; une application ouverte sur
  * lui ne doit pas reboucler sur un OP003 (la file d'écriture renverrait la
  * même ligne, refusée pareil, à chaque changement), ni proposer « Réessayer »
- * sur un refus de validation qui rendra la même réponse. OP035 n'est PAS
- * dans la liste : aucun code au-delà d'OP034 n'est décidé, et un code
- * inconnu reste réessayable. « Définitif » ne veut dire que « pas de
+ * sur un refus de validation qui rendra la même réponse. Un code au-delà
+ * de ceux de la liste reste réessayable tant qu'il n'est pas décidé.
+ *
+ * …ET OP035 (2c-5a, section 57.4 : la réponse notée — un devis pas validé,
+ * un document pas rangé, une date d'accord hors des bornes) : renvoyée telle
+ * quelle, la même réponse serait refusée pareil. Il y entre EN LE DISANT, le
+ * 27/12/2026 : jusque-là, ce commentaire disait qu'aucun code au-delà
+ * d'OP034 n'était décidé. OP036 est réservé à 2c-5b et n'y est PAS : un code
+ * réservé reste réessayable tant que rien ne le lève. « Définitif » ne veut dire que « pas de
  * Réessayer » : « Ranger le document » après un OP034 (cahier 2c-3b, §3.4)
  * est un AUTRE geste, qu'aucune réponse de cette fonction ne doit cacher
  * (relecture de l'étape 0, COD-7).
@@ -643,7 +676,7 @@ export class ErreurDeLaBase extends Error {
  */
 export function estUnRefusDefinitif(e) {
   const code = String((e && e.code) || '');
-  return /^OP0(03|13|19|20|21|25|27|28|29|30|31|32|33|34)$/.test(code) || code === 'REPONSE_FERMEE' || code === '23514';
+  return /^OP0(03|13|19|20|21|25|27|28|29|30|31|32|33|34|35)$/.test(code) || code === 'REPONSE_FERMEE' || code === '23514';
 }
 
 /* --------------------------------------------------------------------------

@@ -133,6 +133,10 @@ for (let k = 1; k <= 9; k += 1) {
   IDS[`D${k}`] = `d7a00000-0000-4000-8000-0000000000d${k}`;
   IDS[`L${k}`] = `f7a00000-0000-4000-8000-0000000000d${k}`;
 }
+// 2c-5a : quatre devis de A validés DANS LE PASSÉ (le geste `poser_passe`,
+// le chemin de l'éditeur SQL) — « Sans suite », un accord tardif, « À
+// modifier » sur une validité finie, « Refusé ».
+for (let k = 1; k <= 4; k += 1) IDS[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k}`;
 const SYMBOLE = new Map(Object.entries(IDS).map(([s, id]) => [id, s]));
 const symbole = (id) => {
   if (!SYMBOLE.has(id)) throw new Error(`identifiant inattendu dans la sortie : ${id}`);
@@ -222,12 +226,13 @@ declare
   r jsonb;
   c text;
   m text;
+  d text;
 begin
   execute p_sql into r;
   return jsonb_build_object('code', null, 'rendu', r);
 exception when others then
-  get stacked diagnostics c = returned_sqlstate, m = message_text;
-  return jsonb_build_object('code', c, 'phrase', m);
+  get stacked diagnostics c = returned_sqlstate, m = message_text, d = pg_exception_detail;
+  return jsonb_build_object('code', c, 'phrase', m, 'detail', d);
 end;
 $f$;
 commit;
@@ -342,6 +347,57 @@ const SUITE = [
   { geste: 'valider', acteur: 'A', devis: 'D2', args: { empreinte: 'autre', ...VALIDES } },
   { geste: 'valider', acteur: 'A', devis: 'D2', args: { empreinte: 'apercu', ...VALIDES } },
   { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  /* 2c-5a (cahier §3.6, §7.5) — LA RÉPONSE NOTÉE ET LES CASES (section 57).
+     Les jours s'écrivent RELATIVEMENT au jour de Paris que la base a lu
+     dans la MÊME transaction (`J`, `J-1`, `J+30`…, CONTROLES-1) : aucune
+     date du jour n'est rangée dans le fichier. Une note (`note_le`) se
+     NOMME (`nomme`) et se reprend par son nom (`note`) : la chaîne que la
+     base a rendue revient TELLE QUELLE dans le filtre (T12). D2, rangé, est
+     « En attente » ; D6 n'a jamais été rangé ; D8 l'a été, mais son
+     fichier n'est plus celui-là (« à ranger » d'après le fichier, la base
+     juge la réponse d'après le bloc, BASE-11). */
+  { geste: 'poser_objet', acteur: 'A', devis: 'D2', args: PDF1 },
+  { geste: 'ranger', acteur: 'A', devis: 'D2' },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'rangement', acteur: 'A', devis: 'D2' },
+  { geste: 'noter', acteur: 'A', devis: 'D2', args: { suite: 'a_modifier', accord: 'J', moyen: 'oral', nomme: 'N1' } },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'changer', acteur: 'A', devis: 'D2', args: { note: 'N1', suite: 'accepte', accord: 'J', moyen: 'message', nomme: 'N2' } },
+  { geste: 'changer', acteur: 'A', devis: 'D2', args: { note: 'N1', suite: 'refuse', accord: null, moyen: null } },
+  { geste: 'retirer', acteur: 'A', devis: 'D2', args: { note: 'N1' } },
+  { geste: 'noter', acteur: 'A', devis: 'D2', args: { suite: 'refuse', accord: null, moyen: null } },
+  { geste: 'noter', acteur: 'B', devis: 'D2', args: { suite: 'refuse', accord: null, moyen: null } },
+  { geste: 'noter', acteur: 'A', devis: 'INVENTE', args: { suite: 'refuse', accord: null, moyen: null } },
+  { geste: 'noter', acteur: 'A', devis: 'D3', args: { suite: 'refuse', accord: null, moyen: null } },
+  { geste: 'noter', acteur: 'A', devis: 'D6', args: { suite: 'refuse', accord: null, moyen: null } },
+  { geste: 'noter', acteur: 'A', devis: 'D8', args: { suite: 'accepte', accord: 'J-1', moyen: 'message' } },
+  { geste: 'noter', acteur: 'A', devis: 'D8', args: { suite: 'accepte', accord: 'J+1', moyen: 'message' } },
+  { geste: 'noter', acteur: 'A', devis: 'D8', args: { suite: 'accepte', accord: 'J', moyen: null } },
+  { geste: 'noter', acteur: 'A', devis: 'D8', args: { suite: 'vendu', accord: null, moyen: null } },
+  { geste: 'noter', acteur: 'A', devis: 'D8', args: { suite: 'accepte', accord: 'J', moyen: 'pigeon' } },
+  { geste: 'noter', acteur: 'A', devis: 'D8', args: { suite: 'refuse', accord: null, moyen: null, noteEnvoyee: true } },
+  { geste: 'rangement', acteur: 'B', devis: 'D2' },
+  { geste: 'rangement', acteur: 'A', devis: 'INVENTE' },
+  { geste: 'rangement', acteur: 'A', devis: 'D3' },
+  { geste: 'poser_passe', acteur: 'A', devis: 'P1', args: { jours: -40, validite: 30, rang: 901 } },
+  { geste: 'poser_passe', acteur: 'A', devis: 'P2', args: { jours: -40, validite: 30, rang: 902 } },
+  { geste: 'poser_passe', acteur: 'A', devis: 'P3', args: { jours: -40, validite: 30, rang: 903 } },
+  { geste: 'poser_passe', acteur: 'A', devis: 'P4', args: { jours: -40, validite: 30, rang: 904 } },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'noter', acteur: 'A', devis: 'P2', args: { suite: 'accepte', accord: 'J-5', moyen: 'papier', nomme: 'N3' } },
+  { geste: 'noter', acteur: 'A', devis: 'P3', args: { suite: 'a_modifier', accord: null, moyen: null, nomme: 'N4' } },
+  { geste: 'noter', acteur: 'A', devis: 'P4', args: { suite: 'refuse', accord: null, moyen: null, nomme: 'N5' } },
+  { geste: 'rangement', acteur: 'A', devis: 'P2' },
+  { geste: 'rangement', acteur: 'A', devis: 'P3' },
+  { geste: 'rangement', acteur: 'A', devis: 'P1' },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'changer', acteur: 'A', devis: 'P2', args: { note: 'N3', suite: 'accepte', accord: 'J-41', moyen: 'oral' } },
+  { geste: 'retirer', acteur: 'A', devis: 'P3', args: { note: 'N4' } },
+  { geste: 'rangement', acteur: 'A', devis: 'P3' },
+  { geste: 'supprimer', acteur: 'A', devis: 'P4', args: { generationMax: BORNE } },
+  { geste: 'rangement', acteur: 'A', devis: 'P4' },
+  { geste: 'noter', acteur: 'A', devis: 'P4', args: { suite: 'refuse', accord: null, moyen: null } },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
 ];
 
 /* Les noms de l'application (ceux de la file d'écriture) vers ceux de la
@@ -365,6 +421,18 @@ function anneeDeParisEnSql() {
   return "extract(year from (now() at time zone 'Europe/Paris'))::int";
 }
 const anneeParis = anneeDeParisEnSql();
+/* 2c-5a : le jour de Paris, lu par PostgreSQL dans la MÊME transaction que
+   le geste (`now()`, le début de la transaction) — c'est lui qui juge les
+   bornes d'un accord et la case. */
+function jourDeParisEnSql() {
+  return "(now() at time zone 'Europe/Paris')::date";
+}
+/* `J`, `J-1`, `J+30` → 0, -1, 30. */
+function decalage(relatif) {
+  const m = /^J([+-][0-9]+)?$/.exec(String(relatif));
+  if (!m) throw new Error(`jour relatif illisible : ${relatif}`);
+  return m[1] ? Number(m[1]) : 0;
+}
 
 let suite = `${BS}set QUIET on${'\n'}${BS}pset format unaligned${'\n'}${BS}pset tuples_only on${'\n'}set timezone to 'UTC';${'\n'}`;
 SUITE.forEach((g, k) => {
@@ -389,8 +457,13 @@ SUITE.forEach((g, k) => {
       + `${g.args.composition}, ${g.args.gabarit})))`);
   } else if (g.geste === 'liste') {
     s += commeClient(g.acteur);
-    s += ligneDeSortie(n, `jsonb_build_object('liste', coalesce((select jsonb_agg(jsonb_build_object('id', l.devis ->> 'id', 'etat', l.etat) `
-      + `order by l.n) from public.mes_devis_en_liste(${g.args.limite}) with ordinality as l(devis, etat, n)), '[]'::jsonb))`);
+    /* 2c-5a : la case de chaque ligne (`rangement.zone`) et les nombres des
+       sept cases (`totaux`, le même objet dans chaque ligne : celui de la
+       première). */
+    s += ligneDeSortie(n, `jsonb_build_object('liste', coalesce((select jsonb_agg(jsonb_build_object('id', l.devis ->> 'id', 'etat', l.etat, `
+      + `'zone', l.devis -> 'rangement' ->> 'zone') order by l.n) from public.mes_devis_en_liste(${g.args.limite}) with ordinality `
+      + `as l(devis, etat, n)), '[]'::jsonb), 'totaux', (select l.devis -> 'totaux' from public.mes_devis_en_liste(${g.args.limite}) `
+      + 'with ordinality as l(devis, etat, n) order by l.n limit 1))');
   } else if (g.geste === 'ranger') {
     s += commeClient(g.acteur);
     s += ligneDeSortie(n, `jsonb_build_object('tente', ${tente(`select public.ranger_le_document(${q(D)}::uuid)`)})`);
@@ -462,6 +535,62 @@ SUITE.forEach((g, k) => {
   } else if (g.geste === 'bloquer') {
     s += `insert into public.blocages (bloqueur_id, bloque_id) values (${q(IDS.P)}, ${q(IDS.A)});\n`;
     s += ligneDeSortie(n, "jsonb_build_object('fait', true)");
+  } else if (g.geste === 'poser_passe') {
+    /* 2c-5a : un devis de A validé DANS LE PASSÉ, à midi de Paris il y a
+       `jours` jours, posé comme l'éditeur SQL le poserait
+       (`session_replication_role = replica` : les déclencheurs qui figent
+       se taisent, les contraintes `check` restent ; le précédent de l'essai
+       57, cas 3 n et 3 o). Son numéro est hors du compteur (qui n'avance
+       pas) ; son document est rangé, et son fichier présent. */
+    const P = IDS[g.devis];
+    const nom = `${IDS.A}/${P}.pdf`;
+    s += 'set local session_replication_role = replica;\n';
+    s += `insert into public.devis (id, pro_id, source, client_id, objet, validite_jours, statut, numero, annee, rang, remis_le, generation) `
+      + `select ${q(P)}, ${q(IDS.A)}, 'manuelle', ${q(IDS.C1)}, ${q(`Devis passé ${g.devis}`)}, ${g.args.validite}, 'remis', `
+      + `'DEV-' || y || '-' || lpad('${g.args.rang}', 4, '0'), y, ${g.args.rang}, r, 1 `
+      + `from (select r, extract(year from (r at time zone 'Europe/Paris'))::int as y from (select ((((now() at time zone 'Europe/Paris')::date `
+      + `+ (${g.args.jours})) + time '12:00') at time zone 'Europe/Paris') as r) a) b;\n`;
+    s += 'insert into public.devis_figes (devis_id, pro_id, instantane, empreinte, statut_document, composition, gabarit, '
+      + 'document_chemin, document_octets, document_etag, document_range_le) '
+      + `select ${q(P)}, ${q(IDS.A)}, '{}'::jsonb, md5(${q(`passe ${g.devis}`)}), 'essai', 5, 6, ${q(nom)}, ${PDF1.octets}, ${q(PDF1.etag)}, `
+      + `d.remis_le from public.devis d where d.id = ${q(P)};\n`;
+    s += `insert into storage.objects (bucket_id, name, owner, metadata) values ('devis', ${q(nom)}, ${q(IDS.A)}, `
+      + `jsonb_build_object('eTag', ${q(PDF1.etag)}, 'size', ${PDF1.octets}, 'mimetype', ${q(PDF1.mimetype)}));\n`;
+    s += 'set local session_replication_role = origin;\n';
+    s += ligneDeSortie(n, "jsonb_build_object('fait', true)");
+  } else if (g.geste === 'rangement') {
+    s += commeClient(g.acteur);
+    s += ligneDeSortie(n, `jsonb_build_object('jour', ${jourDeParisEnSql()}, 'tente', `
+      + `${tente(`select public.rangement_du_devis(${q(D)}::uuid)`)})`);
+  } else if (g.geste === 'noter' || g.geste === 'changer' || g.geste === 'retirer') {
+    /* 2c-5a : les TROIS écritures de l'application, sous sa forme — NOTER,
+       un `insert` des cinq colonnes du droit (et, pour l'épreuve des droits,
+       `note_le` en plus : 42501) ; CHANGER et RETIRER, conditionnés sur la
+       chaîne `note_le` que la base a rendue. Le jour de l'accord : celui de
+       la base, décalé (`J-1`…), calculé dans la MÊME transaction. */
+    const a = g.args;
+    const jour = jourDeParisEnSql();
+    const accord = a.accord == null ? 'null' : `(${jour} + (${decalage(a.accord)}))::text`;
+    const pro = IDS[g.acteur];
+    const ret = "returning suite, accord_le, accord_moyen, note_le) select coalesce(jsonb_agg(to_jsonb(w)), ''[]''::jsonb) from w";
+    let ordre;
+    if (g.geste === 'noter') {
+      ordre = a.noteEnvoyee
+        ? `format('with w as (insert into public.devis_suites (devis_id, pro_id, suite, accord_le, accord_moyen, note_le) values (%L, %L, %L, %L, %L, now()) ${ret}', `
+          + `${q(D)}, ${q(pro)}, ${q(a.suite)}, ${accord}, ${q(a.moyen)})`
+        : `format('with w as (insert into public.devis_suites (devis_id, pro_id, suite, accord_le, accord_moyen) values (%L, %L, %L, %L, %L) ${ret}', `
+          + `${q(D)}, ${q(pro)}, ${q(a.suite)}, ${accord}, ${q(a.moyen)})`;
+    } else if (g.geste === 'changer') {
+      ordre = `format('with w as (update public.devis_suites set suite = %L, accord_le = %L, accord_moyen = %L where devis_id = %L and note_le = %L ${ret}', `
+        + `${q(a.suite)}, ${accord}, ${q(a.moyen)}, ${q(D)}, :'note_${a.note.toLowerCase()}')`;
+    } else {
+      ordre = `format('with w as (delete from public.devis_suites where devis_id = %L and note_le = %L returning devis_id) `
+        + `select coalesce(jsonb_agg(to_jsonb(w)), ''[]''::jsonb) from w', ${q(D)}, :'note_${a.note.toLowerCase()}')`;
+    }
+    s += commeClient(g.acteur);
+    s += `select public.cas_tente(${ordre})::text as tente_${n} ${BS}gset\n`;
+    s += ligneDeSortie(n, `jsonb_build_object('jour', ${jour}, 'tente', :'tente_${n}'::jsonb)`);
+    if (a.nomme) s += `select coalesce(:'tente_${n}'::jsonb -> 'rendu' -> 0 ->> 'note_le', '') as note_${a.nomme.toLowerCase()} ${BS}gset\n`;
   } else {
     throw new Error(`geste inconnu : ${g.geste}`);
   }
@@ -508,6 +637,53 @@ function numeroDeLaBase(n, rendu, anneeDeParis) {
   return rendu.numero;
 }
 const formeDuNumero = (t) => String(t).replace(/DEV-([0-9]{4})-([0-9]{4,})/g, (_, a, r) => `DEV-AAAA-${r}`);
+/* 2c-5a — LES JOURS RELATIFS (CONTROLES-1) : un jour « AAAA-MM-JJ » rendu
+   par la base devient `J`, `J-1`, `J+30`… par rapport au jour de Paris que
+   la base a lu dans la MÊME transaction ; une date « JJ/MM/AAAA » d'une
+   phrase aussi. Le fichier ne porte ainsi aucune date du jour : il ne
+   change pas avec le calendrier. */
+const joursDepuis = (jour, d) => {
+  const [a, m, j] = String(jour).split('-').map(Number);
+  const [b, n, k] = String(d).split('-').map(Number);
+  return Math.round((Date.UTC(b, n - 1, k) - Date.UTC(a, m - 1, j)) / 86400000);
+};
+const relatif = (jour, d) => {
+  if (d === null || d === undefined) return null;
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(d))) throw new Error(`un jour illisible rendu par la base : ${d}`);
+  const k = joursDepuis(jour, d);
+  return k === 0 ? 'J' : `J${k > 0 ? '+' : ''}${k}`;
+};
+const phraseRelative = (phrase, jour) => String(phrase)
+  .replace(/([0-9]{2})[/]([0-9]{2})[/]([0-9]{4})/g, (_, j, m, a) => relatif(jour, `${a}-${m}-${j}`));
+/* La note : une CHAÎNE `timestamptz` au format JSON de la base, en UTC, à
+   la microseconde au plus, ses zéros de fin retirés (écart 3 du
+   constructeur 1) — vérifiée, puis réduite à « note ». */
+const noteDeLaBase = (n, note) => {
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?[+]00:00$/.test(String(note))
+    || /[.][0-9]*0[+]/.test(String(note))) {
+    throw new Error(`geste ${n} : la note « ${note} » n’a pas la forme que la base rend`);
+  }
+  return 'note';
+};
+/* L'objet « rangement », dans un ORDRE de clés FIXE (celui de
+   `rangement_de`, 57.1 — la base range les clés d'un jsonb à sa façon), ses
+   jours relatifs, sa note réduite. Les jumeaux sont réduits de la même
+   façon par `verifier-devis`. */
+const rangementRelatif = (n, rg, jour) => {
+  if (!rg || typeof rg !== 'object' || rg.jour !== jour) throw new Error(`geste ${n} : un rangement sans le jour de la transaction`);
+  const s = rg.suite;
+  return {
+    zone: rg.zone,
+    jour: relatif(jour, rg.jour),
+    jour_du_devis: relatif(jour, rg.jour_du_devis),
+    fin_validite: relatif(jour, rg.fin_validite),
+    zone_sans_reponse: rg.zone_sans_reponse,
+    suite: s ? { suite: s.suite, accord_le: relatif(jour, s.accord_le), accord_moyen: s.accord_moyen, note_le: noteDeLaBase(n, s.note_le),
+      accord_tardif: s.accord_tardif } : null,
+    version_plus_recente: rg.version_plus_recente,
+    fait_suite_a: rg.fait_suite_a,
+  };
+};
 const casDe = (sortieBrute) => {
   const lu = {};
   for (const l of sortieBrute.split('\n')) {
@@ -518,7 +694,8 @@ const casDe = (sortieBrute) => {
     }
   }
   const annees = new Set();
-  return SUITE.map((g, k) => {
+  const jours = new Set();
+  const lesCas = SUITE.map((g, k) => {
     const n = k + 1;
     const r = lu[n];
     if (!r) throw new Error(`le geste ${n} n’a rien rendu`);
@@ -530,10 +707,37 @@ const casDe = (sortieBrute) => {
         fichier: (g.faits && g.faits.fichier) || null };
     }
     if (g.geste === 'liste') {
-      c.attendu = { liste: r.liste.map((x) => ({ devis: symbole(x.id), etat: x.etat })) };
+      /* Les nombres des cases dans un ORDRE FIXE (celui de la liste) : la
+         base range les clés d'un jsonb à sa façon. Une liste vide n'a pas de
+         ligne, donc pas de nombres (`null`). */
+      const totaux = r.totaux ? Object.fromEntries(['a_ranger', 'brouillon', 'en_attente', 'a_modifier', 'accepte', 'refuse', 'sans_suite']
+        .map((z) => [z, r.totaux[z]])) : null;
+      c.attendu = { liste: r.liste.map((x) => ({ devis: symbole(x.id), etat: x.etat, zone: x.zone })), totaux };
       return c;
     }
-    if (g.geste === 'poser_objet' || g.geste === 'retirer_objet' || g.geste === 'bloquer') {
+    /* 2c-5a : la réponse notée et le rangement d'un devis. */
+    if (g.geste === 'noter' || g.geste === 'changer' || g.geste === 'retirer' || g.geste === 'rangement') {
+      jours.add(r.jour);
+      const t = r.tente;
+      if (t.code) {
+        c.attendu = { ok: false, code: t.code, phrase: phraseRelative(t.phrase, r.jour) };
+        if (t.code === 'OP035') c.attendu.detail = t.detail;
+        return c;
+      }
+      if (g.geste === 'rangement') {
+        c.attendu = { ok: true, rangement: rangementRelatif(n, t.rendu, r.jour) };
+        return c;
+      }
+      if (!Array.isArray(t.rendu)) throw new Error(`geste ${n} : une écriture qui ne rend pas de liste`);
+      c.attendu = { ok: true, lignes: t.rendu.length };
+      if (g.geste !== 'retirer' && t.rendu.length === 1) {
+        const l = t.rendu[0];
+        noteDeLaBase(n, l.note_le);
+        c.attendu.reponse = { suite: l.suite, accord_le: relatif(r.jour, l.accord_le), accord_moyen: l.accord_moyen };
+      }
+      return c;
+    }
+    if (g.geste === 'poser_objet' || g.geste === 'retirer_objet' || g.geste === 'bloquer' || g.geste === 'poser_passe') {
       if (r.fait !== true) throw new Error(`geste ${n} : le décor n’a pas été posé`);
       c.attendu = { fait: true };
       return c;
@@ -578,6 +782,8 @@ const casDe = (sortieBrute) => {
     }
     return c;
   });
+  if (jours.size > 1) throw new Error('la suite a traversé minuit à Paris : relancez le script');
+  return lesCas;
 };
 const cas = casDe(sorties[0]);
 const casBis = casDe(sorties[1]);
@@ -638,17 +844,58 @@ const casBis = casDe(sorties[1]);
   garde('B ne voit aucun devis de A', cas.some((c) => c.geste === 'liste' && c.acteur === 'B' && c.attendu.liste.length === 0));
   garde('chaque validation de A lit au moins un rendu accepté', cas.filter((c) => c.geste === 'valider')
     .every((c) => Array.isArray(c.faits.rendus) && c.faits.rendus.length >= 1));
+  /* 2c-5a (cahier §7.5) : les SEPT cases de la liste, chaque détail
+     d'OP035, les trois contraintes, l'écriture tardive des deux côtés, le
+     doublon, le droit de `note_le`, l'accord tardif, « À modifier » sur une
+     validité finie, OP027 du rangement, et la cascade. */
+  const zones = new Set(cas.filter((c) => c.geste === 'liste').flatMap((c) => c.attendu.liste.map((x) => x.zone)));
+  for (const z of ['a_ranger', 'brouillon', 'en_attente', 'a_modifier', 'accepte', 'refuse', 'sans_suite']) {
+    garde(`la case ${z} dans une liste`, zones.has(z));
+  }
+  garde('les nombres des cases d’une liste comptent chaque ligne rendue', cas.filter((c) => c.geste === 'liste' && c.attendu.liste.length)
+    .every((c) => Object.values(c.attendu.totaux).reduce((x, y) => x + y, 0) >= c.attendu.liste.length
+      && Object.keys(c.attendu.totaux).every((z) => c.attendu.totaux[z] >= c.attendu.liste.filter((x) => x.zone === z).length)));
+  const op035 = (detail) => cas.some((c) => c.attendu && c.attendu.code === 'OP035' && c.attendu.detail === detail);
+  for (const d of ['non_valide', 'non_range', 'avant', 'futur']) garde(`OP035 ${d}`, op035(d));
+  garde('OP035 avant, la date du devis dans la phrase, relative (« le J » et « le J-40 »)',
+    cas.some((c) => c.attendu.detail === 'avant' && c.attendu.phrase.includes('(le J)'))
+    && cas.some((c) => c.attendu.detail === 'avant' && c.attendu.phrase.includes('(le J-40)')));
+  for (const k of ['devis_suite_accord_check', 'devis_suite_check', 'devis_suite_moyen_check']) {
+    garde(`la contrainte ${k}`, cas.some((c) => c.attendu.code === '23514' && c.attendu.phrase.includes(`"${k}"`)));
+  }
+  garde('une réponse notée deux fois : 23505', cas.some((c) => c.geste === 'noter' && c.attendu.code === '23505'));
+  garde('`note_le` envoyée : 42501', cas.some((c) => c.geste === 'noter' && c.args.noteEnvoyee && c.attendu.code === '42501'));
+  garde('changer avec une note ancienne : aucune ligne', cas.some((c) => c.geste === 'changer' && c.attendu.ok && c.attendu.lignes === 0));
+  garde('retirer avec une note ancienne : aucune ligne', cas.some((c) => c.geste === 'retirer' && c.attendu.ok && c.attendu.lignes === 0));
+  garde('retirer avec la note du moment : une ligne', cas.some((c) => c.geste === 'retirer' && c.attendu.ok && c.attendu.lignes === 1));
+  garde('changer avec la note du moment : une ligne, la réponse rendue', cas.some((c) => c.geste === 'changer' && c.attendu.ok
+    && c.attendu.lignes === 1 && c.attendu.reponse));
+  garde('hors « accepté », la date et la façon vidées par la base', cas.some((c) => c.geste === 'noter' && c.args.suite !== 'accepte'
+    && c.args.accord && c.attendu.ok && c.attendu.reponse.accord_le === null && c.attendu.reponse.accord_moyen === null));
+  const rg = (z, f) => cas.some((c) => c.geste === 'rangement' && c.attendu.ok && c.attendu.rangement.zone === z && f(c.attendu.rangement));
+  garde('un accord tardif : noté, « accepté », sinon « sans suite »', rg('accepte', (r) => r.suite && r.suite.accord_tardif === true
+    && r.zone_sans_reponse === 'sans_suite'));
+  garde('« à modifier » sur une validité finie (aucune version plus récente)', rg('a_modifier', (r) => /^J-/.test(r.fin_validite)));
+  garde('« sans suite » sans réponse', rg('sans_suite', (r) => r.suite === null));
+  garde('« en attente », la fin à J+30', rg('en_attente', (r) => r.fin_validite === 'J+30' && r.jour_du_devis === 'J'));
+  garde('un brouillon : sa case, ni jour du devis ni fin', rg('brouillon', (r) => r.jour_du_devis === null && r.fin_validite === null));
+  garde('OP027 du rangement (un autre, un devis inventé, un devis supprimé)', cas.filter((c) => c.geste === 'rangement'
+    && c.attendu.code === 'OP027').length === 3);
   if (gardes.length) throw new Error(`branches non atteintes : ${gardes.join(' | ')}`);
 }
 
 const LISEZ_MOI = 'Engendré par scripts/generer-cas-validation.mjs : ce que valider_devis (schema.sql, section 55.7), '
-  + 'ranger_le_document (56.3), mes_devis_en_liste (56.4) et les déclencheurs qui figent un devis validé (55.5) rendent, sur une SUITE '
+  + 'ranger_le_document (56.3), mes_devis_en_liste (57.6) et les déclencheurs qui figent un devis validé (55.5) rendent, sur une SUITE '
   + 'de gestes jouée l’un après l’autre par la VRAIE base (le décor de l’essai 55 en superutilisateur ; les devis, les validations, '
   + 'les écritures, les rangements et les listes par le chemin d’un client, session en UTC). Chaque cas : { n, geste, acteur, devis '
   + '(symbolique), args, faits (pour une validation : le nombre de points et les rendus acceptés LUS dans la base, un blocage ou un '
   + 'fichier absent DÉCLARÉS par le geste), attendu (un refus : son code et sa phrase ; une validation : deja, rang et la FORME du '
-  + 'numéro ; un rangement : deja, chemin symbolique, octets ; une écriture : le nombre de lignes ; une liste : les devis et leur '
-  + 'état, dans l’ordre) }. Aucun numéro ni aucune année en clair, aucun horodatage, aucun identifiant réel. verifier-devis (les '
+  + 'numéro ; un rangement : deja, chemin symbolique, octets ; une écriture : le nombre de lignes ; une liste : les devis, leur '
+  + 'état et leur case, dans l’ordre, et les nombres des sept cases). DEPUIS 2c-5a : la réponse notée (devis_suites, section 57 : '
+  + 'noter, changer, retirer — une note se nomme et se reprend par son nom), le rangement d’un devis (rangement_du_devis, 57.5) et '
+  + 'quatre devis validés dans le passé (poser_passe, le chemin de l’éditeur SQL) ; une réponse : sa suite, le jour de l’accord et sa '
+  + 'façon ; un refus OP035 : son détail. Les jours sont RELATIFS au jour de Paris de la transaction (J, J-1, J+30) : aucune date en '
+  + 'clair. Aucun numéro ni aucune année en clair, aucun horodatage, aucun identifiant réel. verifier-devis (les '
   + 'jumeaux rejoués) rejoue la suite sur les jumeaux de src/data/devis-demo.js et exige la même issue, geste par geste. À relancer '
   + 'et commiter dès que l’une de ces fonctions ou les jumeaux changent.';
 const texte = `{"_lisez_moi": ${JSON.stringify(LISEZ_MOI)},\n"cas": [\n${cas.map((c) => JSON.stringify(c)).join(',\n')}\n]}\n`;
@@ -665,6 +912,10 @@ if (casBis.map((c) => JSON.stringify(c)).join(',\n') !== cas.map((c) => JSON.str
   const ecarts = [];
   if (/[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}/.test(texte)) ecarts.push('un horodatage');
   if (/DEV-[0-9]{4}-/.test(texte)) ecarts.push('un numéro en clair');
+  /* 2c-5a (CONTROLES-1) : aucune date, ni « AAAA-MM-JJ » ni « JJ/MM/AAAA » —
+     les jours sont relatifs (`J`, `J-1`…). */
+  if (/[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(texte)) ecarts.push('une date AAAA-MM-JJ');
+  if (/[0-9]{2}[/][0-9]{2}[/][0-9]{4}/.test(texte)) ecarts.push('une date JJ/MM/AAAA');
   if (Object.values(IDS).some((id) => texte.includes(id))) ecarts.push('un identifiant réel');
   if (ecarts.length) {
     console.error(`✘ le fichier porterait ${ecarts.join(', ')} : réduisez-le à sa forme.`);

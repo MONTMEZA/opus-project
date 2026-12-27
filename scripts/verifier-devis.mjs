@@ -468,9 +468,95 @@ function importsDe(src) {
     .map((m) => ({ de: m[2], noms: (m[1] || '').split(',').map((x) => x.trim()).filter(Boolean).sort() }));
 }
 
-let D; let C; let E; let ERR; let F; let I; let ENT; let CAS; let DEMO;
+/* 2c-5a : LES JOURS DE LA RÉPONSE NOTÉE, DANS UN FUSEAU. Le jumeau de la fin
+   de validité (`finDeValidite`, devis-demo.js) et les mises en forme de
+   `reponse-devis.js` jugent le jour de PARIS, jamais celui du téléphone :
+   les mêmes paires LITTÉRALES (cahier §7.5 — dont un devis validé le
+   31/12/2025 à 23 h 30 UTC, et les deux changements d'heure de 2026)
+   rendent les mêmes jours à Paris, aux Antilles et à Kiritimati. Rien ne
+   passe par `new Date('AAAA-MM-JJ')`. */
+if (process.argv[2] === '--fuseau-2c5a') {
+  const R = await import('../src/lib/reponse-devis.js');
+  const M = await import('../src/data/devis-demo.js');
+  const faux = [];
+  let cas = 0;
+  const vaut = (quoi, recu, attendu) => {
+    cas += 1;
+    if (JSON.stringify(recu) !== JSON.stringify(attendu)) faux.push(`${quoi} → ${JSON.stringify(recu)}, attendu ${JSON.stringify(attendu)}`);
+  };
+  for (const [remis, jours, fin] of [
+    ['2025-12-31T23:30:00Z', 30, '2026-01-31'],
+    ['2025-12-31 23:30:00+00', 30, '2026-01-31'],
+    ['2026-12-10T10:00:00Z', 30, '2027-01-09'],
+    ['2026-10-25T00:30:00Z', 5, '2026-10-30'],
+    ['2026-10-24T22:30:00Z', 1, '2026-10-26'],
+    ['2026-03-28T23:30:00Z', 1, '2026-03-30'],
+    ['2026-03-29T00:30:00Z', 1, '2026-03-30'],
+    ['2028-02-28T12:00:00Z', 1, '2028-02-29'],
+    ['2026-12-21T09:15:42.123456+00:00', 30, '2027-01-20'],
+    ['2026-12-21T09:15:42.12+00:00', 365, '2027-12-21'],
+    [null, 30, null],
+    ['2026-12-21T09:15:42Z', null, null],
+  ]) vaut(`finDeValidite(${remis}, ${jours})`, M.finDeValidite(remis, jours), fin);
+  /* La règle de la case, ligne par ligne (57.1, T15), et ses bords : la fin
+     LE jour même n'est pas finie ; une version plus récente seulement si
+     elle est `true`. */
+  const Z = M.zoneDe;
+  vaut('zoneDe brouillon', Z('brouillon', true, 'accepte', '2027-01-09', '2027-02-01', true), 'brouillon');
+  vaut('zoneDe à ranger', Z('remis', true, 'accepte', '2027-01-09', '2027-01-01', null), 'a_ranger');
+  vaut('zoneDe accepté (validité finie)', Z('remis', false, 'accepte', '2027-01-09', '2027-02-01', true), 'accepte');
+  vaut('zoneDe refusé', Z('remis', false, 'refuse', '2027-01-09', '2027-02-01', null), 'refuse');
+  vaut('zoneDe à modifier, la validité courant', Z('remis', false, 'a_modifier', '2027-01-09', '2027-01-09', true), 'a_modifier');
+  vaut('zoneDe à modifier, finie, sans version plus récente', Z('remis', false, 'a_modifier', '2027-01-09', '2027-01-10', null), 'a_modifier');
+  vaut('zoneDe à modifier, finie, une version « vraie » mais pas `true`', Z('remis', false, 'a_modifier', '2027-01-09', '2027-01-10', 'oui'), 'a_modifier');
+  vaut('zoneDe à modifier, finie, une version plus récente', Z('remis', false, 'a_modifier', '2027-01-09', '2027-01-10', true), 'sans_suite');
+  vaut('zoneDe sans réponse, le dernier jour', Z('remis', false, null, '2027-01-09', '2027-01-09', null), 'en_attente');
+  vaut('zoneDe sans réponse, le lendemain', Z('remis', false, null, '2027-01-09', '2027-01-10', null), 'sans_suite');
+  vaut('zoneDe sans fin de validité', Z('remis', false, null, null, '2027-01-10', null), 'en_attente');
+  vaut('zoneDe « à ranger » faux, pas seulement absent', Z('remis', null, null, '2027-01-09', '2027-01-01', null), 'en_attente');
+  const B = M.bornesDeLAccord;
+  vaut('bornes : la veille du devis', B('2026-12-10', '2026-12-09', '2027-01-15'), 'avant');
+  vaut('bornes : le jour du devis', B('2026-12-10', '2026-12-10', '2027-01-15'), null);
+  vaut('bornes : aujourd’hui', B('2026-12-10', '2027-01-15', '2027-01-15'), null);
+  vaut('bornes : demain', B('2026-12-10', '2027-01-16', '2027-01-15'), 'futur');
+  vaut('bornes : après la fin de validité (Q3 = A : pas de borne)', B('2026-12-10', '2027-01-12', '2027-01-15'), null);
+  vaut('bornes : aucun accord', B('2026-12-10', null, '2027-01-15'), null);
+  const rg = M.rangementDe({ statut: 'remis', aRanger: false, remisLe: '2026-12-10T10:00:00Z', validiteJours: 30, jour: '2027-01-15',
+    suite: 'accepte', accordLe: '2027-01-12', accordMoyen: 'message', noteLe: '2027-01-15T22:59:59.12345+00:00' });
+  vaut('rangementDe : un accord tardif', rg, { zone: 'accepte', jour: '2027-01-15', jour_du_devis: '2026-12-10', fin_validite: '2027-01-09',
+    zone_sans_reponse: 'sans_suite', suite: { suite: 'accepte', accord_le: '2027-01-12', accord_moyen: 'message',
+      note_le: '2027-01-15T22:59:59.12345+00:00', accord_tardif: true }, version_plus_recente: null, fait_suite_a: null });
+  /* Les mises en forme, sur ce rangement et ses voisins : la note du
+     15/01 à 23 h 59 (Paris) se dit du 15/01 ; celle de 23 h 30 UTC le
+     31/12, du 01/01. */
+  vaut('ligneDeLaReponse, tardif', R.ligneDeLaReponse(rg), 'Vous l’avez noté accepté le 15/01/2027 : accord du 12/01/2027, par écrit, après la fin de validité (le 09/01/2027).');
+  const refuse = { ...rg, zone: 'refuse', suite: { suite: 'refuse', accord_le: null, accord_moyen: null, note_le: '2026-12-31T23:30:00.5+00:00', accord_tardif: false } };
+  vaut('ligneDeLaReponse, refusé à minuit de Paris', R.ligneDeLaReponse(refuse), 'Vous l’avez noté refusé le 01/01/2027.');
+  vaut('mentionDeLaCarte, refusé', R.mentionDeLaCarte(refuse), 'Refusé (noté le 01/01/2027)');
+  const attente = (jour) => ({ zone: 'en_attente', jour, jour_du_devis: '2026-12-10', fin_validite: '2027-01-09', zone_sans_reponse: 'en_attente',
+    suite: null, version_plus_recente: null, fait_suite_a: null });
+  vaut('mention, le dernier jour', R.mentionDeLaCarte(attente('2027-01-09')), 'Dernier jour de validité');
+  vaut('mention, la veille', R.mentionDeLaCarte(attente('2027-01-08')), 'Valable jusqu’à demain');
+  vaut('mention, à trois jours', R.mentionDeLaCarte(attente('2027-01-06')), 'Valable encore 3 jours');
+  vaut('mention, à huit jours', R.mentionDeLaCarte(attente('2027-01-01')), 'Valable jusqu’au 09/01/2027');
+  vaut('ligneDeValidite, en attente', R.ligneDeValidite(attente('2027-01-01'), 30), 'Validé le 10/12/2026 · valable jusqu’au 09/01/2027 (30 jours)');
+  vaut('ligneDeValidite, noté', R.ligneDeValidite(rg, 30), 'Validé le 10/12/2026 (valable 30 jours)');
+  vaut('hier, le jour du devis : fermé', R.hierPermis({ ...attente('2026-12-10') }), false);
+  vaut('hier, le lendemain du devis : permis', R.hierPermis({ ...attente('2026-12-11') }), true);
+  vaut('le jour de l’accord, « Hier »', R.jourDeLAccord(attente('2027-01-01'), { quand: 'hier' }), '2026-12-31');
+  vaut('le jour décalé, le 29/02', R.jourDecale('2028-03-01', -1), '2028-02-29');
+  vaut('la note lue à la microseconde, deux écritures', M.microsDeLaNote('2026-12-27T15:12:03.12345+00:00'),
+    M.microsDeLaNote('2026-12-27T16:12:03.123450+01:00'));
+  process.stdout.write(JSON.stringify({ tz: process.env.TZ, cas, faux }));
+  process.exit(0);
+}
+
+let D; let C; let E; let ERR; let F; let I; let ENT; let CAS; let DEMO; let REPONSE; let DFORMATS;
 try {
   D = await import('../src/lib/devis.js');
+  /* 2c-5a : la réponse notée et les cases (`reponse-devis.js`, pur). */
+  REPONSE = await import('../src/lib/reponse-devis.js');
+  DFORMATS = await import('../src/lib/formats.js');
   C = await import('../src/lib/centimes.js');
   E = await import('../src/lib/emetteur.js');
   ENT = await import('../src/lib/entreprise.js');
@@ -1235,7 +1321,13 @@ console.log('\n  5. les lignes rangées, les demandes, le régime, les phrases d
     /* 2c-3b-4b (étape D) : la chaîne « Valider et numéroter » et « Ranger le
        document » (plan v2 §A.3, §A.4), que l'aperçu importe désormais —
        `verifier-apercu` (I.1) la cherchait dans cette liste. */
-    'src/lib/validation-devis.js'];
+    'src/lib/validation-devis.js',
+    /* 2c-5a (constructeur 2) : les textes et les mises en forme de la
+       réponse notée et de « Mes devis » en cases, que l'aperçu charge par
+       `api.js` et le jumeau de démonstration — `verifier-apercu` (I.1) la
+       cherchait dans cette liste. Ses phrases passent par les mêmes règles
+       que celles du module. */
+    'src/lib/reponse-devis.js'];
   /* LA LISTE EST COMPLÈTE : tout fichier de `src/components` et de
      `src/screens` dont le nom finit par `Devis.js`, ou qui importe
      `../lib/devis`, y est — relevé par `git ls-files` (les fichiers suivis,
@@ -5672,7 +5764,12 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
      (lot 2b-1) : `motifsRefusRemise…` ne contient pas le mot « devis » ;
      sans ce nom, elle échappait aux vérifications de forme ci-dessous
      (déclarée après `noop`, deux fonctions nommées, la lecture qui LÈVE). */
-  const estDuDevis = (nom) => /devis|poste/i.test(nom) || /^(memoireDesLignes|monRegime|rowToLigne|ligneVersBase|motifsRefusRemise)/.test(nom);
+  /* 2c-5a, EN LE DISANT : les trois écrivains de la réponse notée
+     (`noterLaReponse`, `changerLaReponse`, `retirerLaReponse`) ne portent
+     pas le mot « devis » dans leur nom ; sans eux, ils échapperaient aux
+     mêmes vérifications de forme. */
+  const estDuDevis = (nom) => /devis|poste/i.test(nom)
+    || /^(memoireDesLignes|monRegime|rowToLigne|ligneVersBase|motifsRefusRemise|noterLaReponse|changerLaReponse|retirerLaReponse)/.test(nom);
   const decls = [...API.matchAll(/(?:^|\n)\s*(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*\(/g)]
     .map((m) => ({ nom: m[1], i: m.index })).filter((d) => estDuDevis(d.nom));
   const choix = [...API.matchAll(/(?:^|\n)\s*(?:export\s+)?const\s+(\w+)\s*=\s*(!?)\s*hasSupabase\s*\?([\s\S]*?);/g)]
@@ -5686,7 +5783,8 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
     return c.nie || !m || !nomsDecl.has(m[1]) || !nomsDecl.has(m[2]) || m[1] === 'noop' || m[2] === 'noop'
       || !/Supabase$/.test(m[1]) || !/Demo$/.test(m[2]);
   }).map((c) => c.nom);
-  const exportes = ['mesDevis', 'unDevis', 'devisDuClient', 'devisDeLaDemande', 'memoireDesLignes', 'monRegime', 'motifsRefusRemise'];
+  const exportes = ['mesDevis', 'unDevis', 'devisDuClient', 'devisDeLaDemande', 'memoireDesLignes', 'monRegime', 'motifsRefusRemise',
+    'rangementDuDevis', 'noterLaReponse', 'changerLaReponse', 'retirerLaReponse'];
   const manquants = exportes.filter((n) => !choix.some((c) => c.nom === n && /^\s*export/.test(API.slice(c.i, c.i + 40).replace(/^\n/, ''))));
   verifier('chaque choix du devis a ses DEUX fonctions nommées (`xSupabase`, `xDemo`) et le choix à la fin — aucune forme '
     + '`!hasSupabase ? …`, aucun `noop` (la démonstration doit VIVRE)', choix.length >= 9 && malFaits.length === 0 && manquants.length === 0,
@@ -5704,7 +5802,13 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
      son tri. La démonstration lit son jumeau (`enListe`, que la parité de
      l'étape A compare à la vraie fonction). Une réponse qui n'est pas une
      liste LÈVE (jamais « aucun devis ») ; les liens (le client, la demande,
-     l'urgence) se lisent à part, par identifiants, et seulement les MIENS. */
+     l'urgence) se lisent à part, par identifiants, et seulement les MIENS.
+     DEPUIS 2c-5a (cahier §3.6, §5.1), EN LE DISANT : la base range « Mes
+     devis » EN CASES (57.6) et rend, dans chaque ligne, `rangement` et
+     `totaux`. La liste garde le `rangement` de chaque devis, LU
+     (`rangementLu` : une case inconnue n'est jamais inventée), et rend les
+     `totaux` des sept cases, comptés par la base AVANT la coupe
+     (`totauxDeLaListe`) — la démonstration aussi, par son jumeau. */
   verifier('`mesDevis` lit `mes_devis_en_liste` (la base TRIE, l’état « à ranger » relit le stockage) avec `p_limite: PLAFOND_LISTE + 1`, '
     + 'LÈVE sur une réponse qui n’est pas une liste, lit les liens à part (`LIENS_DE_LA_LISTE`, `.eq(\'pro_id\', currentUserId)`, '
     + '`.in(\'id\', …)`) et découpe par `decouperListe()` — la démonstration aussi, par son jumeau `enListe` : pour SAVOIR s’il y en a '
@@ -5715,12 +5819,12 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
     && /if \(!Array\.isArray\(data\)\) \{\s*throw new Error\(/.test(mesDevis)
     && /\.select\(LIENS_DE_LA_LISTE\)\s*\.eq\('pro_id', currentUserId\)\s*\.in\('id', paquet\)/.test(mesDevis)
     && /if \(r\.error\) leverLecture\(r\.error\);/.test(mesDevis)
-    && /const liste = avecLesLiens\(data, liens\.flat\(\)\)\.map\(\(d\) => \(\{ \.\.\.rowToDevis\(d\), etat: d\.etat \}\)\);\s*return decouperListe\(avecLesBlocs\(liste, await projectionsDesBlocsSupabase\(idsDesBlocsALire\(liste\)\)\)\);/.test(mesDevis)
+    && /const liste = avecLesLiens\(data, liens\.flat\(\)\)\.map\(\(d\) => \(\{ \.\.\.rowToDevis\(d\), etat: d\.etat, rangement: rangementLu\(d\.rangement\) \}\)\);\s*return \{ \.\.\.decouperListe\(avecLesBlocs\(liste, await projectionsDesBlocsSupabase\(idsDesBlocsALire\(liste\)\)\)\),\s*totaux: totauxDeLaListe\(data\.map\(\(x\) => x && x\.devis\)\) \};/.test(mesDevis)
     && !/\.order\(/.test(mesDevis) && !/return \[\]/.test(mesDevis) && !/catch\s*\(/.test(mesDevis)
     && /\.enListe\(moi, PLAFOND_LISTE \+ 1\)/.test(mesDevisD)
     && /const liste = avecLesLiens\(lignes, liens\);/.test(mesDevisD)
     && /try \{ projections = await base\.projectionsDe\(moi, idsDesBlocsALire\(liste\)\); \} catch \(e\) \{ projections = null; \}/.test(mesDevisD)
-    && /return decouperListe\(avecLesBlocs\(liste, projections\)\);/.test(mesDevisD),
+    && /return \{ \.\.\.decouperListe\(avecLesBlocs\(liste\.map\(\(d\) => \(\{ \.\.\.d, rangement: rangementLu\(d\.rangement\) \}\)\), projections\)\),\s*totaux: totauxDeLaListe\(lignes\.map\(\(x\) => x && x\.devis\)\) \};/.test(mesDevisD),
   mesDevis.slice(0, 160));
   /* LA PROJECTION DU BLOC FIGÉ (2c-3b-4b, étape C, plan v2 §C.1, décisions 3
      et 4 du 15/12/2026, M-14), décidé ici EN LE DISANT : la vérification
@@ -6007,6 +6111,13 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
     .replace(/supabase\.rpc\(\s*'motifs_refus_remise'\s*,\s*\{\s*p_devis:\s*devisId\s*\}\s*\)/g, '')
     .replace(/supabase\.rpc\(\s*'instantane_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g, '')
     .replace(/supabase\.rpc\(\s*'apercu_du_devis'\s*,\s*\{\s*p_devis:\s*[A-Za-z_$][\w$]*\s*\}\s*\)/g, '')
+    /* DEPUIS 2c-5a (cahier §4.5), EN LE DISANT : la fiche lit le rangement
+       d'un devis par `rangement_du_devis` (57.5, `security invoker`), qui ne
+       lit QUE `devis`, `devis_figes`, `devis_suites` et `storage.objects` —
+       jamais l'émetteur ni les tarifs. UN appel, sous la forme
+       `supabase.rpc('rangement_du_devis', { p_devis: id })`, dans
+       `rangementDuDevisSupabase`. */
+    .replace(/supabase\.rpc\(\s*'rangement_du_devis'\s*,\s*\{\s*p_devis:\s*id\s*\}\s*\)/g, '')
     .replace(/supabase\.rpc\(\s*'valider_devis'\s*,\s*\{\s*p_devis:\s*devisId,\s*p_empreinte:\s*empreinte \?\? null,\s*p_composition:\s*composition,\s*p_gabarit:\s*gabarit,\s*\}\s*\)/g, '');
   const corpsMRR = corpsDe('motifs_refus_remise');
   const corpsInstantane = corpsDe('instantane_du_devis');
@@ -10475,17 +10586,21 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
      modifie plus) et OP028 à OP034 (la validation, et le rangement de son
      document) sont DÉFINITIFS — la même demande, renvoyée, recevrait la même
      réponse ; dès la migration 1, un devis validé par un essai existe, et une
-     application ouverte sur lui ne doit pas reboucler sur un OP003. OP035 ne
-     l'est PAS : aucun code au-delà d'OP034 n'est décidé, et un code inconnu
-     reste réessayable. Chaque code est FAIT TOURNER, un par un, et nommé
-     quand il manque. */
-  const definitifs2c3b = ['OP003', 'OP027', 'OP028', 'OP029', 'OP030', 'OP031', 'OP032', 'OP033', 'OP034'];
-  const pasDefinitifs2c3b = ['OP035', 'OP002', 'OP036', 'OP0', 'OP0034', 'OP03'];
+     application ouverte sur lui ne doit pas reboucler sur un OP003. Chaque
+     code est FAIT TOURNER, un par un, et nommé quand il manque.
+     DEPUIS 2c-5a (cahier §5.4, le 27/12/2026), EN LE DISANT : OP035 (la
+     réponse notée, section 57.4 : un devis pas validé, un document pas
+     rangé, une date hors des bornes) est DÉCIDÉ, et DÉFINITIF — renvoyée
+     telle quelle, la même réponse serait refusée pareil. Jusque-là, cette
+     vérification l'exigeait « réessayable », comme tout code non décidé.
+     OP036 est RÉSERVÉ à 2c-5b, rien ne le lève : il reste réessayable. */
+  const definitifs2c3b = ['OP003', 'OP027', 'OP028', 'OP029', 'OP030', 'OP031', 'OP032', 'OP033', 'OP034', 'OP035'];
+  const pasDefinitifs2c3b = ['OP002', 'OP036', 'OP037', 'OP0', 'OP0034', 'OP03', 'OP0035'];
   const manquent2c3b = definitifs2c3b.filter((c) => ERR.estUnRefusDefinitif({ code: c }) !== true);
   const enTrop2c3b = pasDefinitifs2c3b.filter((c) => ERR.estUnRefusDefinitif({ code: c }) !== false);
   verifier('…et les refus de 2c-3b sont DÉFINITIFS dès l’étape 0 (cahier §2.4) : OP003 (un devis validé ne se modifie plus) et OP028 à '
-    + 'OP034 (la validation et le rangement de son document) rendent `true` ; OP035, OP002, OP036 et les formes tronquées ou trop longues '
-    + 'rendent `false` (un code non décidé reste réessayable)',
+    + 'OP034 (la validation et le rangement de son document), et, depuis 2c-5a, OP035 (la réponse notée) rendent `true` ; OP002, OP036 '
+    + '(réservé à 2c-5b), OP037 et les formes tronquées ou trop longues rendent `false` (un code non décidé reste réessayable)',
   manquent2c3b.length === 0 && enTrop2c3b.length === 0,
   `pas définitifs alors qu’ils devraient l’être : ${manquent2c3b.join(', ') || '—'} ; définitifs à tort : ${enTrop2c3b.join(', ') || '—'}`);
   /* LES PHRASES DE LA VALIDATION (2c-3b-1, cahier 2c-3b §3.4) : `REFUS_VALIDATION`
@@ -11040,7 +11155,10 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
     /* 2c-3b-4a (étape B, EN LE DISANT) : un troisième appel, « Mes
        devis » (`mes_devis_en_liste`) — une base pas encore à jour le DIT,
        comme l'aperçu. Quatre occurrences : la définition et trois appels. */
-    && (API40.match(/\bfonctionAbsente\(/g) || []).length === 4
+    /* 2c-5a (EN LE DISANT) : un quatrième appel, le rangement d'un devis
+       pour sa fiche (`rangement_du_devis`). Cinq occurrences. */
+    && (API40.match(/\bfonctionAbsente\(/g) || []).length === 5
+    && (API40.match(/\bfonctionAbsente\(error, 'rangement_du_devis'\)/g) || []).length === 1
     && (API40.match(/\bfonctionAbsente\(error, 'mes_devis_en_liste'\)/g) || []).length === 1
     && (API40.match(/\bfonctionAbsente\(error, 'motifs_refus_remise'\)/g) || []).length === 1
     && (API40.match(/\bfonctionAbsente\(error, 'apercu_du_devis'\)/g) || []).length === 1
@@ -18032,7 +18150,44 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
     IDV[`D${k}`] = `d7a00000-0000-4000-8000-0000000000d${k}`;
     IDV[`L${k}`] = `f7a00000-0000-4000-8000-0000000000d${k}`;
   }
+  /* 2c-5a : les quatre devis validés DANS LE PASSÉ du générateur. */
+  for (let k = 1; k <= 4; k += 1) IDV[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k}`;
   const SYMV = new Map(Object.entries(IDV).map(([s, id]) => [id, s]));
+  /* 2c-5a — LES JOURS RELATIFS (CONTROLES-1) : le jour des jumeaux est
+     celui de leur horloge (le 15/06/2026 à Paris), et chaque jour rendu se
+     réduit à `J`, `J-1`, `J+30`… par rapport à lui, comme le générateur
+     réduit ceux de la base par rapport au jour de Paris de la transaction.
+     Les mêmes réductions, écrites à part : le générateur n'importe rien de
+     `src/`. */
+  const JOUR_V = '2026-06-15';
+  const relatifV = (d) => {
+    if (d === null || d === undefined) return null;
+    const k = DFORMATS.joursEntre(JOUR_V, d);
+    if (k === null) throw new Error(`jour illisible : ${d}`);
+    return k === 0 ? 'J' : `J${k > 0 ? '+' : ''}${k}`;
+  };
+  const absoluV = (rel) => {
+    if (rel === null || rel === undefined) return null;
+    const m = /^J([+-][0-9]+)?$/.exec(String(rel));
+    return REPONSE.jourDecale(JOUR_V, m && m[1] ? Number(m[1]) : 0);
+  };
+  const phraseRelativeV = (phrase) => String(phrase)
+    .replace(/([0-9]{2})[/]([0-9]{2})[/]([0-9]{4})/g, (_, j, m, a) => relatifV(`${a}-${m}-${j}`));
+  const rangementRelatifV = (rg) => {
+    if (!rg || rg.jour !== JOUR_V) return { jour_inattendu: rg && rg.jour };
+    const x = rg.suite;
+    return {
+      zone: rg.zone,
+      jour: relatifV(rg.jour),
+      jour_du_devis: relatifV(rg.jour_du_devis),
+      fin_validite: relatifV(rg.fin_validite),
+      zone_sans_reponse: rg.zone_sans_reponse,
+      suite: x ? { suite: x.suite, accord_le: relatifV(x.accord_le), accord_moyen: x.accord_moyen,
+        note_le: typeof x.note_le === 'string' && x.note_le !== '' ? 'note' : x.note_le, accord_tardif: x.accord_tardif } : null,
+      version_plus_recente: rg.version_plus_recente,
+      fait_suite_a: rg.fait_suite_a,
+    };
+  };
   const formeV = (t) => String(t).replace(/DEV-([0-9]{4})-([0-9]{4,})/g, (_, a, r) => `DEV-AAAA-${r}`);
   const essayerV = async (f) => { try { return { r: await f() }; } catch (e) { return { e }; } };
   /* Le décor du générateur : neuf devis de A, nés un par un, une ligne
@@ -18053,21 +18208,67 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
     });
     let g = 1;
     for (let k = 1; k <= 9; k += 1) {
+      /* La validité du décor du générateur (2c-5a : elle donne la fin de
+         validité du rangement) : 30 jours, sauf D3 et D9, qui n'en ont pas. */
       await base.ecrire(IDV.A, { quoi: 'devis', action: 'inserer', id: IDV[`D${k}`], generation: g++,
-        valeurs: { source: 'manuelle', objet: `Devis ${k}` } });
+        valeurs: { source: 'manuelle', objet: `Devis ${k}`, validiteJours: k === 3 || k === 9 ? null : 30 } });
       await base.ecrire(IDV.A, { quoi: 'ligne', action: 'inserer', id: IDV[`L${k}`], generation: g++, valeurs: {
         devisId: IDV[`D${k}`], ordre: 1000, type: 'poste', designation: 'Ligne d’essai', quantiteMilliemes: 1000, unite: 'forfait',
         prixUnitaireCentimes: 100000, tauxTvaCentiemes: 0, offert: false } });
     }
     return { base, etat };
   };
-  /* UN geste, sur les jumeaux : ce qu'ils rendent, à la forme du fichier. */
+  /* UN geste, sur les jumeaux : ce qu'ils rendent, à la forme du fichier.
+     `etat.notes` : les notes NOMMÉES (2c-5a), la chaîne que le jumeau a
+     rendue, reprise par son nom. */
   const jouerV = async (base, etat, c) => {
     const pro = IDV[c.acteur];
     const id = c.devis ? IDV[c.devis] : null;
     if (c.geste === 'liste') {
-      const l = await base.enListe(pro, c.args.limite);
-      return { liste: l.map((x) => ({ devis: SYMV.get(x.devis.id), etat: x.etat })) };
+      const l = await base.enListe(pro, c.args.limite, { jour: JOUR_V });
+      return { liste: l.map((x) => ({ devis: SYMV.get(x.devis.id), etat: x.etat, zone: x.devis.rangement.zone })),
+        totaux: l.length ? l[0].devis.totaux : null };
+    }
+    /* 2c-5a : la réponse notée, le rangement, et un devis validé dans le
+       passé (le geste de l'éditeur SQL). */
+    if (c.geste === 'poser_passe') {
+      base.figerUnDevisPasse(pro, { id, objet: `Devis passé ${c.devis}`, validiteJours: c.args.validite,
+        remisLe: `${REPONSE.jourDecale(JOUR_V, c.args.jours)}T10:00:00.000Z`, rang: c.args.rang,
+        document: { octets: 123456, etag: '"0123456789abcdef0123456789abcdef"', mimetype: 'application/pdf' } });
+      return { fait: true };
+    }
+    if (['noter', 'changer', 'retirer', 'rangement'].includes(c.geste)) {
+      if (!etat.notes) etat.notes = {};
+      const a = c.args || {};
+      let y;
+      if (c.geste === 'rangement') {
+        y = await essayerV(() => base.rangementDuDevis(pro, id, { jour: JOUR_V }));
+        if (y.r) y.r = { ok: true, rangement: rangementRelatifV(y.r) };
+      } else {
+        if (c.geste === 'noter') {
+          y = await essayerV(async () => [await base.noterReponse(pro, { devis_id: id, pro_id: pro, suite: a.suite, accord_le: absoluV(a.accord),
+            accord_moyen: a.moyen, ...(a.noteEnvoyee ? { note_le: 'maintenant' } : {}) }, { jour: JOUR_V })]);
+        } else if (c.geste === 'changer') {
+          y = await essayerV(() => base.changerReponse(pro, id, etat.notes[a.note],
+            { suite: a.suite, accord_le: absoluV(a.accord), accord_moyen: a.moyen }, { jour: JOUR_V }));
+        } else {
+          y = await essayerV(() => base.retirerReponse(pro, id, etat.notes[a.note]));
+        }
+        if (y.r) {
+          const lignes = y.r;
+          y.r = { ok: true, lignes: lignes.length };
+          if (c.geste !== 'retirer' && lignes.length === 1) {
+            y.r.reponse = { suite: lignes[0].suite, accord_le: relatifV(lignes[0].accord_le), accord_moyen: lignes[0].accord_moyen };
+            if (a.nomme) etat.notes[a.nomme] = lignes[0].note_le;
+          }
+        }
+      }
+      if (y.e) {
+        const e = { ok: false, code: y.e.code, phrase: phraseRelativeV(formeV(y.e.message)) };
+        if (y.e.code === 'OP035') e.detail = y.e.details;
+        return e;
+      }
+      return y.r;
     }
     if (c.geste === 'poser_objet') {
       base.poserObjet(pro, D.cheminDuDocument(pro, id), c.args);
@@ -18133,7 +18334,12 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
   ['OP003', 'OP027', 'OP028', 'OP029', 'OP030', 'OP031', 'OP032', 'OP034'].every((k) => codesV.has(k))
     && CASV.some((c) => c.geste === 'valider' && c.attendu.deja === true) && CASV.some((c) => c.geste === 'ranger' && c.attendu.deja === true)
     && ['a_ranger', 'brouillon', 'valide'].every((e) => etatsV.has(e)) && json(rangsV) === json([1, 2, 3, 4, 5])
-    && CASV.filter((c) => c.geste === 'supprimer').length === 2,
+    /* 2c-5a (EN LE DISANT) : un troisième devis validé est supprimé, P4 —
+       un devis posé DANS LE PASSÉ, hors du compteur, pour la cascade de sa
+       réponse notée : ce sont toujours DEUX devis validés PAR LA SUITE (D1,
+       D4) qui le sont. */
+    && CASV.filter((c) => c.geste === 'supprimer' && /^D/.test(c.devis)).length === 2
+    && CASV.filter((c) => c.geste === 'supprimer').length === 3,
   json({ codes: [...codesV], rangs: rangsV, etats: [...etatsV] }));
   /* b bis. « SUPPRIMER CE BROUILLON » SUR UN DEVIS VALIDÉ (relecture CODE-1) :
         la base ne supprime RIEN et l'application dit sa phrase (OP003) ; sur
@@ -21175,6 +21381,9 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
     const CASV = JSON.parse(lire('supabase/cas-validation.json')).cas;
     const IDF = { A: 'a7a00000-0000-4000-8000-00000000000a' };
     for (let k = 1; k <= 9; k += 1) IDF[`D${k}`] = `d7a00000-0000-4000-8000-0000000000d${k}`;
+    /* 2c-5a : les devis validés DANS LE PASSÉ (`poser_passe`), EN LE DISANT —
+       leur document rangé, leur fichier présent : « rangés » pour la fiche. */
+    for (let k = 1; k <= 4; k += 1) IDF[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k}`;
     let t = Date.UTC(2026, 5, 15, 10, 0, 0);
     const etatF = { faits: null };
     const base = DEMO.creerBaseDevisDemo({
@@ -21217,6 +21426,10 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
             generationMax: a.generationMax, valeurs: a.action === 'inserer' ? { ...a.valeurs, devisId: id } : a.valeurs,
             ...(a.brouillonSeulement === undefined ? {} : { brouillonSeulement: a.brouillonSeulement }) });
         } else if (c.geste === 'supprimer') await base.supprimerValide(pro, id, { generationMax: c.args.generationMax });
+        else if (c.geste === 'poser_passe') {
+          base.figerUnDevisPasse(pro, { id, validiteJours: c.args.validite, remisLe: '2026-05-06T10:00:00.000Z', rang: c.args.rang,
+            document: { octets: 123456, etag: '"0123456789abcdef0123456789abcdef"', mimetype: 'application/pdf' } });
+        }
       } catch { /* le refus est jugé par la parité (2c-3b-4a) */ }
       if (c.geste !== 'liste' || c.acteur !== 'A') continue;
       listesJugees.push(c.n);
@@ -24867,6 +25080,360 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
       fautes.length === 0, fautes.slice(0, 4).join(' | '));
     }
   }
+}
+
+/* ================================================================== */
+/*  2c-5a — LA RÉPONSE NOTÉE ET « MES DEVIS » EN CASES : CE QUI EST PUR  */
+/*                                                                      */
+/*  `reponse-devis.js` (les textes et les mises en forme : ils LISENT ce  */
+/*  que la base a rendu, jamais ils ne recalculent la case), le jumeau    */
+/*  de la section 57 (`devis-demo.js`), les trois écrivains de             */
+/*  `devis_suites` et la lecture du rangement (`api.js`), OP035            */
+/*  (`erreurs.js`). Tout est FAIT TOURNER ; la parité (la suite rejouée    */
+/*  plus haut) compare le jumeau à la VRAIE base.                         */
+/* ================================================================== */
+console.log('\n2c-5a — la réponse notée et « Mes devis » en cases, ce qui est pur');
+{
+  /* a. LES TEXTES, MOT POUR MOT (cahier §5.6, à montrer au propriétaire),
+        écrits EN TOUTES LETTRES ici : un mot changé dans `reponse-devis.js`
+        rougit. Trois sont du constructeur 2 (`partielUn`,
+        `partielUnAttente`, `bandePlusieurs`), deux des treize écrits après
+        le premier passage du cahier (`retirerSansDestination`,
+        `ficheValableNote`). Changer un texte se DÉCIDE, ici et là. */
+  const TEXTES_ECRITS = {
+    "zones": {
+      "brouillon": "Brouillons",
+      "en_attente": "En attente",
+      "a_modifier": "À modifier",
+      "accepte": "Acceptés",
+      "refuse": "Refusés",
+      "sans_suite": "Sans suite"
+    },
+    "aucune": "Aucune réponse notée",
+    "pasEncore": "Vous pourrez noter sa réponse quand le document de ce devis sera rangé.",
+    "noteAccepte": "Vous l’avez noté accepté le % : accord du %, %.",
+    "noteAccepteTardif": "Vous l’avez noté accepté le % : accord du %, %, après la fin de validité (le %).",
+    "noteRefuse": "Vous l’avez noté refusé le %.",
+    "noteAModifier": "Modifications demandées : noté le %.",
+    "faconDansLaPhrase": {
+      "message": "par écrit",
+      "papier": "sur papier",
+      "oral": "de vive voix",
+      "autre": "d’une autre façon"
+    },
+    "noter": "Noter la réponse de votre client",
+    "changer": "Changer la réponse notée",
+    "titre": "Qu’a répondu votre client ?",
+    "choix": {
+      "accepte": "Accepté",
+      "refuse": "Refusé",
+      "a_modifier": "Modifications demandées"
+    },
+    "quand": "Quand avez-vous eu son accord ?",
+    "quandChoix": {
+      "aujourdhui": "Aujourd’hui",
+      "hier": "Hier",
+      "autre": "Une autre date"
+    },
+    "facon": "De quelle façon ?",
+    "faconChoix": {
+      "message": "Par écrit (e-mail, SMS…)",
+      "papier": "Sur papier, signé",
+      "oral": "De vive voix",
+      "autre": "D’une autre façon"
+    },
+    "oral": "De vive voix : pour un particulier, la loi demande souvent un contrat écrit, signé par lui ou qu’il accepte d’avoir par message. Demandez-lui de vous confirmer son accord par écrit.",
+    "aide": "Cette note est la vôtre : elle sert à classer vos devis. Elle ne prouve pas l’accord de votre client : ce qui peut le prouver, c’est d’abord ce qu’il vous a lui-même signé ou écrit. Gardez-le.",
+    "hierFerme": "Ce devis a été validé aujourd’hui : son accord ne peut pas dater d’hier.",
+    "tardif": "Ce devis n’était plus valable le % (il l’était jusqu’au %) : la réponse de votre client peut valoir une nouvelle proposition de sa part, aux conditions de ce devis. Le contrat ne se forme que si vous l’acceptez à votre tour : dites-le-lui par écrit. Le noter accepté ?",
+    "manque": {
+      "reponse": "Choisissez sa réponse.",
+      "quand": "Choisissez quand vous avez eu son accord.",
+      "facon": "Choisissez de quelle façon."
+    },
+    "changerAccepte": "Vous l’aviez noté accepté (accord du %). Le noter autrement ? S’il l’a vraiment accepté, le contrat existe : changer la note ne le défait pas.",
+    "retirer": "Retirer la réponse notée ? Ce devis ira dans « En attente ».",
+    "retirerSansSuite": "Retirer la réponse notée ? Ce devis ira dans « Sans suite » : sa validité est finie.",
+    "retirerAccepte": "Retirer la réponse notée ? S’il l’a vraiment accepté, le contrat existe : retirer la note ne le défait pas.",
+    "retirerSansDestination": "Retirer la réponse notée ?",
+    "entreTemps": "Cette réponse a été modifiée entre-temps : la voici.",
+    "suppressionOffre": "Si votre client l’a déjà, le supprimer d’Opus ne retire pas votre offre : jusqu’au %, il peut encore l’accepter.",
+    "suppressionAccepte": "Vous l’avez noté accepté : si votre client l’a accepté, c’est un contrat, que la loi peut vous obliger à conserver plusieurs années, avec ce que votre client vous a signé ou écrit. Gardez-en d’abord une copie hors d’Opus.",
+    "suppressionCompte": "Vos devis partent avec votre compte, ceux que vous avez notés acceptés aussi : gardez d’abord, hors d’Opus, une copie de ceux que vous devez conserver, avec ce que vos clients vous ont signé ou écrit.",
+    "vides": {
+      "brouillon": "Aucun brouillon.",
+      "en_attente": "Aucun devis en attente : un devis validé vient ici tant que vous n’avez pas noté la réponse de votre client.",
+      "a_modifier": "Aucun devis à modifier. Quand votre client demande des modifications, notez-le sur la fiche du devis.",
+      "accepte": "Aucun devis noté accepté.",
+      "refuse": "Aucun devis noté refusé.",
+      "sans_suite": "Aucun devis sans suite. Un devis vient ici quand sa validité est finie sans réponse notée."
+    },
+    "partiels": "% devis de cette case ne sont pas affichés : les plus anciens.",
+    "partielsAttente": "% devis de cette case ne sont pas affichés : ceux dont la validité finit le plus tard.",
+    "partielUn": "1 devis de cette case n’est pas affiché : le plus ancien.",
+    "partielUnAttente": "1 devis de cette case n’est pas affiché : celui dont la validité finit le plus tard.",
+    "bande": "% document à ranger",
+    "bandePlusieurs": "% documents à ranger",
+    "bandeSurIphone": "Sur iPhone, ouvrez ces devis pour ranger leur document.",
+    "mentions": {
+      "valableJusquau": "Valable jusqu’au %",
+      "valableEncore": "Valable encore % jours",
+      "valableDemain": "Valable jusqu’à demain",
+      "dernierJour": "Dernier jour de validité",
+      "aModifier": "Modifications demandées",
+      "accord": "Accord du %",
+      "refuse": "Refusé (noté le %)",
+      "finie": "Validité finie le %"
+    },
+    "ficheValableJusquau": "Validé le % · valable jusqu’au % (%)",
+    "ficheFinie": "Validité finie le %. Si votre client vous avait donné son accord avant, notez-le.",
+    "ficheValableNote": "Validé le % (valable %)"
+  };
+  const ecart = (a, b, chemin = '') => {
+    if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return a === b ? null : `${chemin} : « ${a} » au lieu de « ${b} »`;
+    const cles = [...new Set([...Object.keys(a), ...Object.keys(b)])];
+    for (const k of cles) {
+      const e = ecart(a[k], b[k], `${chemin}.${k}`);
+      if (e) return e;
+    }
+    return json(Object.keys(a)) === json(Object.keys(b)) ? null : `${chemin} : l’ordre des clés`;
+  };
+  const ecartTextes = ecart(REPONSE.TEXTES_DE_LA_REPONSE, TEXTES_ECRITS);
+  verifier('2c-5a.a `TEXTES_DE_LA_REPONSE` (reponse-devis.js) mot pour mot les textes du cahier §5.6, écrits ici en toutes lettres '
+    + '(les trois du constructeur 2 compris : à montrer au propriétaire)', ecartTextes === null, ecartTextes || '');
+  /* a bis. LE VOCABULAIRE (cahier §6.3) : jamais « preuve » ni « prouvé » au
+        sens d'Opus qui prouve, « horodaté », « signé électroniquement »,
+        « valeur probante », « certifié », « coffre-fort » ; et « ranger »
+        ne se dit que d'un DOCUMENT, jamais pour classer dans une case. */
+  const tousLesTextes = [];
+  const parcourir = (x) => (typeof x === 'string' ? tousLesTextes.push(x) : Object.values(x || {}).forEach(parcourir));
+  parcourir(REPONSE.TEXTES_DE_LA_REPONSE);
+  /* Une frontière de mot se pose À LA MAIN (`(?<![\p{L}_])`, drapeau `u`) :
+     `\b` ne voit pas une lettre accentuée (la leçon du lot 0a), et « rangé »
+     suivi d'une espace lui échappait. */
+  const motsInterdits = tousLesTextes.filter((t) => /(?<![\p{L}_])(?:preuve|horodat|certifi|coffre-fort)|signé électroniquement|valeur probante/iu.test(t)
+    || (/(?<![\p{L}_])rang(?:é|ée|és|ées|er|ez|e|es|ent)(?![\p{L}_])/iu.test(t) && !/document/i.test(t)));
+  verifier('2c-5a.a bis aucun texte de la réponse ne dit « preuve », « horodaté », « signé électroniquement », « valeur probante », '
+    + '« certifié » ni « coffre-fort » ; « ranger » ne s’y dit que d’un document', motsInterdits.length === 0 && tousLesTextes.length >= 60,
+  motsInterdits.slice(0, 2).join(' | ') || `${tousLesTextes.length} textes`);
+
+  /* b. LES JOURS, DANS TROIS FUSEAUX — le processus enfant
+        `--fuseau-2c5a` (en tête de ce fichier) : la fin de validité du
+        jumeau, la règle de la case ligne par ligne, les bornes d'un accord,
+        l'objet « rangement », les mises en forme d'une carte et d'une fiche,
+        sur des paires LITTÉRALES (dont le 31/12/2025 à 23 h 30 UTC et les
+        deux changements d'heure de 2026). */
+  const fuseaux = ['Europe/Paris', 'America/Martinique', 'Pacific/Kiritimati'].map((tz) => {
+    const r = spawnSync(process.execPath, [ICI, '--fuseau-2c5a'], { encoding: 'utf8', env: { ...process.env, TZ: tz } });
+    try { return JSON.parse(r.stdout); } catch { return { tz, cas: 0, faux: [`le processus n’a rien rendu (${(r.stderr || '').slice(0, 200)})`] }; }
+  });
+  verifier('2c-5a.b la fin de validité, la case, les bornes d’un accord, le rangement et les mises en forme rendent les MÊMES jours à '
+    + 'Paris, aux Antilles et à Kiritimati — le jour de PARIS, jamais celui du téléphone (CONTROLES-1)',
+  fuseaux.every((f) => f.cas >= 40 && f.faux.length === 0), fuseaux.flatMap((f) => f.faux.map((x) => `${f.tz} : ${x}`)).slice(0, 3).join(' | ')
+    || fuseaux.map((f) => `${f.tz} ${f.cas}`).join(', '));
+
+  /* c. OP035 : les quatre phrases de la base (57.4, `tient_la_suite_du_devis`)
+        et leurs copies (`REFUS_REPONSE`), octet pour octet, dans les deux
+        sens ; et OP035 DÉFINITIF (jamais « Réessayer »). */
+  const SCH5 = lire('supabase/schema.sql');
+  const levees035 = [...SCH5.matchAll(/raise exception '((?:[^']|'')*)'(?:,\s*[^\n]+)?\s*using errcode = 'OP035', detail = '(\w+)'/g)]
+    .map((m) => [m[2], m[1].replace(/''/g, "'")]);
+  const copies035 = Object.entries(ERR.REFUS_REPONSE).map(([k, v]) => [k.replace(/^OP035_/, ''), v]);
+  verifier('2c-5a.c OP035 : les quatre phrases de `tient_la_suite_du_devis` (57.4, ses quatre détails) et `REFUS_REPONSE` (erreurs.js), '
+    + 'octet pour octet, dans les deux sens ; OP035 est un refus DÉFINITIF',
+  levees035.length === 4 && json(levees035.slice().sort()) === json(copies035.slice().sort())
+    && ERR.estUnRefusDefinitif({ code: 'OP035' }) === true && ERR.estUnRefusDefinitif({ code: 'OP036' }) === false
+    && ERR.messageClair(Object.assign(new Error(ERR.REFUS_REPONSE.OP035_futur), { code: 'OP035' }), 'x').includes(ERR.REFUS_REPONSE.OP035_futur),
+  json(levees035).slice(0, 300));
+
+  /* d. CE QUE LA BASE A RENDU, LU — jamais recalculé. La note revient
+        TELLE QUELLE (six décimales, ou ses zéros de fin retirés) ; une case
+        inconnue n'est jamais inventée ; les nombres des cases viennent de la
+        base (une liste vide : zéro partout) ; l'issue d'une écriture. */
+  const note6 = '2026-12-27T15:12:03.123456+00:00';
+  const lu = REPONSE.rowToReponse({ suite: 'refuse', accord_le: '2026-12-01', accord_moyen: 'oral', note_le: note6 });
+  const issues = [
+    [REPONSE.issueDeLaReponse('noter', { data: [{ suite: 'accepte', accord_le: '2026-12-01', accord_moyen: 'papier', note_le: note6 }] }),
+      { ok: true, reponse: { suite: 'accepte', accord_le: '2026-12-01', accord_moyen: 'papier', note_le: note6 } }],
+    [REPONSE.issueDeLaReponse('changer', { data: [] }), { ok: false, entreTemps: true }],
+    [REPONSE.issueDeLaReponse('retirer', { data: [] }), { ok: false, entreTemps: true }],
+    [REPONSE.issueDeLaReponse('retirer', { data: [{ devis_id: 'x' }] }), { ok: true }],
+    [REPONSE.issueDeLaReponse('noter', { data: [] }), { ok: false, erreur: null }],
+    [REPONSE.issueDeLaReponse('changer', { data: [{ suite: 'vendu', note_le: note6 }] }), { ok: false, erreur: null }],
+  ];
+  const doublon = REPONSE.issueDeLaReponse('noter', { error: { code: '23505', message: 'duplicate' } });
+  const refus035 = REPONSE.issueDeLaReponse('changer', { error: { code: 'OP035', message: 'x', details: 'avant' } });
+  const coupure = REPONSE.issueDeLaReponse('changer', { error: new TypeError('Failed to fetch') });
+  const totaux = REPONSE.totauxDeLaListe([{ totaux: { a_ranger: 1, brouillon: 'deux', en_attente: 3, a_modifier: -1, accepte: 1.5, refuse: 0 } }]);
+  verifier('2c-5a.d la réponse lue garde `note_le` TELLE QUELLE et vide la date et la façon hors « accepté » ; une case inconnue n’est '
+    + 'jamais lue ; l’issue d’une écriture (la ligne RENDUE, « changée entre-temps », 23505, OP035 définitif, une coupure qui ne l’est '
+    + 'pas) ; les nombres des cases, jamais inventés ; la case par défaut',
+  !!lu && lu.note_le === note6 && lu.accord_le === null && lu.accord_moyen === null
+    && REPONSE.rowToReponse({ suite: 'accepte', note_le: '' }) === null && REPONSE.rangementLu({ zone: 'caduc' }) === null
+    && REPONSE.rangementLu({ zone: 'sans_suite' }) !== null
+    && issues.every(([r, a]) => json(r) === json(a)) && doublon.existeDeja === true && refus035.definitif === true
+    && coupure.ok === false && coupure.definitif === false
+    && json(totaux) === json({ a_ranger: 1, brouillon: 0, en_attente: 3, a_modifier: 0, accepte: 0, refuse: 0, sans_suite: 0 })
+    && json(REPONSE.totauxDeLaListe([])) === json({ a_ranger: 0, brouillon: 0, en_attente: 0, a_modifier: 0, accepte: 0, refuse: 0, sans_suite: 0 })
+    && REPONSE.zoneParDefaut({ en_attente: 0, a_modifier: 2 }) === 'a_modifier' && REPONSE.zoneParDefaut({}) === 'brouillon'
+    && REPONSE.zoneParDefaut({ en_attente: 1, brouillon: 5 }) === 'en_attente',
+  json({ lu, issues: issues.map(([r]) => r), doublon, refus035, totaux }).slice(0, 300));
+
+  /* e. LES TROIS ÉCRIVAINS ET LA LECTURE DU RANGEMENT (api.js), FAITS
+        TOURNER sur un faux client Supabase qui note chaque appel : NOTER
+        insère les CINQ colonnes du droit (`pro_id` = le compte, jamais
+        `note_le`), une fois, sans `upsert` ; CHANGER et RETIRER filtrent sur
+        `devis_id` ET sur la CHAÎNE `note_le` reçue, intacte à la
+        microseconde (CONTROLES-5), avec `.select()`, jamais `.single()` ;
+        une note qui n'est pas une chaîne n'envoie rien. */
+  const API5 = lire('src/lib/api.js');
+  const fonction5 = (nom) => {
+    const m = new RegExp(`async function ${nom}\\(([^)]*)\\)\\s*\\{`).exec(API5);
+    const corps = corpsDeFonction(API5, nom);
+    return m && corps ? `async function ${nom}(${m[1]}) ${corps}` : null;
+  };
+  const appels5 = [];
+  const fauxClient = (reponse) => ({
+    from(table) {
+      const ch = { table, ops: [] };
+      appels5.push(ch);
+      const b = {};
+      for (const op of ['insert', 'update', 'delete', 'upsert', 'eq', 'select', 'single', 'maybeSingle', 'match', 'in']) {
+        b[op] = (...args) => { ch.ops.push([op, ...args]); return b; };
+      }
+      b.then = (ok, ko) => Promise.resolve(reponse).then(ok, ko);
+      return b;
+    },
+    rpc(nom, args) {
+      const ch = { rpc: nom, args };
+      appels5.push(ch);
+      return { then: (ok, ko) => Promise.resolve(reponse).then(ok, ko) };
+    },
+  });
+  const executer5 = (nom, reponse) => {
+    const src = fonction5(nom);
+    if (!src) return null;
+    return new Function('supabase', 'avecDelai', 'DELAI_ECRITURE', 'issueDeLaReponse', 'currentUserId', 'COLONNES_DE_LA_REPONSE',
+      'lectureDevis', 'avecSignal', 'fonctionAbsente', 'rangementLu', `${src}; return ${nom};`)(
+      fauxClient(reponse), (p) => p, 8000, REPONSE.issueDeLaReponse, 'pro-1', 'suite, accord_le, accord_moyen, note_le',
+      (quoi, construire) => construire(null), (q) => q, (e, n) => !!e && e.code === 'PGRST202' && !!n, REPONSE.rangementLu);
+  };
+  const fautes5 = [];
+  const ligneRendue = { suite: 'refuse', accord_le: null, accord_moyen: null, note_le: note6 };
+  {
+    appels5.length = 0;
+    const f = executer5('noterLaReponseSupabase', { data: [ligneRendue], error: null });
+    const r = f ? await f({ devisId: 'dv-1', suite: 'refuse', accordLe: null, accordMoyen: null }) : null;
+    const ops = appels5[0] ? appels5[0].ops : [];
+    const ins = ops.find((o) => o[0] === 'insert');
+    if (!r || !r.ok || r.reponse.note_le !== note6) fautes5.push(`noter : ${json(r)}`);
+    if (!appels5[0] || appels5[0].table !== 'devis_suites' || !ins
+      || json(Object.keys(ins[1]).sort()) !== json(['accord_le', 'accord_moyen', 'devis_id', 'pro_id', 'suite'])
+      || ins[1].pro_id !== 'pro-1' || ins[1].devis_id !== 'dv-1') fautes5.push(`noter insère ${json(ops)}`);
+    if (!ops.some((o) => o[0] === 'select') || ops.some((o) => ['single', 'maybeSingle', 'upsert', 'update'].includes(o[0]))) {
+      fautes5.push(`noter : ${json(ops.map((o) => o[0]))}`);
+    }
+  }
+  for (const [nom, attendus] of [['changerLaReponseSupabase', ['update', 'eq', 'eq', 'select']], ['retirerLaReponseSupabase', ['delete', 'eq', 'eq', 'select']]]) {
+    appels5.length = 0;
+    const f = executer5(nom, { data: [], error: null });
+    const r = f ? await f({ devisId: 'dv-1', noteLe: note6, suite: 'a_modifier', accordLe: null, accordMoyen: null }) : null;
+    const ops = appels5[0] ? appels5[0].ops : [];
+    if (!r || r.entreTemps !== true) fautes5.push(`${nom}, aucune ligne : ${json(r)}`);
+    if (json(ops.map((o) => o[0])) !== json(attendus) || !ops.some((o) => o[0] === 'eq' && o[1] === 'note_le' && o[2] === note6)
+      || !ops.some((o) => o[0] === 'eq' && o[1] === 'devis_id' && o[2] === 'dv-1')) fautes5.push(`${nom} : ${json(ops)}`);
+    const upd = ops.find((o) => o[0] === 'update');
+    if (upd && json(Object.keys(upd[1]).sort()) !== json(['accord_le', 'accord_moyen', 'suite'])) fautes5.push(`${nom} change ${json(upd[1])}`);
+    appels5.length = 0;
+    const sansNote = f ? await f({ devisId: 'dv-1', noteLe: Date.parse(note6), suite: 'refuse' }) : null;
+    if (appels5.length !== 0 || !sansNote || sansNote.ok !== false) fautes5.push(`${nom} part sans note en chaîne : ${json(appels5)}`);
+  }
+  {
+    appels5.length = 0;
+    const f = executer5('rangementDuDevisSupabase', { data: { zone: 'en_attente' }, error: null });
+    const r = f ? await f('dv-1') : null;
+    const illisible = executer5('rangementDuDevisSupabase', { data: { zone: 'caduc' }, error: null });
+    const ri = illisible ? await illisible('dv-1') : null;
+    const op027 = executer5('rangementDuDevisSupabase', { data: null, error: { code: 'OP027', message: ERR.REFUS_REMISE.OP027 } });
+    const ro = op027 ? await op027('dv-1') : null;
+    if (!r || !r.ok || r.rangement.zone !== 'en_attente' || !appels5[0] || appels5[0].rpc !== 'rangement_du_devis'
+      || json(appels5[0].args) !== json({ p_devis: 'dv-1' })) fautes5.push(`rangement : ${json({ r, appels: appels5[0] })}`);
+    if (!ri || ri.ok !== false || ri.erreur !== null) fautes5.push(`rangement illisible : ${json(ri)}`);
+    if (!ro || ro.ok !== false || !ro.erreur || ro.erreur.code !== 'OP027') fautes5.push(`rangement OP027 : ${json(ro)}`);
+  }
+  verifier('2c-5a.e les trois écrivains de `devis_suites` et la lecture du rangement (api.js), FAITS TOURNER : noter insère les cinq '
+    + 'colonnes du droit (`pro_id` = le compte, jamais `note_le`), sans `upsert` ni `.single()` ; changer et retirer filtrent sur '
+    + '`devis_id` ET la chaîne `note_le` intacte à la microseconde, avec `.select()` ; aucune ligne = « changée entre-temps » ; une note '
+    + 'qui n’est pas une chaîne n’envoie rien ; `rangement_du_devis` par son seul argument, une case illisible jamais lue, OP027 rendu',
+  fautes5.length === 0, fautes5.slice(0, 3).join(' | '));
+  /* e bis. LES SEULS ÉCRIVAINS, et jamais d'`upsert` (cahier §7.3) : dans
+        tout `src/`, `devis_suites` n'est écrit que par ces trois fonctions,
+        et rien n'y passe `new Date(` sur une note. */
+  const SRC5 = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src'], { cwd: RACINE, encoding: 'utf8' })
+    .stdout.split('\n').filter((f) => /\.(js|jsx)$/.test(f));
+  const ecrivains = [];
+  const dates = [];
+  for (const f of SRC5) {
+    const t = sansCommentairesJs(lire(f));
+    for (const m of t.matchAll(/from\(\s*'devis_suites'\s*\)/g)) {
+      const avant = t.slice(0, m.index);
+      const decl = [...avant.matchAll(/(?:async\s+)?function\s+(\w+)\s*\(/g)].pop();
+      ecrivains.push(`${f}:${decl ? decl[1] : '?'}`);
+      if (/\.upsert\(/.test(t.slice(m.index, m.index + 400))) ecrivains.push(`${f}: upsert`);
+    }
+    if (/new Date\([^)]*note/i.test(t)) dates.push(f);
+  }
+  verifier('2c-5a.e bis dans tout `src/`, `devis_suites` n’est écrit QUE par `noterLaReponseSupabase`, `changerLaReponseSupabase` et '
+    + '`retirerLaReponseSupabase`, jamais par un `upsert` ; aucune note ne passe par `new Date(`',
+  json(ecrivains) === json(['src/lib/api.js:noterLaReponseSupabase', 'src/lib/api.js:changerLaReponseSupabase', 'src/lib/api.js:retirerLaReponseSupabase'])
+    && dates.length === 0, json({ ecrivains, dates }));
+
+  /* f. LE JUMEAU, AUX BORDS QUE LA PARITÉ NE PRÉCISE PAS : la note à la
+        MICROSECONDE (deux notes dans la même milliseconde ; une note
+        passée par `new Date()` ne retrouve plus la ligne), sa forme (les
+        zéros de fin retirés, comme PostgreSQL), la cascade d'un devis
+        supprimé, `note_le` refusée en modification aussi. */
+  const fautesF = [];
+  {
+    const fige = new Date(Date.UTC(2026, 11, 27, 10, 0, 0));
+    const b = DEMO.creerBaseDevisDemo({ maintenant: () => fige, avecValidesDeDemonstration: true,
+      instantaneDesGraines: (d) => ({ annee: 2026, devis: { id: d.id } }) });
+    const P = DEMO.PRO_DEMO_DEVIS;
+    const V = DEMO.DEVIS_DEMO_IDS.valide;
+    const n1 = await b.noterReponse(P, { devis_id: V, pro_id: P, suite: 'refuse' });
+    const n2 = (await b.changerReponse(P, V, n1.note_le, { suite: 'a_modifier' }))[0];
+    if (n1.note_le !== '2026-12-27T10:00:00+00:00') fautesF.push(`la première note : ${n1.note_le}`);
+    if (!n2 || n2.note_le !== '2026-12-27T10:00:00.000001+00:00') fautesF.push(`la seconde note, même milliseconde : ${n2 && n2.note_le}`);
+    const parDate = new Date(n2.note_le).toISOString();
+    if ((await b.changerReponse(P, V, parDate, { suite: 'refuse' })).length !== 0) fautesF.push('une note passée par new Date() retrouve la ligne');
+    if ((await b.changerReponse(P, V, n1.note_le, { suite: 'refuse' })).length !== 0) fautesF.push('une note ancienne retrouve la ligne');
+    try { await b.changerReponse(P, V, n2.note_le, { note_le: 'maintenant' }); fautesF.push('note_le acceptée en modification'); } catch (e) {
+      if (e.code !== '42501') fautesF.push(`note_le en modification : ${e.code}`);
+    }
+    if ((await b.retirerReponse(P, V, n2.note_le.replace('+00:00', 'Z'))).length !== 1) fautesF.push('la même note, écrite en Z, ne retrouve pas la ligne');
+    await b.noterReponse(P, { devis_id: V, pro_id: P, suite: 'refuse' });
+    await b.supprimerValide(P, V, { generationMax: 9007199254740991 });
+    try { await b.rangementDuDevis(P, V); fautesF.push('le rangement d’un devis supprimé'); } catch (e) { if (e.code !== 'OP027') fautesF.push(e.code); }
+    try { await b.noterReponse(P, { devis_id: V, pro_id: P, suite: 'refuse' }); fautesF.push('une note sur un devis supprimé'); } catch (e) {
+      if (e.details !== 'non_valide') fautesF.push(`après la suppression : ${e.details}`);
+    }
+  }
+  verifier('2c-5a.f le jumeau : deux notes dans la même milliseconde diffèrent à la microseconde, une note passée par `new Date()` ou une '
+    + 'note ancienne ne retrouvent pas la ligne, la même note écrite autrement (Z) la retrouve ; la forme de PostgreSQL (zéros de fin '
+    + 'retirés) ; `note_le` refusée en modification (42501) ; la réponse part avec son devis (OP027, puis OP035 non_valide)',
+  fautesF.length === 0, fautesF.slice(0, 3).join(' | '));
+
+  /* g. L'ÉCRAN NE RECALCULE JAMAIS LA CASE (T15) : les jumeaux des
+        fonctions pures de la section 57.1 ne vivent que dans
+        `devis-demo.js`, qu'aucun fichier de `src/` n'importe pour eux ; et
+        `reponse-devis.js` n'importe que deux fichiers purs. */
+  const recalculs = SRC5.filter((f) => f !== 'src/data/devis-demo.js'
+    && /\b(zoneDe|finDeValidite|bornesDeLAccord|rangementDe|microsDeLaNote)\b/.test(sansCommentairesJs(lire(f))));
+  const importsReponse = importsDe(sansCommentairesJs(lire('src/lib/reponse-devis.js'))).map((x) => x.de).sort();
+  verifier('2c-5a.g la case, la fin de validité et les bornes ne se calculent QUE dans la base (et dans son jumeau de démonstration) : '
+    + 'aucun autre fichier de `src/` ne nomme `zoneDe`, `finDeValidite`, `bornesDeLAccord`, `rangementDe` ni `microsDeLaNote` ; '
+    + '`reponse-devis.js` n’importe que `formats.js` et `erreurs.js`',
+  recalculs.length === 0 && json(importsReponse) === json(['./erreurs.js', './formats.js']), json({ recalculs, importsReponse }));
 }
 
 console.log('');

@@ -125,12 +125,18 @@ import {
   nettoyerDevis, validerDevis, nettoyerLigne, validerLigne, totauxDevis, trierLignes, trierDevis,
   devisDepuisClient, choisirChamps, CHAMPS_DEVIS, CHAMPS_LIGNE, TYPES_CHIFFRES, LIGNES_MAX,
   DEVIS_PAR_DEMANDE_MAX, PLAFOND_LISTE, MEMOIRE_MAX, DELAI_PAR_DEFAUT, cleDeLigne, demandeDuDevis,
-  cheminDuDocument, trierCommeLaBase,
+  cheminDuDocument,
 } from '../lib/devis.js';
 import { nettoyerPoste, validerPoste, POSTES_MAX } from '../lib/postes.js';
 import {
-  REFUS_DEVIS, SUPPRESSION_DEPASSEE, REFUS_POSTES, REFUS_DEMANDES, REFUS_VALIDATION,
+  REFUS_DEVIS, SUPPRESSION_DEPASSEE, REFUS_POSTES, REFUS_DEMANDES, REFUS_VALIDATION, REFUS_REPONSE,
 } from '../lib/erreurs.js';
+/* 2c-5a : le jour décalé (sans `new Date('AAAA-MM-JJ')`), les cases et les
+   réponses de « Mes devis » — un fichier pur, qui n'importe que
+   `formats.js`. */
+import {
+  jourDecale, dateCourte, CASES_DE_LA_LISTE, CARTES_PAR_CASE, SUITES, FACONS,
+} from '../lib/reponse-devis.js';
 /* 2c-3b-4a : la composition et le gabarit que figent les graines — un
    fichier pur, que `node` fait tourner (il n'importe que `devis.js` et
    `formats.js`). */
@@ -948,6 +954,126 @@ export function creerLienFermeDemo(demandesRecues, blocages) {
   };
 }
 
+/* ================================================================== */
+/*  2c-5a — LES JUMEAUX DES FONCTIONS PURES DE LA SECTION 57.1          */
+/*                                                                      */
+/*  La règle de la case, la fin de validité, les bornes d'un accord et   */
+/*  l'objet « rangement » sont écrits UNE fois, dans la BASE              */
+/*  (`fin_de_validite`, `borne_de_l_accord`, `zone_de`, `rangement_de`).  */
+/*  L'écran ne les recalcule JAMAIS : il lit ce que la base a rendu.      */
+/*  Ces jumeaux ne servent qu'à la DÉMONSTRATION (sans base) et aux        */
+/*  contrôles ; `verifier-devis` les compare, geste par geste, à ce que    */
+/*  la VRAIE base a rendu (`cas-validation.json`). Un jour s'écrit          */
+/*  « AAAA-MM-JJ » et se compare comme une CHAÎNE — jamais par              */
+/*  `new Date('AAAA-MM-JJ')`, qui tombe à minuit UTC (la veille aux         */
+/*  Antilles).                                                            */
+/* ================================================================== */
+
+const UN_JOUR = /^\d{4}-\d{2}-\d{2}$/;
+const unJour = (x) => (typeof x === 'string' && UN_JOUR.test(x) ? x : null);
+
+/** `fin_de_validite` (57.1) : le jour de Paris de la validation, plus le
+ *  nombre de jours de l'offre ; vide si l'un manque (`date + null`). */
+export function finDeValidite(remisLe, validiteJours) {
+  if (remisLe == null || validiteJours == null || validiteJours === '') return null;
+  const n = Number(validiteJours);
+  if (!Number.isInteger(n)) return null;
+  const jour = jourAParis(remisLe);
+  return jour ? jourDecale(jour, n) : null;
+}
+
+/** `borne_de_l_accord` (57.1) : `avant` si l'accord précède le jour du
+ *  devis, `futur` s'il dépasse le jour de l'écriture, sinon `null` — une
+ *  comparaison avec une valeur absente n'est jamais vraie (SQL). */
+export function bornesDeLAccord(jourDuDevis, accord, jour) {
+  const a = unJour(accord);
+  if (!a) return null;
+  const j0 = unJour(jourDuDevis);
+  if (j0 && a < j0) return 'avant';
+  const j = unJour(jour);
+  if (j && a > j) return 'futur';
+  return null;
+}
+
+/** `zone_de` (57.1), dans le MÊME ordre : brouillon, à ranger, accepté,
+ *  refusé, à modifier (sans suite si la validité est finie ET une version
+ *  plus récente est validée), la validité finie sans réponse (sans suite),
+ *  sinon en attente. `plusRecente` doit être `true`, pas seulement vrai
+ *  (`is true`). */
+export function zoneDe(statut, aRanger, suite, fin, jour, plusRecente) {
+  const f = unJour(fin);
+  const j = unJour(jour);
+  const finie = Boolean(f && j && f < j);
+  if (statut === 'brouillon') return 'brouillon';
+  if (aRanger === true) return 'a_ranger';
+  if (suite === 'accepte') return 'accepte';
+  if (suite === 'refuse') return 'refuse';
+  if (suite === 'a_modifier') return finie && plusRecente === true ? 'sans_suite' : 'a_modifier';
+  if (finie) return 'sans_suite';
+  return 'en_attente';
+}
+
+/** `rangement_de` (57.1) : l'objet « rangement », aux noms de la base. La
+ *  réponse (`suite`) est celle de `devis_suites`, ses dates TELLES QUE la
+ *  base les rend (`note_le`, une chaîne). `plusRecente` et `faitSuiteA` :
+ *  les deux liens de version de 2c-5b, vides en 2c-5a. */
+export function rangementDe({
+  statut, aRanger, remisLe, validiteJours, jour, suite = null, accordLe = null, accordMoyen = null, noteLe = null,
+  plusRecente = null, faitSuiteA = null,
+} = {}) {
+  const fin = finDeValidite(remisLe, validiteJours);
+  const plus = plusRecente && typeof plusRecente === 'object' ? plusRecente.statut === 'remis' : null;
+  const a = unJour(accordLe);
+  return {
+    zone: zoneDe(statut, aRanger, suite, fin, jour, plus),
+    jour: unJour(jour),
+    jour_du_devis: remisLe == null ? null : jourAParis(remisLe),
+    fin_validite: fin,
+    zone_sans_reponse: zoneDe(statut, aRanger, null, fin, jour, plus),
+    suite: suite == null ? null : {
+      suite,
+      accord_le: a,
+      accord_moyen: accordMoyen ?? null,
+      note_le: noteLe ?? null,
+      accord_tardif: Boolean(a && fin && a > fin),
+    },
+    version_plus_recente: plusRecente ?? null,
+    fait_suite_a: faitSuiteA ?? null,
+  };
+}
+
+/* L'heure de la note, comme PostgreSQL la RENDRAIT (`clock_timestamp()`,
+   un `timestamptz` en UTC) : « 2026-12-27T15:12:03.12345+00:00 » — la
+   microseconde, les zéros de fin RETIRÉS (PostgreSQL ne les écrit pas),
+   aucun point quand il n'y a pas de fraction. Deux notes ne sont jamais
+   égales : la base a la microseconde. */
+function noteDeLaBase(micros) {
+  const ms = Math.floor(micros / 1000);
+  const reste = micros - ms * 1000;
+  const iso = new Date(ms).toISOString();
+  const fraction = `${iso.slice(20, 23)}${String(reste).padStart(3, '0')}`.replace(/0+$/, '');
+  return `${iso.slice(0, 19)}${fraction ? `.${fraction}` : ''}+00:00`;
+}
+
+/* Une heure envoyée par l'écran, lue comme PostgreSQL la lit, à la
+   microseconde : `AAAA-MM-JJ[T ]HH:MM:SS[.ffffff](Z|±HH[:MM])`. Une autre
+   forme ne vaut rien (aucune ligne ne lui sera égale). C'est ce qui rend
+   fausse une heure passée par `new Date(…)` : la milliseconde perd la
+   microseconde, et la ligne n'est plus retrouvée (CONTROLES-5). */
+export function microsDeLaNote(texte) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:[.](\d{1,6}))?(Z|[+-]\d{2}(?::?\d{2})?)$/.exec(String(texte ?? ''));
+  if (!m) return null;
+  const [, a, mo, j, h, mi, se, fr = '', z] = m;
+  let decalage = 0;
+  if (z !== 'Z') {
+    const signe = z[0] === '-' ? -1 : 1;
+    const chiffres = z.slice(1).replace(':', '');
+    decalage = signe * (Number(chiffres.slice(0, 2)) * 60 + Number(chiffres.slice(2, 4) || '0'));
+  }
+  const ms = Date.UTC(Number(a), Number(mo) - 1, Number(j), Number(h), Number(mi), Number(se)) - decalage * 60000;
+  return ms * 1000 + Number(fr.padEnd(6, '0'));
+}
+
 export function creerBaseDevisDemo({
   maintenant = () => new Date(),
   demandeDe = () => null,
@@ -977,6 +1103,12 @@ export function creerBaseDevisDemo({
   /* Le refus posé par une mesure sur la prochaine validation (2c-3b-4b) :
      une clé de `REFUS_DE_VALIDATION_POSABLES`, ou `null`. */
   let refusDeValidation = null;
+  /* 2c-5a — LA RÉPONSE NOTÉE (section 57.2) : une ligne au plus par devis
+     validé, aux noms de `devis_suites`. « En attente », c'est AUCUNE ligne.
+     L'heure de la dernière note, en microsecondes : deux notes ne sont
+     jamais égales. */
+  const suites = new Map();
+  let derniereNote = 0;
 
   /* LES GRAINES VALIDÉES (plan A.2), versées par le SEUL drapeau. Sans la
      photo figée de chacune, elles n'existeraient qu'à moitié : la fiche d'un
@@ -1163,6 +1295,189 @@ export function creerBaseDevisDemo({
     });
   }
 
+  /* ---------------------------------------------------------------- */
+  /*  LA RÉPONSE NOTÉE — les jumeaux de la section 57 (2c-5a)           */
+  /*                                                                    */
+  /*  Chacun suit l'ORDRE de la vraie base et rend ses mots              */
+  /*  (`REFUS_REPONSE`) : les droits de colonne (`note_le` n'est dans     */
+  /*  aucun droit : 42501 sur la requête ENTIÈRE), le déclencheur          */
+  /*  `tient_la_suite_du_devis` (OP035 et ses détails, la date et la       */
+  /*  façon vidées hors « accepté », `note_le` posée par la base), puis    */
+  /*  les contraintes (dans l'ordre de leur NOM, comme PostgreSQL), puis   */
+  /*  la clé. Une écriture CONDITIONNÉE sur `note_le` qui ne retrouve rien  */
+  /*  rend une liste vide, sans erreur — comme PostgREST.                  */
+  /* ---------------------------------------------------------------- */
+  const TABLE_SUITES = 'devis_suites';
+  /* Le jour de Paris que la base lirait (`now()`), ou celui qu'un contrôle
+     impose. */
+  const jourDeLaBase = (jour) => unJour(jour) || jourAParis(maintenant());
+  const prochaineNote = () => {
+    let us = maintenant().getTime() * 1000;
+    if (us <= derniereNote) us = derniereNote + 1;
+    derniereNote = us;
+    return noteDeLaBase(us);
+  };
+  const refusDeLaReponse = (detail, quoi = null) => refus('OP035',
+    REFUS_REPONSE[`OP035_${detail}`].replace('%', quoi ?? '%'), detail);
+  const refusDroit = () => refus('42501', `permission denied for table ${TABLE_SUITES}`);
+  const COLONNES_INSERT_SUITES = ['devis_id', 'pro_id', 'suite', 'accord_le', 'accord_moyen'];
+  const COLONNES_UPDATE_SUITES = ['suite', 'accord_le', 'accord_moyen'];
+
+  /* `tient_la_suite_du_devis` (57.4), dans son ordre. `row` aux noms de la
+     base ; il la MODIFIE comme le déclencheur modifie `new`. */
+  function tenirLaSuite(proId, row, jour) {
+    const d = devis.get(row.devis_id);
+    if (!estAMoi(d, proId) || String(d.proId) !== String(row.pro_id) || d.statut !== 'remis') {
+      throw refusDeLaReponse('non_valide');
+    }
+    const b = blocs.get(d.id);
+    if (!b || b.document_chemin == null) throw refusDeLaReponse('non_range');
+    if (row.suite !== 'accepte') {
+      row.accord_le = null;
+      row.accord_moyen = null;
+    } else {
+      const jourDuDevis = jourAParis(d.remisLe);
+      const borne = bornesDeLAccord(jourDuDevis, row.accord_le, jourDeLaBase(jour));
+      if (borne === 'avant') throw refusDeLaReponse('avant', dateCourte(jourDuDevis));
+      if (borne === 'futur') throw refusDeLaReponse('futur');
+    }
+    row.note_le = prochaineNote();
+  }
+
+  /* Les contraintes de `devis_suites` (57.2), comme PostgreSQL : la colonne
+     obligatoire d'abord, puis les `check` dans l'ordre de leur NOM. */
+  function contraintesDeLaSuite(row) {
+    if (row.suite == null) throw refusNul('suite', TABLE_SUITES);
+    const accepte = row.suite === 'accepte';
+    if (!((accepte && row.accord_le != null && row.accord_moyen != null)
+      || (!accepte && row.accord_le == null && row.accord_moyen == null))) {
+      throw refusCheck(TABLE_SUITES, 'devis_suite_accord_check');
+    }
+    if (!SUITES.includes(row.suite)) throw refusCheck(TABLE_SUITES, 'devis_suite_check');
+    if (row.accord_moyen != null && !FACONS.includes(row.accord_moyen)) throw refusCheck(TABLE_SUITES, 'devis_suite_moyen_check');
+  }
+
+  /* Une date mal écrite ne passe pas le premier pas de PostgreSQL. */
+  function dateLisible(x) {
+    if (x == null) return null;
+    if (unJour(x) && jourDecale(x, 0) === x) return x;
+    throw refus('22007', `invalid input syntax for type date: "${x}"`);
+  }
+
+  /* La réponse que la base rendrait par `.select()`. */
+  const ligneDeLaSuite = (s) => ({ suite: s.suite, accord_le: s.accord_le, accord_moyen: s.accord_moyen, note_le: s.note_le });
+
+  /* Ma ligne, si la note envoyée est la sienne, à la MICROSECONDE (le
+     filtre `note_le = …` de PostgREST, lu comme un `timestamptz`). */
+  function maSuiteA(proId, devisId, noteLe) {
+    const s = suites.get(devisId);
+    if (!s || String(s.pro_id) !== String(proId)) return null;
+    const envoyee = microsDeLaNote(noteLe);
+    return envoyee !== null && envoyee === microsDeLaNote(s.note_le) ? s : null;
+  }
+
+  /* Le rangement d'un devis, comme `rangement_du_devis` et la liste : les
+     faits, puis `rangementDe`. « À ranger » est l'état que relit `etatDe`
+     (le même test que la base : le nom, l'eTag et la taille). */
+  const rangementDuDevisDe = (d, jour) => {
+    const s = suites.get(d.id) || null;
+    return rangementDe({
+      statut: d.statut, aRanger: etatDe(d) !== 'valide', remisLe: d.remisLe ?? null, validiteJours: d.validiteJours ?? null,
+      jour, suite: s ? s.suite : null, accordLe: s ? s.accord_le : null, accordMoyen: s ? s.accord_moyen : null,
+      noteLe: s ? s.note_le : null,
+    });
+  };
+
+  /* L'ordre DANS une case (57.6) : « en attente », la fin la plus proche ;
+     « sans suite », la fin la plus récente ; « à modifier », « acceptés »,
+     « refusés », la note la plus récente ; « à ranger », le plus récemment
+     validé ; « brouillons », le plus récemment modifié ; puis
+     l'identifiant. Une valeur absente va à la fin. */
+  const instant = (x) => {
+    const t = Date.parse(x || '');
+    return Number.isFinite(t) ? t : null;
+  };
+  function ordreDansLaCase(zone) {
+    const cle = (x) => {
+      if (zone === 'en_attente' || zone === 'sans_suite') return x.rangement.fin_validite;
+      if (zone === 'a_modifier' || zone === 'accepte' || zone === 'refuse') {
+        return x.rangement.suite ? microsDeLaNote(x.rangement.suite.note_le) : null;
+      }
+      if (zone === 'a_ranger') return instant(x.d.remisLe);
+      return instant(x.d.modifieLe);
+    };
+    const croissant = zone === 'en_attente';
+    return (x, y) => {
+      const a = cle(x);
+      const b = cle(y);
+      if (a !== b) {
+        if (a === null) return 1;
+        if (b === null) return -1;
+        if (a < b) return croissant ? -1 : 1;
+        return croissant ? 1 : -1;
+      }
+      const i = String(x.d.id).toLowerCase();
+      const j = String(y.d.id).toLowerCase();
+      if (i < j) return -1;
+      return i > j ? 1 : 0;
+    };
+  }
+
+  /** Noter une réponse : l'`insert` d'`api.js` (une fois, jamais
+   *  d'`upsert`). Rend la ligne (`{ suite, accord_le, accord_moyen,
+   *  note_le }`) ; rejette avec l'erreur que la base rendrait. */
+  async function noterReponse(proId, valeurs, { jour = null } = {}) {
+    await pause();
+    const v = valeurs && typeof valeurs === 'object' ? valeurs : {};
+    if (Object.keys(v).some((k) => !COLONNES_INSERT_SUITES.includes(k))) throw refusDroit();
+    const row = {
+      devis_id: v.devis_id ?? null, pro_id: v.pro_id ?? null, suite: v.suite ?? null,
+      accord_le: dateLisible(v.accord_le ?? null), accord_moyen: v.accord_moyen ?? null, note_le: null,
+    };
+    tenirLaSuite(proId, row, jour);
+    contraintesDeLaSuite(row);
+    if (suites.has(row.devis_id)) throw refus('23505', `duplicate key value violates unique constraint "${TABLE_SUITES}_pkey"`);
+    suites.set(row.devis_id, row);
+    return ligneDeLaSuite(row);
+  }
+
+  /** Changer une réponse : l'`update` CONDITIONNÉ sur `note_le`. Rend les
+   *  lignes changées (`[]` : changée ou retirée entre-temps). */
+  async function changerReponse(proId, devisId, noteLe, valeurs, { jour = null } = {}) {
+    await pause();
+    const v = valeurs && typeof valeurs === 'object' ? valeurs : {};
+    if (Object.keys(v).some((k) => !COLONNES_UPDATE_SUITES.includes(k))) throw refusDroit();
+    const s = maSuiteA(proId, devisId, noteLe);
+    if (!s) return [];
+    const row = { ...s };
+    COLONNES_UPDATE_SUITES.forEach((k) => {
+      if (Object.prototype.hasOwnProperty.call(v, k)) row[k] = k === 'accord_le' ? dateLisible(v[k] ?? null) : (v[k] ?? null);
+    });
+    tenirLaSuite(proId, row, jour);
+    contraintesDeLaSuite(row);
+    suites.set(row.devis_id, row);
+    return [ligneDeLaSuite(row)];
+  }
+
+  /** Retirer une réponse : le `delete` CONDITIONNÉ sur `note_le`. Rend les
+   *  lignes retirées (`[]` : changée ou retirée entre-temps). */
+  async function retirerReponse(proId, devisId, noteLe) {
+    await pause();
+    const s = maSuiteA(proId, devisId, noteLe);
+    if (!s) return [];
+    suites.delete(devisId);
+    return [{ devis_id: devisId }];
+  }
+
+  /** `rangement_du_devis` (57.5) : le rangement d'UN devis, pour sa fiche ;
+   *  OP027 pour celui d'un autre, ou un devis inventé. */
+  async function rangementDuDevis(proId, devisId, { jour = null } = {}) {
+    await pause();
+    const d = devis.get(devisId);
+    if (!estAMoi(d, proId)) throw refus('OP027', REFUS_VALIDATION.OP027);
+    return rangementDuDevisDe(d, jourDeLaBase(jour));
+  }
+
   /* Un échec simulé de la suppression d'un devis validé (pour la mesure des
      deux phrases d'échec au navigateur) : celui d'un réseau coupé. Il dit
      À QUELLE ÉTAPE il est arrivé (étape C) : `api.supprimerDevisValide` en
@@ -1338,6 +1653,8 @@ export function creerBaseDevisDemo({
       /* …le bloc figé d'un devis validé aussi (décision Q2) ; le COMPTEUR,
          lui, reste : un numéro n'est jamais redonné (55.1). */
       blocs.delete(d.id);
+      /* …et sa réponse notée (2c-5a : `on delete cascade`). */
+      suites.delete(d.id);
       devis.delete(d.id);
       viderLeLienDOrigine(d.id);
       return;
@@ -1704,15 +2021,35 @@ export function creerBaseDevisDemo({
     valider,
     ranger,
 
-    /** « Mes devis », comme `mes_devis_en_liste` (56.4) : `[{ devis, etat }]`,
-     *  rangés par `trierCommeLaBase`, `limite` ramenée entre 1 et 201 (vide :
-     *  201). Les devis aux noms de l'application, sans jointure — la base
-     *  n'en fait pas. */
-    async enListe(proId, limite = PLAFOND_LISTE + 1) {
+    /** « Mes devis » EN CASES, comme `mes_devis_en_liste` (57.6, 2c-5a) :
+     *  `[{ devis, etat }]`. Chaque devis aux noms de l'application, plus
+     *  deux clés aux noms de la base : `rangement` (l'objet de
+     *  `rangementDe`) et `totaux` (les SEPT cases, comptées AVANT la coupe —
+     *  le même objet dans chaque ligne). Les cases dans l'ordre de la base
+     *  (`CASES_DE_LA_LISTE`), 28 au plus par case, l'ordre DANS une case
+     *  d'`ordreDansLaCase` ; `limite` ramenée entre 1 et 201 (vide : 201).
+     *  `etat` garde ses trois valeurs (`brouillon`, `a_ranger`, `valide`).
+     *  `jour` : celui qu'un contrôle impose ; sinon celui de l'horloge. */
+    async enListe(proId, limite = PLAFOND_LISTE + 1, { jour = null } = {}) {
       const borne = Math.min(Math.max(Number.isFinite(limite) ? Math.trunc(limite) : PLAFOND_LISTE + 1, 1), PLAFOND_LISTE + 1);
-      return trierCommeLaBase([...devis.values()].filter((d) => estAMoi(d, proId))
-        .map((d) => ({ devis: copie(d), etat: etatDe(d) }))).slice(0, borne);
+      const j = jourDeLaBase(jour);
+      const tous = [...devis.values()].filter((d) => estAMoi(d, proId)).map((d) => {
+        const rangement = rangementDuDevisDe(d, j);
+        return { d, rangement, etat: etatDe(d) };
+      });
+      const totaux = Object.fromEntries(CASES_DE_LA_LISTE.map((c) => [c, tous.filter((x) => x.rangement.zone === c).length]));
+      return CASES_DE_LA_LISTE
+        .flatMap((c) => tous.filter((x) => x.rangement.zone === c).sort(ordreDansLaCase(c)).slice(0, CARTES_PAR_CASE))
+        .slice(0, borne)
+        .map((x) => ({ devis: { ...copie(x.d), rangement: x.rangement, totaux: { ...totaux } }, etat: x.etat }));
     },
+
+    /* LA RÉPONSE NOTÉE (2c-5a) — les jumeaux de l'écriture dans
+       `devis_suites` et de `rangement_du_devis`. */
+    noterReponse,
+    changerReponse,
+    retirerReponse,
+    rangementDuDevis,
 
     /** Un devis validé et son bloc figé (aux noms de `devis_figes`), ou `null`. */
     async unValide(proId, devisId) {
@@ -1794,6 +2131,32 @@ export function creerBaseDevisDemo({
      *  (plus de refus). Une clé inconnue vaut `null`. */
     poserRefusDeValidation(code) {
       refusDeValidation = Object.prototype.hasOwnProperty.call(REFUS_DE_VALIDATION_POSABLES, code) ? code : null;
+    },
+
+    /** UN DEVIS VALIDÉ DANS LE PASSÉ, posé comme l'éditeur SQL le poserait
+     *  (2c-5a) — le jumeau du décor de la parité (`poser_passe`,
+     *  `generer-cas-validation.mjs`, sous `session_replication_role =
+     *  replica`) : le devis naît « remis » à `remisLe`, sans ligne, avec son
+     *  numéro (`rang`, hors du compteur, qui n'avance pas), son bloc figé et
+     *  son document rangé, présent au chemin calculé. Seule une validation
+     *  dans le passé fait voir « Sans suite » et un accord tardif : la
+     *  validation, elle, ne date jamais que d'aujourd'hui. Jamais appelé par
+     *  un écran. */
+    figerUnDevisPasse(proId, { id, objet = 'Devis passé', validiteJours = null, remisLe, rang, document } = {}) {
+      const annee = Number(String(jourAParis(remisLe)).slice(0, 4));
+      const d = {
+        ...videDevis(), id, proId, source: 'manuelle', objet, validiteJours, statut: 'remis',
+        annee, rang, numero: numeroDuDevis(annee, rang), remisLe, generation: 1, createdAt: remisLe, modifieLe: remisLe,
+      };
+      poserTotaux(d, totauxDevis([], conditionsDe(d)));
+      devis.set(id, d);
+      const chemin = cheminDuDocument(proId, id);
+      blocs.set(id, {
+        devis_id: id, pro_id: proId, instantane: {}, empreinte: `passe:${id}`, statut_document: 'essai',
+        composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit,
+        document_chemin: chemin, document_octets: document.octets, document_etag: document.etag, document_range_le: remisLe,
+      });
+      objets.set(chemin, { ...document });
     },
 
     /** Le crochet de démonstration : `'document'`, `'devis'` ou `null`. */
