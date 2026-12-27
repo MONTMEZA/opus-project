@@ -136,7 +136,7 @@ for (let k = 1; k <= 9; k += 1) {
 // 2c-5a : quatre devis de A validés DANS LE PASSÉ (le geste `poser_passe`,
 // le chemin de l'éditeur SQL) — « Sans suite », un accord tardif, « À
 // modifier » sur une validité finie, « Refusé ».
-for (let k = 1; k <= 4; k += 1) IDS[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k}`;
+for (let k = 1; k <= 7; k += 1) IDS[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k}`;
 const SYMBOLE = new Map(Object.entries(IDS).map(([s, id]) => [id, s]));
 const symbole = (id) => {
   if (!SYMBOLE.has(id)) throw new Error(`identifiant inattendu dans la sortie : ${id}`);
@@ -397,6 +397,19 @@ const SUITE = [
   { geste: 'supprimer', acteur: 'A', devis: 'P4', args: { generationMax: BORNE } },
   { geste: 'rangement', acteur: 'A', devis: 'P4' },
   { geste: 'noter', acteur: 'A', devis: 'P4', args: { suite: 'refuse', accord: null, moyen: null } },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  /* Le banc du constructeur 2 (S22, S29) : l'ORDRE dans « En attente » (fin
+     croissante) et dans « Sans suite » (fin décroissante) ne se voyait pas —
+     tous les devis du passé avaient la même fin ; et un accord LE JOUR de la
+     fin de validité (pas tardif) non plus. Trois devis du passé de plus, aux
+     fins différentes (J+20, J+25, J-30), et P2 noté accepté le jour même de
+     sa fin (J-10). Ajoutés À LA FIN : les gestes d'avant gardent leur
+     numéro. */
+  { geste: 'poser_passe', acteur: 'A', devis: 'P5', args: { jours: -10, validite: 30, rang: 905 } },
+  { geste: 'poser_passe', acteur: 'A', devis: 'P6', args: { jours: -5, validite: 30, rang: 906 } },
+  { geste: 'poser_passe', acteur: 'A', devis: 'P7', args: { jours: -60, validite: 30, rang: 907 } },
+  { geste: 'changer', acteur: 'A', devis: 'P2', args: { note: 'N3', suite: 'accepte', accord: 'J-10', moyen: 'papier', nomme: 'N6' } },
+  { geste: 'rangement', acteur: 'A', devis: 'P2' },
   { geste: 'liste', acteur: 'A', args: { limite: 201 } },
 ];
 
@@ -881,6 +894,12 @@ const casBis = casDe(sorties[1]);
   garde('un brouillon : sa case, ni jour du devis ni fin', rg('brouillon', (r) => r.jour_du_devis === null && r.fin_validite === null));
   garde('OP027 du rangement (un autre, un devis inventé, un devis supprimé)', cas.filter((c) => c.geste === 'rangement'
     && c.attendu.code === 'OP027').length === 3);
+  garde('un accord le jour même de la fin de validité : PAS tardif', rg('accepte', (r) => r.suite && r.suite.accord_le === r.fin_validite
+    && r.suite.accord_tardif === false));
+  const derniere = cas.filter((c) => c.geste === 'liste' && c.acteur === 'A').pop();
+  const dansLaCase = (z) => (derniere ? derniere.attendu.liste.filter((x) => x.zone === z).map((x) => x.devis) : []);
+  garde('« en attente » porte deux fins différentes (P5 à J+20, P6 à J+25)', ['P5', 'P6'].every((d) => dansLaCase('en_attente').includes(d)));
+  garde('« sans suite » porte deux fins différentes (P1 à J-10, P7 à J-30)', ['P1', 'P7'].every((d) => dansLaCase('sans_suite').includes(d)));
   if (gardes.length) throw new Error(`branches non atteintes : ${gardes.join(' | ')}`);
 }
 
@@ -893,7 +912,7 @@ const LISEZ_MOI = 'Engendré par scripts/generer-cas-validation.mjs : ce que val
   + 'numéro ; un rangement : deja, chemin symbolique, octets ; une écriture : le nombre de lignes ; une liste : les devis, leur '
   + 'état et leur case, dans l’ordre, et les nombres des sept cases). DEPUIS 2c-5a : la réponse notée (devis_suites, section 57 : '
   + 'noter, changer, retirer — une note se nomme et se reprend par son nom), le rangement d’un devis (rangement_du_devis, 57.5) et '
-  + 'quatre devis validés dans le passé (poser_passe, le chemin de l’éditeur SQL) ; une réponse : sa suite, le jour de l’accord et sa '
+  + 'sept devis validés dans le passé (poser_passe, le chemin de l’éditeur SQL) ; une réponse : sa suite, le jour de l’accord et sa '
   + 'façon ; un refus OP035 : son détail. Les jours sont RELATIFS au jour de Paris de la transaction (J, J-1, J+30) : aucune date en '
   + 'clair. Aucun numéro ni aucune année en clair, aucun horodatage, aucun identifiant réel. verifier-devis (les '
   + 'jumeaux rejoués) rejoue la suite sur les jumeaux de src/data/devis-demo.js et exige la même issue, geste par geste. À relancer '

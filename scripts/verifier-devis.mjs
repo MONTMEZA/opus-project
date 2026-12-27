@@ -526,6 +526,14 @@ if (process.argv[2] === '--fuseau-2c5a') {
   vaut('rangementDe : un accord tardif', rg, { zone: 'accepte', jour: '2027-01-15', jour_du_devis: '2026-12-10', fin_validite: '2027-01-09',
     zone_sans_reponse: 'sans_suite', suite: { suite: 'accepte', accord_le: '2027-01-12', accord_moyen: 'message',
       note_le: '2027-01-15T22:59:59.12345+00:00', accord_tardif: true }, version_plus_recente: null, fait_suite_a: null });
+  /* Un accord LE JOUR de la fin de validité n'est pas tardif (`accord_le >
+     fin`, 57.1) : le banc du constructeur 2 (S29, « >= ») passait sans ce
+     cas ; la veille de la fin non plus. */
+  for (const [accord, tardif] of [['2027-01-09', false], ['2027-01-08', false], ['2027-01-10', true]]) {
+    const r = M.rangementDe({ statut: 'remis', aRanger: false, remisLe: '2026-12-10T10:00:00Z', validiteJours: 30, jour: '2027-01-15',
+      suite: 'accepte', accordLe: accord, accordMoyen: 'papier', noteLe: '2027-01-15T09:00:00+00:00' });
+    vaut(`rangementDe : un accord le ${accord}, fin le 2027-01-09`, r && r.suite && r.suite.accord_tardif, tardif);
+  }
   /* Les mises en forme, sur ce rangement et ses voisins : la note du
      15/01 à 23 h 59 (Paris) se dit du 15/01 ; celle de 23 h 30 UTC le
      31/12, du 01/01. */
@@ -18151,7 +18159,7 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
     IDV[`L${k}`] = `f7a00000-0000-4000-8000-0000000000d${k}`;
   }
   /* 2c-5a : les quatre devis validés DANS LE PASSÉ du générateur. */
-  for (let k = 1; k <= 4; k += 1) IDV[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k}`;
+  for (let k = 1; k <= 7; k += 1) IDV[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k}`;
   const SYMV = new Map(Object.entries(IDV).map(([s, id]) => [id, s]));
   /* 2c-5a — LES JOURS RELATIFS (CONTROLES-1) : le jour des jumeaux est
      celui de leur horloge (le 15/06/2026 à Paris), et chaque jour rendu se
@@ -21383,7 +21391,7 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
     for (let k = 1; k <= 9; k += 1) IDF[`D${k}`] = `d7a00000-0000-4000-8000-0000000000d${k}`;
     /* 2c-5a : les devis validés DANS LE PASSÉ (`poser_passe`), EN LE DISANT —
        leur document rangé, leur fichier présent : « rangés » pour la fiche. */
-    for (let k = 1; k <= 4; k += 1) IDF[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k}`;
+    for (let k = 1; k <= 7; k += 1) IDF[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k}`;
     let t = Date.UTC(2026, 5, 15, 10, 0, 0);
     const etatF = { faits: null };
     const base = DEMO.creerBaseDevisDemo({
@@ -25229,7 +25237,7 @@ console.log('\n2c-5a — la réponse notée et « Mes devis » en cases, ce qui 
   });
   verifier('2c-5a.b la fin de validité, la case, les bornes d’un accord, le rangement et les mises en forme rendent les MÊMES jours à '
     + 'Paris, aux Antilles et à Kiritimati — le jour de PARIS, jamais celui du téléphone (CONTROLES-1)',
-  fuseaux.every((f) => f.cas >= 40 && f.faux.length === 0), fuseaux.flatMap((f) => f.faux.map((x) => `${f.tz} : ${x}`)).slice(0, 3).join(' | ')
+  fuseaux.every((f) => f.cas >= 48 && f.faux.length === 0), fuseaux.flatMap((f) => f.faux.map((x) => `${f.tz} : ${x}`)).slice(0, 3).join(' | ')
     || fuseaux.map((f) => `${f.tz} ${f.cas}`).join(', '));
 
   /* c. OP035 : les quatre phrases de la base (57.4, `tient_la_suite_du_devis`)
@@ -25434,6 +25442,46 @@ console.log('\n2c-5a — la réponse notée et « Mes devis » en cases, ce qui 
     + 'aucun autre fichier de `src/` ne nomme `zoneDe`, `finDeValidite`, `bornesDeLAccord`, `rangementDe` ni `microsDeLaNote` ; '
     + '`reponse-devis.js` n’importe que `formats.js` et `erreurs.js`',
   recalculs.length === 0 && json(importsReponse) === json(['./erreurs.js', './formats.js']), json({ recalculs, importsReponse }));
+  /* h. LA LISTE DU JUMEAU AU-DELÀ DE LA PARITÉ (banc du constructeur 2,
+        S22 et S23 : « En attente » rangée à l'envers, ou 29 cartes par case,
+        passaient la parité, qui n'a jamais plus de quelques devis par case).
+        Trente et un devis « En attente » aux fins toutes différentes, deux
+        « Sans suite » : 28 cartes au plus par case, les nombres comptés
+        AVANT la coupe, « En attente » par fin CROISSANTE (le plus pressé
+        d'abord), « Sans suite » par fin DÉCROISSANTE (cahier §4.5 point 3, T16 : la règle
+        de 57.6, recopiée ici à la main). */
+  const fautesH = [];
+  {
+    const fige = new Date(Date.UTC(2026, 5, 15, 10, 0, 0));
+    const b = DEMO.creerBaseDevisDemo({ maintenant: () => fige, donnees: { devis: [], lignes: [], postes: [] } });
+    const P = DEMO.PRO_DEMO_DEVIS;
+    const doc = { octets: 1000, etag: '"0123456789abcdef0123456789abcdef"', mimetype: 'application/pdf' };
+    const ids = [];
+    /* Les identifiants vont à REBOURS des fins : un tri par identifiant
+       rendrait l'ordre inverse de celui des fins. */
+    for (let k = 0; k < 31; k += 1) {
+      const id = `e5a00000-0000-4000-8000-${String(999 - k).padStart(12, '0')}`;
+      ids.push(id);
+      b.figerUnDevisPasse(P, { id, validiteJours: 15 + k, remisLe: '2026-06-01T10:00:00Z', rang: 700 + k, document: doc });
+    }
+    b.figerUnDevisPasse(P, { id: 'e5a00000-0000-4000-8000-000000000001', validiteJours: 10, remisLe: '2026-04-01T10:00:00Z', rang: 800, document: doc });
+    b.figerUnDevisPasse(P, { id: 'e5a00000-0000-4000-8000-000000000002', validiteJours: 20, remisLe: '2026-04-01T10:00:00Z', rang: 801, document: doc });
+    const lignes = await b.enListe(P, 201, { jour: '2026-06-15' });
+    const parCase = (c) => lignes.filter((x) => x.devis.rangement && x.devis.rangement.zone === c).map((x) => x.devis);
+    const attente = parCase('en_attente');
+    const sansSuite = parCase('sans_suite');
+    const totauxH = lignes.length ? lignes[0].devis.totaux : null;
+    if (attente.length !== 28) fautesH.push(`${attente.length} cartes « En attente » au lieu de 28`);
+    if (!totauxH || totauxH.en_attente !== 31 || totauxH.sans_suite !== 2) fautesH.push(`les nombres : ${json(totauxH)}`);
+    if (json(attente.map((d) => d.id)) !== json(ids.slice(0, 28))) fautesH.push('« En attente » n’est pas par fin croissante (les 28 plus pressés)');
+    if (json(attente.map((d) => d.rangement.fin_validite).slice(0, 2)) !== json(['2026-06-16', '2026-06-17'])) fautesH.push(`les premières fins : ${json(attente.slice(0, 2).map((d) => d.rangement.fin_validite))}`);
+    if (json(sansSuite.map((d) => d.id)) !== json(['e5a00000-0000-4000-8000-000000000002', 'e5a00000-0000-4000-8000-000000000001'])) {
+      fautesH.push(`« Sans suite » : ${json(sansSuite.map((d) => d.rangement.fin_validite))}`);
+    }
+  }
+  verifier('2c-5a.h la liste du jumeau au-delà de ce que la parité porte : 31 devis « En attente » → 28 cartes, les nombres comptés avant '
+    + 'la coupe (31, et 2 « Sans suite »), « En attente » par fin croissante (les 28 plus pressés, même quand les identifiants vont à '
+    + 'rebours), « Sans suite » par fin décroissante', fautesH.length === 0, fautesH.slice(0, 3).join(' | '));
 }
 
 console.log('');
