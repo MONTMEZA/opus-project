@@ -159,8 +159,15 @@ const MAGIE_HERMES = Buffer.from([0xc6, 0x1f, 0xbc, 0x03, 0xc1, 0x03, 0x19, 0x1f
    Le gros levier qui restait — sortir la démonstration sans `.env` du
    paquet publié, environ −103 Ko — est un lot à part, pas décidé.
    8 127 733 + 100 000 = 8 227 733. La règle « prévenir sous 15 000 octets
-   de marge » ne change pas. */
-const PLAFOND_HBC_IOS = 8227733;
+   de marge » ne change pas.
+   RELEVÉ UNE SECONDE FOIS, de 100 000 octets, le 27/12/2026 (décision du
+   propriétaire, « Relever l'alarme », Q7 du cahier de 2c-5) : il ne restait
+   que 26 091 octets de marge (mesuré par GitHub sur `ac1e2f5`, après 2c-4,
+   qui fait entrer le paquet du partage dans la version publiée), et 2c-5
+   en coûte probablement 40 000 à 70 000 (estimé, pas mesuré). Le gros
+   levier reste le même lot à part, pas décidé.
+   8 227 733 + 100 000 = 8 327 733. */
+const PLAFOND_HBC_IOS = 8327733;
 /* LE SEUIL OÙ L'ON PRÉVIENT, en octets de marge sous le plafond — la
    décision du propriétaire du 02/12/2026 (« Garder la limite », TECHNIQUE-1
    de M1) : plus de budget par étape ; le plafond reste la seule limite, et

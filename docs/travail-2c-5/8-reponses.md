@@ -1,0 +1,45 @@
+# Étape 2c-5 — les réponses du propriétaire (27/12/2026)
+
+Posées le 27/12/2026 dans la conversation, après le cahier v2
+(`6-cahier-v2.md`) et ses questions (`7-questions.md`), en deux fenêtres de
+questions. Les réponses, mot pour mot (le libellé du bouton qu'il a choisi) :
+
+| question | sa réponse | ce qu'elle décide |
+|---|---|---|
+| Q1 — un devis sans réponse dont la validité est finie | « Six cases (Recommandé) » | six cases sur deux rangées : Brouillons · En attente · À modifier / Acceptés · Refusés · Sans suite ; « Sans suite » est classé par la base |
+| Q2 — ce qu'on note quand le client accepte | « Le jour et la façon (Recommandé) » | le jour où l'accord est arrivé et sa façon ; aucune copie de l'accord rangée dans Opus |
+| Q3 — un accord arrivé après la fin de validité | « Le noter, avec un rappel (Recommandé) » | la base NE refuse PAS ; l'écran explique avant de noter, et la fiche garde « accord … après la fin de validité » ; aucune borne `caduc`, aucune fonction des jours ouvrables en 2c-5b |
+| Q4 — supprimer un devis noté accepté | « Permis, mieux prévenu (Recommandé) » | la suppression reste permise, avec une confirmation plus forte |
+| Q5 — la page de la nouvelle version | « « Fait suite à » (Recommandé) » | 2c-5c existe : « Ce devis fait suite au devis n° … du … » |
+| Q6 — la suppression automatique à un an | « Plus tard (Recommandé) » | reportée à l'étape de ré-acceptation des conditions ; pas de 2c-5d |
+| Q7 — le poids | « Relever l'alarme (Recommandé) » | `PLAFOND_HBC_IOS` passe de 8 227 733 à 8 327 733 octets (`lire-exports`, `verifier-atelier`) ; la règle « prévenir sous 15 000 octets de marge » ne change pas |
+| la phrase de la CGU « Vos devis » de 2c-5a | « Oui, cette phrase (Recommandé) » | approuvée mot pour mot (ci-dessous) |
+
+**Toutes les réponses sont les recommandées** : le cahier v2 sert tel quel,
+sans v3. Les branches « [si Qn = B] » et « [si Qn = C] » du cahier sont donc
+sans objet.
+
+## La phrase approuvée mot pour mot (2c-5a)
+
+Dans la condition « Vos devis », juste AVANT la phrase approuvée le 22/12
+(« Avec « Envoyer à votre client »… »), qui reste la dernière :
+
+> Vous pouvez noter la réponse de votre client à un devis validé : accepté,
+> refusé, ou des modifications demandées, et le jour où vous avez eu son
+> accord. Cette note est la vôtre : Opus ne sait pas si elle est exacte, et
+> elle ne prouve pas l’accord de votre client ; ce qui peut le prouver,
+> c’est d’abord ce qu’il vous a lui-même signé ou écrit : gardez-le. Opus ne
+> garde aucun devis au-delà de votre compte.
+
+(Apostrophes typographiques « ’ », comme dans `7-questions.md`.)
+
+La phrase de 2c-5b (« Faire une nouvelle version »…) n'est PAS encore
+approuvée : elle le sera avant la construction de 2c-5b.
+
+## Ce qui n'a pas été posé
+
+« À savoir, sans rien à répondre » (`7-questions.md`) lui a été dit dans le
+cahier, pas montré dans la fenêtre des questions ; en particulier la coupe à
+28 devis par case, qui revient sur sa réponse du 15/12 (« Plus tard » pour
+les 200 places). Il ne l'a pas contestée ; à lui rappeler avec le compte
+rendu de 2c-5a.

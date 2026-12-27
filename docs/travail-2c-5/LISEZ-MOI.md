@@ -31,7 +31,9 @@ question de la purge à un an des devis jamais acceptés.
   répondre ; les deux phrases de la CGU « Vos devis » à approuver mot pour
   mot ; les 14 questions pour le juriste.
 
-Rien de ce dossier n'est encore construit : AUCUN code de 2c-5 n'est écrit,
-aucune migration n'est faite. La construction commence après les réponses du
-propriétaire aux sept questions ; le cahier deviendra alors une v3, si une
-réponse change ce que la v2 recommande.
+- `8-reponses.md` : les réponses du propriétaire, le 27/12 — toutes les
+  recommandées : le cahier v2 sert tel quel, sans v3 ; la phrase de la CGU de
+  2c-5a approuvée mot pour mot ; l'alarme de poids relevée à 8 327 733 octets.
+
+La construction de 2c-5a commence après ces réponses ; ses notes de passation
+iront dans `construction/`.
