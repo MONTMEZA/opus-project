@@ -5859,6 +5859,9 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             /* Absent pour un particulier : il n'a pas d'agent (§3), et la
                rangée ne s'affiche donc pas du tout. */
             onRenommerAgent={canPublish ? () => setRenommerAgent(true) : null}
+            /* 2c-5a : l'écran de suppression dit à un artisan que ses devis
+               partent avec son compte (cahier 2c-5 v2 §6.1). */
+            artisan={canPublish}
             onDebloquer={debloquerEtRouvrir}
             onExporter={api.exporterMesDonnees}
             onSupprimer={supprimerMonCompte}

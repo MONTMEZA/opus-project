@@ -40,6 +40,7 @@ import { TAILLE_JOURNAL_IA } from '../lib/api';
 import { TITRES_LEGAUX } from './LegalScreen';
 import { CLAVIER } from '../lib/clavier';
 import { CE_QUI_RESTE_EN_LIGNE, CE_QUI_EST_GARDE, EXCLUSIONS_DE_L_EXPORT, BORNES_DE_L_EXPORT } from '../data/legal';
+import { TEXTES_DE_LA_REPONSE } from '../lib/reponse-devis';
 
 /** Le mot à taper pour supprimer. En majuscules : on ne le tape pas par hasard. */
 const MOT_DE_PASSE_DE_SORTIE = 'SUPPRIMER';
@@ -53,6 +54,11 @@ export default function ConfidentialiteScreen({
      ce qui concerne l'agent. `onRenommerAgent` est absent pour un
      particulier — il n'a pas d'agent. */
   nomAgent, onRenommerAgent,
+  /* UN ARTISAN (étape 2c-5a, cahier 2c-5 v2 §6.1) : ses devis partent avec
+     son compte, ceux qu'il a notés acceptés aussi — l'écran de suppression
+     le lui dit, sous `CE_QUI_EST_GARDE` (`suppressionCompte`). Faux pour un
+     particulier : il n'a pas de devis. */
+  artisan = false,
 }) {
   const [blocages, setBlocages] = useState([]);
   const [signalements, setSignalements] = useState([]);
@@ -388,6 +394,7 @@ export default function ConfidentialiteScreen({
           {CE_QUI_RESTE_EN_LIGNE}
           {'\n\n'}
           {CE_QUI_EST_GARDE}
+          {artisan ? `\n\n${TEXTES_DE_LA_REPONSE.suppressionCompte}` : null}
           {'\n\n'}
           Les avis et commentaires que vous avez laissés chez d’autres sont
           CONSERVÉS, mais détachés de votre nom. Les effacer reviendrait à

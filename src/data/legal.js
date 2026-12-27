@@ -29,7 +29,56 @@
  * « quelque chose », sans savoir quoi. À changer à chaque modification de
  * fond des textes ci-dessous.
  */
-export const VERSION = '2026-12-22';
+export const VERSION = '2026-12-27';
+/* 27/12/2026 — LA RÉPONSE DU CLIENT (étape 2c-5a ; section 57 de
+   `schema.sql`, la migration A de 2c-5a ; cahier 2c-5 v2 §6 ; décisions du
+   propriétaire du 27/12/2026 — Q1 : six cases dans « Mes devis », Q2 : le
+   jour et la façon d'un accord, Q3 : un accord arrivé après la fin de
+   validité est noté, avec un rappel, Q4 : supprimer un devis noté accepté
+   reste permis, mieux prévenu, Q6 : la suppression automatique à un an,
+   plus tard — et la phrase de « Vos devis », approuvée mot pour mot le même
+   jour, `docs/travail-2c-5/8-reponses.md`). Ce qui a changé DE FOND :
+     - UNE DONNÉE NOUVELLE COLLECTÉE, SI L'ARTISAN LA NOTE : la réponse de
+       son client à un devis validé — accepté, refusé, ou des modifications
+       demandées (`devis_suites.suite`) —, pour un accord le jour où il l'a
+       eu et de quelle façon (`accord_le`, `accord_moyen`, vides hors
+       « accepté »), et la date à laquelle Opus a enregistré la note, posée
+       par la BASE (`note_le`, qu'aucun client n'écrit). « Ce que nous
+       collectons » la nomme À LA FIN de la phrase des devis ; aucun écran
+       d'Opus ne la montre à quelqu'un d'autre que lui (une seule politique,
+       `pro_id in (select mes_entreprises())`) ;
+     - UNE BASE LÉGALE : noter la réponse et garder la note — exécution du
+       contrat (« Pourquoi, et sur quelle base ») ;
+     - CE QU'OPUS NE RECUEILLE PAS : la signature du client ; la note est la
+       déclaration de l'artisan (« Ce que nous ne collectons pas ») — rien,
+       dans Opus, n'est signé par le client ;
+     - LA DURÉE : une réponse suit son devis (`on delete cascade` sur
+       `(devis_id, pro_id)`), donc aussi le compte ; aucune durée n'est
+       promise (« Combien de temps ») ;
+     - LE CONTRAT DE SOUS-TRAITANCE, le jour où il sera publié, nomme aussi
+       la réponse que l'artisan note (la branche du contrat de « Les clients
+       que vous enregistrez », qui ne s'affiche pas : DROIT-17, l'article
+       28.3 du RGPD veut le type de données) ;
+     - « VOS DEVIS » : la phrase approuvée le 27/12, mot pour mot, JUSTE AVANT
+       celle du 22/12 (« Avec « Envoyer à votre client »… »), qui reste la
+       dernière de la condition ;
+     - L'ÉCRAN DE SUPPRESSION DU COMPTE dit à un artisan, sous
+       `CE_QUI_EST_GARDE`, que ses devis partent avec son compte, ceux qu'il a
+       notés acceptés aussi, et de garder d'abord une copie de ceux qu'il doit
+       conserver (`TEXTES_DE_LA_REPONSE.suppressionCompte`) ;
+     - RIEN D'AUTRE : aucune décision automatique (la case d'un devis le
+       classe pour l'artisan, elle ne décide rien pour personne), aucune
+       signature recueillie, aucune durée promise, aucune purge (Q6) ;
+     - LA MÊME LIMITE QUE LES VERSIONS PRÉCÉDENTES : aucun écran ne fait
+       ré-accepter les conditions à un compte existant, et le préavis de
+       quinze jours du règlement 2019/1150 (art. 3.2) s'appliquerait. Sans
+       effet tant que STATUT vaut 'essai' ; l'écran de ré-acceptation viendra
+       dans une petite étape à part, avant le premier vrai devis (décision
+       Q3 du 10/12).
+   Cette version prend la date du commit des textes (27/12/2026, heure de
+   Paris) — jamais plus loin que le lendemain du jour où l'on publie ;
+   jamais la même qu'un texte précédent (la règle du 24/10). */
+/* VERSION PRÉCÉDENTE : '2026-12-22'. */
 /* 22/12/2026 — ENVOYER UN DEVIS À SON CLIENT (étape 2c-4 ; AUCUNE migration,
    rien ne change dans `schema.sql` ; cahier 2c-4 v3 §8 ; décisions du
    propriétaire du 22/12/2026 — Q1 : le bouton d'un devis d'essai dans Opus
@@ -1729,7 +1778,29 @@ export const CGU = [
            (`issueDuPartage`).
        Aucun mot interdit par la règle de 4b (« Envoyer » et « l’envoie » ne
        sont ni « envoi » ni « envoyé ») ; « arrivé » est une phrase permise
-       de la règle de 2c-4 (une négation). */
+       de la règle de 2c-4 (une négation).
+
+       ÉTAPE 2c-5a (cahier 2c-5 v2 §6.2) : une phrase JUSTE AVANT celle du
+       22/12, qui reste la dernière — APPROUVÉE MOT POUR MOT par le
+       propriétaire le 27/12/2026 (`docs/travail-2c-5/8-reponses.md`). Relue
+       contre le code :
+         - « Vous pouvez noter la réponse de votre client à un devis validé :
+           accepté, refusé, ou des modifications demandées » : les trois
+           valeurs de `devis_suites.suite` (`devis_suite_check`), écrites par
+           l'artisan seul, sur un devis validé dont le document est rangé
+           (OP035 `non_valide`, `non_range`) ;
+         - « et le jour où vous avez eu son accord » : `accord_le`, que la
+           base exige pour « accepté » seulement, et borne entre le jour du
+           devis et aujourd'hui (OP035 `avant`, `futur`) ;
+         - « Opus ne sait pas si elle est exacte » : rien ne la compare à quoi
+           que ce soit — la base ne garde aucune copie de l'accord (Q2) ;
+         - « Opus ne garde aucun devis au-delà de votre compte » : un devis,
+           sa réponse, sa copie figée et son document partent avec le compte
+           (`on delete cascade`, la fonction `compte` vide l'espace `devis`).
+           Aucune durée n'est promise en deçà : la purge est reportée (Q6).
+       Aucun mot interdit par la règle de 4b ; les deux passages que la règle
+       de 2c-5 attrape (« prouve », « prouver ») sont des phrases permises,
+       écrites en toutes lettres dans `verifier-legal` (`PERMISES_2C5`). */
     titre: 'Vos devis',
     texte: 'Les informations que vous avez déclarées dans Opus et que vos devis impriment — '
       + 'celles de « Mon entreprise », de la fiche de votre client et du devis lui-même — y '
@@ -1737,7 +1808,12 @@ export const CGU = [
       + 'et numéroter » : il prend alors un numéro et la date du jour, et il ne se modifie plus. '
       + 'Vous pouvez le supprimer ; son numéro n’est redonné à aucun autre devis de ce compte. Un '
       + 'devis validé pendant l’essai d’Opus porte « Document d’essai — sans valeur » sur chaque '
-      + 'page, et le garde. Avec « Envoyer à votre client », c’est vous qui transmettez, sous '
+      + 'page, et le garde. Vous pouvez noter la réponse de votre client à un devis validé : '
+      + 'accepté, refusé, ou des modifications demandées, et le jour où vous avez eu son accord. '
+      + 'Cette note est la vôtre : Opus ne sait pas si elle est exacte, et elle ne prouve pas '
+      + 'l’accord de votre client ; ce qui peut le prouver, c’est d’abord ce qu’il vous a '
+      + 'lui-même signé ou écrit : gardez-le. Opus ne garde aucun devis au-delà de votre compte. '
+      + 'Avec « Envoyer à votre client », c’est vous qui transmettez, sous '
       + 'votre responsabilité, le document d’un devis validé et ses pièces, par l’application de '
       + 'votre téléphone que vous choisissez — y compris quand Opus vous signale qu’une pièce '
       + 'manque ou qu’une attestation a pris fin ; Opus ne l’envoie pas lui-même, ne sait pas '
@@ -2166,7 +2242,21 @@ export const CONFIDENTIALITE = [
          - « Votre logo, lui, est rangé dans un espace privé à part » devient
            « Votre logo et les documents de vos devis validés, eux, sont
            rangés dans des espaces privés à part » : aucune politique de
-           l'espace `devis` ne s'ouvre à l'administration (section 56). */
+           l'espace `devis` ne s'ouvre à l'administration (section 56).
+
+       LA RÉPONSE DU CLIENT, étape 2c-5a (cahier 2c-5 v2 §6.1 ; Q2 = A, le
+       jour et la façon) : À LA FIN de la phrase des devis, avant son point —
+       « et, si vous la notez, la réponse de votre client à un devis validé
+       (accepté, refusé, ou des modifications demandées), le jour où vous
+       avez eu son accord et de quelle façon, et la date à laquelle Opus a
+       enregistré votre note » —, mot pour mot le fragment du cahier. Les
+       colonnes de `devis_suites` (section 57.2), chacune lue dans le schéma
+       par `verifier-legal` : `suite`, `accord_le`, `accord_moyen`, `note_le`
+       (posée par la base). La phrase reste UNE phrase : `verifier-legal` la
+       découpe de « devis, en préparation ou validés » au point suivant. Elle
+       est avant « Aucun écran d’Opus ne les montre », qui la couvre : une
+       seule politique, `pro_id in (select mes_entreprises())`, rien pour
+       l'administration ni pour `anon`. */
     texte: 'Votre adresse électronique et votre mot de passe (chiffré : '
       + 'personne, chez Opus, ne peut le lire). Votre nom, votre ville et '
       + 'votre code postal. Les coordonnées géographiques APPROXIMATIVES de '
@@ -2234,7 +2324,10 @@ export const CONFIDENTIALITE = [
       + 'lignes — et, pour chacune, si c’est une réparation urgente expressément demandée par le '
       + 'client —, leurs prix et leurs totaux, le client de votre carnet auquel ils '
       + 'sont rattachés et, s’il y a lieu, la demande ou l’urgence d’où ils viennent, et, pour un '
-      + 'devis validé, son numéro et sa date de validation. Quand vous validez un devis, Opus en '
+      + 'devis validé, son numéro et sa date de validation, et, si vous la notez, la réponse de '
+      + 'votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour '
+      + 'où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré '
+      + 'votre note. Quand vous validez un devis, Opus en '
       + 'garde aussi une copie figée : ce qui compose sa page ce jour-là — votre entreprise, votre '
       + 'client, ses lignes, ses totaux, sa présentation, l’emplacement dans vos espaces privés de '
       + 'votre logo et des pièces qu’elle cite, et les réponses qui décident de ce qu’elle porte, '
@@ -2392,7 +2485,16 @@ export const CONFIDENTIALITE = [
        peut changer avant qu'il parte, et reçoit de la feuille l'identifiant
        de l'application choisie, qu'il n'affiche ni ne garde
        (`issueDuPartage`) — d'où « tel que vous l’envoyez » et « ne garde
-       pas ». */
+       pas ».
+
+       ÉTAPE 2c-5a (cahier 2c-5 v2 §6.1) : une phrase à la fin, mot pour mot
+       celle du cahier — « Opus ne recueille pas la signature de votre
+       client : quand vous notez qu’il a accepté un devis, c’est votre
+       déclaration. » Vrai : la note se pose d'un appui de l'artisan
+       (`noterLaReponse`), et aucune table ne garde une signature ni une
+       copie de l'accord (Q2 = A). « Qu’il a accepté » est dans une phrase
+       permise de la règle de 2c-5 (`PERMISES_2C5`) : c'est ce que l'artisan
+       note, jamais ce qu'Opus affirme. */
     texte: 'Aucune publicité ciblée, aucun traceur publicitaire, aucun outil '
       + 'de mesure d’audience tiers. Opus ne vend ni ne loue vos données à '
       + 'personne. Votre position n’est jamais relevée par votre téléphone, et la carte '
@@ -2400,7 +2502,9 @@ export const CONFIDENTIALITE = [
       + 'établissement telle que le répertoire Sirene la publie est conservée dans un '
       + 'espace privé, lisible par vous et l’administration d’Opus ; elle ne s’affiche '
       + 'qu’à vous, dans « Mon entreprise ». Quand vous envoyez un devis, Opus ne sait pas à qui, '
-      + 'ne voit pas le message tel que vous l’envoyez, et ne garde pas l’application choisie.',
+      + 'ne voit pas le message tel que vous l’envoyez, et ne garde pas l’application choisie. '
+      + 'Opus ne recueille pas la signature de votre client : quand vous notez qu’il a accepté un '
+      + 'devis, c’est votre déclaration.',
   },
   {
     titre: 'Vos documents professionnels',
@@ -2451,7 +2555,13 @@ export const CONFIDENTIALITE = [
        s'imprime alors que VIES ne le reconnaît pas. La phrase est récrite
        ENTIÈRE, et la déclaration a sa propre base. Le compte des contrôles
        restés sans réponse (décision P5 du 09/11) est un traitement nouveau,
-       que le cahier ne nommait pas ici : il a sa phrase, et sa base. */
+       que le cahier ne nommait pas ici : il a sa phrase, et sa base.
+
+       ÉTAPE 2c-5a (cahier 2c-5 v2 §6.1) : une phrase APRÈS celle de 2c-4 (le
+       téléchargement pour l'envoi), et avant la remise en avant — « Noter
+       la réponse de votre client à un devis validé, et garder cette note :
+       exécution du contrat. » Mot pour mot la phrase du cahier ; la note
+       est un service rendu à l'artisan (classer ses devis), rien d'autre. */
     texte: 'Faire fonctionner le service et votre compte : exécution du '
       + 'contrat. Modérer les contenus et prévenir les fraudes : intérêt '
       + 'légitime, et obligation légale pour un service en ligne ouvert au '
@@ -2479,7 +2589,8 @@ export const CONFIDENTIALITE = [
       + 'fait d’un devis un document daté qui ne change plus — et intérêt légitime à ce qu’un numéro '
       + 'ne soit jamais donné deux fois dans votre compte. Télécharger sur votre téléphone le document '
       + 'd’un devis validé et ses pièces, pour que vous les transmettiez à votre client : exécution '
-      + 'du contrat. Remettre en avant vos publications et appliquer ses limites '
+      + 'du contrat. Noter la réponse de votre client à un devis validé, et garder cette note : '
+      + 'exécution du contrat. Remettre en avant vos publications et appliquer ses limites '
       + '— une fois tous les sept jours par publication, trois sur sept jours par '
       + 'professionnel — : exécution du contrat.',
   },
@@ -2630,7 +2741,17 @@ export const CONFIDENTIALITE = [
        validé part chez le client avec son nom, et la copie y reste. Une
        phrase dans CHAQUE branche, juste après la garantie (la branche
        affichée) ou après « … les efface sur demande. » (celle du contrat, à
-       la troisième personne). */
+       la troisième personne).
+
+       LA RÉPONSE NOTÉE ENTRE DANS LA BRANCHE DU CONTRAT (étape 2c-5a,
+       cahier 2c-5 v2 §6.1, DROIT-17 : l'article 28.3 du RGPD veut « le
+       type de données ») : « …, les devis qu’il prépare, la réponse de ses
+       clients qu’il y note et, quand une phrase y nomme un client, sa base
+       de postes, contiennent des données personnelles sur des tiers ». Elle
+       ne s'affiche pas tant que `contratSousTraitance` est faux ; la branche
+       affichée parle déjà des devis de l'artisan, que la réponse suit.
+       Décidé contre la copie figée de l'inventaire de la base de postes
+       (`verifier-legal`), EN LE DISANT. */
     texte: !EDITEUR.contratSousTraitance
       ? 'Si vous êtes artisan, Opus vous permet de tenir un carnet de '
         + 'clients et de préparer des devis. Un devis se rattache à une fiche '
@@ -2665,8 +2786,8 @@ export const CONFIDENTIALITE = [
         + 'qui part, c’est l’adresse que vous tapez, et rien d’autre : '
         + 'jamais le nom de votre client, jamais son téléphone, jamais le '
         + 'fait que ce soit un client.'
-      : 'Le carnet de clients d’un artisan, les devis qu’il prépare et, quand une phrase y nomme un '
-        + 'client, sa base de postes, contiennent des données '
+      : 'Le carnet de clients d’un artisan, les devis qu’il prépare, la réponse de ses clients qu’il '
+        + 'y note et, quand une phrase y nomme un client, sa base de postes, contiennent des données '
         + 'personnelles sur des tiers. L’artisan en est le responsable du '
         + 'traitement ; l’éditeur d’Opus agit comme sous-traitant au sens '
         + 'de l’article 28 du RGPD, dans les limites fixées par le contrat '
@@ -2782,7 +2903,13 @@ export const CONFIDENTIALITE = [
        part avec le compte (la fonction Edge `compte` vide le dossier du
        compte). C'était déjà vrai des attestations, et les textes le
        taisaient. La phrase du cahier, mot pour mot ; aucune durée n'est
-       promise au-delà du compte. */
+       promise au-delà du compte.
+
+       ÉTAPE 2c-5a (cahier 2c-5 v2 §6.1) : une phrase après celle du
+       compteur — « Une réponse que vous notez suit son devis. » — et AUCUNE
+       durée : la réponse part avec son devis (`on delete cascade` sur
+       `(devis_id, pro_id)`), donc avec le compte ; la purge à un an est
+       reportée (Q6 = A). */
     texte: 'Vos données sont conservées tant que votre compte existe. Mais quand une AUTRE '
       + 'personne supprime son compte, ce qui n’existait qu’avec elle part avec lui : vos '
       + 'conversations avec elle, vos propres messages compris ; les commentaires sous ses '
@@ -2813,7 +2940,7 @@ export const CONFIDENTIALITE = [
       + 'postes aussi ; supprimer un devis ne retire pas les phrases '
       + 'que vous en avez rangées dans votre base. Le compteur des numéros de vos devis reste tant '
       + 'que votre compte existe, pour qu’un numéro ne soit jamais redonné à un autre devis de ce '
-      + 'compte, et part avec lui. Si '
+      + 'compte, et part avec lui. Une réponse que vous notez suit son devis. Si '
       + 'l’administration a retiré une entreprise à votre compte, son numéro SIREN '
       + 'reste en outre réservé, sans aucune autre information, jusqu’à ce que son '
       + 'titulaire en obtienne le rattachement : sans cela, il suffirait de '

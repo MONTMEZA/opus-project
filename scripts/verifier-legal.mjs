@@ -1850,7 +1850,10 @@ console.log('\nLa base de postes : ce que les textes en disent (lot P)');
     ['Pour vos tarifs, vos prix et votre base de postes, l’éditeur prend en plus un engagement', 'le renvoi vers l’engagement'],
     ['Vous proposer, pendant que vous chiffrez, les phrases et les prix de référence', 'la finalité, étroite'],
     ['Il en va de même d’une phrase de votre base de postes qui nommerait un client', 'les rôles (branche affichée)'],
-    ['Le carnet de clients d’un artisan, les devis qu’il prépare et, quand une phrase y nomme un client, sa base de postes',
+    /* 2c-5a (cahier 2c-5 v2 §6.1, DROIT-17), CHANGÉ EN LE DISANT : la
+       branche du contrat nomme aussi la réponse que l'artisan note — le
+       début relu gagne « , la réponse de ses clients qu’il y note ». */
+    ['Le carnet de clients d’un artisan, les devis qu’il prépare, la réponse de ses clients qu’il y note et, quand une phrase y nomme un client, sa base de postes',
       'les rôles (branche du contrat de sous-traitance)'],
     ['Pour effacer les données de ce client, supprimez aussi ses devis', 'l’effacement d’un client'],
     ['Votre base de postes aussi ; supprimer un devis ne retire pas les phrases', 'combien de temps'],
@@ -2575,9 +2578,13 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
        « vos devis, en préparation ou validés, sont conservés… », « un devis
        validé garde avec lui sa copie figée et son document », et une phrase
        sur le compteur des numéros, qui reste tant que le compte existe et
-       part avec lui. Rien d'autre (empreinte d'avant : 539a2591…). */
+       part avec lui. Rien d'autre (empreinte d'avant : 539a2591…).
+       Étape 2c-5a (cahier 2c-5 v2 §6.1), CHANGÉE EN LE DISANT : une phrase
+       après celle du compteur, « Une réponse que vous notez suit son
+       devis. », sans aucune durée (Q6 = A). Rien d'autre (empreinte
+       d'avant : d93e2e03…). Gardée en toutes lettres par « Étape 2c-5a ». */
     'CONFIDENTIALITE:Combien de temps': [section(CONFIDENTIALITE, 'Combien de temps').split(CE_QUI_RESTE_EN_LIGNE).join('[CE_QUI_RESTE_EN_LIGNE]'),
-      'd93e2e038c2997b9d78584298069f84954825c355adee0ca8398db0c894f4178'],
+      '83c6923ab1080e28304ec50125bc7233e3f8832aef975b069c0cfcd2ff4140d3'],
     /* Étape M2 (05/12/2026) : « Vos droits » sert `EXCLUSIONS_DE_L_EXPORT`
        telle quelle, qui gagne l'exception d'un fichier retiré (plus bas) ;
        rien d'autre (empreinte d'avant : 5601e935…).
@@ -2706,9 +2713,17 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
        le compteur, avant la base de postes ; et « Votre logo et les
        documents de vos devis validés, eux, sont rangés dans des espaces
        privés à part ». Gardés en toutes lettres par les sections « Étape
-       2b-6 » et « Étape M2 » (empreinte d'avant : e1a79ba8…, celle de M2). */
+       2b-6 » et « Étape M2 » (empreinte d'avant : e1a79ba8…, celle de M2).
+       Étape 2c-5a (cahier 2c-5 v2 §6.1, Q2 = A), CHANGÉE EN LE DISANT : à
+       la fin de la phrase des devis, avant son point, « et, si vous la
+       notez, la réponse de votre client à un devis validé (accepté, refusé,
+       ou des modifications demandées), le jour où vous avez eu son accord et
+       de quelle façon, et la date à laquelle Opus a enregistré votre note ».
+       Rien d'autre (empreinte d'avant : ae25609c…, celle de 2c-3b-4b).
+       Gardée en toutes lettres par « Étape 2b-6 » (la phrase des devis,
+       entière) et « Étape 2c-5a » (colonne par colonne). */
     'CONFIDENTIALITE:Ce que nous collectons': [section(CONFIDENTIALITE, 'Ce que nous collectons'),
-      'ae25609c986420933b8cb52dbc512070e7debb499b948751ee18d1588a652257'],
+      'cda3cc722a602bb62445814cbd6e8ea685db5f4a69ee9cc2e70475fb59f07c48'],
     /* Étape M2 du lot S-d (02/11/2026) : la section qui dit qui lit quoi.
        Étape « modèles et logo », M2 (05/12/2026, cahier M2 §6.4) : « vos
        justificatifs, les pièces jointes des messages et le logo de vos
@@ -3994,16 +4009,22 @@ console.log('\nÉtape 2b-6 — le label RGE et les sous-traitants : les textes e
   const FRAGMENT_ENERGIE = 'les travaux d’économies d’énergie ou d’énergie renouvelable qu’ils comportent, ceux pour lesquels vous déclarez ne pas détenir de label RGE, et si une autre entreprise fera une partie ou la totalité de leurs travaux, et laquelle';
   const PHRASE_DEVIS = 'et vos devis, en préparation ou validés, eux-mêmes : leur objet, le lieu et le délai des travaux, une éventuelle retenue de garantie, leur réduction, leur acompte et sa nature, leur durée de validité, s’ils sont gratuits ou payants, et ce que coûte un devis payant, à quel titre le client commande, si les travaux portent sur un bâtiment neuf ou une transformation importante (et la date à laquelle vous l’avez confirmé), et s’ils font partie d’un chantier qui crée un bâtiment neuf, pour la TVA, si leurs travaux peuvent engager votre garantie décennale, quand l’acompte ou les arrhes sont payés, s’il s’agit ou non de travaux sur un bâtiment ou de jardinage, ce que deviendront leurs déchets (quantité, tri, lieux de dépôt, coût estimé), '
     + `${FRAGMENT_ENERGIE}, leurs lignes — et, pour chacune, si c’est une réparation urgente expressément demandée par le client —, leurs prix et leurs totaux, le client de votre carnet auquel ils sont rattachés et, s’il y a lieu, la demande ou l’urgence d’où ils viennent, `
-    + 'et, pour un devis validé, son numéro et sa date de validation.';
-  verifier('« Ce que nous collectons (devis) » porte, mot pour mot et ENTIÈRE, la phrase des devis (2a, 2b-2 à 2b-6, et le numéro et la date de validation de 2c-3b-4b)',
+    + 'et, pour un devis validé, son numéro et sa date de validation, '
+    /* 2c-5a (cahier 2c-5 v2 §6.1, Q2 = A), CHANGÉE EN LE DISANT : la
+       réponse notée, à la fin, avant le point — la phrase reste UNE phrase. */
+    + 'et, si vous la notez, la réponse de votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré votre note.';
+  verifier('« Ce que nous collectons (devis) » porte, mot pour mot et ENTIÈRE, la phrase des devis (2a, 2b-2 à 2b-6, le numéro et la date de validation de 2c-3b-4b, et la réponse notée de 2c-5a)',
     collecte.includes(PHRASE_DEVIS), `attendu : « …${PHRASE_DEVIS.slice(720, 980)}… »`);
   /* …UNE phrase : `NOMMEES_DEVIS` (section 2b-2) la découpe de « devis, en
      préparation ou validés » au point suivant ; un point au milieu en
      couperait la fin, et les colonnes nommées après lui seraient déclarées
      absentes. Depuis 2c-3b-4b, elle finit par « sa date de validation » :
      c'est là que les quatre colonnes de la validation sont nommées. */
-  verifier('…et elle reste UNE phrase (aucun « . » avant sa fin) : la découpe de `NOMMEES_DEVIS` va jusqu’à « son numéro et sa date de validation »',
-    PHRASE_DEVIS.indexOf('. ') < 0 && PHRASE_DEVIS.endsWith('d’où ils viennent, et, pour un devis validé, son numéro et sa date de validation.'));
+  /* 2c-5a, CHANGÉ EN LE DISANT : la phrase finit désormais par la réponse
+     notée (« … la date à laquelle Opus a enregistré votre note ») ; « son
+     numéro et sa date de validation » reste JUSTE avant elle. */
+  verifier('…et elle reste UNE phrase (aucun « . » avant sa fin) : la découpe de `NOMMEES_DEVIS` va jusqu’à « la date à laquelle Opus a enregistré votre note », après « son numéro et sa date de validation »',
+    PHRASE_DEVIS.indexOf('. ') < 0 && PHRASE_DEVIS.endsWith('d’où ils viennent, et, pour un devis validé, son numéro et sa date de validation, et, si vous la notez, la réponse de votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré votre note.'));
   const iDevis6 = collecte.indexOf('devis, en préparation ou validés');
   const REPERES = ['ce que deviendront leurs déchets (quantité, tri, lieux de dépôt, coût estimé)', FRAGMENT_ENERGIE,
     'leurs lignes', 'leurs prix et leurs totaux', 'base de postes'];
@@ -4609,17 +4630,26 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
      22/12/2026 (`docs/travail-2c-4/7-questions.md`) — « Avec « Envoyer à
      votre client », c’est vous qui transmettez… n’en garde aucune trace. »
      Rien d'autre ; la CGU entière reste jugée par la règle de 4b (plus bas),
-     et cette phrase ne porte aucun de ses mots. */
+     et cette phrase ne porte aucun de ses mots.
+     2c-5a (cahier 2c-5 v2 §6.2), CHANGÉE EN LE DISANT : JUSTE AVANT la phrase
+     du 22/12, la phrase APPROUVÉE MOT POUR MOT par le propriétaire le
+     27/12/2026 (`docs/travail-2c-5/8-reponses.md`) — « Vous pouvez noter la
+     réponse de votre client… Opus ne garde aucun devis au-delà de votre
+     compte. » Celle du 22/12 reste la dernière ; la section « Étape 2c-5a »,
+     plus bas, tient la phrase nouvelle à sa place. */
   const CGU_VOS_DEVIS = 'Les informations que vous avez déclarées dans Opus et que vos devis impriment — celles de « Mon entreprise », de la '
     + 'fiche de votre client et du devis lui-même — y figurent sous votre responsabilité. C’est vous qui validez chaque devis, avec « Valider '
     + 'et numéroter » : il prend alors un numéro et la date du jour, et il ne se modifie plus. Vous pouvez le supprimer ; son numéro n’est '
     + 'redonné à aucun autre devis de ce compte. Un devis validé pendant l’essai d’Opus porte « Document d’essai — sans valeur » sur chaque '
-    + 'page, et le garde. Avec « Envoyer à votre client », c’est vous qui transmettez, sous votre responsabilité, le document d’un devis '
+    + 'page, et le garde. Vous pouvez noter la réponse de votre client à un devis validé : accepté, refusé, ou des modifications demandées, '
+    + 'et le jour où vous avez eu son accord. Cette note est la vôtre : Opus ne sait pas si elle est exacte, et elle ne prouve pas l’accord '
+    + 'de votre client ; ce qui peut le prouver, c’est d’abord ce qu’il vous a lui-même signé ou écrit : gardez-le. Opus ne garde aucun '
+    + 'devis au-delà de votre compte. Avec « Envoyer à votre client », c’est vous qui transmettez, sous votre responsabilité, le document d’un devis '
     + 'validé et ses pièces, par l’application de votre téléphone que vous choisissez — y compris quand Opus vous signale qu’une pièce '
     + 'manque ou qu’une attestation a pris fin ; Opus ne l’envoie pas lui-même, ne sait pas s’il est arrivé, et n’en garde aucune trace.';
   const titresCgu = CGU.map((b) => b.titre);
   const iVos = titresCgu.indexOf('Vos devis');
-  verifier('la CGU « Vos devis », MOT POUR MOT (approuvée le 16/12, et sa dernière phrase le 22/12), juste après « Votre logo » et avant « Ce qui est interdit »',
+  verifier('la CGU « Vos devis », MOT POUR MOT (approuvée le 16/12, l’avant-dernière phrase le 27/12, la dernière le 22/12), juste après « Votre logo » et avant « Ce qui est interdit »',
     bloc(CGU, 'Vos devis') === CGU_VOS_DEVIS && iVos > 0 && titresCgu[iVos - 1] === 'Votre logo' && titresCgu[iVos + 1] === 'Ce qui est interdit',
     `${JSON.stringify(titresCgu.slice(Math.max(0, iVos - 1), iVos + 2))} : « ${bloc(CGU, 'Vos devis').slice(0, 80)}… »`);
 
@@ -4634,7 +4664,10 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
     + 'dernier numéro donné à vos devis.';
   const PHRASES_E2 = {
     'collecte (1)': ['Ce que nous collectons', collecte, 'et vos devis, en préparation ou validés, eux-mêmes :'],
-    'collecte (2)': ['Ce que nous collectons', collecte, `et, s’il y a lieu, la demande ou l’urgence d’où ils viennent, et, pour un devis validé, son numéro et sa date de validation. ${FIGEE} Et votre base de postes`],
+    /* 2c-5a (cahier 2c-5 v2 §6.1), CHANGÉ EN LE DISANT : entre « sa date
+       de validation » et la copie figée, la réponse notée, qui finit la
+       phrase des devis. */
+    'collecte (2)': ['Ce que nous collectons', collecte, `et, s’il y a lieu, la demande ou l’urgence d’où ils viennent, et, pour un devis validé, son numéro et sa date de validation, et, si vous la notez, la réponse de votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré votre note. ${FIGEE} Et votre base de postes`],
     'pourquoi': ['Pourquoi, et sur quelle base', bloc(CONFIDENTIALITE, 'Pourquoi, et sur quelle base'),
       'Garder la présentation de vos devis et votre logo, et imprimer ce logo sur vos devis : exécution du contrat. Valider et numéroter vos devis, garder leur copie figée, leur document et le compteur de leurs numéros : exécution du contrat — c’est ce qui fait d’un devis un document daté qui ne change plus — et intérêt légitime à ce qu’un numéro ne soit jamais donné deux fois dans votre compte.'],
     'décision automatique': ['Une décision automatique, et comment la faire revoir', bloc(CONFIDENTIALITE, 'Une décision automatique, et comment la faire revoir'),
@@ -4878,21 +4911,27 @@ console.log('\nÉtape 2c-4b — envoyer un devis à son client : la version, son
     + 'quelqu’un ») — et jamais après demain (M-7)',
   /^\d{4}-\d{2}-\d{2}$/.test(VERSION) && VERSION > '2026-12-17' && VERSION <= demain, `VERSION = ${VERSION}`);
 
-  /* N24 (2c-4) : le bloc d'historique SUIT IMMÉDIATEMENT `VERSION`, porte la
-     date de la version (« JJ/MM/AAAA — ENVOYER UN DEVIS À SON CLIENT (étape
-     2c-4 »), nomme ses faits, et il est suivi de « VERSION PRÉCÉDENTE :
-     '2026-12-17' ». */
-  const iVersion = sourceLegal.indexOf(`export const VERSION = '${VERSION}';`);
-  const apresVersion = iVersion < 0 ? '' : sourceLegal.slice(iVersion + `export const VERSION = '${VERSION}';`.length).trimStart();
+  /* N24 (2c-4) : le bloc d'historique de 2c-4 porte sa date (« 22/12/2026 —
+     ENVOYER UN DEVIS À SON CLIENT (étape 2c-4 »), nomme ses faits, et il est
+     suivi de « VERSION PRÉCÉDENTE : '2026-12-17' ».
+     2c-5a (cahier 2c-5 v2 §6.4), CHANGÉ EN LE DISANT : depuis que `VERSION`
+     a monté (2c-5a), ce bloc ne suit plus `VERSION` : il suit « VERSION
+     PRÉCÉDENTE : '2026-12-22' », qui suit le bloc de 2c-5a — comme celui de
+     2c-3b-4b depuis 2c-4 ; la section « Étape 2c-5a », plus bas, tient le
+     bloc qui suit `VERSION`. Sa date est désormais écrite en dur : celle de
+     la version de 2c-4, le 22/12/2026. */
+  const ancre2c4 = "/* VERSION PRÉCÉDENTE : '2026-12-22'. */";
+  const iVersion = sourceLegal.indexOf(ancre2c4);
+  const apresVersion = iVersion < 0 ? '' : sourceLegal.slice(iVersion + ancre2c4.length).trimStart();
   const finHist = apresVersion.startsWith('/*') ? apresVersion.indexOf('*/') : -1;
   const histoire = finHist < 0 ? '' : plat(apresVersion.slice(0, finHist));
-  const dateFr = /^\d{4}-\d{2}-\d{2}$/.test(VERSION) ? VERSION.split('-').reverse().join('/') : '';
+  const dateFr = '22/12/2026';
   const ATTENDUS_HISTOIRE = ['ENVOYER UN DEVIS À SON CLIENT (étape 2c-4', 'AUCUNE migration', 'UN GESTE NOUVEAU, CELUI DE L\'ARTISAN',
     '« Envoyer à votre client »', 'feuille de partage', 'CE QU\'OPUS NE VOIT PAS ET NE GARDE PAS', 'LES FICHIERS PRÉPARÉS',
     'jamais à la réponse de la feuille', 'UNE BASE LÉGALE', 'LE JUSTIFICATIF D\'UN SOUS-TRAITANT PART', 'LA COPIE RESTE CHEZ LE CLIENT',
     '« BLOQUER QUELQU\'UN »', '« VOS DEVIS », À LA FIN', 'approuvée le 22/12, mot pour mot', 'Q3', 'Q4', "RIEN D'AUTRE",
     '« Ce que nous collectons » ne change pas', 'LA MÊME LIMITE', '2019/1150', 'ré-accepter'];
-  verifier('N24 (2c-4) le bloc d’historique « ENVOYER UN DEVIS À SON CLIENT » suit IMMÉDIATEMENT `VERSION`, porte sa date, nomme les faits '
+  verifier('N24 (2c-4) le bloc d’historique « ENVOYER UN DEVIS À SON CLIENT » suit IMMÉDIATEMENT « VERSION PRÉCÉDENTE : \'2026-12-22\' » (2c-5a), porte sa date, nomme les faits '
     + '(le geste de l’artisan, ce qu’Opus ne voit pas, les fichiers préparés et leur effacement, la base légale, le justificatif d’un '
     + 'sous-traitant, la copie qui reste, le blocage, « Vos devis », Q3 et Q4, « RIEN D’AUTRE », la limite connue) — et il est suivi de '
     + '« VERSION PRÉCÉDENTE : \'2026-12-17\' »',
@@ -4900,7 +4939,7 @@ console.log('\nÉtape 2c-4b — envoyer un devis à son client : la version, son
     && ATTENDUS_HISTOIRE.every((x) => histoire.includes(x))
     && apresVersion.slice(finHist + 2).trimStart().startsWith("/* VERSION PRÉCÉDENTE : '2026-12-17'. */"),
   histoire ? ATTENDUS_HISTOIRE.filter((x) => !histoire.includes(x)).map((x) => `« ${x} » manque`).join(' · ') || `le début ou la suite (${dateFr})`
-    : 'aucun bloc juste après VERSION');
+    : 'aucun bloc juste après « VERSION PRÉCÉDENTE : \'2026-12-22\' »');
 
   /* CHAQUE PHRASE DE §8.2, EN TOUTES LETTRES, à SA place : son texte, et
      le FRAGMENT qui la précède immédiatement (la phrase ne s'insère pas
@@ -4925,7 +4964,11 @@ console.log('\nÉtape 2c-4b — envoyer un devis à son client : la version, son
     } catch (e) { return ''; }
   })();
   const PHRASES_2C4 = {
-    'CGU « Vos devis »': [bloc(CGU, 'Vos devis'), 'page, et le garde.',
+    /* 2c-5a (cahier 2c-5 v2 §6.2, DROIT-15), CHANGÉ EN LE DISANT : la phrase
+       de 2c-4 suit désormais la phrase de 2c-5a, dont la fin devient son
+       fragment ; « page, et le garde. » précède la phrase de 2c-5a (tenu
+       par la section « Étape 2c-5a »). */
+    'CGU « Vos devis »': [bloc(CGU, 'Vos devis'), 'Opus ne garde aucun devis au-delà de votre compte.',
       'Avec « Envoyer à votre client », c’est vous qui transmettez, sous votre responsabilité, le document d’un devis validé et ses pièces, par l’application de votre téléphone que vous choisissez — y compris quand Opus vous signale qu’une pièce manque ou qu’une attestation a pris fin ; Opus ne l’envoie pas lui-même, ne sait pas s’il est arrivé, et n’en garde aucune trace.'],
     'CGU « Bloquer quelqu’un »': [bloc(CGU, 'Bloquer quelqu’un'), 'et l’artisan qu’il concerne le lit toujours.',
       'Envoyer un devis déjà validé passe par les applications de votre téléphone, hors d’Opus : le blocage ne l’arrête pas.'],
@@ -4979,10 +5022,20 @@ console.log('\nÉtape 2c-4b — envoyer un devis à son client : la version, son
      AFFICHÉE (`EDITEUR.contratSousTraitance` faux). */
   const { createHash } = await import('node:crypto');
   const empreinte = (t) => createHash('sha256').update(String(t).replace(/\s+/g, ' ').trim()).digest('hex');
+  /* 2c-5a (cahier 2c-5 v2 §6.1, §7.3), CHANGÉES EN LE DISANT : « Ce que
+     nous ne collectons pas » gagne, à la fin, « Opus ne recueille pas la
+     signature de votre client : quand vous notez qu’il a accepté un devis,
+     c’est votre déclaration. » (empreinte d'avant : fe979f3e…) ; « Pourquoi,
+     et sur quelle base », après la phrase de 2c-4, « Noter la réponse de
+     votre client à un devis validé, et garder cette note : exécution du
+     contrat. » (empreinte d'avant : 409da8af…). Rien d'autre ; les deux
+     phrases sont tenues en toutes lettres par « Étape 2c-5a ». « Les clients
+     que vous enregistrez » ne change pas : sa branche AFFICHÉE est la même
+     (la réponse entre dans la branche du contrat, qui ne s'affiche pas). */
   const EMPREINTES_2C4 = {
-    'Ce que nous ne collectons pas': 'fe979f3e7e83a77431dd38e33b54f3af0e0c482587d5c1f3b7bd510ff518dee3',
+    'Ce que nous ne collectons pas': 'b9381dc389f7ab73afc5038047bafd28c12dd79ccc7211dd5fae263102444e41',
     'Vos documents professionnels': '782c1261c88c658a2433dbdc306793f9b8ed11578a852926f8c3574978223121',
-    'Pourquoi, et sur quelle base': '409da8afb5ad1207cfae3519d34e4a8a7406b69bfa49210a84f07f1530bda02d',
+    'Pourquoi, et sur quelle base': 'b7c487def845143ed0812beeed8acafc3dedb6867a66acaea5b08783f98da0ec',
     'Les clients que vous enregistrez': '1feb8c7c4f8af580881a2d6c8ea849527f2905666efd6eac98096db819cb7c60',
   };
   for (const [titre, attendue] of Object.entries(EMPREINTES_2C4)) {
@@ -5214,6 +5267,342 @@ console.log('\nÉtape 2c-4b — envoyer un devis à son client : la version, son
   fausses.length === 0 && composeFaux.some((t) => passagesRefuses('sortie du volet', neutre(t)).length > 0)
     && passagesRefuses('sortie du volet', ligneTapee).length > 0 && passagesRefuses('sortie du volet', neutre(ligneTapee)).length === 0,
   fausses.join(' · '));
+}
+
+/* ================================================================== */
+/*  2c-5a (cahier 2c-5 v2 §6, §7.2) — LA RÉPONSE DU CLIENT : la version */
+/*  et son bloc d'historique ; la phrase de « Vos devis » APPROUVÉE MOT */
+/*  POUR MOT par le propriétaire le 27/12/2026 (`docs/travail-2c-5/     */
+/*  8-reponses.md`), JUSTE AVANT celle du 22/12, qui reste la dernière ; */
+/*  chaque phrase de §6.1 en toutes lettres, À SA PLACE ; les colonnes  */
+/*  de `devis_suites` nommées dans la phrase des devis ; l'écran de     */
+/*  suppression du compte ; et la règle de vocabulaire de 2c-5 (§6.3),  */
+/*  sur la liste FERMÉE `TEXTES_2C5`, avec ses phrases permises écrites */
+/*  en toutes lettres (`PERMISES_2C5`), chacune qui SERT.                */
+/* ================================================================== */
+console.log('\nÉtape 2c-5a — la réponse du client : la version, son historique, chaque phrase à sa place, et la règle de vocabulaire de 2c-5');
+{
+  const plat = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const bloc = (liste, titre) => (liste.find((b) => b.titre === titre) || {}).texte || '';
+  const sourceLegal = readFileSync('src/data/legal.js', 'utf8');
+  const constanteLegal = (nom) => {
+    const m = new RegExp(`\\nconst ${nom} = ((?:'(?:[^'\\\\]|\\\\.)*'\\s*\\+?\\s*)+);`).exec(sourceLegal);
+    return m ? Function(`return ${m[1]}`)() : null;
+  };
+
+  /* S64 (2c-5a) : une version NOUVELLE — jamais celle de 2c-4 (la règle du
+     24/10) —, et jamais plus loin que le lendemain (M-7). Une donnée
+     nouvelle est collectée (la réponse notée) : c'est un changement de
+     fond. */
+  const demain = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
+  verifier('S64 (2c-5a) VERSION est plus récente que celle de 2c-4 (2026-12-22) — une donnée nouvelle collectée (la réponse notée), une '
+    + 'phrase de « Vos devis » — et jamais après demain (M-7)',
+  /^\d{4}-\d{2}-\d{2}$/.test(VERSION) && VERSION > '2026-12-22' && VERSION <= demain, `VERSION = ${VERSION}`);
+
+  /* N24 (2c-5a) : le bloc d'historique SUIT IMMÉDIATEMENT `VERSION`, porte
+     la date de la version (« JJ/MM/AAAA — LA RÉPONSE DU CLIENT (étape
+     2c-5a »), nomme ses faits, et il est suivi de « VERSION PRÉCÉDENTE :
+     '2026-12-22' ». */
+  const iVersion = sourceLegal.indexOf(`export const VERSION = '${VERSION}';`);
+  const apresVersion = iVersion < 0 ? '' : sourceLegal.slice(iVersion + `export const VERSION = '${VERSION}';`.length).trimStart();
+  const finHist = apresVersion.startsWith('/*') ? apresVersion.indexOf('*/') : -1;
+  const histoire = finHist < 0 ? '' : plat(apresVersion.slice(0, finHist));
+  const dateFr = /^\d{4}-\d{2}-\d{2}$/.test(VERSION) ? VERSION.split('-').reverse().join('/') : '';
+  const ATTENDUS_HISTOIRE = ['LA RÉPONSE DU CLIENT (étape 2c-5a', 'section 57', 'UNE DONNÉE NOUVELLE COLLECTÉE', '`devis_suites.suite`',
+    '`accord_le`', '`accord_moyen`', '`note_le`', 'UNE BASE LÉGALE', 'CE QU\'OPUS NE RECUEILLE PAS', 'LA DURÉE', 'LE CONTRAT DE SOUS-TRAITANCE',
+    'DROIT-17', '« VOS DEVIS »', 'approuvée le 27/12, mot pour mot', 'JUSTE AVANT', 'L\'ÉCRAN DE SUPPRESSION DU COMPTE', 'suppressionCompte',
+    "RIEN D'AUTRE", 'aucune décision automatique', 'Q6', 'LA MÊME LIMITE', '2019/1150', 'ré-accepter'];
+  verifier('N24 (2c-5a) le bloc d’historique « LA RÉPONSE DU CLIENT » suit IMMÉDIATEMENT `VERSION`, porte sa date, nomme les faits (la '
+    + 'donnée nouvelle, colonne par colonne, la base légale, la signature qu’Opus ne recueille pas, la durée, le contrat, « Vos devis », '
+    + 'l’écran de suppression, « RIEN D’AUTRE », la limite connue) — et il est suivi de « VERSION PRÉCÉDENTE : \'2026-12-22\' »',
+  dateFr !== '' && histoire.startsWith(`/* ${dateFr} — LA RÉPONSE DU CLIENT (étape 2c-5a`)
+    && ATTENDUS_HISTOIRE.every((x) => histoire.includes(x))
+    && apresVersion.slice(finHist + 2).trimStart().startsWith("/* VERSION PRÉCÉDENTE : '2026-12-22'. */"),
+  histoire ? ATTENDUS_HISTOIRE.filter((x) => !histoire.includes(x)).map((x) => `« ${x} » manque`).join(' · ') || `le début ou la suite (${dateFr})`
+    : 'aucun bloc juste après VERSION');
+
+  /* LA PHRASE DE LA CGU, APPROUVÉE MOT POUR MOT le 27/12/2026 — écrite ici
+     EN TOUTES LETTRES, et relue dans `8-reponses.md` (la citation entre
+     « > ») : une retouche de l'une sans l'autre rougit. */
+  const CGU_2C5A = 'Vous pouvez noter la réponse de votre client à un devis validé : accepté, refusé, ou des modifications demandées, et le jour '
+    + 'où vous avez eu son accord. Cette note est la vôtre : Opus ne sait pas si elle est exacte, et elle ne prouve pas l’accord de votre '
+    + 'client ; ce qui peut le prouver, c’est d’abord ce qu’il vous a lui-même signé ou écrit : gardez-le. Opus ne garde aucun devis '
+    + 'au-delà de votre compte.';
+  const reponses = readFileSync('docs/travail-2c-5/8-reponses.md', 'utf8');
+  const citation = plat(((reponses.split('## La phrase approuvée mot pour mot (2c-5a)')[1] || '').split('(Apostrophes')[0] || '')
+    .split('\n').filter((l) => l.startsWith('>')).map((l) => l.replace(/^>\s?/, '')).join(' '));
+  verifier('la phrase de « Vos devis » de 2c-5a est, au caractère près, celle APPROUVÉE le 27/12 (`docs/travail-2c-5/8-reponses.md`)',
+    citation === CGU_2C5A, citation ? `citation : « ${citation.slice(0, 80)}… »` : 'citation introuvable dans 8-reponses.md');
+
+  /* CHAQUE PHRASE DE §6.1 ET §6.2, EN TOUTES LETTRES, une fois, JUSTE APRÈS
+     son fragment (le bloc rendu ; la branche du contrat, qui ne s'affiche
+     pas, lue dans sa source) — et JUSTE AVANT ce qui la suit quand c'est dit. */
+  const sourceClients = (() => {
+    const i = sourceLegal.indexOf("titre: 'Les clients que vous enregistrez'");
+    return i < 0 ? '' : sourceLegal.slice(i, sourceLegal.indexOf("titre: 'À qui vos données sont transmises'", i));
+  })();
+  const brancheContrat = (() => {
+    const m = /\n\s*: ('Le carnet de clients d’un artisan[\s\S]*?),\n\s*\},\n/.exec(sourceClients);
+    if (!m) return '';
+    try {
+      return Function('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT', 'CE_QUI_RESTE_D_UN_CLIENT', `return ${m[1]}`)(
+        constanteLegal('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT'), constanteLegal('CE_QUI_RESTE_D_UN_CLIENT'));
+    } catch (e) { return ''; }
+  })();
+  const PHRASES_2C5 = {
+    'CGU « Vos devis »': [bloc(CGU, 'Vos devis'), 'page, et le garde.', CGU_2C5A,
+      'Avec « Envoyer à votre client », c’est vous qui transmettez'],
+    'Ce que nous collectons': [bloc(CONFIDENTIALITE, 'Ce que nous collectons'), 'et, pour un devis validé, son numéro et sa date de validation,',
+      'et, si vous la notez, la réponse de votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré votre note.',
+      'Quand vous validez un devis, Opus en garde aussi une copie figée'],
+    'Pourquoi, et sur quelle base': [bloc(CONFIDENTIALITE, 'Pourquoi, et sur quelle base'),
+      'pour que vous les transmettiez à votre client : exécution du contrat.',
+      'Noter la réponse de votre client à un devis validé, et garder cette note : exécution du contrat.', 'Remettre en avant vos publications'],
+    'Ce que nous ne collectons pas': [bloc(CONFIDENTIALITE, 'Ce que nous ne collectons pas'), 'et ne garde pas l’application choisie.',
+      'Opus ne recueille pas la signature de votre client : quand vous notez qu’il a accepté un devis, c’est votre déclaration.', null],
+    'Combien de temps': [bloc(CONFIDENTIALITE, 'Combien de temps'),
+      'pour qu’un numéro ne soit jamais redonné à un autre devis de ce compte, et part avec lui.',
+      'Une réponse que vous notez suit son devis.', 'Si l’administration a retiré une entreprise à votre compte'],
+    'Les clients que vous enregistrez (branche du contrat)': [brancheContrat, null,
+      'Le carnet de clients d’un artisan, les devis qu’il prépare, la réponse de ses clients qu’il y note et, quand une phrase y nomme un client, sa base de postes, contiennent des données personnelles sur des tiers.',
+      'L’artisan en est le responsable du traitement'],
+  };
+  const fautes = [];
+  for (const [nom, [texte, avant, phrase, apres]] of Object.entries(PHRASES_2C5)) {
+    const t = plat(texte);
+    if (!t) { fautes.push(`${nom} : texte introuvable`); continue; }
+    if (t.split(phrase).length !== 2) { fautes.push(`${nom} : la phrase manque, ou est en double`); continue; }
+    if (avant === null ? !t.startsWith(phrase) : !t.includes(`${avant} ${phrase}`)) {
+      fautes.push(`${nom} : la phrase n’est pas juste après « ${avant === null ? '(le début)' : avant.slice(-50)} »`);
+    }
+    if (apres === null ? !t.endsWith(phrase) : !t.includes(`${phrase} ${apres}`)) {
+      fautes.push(`${nom} : la phrase n’est pas juste avant « ${apres === null ? '(la fin)' : apres.slice(0, 50)} »`);
+    }
+  }
+  verifier(`chaque phrase de §6.1 et §6.2 (${Object.keys(PHRASES_2C5).length}), en toutes lettres, une fois, JUSTE APRÈS son fragment et JUSTE `
+    + 'AVANT ce qui la suit — la CGU entre « page, et le garde. » et la phrase du 22/12 ; la branche du CONTRAT, qui ne s’affiche pas, lue '
+    + 'dans sa source, la commence ; « Ce que nous ne collectons pas » finit par elle',
+  fautes.length === 0, fautes.join(' · '));
+  /* …et la phrase du 22/12 FINIT toujours la CGU (DROIT-15), et celle de
+     2c-5a en est l'AVANT-DERNIÈRE : rien ne s'est glissé entre elles. */
+  const cgu = plat(bloc(CGU, 'Vos devis'));
+  verifier('la phrase du 22/12 FINIT toujours « Vos devis », et celle de 2c-5a est l’avant-dernière (DROIT-15)',
+    cgu.endsWith('n’en garde aucune trace.') && cgu.includes(`${CGU_2C5A} Avec « Envoyer à votre client »`)
+      && cgu.indexOf(CGU_2C5A) < cgu.indexOf('Avec « Envoyer à votre client »'));
+
+  /* LA COLLECTE DE `devis_suites`, COLONNE PAR COLONNE, LUE DANS LE SCHÉMA :
+     chaque colonne est NOMMÉE dans la phrase des devis (découpée de
+     « devis, en préparation ou validés » au point suivant), ou classée
+     technique, avec sa raison. Une colonne ajoutée demain sans sa place
+     rougit. */
+  const schema5 = readFileSync('supabase/schema.sql', 'utf8').replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const corpsSuites = (schema5.match(/create table if not exists public\.devis_suites\s*\(([\s\S]*?)\n\);/) || [])[1] || '';
+  const colonnesSuites = [...new Set([
+    ...corpsSuites.split('\n').map((l) => (l.match(/^\s+([a-z_][a-z0-9_]*)\s+/) || [])[1])
+      .filter((c) => c && !['constraint', 'references', 'primary', 'unique', 'check', 'foreign'].includes(c)),
+    ...[...schema5.matchAll(/alter table (?:only )?public\.devis_suites\b([^;]*);/g)]
+      .flatMap((m) => [...m[1].matchAll(/add column (?:if not exists )?([a-z_][a-z0-9_]*)/g)].map((x) => x[1])),
+  ])];
+  const NOMMEES_SUITES = {
+    suite: 'la réponse de votre client à un devis validé (accepté, refusé, ou des modifications demandées)',
+    accord_le: 'le jour où vous avez eu son accord',
+    accord_moyen: 'et de quelle façon',
+    note_le: 'la date à laquelle Opus a enregistré votre note',
+  };
+  const TECHNIQUES_SUITES = { devis_id: 'le devis lui-même, déjà nommé', pro_id: 'le compte lui-même, déjà nommé' };
+  const collecte = bloc(CONFIDENTIALITE, 'Ce que nous collectons');
+  const iPhrase = collecte.indexOf('devis, en préparation ou validés');
+  const phraseDesDevis = iPhrase < 0 ? '' : collecte.slice(iPhrase, collecte.indexOf('. ', iPhrase));
+  const fautesSuites = [];
+  if (colonnesSuites.length < 5) fautesSuites.push(`${colonnesSuites.length} colonne(s) lue(s) : le contrôle a perdu sa cible`);
+  for (const c of colonnesSuites) if (!(c in NOMMEES_SUITES) && !(c in TECHNIQUES_SUITES)) fautesSuites.push(`\`${c}\` n’est ni nommée ni technique`);
+  for (const [c, mot] of Object.entries(NOMMEES_SUITES)) {
+    if (!colonnesSuites.includes(c)) fautesSuites.push(`\`${c}\` n’existe plus dans le schéma`);
+    if (!phraseDesDevis.includes(mot)) fautesSuites.push(`« ${mot} » (\`${c}\`) manque à la phrase des devis`);
+  }
+  verifier(`« Ce que nous collectons » nomme chaque colonne de \`devis_suites\`, LUE DANS LE SCHÉMA (${colonnesSuites.length} colonnes), dans la `
+    + 'phrase des devis (ou la classe technique, avec sa raison) — une colonne ajoutée sans être nommée rougit',
+  fautesSuites.length === 0, fautesSuites.join(' · '));
+  /* …et la promesse « Aucun écran d’Opus ne les montre » la couvre : la
+     phrase des devis est AVANT elle. */
+  verifier('…et la réponse notée est AVANT « Aucun écran d’Opus ne les montre », qui la couvre',
+    iPhrase >= 0 && collecte.indexOf('la date à laquelle Opus a enregistré votre note') > iPhrase
+      && collecte.indexOf('Aucun écran d’Opus ne les montre') > collecte.indexOf('la date à laquelle Opus a enregistré votre note'));
+
+  /* L'ÉCRAN DE SUPPRESSION DU COMPTE (cahier §6.1) : sous `CE_QUI_EST_GARDE`,
+     DANS le bloc `dangerTexte`, la phrase `suppressionCompte` — pour un
+     artisan seulement (`artisan`), et `OpusApp` passe `artisan={canPublish}`. */
+  const ecranConf = readFileSync('src/screens/ConfidentialiteScreen.js', 'utf8')
+    .replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const iDanger = ecranConf.indexOf('<Text style={s.dangerTexte}>');
+  const danger = iDanger < 0 ? '' : ecranConf.slice(iDanger, ecranConf.indexOf('</Text>', iDanger));
+  const opusApp = readFileSync('src/OpusApp.js', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const balise = (opusApp.match(/<ConfidentialiteScreen\b[\s\S]*?\/>/) || [''])[0];
+  verifier('l’écran de suppression du compte dit à un ARTISAN que ses devis partent avec son compte (`suppressionCompte`), juste après '
+    + '`CE_QUI_EST_GARDE`, dans le bloc `dangerTexte` — et `OpusApp` passe `artisan={canPublish}`',
+  /import\s*\{\s*TEXTES_DE_LA_REPONSE\s*\}\s*from\s*'\.\.\/lib\/reponse-devis'/.test(ecranConf)
+    && /\{CE_QUI_EST_GARDE\}\s*\{artisan \? `\\n\\n\$\{TEXTES_DE_LA_REPONSE\.suppressionCompte\}` : null\}/.test(danger)
+    && /\bartisan = false,/.test(ecranConf) && /\bartisan=\{canPublish\}/.test(balise),
+  'ConfidentialiteScreen.js et OpusApp.js');
+
+  /* ---------------------------------------------------------------- */
+  /*  LA RÈGLE DE VOCABULAIRE DE 2c-5 (cahier v2 §6.3 ; DROIT-14,      */
+  /*  CONTROLES-13). Opus n'écrit jamais qu'il recueille une signature, */
+  /*  qu'il date avec valeur de preuve, qu'il prouve, qu'il archive, ni  */
+  /*  que le client A ACCEPTÉ (il ne le sait pas : DROIT-6) ; il ne dit  */
+  /*  « ranger » que d'un document, jamais d'une case ; aucune durée ;   */
+  /*  aucune relance par téléphone (L. 223-1). Sur la liste FERMÉE       */
+  /*  `TEXTES_2C5` : chaque texte de `TEXTES_DE_LA_REPONSE` (ses clés     */
+  /*  écrites en toutes lettres), les phrases d'OP035, et les phrases de  */
+  /*  §6.1 et §6.2. OP036 n'existe pas encore (2c-5b) : elle y entrera.   */
+  /* ---------------------------------------------------------------- */
+  const { TEXTES_DE_LA_REPONSE: TR } = await import('../src/lib/reponse-devis.js');
+  const { REFUS_REPONSE } = await import('../src/lib/erreurs.js');
+  const CLES_DE_LA_REPONSE = ['zones', 'aucune', 'pasEncore', 'noteAccepte', 'noteAccepteTardif', 'noteRefuse', 'noteAModifier',
+    'faconDansLaPhrase', 'noter', 'changer', 'titre', 'choix', 'quand', 'quandChoix', 'facon', 'faconChoix', 'oral', 'aide', 'hierFerme',
+    'tardif', 'manque', 'changerAccepte', 'retirer', 'retirerSansSuite', 'retirerAccepte', 'retirerSansDestination', 'entreTemps',
+    'suppressionOffre', 'suppressionAccepte', 'suppressionCompte', 'vides', 'partiels', 'partielsAttente', 'partielUn', 'partielUnAttente',
+    'bande', 'bandePlusieurs', 'bandeSurIphone', 'mentions', 'ficheValableJusquau', 'ficheFinie', 'ficheValableNote', 'enregistrer',
+    'enregistrement', 'retirerLaReponse', 'annuler', 'confirmerTardif', 'confirmerChangement', 'confirmerRetrait', 'nonLue', 'cibleCachee',
+    'nonClasse', 'nonClasses'];
+  const clesReponse = Object.keys(TR);
+  const nonEcrites = clesReponse.filter((k) => !CLES_DE_LA_REPONSE.includes(k));
+  const fantomesCles = CLES_DE_LA_REPONSE.filter((k) => !clesReponse.includes(k));
+  verifier(`2c-5 : les ${CLES_DE_LA_REPONSE.length} clés de \`TEXTES_DE_LA_REPONSE\` sont écrites en toutes lettres dans le contrôle — une clé `
+    + 'nouvelle se classe, et la règle de vocabulaire de 2c-5 la juge',
+  CLES_DE_LA_REPONSE.length === 53 && clesReponse.length === 53 && nonEcrites.length === 0 && fantomesCles.length === 0
+    && new Set(CLES_DE_LA_REPONSE).size === 53, `non écrites : ${nonEcrites.join(', ')} ; fantômes : ${fantomesCles.join(', ')}`);
+  const feuilles = (prefixe, x) => (typeof x === 'string' ? [[prefixe, x]]
+    : Object.entries(x || {}).flatMap(([k, v]) => feuilles(`${prefixe}.${k}`, v)));
+  const TEXTES_2C5 = [
+    ...CLES_DE_LA_REPONSE.flatMap((k) => feuilles(`TEXTES_DE_LA_REPONSE.${k}`, TR[k])),
+    ...Object.entries(REFUS_REPONSE).map(([k, t]) => [`REFUS_REPONSE.${k}`, t]),
+    ...Object.entries(PHRASES_2C5).map(([nom, [, , phrase]]) => [`§6 ${nom}`, phrase]),
+  ];
+  const sansTexte = TEXTES_2C5.filter(([, t]) => typeof t !== 'string' || !t.trim()).map(([n]) => n);
+  verifier(`2c-5 : chacun des ${TEXTES_2C5.length} noms de la liste FERMÉE \`TEXTES_2C5\` a son texte (82 textes de la réponse + 4 phrases `
+    + 'd’OP035 + 6 phrases de §6) — un nom sans texte rougit',
+  sansTexte.length === 0 && TEXTES_2C5.length === 82 + 4 + 6, `${TEXTES_2C5.length} ; sans texte : ${sansTexte.join(', ')}`);
+
+  /* LA RÈGLE : une frontière de mot à la main (`\b` ne voit pas une lettre
+     accentuée), le drapeau `u`, la casse ignorée. Chaque ligne du tableau
+     de §6.3, et un peu plus là où le cahier disait « dit comme un fait » :
+     « il/client (l’)a accepté » et « le contrat existe » sont ATTRAPÉS —
+     c'est ce qui fait servir les deux phrases permises du contrat, que le
+     cahier croyait ne relever d'aucune règle — ; une durée se cherche dans
+     tout le texte, « plusieurs » et « quelques » compris (la règle des
+     durées du lot 4 ne les voit pas). Ce qu'aucune expression ne tient :
+     « refusé » dit d'un silence (C. civ. 1120) — les textes, relus, ne le
+     font pas ; c'est à la relecture humaine. */
+  const L5 = '(?<![\\p{L}_])';
+  const R5 = '(?![\\p{L}_])';
+  const RACINES_2C5 = [
+    ['signé électroniquement', `${L5}signée?s?\\s+électroniquement${R5}`],
+    ['signature électronique', `${L5}signatures?\\s+électroniques?${R5}`],
+    ['e-signature', `${L5}e-signatures?${R5}`],
+    ['signé dans Opus', `${L5}signée?s?\\s+dans\\s+Opus${R5}`],
+    ['horodat', `${L5}horodat\\p{L}*`],
+    ['preuve', `${L5}preuves?${R5}`],
+    ['prouv', `${L5}prouv\\p{L}*`],
+    ['valeur juridique, légale, probante', `${L5}valeurs?\\s+(?:juridiques?|légales?|probantes?)${R5}`],
+    ['opposable', `${L5}opposabl\\p{L}*`],
+    ['fait foi', `${L5}(?:fait|font|faire|faisant)\\s+foi${R5}`],
+    ['certifi', `${L5}certifi\\p{L}*`],
+    ['authenti', `${L5}authenti\\p{L}*`],
+    ['coffre-fort', `${L5}coffres?-forts?${R5}`],
+    ['archiv', `${L5}archiv\\p{L}*`],
+    ['a accepté', `${L5}(?:il|elle|client)\\s+(?:l[’']\\s*)?a\\s+(?:bien\\s+|vraiment\\s+|déjà\\s+)?accepté(?:e|s|es)?${R5}`],
+    ['accepté par le client', `${L5}accepté(?:e|s|es)?\\s+par\\s+(?:le|votre)\\s+client${R5}`],
+    ['contrat signé, conclu', `${L5}contrats?\\s+(?:est\\s+|a\\s+été\\s+)?(?:signé|conclu|formé)(?:e|s|es)?${R5}`],
+    ['c’est un contrat', `${L5}c[’']est\\s+un\\s+contrat${R5}`],
+    ['le contrat existe', `${L5}contrat\\s+existe${R5}`],
+    ['envoyé', `${L5}envoyé(?:e|s|es)?${R5}`],
+    ['reçu', `${L5}reçu(?:e|s|es)?${R5}`],
+    ['parvenu', `${L5}parvenu(?:e|s|es)?${R5}`],
+    ['annul', `${L5}annul\\p{L}*`],
+    ['expir', `${L5}expir\\p{L}*`],
+    ['ranger', `${L5}rang(?:er|é|ée|és|ées|ez|e|es|ent|eons|eant)${R5}`],
+    ['une durée', `${L5}(?:\\d+|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze|quinze|trente|plusieurs|quelques)\\s+(?:ans?|années?|mois|semaines?|jours?)${R5}`],
+    ['appel', `${L5}appel\\p{L}*`],
+  ].map(([nom, src]) => [nom, new RegExp(src, 'giu')]);
+  /* LES PHRASES PERMISES, en toutes lettres, chacune avec sa raison — écrites
+     AVANT de juger (DROIT-14), et MESURÉES le 27/12/2026 sur `TEXTES_2C5` :
+     un passage attrapé doit être couvert EN ENTIER par l'une d'elles, et
+     une phrase permise qui ne couvre plus rien rougit (aucune phrase
+     « fantôme »). « Le jour où vous avez eu son accord » n'y est pas :
+     aucune règle ne l'attrape (le cahier l'avait mesuré). `seulement` :
+     permise dans ces textes-là, et nulle part ailleurs. */
+  const PERMISES_2C5 = [
+    ['ne prouve pas l’accord de votre client', 'une négation (la CGU, `aide`)'],
+    ['ce qui peut le prouver, c’est d’abord', 'ce que le CLIENT a signé ou écrit, jamais Opus (la CGU, `aide`)'],
+    ['S’il l’a vraiment accepté, le contrat existe', 'une condition (`changerAccepte`, `retirerAccepte`)'],
+    ['si votre client l’a accepté, c’est un contrat', 'une condition (`suppressionAccepte`)'],
+    ['quand vous notez qu’il a accepté un devis', 'ce que l’artisan note, jamais ce qu’Opus affirme (« Ce que nous ne collectons pas »)'],
+    ['quand le document de ce devis sera rangé', 'ranger le DOCUMENT (`pasEncore`)'],
+    ['Le document de ce devis n’est pas encore rangé : rangez-le d’abord', 'ranger le DOCUMENT (OP035 `non_range`)'],
+    ['document à ranger', 'ranger le DOCUMENT (`bande`)', ['TEXTES_DE_LA_REPONSE.bande']],
+    ['documents à ranger', 'ranger les DOCUMENTS (`bandePlusieurs`)', ['TEXTES_DE_LA_REPONSE.bandePlusieurs']],
+    ['ouvrez ces devis pour ranger leur document', 'ranger le DOCUMENT (`bandeSurIphone`)'],
+    ['Annuler', 'le bouton d’une confirmation, jamais une offre (§6.3)', ['TEXTES_DE_LA_REPONSE.annuler']],
+    ['conserver plusieurs années', 'ce que la loi peut demander à l’artisan, sans chiffre (DROIT-16)', ['TEXTES_DE_LA_REPONSE.suppressionAccepte']],
+  ];
+  const servies = new Set();
+  const passagesRefuses = (nom, texte) => {
+    const t = String(texte);
+    const zones = [];
+    for (const [phrase, , seulement] of PERMISES_2C5) {
+      if (seulement && !seulement.includes(nom)) continue;
+      for (let i = t.indexOf(phrase); i >= 0; i = t.indexOf(phrase, i + 1)) zones.push([i, i + phrase.length, phrase]);
+    }
+    const refuses = [];
+    for (const [racine, re] of RACINES_2C5) {
+      re.lastIndex = 0;
+      for (const m of t.matchAll(re)) {
+        const a = m.index;
+        const b = a + m[0].length;
+        const z = zones.find(([d, f]) => d <= a && b <= f);
+        if (z) servies.add(z[2]);
+        else refuses.push(`« ${racine} » : …${t.slice(Math.max(0, a - 30), b + 15)}…`);
+      }
+    }
+    return refuses;
+  };
+  const fautes2c5 = [];
+  for (const [nom, t] of TEXTES_2C5) passagesRefuses(nom, t).forEach((x) => fautes2c5.push(`${nom} : ${x}`));
+  const fantomes = PERMISES_2C5.map(([p]) => p).filter((p) => !servies.has(p));
+  verifier(`2c-5 : la règle de vocabulaire de 2c-5 (§6.3) sur les ${TEXTES_2C5.length} textes de \`TEXTES_2C5\` — aucun passage attrapé hors des `
+    + `${PERMISES_2C5.length} phrases permises, et chaque phrase permise sert`,
+  fautes2c5.length === 0 && fantomes.length === 0,
+  [...fautes2c5.slice(0, 6), ...fantomes.map((p) => `phrase permise qui ne sert plus : « ${p} »`)].join(' · '));
+
+  /* LES CONTRE-ÉPREUVES (cahier §6.3 : « éprouvé en lui donnant chaque mot
+     interdit, et une phrase permise changée d'un mot ») : chacune doit être
+     REFUSÉE par la même règle, phrases permises comprises ; les PASSENT,
+     acceptées. Jugées sous le nom « contre-épreuve » : une phrase permise
+     « seulement » ailleurs (« Annuler ») y est donc refusée. */
+  const REFUSEES = ['Signé électroniquement par votre client.', 'La signature électronique de votre client.', 'Un accord par e-signature.',
+    'Ce devis a été signé dans Opus.', 'Votre note est horodatée.', 'L’horodatage de votre note.', 'Cette note est une preuve.',
+    'Elle prouve l’accord de votre client.', 'Opus peut le prouver.', 'Une note à valeur probante.', 'Une note à valeur juridique.',
+    'Cette note est opposable.', 'La note fait foi.', 'Un accord certifié.', 'Un accord authentifié.', 'Le coffre-fort de vos devis.',
+    'Ce devis est archivé.', 'Votre client a accepté ce devis.', 'Il l’a accepté.', 'Un devis accepté par le client.', 'Le contrat est signé.',
+    'Le contrat est conclu.', 'C’est un contrat.', 'Le contrat existe.', 'Le devis a été envoyé.', 'Votre client l’a reçu.',
+    'Le devis lui est parvenu.', 'Offre annulée.', 'Annuler ce devis.', 'Ce devis a expiré.', 'Rangez ce devis dans « Acceptés ».',
+    'Devis rangé dans « Refusés ».', 'Opus garde ce devis dix ans.', 'Gardez-le cinq ans.', 'Gardez-le quelques mois.',
+    'Appelez votre client pour le relancer.',
+    /* …une phrase permise changée d'un mot : */
+    'Elle ne prouve que l’accord de votre client.', 'Ce qui va le prouver, c’est d’abord ce qu’il a écrit.',
+    'Il l’a vraiment accepté, le contrat existe.', 'Puisque votre client l’a accepté, c’est un contrat.',
+    'Quand il a accepté un devis, c’est votre déclaration.', 'Le devis de ce client sera rangé.', 'Annuler',
+    'Vous devez le conserver plusieurs années.'];
+  const PASSENT = ['Cette note est la vôtre : Opus ne sait pas si elle est exacte.', 'Elle ne prouve pas l’accord de votre client.',
+    'S’il l’a vraiment accepté, le contrat existe : changer la note ne le défait pas.', 'Vous l’avez noté accepté le 12/01/2027.',
+    'Quand avez-vous eu son accord ?', 'Retirer la réponse notée ? Ce devis ira dans « En attente ».'];
+  const fausses = [
+    ...REFUSEES.filter((t) => passagesRefuses('contre-épreuve', t).length === 0).map((t) => `passe : « ${t} »`),
+    ...PASSENT.filter((t) => passagesRefuses('contre-épreuve', t).length > 0).map((t) => `refusée : « ${t} »`),
+  ];
+  verifier(`2c-5 : les contre-épreuves de la règle (${REFUSEES.length} refusées — chaque mot interdit, et chaque phrase permise changée d’un `
+    + `mot —, ${PASSENT.length} acceptées)`, fausses.length === 0, fausses.join(' · '));
 }
 
 console.log('');
