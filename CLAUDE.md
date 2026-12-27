@@ -13913,6 +13913,11 @@ la connexion sont seulement INSTALLÉS dans l'application. C'est la première
 > geste de 2c-4b, lui, n'a pas encore été essayé sur l'iPhone. Voir « Donner
 > le devis au client — étape 2c-4 ».
 
+> **Depuis le 27/12/2026** : le geste de 2c-4b a été essayé sur l'iPhone du
+> propriétaire, dans Opus Dev, sur la vraie base : la feuille de partage
+> s'est ouverte depuis la fiche d'un devis validé, avec trois fichiers, et
+> Mail les a envoyés. Voir « ESSAYÉ SUR L'IPHONE le 27/12/2026 (2c-4b) ».
+
 Puis le commit B, sans nouvelle construction : `App.js` appelle
 `SplashScreen.preventAutoHideAsync()` au niveau du FICHIER (dans un
 composant, l'ordre arriverait trop tard) ; `Ouverture.js` pose, par-dessus
@@ -17406,6 +17411,12 @@ essais (cahier §0.3) ; **une migration passe TOUJOURS avant le `git pull`.**
 > d'un juriste à J-V1**, et chaque page porte « Document d’essai — sans
 > valeur ».
 
+> **Depuis le 27/12/2026** : l'essai de 2c-4b sur son iPhone a pris
+> `DEV-2026-0002` (un devis d'essai validé, envoyé à lui-même, puis
+> supprimé) ; le prochain devis validé de ce compte portera `DEV-2026-0003`
+> en 2026, et `DEV-2027-0001` à partir du 1er janvier. Voir « Donner le
+> devis au client — étape 2c-4 ».
+
 #### Deux règles de livraison, qui valent pour toute retouche de la page après 2c-3b-2
 
 Un devis validé est FIGÉ : la base garde la photo complète de ce que
@@ -18296,6 +18307,10 @@ par la décision du poids (une marge de 15 022 octets, mesurée par GitHub) — 
 > sur l'iPhone, la sonde du partage (2c-4a) l'a été le 22/12, pas encore
 > le geste (2c-4b) : voir « Donner le devis au client — étape 2c-4 ».
 
+> **Depuis le 27/12/2026**, le geste (2c-4b) l'a été aussi, dans Opus Dev,
+> sur la vraie base (dix « oui ») : voir « ESSAYÉ SUR L'IPHONE le 27/12/2026
+> (2c-4b) ».
+
 #### 2c-3b-4a — « Mes devis » en trois états, la fiche d'un devis validé, sa suppression (14-15/12/2026)
 
 Commits `0a46ed1` (la construction, le 14/12 au soir), `2ef3e90` (les
@@ -18758,6 +18773,10 @@ reprenant à la question 4. Ses réponses, mot pour mot : **« 4 oui / 5 oui /
 > 1er janvier (`DEV-2027-0001` pour le premier de 2027 : DÉDUIT de la règle
 > du compteur, par entreprise et par année, 55.1). C'est ce que disait déjà
 > la règle « les devis d'essai prennent de vrais numéros ».
+>
+> **27/12/2026** : l'essai de 2c-4b sur l'iPhone a pris `DEV-2026-0002` ;
+> le prochain portera `DEV-2026-0003` en 2026, `DEV-2027-0001` à partir du
+> 1er janvier.
 
 Ce que ces réponses ne disent PAS : VoiceOver ; « Ranger le document »
 depuis la fiche sur l'iPhone (la chaîne a rangé d'elle-même, le bandeau
@@ -18830,7 +18849,11 @@ d'utilisation (Q3), et la réponse d'un juriste à J-V1.
 > pas encore sur l'iPhone. L'étape suivante est **2c-5**. Voir « Donner le
 > devis au client — étape 2c-4 ».
 
-### Donner le devis au client — étape 2c-4 (22-23/12/2026)
+> **Depuis le 27/12/2026**, essayé aussi sur l'iPhone : un devis d'essai
+> validé, envoyé par Mail avec ses deux pièces, rouvert, puis supprimé (dix
+> « oui »). Voir « ESSAYÉ SUR L'IPHONE le 27/12/2026 (2c-4b) ».
+
+### Donner le devis au client — étape 2c-4 (22-27/12/2026)
 
 Ce qui DÉCIDE vit dans des fichiers que `node` fait tourner :
 `src/lib/envoi-devis.js` (nouveau : la chaîne `preparerLEnvoi` et sa liste
@@ -18864,11 +18887,18 @@ propriétaire `78a9cf1`, le cahier v3 `97c7f1c` ; **2c-4a** de `b1f8bd0` à
 (elles entrent dans `legal.js` avec `3af8a92`, 7/8) ; **2c-4b** de
 `5eaf377` (1/8) à `76f98ca` (8/8), avec le retrait de la sonde `e412827`,
 puis `5da8223`, `a7216d9` (4b.19) et `ac1e2f5` (l'essai sur la vraie base
-et l'élision) ; `a58967a` (le 24/12, les comptes rendus recopiés). Le
-cahier (sa v3, qui sert), ses critiques, les questions, les deux essais et
-les comptes rendus de construction, des bancs et des relectures sont dans
-`docs/travail-2c-4/` (à fondre dans `docs/CAHIER-LOT-2C-4.md`, dit son
-`LISEZ-MOI.md`). Une relecture par sous-étape (« Accélérer »).
+et l'élision) ; `a58967a` et `470e96e` (le 24/12, les comptes rendus
+recopiés, puis la documentation de fin). Le cahier (sa v3, qui sert), ses
+critiques, les questions, les trois essais (la sonde sur l'iPhone, la vraie
+base, le geste sur l'iPhone) et les comptes rendus de construction, des
+bancs et des relectures sont dans `docs/travail-2c-4/`, **qui reste
+l'archive** : décidé le 27/12, il n'est ni fondu ni retiré — environ 1 Mo,
+et ses fichiers sont cités par leur chemin dans trois fichiers du code (des
+commentaires de `scripts/verifier-legal.mjs`, `src/data/legal.js` et
+`src/lib/envoi-devis.js`), dans CLAUDE.md, `docs/A-FAIRE.md` et
+`docs/PLAN-DEVIS.md`. `docs/CAHIER-LOT-2C-4.md` en est l'entrée : ce qui a
+changé depuis le cahier v3, et où trouver quoi. Une relecture par sous-étape
+(« Accélérer »).
 
 **Aucune migration** (`git diff 4306de9 HEAD -- supabase/schema.sql` est
 vide, MESURÉ le 24/12), **aucun module natif, aucun paquet nouveau**
@@ -18879,6 +18909,9 @@ monte, aucune entrée existante de B.15 ni des deux références ne bouge
 (14 cas y sont seulement AJOUTÉS, par `5eaf377`), et les onze empreintes de
 « Détails de la fabrication » sont identiques. **Rien de l'envoi n'est
 gardé** (Q2). Et rien ne part chez un vrai client : tout reste en essai.
+Le 27/12, le propriétaire a validé un devis d'ESSAI et l'a envoyé à
+lui-même, par Mail, depuis Opus Dev sur son iPhone, sur la vraie base
+(« ESSAYÉ SUR L'IPHONE le 27/12/2026 (2c-4b) », plus bas).
 
 #### 2c-4a — la sonde du partage (22/12/2026)
 
@@ -19016,6 +19049,7 @@ et 4a.11 refuse son retour ; la purge et l'effacement restent.
 | 22/12 | la phrase de la CGU « Bloquer quelqu’un », après « … et l’artisan qu’il concerne le lit toujours. » | « Oui, cette phrase (Recommandé) » | « Envoyer un devis déjà validé passe par les applications de votre téléphone, hors d’Opus : le blocage ne l’arrête pas. » |
 | 23/12 | l'essai sur la vraie base, Opus fermé sur les deux iPhone | « Oui, Opus est fermé » | l'essai, avec trois comptes jetables (plus bas) |
 | 24/12 | l'essai de 2c-4b sur son iPhone | « Plus tard » | rien de 2c-4b n'est encore essayé sur l'iPhone |
+| 27/12 | l'essai de 2c-4b sur son iPhone : dix questions, sur un devis d'essai validé puis envoyé à lui-même | « 1 oui / 2 oui / 3 oui / 4 oui / 5 oui / 6 oui / 7 oui / 8 oui / 9 oui / 10 oui » | l'essai (plus bas) ; `DEV-2026-0002` pris pour toujours |
 
 Les deux phrases des CGU sont dans `legal.js` au caractère près (relues à la
 machine). Les autres phrases de `legal.js`, les textes du volet, du message
@@ -19187,9 +19221,13 @@ quatrième fois, cause toujours non établie. Pas joués : la feuille, le volet
 à l'écran, `File.downloadFileAsync` (les téléchargements par `curl`), le
 chemin d'envoi du TÉLÉPHONE pour le certificat de 8 Mo, le bouton
 « Valider et numéroter » (les devis validés par l'API). Le compte rendu :
-`docs/travail-2c-4/9-essai-vraie-base-2c-4b.md`.
+`docs/travail-2c-4/9-essai-vraie-base-2c-4b.md`. La feuille, le volet, les
+téléchargements du téléphone et le bouton ont été joués depuis, sur
+l'iPhone, le 27/12 (la sous-section suivante) ; le chemin d'envoi du
+téléphone pour une pièce de 8 Mo, non (le certificat du propriétaire était
+déjà dans « Mon entreprise » avant l'essai).
 
-#### PAS ENCORE ESSAYÉ SUR L'IPHONE (2c-4b)
+#### ESSAYÉ SUR L'IPHONE le 27/12/2026 (2c-4b)
 
 **Ce que la sonde de 2c-4a a établi sur l'iPhone du propriétaire, le
 22/12**, dans Opus Dev (`docs/travail-2c-4/8-essai-iphone-2c-4a.md`) :
@@ -19206,24 +19244,122 @@ rendue » ; quitter « Mes devis » efface les fichiers ; l'arrière-plan arrêt
 un téléchargement ; l'effacement à la sortie ne fait partir aucun message
 sans pièce (Mail, Messages ; WhatsApp sans réponse).
 
-**Pour 2c-4b, rien** : le propriétaire a répondu « Plus tard » (le
-24/12, le lendemain de l'essai sur la vraie base). Les treize questions sont prêtes
-(`docs/travail-2c-4/construction/2c-4b-questions-iphone.md`). **À lui dire
-AVANT** : un brouillon d'ESSAI créé exprès, envoyé à lui-même ; le
-compteur 2026 de son compte vaut 1, donc ce devis prendra
-**`DEV-2026-0002` pour toujours** (ou `DEV-2027-0001` à partir du
-1er janvier) ; son attestation décennale finit vers le 01/01/2027
-(`docs/A-FAIRE.md`) — finie, un devis qui ne répond pas « Non » à la
-décennale (la réponse vide vaut « Oui ») ne se valide plus : répondre
-« Non », ou joindre d'abord la nouvelle dans « Mon entreprise ».
+**Pour 2c-4b : le 27/12/2026, de 11 h 51 à 12 h 07 (heure de Paris)**,
+par le propriétaire, dans Opus Dev, sur la VRAIE base, après `git pull`
+(jusqu'à `470e96e`, de la documentation ; le dernier commit de code est
+`ac1e2f5`) et `npx expo start -c` — aucune migration à faire, ni
+`npm ci`, ni reconstruction (Opus Dev date du 26/11). Le 24/12, il avait
+répondu « Plus tard ».
+**Ce qui lui a été dit avant** : un brouillon d'ESSAI créé exprès
+(« Nouveau devis »), jamais un de ses vrais brouillons, rempli jusqu'à ce
+que « Pour le remettre » ne demande plus rien ; dans « Le chantier »,
+laisser « Oui » à la question décennale (son attestation partirait avec le
+devis) ; dans « Énergie », cocher un travail que couvre son signe de
+qualité, puis « Non » à la sous-traitance (son certificat de 8 Mo
+partirait aussi) ; un avis « À vérifier » sur la fin de son attestation est
+normal ; la validation prendra **`DEV-2026-0002` pour toujours**, à faire
+avant le 1er janvier (après, ce serait `DEV-2027-0001`) ; et l'envoyer
+**uniquement à lui-même**. Les dix questions, résumées (leur texte exact
+est dans `docs/travail-2c-4/10-essai-iphone-2c-4b.md`) : (1) « Envoyer à
+votre client » en premier, puis « Rouvrir le document » ? (2) « ‹ Devis »
+pendant « Préparation du document et des pièces… » : la fiche revient-elle
+tout de suite ? (3) l'avancement, puis trois fichiers (le devis,
+l'attestation, le justificatif du label de 8 Mo), le titre « Essayer
+l’envoi de ce devis ? », et le bouton visible sans défiler ? (4) la feuille
+avec les trois fichiers ? (5) par Mail, vers sa propre adresse : ajouter
+soi-même un fichier depuis Mail (puis le retirer) ; une fois reçu, les trois
+fichiers, leurs noms, l'objet « Devis DEV-2026-0002 — <son entreprise> »,
+un message qui commence par « Document d’essai, sans valeur… », et le PDF
+marqué « Document d’essai — sans valeur » sur chaque page ? (6) « Le
+partage s’est fait… » et « Rouvrir la feuille de partage » ? (7) en mode
+avion, un message en français (« Pas de connexion… rien n’est parti… »),
+puis « Réessayer » sans le mode avion ? (8) « Rouvrir le document » : le
+PDF sans « APERÇU », avec la ligne d'essai ? (9) « Exemple : volet
+d’envoi », états 7 et 10 sur 30 : l'alerte en haut, lisible sans défiler,
+et « Ouvrir la feuille de partage quand même » en entier ? (10) la
+suppression du devis d'essai depuis sa fiche ?
+
+Ses réponses, mot pour mot : **« 1 oui / 2 oui / 3 oui / 4 oui / 5 oui /
+6 oui / 7 oui / 8 oui / 9 oui / 10 oui »**. Aucune capture, et les noms des
+fichiers vus dans Mail ne sont pas détaillés.
+
+| question | ce que la réponse établit |
+|---|---|
+| 1 | sur la fiche d'un devis validé d'ESSAI, rangé, dans Opus Dev : « Envoyer à votre client » (plein), puis « Rouvrir le document » (VU) — l'ordre E15, sur le téléphone |
+| 2 | « ‹ Devis », pendant la préparation, rend la fiche tout de suite (VU) ; la préparation s'arrête (LU : l'événement `retour` de `voletApres` abandonne). Les journaux montrent trois préparations à 11 h 58 ; la deuxième s'arrête juste après le PDF et ressemble à une préparation quittée (DÉDUIT) ; la première a lancé ses trois téléchargements, et la fin du certificat, côté téléphone, ne se voit pas : laquelle est celle de cette question n'est pas établi |
+| 3 | l'avancement, la liste des TROIS fichiers, le titre d'essai et le bouton du pied fixe, visible sans défiler, sur son iPhone (VU). MESURÉ dans les journaux : la troisième préparation relit le devis et son bloc figé, liste deux fois le dossier des pièces, puis signe et télécharge le PDF (40 310 octets), l'attestation (76 514) et le certificat (8 132 170), chacun par une adresse signée, **servi par le stockage, jamais par le cache** ; et **aucune lecture de « Mon entreprise » pendant les trois préparations de 11 h 58** (T7). Le volet ne montre la liste qu'après avoir comparé à ce qui est rangé la taille de chaque fichier, et son MD5 quand l'eTag en est un (LU : `comparer`, `envoi-devis.js` ; sinon, il le dit par l'avis « … Opus n’a pu comparer que la taille au fichier rangé ») : `File.downloadFileAsync` a donc tourné sur le téléphone, certificat compris, et le MD5 natif au moins pour le PDF (DÉDUIT : l'eTag d'un fichier envoyé en un seul POST est son MD5, MESURÉ le 14/12, et jusqu'à 10 Mio le 23/12 ; les eTags des deux pièces n'ont pas été relus, et l'avis n'a pas été demandé) |
+| **4** | **la feuille de l'iPhone s'ouvre depuis la vraie fiche, avec les trois fichiers** (VU). DÉDUIT de là et du code (LU) : le paquet du partage s'est chargé au premier appui sur « Ouvrir la feuille de partage », dans Opus Dev, et les noms ASCII relus dans le dossier étaient ceux attendus — sinon, `ouvrirLaFeuille` n'ouvre rien |
+| **5** | **par Mail, les trois fichiers arrivent**, avec l'objet et le message d'un devis d'essai, et le PDF porte la ligne d'essai sur chaque page (VU) ; et Mail laisse l'artisan ajouter lui-même un fichier (VU, utile à J-E11). Les noms vus sur l'iPhone et sur le PC ne sont pas rapportés |
+| 6 | au retour de Mail, « Le partage s’est fait. Opus ne sait pas si le devis est arrivé… » et « Rouvrir la feuille de partage » (VU) : la feuille a rendu un succès (DÉDUIT : ce texte ne s'affiche que quand elle rend `success: true`, LU) |
+| 7 | en mode avion, le message en français (VU), et rien n'arrive à la base (MESURÉ : aucune requête dans les journaux) ; puis « Réessayer » relance une préparation, qui atteint la base (MESURÉ : à 12 h 05 min 45, la relecture, deux listes et le PDF). Environ deux secondes plus tard, « Mes devis » est relu, et plus aucune pièce n'est signée ni téléchargée : la fiche a été quittée avant la fin, et son démontage a arrêté la préparation (LU : `revenirDuDevis` relit « Mes devis », l'événement `demontage` de la machine du volet abandonne). Comment elle a été quittée n'est pas établi : volet ouvert, deux barres de retour sont à l'écran, celle de l'application, qui quitte la fiche pour « Mes devis », et « ‹ Devis », qui revient à la fiche (LU) ; un appui sur la première donne exactement cette trace, comme « ‹ Devis » suivi aussitôt d'un appui sur elle (DÉDUIT) — à lui demander. Rien de tout cela n'est un défaut ; **mais les journaux ne prouvent pas qu'une préparation relancée après une coupure va jusqu'au bout** |
+| 8 | « Rouvrir le document » montre la page validée, sans « APERÇU », avec la ligne d'essai (VU) ; une signature neuve et le téléchargement du PDF (40 310 octets) à 12 h 06 min 03 (MESURÉ) ; la comparaison de T12 a donc passé (DÉDUIT, LU) |
+| 9 | « Exemple : volet d’envoi », états 7 (une pièce manque) et 10 (l'attestation a pris fin) : l'alerte en tête, lisible sans défiler, et « … quand même » en entier, sur l'écran de son iPhone (VU). Des états INVENTÉS : sur la vraie base, aucune pièce n'a manqué et l'attestation était valable |
+| 10 | la confirmation, puis le devis d'essai disparu de « Mes devis » (VU) ; le document retiré de l'espace `devis`, puis le devis, à 12 h 07 min 41 (MESURÉ : deux suppressions acceptées) ; relevé après : 0 devis validé, 0 bloc figé, 0 objet dans l'espace `devis` |
+
+**Ce que la base et ses journaux en disent** (lus après l'essai, par la
+FORME, aucun identifiant recopié ; le détail est dans
+`docs/travail-2c-4/10-essai-iphone-2c-4b.md`) : toutes les requêtes
+viennent de l'application « OpusDev », 219 en tout de 11 h 51 à 12 h 07. Le
+brouillon a été CRÉÉ dans la séance (11 h 52 min 10), puis validé, son
+document envoyé et rangé, une seule fois (de 11 h 57 min 28 à 30) — c'est
+bien lui : ses trois vrais brouillons n'ont pas bougé (DÉDUIT des relevés).
+La correction du 21/12 (« il manque devisId ») tient donc une seconde fois
+(DÉDUIT). Quatre préparations (trois à 11 h 58, une à 12 h 05) ; aucune
+lecture de « Mon entreprise » pendant les trois de 11 h 58 (la quatrième
+s'arrête au PDF ; les lectures de 12 h 05 min 53 viennent de « Mes
+devis ») ; de 11 h 58 min 40 à 12 h 04 min 08, aucune requête :
+la feuille et Mail se passent sur le téléphone. Trois connexions temps réel
+(statut 101), à l'ouverture et à deux reconnexions : celles, normales, de
+l'application sur le téléphone, pas un navigateur d'essai. Relevé à
+12 h 08 : le compteur 2026 de son compte vaut 2, aucun compteur 2027 ; ses
+trois vrais brouillons intacts (dernière modification le 30/11), 11 lignes,
+0 devis validé, 0 bloc figé, 0 objet dans l'espace `devis` ; aucune fiche
+de client créée (il a donc repris une fiche existante, DÉDUIT) ;
+14 comptes, 96 objets dans tout le stockage.
+
+> **Ce que l'essai a consommé, et qu'il faut dire au propriétaire** : le
+> compteur 2026 de SON compte vaut 2 (relevé par la forme). **Le numéro
+> `DEV-2026-0002` est pris pour toujours**, même si le devis est supprimé :
+> le prochain devis validé de ce compte en 2026 portera `DEV-2026-0003` ; à
+> partir du 1er janvier, le premier sera `DEV-2027-0001`. **Et son
+> attestation décennale** est valable au 01/01/2027, mais plus au
+> 26/01/2027 (relevé par la forme avant l'essai, aucune date recopiée) :
+> sans la nouvelle, rangée dans « Mon entreprise », un devis qui ne répond
+> pas « Non » à la décennale (la réponse vide vaut « Oui ») ne se validera
+> plus (le point `devis_attestation` après « Oui », `devis_decennale` sans
+> réponse). Elle peut ne plus être valable dès le 02/01/2027 : la nouvelle
+> est à demander à son assureur sans attendre. Un devis validé avant la fin
+> garde l'ancienne : envoyé après, le volet dira qu'elle a pris fin (Q4,
+> `alerteDecennale`).
+
+Ce que ces réponses ne disent PAS : VoiceOver ; si l'avis « À vérifier » sur
+la fin de son attestation s'est affiché ; les noms des fichiers dans
+Mail (« oui », sans détail), ni le type des deux pièces (PDF ou image : une
+image arrive comme une photo, sans son nom) ; un écran de 320 points ;
+laquelle des deux barres de retour il a touchée (question 7) ; Messages,
+WhatsApp ou AirDrop depuis la vraie fiche ; si « Annoter » a vraiment quitté
+la feuille (MES-2, non demandé) ; l'arrière-plan pendant une vraie
+préparation (T21) ; une pièce réellement manquante ou une attestation
+réellement finie sur la vraie base (seulement les états inventés 7 et 10) ;
+la fin d'une préparation relancée après une coupure (question 7) ; et rien
+sur Android.
 
 #### Ce qui n'a PAS été vérifié
 
-- **rien de 2c-4b sur l'iPhone** : la feuille ouverte par la fiche, le MD5
-  de « Rouvrir » et des pièces par `expo-file-system`, l'arrière-plan
-  pendant une vraie préparation, « Annoter » vraiment retiré, le délai par
-  fichier (T21), la hauteur du pied du volet, VoiceOver (le titre du volet
-  n'est pas un titre : ECRAN-5) ;
+- **sur l'iPhone, ce que l'essai du 27/12 n'a pas vu** : VoiceOver (le
+  titre du volet n'est pas un titre : ECRAN-5) ; Messages, WhatsApp ou
+  AirDrop depuis la vraie fiche (seul Mail a servi) ; l'arrière-plan
+  pendant une vraie préparation (T21) ; « Annoter » vraiment retiré (MES-2,
+  non demandé) ; la fin d'une préparation relancée après une coupure (la
+  fiche a été quittée deux secondes après « Réessayer ») ; une pièce
+  réellement manquante ou une attestation réellement finie (seulement les
+  états inventés 7 et 10 de l'exemple) ; le délai par fichier quand il
+  expire ; quitter « Mes devis » aussitôt après l'envoi d'une pièce de
+  plusieurs Mo (T13 : le 27/12, Opus est resté sur le volet jusqu'au retour
+  de Mail, DÉDUIT de la question 6) ; les noms des fichiers vus dans Mail ;
+  un écran de 320 points ; la comparaison taille et MD5 de « Rouvrir » et
+  des pièces (le MD5 seulement quand l'eTag en est un), vue seulement par
+  son issue (DÉDUIT) ; Android, qui n'affiche pas le bouton (LU), jamais vu ;
 - **le volet réel au navigateur** : il ne s'y ouvre jamais ; seuls ses 30
   états d'exemple sont mesurés, dans un écran qui ajoute sa propre
   navigation (à 320 × 568, une alerte longue y finit sous le pied) ;
@@ -19245,14 +19381,18 @@ décennale (la réponse vide vaut « Oui ») ne se valide plus : répondre
 
 #### La suite
 
-L'essai de 2c-4b sur l'iPhone, quand le propriétaire le voudra. Puis
+L'essai de 2c-4b sur l'iPhone est fait (27/12, dix « oui »). La suite est
 **2c-5** : ranger les devis remis, et la version 2 ; puis, dans un lot à
 part, la signature du client dans Opus. **Avant le premier VRAI devis** :
 l'écran qui fait ré-accepter les conditions d'utilisation (Q3 du 10/12 ; la
 `VERSION` a encore changé), et la réponse d'un juriste à J-V1 (un devis de
 fourniture et pose est-il une vente ?). Le poids : 26 091 octets de marge ;
 la règle des 15 000 ne mord pas, mais la prochaine étape le remesure
-d'abord.
+d'abord. **Et sans attendre** : la nouvelle attestation décennale du
+propriétaire, rangée dans « Mon entreprise » (la sienne est valable au
+01/01/2027, plus au 26/01/2027 : elle peut ne plus l'être dès le
+02/01/2027) ; sans elle, un devis qui ne répond pas « Non » à la décennale
+ne se validera plus.
 
 ## L'icône d'Opus — le logo du propriétaire (02/11/2026)
 
@@ -19355,3 +19495,8 @@ la construction du 26/11 l'a compilé. Qu'il marche au doigt, on le saura en
 > fichiers, par Mail et par Messages. Le vrai geste, « Envoyer à votre
 > client » (2c-4b), n'y a pas encore été essayé. Voir « Donner le devis au
 > client — étape 2c-4 ».
+
+> **Depuis le 27/12/2026**, le vrai geste y a été essayé, dans Opus Dev, sur
+> la vraie base : la feuille s'est ouverte depuis la fiche, avec trois
+> fichiers, et Mail les a envoyés (Messages et WhatsApp, non). Voir
+> « ESSAYÉ SUR L'IPHONE le 27/12/2026 (2c-4b) ».

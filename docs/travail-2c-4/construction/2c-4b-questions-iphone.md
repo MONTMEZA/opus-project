@@ -1,5 +1,12 @@
 # Les questions de l'essai de 2c-4b sur l'iPhone (cahier 2c-4 v3 §6.11.2)
 
+> **Depuis le 27/12/2026** : la phrase « Aucune n'a encore été posée », plus
+> bas, était vraie le 22/12. Ces questions ont été posées le 23/12 sous une
+> forme simplifiée (réponse du propriétaire : « Plus tard », le 24/12), puis
+> le 27/12 sous une forme adaptée, en DIX questions, toutes répondues
+> « oui » : voir `../10-essai-iphone-2c-4b.md` (les questions telles qu'il
+> les a reçues, et ce qui a été fondu ou retiré des treize ci-dessous).
+
 Écrites le 22/12/2026 par le constructeur 4 sur 4, d'après ce qui est
 construit (commits `7fb7342` à `76f98ca`), pour être posées au propriétaire
 APRÈS la relecture unique et l'essai sur la vraie base (§6.10). Aucune n'a
