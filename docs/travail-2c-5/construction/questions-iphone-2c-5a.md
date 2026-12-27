@@ -49,9 +49,10 @@ seulement après.
 3. **« Nouveau devis »**, puis reviens sans rien écrire (ou avec une ligne) :
    le brouillon est-il dans « Brouillons », et es-tu sur cette case ?
 4. Sur la fiche du devis validé : vois-tu « Validé le … · valable jusqu’au …
-   (30 jours) », puis « Aucune réponse notée » ? « Envoyer à votre client »
-   et « Rouvrir le document » sont-ils toujours là, et marchent-ils comme
-   avant (ouvre la feuille de partage, puis touche « Annuler ») ?
+   (… jours) » (le nombre de jours de sa validité), puis « Aucune réponse
+   notée » ? « Envoyer à votre client » et « Rouvrir le document » sont-ils
+   toujours là, et marchent-ils comme avant (ouvre la feuille de partage,
+   puis touche « Annuler ») ?
 5. Touche **« Noter la réponse de votre client »** : l'écran « Qu’a répondu
    votre client ? » s'ouvre-t-il, **rien de choisi** ? Le bouton
    « Enregistrer » est-il visible en bas, sans faire défiler ?
