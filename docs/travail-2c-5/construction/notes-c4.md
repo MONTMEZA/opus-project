@@ -103,3 +103,113 @@ reposés sur la ligne du texte, et refusés) :
 
 Pas joué : les neutralisations (une vérification retirée avec le défaut
 qu'elle garde).
+
+## Étape 2 — les graines de la démonstration (§5.8) et les contrôles restants (§7.4, §7.6)
+
+### Les graines (`src/data/devis-demo.js`, `fabriquerDevisValidesDemo`)
+
+37 graines validées au lieu de 2, toutes aux dates CALCULÉES depuis
+`maintenant` (aucune date écrite dans la fonction : e bis le refuse) :
+
+| graine | validée il y a | validité | document | réponse | case | numéro |
+|---|---|---|---|---|---|---|
+| ballon d'eau chaude (V, inchangée) | 6 j | 30 j | rangé | — | En attente | DEV-<an>-0001 |
+| enduit de façade (R, inchangée) | 2 h | 30 j | pas rangé | — | bande | DEV-<an>-0002 |
+| gouttière (`finProche`) | 1 h 30 | 2 j | rangé | — | En attente (fin dans 2 j) | DEV-<an>-0003 |
+| robinet (`duJour`) | 1 h | 30 j | rangé | — | En attente (rangé du jour) | DEV-<an>-0004 |
+| carrelage (`accepte`) | 367 j | 365 j | rangé | accepté, accord il y a 3 j, par écrit, pas tardif | Acceptés | DEV-<an-1>-0033 |
+| escalier (`aModifier`) | 380 j | 30 j | rangé | à modifier | À modifier | -0032 |
+| garage (`refuse`) | 390 j | 30 j | rangé | refusé | Refusés | -0031 |
+| mur de clôture (`sansSuite`) | 410 j | 30 j | rangé | — | Sans suite | -0030 |
+| porte de cave (`aRangerFini`) | 420 j | 15 j | pas rangé | — | bande | -0029 |
+| 28 acceptés (`DEVIS_DEMO_ACCEPTES`) | 430 à 457 j | 30 j | rangé | accepté, accord 1 à 9 j après | Acceptés (29 : COUPÉE) | -0001 à -0028 |
+
+ÉCART AU CAHIER, dit : le cahier ne fixe ni les numéros ni les années. Les
+graines qui demandent une date ancienne sont validées L'AN DERNIER (plus de
+366 jours : toujours avant le 1er janvier de l'année en cours) pour ne
+déplacer AUCUN numéro de l'année en cours (DEV-<an>-0001 et 0002 restent
+ceux de 4a) ; les deux graines « du jour » sont validées APRÈS la graine
+« à ranger » (0003, 0004) — la validation suivante de la démonstration prend
+donc **DEV-<an>-0005** (et non plus 0003) : `mesure-devis` (4b, et le
+brouillon de la séance) et `verifier-devis` e changés EN LE DISANT. Les
+réponses des graines sont posées par la base de démonstration avec les
+gardes du déclencheur (rangé, bornes de l'accord, note après la
+validation) : une graine impossible ARRÊTE le chargement (e le dit en
+« ✘ »).
+
+### Un défaut trouvé par la case coupée, corrigé
+
+`compteDesDevis` comptait les CARTES reçues : avec « Acceptés » coupée (28
+de 29), « Mes devis » disait « 36 validés » quand la base en comptait 37.
+Il prend désormais les nombres de la base (`totaux`, ceux des cases) quand
+l'écran les a (`DevisScreen` : `compteDesDevis(devis, totaux)`). Une case
+« Brouillons » de plus de 28 brouillons avait le même défaut.
+
+### Les contrôles
+
+- `verifier-devis` : e (41 cartes dans l'ordre des sept cases, les totaux,
+  les numéros des deux années, la case coupée, l'accord pas tardif, le rang
+  5), e bis (37 graines, dates relatives, réponses sur des graines rangées),
+  D.4 (l'ordre des CASES ; `trierCommeLaBase` jugé sur les seuls
+  brouillons, son seul usage), F.13 (les graines sautées par identifiant),
+  B.2 ter (le compte avec les totaux), l'écran (`compteDesDevis(devis,
+  totaux)`) — tous EN LE DISANT.
+- `mesure-devis` : 4a (cinq cartes validées sur les deux vues, la bande à
+  deux, « En attente » à trois dans l'ordre de leur fin, « 37 validés, dont
+  2 documents à ranger », puis 36 après la suppression), 4b (DEV-…-0005),
+  2c-5a (la case COUPÉE : « Acceptés (29) », la 28e carte au bout, jamais
+  la 29e, la phrase ; la case vide obtenue en RETIRANT la réponse de la
+  graine refusée — la confirmation dit « Sans suite : sa validité est
+  finie » —, puis notée refusée de nouveau ; le retour dans « Acceptés
+  (30) »).
+- `verifier-etats` : OP035 (les quatre phrases en toutes lettres, levées par
+  la base, refus définitifs, `messageClair` les rend telles quelles).
+- `verifier-imports` : `reponse-devis.js` n'importe que `formats.js` et
+  `erreurs.js` (et `node` l'ouvre) ; `ReponseDuDevis.js` ne charge que huit
+  modules, écrits dans le contrôle.
+- `verifier-demo` : les graines visent le carnet de démonstration, sans
+  téléphone, e-mail ni nom à elles.
+- `verifier-cibles` : une case de la grille fait 44 points par sa boîte ;
+  la barre de retour et « Hier » fermé du mode aussi ; ses choix sont des
+  `Option`.
+- `lire-exports` : « Qu’a répondu votre client ? » cherché en UTF-16 dans le
+  `.hbc` iOS publié ; deux marques de plus de `devis-demo.js` (l'identifiant
+  de la graine « à ranger » finie, une désignation d'un des 28 acceptés),
+  absentes des `.hbc` publiés. Une première marque, prise dans un gabarit
+  `${…}`, n'était pas une chaîne pour la lecture des marques (MESURÉ : le
+  contrôle a rougi) ; remplacée.
+
+### Le banc (clone `/dev/shm/c4g`)
+
+18 sabotages, 18 refusés :
+
+| | sabotage | refusé par |
+|---|---|---|
+| G1 | l'accepté avec 360 jours de validité (accord tardif) | e |
+| G2 | 27 acceptés de plus (la case n'est plus coupée) | e, e bis |
+| G3 | une date écrite dans la fonction | e bis |
+| G4 | une réponse sur une graine pas rangée | e (« la base se crée » — d'abord un ARRÊT du contrôle, corrigé : la création est attrapée) |
+| G5 | `compteDesDevis` qui ignore les totaux | B.2 ter |
+| G6 | l'écran qui n'envoie pas les totaux | la vérification de l'écran (« le compte… ») |
+| G7 | la fin proche validée avant R (les numéros glissent) | e |
+| G8 | « Acceptés » dans l'ordre croissant | e, et la parité |
+| G9 | F.13 qui saute par deux noms | F.13 |
+| G10 | un accord avant le jour du devis | e (même correction que G4) |
+| E1 | une phrase d'OP035 changée | verifier-etats |
+| E2 | OP035 pas définitif | verifier-etats |
+| I1 | `expo-haptics` dans le mode | verifier-imports |
+| I2 | `reponse-devis.js` qui importe `devis.js` | verifier-imports |
+| D1 | une graine avec un téléphone | verifier-demo (deux vérifications) |
+| C1 | une case de 40 points | verifier-cibles |
+| C2 | `hitSlop` dans le mode | verifier-cibles (deux vérifications) |
+| L1 | une marque recopiée dans un fichier publié | lire-exports (la marque hors de son fichier) |
+
+(L2, « le titre retiré de la liste de lire-exports », ne s'éprouve que sur de
+vrais paquets : vu par la vérification d'ensemble, qui compte les textes.)
+
+### Au navigateur (démonstration, Chromium, serveur `--port 8197`)
+
+`SEULEMENT='^2c-3b-4|^2c-5a'` : **101 justes, 0 en échec** (4a, 4b, 2c-5a).
+Un premier passage sans les sections 4b avait rougi sur 2c-5a : la
+suppression de 4a retire DEV-…-0001, et seule la page rechargée de 4b le
+rend — un artefact du choix des sections, pas du code.

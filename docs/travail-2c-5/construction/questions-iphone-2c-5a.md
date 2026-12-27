@@ -1,0 +1,102 @@
+# Les questions de l'essai sur l'iPhone — étape 2c-5a
+
+Écrites le 27/12/2026 par le constructeur 4, d'après le cahier 2c-5 v2
+(§10.1), adaptées à ce qui est construit. À poser au propriétaire **après**
+que l'orchestrateur a appliqué la migration de 2c-5a sur la vraie base, et
+seulement après.
+
+## Avant de commencer
+
+1. **La migration d'abord.** Tant qu'elle n'est pas appliquée, ne fais pas
+   `git pull` : « Mes devis » ne pourrait pas se lire.
+2. Sur le PC, dans PowerShell, dans `C:\dev\opus` : `git pull`, puis
+   `npx expo start -c`. Rien à installer : aucun paquet nouveau, aucun
+   module natif, Opus Dev n'a pas besoin d'être reconstruit.
+3. Ouvre **Opus Dev** (l'icône noire « DEV ») et connecte-toi à ton compte
+   principal.
+
+## Ce qu'il faut savoir avant de valider
+
+- **Fais tout sur un brouillon d'ESSAI créé exprès** (« Nouveau devis »),
+  jamais sur un de tes vrais brouillons, et envoie-le seulement à toi-même.
+- **Valider prend un numéro pour toujours.** Ton prochain devis validé
+  portera **DEV-2026-0003** si tu valides avant le 1er janvier (heure de
+  Paris), ou **DEV-2027-0001** à partir du 1er janvier. Ce numéro ne sera
+  jamais redonné, même si tu supprimes le devis ensuite. La question 12
+  (facultative) en prend un de plus.
+- **Ton attestation décennale** est valable au 01/01/2027, mais **plus au
+  26/01/2027** (elle peut ne plus l'être dès le 02/01/2027). Si elle n'est
+  plus valable le jour de l'essai, réponds **« Non »** à la question de la
+  décennale dans « Le chantier » (sinon le devis ne se validera pas), ou
+  range d'abord la nouvelle attestation dans « Mon entreprise ».
+- Le document d'un devis validé se fabrique et se **range sur l'iPhone** :
+  on ne peut noter la réponse du client qu'**après** ce rangement.
+- Sur ton iPhone, tu es sur la vraie base : tu ne verras que tes propres
+  devis. Les exemples inventés (« Acceptés (29) », etc.) n'existent qu'en
+  démonstration, sans `.env`, au navigateur.
+
+## Les questions
+
+1. **« Mes devis »** : vois-tu les **six cases** sur deux rangées
+   (Brouillons, En attente, À modifier, Acceptés, Refusés, Sans suite), avec
+   leurs nombres entre parenthèses, **sans faire défiler**, et la première
+   carte visible en dessous ? Le compte en haut (« … brouillons · …
+   validés ») est-il juste ?
+2. Valide ton brouillon d'essai (« Valider et numéroter »), laisse la chaîne
+   aller au bout (bandeau vert « Devis validé : DEV-… »). Le devis est-il
+   dans **« En attente »**, avec « Valable jusqu’au … » sur sa carte ?
+   Ouvre-le puis reviens : es-tu toujours dans « En attente », sur ce devis ?
+3. **« Nouveau devis »**, puis reviens sans rien écrire (ou avec une ligne) :
+   le brouillon est-il dans « Brouillons », et es-tu sur cette case ?
+4. Sur la fiche du devis validé : vois-tu « Validé le … · valable jusqu’au …
+   (30 jours) », puis « Aucune réponse notée » ? « Envoyer à votre client »
+   et « Rouvrir le document » sont-ils toujours là, et marchent-ils comme
+   avant (ouvre la feuille de partage, puis touche « Annuler ») ?
+5. Touche **« Noter la réponse de votre client »** : l'écran « Qu’a répondu
+   votre client ? » s'ouvre-t-il, **rien de choisi** ? Le bouton
+   « Enregistrer » est-il visible en bas, sans faire défiler ?
+6. Le devis a été validé **aujourd'hui** : touche « Accepté », puis « Une
+   autre date ». Seul **aujourd'hui** est-il ouvert dans le calendrier ?
+   « Hier » est-il fermé (grisé), avec la phrase « Ce devis a été validé
+   aujourd’hui : son accord ne peut pas dater d’hier. » ?
+   *(Plus tard, au moins deux jours après la validation d'un devis d'essai :
+   les jours avant sa date et après aujourd'hui sont-ils fermés, ceux
+   d'entre les deux ouverts ?)*
+7. Choisis « Aujourd’hui », puis « Par écrit (e-mail, SMS…) », puis
+   « Enregistrer » : la fiche dit-elle « Vous l’avez noté accepté le … :
+   accord du …, par écrit. » ? En revenant, le devis est-il dans
+   **« Acceptés »**, et es-tu sur cette case ?
+8. Rouvre-le, « Changer la réponse notée », choisis « Refusé »,
+   « Enregistrer » : une confirmation dit-elle « … S’il l’a vraiment accepté,
+   le contrat existe : changer la note ne le défait pas. » (bouton « Le
+   noter autrement ») ? Puis « Changer la réponse notée » → « Retirer la
+   réponse notée » : la confirmation dit-elle « Ce devis ira dans « En
+   attente ». » ?
+9. **En mode avion**, note une réponse et touche « Enregistrer » : le message
+   est-il en français, et rien n'a-t-il changé (en revenant, le devis est
+   toujours dans sa case) ? Puis remets le réseau.
+10. *(Facultatif, avec VoiceOver)* La carte d'un devis validé dit-elle sa
+    mention (« Valable jusqu’au … ») ?
+11. Supprime le devis d'essai (« Supprimer ce devis », sur sa fiche) : tant
+    qu'il est en attente, la confirmation dit-elle « Si votre client l’a déjà,
+    le supprimer d’Opus ne retire pas votre offre : jusqu’au …, il peut encore
+    l’accepter. » ? *(Si tu l'avais laissé « Accepté », elle dirait à la
+    place « Vous l’avez noté accepté : si votre client l’a accepté, c’est un
+    contrat… ».)*
+12. *(Facultatif, DEUX jours plus tard — prend un numéro de plus)* Un devis
+    d'essai validé et rangé avec une validité de **1 jour** : est-il passé
+    dans « Sans suite », avec « Validité finie le … » sur sa carte ?
+13. Dans la feuille de partage d'« Envoyer à votre client » : vois-tu la
+    ligne « Enregistrer dans Fichiers » ? (Ta réponse décide si un texte
+    d'Opus pourra un jour la citer ; aujourd'hui aucun ne le fait.)
+14. *(Confidentialité et sécurité → Supprimer mon compte, SANS confirmer)*
+    Sous le texte rouge, vois-tu « Vos devis partent avec votre compte, ceux
+    que vous avez notés acceptés aussi : gardez d’abord, hors d’Opus, une
+    copie de ceux que vous devez conserver, avec ce que vos clients vous ont
+    signé ou écrit. » ? Puis quitte cet écran **sans rien supprimer**.
+
+## Après l'essai
+
+Rien à défaire : le devis d'essai supprimé garde son numéro (il ne sera
+jamais redonné). Si tu as créé un second devis d'essai (question 12),
+supprime-le aussi.

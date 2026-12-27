@@ -134,6 +134,11 @@ const ORACLES_UTF16 = [
   'APERÇU',
   '····',
   'Aperçu du devis (page A4)',
+  /* 2c-5a (constructeur 4, cahier 2c-5 v2 §7.6) : le titre du mode de la
+     réponse notée (`TEXTES_DE_LA_REPONSE.titre`, `reponse-devis.js`, que la
+     fiche d'un devis validé affiche) — DANS le `.hbc` iOS publié, en
+     UTF-16. */
+  'Qu’a répondu votre client ?',
 ];
 const nonAscii = (t) => [...t].some((c) => c.codePointAt(0) > 127);
 const CHERCHES = [...new Set([...ORACLES_UTF16, ...Object.values(TEXTES_DU_TAMPON).filter(nonAscii)])];
@@ -265,6 +270,18 @@ const MARQUES_DE_DEVELOPPEMENT = [
      Absentes du `.hbc` publié, présentes dans le paquet de développement. */
   { fichier: 'src/data/devis-demo.js', marque: 'fichierAbsentDe' },
   { fichier: 'src/data/devis-demo.js', marque: 'de000006-0000-4000-8000-000000000006' },
+  /* 2c-5a (constructeur 4, cahier 2c-5 v2 §7.6) : LES GRAINES DE LA RÉPONSE
+     NOTÉE et les jumeaux de la section 57 (`zoneDe`, `rangementDe`, la
+     liste en cases), dans le même fichier — deux chaînes de SON code,
+     écrites dans ce seul fichier de `src/` : l'identifiant de la graine « à
+     ranger » à la validité finie (`DEVIS_DEMO_IDS.aRangerFini`), et la
+     désignation d'un des 28 acceptés de la case coupée (une valeur de
+     donnée, entre apostrophes). Absentes du `.hbc` publié, présentes dans le
+     paquet de développement. (Le refus d'une graine impossible, essayé
+     d'abord, vit dans un gabarit `${…}` : la lecture des marques ne le
+     compte pas comme une chaîne — MESURÉ, il a fait rougir ce contrôle.) */
+  { fichier: 'src/data/devis-demo.js', marque: 'de000014-0000-4000-8000-000000000014' },
+  { fichier: 'src/data/devis-demo.js', marque: 'Joint silicone de la douche' },
   /* 2c-4a (22/12/2026) : la marque de LA SONDE DU PARTAGE d'Opus Dev
      (`essai-du-partage.js`) vivait ici ; la sonde est RETIRÉE avec 2c-4b
      (cahier 2c-4 v3 §3.1, E23), sa marque avec elle. */

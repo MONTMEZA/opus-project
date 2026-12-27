@@ -246,6 +246,34 @@ console.log('\nLe mot de passe ne se tape plus à l’aveugle');
     /autoComplete="email"/.test(auth) && /textContentType="emailAddress"/.test(auth));
 }
 
+/* 2c-5a (constructeur 4, cahier 2c-5 v2 §7.4) : LA GRILLE DE « MES DEVIS »
+   ET LE MODE DE LA RÉPONSE NOTÉE. Une case de la grille est un onglet de 44
+   points par sa BOÎTE (jamais `hitSlop`), quoi qu'il arrive ; le mode de la
+   réponse ne porte que des briques partagées (`Option`, `BtnMain`,
+   `BtnOutline`, tenues plus haut et par `mesure-cibles`), sa barre de retour
+   et « Hier » fermé à 44 points par leur boîte. La taille RÉELLE se mesure
+   au navigateur (`mesure-devis`, section 2c-5a : chaque case ≥ 44). */
+console.log('\nLa grille de « Mes devis » et la réponse notée (2c-5a)');
+{
+  const ecran = lire('src/screens/DevisScreen.js');
+  const styleDe = (src, nom) => {
+    const m = new RegExp(`\\n  ${nom}: \\{([^}]*)\\}`).exec(src);
+    return m ? m[1] : '';
+  };
+  const caseGrille = styleDe(ecran, 'case_');
+  const corpsCase = (/function CaseDeLaGrille\([\s\S]*?\n\}/.exec(ecran) || [''])[0];
+  verifier('une case de la grille est un onglet de 44 points par sa boîte (`height: TOUCHE`), dans `CaseDeLaGrille`',
+    /\bheight: TOUCHE\b/.test(caseGrille) && !/hitSlop/.test(corpsCase) && /accessibilityRole="tab"/.test(corpsCase)
+    && /style=\{\(\{ pressed \}\) => \[s\.case_\b/.test(corpsCase), caseGrille || 'style `case_` introuvable');
+  /* Les commentaires retirés : ils disent « jamais `hitSlop` ». */
+  const mode = lire('src/components/ReponseDuDevis.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  verifier('le mode de la réponse : sa barre de retour et « Hier » fermé à 44 points par leur boîte (`minHeight: TOUCHE`), aucun '
+    + '`hitSlop`, et ses choix sont des `Option` partagées',
+    /minHeight: TOUCHE/.test(styleDe(mode, 'retour')) && /minHeight: TOUCHE/.test(styleDe(mode, 'ferme'))
+    && !/hitSlop/.test(mode) && (mode.match(/<Option\b/g) || []).length >= 3 && !/<Pressable\b[^>]*role="radio"/.test(mode),
+  `${styleDe(mode, 'retour')} || ${styleDe(mode, 'ferme')}`);
+}
+
 console.log('\nCe qui s’annonce, et ce qui se respecte');
 {
   const retour = lire('src/lib/retour.js');

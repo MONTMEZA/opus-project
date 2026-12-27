@@ -1101,6 +1101,46 @@ console.log('\nLes rejets d’un téléchargement de l’envoi (2c-4b, T20) : ja
   `${appels.length} appel(s)`);
 }
 
+/* 2c-5a (constructeur 4, cahier 2c-5 v2 §7.4) : LES REFUS D'UNE RÉPONSE
+   NOTÉE, OP035. La base écrit sa phrase (section 57.4 de `schema.sql`) ;
+   l'application la rend TELLE QUELLE (`messageClair`), et chacune est un
+   refus DÉFINITIF : jamais « Réessayer », qui rendrait la même réponse. Les
+   quatre phrases sont écrites ICI en toutes lettres (une vérification qui
+   importerait le texte qu'elle juge ne verrait rien changer) ; la même
+   phrase, découpée de la même façon, doit être dans `schema.sql` (la base
+   la lève), et `REFUS_REPONSE` (`erreurs.js`) en est la copie. Et aucun
+   message brut : `ReponseDuDevis.js` et la fiche passent par `messageClair`
+   (la liste fermée des afficheurs, plus haut, le tient pour tout `src/`). */
+console.log('\nLes refus d’une réponse notée (OP035, 2c-5a)');
+{
+  const { REFUS_REPONSE, messageClair, estUnRefusDefinitif, estUnProblemeDeReseau } = await import('../src/lib/erreurs.js');
+  const OP035 = {
+    OP035_non_valide: 'On ne note la réponse que d’un devis validé. Rien n’a été enregistré.',
+    OP035_non_range: 'Le document de ce devis n’est pas encore rangé : rangez-le d’abord, puis notez la réponse de votre client. Rien n’a été enregistré.',
+    OP035_avant: 'Cette date est avant celle du devis (le %) : choisissez une autre date. Rien n’a été enregistré.',
+    OP035_futur: 'Cette date est après aujourd’hui : choisissez une autre date. Rien n’a été enregistré.',
+  };
+  const ecarts = Object.entries(OP035).filter(([k, t]) => REFUS_REPONSE[k] !== t).map(([k]) => k);
+  verifier('les quatre phrases d’OP035 de `REFUS_REPONSE`, mot pour mot (non validé, document pas rangé, avant le jour du devis, après '
+    + 'aujourd’hui) — et rien d’autre dans `REFUS_REPONSE`',
+  ecarts.length === 0 && JSON.stringify(Object.keys(REFUS_REPONSE).sort()) === JSON.stringify(Object.keys(OP035).sort()), ecarts.join(', '));
+  const schema = lire('supabase/schema.sql');
+  const debut = (t) => t.split(' (le %)')[0].split(' : ')[0];
+  const absentes = Object.entries(OP035).filter(([, t]) => !schema.includes(debut(t))).map(([k]) => k);
+  verifier('…et chacune est levée par la base (son début est dans `schema.sql`, section 57.4)', absentes.length === 0, absentes.join(', '));
+  const refus = (detail, texte) => Object.assign(new Error(texte), { code: 'OP035', details: detail });
+  const rendues = Object.entries(OP035).map(([k, t]) => {
+    const texte = t.replace('%', '12/12/2026');
+    const e = refus(k.slice(6), texte);
+    return { k, definitif: estUnRefusDefinitif(e), clair: messageClair(e), texte, reseau: estUnProblemeDeReseau(e) };
+  });
+  const fautes = rendues.filter((r) => !r.definitif || r.reseau || !String(r.clair).includes(r.texte)).map((r) => `${r.k} : ${r.clair}`);
+  verifier('…chaque refus OP035 est DÉFINITIF (jamais « Réessayer »), n’est pas pris pour une coupure, et `messageClair` rend la '
+    + 'phrase de la base telle quelle', fautes.length === 0, fautes.slice(0, 2).join(' | '));
+  const coupure = Object.assign(new TypeError('Failed to fetch'), {});
+  verifier('…et la contre-épreuve : une coupure n’est PAS un refus définitif', !estUnRefusDefinitif(coupure) && estUnProblemeDeReseau(coupure));
+}
+
 console.log('');
 if (echecs) {
   console.error(`✘ ${echecs} vérification(s) en échec.\n`);

@@ -7080,7 +7080,11 @@ console.log('\n  29. « Mes devis » : la pastille, la troncature, l’échec');
   /* Depuis 2c-3b-4a (étape B), le compte se dit par `compteDesDevis`
      (« 2 brouillons · 2 validés, dont 1 document à ranger »), TOUJOURS
      d'une lecture réussie : la même règle, une autre écriture. */
-  /const compte = etat === 'ok' \? compteDesDevis\(devis\) : '';/.test(ECR.liste) && /\{compte \|\| titreDeLaListe\(devis\)\}/.test(ECR.liste)
+  /* 2c-5a (constructeur 4, 27/12), CHANGÉ EN LE DISANT : le compte se dit
+     avec les nombres que la base a comptés avant la coupe (`totaux`) — une
+     case coupée (la graine des 29 acceptés, §5.8) faisait dire un compte
+     faux. */
+  /const compte = etat === 'ok' \? compteDesDevis\(devis, totaux\) : '';/.test(ECR.liste) && /\{compte \|\| titreDeLaListe\(devis\)\}/.test(ECR.liste)
     && /const garderLaListe = echec && lus;/.test(ECR.liste)
     /* 2c-5a, CHANGÉ EN LE DISANT : la liste ne montre que les cartes de la
        CASE choisie (`cartes`), et rien quand l'artisan n'a aucun devis
@@ -18416,7 +18420,16 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
 
   /* e. LES GRAINES (plan A.2) : versées par le SEUL drapeau. Éteint, rien
         ne change (les cinq brouillons) ; allumé, « Validé » et « À ranger »
-        se voient, le compteur les couvre, et le suivant prend le rang 3. */
+        se voient, le compteur les couvre, et le suivant prend le rang 3.
+        2c-5a (constructeur 4, cahier 2c-5 v2 §5.8, ECRAN-26), CHANGÉ EN LE
+        DISANT : les graines de la réponse notée s'ajoutent — deux validées
+        AUJOURD'HUI après la graine « à ranger » (DEV-2026-0003, la validité
+        qui finit dans deux jours ; DEV-2026-0004, rangé du jour), et 33
+        validées L'AN DERNIER (DEV-2025-…, aucun numéro de l'année en cours
+        déplacé) : un noté accepté, un à modifier, un refusé, un sans suite,
+        un « à ranger » à la validité finie, et 28 acceptés de plus — la case
+        « Acceptés » en compte 29 et en montre 28 (COUPÉE). La liste suit les
+        sept cases ; le suivant prend le rang 5. */
   {
     const M = new Date(Date.UTC(2026, 5, 15, 12, 0, 0));
     let t = M.getTime();
@@ -18425,7 +18438,11 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
     const l0 = await eteint.enListe(DEMO.PRO_DEMO_DEVIS);
     const sansPhoto = await essayerV(async () => DEMO.creerBaseDevisDemo({ maintenant: horloge, avecValidesDeDemonstration: true }));
     const photos = [];
-    const allume = DEMO.creerBaseDevisDemo({
+    /* Une graine que la base refuserait ARRÊTE le chargement (la réponse
+       notée d'une graine pas rangée, un accord hors de ses bornes) : le
+       refus se dit ici, en « ✘ », au lieu d'arrêter tout le contrôle. */
+    let echecCreation = null;
+    const allume = (() => { try { return DEMO.creerBaseDevisDemo({
       maintenant: horloge,
       avecValidesDeDemonstration: true,
       instantaneDesGraines: (d, l) => { photos.push([d.id, l.length]); return { annee: 2026, version: 3, devis: { id: d.id } }; },
@@ -18435,41 +18452,95 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
         blocageDe: async () => false,
         fichierAbsentDe: async () => null,
       },
-    });
+    }); } catch (err) { echecCreation = err; return null; } })();
+    if (!allume) verifier('e. les graines (2c-5a, §5.8) : la base de démonstration se crée avec ses graines', false, echecCreation && echecCreation.message);
+    else {
     const l1 = await allume.enListe(DEMO.PRO_DEMO_DEVIS);
-    const V = DEMO.DEVIS_DEMO_IDS.valide;
-    const R = DEMO.DEVIS_DEMO_IDS.aRanger;
+    const I = DEMO.DEVIS_DEMO_IDS;
+    const V = I.valide;
+    const R = I.aRanger;
     const fiche = await allume.unValide(DEMO.PRO_DEMO_DEVIS, V);
-    const suivant = await allume.valider(DEMO.PRO_DEMO_DEVIS, { devisId: DEMO.DEVIS_DEMO_IDS.muret,
-      empreinte: `apercu:${DEMO.DEVIS_DEMO_IDS.muret}`, composition: 5, gabarit: 6 });
-    const etatDe = (l, id) => (l.find((x) => x.devis.id === id) || {}).etat;
+    const numeroDe = async (id) => ((await allume.unValide(DEMO.PRO_DEMO_DEVIS, id)) || { devis: {} }).devis.numero;
+    const numeros = {};
+    for (const k of ['aRanger', 'finProche', 'duJour', 'accepte', 'aModifier', 'refuse', 'sansSuite', 'aRangerFini']) numeros[k] = await numeroDe(I[k]);
+    const numerosAcceptes = [];
+    for (const id of DEMO.DEVIS_DEMO_ACCEPTES) numerosAcceptes.push(await numeroDe(id));
+    const suivant = await allume.valider(DEMO.PRO_DEMO_DEVIS, { devisId: I.muret, empreinte: `apercu:${I.muret}`, composition: 5, gabarit: 6 });
+    const zones = l1.map((x) => (x.devis.rangement || {}).zone);
+    const ids = l1.map((x) => x.devis.id);
+    const parZone = (z) => l1.filter((x) => (x.devis.rangement || {}).zone === z).map((x) => x.devis.id);
+    const attendusZones = [...Array(2).fill('a_ranger'), ...Array(5).fill('brouillon'), ...Array(3).fill('en_attente'), 'a_modifier',
+      ...Array(28).fill('accepte'), 'refuse', 'sans_suite'];
+    const totaux = (l1[0] && l1[0].devis.totaux) || {};
+    const suiteDe = (id) => ((l1.find((x) => x.devis.id === id) || { devis: {} }).devis.rangement || {}).suite || null;
+    const sa = suiteDe(I.accepte);
     verifier('e. les graines : drapeau éteint, « Mes devis » de démonstration = les cinq brouillons, rien d’autre ; allumé sans photo, '
-      + 'une erreur ; allumé, « À ranger » en tête, « Validé » en dernier, DEV-2026-0001 et -0002, la photo de chacune, le document '
-      + 'de la rangée posé au chemin calculé — et la validation suivante prend le rang 3',
+      + 'une erreur ; allumé (2c-5a, §5.8), 41 cartes dans l’ordre des sept cases — la bande (DEV-2026-0002 en tête, puis la « à ranger » '
+      + 'à la validité finie), les cinq brouillons, « En attente » (la fin dans deux jours DEV-2026-0003, DEV-2026-0001, puis le rangé du '
+      + 'jour DEV-2026-0004), « À modifier », 28 « Acceptés » sur 29 (la case COUPÉE : le plus ancien n’est pas montré), « Refusés », '
+      + '« Sans suite » ; le noté accepté avec son accord par écrit, pas tardif ; 33 numéros de l’an dernier (DEV-2025-0001 à 0033) ; la '
+      + 'photo de chacune des 37 graines, le document de DEV-2026-0001 au chemin calculé — et la validation suivante prend le rang 5',
     l0.length === 5 && l0.every((x) => x.etat === 'brouillon') && DEMO.fabriquerDevisDemo(M).devis.length === 5
-      && !!sansPhoto.e && !sansPhoto.e.code && l1.length === 7 && l1[0].devis.id === R && etatDe(l1, R) === 'a_ranger'
-      && l1[6].devis.id === V && etatDe(l1, V) === 'valide' && fiche && fiche.devis.numero === 'DEV-2026-0001'
+      && !!sansPhoto.e && !sansPhoto.e.code
+      && l1.length === 41 && json(zones) === json(attendusZones)
+      && json(totaux) === json({ a_ranger: 2, brouillon: 5, en_attente: 3, a_modifier: 1, accepte: 29, refuse: 1, sans_suite: 1 })
+      && json(parZone('a_ranger')) === json([R, I.aRangerFini])
+      && json(parZone('en_attente')) === json([I.finProche, V, I.duJour])
+      && json(parZone('a_modifier')) === json([I.aModifier]) && json(parZone('refuse')) === json([I.refuse])
+      && json(parZone('sans_suite')) === json([I.sansSuite])
+      && parZone('accepte')[0] === I.accepte && json(parZone('accepte').slice(1)) === json(DEMO.DEVIS_DEMO_ACCEPTES.slice(0, 27))
+      && !ids.includes(DEMO.DEVIS_DEMO_ACCEPTES[27])
+      && !!sa && sa.suite === 'accepte' && sa.accord_moyen === 'message' && sa.accord_tardif === false
+      && sa.accord_le === DFORMATS.jourAParis(new Date(M.getTime() + 2000 - 3 * 864e5).toISOString())
+      && fiche && fiche.devis.numero === 'DEV-2026-0001'
       && fiche.bloc.document_chemin === D.cheminDuDocument(DEMO.PRO_DEMO_DEVIS, V) && fiche.bloc.statut_document === 'essai'
       && fiche.bloc.instantane && fiche.bloc.instantane.devis.id === V
-      && (await allume.unValide(DEMO.PRO_DEMO_DEVIS, R)).devis.numero === 'DEV-2026-0002' && photos.length === 2
-      && suivant.rang === 3 && suivant.numero === 'DEV-2026-0003',
-    json({ l0: l0.length, l1: l1.map((x) => `${x.devis.objet}:${x.etat}`), suivant, photos }));
+      && numeros.aRanger === 'DEV-2026-0002' && numeros.finProche === 'DEV-2026-0003' && numeros.duJour === 'DEV-2026-0004'
+      && json([...[...numerosAcceptes].reverse(), numeros.aRangerFini, numeros.sansSuite, numeros.refuse, numeros.aModifier, numeros.accepte])
+        === json(Array.from({ length: 33 }, (_, k) => `DEV-2025-${String(k + 1).padStart(4, '0')}`))
+      && photos.length === 37 && suivant.rang === 5 && suivant.numero === 'DEV-2026-0005',
+    json({ l0: l0.length, n: l1.length, zones, totaux, numeros, suivant, photos: photos.length, sa }));
+    }
   }
 
   /* e bis. LES GRAINES SONT DES DEVIS COMME LES AUTRES (plan A.2) : la règle
         des cinq brouillons de démonstration (plus haut : aucun total écrit,
-        recevables, un total non nul), jouée sur les deux devis validés. */
+        recevables, un total non nul), jouée sur les devis validés.
+        2c-5a (constructeur 4), CHANGÉ EN LE DISANT : les 37 graines (§5.8),
+        et leurs dates CALCULÉES depuis aujourd'hui, jamais figées — aucune
+        date écrite dans `fabriquerDevisValidesDemo`, et chaque date (la
+        validation, la note, le jour de l'accord) recule ou avance avec
+        l'horloge ; chaque réponse notée vise une graine RANGÉE, après sa
+        validation. */
   {
-    const g = DEMO.fabriquerDevisValidesDemo(new Date(Date.UTC(2026, 5, 15, 12, 0, 0)));
+    const M1 = new Date(Date.UTC(2026, 5, 15, 12, 0, 0));
+    const M2 = new Date(M1.getTime() + 10 * 864e5);
+    const g = DEMO.fabriquerDevisValidesDemo(M1);
+    const g2 = DEMO.fabriquerDevisValidesDemo(M2);
     const srcG = corpsDeFonction(sansCommentairesJs(lire('src/data/devis-demo.js')), 'fabriquerDevisValidesDemo') || '';
     const ecrits = [...g.devis, ...g.lignes].flatMap((x) => Object.keys(x).filter((k) => /total/i.test(k)));
     const tots = g.devis.map((d) => D.totauxDevis(g.lignes.filter((l) => l.devisId === d.id)));
-    verifier('e bis. les deux graines : aucun total écrit (ni rendu, ni dans le texte de `fabriquerDevisValidesDemo`), chacune '
-      + 'recevable et d’un total non nul, aucune liée à une demande ou à une urgence, leurs identifiants ceux de `DEVIS_DEMO_IDS`',
-    srcG.length > 300 && !/total/i.test(srcG) && ecrits.length === 0 && g.devis.length === 2
-      && tots.every((t) => t.ok && t.ttc > 0) && g.devis.every((d) => !d.quoteRequestId && !d.sosRequestId)
-      && json(g.devis.map((d) => d.id).sort()) === json([DEMO.DEVIS_DEMO_IDS.valide, DEMO.DEVIS_DEMO_IDS.aRanger].sort()),
-    tots.map((t) => (t.ok ? t.ttc : t.contrainte)).join(' ; '));
+    const I = DEMO.DEVIS_DEMO_IDS;
+    const attendus = [I.valide, I.aRanger, I.duJour, I.finProche, I.accepte, I.aModifier, I.refuse, I.sansSuite, I.aRangerFini,
+      ...DEMO.DEVIS_DEMO_ACCEPTES].sort();
+    const dix = 10 * 864e5;
+    const decale = (a, b) => Date.parse(b) - Date.parse(a) === dix;
+    const valOk = g.validations.every((v, i) => decale(v.remisLe, g2.validations[i].remisLe));
+    const suitesOk = g.suites.every((x, i) => decale(x.noteLe, g2.suites[i].noteLe)
+      && (x.accordLe == null ? g2.suites[i].accordLe == null : DFORMATS.jourAParis(new Date(Date.parse(`${x.accordLe}T12:00:00Z`) + dix).toISOString()) === g2.suites[i].accordLe));
+    const rangees = new Set(g.validations.filter((v) => v.document).map((v) => v.devisId));
+    const remis = new Map(g.validations.map((v) => [v.devisId, v.remisLe]));
+    const suitesSurRangees = g.suites.every((x) => rangees.has(x.devisId) && Date.parse(x.noteLe) > Date.parse(remis.get(x.devisId)));
+    verifier('e bis. les 37 graines (2c-5a, §5.8) : aucun total écrit (ni rendu, ni dans le texte de `fabriquerDevisValidesDemo`), chacune '
+      + 'recevable et d’un total non nul, aucune liée à une demande ou à une urgence, leurs identifiants ceux de `DEVIS_DEMO_IDS` et de '
+      + '`DEVIS_DEMO_ACCEPTES` ; aucune date écrite dans la fonction, chaque date avance avec l’horloge ; chaque réponse notée (31) vise une '
+      + 'graine rangée, après sa validation',
+    srcG.length > 300 && !/total/i.test(srcG) && !/\d{4}-\d{2}-\d{2}/.test(srcG) && !/Date\.UTC|new Date\(['"`\d]/.test(srcG)
+      && ecrits.length === 0 && g.devis.length === 37
+      && tots.every((x) => x.ok && x.ttc > 0) && g.devis.every((d) => !d.quoteRequestId && !d.sosRequestId)
+      && json(g.devis.map((d) => d.id).sort()) === json(attendus)
+      && g.suites.length === 31 && valOk && suitesOk && suitesSurRangees && g.validations.length === 37,
+    `${tots.filter((x) => !x.ok).length} irrecevable(s) ; dates ${valOk}/${suitesOk} ; suites ${g.suites.length} ${suitesSurRangees}`);
   }
 
   /* f. LES DEUX FONCTIONS PURES de `devis.js` que les jumeaux, et demain
@@ -18680,6 +18751,26 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
     [[B('a_ranger'), B('a_ranger'), B('valide'), B('valide')], '4 validés, dont 2 documents à ranger'],
     [[{ statut: 'remis' }, { statut: 'brouillon' }], '1 brouillon · 1 validé'],
   ];
+  /* 2c-5a (constructeur 4), AJOUTÉ EN LE DISANT : avec les nombres de la
+     base (`totaux`), le compte ne lit PLUS les cartes — une case coupée
+     (28 cartes de 29 acceptés) se compte entière ; un nombre illisible ou
+     négatif vaut 0 ; `totaux` vide (ou un tableau) laisse les cartes. */
+  const tot = (o) => ({ a_ranger: 0, brouillon: 0, en_attente: 0, a_modifier: 0, accepte: 0, refuse: 0, sans_suite: 0, ...o });
+  const vingtHuit = Array.from({ length: 28 }, () => B('valide'));
+  const cas2t = [
+    [[B('brouillon'), ...vingtHuit], tot({ brouillon: 1, accepte: 29 }), '1 brouillon · 29 validés'],
+    [[B('a_ranger'), B('a_ranger'), B('brouillon'), B('valide')],
+      tot({ a_ranger: 2, brouillon: 5, en_attente: 3, a_modifier: 1, accepte: 29, refuse: 1, sans_suite: 1 }),
+      '5 brouillons · 37 validés, dont 2 documents à ranger'],
+    [[B('brouillon')], tot({ brouillon: 'x', accepte: -3, refuse: 2 }), '2 validés'],
+    [[], tot({}), ''],
+    [[B('brouillon'), B('valide')], null, '1 brouillon · 1 validé'],
+    [[B('brouillon'), B('valide')], [], '1 brouillon · 1 validé'],
+  ];
+  const fauxCompteT = cas2t.filter(([l, t, attendu]) => D.compteDesDevis(l, t) !== attendu);
+  verifier('B.2 ter (2c-5a, constructeur 4) `compteDesDevis(liste, totaux)` : avec les nombres de la base, une case COUPÉE se compte '
+    + 'entière (29 acceptés, 28 cartes → « 29 validés ») ; un nombre illisible vaut 0 ; sans `totaux` (ou un tableau), les cartes',
+  fauxCompteT.length === 0, fauxCompteT.map(([l, t]) => D.compteDesDevis(l, t)).join(' | ') || 'conforme');
   const fauxCompte = cas2.filter(([l, attendu]) => D.compteDesDevis(l) !== attendu);
   verifier('B.2 `compteDesDevis` : chaque morceau seulement s’il n’est pas nul, toujours accordé, jamais « (s) » ; un devis « à ranger » '
     + 'EST validé (« 1 validé, dont 1 document à ranger ») ; une liste vide rend une chaîne vide',
@@ -19362,8 +19453,18 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
     });
     const l = await base.enListe(DEMO.PRO_DEMO_DEVIS);
     const ids = l.map((x) => x.devis.id);
-    const rang = { a_ranger: 0, brouillon: 1, valide: 2 };
-    const melanges = [[...l].reverse(), [...l.slice(3), ...l.slice(0, 3)], [l[1], l[6], l[0], l[4], l[2], l[5], l[3]].filter(Boolean)];
+    /* 2c-5a (constructeur 4, graines §5.8), CHANGÉ EN LE DISANT : la liste
+       de la base suit les SEPT cases (57.6), plus les trois états de
+       56.4 ; `trierCommeLaBase` ne sert plus qu'aux BROUILLONS
+       (`rangerDansMesDevis`) — c'est leur ordre qu'il doit rendre. Les
+       graines de la réponse notée rendaient faux « sept devis, « Validé »
+       en dernier » : 41 cartes, les cases dans leur ordre. */
+    const CASES = REPONSE.CASES_DE_LA_LISTE;
+    const rangCase = (x) => CASES.indexOf((x.devis.rangement || {}).zone);
+    const brouillons = l.filter((x) => x.etat === 'brouillon');
+    const idsB = brouillons.map((x) => x.devis.id);
+    const melanges = [[...brouillons].reverse(), [...brouillons.slice(3), ...brouillons.slice(0, 3)],
+      [brouillons[1], brouillons[4], brouillons[0], brouillons[3], brouillons[2]].filter(Boolean)];
     const retries = melanges.map((m) => D.trierCommeLaBase(m).map((x) => x.devis.id));
     const liens = l.map((x) => ({ id: x.devis.id, client: null, demande: null, urgence: null })).reverse();
     const lies = D.avecLesLiens(l, liens).map((d) => d.id);
@@ -19371,14 +19472,15 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
     const lectures = ['mesDevisSupabase', 'mesDevisDemo'].map((n) => corpsDeFonction(APIS, n) || '');
     const ecran = sansCommentairesJs(lire('src/screens/DevisScreen.js'));
     const retri = [...lectures, ecran].filter((s) => /\.sort\(|\.reverse\(|\.order\(|trierDevis\(|trierCommeLaBase\(/.test(s));
-    verifier('D.4 l’ordre de « Mes devis » est celui de la BASE : la démonstration (sept devis : « à ranger », les cinq brouillons, « Validé ») '
-      + 'rangée par le jumeau ; `trierCommeLaBase` rend ce MÊME ordre depuis trois mélanges ; `avecLesLiens` le garde quel que soit '
-      + 'l’ordre des liens ; et ni `mesDevis` (Supabase et démonstration) ni l’écran ne retrient',
-    l.length === 7 && l[0].etat === 'a_ranger' && l[6].etat === 'valide' && l.slice(1, 6).every((x) => x.etat === 'brouillon')
-      && l.every((x, i) => i === 0 || rang[l[i - 1].etat] <= rang[x.etat])
-      && retries.every((r) => json(r) === json(ids)) && json(lies) === json(ids)
+    verifier('D.4 l’ordre de « Mes devis » est celui de la BASE : la démonstration (41 cartes, graines de 2c-5a comprises) rangée par le '
+      + 'jumeau dans l’ordre des sept cases (la bande, les brouillons, « En attente »… « Sans suite ») ; `trierCommeLaBase` rend l’ordre '
+      + 'des BROUILLONS (son seul usage) depuis trois mélanges ; `avecLesLiens` garde l’ordre de la base quel que soit l’ordre des liens ; '
+      + 'et ni `mesDevis` (Supabase et démonstration) ni l’écran ne retrient',
+    l.length === 41 && rangCase(l[0]) === 0 && brouillons.length === 5
+      && l.every((x, i) => rangCase(x) >= 0 && (i === 0 || rangCase(l[i - 1]) <= rangCase(x)))
+      && retries.every((r) => json(r) === json(idsB)) && json(lies) === json(ids)
       && lectures.every((s) => s.length > 100) && retri.length === 0,
-    json({ etats: l.map((x) => x.etat), retri: retri.length }));
+    json({ zones: l.map((x) => (x.devis.rangement || {}).zone), retri: retri.length }));
   }
 
   /* ---------------------------------------------------------------- */
@@ -21669,8 +21771,13 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
       mediateur_nom: 'Médiateur d’essai', mediateur_adresse: '1 rue de l’Essai, 13410 Lambesc', reclamations_texte: 'Par écrit.' };
     const tarifs = { ...(me.tarifs || {}), frais_deplacement_centimes: 3500, frais_deplacement_texte: null };
     const resultats = [];
+    /* 2c-5a (constructeur 4, graines §5.8), CHANGÉ EN LE DISANT : les
+       graines VALIDÉES se sautent par leur identifiant (toutes celles de
+       `fabriquerDevisValidesDemo`), plus par deux noms — sept graines de
+       plus dans `DEVIS_DEMO_IDS` (la réponse notée). */
+    const GRAINES_F13 = new Set(DEVIS_DEMO.fabriquerDevisValidesDemo(maintenant).devis.map((d) => d.id));
     for (const [nom, id] of Object.entries(DEVIS_DEMO.DEVIS_DEMO_IDS)) {
-      if (nom === 'valide' || nom === 'aRanger') continue;
+      if (GRAINES_F13.has(id)) continue;
       const lu = await baseDemo.un(DEVIS_DEMO.PRO_DEMO_DEVIS, id);
       if (!lu) { resultats.push({ nom, faute: 'absent' }); continue; }
       const devisLu = { ...lu, lignes: D.avecLesTotauxDeLigne(lu.lignes) };

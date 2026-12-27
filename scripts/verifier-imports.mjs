@@ -864,6 +864,36 @@ console.log('\nL’enveloppe du partage a sa forme, et rien ne joint un module n
   ok && chargeJ.length === 0 && !texteJ.includes(PAQUET) && !texteJ.includes('RNShare'), chargeJ.join(' | '));
 }
 
+/* 2c-5a (constructeur 4, cahier 2c-5 v2 §7.4) : LA RÉPONSE NOTÉE. Ce qui
+   décide (`reponse-devis.js`) n'importe que deux fichiers purs — `formats.js`
+   et `erreurs.js` —, ce que `node` ouvre (il l'importe ici) ; l'écran du mode
+   (`ReponseDuDevis.js`) ne charge qu'une liste FERMÉE de modules, aucun
+   module natif ni paquet nouveau (un ajout se DÉCIDE ici, en le disant). */
+console.log('\nLa réponse notée (2c-5a) : ce qu’elle charge');
+{
+  const importsDe = (f) => {
+    const sf = ts.createSourceFile(f, readFileSync(f, 'utf8'), ts.ScriptTarget.Latest, true);
+    const specs = [];
+    const visiter = (n) => {
+      if (ts.isImportDeclaration(n) || (ts.isExportDeclaration(n) && n.moduleSpecifier)) specs.push(n.moduleSpecifier.text);
+      if (ts.isCallExpression(n) && ((ts.isIdentifier(n.expression) && n.expression.text === 'require')
+        || n.expression.kind === ts.SyntaxKind.ImportKeyword)) specs.push(`(dynamique) ${n.getText(sf)}`);
+      ts.forEachChild(n, visiter);
+    };
+    visiter(sf);
+    return specs;
+  };
+  const pur = importsDe('src/lib/reponse-devis.js');
+  let ouvert = false;
+  try { await import(path.resolve('src/lib/reponse-devis.js')); ouvert = true; } catch { ouvert = false; }
+  verifier('`reponse-devis.js` n’importe que `./formats.js` et `./erreurs.js`, et `node` l’ouvre (aucun React Native derrière)',
+    JSON.stringify([...pur].sort()) === JSON.stringify(['./erreurs.js', './formats.js']) && ouvert, pur.join(', '));
+  const MODES = ['react', 'react-native', '../theme', './ui', './Calendrier', '../lib/retour', '../lib/erreurs', '../lib/reponse-devis'];
+  const mode = importsDe('src/components/ReponseDuDevis.js');
+  verifier(`\`ReponseDuDevis.js\` ne charge que ${MODES.length} modules, écrits ici (aucun module natif, aucun chargement dynamique)`,
+    JSON.stringify([...mode].sort()) === JSON.stringify([...MODES].sort()), mode.join(', '));
+}
+
 console.log('');
 if (echecs) {
   console.error(`✘ ${echecs} vérification(s) en échec.\n`);

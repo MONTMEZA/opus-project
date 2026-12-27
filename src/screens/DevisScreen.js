@@ -296,7 +296,10 @@ export default function DevisScreen({
      morceau seulement s'il n'est pas nul ; sinon le titre — « Mes devis »
      dès qu'un devis validé est dans la liste gardée, « Mes brouillons »
      autrement. */
-  const compte = etat === 'ok' ? compteDesDevis(devis) : '';
+  /* 2c-5a (constructeur 4) : avec les nombres que la base a comptés avant
+     la coupe (`totaux`, ceux des cases) — une case coupée ne fait plus dire
+     un compte faux. */
+  const compte = etat === 'ok' ? compteDesDevis(devis, totaux) : '';
 
   /* UNE CARTE — écrite UNE fois, pour la bande comme pour la liste (le nom
      figé du client et le libellé de son total ne s'écrivent qu'ici). */

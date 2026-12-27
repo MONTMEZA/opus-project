@@ -9222,14 +9222,31 @@ export function etatDansMesDevis(devis) {
  * LE COMPTE DE « MES DEVIS », en tête (cahier §6.6, DR-M11, DR-M2) :
  * « 2 brouillons · 2 validés, dont 1 document à ranger » — chaque morceau
  * seulement s'il n'est pas nul, toujours accordé, jamais « (s) ». Une liste
- * vide rend une chaîne vide : l'écran dit alors son titre.
+ * vide rend une chaîne vide : l'écran dit alors son titre. Avec `totaux`
+ * (les nombres des sept cases comptés par la base avant la coupe), le
+ * compte se dit avec eux, jamais avec les seules cartes reçues.
  */
-export function compteDesDevis(liste) {
+export function compteDesDevis(liste, totaux = null) {
   const l = Array.isArray(liste) ? liste : [];
   const etats = l.map(etatDansMesDevis);
-  const brouillons = etats.filter((e) => e === 'brouillon').length;
-  const aRanger = etats.filter((e) => e === 'a_ranger').length;
-  const valides = etats.filter((e) => e === 'valide').length + aRanger;
+  let brouillons = etats.filter((e) => e === 'brouillon').length;
+  let aRanger = etats.filter((e) => e === 'a_ranger').length;
+  let valides = etats.filter((e) => e === 'valide').length + aRanger;
+  /* 2c-5a (constructeur 4, 27/12) : une case montre 28 cartes au plus
+     (57.6) ; compter les CARTES disait « 36 validés » quand la base en
+     comptait 37 (une case « Acceptés » coupée, la graine §5.8). Quand
+     l'écran a les nombres que la BASE a comptés avant la coupe (`totaux`,
+     ceux qu'affichent les cases), le compte se dit avec eux : les
+     brouillons, les « à ranger », et les validés de toutes les cases. */
+  if (totaux && typeof totaux === 'object' && !Array.isArray(totaux)) {
+    const n = (c) => {
+      const x = Number(totaux[c]);
+      return Number.isSafeInteger(x) && x > 0 ? x : 0;
+    };
+    brouillons = n('brouillon');
+    aRanger = n('a_ranger');
+    valides = aRanger + n('en_attente') + n('a_modifier') + n('accepte') + n('refuse') + n('sans_suite');
+  }
   const morceaux = [];
   if (brouillons > 0) morceaux.push(nombreDe(brouillons, 'brouillon', 'brouillons'));
   if (valides > 0) {

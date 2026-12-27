@@ -171,7 +171,30 @@ export const DEVIS_DEMO_IDS = Object.freeze({
      (`fabriquerDevisValidesDemo`, plus bas). */
   valide: 'de000006-0000-4000-8000-000000000006',
   aRanger: 'de000007-0000-4000-8000-000000000007',
+  /* 2c-5a (cahier 2c-5 v2 §5.8, ECRAN-26) : les graines de la réponse
+     notée — un devis rangé du jour, un dont la validité finit dans deux
+     jours, un noté accepté, un à modifier, un refusé, un sans suite, un
+     « à ranger » à la validité finie. Versées, elles aussi, par le seul
+     drapeau (`fabriquerDevisValidesDemo`). */
+  duJour: 'de000008-0000-4000-8000-000000000008',
+  finProche: 'de000009-0000-4000-8000-000000000009',
+  accepte: 'de000010-0000-4000-8000-000000000010',
+  aModifier: 'de000011-0000-4000-8000-000000000011',
+  refuse: 'de000012-0000-4000-8000-000000000012',
+  sansSuite: 'de000013-0000-4000-8000-000000000013',
+  aRangerFini: 'de000014-0000-4000-8000-000000000014',
 });
+
+/* 2c-5a (cahier 2c-5 v2 §5.8) : ASSEZ D'ACCEPTÉS POUR QU'UNE CASE SOIT
+   COUPÉE — « Acceptés » montre 28 cartes au plus (`CARTES_PAR_CASE`, 57.6) ;
+   avec la graine `accepte`, ces 28 de plus en font 29, donc une carte que la
+   case ne montre pas, et la phrase qui le dit. Leurs identifiants suivent
+   ceux de `DEVIS_DEMO_IDS` (de000015 à de000042). */
+export const ACCEPTES_DE_DEMONSTRATION = 28;
+export const DEVIS_DEMO_ACCEPTES = Object.freeze(Array.from({ length: ACCEPTES_DE_DEMONSTRATION }, (_, k) => {
+  const n = String(15 + k);
+  return `de${n.padStart(6, '0')}-0000-4000-8000-${n.padStart(12, '0')}`;
+}));
 
 /* Le devis d'une ligne de démonstration, par son numéro (1 à 5). */
 const DEVIS_PAR_NUMERO = Object.freeze({
@@ -692,34 +715,51 @@ export function fabriquerPostesDemo(maintenant = new Date()) {
 }
 
 /**
- * LES DEUX GRAINES VALIDÉES de la démonstration (2c-3b-4a, plan A.2) : sans
- * elles, « Mes devis » ne montrerait jamais un devis validé ni un document à
- * ranger sans `.env`. Elles ne sont versées dans la base de démonstration
- * QUE par le drapeau `avecValidesDeDemonstration` de `creerBaseDevisDemo` :
+ * LES GRAINES VALIDÉES de la démonstration (2c-3b-4a, plan A.2 ; 2c-5a,
+ * cahier 2c-5 v2 §5.8) : sans elles, « Mes devis » ne montrerait jamais un
+ * devis validé, un document à ranger, ni une case de la réponse notée sans
+ * `.env`. Elles ne sont versées dans la base de démonstration QUE par le
+ * drapeau `avecValidesDeDemonstration` de `creerBaseDevisDemo` :
  * `fabriquerDevisDemo` rend toujours les CINQ brouillons, que d'autres
  * contrôles comptent, et les exemples d'Opus Dev ne bougent pas.
  *
- *   - « Remplacement du ballon d'eau chaude » (Mme Martin) : validé, son
- *     document RANGÉ — l'état « Validé » ;
- *   - « Reprise d'un enduit de façade » (M. Rossi) : validé, son document
- *     PAS rangé — l'état « À ranger ».
+ *   - « Remplacement du ballon d'eau chaude » (Mme Martin) : validé il y a
+ *     six jours, son document RANGÉ — « En attente » (DEV-…-0001) ;
+ *   - « Reprise d'un enduit de façade » (M. Rossi) : validé il y a deux
+ *     heures, son document PAS rangé — la bande « à ranger » (DEV-…-0002) ;
+ *   - 2c-5a — « Réparation d'une gouttière » : validé aujourd'hui, valable
+ *     deux jours (sa validité finit dans deux jours), rangé (DEV-…-0003) ;
+ *   - 2c-5a — « Remplacement d'un robinet de cuisine » : validé et rangé
+ *     aujourd'hui, en attente (DEV-…-0004) ;
+ *   - 2c-5a, validés L'AN DERNIER (plus de 366 jours : leur numéro est
+ *     celui de leur année, et ne déplace aucun numéro de l'année en
+ *     cours) — un noté ACCEPTÉ (accord d'il y a trois jours, par écrit,
+ *     dans sa validité), un noté À MODIFIER, un noté REFUSÉ, un à la
+ *     validité finie sans réponse (« Sans suite »), un « à ranger » à la
+ *     validité finie (dans la bande), et 28 acceptés de plus : « Acceptés »
+ *     en compte 29, la case est COUPÉE.
  *
- * Validées par le geste de l'éditeur SQL, pas par « Valider et numéroter » :
- * l'entreprise de démonstration a des points « Pour le remettre » EXPRÈS,
- * et la validation les refuserait. Le compteur les couvre (la règle SEC-1 :
- * un rang que le compteur ne couvre pas ne se fige pas). Le statut figé :
- * « essai ». Aucun lien vers une demande ni une urgence.
+ * Toutes les dates se CALCULENT depuis `maintenant` (jamais une date
+ * figée). Validées par le geste de l'éditeur SQL, pas par « Valider et
+ * numéroter » : l'entreprise de démonstration a des points « Pour le
+ * remettre » EXPRÈS, et la validation les refuserait. Le compteur les
+ * couvre (la règle SEC-1 : un rang que le compteur ne couvre pas ne se fige
+ * pas). Le statut figé : « essai ». Aucun lien vers une demande ni une
+ * urgence. Une réponse n'est notée que sur un devis dont le document est
+ * rangé (OP035 `non_range`), et après sa validation.
  *
- * Rend `{ devis, lignes, validations }` : les devis ENCORE brouillons (la
- * base les fige au chargement), leurs lignes, et, pour chacun, la date de
- * sa validation, son empreinte, et son document quand il est rangé.
+ * Rend `{ devis, lignes, validations, suites }` : les devis ENCORE
+ * brouillons (la base les fige au chargement), leurs lignes, pour chacun
+ * la date de sa validation, son empreinte, son document quand il est
+ * rangé, et les réponses notées (`suites`, aux noms de l'application :
+ * `devisId`, `suite`, `accordLe`, `accordMoyen`, `noteLe`).
  */
 export function fabriquerDevisValidesDemo(maintenant = new Date()) {
   const t = maintenant.getTime();
   const il = (ms) => new Date(t - ms).toISOString();
   const num = (ms) => t - ms;
   const client = (id) => initialClients.find((c) => c.id === id) || { id };
-  const graine = (id, c, objet, age) => ({
+  const graine = (id, c, objet, age, validiteJours = 30) => ({
     ...videDevis(),
     ...devisDepuisClient(c),
     id,
@@ -729,7 +769,7 @@ export function fabriquerDevisValidesDemo(maintenant = new Date()) {
     statut: 'brouillon',
     objet,
     delaiExecution: DELAI_PAR_DEFAUT.texte,
-    validiteJours: 30,
+    validiteJours,
     pourQui: 'consommateur',
     pourQuiClient: c.id,
     engageDecennale: false,
@@ -754,35 +794,115 @@ export function fabriquerDevisValidesDemo(maintenant = new Date()) {
     generation: num(age) - 1,
     modifieLe: il(age),
   });
+  /* L'empreinte et l'eTag d'une graine : 32 chiffres hexadécimaux, son
+     numéro au bout (« …de06 »). */
+  const hex = (n) => `${'0'.repeat(28)}de${String(n).padStart(2, '0')}`;
+  const rangee = (n, octets) => ({ octets, etag: `"${hex(n)}"`, mimetype: 'application/pdf' });
   const V = DEVIS_DEMO_IDS.valide;
   const R = DEVIS_DEMO_IDS.aRanger;
-  return {
-    devis: [
-      graine(V, client('cl-martin'), 'Remplacement du ballon d’eau chaude', 8 * JOUR),
-      graine(R, client('cl-ancien'), 'Reprise d’un enduit de façade', 3 * HEURE),
-    ],
-    lignes: [
-      poste(6, 1, {
-        devisId: V, designation: 'Chauffe-eau électrique de 200 litres, fourni et posé', unite: 'u',
-        quantiteMilliemes: 1000, prixUnitaireCentimes: 98000, tauxTvaCentiemes: 1000,
-      }, 8 * JOUR),
-      poste(6, 2, {
-        devisId: V, designation: 'Dépose et évacuation de l’ancien ballon', unite: 'forfait',
-        quantiteMilliemes: 1000, prixUnitaireCentimes: 12000, tauxTvaCentiemes: 1000,
-      }, 8 * JOUR),
-      poste(7, 1, {
-        devisId: R, designation: 'Reprise d’enduit de façade à la chaux', unite: 'm2',
-        quantiteMilliemes: 14000, prixUnitaireCentimes: 5200, tauxTvaCentiemes: 1000,
-      }, 3 * HEURE),
-    ],
-    validations: [
-      {
-        devisId: V, remisLe: il(6 * JOUR), empreinte: '0000000000000000000000000000de06',
-        document: { octets: 98765, etag: '"0000000000000000000000000000de06"', mimetype: 'application/pdf' },
-      },
-      { devisId: R, remisLe: il(2 * HEURE), empreinte: '0000000000000000000000000000de07', document: null },
-    ],
+  const devis = [
+    graine(V, client('cl-martin'), 'Remplacement du ballon d’eau chaude', 8 * JOUR),
+    graine(R, client('cl-ancien'), 'Reprise d’un enduit de façade', 3 * HEURE),
+  ];
+  const lignes = [
+    poste(6, 1, {
+      devisId: V, designation: 'Chauffe-eau électrique de 200 litres, fourni et posé', unite: 'u',
+      quantiteMilliemes: 1000, prixUnitaireCentimes: 98000, tauxTvaCentiemes: 1000,
+    }, 8 * JOUR),
+    poste(6, 2, {
+      devisId: V, designation: 'Dépose et évacuation de l’ancien ballon', unite: 'forfait',
+      quantiteMilliemes: 1000, prixUnitaireCentimes: 12000, tauxTvaCentiemes: 1000,
+    }, 8 * JOUR),
+    poste(7, 1, {
+      devisId: R, designation: 'Reprise d’enduit de façade à la chaux', unite: 'm2',
+      quantiteMilliemes: 14000, prixUnitaireCentimes: 5200, tauxTvaCentiemes: 1000,
+    }, 3 * HEURE),
+  ];
+  const validations = [
+    { devisId: V, remisLe: il(6 * JOUR), empreinte: hex(6), document: rangee(6, 98765) },
+    { devisId: R, remisLe: il(2 * HEURE), empreinte: hex(7), document: null },
+  ];
+  const suites = [];
+  /* 2c-5a : une graine de plus — le devis, son unique poste, sa validation,
+     et sa réponse notée s'il en a une. `valideIl` : l'âge de sa validation ;
+     `document` : son document est-il rangé ? */
+  const ajouter = ({
+    n, id, cl, objet, validiteJours, valideIl, document = true, ligne, suite = null,
+  }) => {
+    const age = valideIl + 2 * HEURE;
+    devis.push(graine(id, client(cl), objet, age, validiteJours));
+    lignes.push(poste(n, 1, { devisId: id, tauxTvaCentiemes: 1000, ...ligne }, age));
+    validations.push({ devisId: id, remisLe: il(valideIl), empreinte: hex(n), document: document ? rangee(n, 90000 + n * 113) : null });
+    if (suite) suites.push({ devisId: id, ...suite });
   };
+  /* Validés aujourd'hui, APRÈS la graine « à ranger » : DEV-…-0003 et 0004. */
+  ajouter({
+    n: 9, id: DEVIS_DEMO_IDS.finProche, cl: 'cl-ancien', objet: 'Réparation d’une gouttière', validiteJours: 2,
+    valideIl: 90 * MINUTE,
+    ligne: { designation: 'Remplacement de quatre mètres de gouttière en zinc', unite: 'm', quantiteMilliemes: 4000, prixUnitaireCentimes: 3900 },
+  });
+  ajouter({
+    n: 8, id: DEVIS_DEMO_IDS.duJour, cl: 'cl-martin', objet: 'Remplacement d’un robinet de cuisine', validiteJours: 30,
+    valideIl: HEURE,
+    ligne: { designation: 'Mitigeur de cuisine, fourni et posé', unite: 'u', quantiteMilliemes: 1000, prixUnitaireCentimes: 18500 },
+  });
+  /* Validés L'AN DERNIER : plus de 366 jours, donc avant le 1er janvier de
+     l'année en cours, quel que soit le jour. Le noté accepté : 367 jours,
+     valable 365 jours — sa validité a fini il y a deux jours environ, après
+     l'accord d'il y a trois jours (pas d'accord tardif). */
+  ajouter({
+    n: 10, id: DEVIS_DEMO_IDS.accepte, cl: 'cl-martin', objet: 'Carrelage d’une salle d’eau', validiteJours: 365,
+    valideIl: 367 * JOUR,
+    ligne: { designation: 'Pose de carrelage au sol', unite: 'm2', quantiteMilliemes: 6000, prixUnitaireCentimes: 6500 },
+    suite: { suite: 'accepte', accordLe: jourAParis(il(3 * JOUR)), accordMoyen: 'message', noteLe: il(3 * JOUR - 2 * HEURE) },
+  });
+  ajouter({
+    n: 11, id: DEVIS_DEMO_IDS.aModifier, cl: 'cl-ancien', objet: 'Rénovation d’un escalier en bois', validiteJours: 30,
+    valideIl: 380 * JOUR,
+    ligne: { designation: 'Ponçage et vitrification des marches', unite: 'forfait', quantiteMilliemes: 1000, prixUnitaireCentimes: 72000 },
+    suite: { suite: 'a_modifier', accordLe: null, accordMoyen: null, noteLe: il(375 * JOUR) },
+  });
+  ajouter({
+    n: 12, id: DEVIS_DEMO_IDS.refuse, cl: 'cl-martin', objet: 'Isolation d’un garage', validiteJours: 30,
+    valideIl: 390 * JOUR,
+    ligne: { designation: 'Isolation des murs du garage', unite: 'm2', quantiteMilliemes: 22000, prixUnitaireCentimes: 3400 },
+    suite: { suite: 'refuse', accordLe: null, accordMoyen: null, noteLe: il(383 * JOUR) },
+  });
+  ajouter({
+    n: 13, id: DEVIS_DEMO_IDS.sansSuite, cl: 'cl-ancien', objet: 'Ravalement d’un mur de clôture', validiteJours: 30,
+    valideIl: 410 * JOUR,
+    ligne: { designation: 'Nettoyage et peinture du mur', unite: 'm2', quantiteMilliemes: 18000, prixUnitaireCentimes: 2600 },
+  });
+  ajouter({
+    n: 14, id: DEVIS_DEMO_IDS.aRangerFini, cl: 'cl-martin', objet: 'Remplacement d’une porte de cave', validiteJours: 15,
+    valideIl: 420 * JOUR, document: false,
+    ligne: { designation: 'Porte de cave, fournie et posée', unite: 'u', quantiteMilliemes: 1000, prixUnitaireCentimes: 42000 },
+  });
+  /* Les 28 acceptés de plus : un poste chacun, l'accord de un à neuf jours
+     après la validation (dans ses 30 jours), noté le jour même. */
+  const OBJETS = [
+    ['Entretien de la chaudière', 'Visite d’entretien de la chaudière', 'forfait', 1000, 14000],
+    ['Remplacement d’un interrupteur', 'Interrupteur, fourni et posé', 'u', 2000, 3500],
+    ['Débouchage d’une canalisation', 'Débouchage à l’eau sous pression', 'forfait', 1000, 16000],
+    ['Réglage des volets', 'Réglage et graissage des volets', 'u', 6000, 2500],
+    ['Remplacement d’un joint de douche', 'Joint silicone de la douche', 'm', 5000, 1200],
+    ['Reprise de plâtre dans un couloir', 'Rebouchage et enduit', 'm2', 4000, 3800],
+    ['Pose d’une étagère', 'Étagère murale, fournie et posée', 'u', 1000, 9500],
+  ];
+  DEVIS_DEMO_ACCEPTES.forEach((id, k) => {
+    const [objet, designation, unite, quantiteMilliemes, prixUnitaireCentimes] = OBJETS[k % OBJETS.length];
+    const valideIl = (430 + k) * JOUR;
+    const apres = (1 + (k % 9)) * JOUR;
+    ajouter({
+      n: 15 + k, id, cl: k % 2 === 0 ? 'cl-ancien' : 'cl-martin', objet, validiteJours: 30, valideIl,
+      ligne: { designation, unite, quantiteMilliemes, prixUnitaireCentimes },
+      suite: {
+        suite: 'accepte', accordLe: jourAParis(il(valideIl - apres)), accordMoyen: FACONS[k % FACONS.length],
+        noteLe: il(valideIl - apres - 2 * HEURE),
+      },
+    });
+  });
+  return { devis, lignes, validations, suites };
 }
 
 /* ================================================================== */
@@ -1504,6 +1624,32 @@ export function creerBaseDevisDemo({
           document_chemin: chemin, document_octets: g.document.octets, document_etag: g.document.etag, document_range_le: g.remisLe,
         });
       }
+    });
+    /* 2c-5a (cahier 2c-5 v2 §5.8) : LES RÉPONSES NOTÉES DES GRAINES, posées
+       comme la base les aurait gardées — seulement sur un devis validé dont
+       le document est rangé (OP035 `non_range`), un accord
+       dans ses bornes (ni avant le jour du devis, ni après aujourd'hui), et
+       `note_le` à la microseconde, après la validation. Une graine que la
+       base refuserait arrête le chargement : la démonstration ne montre
+       jamais un état que la base ne peut pas avoir. La prochaine note sera
+       plus récente que toutes celles-ci. */
+    (graines.suites || []).forEach((g) => {
+      const d = devis.get(g.devisId);
+      const b = d ? blocs.get(d.id) : null;
+      const micros = Date.parse(g.noteLe) * 1000;
+      const jourDuDevis = d && d.remisLe ? jourAParis(d.remisLe) : null;
+      if (!d || d.statut !== 'remis' || !b || b.document_chemin == null || !Number.isFinite(micros)
+        || micros <= Date.parse(d.remisLe) * 1000 || !SUITES.includes(g.suite)
+        || (g.suite === 'accepte' && (!FACONS.includes(g.accordMoyen)
+          || bornesDeLAccord(jourDuDevis, g.accordLe, jourAParis(maintenant())) !== null))
+        || (g.suite !== 'accepte' && (g.accordLe != null || g.accordMoyen != null))) {
+        throw new Error(`La réponse notée de la graine ${g.devisId} est un état que la base refuserait.`);
+      }
+      suites.set(d.id, {
+        devis_id: d.id, pro_id: d.proId, suite: g.suite, accord_le: g.accordLe ?? null, accord_moyen: g.accordMoyen ?? null,
+        note_le: noteDeLaBase(micros),
+      });
+      if (micros > derniereNote) derniereNote = micros;
     });
   }
 

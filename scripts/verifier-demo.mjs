@@ -449,6 +449,30 @@ console.log('\nLe blocage se voit en démonstration (relecture du 26/10)');
       && (opus.match(/avecAvisPublie\(/g) || []).length === 1);
 }
 
+/* 2c-5a (constructeur 4, cahier 2c-5 v2 §5.8 et §7.4) : LES GRAINES DE LA
+   RÉPONSE NOTÉE ne prêtent rien à personne — chacune vise une fiche du
+   carnet de démonstration (ses noms et ses numéros sont tenus plus haut),
+   aucune n'écrit un téléphone, un e-mail, un nom ou une adresse à elle, et
+   leurs textes (objets, désignations) n'ont ni chiffre de téléphone ni
+   arobase. La démonstration ne montre jamais un état que la base refuse :
+   les jumeaux refusent une réponse de graine impossible au chargement
+   (`verifier-devis`, e et e bis, les comptent). */
+console.log('\nLes graines de la réponse notée (2c-5a)');
+{
+  const { fabriquerDevisValidesDemo } = await import('../src/data/devis-demo.js');
+  const { initialClients } = await import('../src/data/demo.js');
+  const g = fabriquerDevisValidesDemo(new Date(Date.UTC(2026, 5, 15, 12, 0, 0)));
+  const carnet = new Set(initialClients.map((c) => c.id));
+  const hors = g.devis.filter((d) => !carnet.has(d.clientId)).map((d) => d.id);
+  const champs = g.devis.flatMap((d) => Object.keys(d).filter((k) => /telephone|email|^nom$|^clientNom$/i.test(k) && d[k] != null)
+    .map((k) => `${d.id}.${k}`));
+  const textes = [...g.devis.map((d) => d.objet), ...g.lignes.map((l) => l.designation)];
+  const suspects = textes.filter((t) => /@|\d{2}[ .]?\d{2}[ .]?\d{2}[ .]?\d{2}[ .]?\d{2}/.test(String(t)));
+  verifier(`les ${g.devis.length} graines validées visent une fiche du carnet de démonstration, n’écrivent ni téléphone, ni e-mail, ni nom `
+    + 'à elles, et leurs objets et désignations n’ont ni numéro ni arobase', g.devis.length >= 37 && hors.length === 0
+    && champs.length === 0 && suspects.length === 0, [...hors, ...champs, ...suspects].slice(0, 4).join(' | '));
+}
+
 console.log('');
 if (echecs) {
   console.error(`✘ ${echecs} vérification(s) en échec.\n`);
