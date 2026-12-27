@@ -9,7 +9,7 @@ essai: essais-section-56
 
 [partie essai]
 erreurs: 15
-valeurs-jugees: 134
+valeurs-jugees: 135
 [erreurs]
 | @ --- 2 b. A envoie le document de D2, un BROUILLON (attendu : ERROR row-level security)
 |   42501 new row violates row-level security policy for table "objects"
@@ -128,14 +128,15 @@ valeurs-jugees: 134
 | range_pas_deja_attendu_t = t
 | range_valide_attendu_t = t
 | autre_taille_a_ranger_attendu_t = t
-| par_defaut_attendu_201 = 201
-| cent_mille_attendu_201 = 201
+| par_defaut_attendu_31 = 31
+| cent_mille_attendu_31 = 31
 | zero_attendu_1 = 1
 | negatif_attendu_1 = 1
-| vide_attendu_201 = 201
+| vide_attendu_31 = 31
 | trois_attendu_3 = 3
 | a_ranger_en_tete_attendu_t = t
-| valide_coupe_attendu_t = t
+| valide_toujours_la_attendu_t = t
+| vrai_nombre_des_brouillons_attendu_t = t
 | b_voit_le_sien_attendu_t = t
 | p_voit_attendu_0 = 0
 | bloc_attendu_0 = 0
@@ -637,7 +638,7 @@ valeurs-jugees: 134
 | (1 row)
 |
 | ROLLBACK
-| --- 6 b. la ligne ENTIÈRE du devis : toutes ses colonnes, son numéro pour un validé, aucun pour un brouillon (attendu : t | t | t)
+| --- 6 b. la ligne ENTIÈRE du devis : toutes ses colonnes (sans `rangement` ni `totaux`, ajoutées par 2c-5a), son numéro pour un validé, aucun pour un brouillon (attendu : t | t | t)
 | BEGIN
 | SET
 | SET
@@ -702,14 +703,14 @@ valeurs-jugees: 134
 | (1 row)
 |
 | ROLLBACK
-| --- 6 d. la borne : 205 brouillons de plus — 201, 201, 1, 1, 201, 3 ; à ranger toujours en tête, le validé coupé en fin (attendu : 201 | 201 | 1 | 1 | 201 | 3 | t | t)
+| --- 6 d. la borne : 205 brouillons de plus — la case des brouillons coupée à 28 (son vrai nombre, 206, dans `totaux`), le validé TOUJOURS là ; 31, 31, 1, 1, 31, 3 (attendu : 31 | 31 | 1 | 1 | 31 | 3 | t | t | t)
 | BEGIN
 | SET
 | SET
 | INSERT 0 205
-| par_defaut_attendu_201 | cent_mille_attendu_201 | zero_attendu_1 | negatif_attendu_1 | vide_attendu_201 | trois_attendu_3 | a_ranger_en_tete_attendu_t | valide_coupe_attendu_t
+| par_defaut_attendu_31 | cent_mille_attendu_31 | zero_attendu_1 | negatif_attendu_1 | vide_attendu_31 | trois_attendu_3 | a_ranger_en_tete_attendu_t | valide_toujours_la_attendu_t | vrai_nombre_des_brouillons_attendu_t
 | ----
-| 201 | 201 | 1 | 1 | 201 | 3 | t | t
+| 31 | 31 | 1 | 1 | 31 | 3 | t | t | t
 | (1 row)
 |
 | ROLLBACK

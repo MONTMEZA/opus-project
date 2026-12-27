@@ -193,6 +193,14 @@ export const ESSAIS = [
     annonce: { motif: /FIN — (\d+) refus attendus/ },
     audit: true,
   },
+  {
+    nom: 'essais-section-57',
+    raison: 'la réponse du client à un devis validé (2c-5a) : la fin de validité au jour de Paris, les bornes d’un accord, '
+      + 'la règle des cases, la table devis_suites (RLS, droits de colonne, OP035 et ses détails, la date posée par la base), '
+      + 'l’écriture tardive, le rangement d’un devis, « Mes devis » en cases et leurs vrais nombres, l’export',
+    annonce: { motif: /FIN — (\d+) refus attendus/ },
+    audit: true,
+  },
   { nom: 'essais-suppression-compte', raison: 'le chemin de sortie, que 2c-3 fera passer par des devis figés' },
 ];
 
@@ -268,6 +276,9 @@ export const PROCEDURES_A_DEUX = [
      (son devis n'a aucun lien), s'interbloquait sur un devis LIÉ à une
      demande ou à une urgence reçue (40P01, mesuré). */
   { nom: 'validation-apres-suppression', titre: 'P4 b : la suppression du compte d’abord, sur un devis lié à une demande puis à une urgence — la validation attend, puis OP027 ; aucun interblocage' },
+  /* 2c-5a (cahier 2c-5 v2, §4.11, T12) : l'ÉCRITURE TARDIVE d'une réponse du
+     client, à deux sessions, sur le décor des procédures de la validation. */
+  { nom: 'reponse-tardive', titre: 'R : deux écritures conditionnées sur le MÊME `note_le` — la seconde attend, puis ne touche rien (UPDATE 0, puis DELETE 0)' },
 ];
 
 /* --------------------------------------------------------------------------
@@ -1308,7 +1319,7 @@ async function jouerProcedure(g, decor, p, sorties) {
       if (!/OP017/.test(s2.texte)) pb.push(`le second 20e devis n’a pas été refusé par OP017 : « ${premiereErreur(s2.texte)} »`);
       const n = q(`select count(*) from public.devis where quote_request_id = '${D_QA}'`);
       if (n !== '20') pb.push(`${n} devis liés à la demande au lieu de 20 : deux insertions simultanées ont compté chacune 19.`);
-    } else if (p.nom.startsWith('validation-')) {
+    } else if (p.nom.startsWith('validation-') || p.nom === 'reponse-tardive') {
       /* P1 à P4 (cahier 2c-3b v2, §3.10). Aucun oracle ne juge une durée
          (m-2) : « a attendu » est un booléen (> 1 s), l'ordre et les
          résultats sont jugés ; aucun ne porte un numéro ni une année (CT-2). */
@@ -1456,6 +1467,45 @@ async function jouerProcedure(g, decor, p, sorties) {
             if (b !== base) g.supprimerBase(b);
           }
         }
+      } else if (p.nom === 'reponse-tardive') {
+        /* R (2c-5a, cahier 2c-5 v2, §4.11, T12) : D1 validé, son document
+           rangé, une réponse « refusé » notée. Deux écritures portent le MÊME
+           `note_le` (deux appuis, ou un écran resté sur une lecture
+           ancienne). La première passe et DORT ; la seconde attend le verrou
+           de la ligne, puis PostgreSQL relit sa condition sur la ligne
+           nouvelle (lecture validée) : le déclencheur a reposé `note_le`, la
+           condition est fausse, elle ne touche RIEN. Sans la date reposée à
+           CHAQUE écriture (S41), la seconde passerait et écraserait la
+           première. a) deux modifications ; b) une modification, puis un
+           retrait. Aucun oracle ne porte une date. */
+        const commeA = (sql) => `begin; set local role authenticated; set local request.jwt.claim.sub = '${V_A}'; ${sql}; commit;`;
+        q(commeA(validerV(V_D1)));
+        q(`insert into storage.objects (bucket_id, name, owner, metadata) values ('devis', '${V_A}/${V_D1}.pdf', '${V_A}', `
+          + `jsonb_build_object('eTag', '"0123456789abcdef0123456789abcdef"', 'size', 123456, 'mimetype', 'application/pdf'))`);
+        q(commeA(`select public.ranger_le_document('${V_D1}') is not null`));
+        q(commeA(`insert into public.devis_suites (devis_id, pro_id, suite) values ('${V_D1}', '${V_A}', 'refuse')`));
+        const noteLe = () => q(`select note_le from public.devis_suites where devis_id = '${V_D1}'`);
+        const ecrire = (suite, n) => `update public.devis_suites set suite = '${suite}' where devis_id = '${V_D1}' and note_le = '${n}'`;
+        const n0 = noteLe();
+        const a = await sur(base, [...COMME_V, ecrire('a_modifier', n0), 'select pg_sleep(3)', 'commit'],
+          [...COMME_V, ecrire('refuse', n0), 'commit']);
+        if (a.r1.code !== 0 || !/^UPDATE 1$/m.test(a.r1.texte)) pb.push(`a) la première modification n’a pas touché la réponse : « ${premiereErreur(a.r1.texte)} »`);
+        if (a.r2.code !== 0) pb.push(`a) la seconde modification a échoué : « ${premiereErreur(a.r2.texte)} »`);
+        else if (!/^UPDATE 0$/m.test(a.r2.texte)) pb.push('a) la seconde modification, qui portait l’ancien `note_le`, a touché la réponse : la date n’est plus reposée à chaque écriture.');
+        if (a.d2 <= 1000) pb.push('a) la seconde modification n’a pas attendu la première.');
+        const [suiteA, nombreA] = q(`select (select suite from public.devis_suites where devis_id = '${V_D1}'), `
+          + `(select count(*) from public.devis_suites where devis_id = '${V_D1}')`).split('\t');
+        if (suiteA !== 'a_modifier' || nombreA !== '1') pb.push(`a) la réponse vaut ${suiteA} (${nombreA} ligne) au lieu de a_modifier (1 ligne) : l’écriture ANCIENNE a écrasé la récente.`);
+        const n1 = noteLe();
+        if (n1 === n0) pb.push('a) `note_le` n’a pas bougé à la modification.');
+        const b = await sur(base, [...COMME_V, ecrire('refuse', n1), 'select pg_sleep(3)', 'commit'],
+          [...COMME_V, `delete from public.devis_suites where devis_id = '${V_D1}' and note_le = '${n1}'`, 'commit']);
+        if (b.r1.code !== 0 || !/^UPDATE 1$/m.test(b.r1.texte)) pb.push(`b) la modification n’a pas touché la réponse : « ${premiereErreur(b.r1.texte)} »`);
+        if (b.r2.code !== 0) pb.push(`b) le retrait a échoué : « ${premiereErreur(b.r2.texte)} »`);
+        else if (!/^DELETE 0$/m.test(b.r2.texte)) pb.push('b) le retrait, qui portait l’ancien `note_le`, a retiré la réponse modifiée.');
+        if (b.d2 <= 1000) pb.push('b) le retrait n’a pas attendu la modification.');
+        const suiteB = q(`select coalesce((select suite from public.devis_suites where devis_id = '${V_D1}'), 'aucune')`);
+        if (suiteB !== 'refuse') pb.push(`b) la réponse vaut ${suiteB} au lieu de refuse.`);
       } else {
         /* Banc de 2c-3b-1 (AT-H1) : un nom changé dans PROCEDURES_A_DEUX
            sans sa branche ne jouait plus RIEN, et la procédure passait au

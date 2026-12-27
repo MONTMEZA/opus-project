@@ -68,6 +68,12 @@ select has_function_privilege('anon', 'public.recalcule_chantier(uuid)', 'execut
 -- de sa photo. Aujourd hui seule valider_devis (security definer) insere un
 -- bloc, mais la regle vaut pour qui ecrit. t pour authentifie (apercu_du_devis
 -- l appelle aussi), f pour anon.
+-- borne_de_l_accord (2c-5a, section 57.1) entre dans la meme famille :
+-- tient_la_suite_du_devis(), declencheur `security invoker` pose avant
+-- l insertion et la modification d une reponse de client, l appelle pour
+-- refuser une date d accord avant le devis ou apres aujourd hui (OP035).
+-- Sans ce droit, plus aucune reponse ne se noterait (42501). t pour
+-- authentifie, f pour anon (un visiteur ne note rien).
 -- `authentifie` doit valoir t PARTOUT. Un f ici, et la regle echoue au lieu
 -- de filtrer.
 select p.proname, p.prosecdef as definer,
@@ -79,7 +85,7 @@ select p.proname, p.prosecdef as definer,
                      'horaires_valides', 'metiers_connus',
                      'devis_total_ligne', 'devis_tva_de', 'mes_entreprises',
                      'a_deja_une_reponse', 'cle_de_rapprochement', 'metier_du_sos',
-                     'empreinte_de_l_apercu')
+                     'empreinte_de_l_apercu', 'borne_de_l_accord')
  order by 1;
 
 \echo '=== 5. ET UNE ECRITURE PASSE ENCORE — les declencheurs travaillent ==='

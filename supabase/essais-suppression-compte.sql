@@ -26,6 +26,7 @@
 \set B '''bbbb3333-0000-4000-8000-00000000bbbb'''
 \set C '''cccc3333-0000-4000-8000-00000000cccc'''
 \set POST '''dddd3333-0000-4000-8000-00000000dddd'''
+\set DEVIS '''dddd3333-0000-4000-8000-0000000000d5'''
 
 -- --------------------------------------------------------------------------
 --  LA PREUVE DU RÉPERTOIRE — depuis la section 45 (15/10/2026), un compte
@@ -126,6 +127,24 @@ select (select count(*) from public.emetteur where pro_id = :A)
      + (select count(*) from public.tarifs_pro where pro_id = :A)
      + (select count(*) from public.emetteur_labels where pro_id = :A)
      + (select count(*) from public.emetteur_sous_traitants where pro_id = :A) as section_46_posee_attendu_6;
+-- Depuis 2c-5a (27/12/2026, section 57) : un devis VALIDÉ de A, son document
+-- rangé, et la RÉPONSE de son client notée (`devis_suites`). Posés par le
+-- chemin de l'éditeur SQL (`session_replication_role = replica` : les
+-- déclencheurs qui figent se taisent, les contraintes `check` restent — le
+-- précédent des essais 49-instantane, 55 et 57). La réponse doit partir
+-- avec le compte, par la cascade du devis : sa clé `(devis_id, pro_id) …
+-- on delete cascade`.
+set local session_replication_role = replica;
+insert into public.devis (id, pro_id, source, objet, validite_jours, statut, numero, annee, rang, remis_le, generation)
+ values (:DEVIS, :A, 'manuelle', 'Devis d essai', 30, 'remis', 'DEV-2026-0001', 2026, 1, '2026-01-15 10:00:00+00', 1);
+insert into public.devis_figes (devis_id, pro_id, instantane, empreinte, statut_document, composition, gabarit,
+                                document_chemin, document_octets, document_etag, document_range_le)
+ values (:DEVIS, :A, '{}'::jsonb, md5('essai suppression'), 'essai', 5, 6,
+         'aaaa3333-0000-4000-8000-00000000aaaa/dddd3333-0000-4000-8000-0000000000d5.pdf', 123456,
+         '"0123456789abcdef0123456789abcdef"', '2026-01-15 11:00:00+00');
+insert into public.devis_suites (devis_id, pro_id, suite, note_le) values (:DEVIS, :A, 'refuse', '2026-01-16 10:00:00+00');
+set local session_replication_role = origin;
+select (select count(*) from public.devis_suites where pro_id = :A) as reponse_posee_attendu_1;
 
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
@@ -143,7 +162,8 @@ select (select count(*) from public.emetteur where pro_id = :A)             as e
        (select count(*) from public.emetteur_lieux_depot where pro_id = :A) as lieux_de_depot_attendu_0,
        (select count(*) from public.tarifs_pro where pro_id = :A)           as tarifs_attendu_0,
        (select count(*) from public.emetteur_labels where pro_id = :A)      as labels_attendu_0,
-       (select count(*) from public.emetteur_sous_traitants where pro_id = :A) as sous_traitants_attendu_0;
+       (select count(*) from public.emetteur_sous_traitants where pro_id = :A) as sous_traitants_attendu_0,
+       (select count(*) from public.devis_suites where pro_id = :A)         as reponses_attendu_0;
 rollback;
 
 

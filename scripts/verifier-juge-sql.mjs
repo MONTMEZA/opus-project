@@ -743,7 +743,7 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
     "if (!/OP017/.test(s2.texte)) pb.push(`le second 20e devis n’a pas été refusé par OP017 : « ${premiereErreur(s2.texte)} »`);",
     "const n = q(`select count(*) from public.devis where quote_request_id = '${D_QA}'`);",
     "if (n !== '20') pb.push(`${n} devis liés à la demande au lieu de 20 : deux insertions simultanées ont compté chacune 19.`);",
-    "} else if (p.nom.startsWith('validation-')) {",
+    "} else if (p.nom.startsWith('validation-') || p.nom === 'reponse-tardive') {",
     "const sur = async (b, o1, o2) => {",
     "const qb = (sql) => g.requete(sql, b);",
     "const premiere = g.session(b, o1, sortie(`${b === base ? 'a' : 'b'}.session-1`));",
@@ -871,6 +871,35 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
     "if (b !== base) g.supprimerBase(b);",
     "}",
     "}",
+    "} else if (p.nom === 'reponse-tardive') {",
+    "const commeA = (sql) => `begin; set local role authenticated; set local request.jwt.claim.sub = '${V_A}'; ${sql}; commit;`;",
+    "q(commeA(validerV(V_D1)));",
+    "q(`insert into storage.objects (bucket_id, name, owner, metadata) values ('devis', '${V_A}/${V_D1}.pdf', '${V_A}', `",
+    "+ `jsonb_build_object('eTag', '\"0123456789abcdef0123456789abcdef\"', 'size', 123456, 'mimetype', 'application/pdf'))`);",
+    "q(commeA(`select public.ranger_le_document('${V_D1}') is not null`));",
+    "q(commeA(`insert into public.devis_suites (devis_id, pro_id, suite) values ('${V_D1}', '${V_A}', 'refuse')`));",
+    "const noteLe = () => q(`select note_le from public.devis_suites where devis_id = '${V_D1}'`);",
+    "const ecrire = (suite, n) => `update public.devis_suites set suite = '${suite}' where devis_id = '${V_D1}' and note_le = '${n}'`;",
+    "const n0 = noteLe();",
+    "const a = await sur(base, [...COMME_V, ecrire('a_modifier', n0), 'select pg_sleep(3)', 'commit'],",
+    "[...COMME_V, ecrire('refuse', n0), 'commit']);",
+    "if (a.r1.code !== 0 || !/^UPDATE 1$/m.test(a.r1.texte)) pb.push(`a) la première modification n’a pas touché la réponse : « ${premiereErreur(a.r1.texte)} »`);",
+    "if (a.r2.code !== 0) pb.push(`a) la seconde modification a échoué : « ${premiereErreur(a.r2.texte)} »`);",
+    "else if (!/^UPDATE 0$/m.test(a.r2.texte)) pb.push('a) la seconde modification, qui portait l’ancien `note_le`, a touché la réponse : la date n’est plus reposée à chaque écriture.');",
+    "if (a.d2 <= 1000) pb.push('a) la seconde modification n’a pas attendu la première.');",
+    "const [suiteA, nombreA] = q(`select (select suite from public.devis_suites where devis_id = '${V_D1}'), `",
+    "+ `(select count(*) from public.devis_suites where devis_id = '${V_D1}')`).split('\\t');",
+    "if (suiteA !== 'a_modifier' || nombreA !== '1') pb.push(`a) la réponse vaut ${suiteA} (${nombreA} ligne) au lieu de a_modifier (1 ligne) : l’écriture ANCIENNE a écrasé la récente.`);",
+    "const n1 = noteLe();",
+    "if (n1 === n0) pb.push('a) `note_le` n’a pas bougé à la modification.');",
+    "const b = await sur(base, [...COMME_V, ecrire('refuse', n1), 'select pg_sleep(3)', 'commit'],",
+    "[...COMME_V, `delete from public.devis_suites where devis_id = '${V_D1}' and note_le = '${n1}'`, 'commit']);",
+    "if (b.r1.code !== 0 || !/^UPDATE 1$/m.test(b.r1.texte)) pb.push(`b) la modification n’a pas touché la réponse : « ${premiereErreur(b.r1.texte)} »`);",
+    "if (b.r2.code !== 0) pb.push(`b) le retrait a échoué : « ${premiereErreur(b.r2.texte)} »`);",
+    "else if (!/^DELETE 0$/m.test(b.r2.texte)) pb.push('b) le retrait, qui portait l’ancien `note_le`, a retiré la réponse modifiée.');",
+    "if (b.d2 <= 1000) pb.push('b) le retrait n’a pas attendu la modification.');",
+    "const suiteB = q(`select coalesce((select suite from public.devis_suites where devis_id = '${V_D1}'), 'aucune')`);",
+    "if (suiteB !== 'refuse') pb.push(`b) la réponse vaut ${suiteB} au lieu de refuse.`);",
     "} else {",
     "pb.push(`aucune branche ne joue « ${p.nom} » : la procédure n’a pas eu lieu.`);",
     "}",
@@ -889,7 +918,7 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
   const djp = unique(jouer, 'async function jouerProcedure(');
   const fjp = djp < 0 ? -1 : jouer.indexOf('\n}\n', djp);
   const procedures = dv < 0 || djp < dv || fjp < 0 ? '' : forme(jouer.slice(dv, fjp + 2));
-  verifier('les outils des procédures P1 à P4 b (2c-3b-1) et le corps ENTIER de `jouerProcedure` — les oracles des neuf procédures à deux '
+  verifier('les outils des procédures P1 à P4 b (2c-3b-1) et le corps ENTIER de `jouerProcedure` — les oracles des dix procédures à deux '
     + 'sessions — : forme figée', procedures !== '' && procedures === fige(PROCEDURES),
   procedures === '' ? '« const COMME_V = [ » puis « async function jouerProcedure( » introuvables, ou là deux fois, ou dans le désordre'
     : ecart(procedures, fige(PROCEDURES)));
@@ -898,7 +927,7 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
      branche dans `jouerProcedure` (figée ci-dessus). Un nom changé dans
      PROCEDURES_A_DEUX, et pas dans sa branche, ne jouait plus rien : la
      procédure passait au vert sans rien éprouver, et le compte des entrées
-     (`FIGES`) restait juste. Les neuf noms sont donc figés, dans leur ordre ;
+     (`FIGES`) restait juste. Les noms sont donc figés (dix depuis 2c-5a), dans leur ordre ;
      en changer un se DÉCIDE, avec sa branche, dans le même commit. */
   const NOMS_DES_PROCEDURES = [
     'concurrence-sans-temoin', 'concurrence-avec-temoin', 'requete-tardive', 'plafond-par-demande',
@@ -907,9 +936,13 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
        P4, sur un devis LIÉ, que P4 ne jouait pas — décidé ici, avec sa
        branche, dans le même commit. */
     'validation-apres-suppression',
+    /* R, à 2c-5a (cahier 2c-5 v2, §4.11) : l'écriture tardive d'une réponse
+       du client, à deux sessions — décidée ici, avec sa branche, dans le
+       même commit. */
+    'reponse-tardive',
   ];
   const noms = PROCEDURES_A_DEUX.map((p) => p.nom);
-  verifier('`PROCEDURES_A_DEUX` porte EXACTEMENT ces neuf noms, dans cet ordre — chacun choisit une branche de `jouerProcedure`',
+  verifier('`PROCEDURES_A_DEUX` porte EXACTEMENT ces dix noms, dans cet ordre — chacun choisit une branche de `jouerProcedure`',
     noms.length === NOMS_DES_PROCEDURES.length && noms.every((n, i) => n === NOMS_DES_PROCEDURES[i]),
     `reçu : ${noms.join(', ')}`);
 

@@ -485,7 +485,7 @@ rollback;
 -- ==========================================================================
 --  J. L'export
 -- ==========================================================================
-\echo '--- J1. Les clés de l export, en LISTE FERMÉE — depuis 2b-5, mes_lieux_de_depot (section 46.2 bis) en plus ; depuis 2b-6, mes_signes_de_qualite et mes_sous_traitants (46.2 ter et quater) ; depuis 2c-3b-1, mes_devis_valides et numerotation_de_mes_devis (section 55 : le bloc figé de chaque devis validé, et le dernier rang donné par année — des données de l artisan, comme devis_emis) (attendu : 53 | t | t)'
+\echo '--- J1. Les clés de l export, en LISTE FERMÉE — depuis 2b-5, mes_lieux_de_depot (section 46.2 bis) en plus ; depuis 2b-6, mes_signes_de_qualite et mes_sous_traitants (46.2 ter et quater) ; depuis 2c-3b-1, mes_devis_valides et numerotation_de_mes_devis (section 55 : le bloc figé de chaque devis validé, et le dernier rang donné par année — des données de l artisan, comme devis_emis) ; depuis 2c-5a, reponses_a_mes_devis (section 57 : la réponse de chaque client, notée par l artisan) (attendu : 54 | t | t)'
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = 'a51d0000-0000-4000-8000-000000000001';
@@ -502,14 +502,14 @@ select (select count(*) from jsonb_object_keys(e.j)) as nb_cles,
                  'mes_sous_traitants', 'mes_specialites_proposees', 'mes_tarifs',
                  'messages', 'messages_recus', 'metadonnees_d_inscription', 'mon_entreprise',
                  'mon_numero_de_tva', 'numerotation_de_mes_devis', 'partenariats', 'personnes_bloquees', 'publications',
-                 'publications_enregistrees', 'publications_vues', 'rappels', 'reponses_que_j_ai_ecrites',
+                 'publications_enregistrees', 'publications_vues', 'rappels', 'reponses_a_mes_devis', 'reponses_que_j_ai_ecrites',
                  'reponses_recues_a_mes_annonces', 'reponses_recues_a_mes_demandes',
                  'signalements_deposes', 'signalements_visant_mes_contenus', 'urgences']::text[] as liste_fermee,
        e.j ? 'messages_recus_total' is false as total_pas_en_tete
   from e;
 rollback;
 
-\echo '--- J1 quater. (2b-2) Un n° de TVA DÉCLARÉ SUR L HONNEUR s exporte sous la MÊME clé, avec son texte et sa date, mais SANS reconnu_le ni vies_le — l export ne dit jamais « reconnu » pour une déclaration ; et la liste fermée des clés ne bouge pas (attendu : t | 53 — 48 jusqu’à 2b-4, mes_lieux_de_depot en plus depuis 2b-5, mes_signes_de_qualite et mes_sous_traitants en plus depuis 2b-6, mes_devis_valides et numerotation_de_mes_devis en plus depuis 2c-3b-1)'
+\echo '--- J1 quater. (2b-2) Un n° de TVA DÉCLARÉ SUR L HONNEUR s exporte sous la MÊME clé, avec son texte et sa date, mais SANS reconnu_le ni vies_le — l export ne dit jamais « reconnu » pour une déclaration ; et la liste fermée des clés ne bouge pas (attendu : t | 54 — 48 jusqu’à 2b-4, mes_lieux_de_depot en plus depuis 2b-5, mes_signes_de_qualite et mes_sous_traitants en plus depuis 2b-6, mes_devis_valides et numerotation_de_mes_devis en plus depuis 2c-3b-1, reponses_a_mes_devis en plus depuis 2c-5a)'
 begin;
 set local role service_role;
 insert into public.preuves_tva (pro_id, siren, numero, source, declaration_texte)
@@ -522,9 +522,47 @@ select (e.j -> 'mon_numero_de_tva' ->> 'source') = 'declaration'
          and e.j -> 'mon_numero_de_tva' ? 'declare_le' and e.j -> 'mon_numero_de_tva' ? 'declaration_texte'
          and not (e.j -> 'mon_numero_de_tva' ? 'reconnu_le') and not (e.j -> 'mon_numero_de_tva' ? 'vies_le')
          as declaration_exportee_sans_reconnu_attendu_t,
-       (select count(*) from jsonb_object_keys(e.j)) as nb_cles_attendu_53
+       (select count(*) from jsonb_object_keys(e.j)) as nb_cles_attendu_54
   from e;
 rollback;
+
+-- J1 QUINQUIES (2c-5a, cahier 2c-5 v2, T39 ; critiques BASE-12 et
+-- CONTROLES-10) : CHAQUE table de `public` est lue par l'export
+-- (`mes_donnees()`, ou sa partie sans masquage), ou se trouve dans la liste
+-- FERMÉE ci-dessous, chacune avec sa raison. Aucun contrôle ne le faisait :
+-- une table oubliée dans l'export ne levait rien (`devis_suites` est la
+-- première table née depuis 2c-3b-1). Le motif lit les CORPS, commentaires
+-- et chaînes retirés (le nom d'une CLÉ, entre apostrophes, ne compte pas) :
+-- `\m…\M` — le trait de soulignement est une lettre de mot, donc
+-- `public.devis` ne voit pas `devis_suites`. Une table nouvelle qui n'est
+-- pas exportée rougit ici, tant qu'elle n'est pas ajoutée à la liste avec
+-- sa raison — une DÉCISION, visible dans le diff.
+--   administrateurs     la liste des comptes d'administration d'Opus, tenue par l'éditeur SQL (aucune écriture d'un client) ;
+--   metiers_catalogue   le référentiel des métiers, commun à tous : aucune donnée de personne ;
+--   metiers_categories  ses catégories, idem ;
+--   preuves_siret       ce que la fonction `siret` a lu du répertoire Sirene (des données publiques d'entreprise), purgé à
+--                       son échéance ; l'entreprise rattachée s'exporte sous `entreprise_registre` ;
+--   professional_profiles  LUE par `ma_fiche_pro()` (section 53.2, la fiche entière, colonnes privées comprises), que
+--                       l'export appelle sous `fiche_professionnelle` : le motif ne voit que le nom de la fonction ;
+--   sirens_reserves     un SIREN et des dates, sans aucun lien vers un compte (section 45.3 bis) : rien à rattacher ;
+--   siret_limites       des compteurs de limites rangés sous des clés en EMPREINTE (HMAC) : aucun identifiant en clair.
+\echo '--- J1 quinquies. (T39) chaque table de public est lue par l export, ou dans la liste FERMÉE de ses exceptions, chacune avec sa raison (attendu : t)'
+with f as (
+  select string_agg(regexp_replace(regexp_replace(regexp_replace(
+           coalesce(p.prosrc, '') || ' ' || coalesce(pg_get_function_sqlbody(p.oid), ''),
+           '/\*.*?\*/', ' ', 'g'), '--[^\n]*', '', 'g'), '''(?:[^'']|'''')*''', '''''', 'g'), ' ') as src
+    from pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname in ('mes_donnees', 'mes_donnees_sans_masquage')
+), hors as (
+  select c.relname
+    from pg_class c, f
+   where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+     and f.src !~* ('\m(public\s*\.\s*)?' || c.relname || '\M')
+)
+select coalesce((select array_agg(relname::text order by relname) from hors), '{}')
+         = array['administrateurs', 'metiers_catalogue', 'metiers_categories', 'preuves_siret', 'professional_profiles',
+                 'sirens_reserves', 'siret_limites'] as hors_export_ferme_attendu_t,
+       coalesce((select string_agg(relname, ', ' order by relname) from hors), '(aucune)') as hors_de_l_export;
 
 \echo '--- J1 bis. Les clés de la partie SANS MASQUAGE, en liste fermée — elle est appelable seule par `rpc/mes_donnees_sans_masquage` ; et chaque partie bornée dit son total, ses lignes rendues et celles écartées, rien d autre (attendu : 15 | t | t)'
 begin;

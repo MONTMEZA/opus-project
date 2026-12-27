@@ -1305,8 +1305,15 @@ const EMPREINTES = {
      2 e et 2 f, ajoutés par la relecture CTL-5 : l'export de A porte le
      bloc de D1 et son compteur, celui de B rien de A ; avant eux, AUCUN
      essai n'exécutait le CONTENU de ces deux clés — ce commentaire disait
-     « cas 2 et 10 », qui ne les lisent pas) rejoués. */
-  mes_donnees: '8901e7ee84d87e8f2839729d88526b85e808b73dca99113d8175ec9d15f8e586',
+     « cas 2 et 10 », qui ne les lisent pas) rejoués.
+     2c-5a (cahier 2c-5 v2, §4.8, S21) : une clé de plus dans le SECOND
+     objet, juste après `numerotation_de_mes_devis` — `reponses_a_mes_devis`
+     (`devis_suites`, la réponse de chaque client notée par l'artisan, triée
+     par `note_le, devis_id`), filtrée sur l'artisan ; sa FORME est comparée
+     à la lettre plus bas. Rien d'autre n'a changé ; essais 51d (J1 et J1
+     quater : 54 clés, et le contrôle T39, J1 quinquies) et 57 (cas 8 :
+     l'export de A porte sa réponse, celui de B rien de A) rejoués. */
+  mes_donnees: 'ae4e72c4e000d5dcba2daeafbc42a666973cd58a54f59e4e196caf43c0ae6044',
 };
 for (const [nom, attendue] of Object.entries(EMPREINTES)) {
   const f = fonctionSql(nom);
@@ -1507,6 +1514,12 @@ verifier('l’export rend `numerotation_de_mes_devis` : les compteurs de l’art
   && (corpsExport.match(/\bdevis_compteurs\b/g) || []).length === 1
   && objetsDuHaut.length === 2 && argumentsDuPremierNiveau(objetsDuHaut[1].interieur).includes("'numerotation_de_mes_devis'"),
   'la clé, sa table, son filtre sur l’artisan, son tri ou sa place ont changé — un filtre élargi rendrait les devis validés d’un autre artisan');
+/* 2c-5a (cahier 2c-5 v2, §4.8, S21) : la réponse de chaque client. */
+verifier('l’export rend `reponses_a_mes_devis` : les réponses notées par l’artisan SEUL (`x.pro_id = auth.uid()`), triées par `note_le, devis_id`, dans le second objet',
+  /'reponses_a_mes_devis'\s*,\s*coalesce\(\(select\s+jsonb_agg\(to_jsonb\(x\)\s+order\s+by\s+x\.note_le,\s*x\.devis_id\)\s+from\s+public\.devis_suites\s+x\s+where\s+x\.pro_id\s*=\s*auth\.uid\(\)\),\s*'\[\]'::jsonb\)/i.test(corpsExport)
+  && (corpsExport.match(/\bdevis_suites\b/g) || []).length === 1
+  && objetsDuHaut.length === 2 && argumentsDuPremierNiveau(objetsDuHaut[1].interieur).includes("'reponses_a_mes_devis'"),
+  'la clé, sa table, son filtre sur l’artisan, son tri ou sa place ont changé — un filtre élargi rendrait les réponses notées par un autre artisan');
 verifier('exclusion 7 — aucune fiche de carnet ni aucun devis qu’un AUTRE artisan tient sur moi',
   !/from public\.clients x where (?!x\.pro_id = auth\.uid\(\))/.test(corpsExport)
   && !/from public\.devis x where (?!x\.pro_id = auth\.uid\(\))/.test(corpsExport));

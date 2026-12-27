@@ -78,8 +78,9 @@
 --        (6 c bis), et quand le fichier sous le nom rangé n'est plus CELUI
 --        qui a été rangé — un autre eTag et la même taille (6 c ter), ou le
 --        même eTag et une autre taille (6 c quater) ; la borne
---        (201 au plus, 1 au moins), B ne voit que les siens, P rien, un
---        visiteur 42501 ;
+--        (201 au plus, 1 au moins ; depuis 2c-5a, la case COUPÉE à 28 —
+--        section 57.6 —, donc la borne de 201 ne mord plus), B ne voit que
+--        les siens, P rien, un visiteur 42501 ;
 --    7   LA SUPPRESSION (Q2, le 10/12/2026) : A retire le document de D1
 --        puis D1 en entier ; le bloc part, le compteur reste ;
 --    8   des copies DÉRIVÉES de la vraie fonction (`pg_get_functiondef` +
@@ -753,11 +754,16 @@ select array_agg((l.devis ->> 'id') || ':' || l.etat order by l.n)
                  :D2 || ':brouillon', :D1 || ':valide'] as plus_recent_d_abord_attendu_t
   from public.mes_devis_en_liste() with ordinality l(devis, etat, n);
 rollback;
-\echo '--- 6 b. la ligne ENTIÈRE du devis : toutes ses colonnes, son numéro pour un validé, aucun pour un brouillon (attendu : t | t | t)'
+-- 2c-5a (section 57.6, cahier 2c-5 v2, §4.6 et S19) : la ligne porte, EN
+-- PLUS de toutes les colonnes du devis, deux clés — `rangement` (sa case)
+-- et `totaux` (les vrais nombres de chaque case). Elles sont retirées avant
+-- de compter : la ligne d'avant reste ENTIÈRE ; leur présence est jugée par
+-- l'essai 57 (cas 6 b).
+\echo '--- 6 b. la ligne ENTIÈRE du devis : toutes ses colonnes (sans `rangement` ni `totaux`, ajoutées par 2c-5a), son numéro pour un validé, aucun pour un brouillon (attendu : t | t | t)'
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
-select bool_and((select count(*) from jsonb_object_keys(l.devis))
+select bool_and((select count(*) from jsonb_object_keys(l.devis - 'rangement' - 'totaux'))
                 = (select count(*) from pg_attribute where attrelid = 'public.devis'::regclass and attnum > 0 and not attisdropped))
          as colonnes_entieres_attendu_t,
        bool_and(l.devis ->> 'numero' = (select numero from public.devis where id = (l.devis ->> 'id')::uuid))
@@ -825,21 +831,32 @@ set local role authenticated;
 set local request.jwt.claim.sub = :A;
 select (select l.etat from public.mes_devis_en_liste() l where l.devis ->> 'id' = :D1) = 'a_ranger' as autre_taille_a_ranger_attendu_t;
 rollback;
-\echo '--- 6 d. la borne : 205 brouillons de plus — 201, 201, 1, 1, 201, 3 ; à ranger toujours en tête, le validé coupé en fin (attendu : 201 | 201 | 1 | 1 | 201 | 3 | t | t)'
+-- 2c-5a (section 57.6, cahier 2c-5 v2, §4.6, BASE-1, S18) : CE CAS CHANGE,
+-- EXPRÈS. Avant, 205 brouillons poussaient le devis validé hors des 201
+-- lignes (`valide_coupe`) : un artisan qui avait beaucoup de brouillons ne
+-- voyait plus ses devis validés. Désormais la base coupe PAR CASE, à 28
+-- cartes, et dit le vrai nombre de chaque case dans `totaux` : 2 à ranger,
+-- 28 brouillons sur 206, et le validé TOUJOURS là — 31 lignes. Sept cases
+-- de 28 font 196 lignes au plus : la borne de 201 ne mord plus, elle reste
+-- une garde (`p_limite` coupe encore après les cases : 3, puis 0 et -5
+-- ramenés à 1).
+\echo '--- 6 d. la borne : 205 brouillons de plus — la case des brouillons coupée à 28 (son vrai nombre, 206, dans `totaux`), le validé TOUJOURS là ; 31, 31, 1, 1, 31, 3 (attendu : 31 | 31 | 1 | 1 | 31 | 3 | t | t | t)'
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
 insert into public.devis (id, pro_id, source, objet, generation)
 select gen_random_uuid(), :A, 'manuelle', 'Brouillon ' || n, 1 from generate_series(1, 205) n;
-select (select count(*) from public.mes_devis_en_liste()) as par_defaut_attendu_201,
-       (select count(*) from public.mes_devis_en_liste(100000)) as cent_mille_attendu_201,
+select (select count(*) from public.mes_devis_en_liste()) as par_defaut_attendu_31,
+       (select count(*) from public.mes_devis_en_liste(100000)) as cent_mille_attendu_31,
        (select count(*) from public.mes_devis_en_liste(0)) as zero_attendu_1,
        (select count(*) from public.mes_devis_en_liste(-5)) as negatif_attendu_1,
-       (select count(*) from public.mes_devis_en_liste(null)) as vide_attendu_201,
+       (select count(*) from public.mes_devis_en_liste(null)) as vide_attendu_31,
        (select count(*) from public.mes_devis_en_liste(3)) as trois_attendu_3,
        (select array_agg(l.etat order by l.n) from public.mes_devis_en_liste(3) with ordinality l(devis, etat, n))
          = array['a_ranger', 'a_ranger', 'brouillon'] as a_ranger_en_tete_attendu_t,
-       not exists (select 1 from public.mes_devis_en_liste() l where l.etat = 'valide') as valide_coupe_attendu_t;
+       exists (select 1 from public.mes_devis_en_liste() l where l.etat = 'valide') as valide_toujours_la_attendu_t,
+       (select bool_and((l.devis -> 'totaux' ->> 'brouillon')::int = 206) from public.mes_devis_en_liste() l)
+         as vrai_nombre_des_brouillons_attendu_t;
 rollback;
 \echo '--- 6 e. B ne voit que le sien (« à ranger » : son document est là, pas rangé) ; P rien (attendu : t | 0)'
 begin;

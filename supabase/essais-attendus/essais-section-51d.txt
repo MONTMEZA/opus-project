@@ -9,7 +9,7 @@ essai: essais-section-51d
 
 [partie essai]
 erreurs: 23
-valeurs-jugees: 2
+valeurs-jugees: 3
 [erreurs]
 | @ --- B1. Un visiteur ne lit plus rien de `users` (attendu : ERROR permission denied for table users — avant : 5 lignes, ville et code postal compris)
 |   42501 permission denied for table users
@@ -58,7 +58,8 @@ valeurs-jugees: 2
 |   42501 permission denied for table professional_profiles
 [valeurs]
 | declaration_exportee_sans_reconnu_attendu_t = t
-| nb_cles_attendu_53 = 53
+| nb_cles_attendu_54 = 54
+| hors_export_ferme_attendu_t = t
 [sortie]
 | === 0. La donnée existe : 5 comptes, 2 j aime, 1 abonnement, 2 réponses, 1 conversation, 2 messages, 1 signalement, 1 dispo (attendu : 5 | 2 | 1 | 2 | 1 | 2 | 1 | 1)
 | comptes | j_aime | abonnements | reponses | conversations | messages | signalements | dispo
@@ -400,29 +401,35 @@ valeurs-jugees: 2
 | SET
 | ERREUR 42501 Cette action est réservée à l'administration d'Opus.
 | ROLLBACK
-| --- J1. Les clés de l export, en LISTE FERMÉE — depuis 2b-5, mes_lieux_de_depot (section 46.2 bis) en plus ; depuis 2b-6, mes_signes_de_qualite et mes_sous_traitants (46.2 ter et quater) ; depuis 2c-3b-1, mes_devis_valides et numerotation_de_mes_devis (section 55 : le bloc figé de chaque devis validé, et le dernier rang donné par année — des données de l artisan, comme devis_emis) (attendu : 53 | t | t)
+| --- J1. Les clés de l export, en LISTE FERMÉE — depuis 2b-5, mes_lieux_de_depot (section 46.2 bis) en plus ; depuis 2b-6, mes_signes_de_qualite et mes_sous_traitants (46.2 ter et quater) ; depuis 2c-3b-1, mes_devis_valides et numerotation_de_mes_devis (section 55 : le bloc figé de chaque devis validé, et le dernier rang donné par année — des données de l artisan, comme devis_emis) ; depuis 2c-5a, reponses_a_mes_devis (section 57 : la réponse de chaque client, notée par l artisan) (attendu : 54 | t | t)
 | BEGIN
 | SET
 | SET
 | nb_cles | liste_fermee | total_pas_en_tete
 | ----
-| 53 | t | t
+| 54 | t | t
 | (1 row)
 |
 | ROLLBACK
-| --- J1 quater. (2b-2) Un n° de TVA DÉCLARÉ SUR L HONNEUR s exporte sous la MÊME clé, avec son texte et sa date, mais SANS reconnu_le ni vies_le — l export ne dit jamais « reconnu » pour une déclaration ; et la liste fermée des clés ne bouge pas (attendu : t | 53 — 48 jusqu’à 2b-4, mes_lieux_de_depot en plus depuis 2b-5, mes_signes_de_qualite et mes_sous_traitants en plus depuis 2b-6, mes_devis_valides et numerotation_de_mes_devis en plus depuis 2c-3b-1)
+| --- J1 quater. (2b-2) Un n° de TVA DÉCLARÉ SUR L HONNEUR s exporte sous la MÊME clé, avec son texte et sa date, mais SANS reconnu_le ni vies_le — l export ne dit jamais « reconnu » pour une déclaration ; et la liste fermée des clés ne bouge pas (attendu : t | 54 — 48 jusqu’à 2b-4, mes_lieux_de_depot en plus depuis 2b-5, mes_signes_de_qualite et mes_sous_traitants en plus depuis 2b-6, mes_devis_valides et numerotation_de_mes_devis en plus depuis 2c-3b-1, reponses_a_mes_devis en plus depuis 2c-5a)
 | BEGIN
 | SET
 | INSERT 0 1
 | RESET
 | SET
 | SET
-| declaration_exportee_sans_reconnu_attendu_t | nb_cles_attendu_53
+| declaration_exportee_sans_reconnu_attendu_t | nb_cles_attendu_54
 | ----
-| t | 53
+| t | 54
 | (1 row)
 |
 | ROLLBACK
+| --- J1 quinquies. (T39) chaque table de public est lue par l export, ou dans la liste FERMÉE de ses exceptions, chacune avec sa raison (attendu : t)
+| hors_export_ferme_attendu_t | hors_de_l_export
+| ----
+| t | administrateurs, metiers_catalogue, metiers_categories, preuves_siret, professional_profiles, sirens_reserves, siret_limites
+| (1 row)
+|
 | --- J1 bis. Les clés de la partie SANS MASQUAGE, en liste fermée — elle est appelable seule par `rpc/mes_donnees_sans_masquage` ; et chaque partie bornée dit son total, ses lignes rendues et celles écartées, rien d autre (attendu : 15 | t | t)
 | BEGIN
 | SET

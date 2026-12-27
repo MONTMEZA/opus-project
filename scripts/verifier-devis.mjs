@@ -5046,8 +5046,18 @@ console.log('\n  22. qui nomme les tables du devis — une liste FERMÉE');
      fonction de déclencheur `security invoker`, appelable par personne, le
      modèle de `fige_la_ligne_de_devis`. Même liste dans
      `essais-section-49.sql` (cas 27a) et dans `verifier-legal`. */
+  /* …ET DEUX DE PLUS DEPUIS 2c-5a (section 57, décidé au commit du schéma ;
+     cahier 2c-5 v2, §4.4 à §4.6 et §7.3) : `rangement_du_devis` LIT le
+     devis, son bloc, sa réponse et le stockage pour dire sa case à sa
+     fiche — `security invoker`, la RLS tient, sa garde OP027 écrite dans
+     sa lecture ; `tient_la_suite_du_devis`, le déclencheur de
+     `devis_suites`, lit le statut du devis et le chemin de son document
+     (OP035) — une fonction de déclencheur `security invoker`, appelable par
+     personne. Même liste dans `essais-section-49.sql` (cas 27a) et dans
+     `verifier-legal`. */
   const FERMEE = ['fige_la_ligne_de_devis', 'fige_la_ventilation', 'fige_le_bloc', 'instantane_du_devis', 'mes_devis_en_liste', 'mes_donnees',
-    'motifs_refus_remise', 'ranger_le_document', 'recalcule_devis', 'tient_le_devis', 'valider_devis'];
+    'motifs_refus_remise', 'rangement_du_devis', 'ranger_le_document', 'recalcule_devis', 'tient_la_suite_du_devis', 'tient_le_devis',
+    'valider_devis'];
   const nomment = [...new Set(FONCTIONS.filter((f) => /\bpublic\s*\.\s*devis(_lignes|_tva)?\b/i.test(f.corps)).map((f) => f.nom))].sort();
   const enTrop = nomment.filter((n) => !FERMEE.includes(n));
   const enMoins = FERMEE.filter((n) => !nomment.includes(n));
@@ -6058,12 +6068,21 @@ console.log('\n  27. `api.js` : la forme, la liste fermée, la file, la mémoire
      seule définition, signature, `returns table`, `sql stable security
      invoker`, `search_path`, corps compris (commentaires retirés, blancs
      réduits). Changer son SQL se décide ici, avec l'essai 56. Aucune barre
-     oblique inverse (le transport du connecteur, pour la migration 2). */
-  const FORME_MES_DEVIS_EN_LISTE = String.raw`p_limite integer default 201) returns table (devis jsonb, etat text) language sql stable security invoker set search_path = public $$ select to_jsonb(x.d) as devis, x.etat from (select d, case when d.statut = 'brouillon' then 'brouillon' when f.document_chemin is null or not exists (select 1 from storage.objects o where o.bucket_id = 'devis' and o.name collate "C" = f.document_chemin and o.metadata ->> 'eTag' = f.document_etag and o.metadata ->> 'size' = f.document_octets::text) then 'a_ranger' else 'valide' end as etat from public.devis d left join public.devis_figes f on f.devis_id = d.id where d.pro_id in (select public.mes_entreprises())) x order by case x.etat when 'a_ranger' then 0 when 'brouillon' then 1 else 2 end, coalesce((x.d).remis_le, (x.d).modifie_le) desc, (x.d).id limit least(greatest(coalesce(p_limite, 201), 1), 201) $$`;
+     oblique inverse (le transport du connecteur, pour la migration 2).
+     2c-5a (cahier 2c-5 v2, §4.6, BASE-1 et BASE-3) : la fonction a
+     DÉMÉNAGÉ en section 57.6, EN ENTIER, même signature, et sa forme est
+     RECOPIÉE ici, EN LE DISANT — elle lit les réponses (`devis_suites`) et
+     la fin de validité, range chaque devis dans sa CASE (`zone_de`), coupe
+     PAR CASE à 28 cartes après avoir compté les vrais nombres de chaque case
+     (`totaux`), et ajoute à la ligne d'avant deux clés, `rangement` et
+     `totaux`. Les mêmes valeurs d'`etat` qu'avant (S19). Son comportement
+     est tenu par l'essai 57 (cas 6 a à 6 i) et l'essai 56 (cas 6 d,
+     changé exprès). */
+  const FORME_MES_DEVIS_EN_LISTE = String.raw`p_limite integer default 201) returns table (devis jsonb, etat text) language sql stable security invoker set search_path = public $$ with b as ( select x.*, public.zone_de(x.statut, x.a_ranger, x.suite, x.fin, x.jour, null) as zone from (select d, d.id, d.statut, d.remis_le, d.modifie_le, d.validite_jours, s.suite, s.accord_le, s.accord_moyen, s.note_le, j.jour, public.fin_de_validite(d.remis_le, d.validite_jours) as fin, (f.document_chemin is null or not exists (select 1 from storage.objects o where o.bucket_id = 'devis' and o.name collate "C" = f.document_chemin and o.metadata ->> 'eTag' = f.document_etag and o.metadata ->> 'size' = f.document_octets::text)) as a_ranger from (select (now() at time zone 'Europe/Paris')::date as jour) j cross join public.devis d left join public.devis_figes f on f.devis_id = d.id left join public.devis_suites s on s.devis_id = d.id where d.pro_id in (select public.mes_entreprises())) x ), t as ( select jsonb_build_object('a_ranger', count(*) filter (where b.zone = 'a_ranger'), 'brouillon', count(*) filter (where b.zone = 'brouillon'), 'en_attente', count(*) filter (where b.zone = 'en_attente'), 'a_modifier', count(*) filter (where b.zone = 'a_modifier'), 'accepte', count(*) filter (where b.zone = 'accepte'), 'refuse', count(*) filter (where b.zone = 'refuse'), 'sans_suite', count(*) filter (where b.zone = 'sans_suite')) as totaux from b ), c as ( select b.*, row_number() over (partition by b.zone order by case when b.zone = 'en_attente' then b.fin end asc nulls last, case when b.zone = 'sans_suite' then b.fin end desc nulls last, case when b.zone in ('a_modifier', 'accepte', 'refuse') then b.note_le end desc nulls last, case when b.zone = 'a_ranger' then b.remis_le when b.zone = 'brouillon' then b.modifie_le end desc nulls last, b.id) as rang from b ) select to_jsonb(c.d) || jsonb_build_object('rangement', public.rangement_de(c.statut, c.a_ranger, c.remis_le, c.validite_jours, c.jour, c.suite, c.accord_le, c.accord_moyen, c.note_le, null, null), 'totaux', t.totaux) as devis, case when c.statut = 'brouillon' then 'brouillon' when c.a_ranger then 'a_ranger' else 'valide' end as etat from c cross join t where c.rang <= 28 order by array_position(array['a_ranger', 'brouillon', 'en_attente', 'a_modifier', 'accepte', 'refuse', 'sans_suite'], c.zone), c.rang limit least(greatest(coalesce(p_limite, 201), 1), 201) $$`;
   const defsListe = FONCTIONS.filter((f) => f.nom === 'mes_devis_en_liste');
   const vuListe = defsListe.length === 1 ? `${sansEspaces(defsListe[0].attributs)} $$ ${sansEspaces(defsListe[0].corps)} $$`
     : `(${defsListe.length} définition(s) dans le fichier)`;
-  verifier('`mes_devis_en_liste` a EXACTEMENT la forme décidée en 2c-3b-3 (relectures SEC-1 et STO-1) — une seule définition, '
+  verifier('`mes_devis_en_liste` a EXACTEMENT la forme décidée en 2c-3b-3 (relectures SEC-1 et STO-1), déménagée et recopiée en 2c-5a (les cases) — une seule définition, '
     + 'signature, `returns table`, `sql stable security invoker`, `search_path`, corps compris : « à ranger » quand le fichier '
     + 'sous le nom rangé n’a plus l’eTag ET la taille que le bloc décrit, et son corps ne contient aucune barre oblique inverse',
   vuListe === FORME_MES_DEVIS_EN_LISTE && !vuListe.includes(String.fromCharCode(92)),
@@ -10422,17 +10441,23 @@ console.log('\n  40. le lot 2b-1 — ce qu’il manque pour remettre ce devis : 
      QUATRE DEPUIS 2c-3b-3 (section 56, décidé au commit du schéma ; cahier
      2c-3b §5.3) : `ranger_le_document` lève OP027 sur SA première lecture
      du devis, la même phrase, AVANT tout OP034 — B ne doit pas apprendre
-     qu'un devis de A existe et n'est pas validé (essai 56, cas 5 h). */
+     qu'un devis de A existe et n'est pas validé (essai 56, cas 5 h).
+     CINQ DEPUIS 2c-5a (section 57.5, décidé au commit du schéma ; cahier
+     2c-5 v2, §4.5) : `rangement_du_devis` lève OP027 quand sa lecture,
+     sous `est_mon_entreprise`, ne trouve rien — la même phrase, pour le
+     devis d'un autre comme pour un devis inventé (essai 57, cas 5 d, et
+     l'enveloppe `security definer` des cas 5 e à 5 h). */
   const levees027 = (nom) => [...sansEspaces(corpsDe(nom)).matchAll(/raise exception '((?:[^']|'')*)' using errcode = 'OP027'/gi)]
     .map((m) => m[1].replace(/''/g, "'"));
-  verifier('OP027 : levé QUATRE fois dans tout le schéma, une par `motifs_refus_remise`, une par `instantane_du_devis` (2c-3a), une '
-    + 'par `valider_devis` (2c-3b-1) et une par `ranger_le_document` (2c-3b-3), avec la phrase de `REFUS_REMISE.OP027` (erreurs.js), '
-    + 'octet pour octet — « n’existe pas » et « pas le vôtre » dans la MÊME phrase',
-  op027.length === 4 && op027Partout === 4 && op027.every((p) => p === ERR.REFUS_REMISE.OP027)
+  verifier('OP027 : levé CINQ fois dans tout le schéma, une par `motifs_refus_remise`, une par `instantane_du_devis` (2c-3a), une '
+    + 'par `valider_devis` (2c-3b-1), une par `ranger_le_document` (2c-3b-3) et une par `rangement_du_devis` (2c-5a), avec la '
+    + 'phrase de `REFUS_REMISE.OP027` (erreurs.js), octet pour octet — « n’existe pas » et « pas le vôtre » dans la MÊME phrase',
+  op027.length === 5 && op027Partout === 5 && op027.every((p) => p === ERR.REFUS_REMISE.OP027)
     && json(levees027('motifs_refus_remise')) === json([ERR.REFUS_REMISE.OP027])
     && json(levees027('instantane_du_devis')) === json([ERR.REFUS_REMISE.OP027])
     && json(levees027('valider_devis')) === json([ERR.REFUS_REMISE.OP027])
     && json(levees027('ranger_le_document')) === json([ERR.REFUS_REMISE.OP027])
+    && json(levees027('rangement_du_devis')) === json([ERR.REFUS_REMISE.OP027])
     && ERR.REFUS_REMISE.OP027 === 'Ce devis n’existe pas, ou il n’est pas le vôtre.' && /\bif not found then raise exception 'Ce devis/.test(sansEspaces(corpsMRRbrut))
     && /\bif not found then raise exception 'Ce devis/.test(sansEspaces(corpsDe('instantane_du_devis'))),
   json(op027));

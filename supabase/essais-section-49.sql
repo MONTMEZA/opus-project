@@ -1288,6 +1288,19 @@ select t as table_,
 -- Le modèle de `fige_la_ligne_de_devis()` : `security invoker`, une
 -- fonction de déclencheur appelable par personne (section 43). Et 27f
 -- gagne son déclencheur, `devis_tva.trg_fige_la_ventilation`.
+--
+-- ET À 2c-5a (section 57, décidé au commit du schéma ; cahier 2c-5 v2,
+-- §4.4 à §4.6 et §7.3) : DEUX fonctions de plus nomment la table `devis`.
+-- `rangement_du_devis()` LIT le devis, son bloc figé, sa réponse et le
+-- stockage pour dire sa case à sa fiche : `security invoker`, la RLS tient,
+-- et sa garde OP027 est écrite dans sa lecture (prouvée sans la RLS par
+-- l'enveloppe de l'essai 57, cas 5 e à 5 h). `tient_la_suite_du_devis()`,
+-- le déclencheur de `devis_suites`, lit le statut du devis et le chemin de
+-- son document avant de laisser noter une réponse (OP035) : `security
+-- invoker`, une fonction de déclencheur appelable par personne (section 43).
+-- Aucune `definer` de plus : la liste `definer` ne change pas. (`devis_suites`
+-- elle-même n'est pas vue par le motif — le trait de soulignement est une
+-- lettre de mot —, et les fonctions pures de 57.1 ne lisent aucune table.)
 \echo '--- 27a. le motif : qui nomme les tables (prosrc + prosqlbody, guillemets dépliés, commentaires et chaînes retirés, AUCUN regard en avant)'
 with corps as (
   select n.nspname, p.proname, p.prosecdef,
@@ -1303,7 +1316,7 @@ with corps as (
    where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and p.prokind in ('f', 'p')
 )
 select string_agg(nspname || '.' || proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M')
-         = 'public.fige_la_ligne_de_devis, public.fige_la_ventilation, public.fige_le_bloc, public.instantane_du_devis, public.mes_devis_en_liste, public.mes_donnees, public.motifs_refus_remise, public.ranger_le_document, public.recalcule_devis, public.tient_le_devis, public.valider_devis' as liste_fermee_attendu_t,
+         = 'public.fige_la_ligne_de_devis, public.fige_la_ventilation, public.fige_le_bloc, public.instantane_du_devis, public.mes_devis_en_liste, public.mes_donnees, public.motifs_refus_remise, public.rangement_du_devis, public.ranger_le_document, public.recalcule_devis, public.tient_la_suite_du_devis, public.tient_le_devis, public.valider_devis' as liste_fermee_attendu_t,
        string_agg(nspname || '.' || proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M') as qui_les_nomme,
        string_agg(proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and prosecdef)
          = 'ranger_le_document, recalcule_devis, valider_devis' as definer_trois_attendu_t,

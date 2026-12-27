@@ -20132,7 +20132,8 @@ comment on function public.valider_devis(uuid, text, integer, integer) is
 --  rangent et listent naissent en 2c-3b-4, AVEC leur écran (une fonction
 --  que personne n'appelle est le « bouton §18 »). Cette section pose ce que
 --  la base doit savoir faire AVANT : l'espace, ses trois règles, la relecture
---  du fichier, et la liste de « Mes devis » triée par la base.
+--  du fichier, et la liste de « Mes devis » triée par la base (déménagée en
+--  section 57 à l'étape 2c-5a : elle y lit les cases et les réponses).
 --
 --  POSÉE ICI, APRÈS LA SECTION 55 : ses règles et ses fonctions nomment
 --  `devis_figes` (55.4) et appellent `mes_entreprises()` (49.7) — une
@@ -20225,7 +20226,7 @@ update storage.buckets
 --  storage-api, sans RLS (relecture STO-2 de 2c-3b-3 : LU dans storage-api
 --  `master`, la sonde MESURÉE ; la version déployée n'est pas lue). Pour
 --  `devis`, cela n'ouvre rien que la suppression (Q2) n'ouvre déjà, et
---  `mes_devis_en_liste` dit alors « à ranger » (56.4) ; pour les autres
+--  `mes_devis_en_liste` dit alors « à ranger » (56.4, aujourd’hui 57.6) ; pour les autres
 --  espaces privés, c'est d'avant ce lot (`docs/A-FAIRE.md`). AUCUNE
 --  POLITIQUE POUR L'ADMINISTRATION : personne d'autre que l'artisan ne lit
 --  ses devis par l'application.
@@ -20353,30 +20354,485 @@ comment on function public.ranger_le_document(uuid) is
   'definer, exception nommée à C16. Section 56.3 (lot 2c, étape 2c-3b-3).';
 
 -- --------------------------------------------------------------------------
---  56.4 « Mes devis » triés PAR LA BASE — ce qui attend d'abord (un devis
---  validé dont le document n'est pas rangé, dont le fichier a disparu, ou
---  dont le fichier n'est plus CELUI qui a été rangé), puis les brouillons,
---  puis les devis validés ; dans chaque groupe, le plus récent d'abord
---  (`remis_le`, sinon `modifie_le`), puis l'identifiant. 201 au plus (la
---  borne de « Mes devis », 200, plus un pour savoir qu'il y en a d'autres),
---  1 au moins.
+--  56.4 « Mes devis » — DÉMÉNAGÉE EN ENTIER dans la section 57 (57.6), à
+--  l'étape 2c-5a (cahier 2c-5 v2, §4.5 et BASE-3). Elle est en langage
+--  `sql` : son corps est contrôlé à sa CRÉATION, donc elle ne peut appeler
+--  que ce qui existe déjà — et elle appelle maintenant les fonctions pures
+--  et lit la table de la section 57. Une seule définition dans le fichier,
+--  la même signature, les mêmes valeurs d'`etat`.
+-- --------------------------------------------------------------------------
+
+-- ==========================================================================
+--  57. LA RÉPONSE DU CLIENT À UN DEVIS VALIDÉ, LA FIN DE VALIDITÉ, ET
+--      « MES DEVIS » EN CASES (lot 2c, étape 2c-5a, cahier 2c-5 v2, §4)
 --
---  « CELUI qui a été rangé » : le même nom, ET le même eTag ET la même
---  taille que ceux que `ranger_le_document` a relevés — la règle de son
---  `deja` (56.3), et la même des deux côtés. Sans elle (relecture SEC-1 et
---  STO-1 de 2c-3b-3, mesuré) : le document rangé retiré, puis un autre
---  envoyé sous le même nom sans être rangé (une suppression interrompue,
---  puis un rangement dont l'appel échoue après l'envoi), la liste disait
---  « valide » pendant que le bloc décrivait l'ancien fichier — un rangement
---  qui n'a pas pu se faire ressemblait à un rangement fait. Un doute fait
---  dire « à ranger », jamais « fait » ; « Ranger le document » récrit
---  ensuite les colonnes (essai 56, cas 6 c ter et 6 c quater).
+--  Jusqu'ici, un devis validé restait « Validé » pour toujours : Opus ne
+--  savait pas ce que le client avait répondu, et « Mes devis » finissait en
+--  cimetière. Cette section pose ce que la BASE doit savoir faire pour que
+--  l'artisan classe ses devis :
 --
---  `security invoker` : la RLS de `devis`, de `devis_figes` et de
---  `storage.objects` (« lecture de mes devis ») tient ; un particulier, un
---  autre artisan n'y voient rien. Une fonction et pas une lecture PostgREST :
---  le tri par état demande `devis_figes` et `storage.objects`, et aucune vue
---  ne peut nommer `devis` (`verifier-legal`).
+--    - la RÉPONSE de son client, qu'il note lui-même (« accepté »,
+--      « refusé », « modifications demandées »), dans une table À PART,
+--      `devis_suites` — jamais dans `devis.statut`, qui garde exactement
+--      deux valeurs (`brouillon`, `remis`) : `fige_le_devis` refuse toute
+--      retouche d'un devis validé, statut compris (T1) ;
+--    - la FIN DE VALIDITÉ, CALCULÉE, jamais rangée : le jour de Paris de la
+--      validation, plus le nombre de jours de l'offre (T7) — la borne la
+--      plus tardive des deux lectures possibles ; J-C2 reste au juriste ;
+--    - la CASE de chaque devis (brouillons, en attente, à modifier,
+--      acceptés, refusés, sans suite, et la bande « à ranger »), décidée par
+--      UNE règle PURE, `zone_de`, où le jour est un PARAMÈTRE (T15, BASE-5) ;
+--    - « Mes devis » coupés PAR CASE, 28 au plus dans chacune, avec le
+--      nombre de CHAQUE case compté AVANT la coupe (T16, BASE-1).
+--
+--  CE QUE NOTER « ACCEPTÉ » N'EST PAS : une preuve. C'est la déclaration de
+--  l'artisan (C. civ. 1363 : nul ne se constitue de titre à soi-même) ; elle
+--  classe ses devis. La base ne refuse PAS un accord arrivé après la fin de
+--  validité (décision Q3 = A du 27/12/2026) : elle le NOTE, et le rangement
+--  dit `accord_tardif` — une lecture calculée, jamais une colonne. Aucune
+--  acceptation tacite (C. civ. 1120) ni partielle (1118 al. 3).
+--
+--  DISCIPLINE (T11) : des droits de COLONNE, une politique `to
+--  authenticated` par `mes_entreprises()`, des déclencheurs et des lectures
+--  `security invoker` ; AUCUNE fonction `security definer`. Rien pour
+--  `anon`, rien pour un particulier.
+--
+--  ET LE TEXTE DE CETTE SECTION ne porte aucune ligne qui commence par un
+--  ordre de suppression (le connecteur Supabase lit le TEXTE d'une
+--  migration) : la politique est créée SOUS CONDITION dans un bloc `do`, et
+--  aucune barre oblique inverse n'y entre (le transport du connecteur).
+--
+--  POSÉE ICI, APRÈS LA SECTION 56 ET AVANT L'EXPORT (42) : la table nomme
+--  `devis` (clé étrangère composée), le déclencheur lit `devis_figes`
+--  (55.4), la liste relit `storage.objects` comme 56.3 ; et l'export, qui
+--  vient après, gagne la clé `reponses_a_mes_devis`.
+--
+--  CE QUI EST MESURÉ (PostgreSQL 16, grappe privée) : `essais-section-57.sql`
+--  — la donnée, les fonctions pures à des jours ÉCRITS (les bords de minuit
+--  de Paris en hiver et en été), les droits et la RLS (`set local role`,
+--  hors d'un bloc `do`), chaque détail d'OP035, la date posée par la base,
+--  la date et la façon vidées hors « accepté », la cascade, l'export, la
+--  liste à un instant fixé (une copie DÉRIVÉE), une case coupée et ses
+--  nombres, la même case que la fiche pour chaque devis, l'écriture tardive,
+--  une enveloppe `security definer`, le catalogue.
+-- ==========================================================================
+
+-- --------------------------------------------------------------------------
+--  57.1 Les fonctions PURES — aucune lecture de table, aucune horloge : le
+--  jour est un PARAMÈTRE. L'essai et la parité les appellent à n'importe
+--  quel jour, sans copie dérivée (BASE-5). `immutable`, `sql`, et `set
+--  search_path` comme toute fonction du projet : PostgreSQL ne les déplie
+--  plus (58 ms sur 20 000 lignes au lieu de 4 à 9, mesuré par le cahier v2 :
+--  un coût faible, assumé). Exécutables par `authenticated` : la liste, la
+--  fiche et le déclencheur, `security invoker`, les appellent avec les
+--  droits de l'artisan (section 43 : une fonction appelée par un
+--  déclencheur `security invoker` garde ce droit). Rien pour `anon`.
+-- --------------------------------------------------------------------------
+
+/* LA FIN DE VALIDITÉ (T7), écrite UNE fois : le dernier jour où l'offre
+   court. Une addition de `date` : aucun changement d'heure ne s'y glisse ;
+   le seul piège est le jour de DÉPART — un devis validé le 31/12 à 23 h 30
+   UTC l'est le 01/01 à Paris. `timezone(text, timestamptz)` est immuable.
+   Vide quand l'un des deux est vide (un brouillon ; un devis validé a
+   toujours sa validité, le motif `devis_validite` bloque sa validation). */
+create or replace function public.fin_de_validite(p_remis timestamptz, p_jours integer)
+returns date
+language sql
+immutable
+set search_path = public
+as $$
+  select (p_remis at time zone 'Europe/Paris')::date + p_jours
+$$;
+revoke all on function public.fin_de_validite(timestamptz, integer) from public, anon;
+grant execute on function public.fin_de_validite(timestamptz, integer) to authenticated;
+
+comment on function public.fin_de_validite(timestamptz, integer) is
+  'Le dernier jour de validité d’un devis : le jour de Paris de sa validation plus le nombre de jours de '
+  'l’offre. Pure (aucune table, aucune horloge). Section 57.1 (lot 2c, étape 2c-5a).';
+
+/* LES BORNES D'UN ACCORD (T6) : `avant` si le jour déclaré précède le jour
+   du devis ; `futur` s'il dépasse le jour de l'écriture ; sinon vide. Le
+   cahier v2 lui donnait aussi la validité, pour une borne `caduc` : elle
+   n'existe pas depuis la réponse Q3 = A du propriétaire (un accord tardif
+   est NOTÉ, avec un rappel), et un paramètre que personne ne lit serait un
+   bouton qui ne fait rien — il est retiré. */
+create or replace function public.borne_de_l_accord(p_jour_du_devis date, p_accord date, p_jour date)
+returns text
+language sql
+immutable
+set search_path = public
+as $$
+  select case when p_accord < p_jour_du_devis then 'avant'
+              when p_accord > p_jour then 'futur'
+         end
+$$;
+revoke all on function public.borne_de_l_accord(date, date, date) from public, anon;
+grant execute on function public.borne_de_l_accord(date, date, date) to authenticated;
+
+comment on function public.borne_de_l_accord(date, date, date) is
+  'La borne qu’un jour d’accord déclaré franchit : avant (le jour du devis), futur (le jour de l’écriture), '
+  'sinon vide. Pure : le jour est un paramètre. Section 57.1 (lot 2c, étape 2c-5a).';
+
+/* LA RÈGLE DE LA CASE (T15), écrite UNE fois, dans cet ORDRE :
+     1. un brouillon                          → brouillon
+     2. validé, le document à ranger           → a_ranger (la bande, hors des six cases)
+     3. la réponse notée « accepté »           → accepte
+     4. « refusé »                             → refuse
+     5. « à modifier »                         → sans_suite si la validité est finie ET une
+                                                 version plus récente est validée, sinon a_modifier
+     6. aucune réponse, la validité finie      → sans_suite (le silence ne vaut ni oui ni non)
+     7. sinon                                  → en_attente
+   La réponse notée passe avant ce que calcule Opus : c'est le classement
+   de l'artisan. Une version plus récente validée ne change RIEN tant que
+   l'ancienne court (DROIT-3). En 2c-5a, `p_plus_recente` n'est jamais vrai
+   (la nouvelle version naît en 2c-5b) : la règle est écrite une fois, avec
+   son paramètre, et ne changera pas. */
+create or replace function public.zone_de(p_statut text, p_a_ranger boolean, p_suite text,
+                                          p_fin date, p_jour date, p_plus_recente boolean)
+returns text
+language sql
+immutable
+set search_path = public
+as $$
+  select case
+    when p_statut = 'brouillon' then 'brouillon'
+    when p_a_ranger is true then 'a_ranger'
+    when p_suite = 'accepte' then 'accepte'
+    when p_suite = 'refuse' then 'refuse'
+    when p_suite = 'a_modifier' then
+         case when p_fin < p_jour and p_plus_recente is true then 'sans_suite' else 'a_modifier' end
+    when p_fin < p_jour then 'sans_suite'
+    else 'en_attente'
+  end
+$$;
+revoke all on function public.zone_de(text, boolean, text, date, date, boolean) from public, anon;
+grant execute on function public.zone_de(text, boolean, text, date, date, boolean) to authenticated;
+
+comment on function public.zone_de(text, boolean, text, date, date, boolean) is
+  'La case d’un devis dans « Mes devis » : brouillon, a_ranger, accepte, refuse, a_modifier, sans_suite, '
+  'en_attente. Pure : le jour est un paramètre. Section 57.1 (lot 2c, étape 2c-5a).';
+
+/* L'OBJET « RANGEMENT » (T15), construit UNE fois, pour la liste ET pour la
+   fiche (une seule forme) : la case, le jour de Paris que la base a
+   utilisé, celui du devis, la fin de validité, la case où irait le devis
+   si sa réponse était retirée (c'est elle que nomme la confirmation de
+   « Retirer », ECRAN-4), la réponse notée, et les deux liens de version de
+   2c-5b. `note_le` est rendu comme une CHAÎNE à la microseconde : elle
+   revient TELLE QUELLE dans le filtre d'une écriture conditionnée (T12) ;
+   `set timezone = 'UTC'` la rend la même quel que soit le réglage de la
+   session — sans lui, la fonction ne serait pas vraiment immuable.
+
+   LES DEUX LIENS DE VERSION SONT DÉJÀ DES PARAMÈTRES (`jsonb`, vides en
+   2c-5a), alors que 2c-5b n'existe pas encore : changer la signature d'une
+   fonction la SURCHARGE au lieu de la remplacer (section 34), et le
+   connecteur refuse de retirer l'ancienne. `{ "statut": "remis", … }` dans
+   `p_plus_recente` dira « une version plus récente validée ». */
+create or replace function public.rangement_de(p_statut text, p_a_ranger boolean, p_remis timestamptz,
+                                               p_validite integer, p_jour date, p_suite text,
+                                               p_accord_le date, p_accord_moyen text, p_note_le timestamptz,
+                                               p_plus_recente jsonb, p_fait_suite_a jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = public
+set timezone = 'UTC'
+as $$
+  select jsonb_build_object(
+           'zone', public.zone_de(p_statut, p_a_ranger, p_suite, v.fin, p_jour, v.plus_recente),
+           'jour', p_jour,
+           'jour_du_devis', (p_remis at time zone 'Europe/Paris')::date,
+           'fin_validite', v.fin,
+           'zone_sans_reponse', public.zone_de(p_statut, p_a_ranger, null, v.fin, p_jour, v.plus_recente),
+           'suite', case when p_suite is null then null
+                         else jsonb_build_object('suite', p_suite, 'accord_le', p_accord_le,
+                                                 'accord_moyen', p_accord_moyen, 'note_le', p_note_le,
+                                                 'accord_tardif', coalesce(p_accord_le > v.fin, false)) end,
+           'version_plus_recente', p_plus_recente,
+           'fait_suite_a', p_fait_suite_a)
+    from (select public.fin_de_validite(p_remis, p_validite) as fin,
+                 (p_plus_recente ->> 'statut') = 'remis' as plus_recente) v
+$$;
+revoke all on function public.rangement_de(text, boolean, timestamptz, integer, date, text, date, text,
+                                           timestamptz, jsonb, jsonb) from public, anon;
+grant execute on function public.rangement_de(text, boolean, timestamptz, integer, date, text, date, text,
+                                              timestamptz, jsonb, jsonb) to authenticated;
+
+comment on function public.rangement_de(text, boolean, timestamptz, integer, date, text, date, text,
+                                        timestamptz, jsonb, jsonb) is
+  'L’objet « rangement » d’un devis (sa case, le jour, la fin de validité, la case sans réponse, la réponse '
+  'notée et ses dates, les liens de version), pour la liste et la fiche. Pure. Section 57.1 (lot 2c, étape 2c-5a).';
+
+-- --------------------------------------------------------------------------
+--  57.2 La table — UNE réponse au plus par devis validé (T1, T2, T5).
+--
+--    devis_id      la clé : le devis que l'artisan classe ;
+--    pro_id        son entreprise — la clé étrangère composée la rend juste ;
+--    suite         `accepte`, `refuse`, `a_modifier` ; « en attente », c'est
+--                  AUCUNE ligne (aucune valeur `expire` rangée : elle serait
+--                  fausse le lendemain, sans travail planifié) ;
+--    accord_le     pour « accepté » seulement : le jour où l'accord est
+--                  arrivé, que l'artisan DÉCLARE ; vidé par la base sinon ;
+--    accord_moyen  pour « accepté » seulement : par écrit (`message`), sur
+--                  papier (`papier`), de vive voix (`oral`), d'une autre façon
+--                  (`autre` : un acompte versé, des travaux laissés commencer,
+--                  C. civ. 1113 al. 2) ; vidé par la base sinon ;
+--    note_le       posée par la BASE (`clock_timestamp()`), à CHAQUE écriture :
+--                  le moment de la note, et la valeur qui conditionne une
+--                  écriture tardive (T12). Elle n'est dans AUCUN droit.
+--
+--  La clé étrangère composée `(devis_id, pro_id)` vers `devis (id, pro_id)`
+--  (l'index `idx_devis_id_pro`), `on delete cascade` : la réponse part avec
+--  son devis (Q2 du 10/12) et avec le compte (T13).
+--
+--  TOUTES LES CONTRAINTES EN `_check` : `src/lib/erreurs.js` reconnaît une
+--  contrainte à son suffixe ; autrement nommée, elle rendrait un message
+--  anonyme. Celle de l'accord est écrite EN ENTIER (BASE-6 : la forme
+--  « (suite = 'accepte') = (… and …) » laissait passer un refus qui porte
+--  une date) ; le déclencheur VIDE la date et la façon hors « accepté », la
+--  contrainte est la seconde garde, contre l'éditeur SQL.
+-- --------------------------------------------------------------------------
+create table if not exists public.devis_suites (
+  devis_id     uuid        primary key,
+  pro_id       uuid        not null,
+  suite        text        not null,
+  accord_le    date,
+  accord_moyen text,
+  note_le      timestamptz not null,
+  foreign key (devis_id, pro_id) references public.devis (id, pro_id) on delete cascade
+);
+create index if not exists idx_devis_suites_pro on public.devis_suites (pro_id);
+
+alter table public.devis_suites drop constraint if exists devis_suite_check;
+alter table public.devis_suites add constraint devis_suite_check
+  check (suite in ('accepte', 'refuse', 'a_modifier'));
+alter table public.devis_suites drop constraint if exists devis_suite_accord_check;
+alter table public.devis_suites add constraint devis_suite_accord_check
+  check ((suite = 'accepte' and accord_le is not null and accord_moyen is not null)
+      or (suite <> 'accepte' and accord_le is null and accord_moyen is null));
+alter table public.devis_suites drop constraint if exists devis_suite_moyen_check;
+alter table public.devis_suites add constraint devis_suite_moyen_check
+  check (accord_moyen is null or accord_moyen in ('message', 'papier', 'oral', 'autre'));
+
+comment on table public.devis_suites is
+  'La réponse du client à un devis validé, NOTÉE PAR L’ARTISAN (accepte, refuse, a_modifier) : son '
+  'classement, jamais une preuve. Une ligne au plus par devis ; en attente = aucune ligne. note_le posée '
+  'par la base. Section 57.2 (lot 2c, étape 2c-5a).';
+
+-- --------------------------------------------------------------------------
+--  57.3 Qui écrit — la RLS, les droits de COLONNE (T11, T13).
+--
+--  UNE politique `for all to authenticated`, `using` et `with check` par
+--  `mes_entreprises()` (la forme non corrélée du lot 1) : `for all`, c'est
+--  quatre portes, et ici les quatre sont voulues — lire, créer, changer,
+--  retirer SA réponse. Rien pour `anon`. Créée SOUS CONDITION (aucun ordre
+--  de suppression dans le texte de la section) : la changer un jour se fera
+--  par `alter policy`, comme ailleurs.
+--
+--  Les droits : rien pour `anon` ; pour `authenticated`, lire et retirer la
+--  ligne, créer avec les CINQ colonnes de l'artisan, changer les trois de la
+--  réponse. `note_le` n'est dans aucun droit : un client qui l'envoie rend
+--  42501 sur la requête ENTIÈRE. Ni TRUNCATE, ni REFERENCES, ni TRIGGER (le
+--  balayage 42 bis les retirerait de toute façon). JAMAIS d'`upsert` : on
+--  insère une fois, puis on modifie (le piège du lot T).
+-- --------------------------------------------------------------------------
+alter table public.devis_suites enable row level security;
+
+do $politique57$
+begin
+  if not exists (
+    select 1 from pg_policies
+     where schemaname = 'public' and tablename = 'devis_suites'
+       and policyname = 'mes reponses de devis'
+  ) then
+    create policy "mes reponses de devis" on public.devis_suites
+      for all to authenticated
+      using (pro_id in (select public.mes_entreprises()))
+      with check (pro_id in (select public.mes_entreprises()));
+  end if;
+end
+$politique57$;
+
+revoke all on public.devis_suites from anon;
+revoke all on public.devis_suites from authenticated;
+grant select, delete on public.devis_suites to authenticated;
+grant insert (devis_id, pro_id, suite, accord_le, accord_moyen) on public.devis_suites to authenticated;
+grant update (suite, accord_le, accord_moyen) on public.devis_suites to authenticated;
+
+-- --------------------------------------------------------------------------
+--  57.4 Le déclencheur — la date posée par la BASE, les bornes, OP035.
+--
+--  `before insert or update`, `security invoker` : il relit le devis et son
+--  bloc figé SOUS LA RLS DE L'APPELANT. La réponse du devis d'un autre n'a
+--  donc rien à relire : OP035 `non_valide`, la MÊME réponse que pour un
+--  devis inventé (aucun oracle). Un déclencheur `before` passe AVANT la RLS
+--  `with check` et avant la clé étrangère.
+--
+--  Dans cet ORDRE :
+--    - OP035 `non_valide` : le devis n'est pas à l'appelant, n'existe pas,
+--      ou n'est pas validé ;
+--    - OP035 `non_range` : son document n'a jamais été rangé (le bloc figé
+--      ne porte aucun `document_chemin`, T4) — un devis jamais rangé n'a pas
+--      pu être donné au client. UNE définition : la base juge par
+--      `document_chemin` ; la liste montre « à ranger » d'après le FICHIER
+--      (BASE-11), et un devis rangé dont le fichier a disparu garde sa
+--      réponse ;
+--    - hors « accepté », la date et la façon sont VIDÉES ;
+--    - pour « accepté », les bornes de `borne_de_l_accord` : OP035 `avant`
+--      (avant le jour du devis, la date dite dans la phrase), OP035 `futur`
+--      (après le jour de Paris de l'écriture). Un accord arrivé après la fin
+--      de validité n'est PAS refusé (Q3 = A) ;
+--    - `note_le` := `clock_timestamp()`, à l'insertion ET en modification.
+--  Une modification ne déplace jamais la réponse : `devis_id` et `pro_id`
+--  reprennent leur ancienne valeur. `now()` est lu UNE fois.
+-- --------------------------------------------------------------------------
+create or replace function public.tient_la_suite_du_devis()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_jour       date;
+  v_statut     text;
+  v_remis      timestamptz;
+  v_chemin     text;
+  v_jour_devis date;
+  v_borne      text;
+begin
+  v_jour := (now() at time zone 'Europe/Paris')::date;
+  if tg_op = 'UPDATE' then
+    new.devis_id := old.devis_id;
+    new.pro_id := old.pro_id;
+  end if;
+  select d.statut, d.remis_le, f.document_chemin
+    into v_statut, v_remis, v_chemin
+    from public.devis d
+    left join public.devis_figes f on f.devis_id = d.id
+   where d.id = new.devis_id and d.pro_id = new.pro_id;
+  if not found or v_statut is distinct from 'remis' then
+    raise exception 'On ne note la réponse que d’un devis validé. Rien n’a été enregistré.'
+      using errcode = 'OP035', detail = 'non_valide';
+  end if;
+  if v_chemin is null then
+    raise exception 'Le document de ce devis n’est pas encore rangé : rangez-le d’abord, puis notez la réponse de votre client. Rien n’a été enregistré.'
+      using errcode = 'OP035', detail = 'non_range';
+  end if;
+  if new.suite is distinct from 'accepte' then
+    new.accord_le := null;
+    new.accord_moyen := null;
+  else
+    v_jour_devis := (v_remis at time zone 'Europe/Paris')::date;
+    v_borne := public.borne_de_l_accord(v_jour_devis, new.accord_le, v_jour);
+    if v_borne = 'avant' then
+      raise exception 'Cette date est avant celle du devis (le %) : choisissez une autre date. Rien n’a été enregistré.',
+        to_char(v_jour_devis, 'DD/MM/YYYY')
+        using errcode = 'OP035', detail = 'avant';
+    elsif v_borne = 'futur' then
+      raise exception 'Cette date est après aujourd’hui : choisissez une autre date. Rien n’a été enregistré.'
+        using errcode = 'OP035', detail = 'futur';
+    end if;
+  end if;
+  new.note_le := clock_timestamp();
+  return new;
+end;
+$$;
+
+create or replace trigger trg_tient_la_suite_du_devis
+  before insert or update on public.devis_suites
+  for each row execute function public.tient_la_suite_du_devis();
+
+-- --------------------------------------------------------------------------
+--  57.5 Le rangement d'UN devis — pour sa fiche.
+--
+--  Les mêmes faits que la liste, pour un devis, `now()` lu UNE fois, et
+--  l'objet de `rangement_de`. Un devis absent ou d'un autre : OP027 (la
+--  phrase d'`instantane_du_devis`), la garde `est_mon_entreprise` écrite
+--  DANS la lecture — sous la RLS c'est une mutation équivalente ; une
+--  enveloppe `security definer`, dans l'essai, montre qu'elle tient seule.
+--
+--  LE TEST « À RANGER » EST ÉCRIT UNE SECONDE FOIS, à l'identique de la
+--  liste (57.6) : une fonction appelée par ligne rendrait la liste plus
+--  lente. L'essai compare, pour CHAQUE devis, la case de la liste et celle
+--  de la fiche.
+-- --------------------------------------------------------------------------
+create or replace function public.rangement_du_devis(p_devis uuid)
+returns jsonb
+language plpgsql
+stable
+security invoker
+set search_path = public
+as $$
+declare
+  v_rangement jsonb;
+begin
+  select public.rangement_de(d.statut,
+                             (f.document_chemin is null
+                               or not exists (select 1 from storage.objects o
+                                               where o.bucket_id = 'devis'
+                                                 and o.name collate "C" = f.document_chemin
+                                                 and o.metadata ->> 'eTag' = f.document_etag
+                                                 and o.metadata ->> 'size' = f.document_octets::text)),
+                             d.remis_le, d.validite_jours, j.jour,
+                             s.suite, s.accord_le, s.accord_moyen, s.note_le, null, null)
+    into v_rangement
+    from (select (now() at time zone 'Europe/Paris')::date as jour) j
+   cross join public.devis d
+    left join public.devis_figes f on f.devis_id = d.id
+    left join public.devis_suites s on s.devis_id = d.id
+   where d.id = p_devis
+     and public.est_mon_entreprise(d.pro_id);
+  if not found then
+    raise exception 'Ce devis n’existe pas, ou il n’est pas le vôtre.'
+      using errcode = 'OP027';
+  end if;
+  return v_rangement;
+end;
+$$;
+revoke all on function public.rangement_du_devis(uuid) from public, anon;
+grant execute on function public.rangement_du_devis(uuid) to authenticated;
+
+comment on function public.rangement_du_devis(uuid) is
+  'Le rangement d’un devis de l’entreprise de l’appelant (sa case, la fin de validité, la réponse notée), '
+  'pour sa fiche ; OP027 sinon. Security invoker : la RLS tient. Section 57.5 (lot 2c, étape 2c-5a).';
+
+-- --------------------------------------------------------------------------
+--  57.6 « Mes devis » EN CASES — la liste, DÉMÉNAGÉE de 56.4 (BASE-3).
+--
+--  La même signature, le même langage `sql`, les mêmes droits, et les MÊMES
+--  valeurs d'`etat` (`a_ranger`, `brouillon`, `valide`), calculées comme
+--  avant : une application qui n'a pas encore fait son `git pull` lit la même
+--  liste (dans un autre ordre) et ignore les deux clés nouvelles — changer
+--  la forme de retour demanderait de retirer la fonction, ce que le
+--  connecteur refuse (T14).
+--
+--  Ce qui change, ensembliste (BASE-4, CONTROLES-7) : une seule requête, des
+--  JOINTURES (`devis`, `devis_figes`, `devis_suites`), `now()` lu UNE fois ;
+--  pour chaque devis la fin de validité et la case (deux appels purs) ; un
+--  rang PAR CASE et le nombre de CHAQUE case, comptés AVANT la coupe ; 28
+--  lignes au plus par case (7 × 28 = 196, sous la borne de 201 de la
+--  signature, qui ne coupe donc plus rien d'elle-même) ; l'objet
+--  « rangement » n'est construit que pour les lignes gardées.
+--
+--  L'ORDRE (T16) : les cases dans l'ordre à ranger, brouillons, en attente,
+--  à modifier, acceptés, refusés, sans suite ; dans « à ranger », le plus
+--  récemment validé d'abord ; dans « brouillons », le plus récemment
+--  modifié ; dans « en attente », la fin de validité la PLUS PROCHE d'abord
+--  (c'est la liste « à relancer », sans date d'envoi) ; dans « à modifier »,
+--  « acceptés », « refusés », la note la plus récente ; dans « sans suite »,
+--  la fin la plus récente ; puis l'identifiant.
+--
+--  L'objet `devis` de chaque ligne est celui d'avant (`to_jsonb(d)`), plus
+--  deux clés : `rangement` (l'objet de `rangement_de`) et `totaux` (les
+--  sept cases, toujours toutes, comptées avant la coupe — le même objet dans
+--  chaque ligne : une case dont aucune ligne n'est rendue garde son nombre).
+--
+--  « CELUI qui a été rangé » (56.4, relectures SEC-1 et STO-1 de 2c-3b-3) :
+--  le même nom, ET le même eTag ET la même taille que ceux que
+--  `ranger_le_document` a relevés. Un doute fait dire « à ranger », jamais
+--  « fait ».
+--
+--  `security invoker` : la RLS de `devis`, de `devis_figes`, de
+--  `devis_suites` et de `storage.objects` (« lecture de mes devis ») tient.
 -- --------------------------------------------------------------------------
 create or replace function public.mes_devis_en_liste(p_limite integer default 201)
 returns table (devis jsonb, etat text)
@@ -20385,30 +20841,63 @@ stable
 security invoker
 set search_path = public
 as $$
-  select to_jsonb(x.d) as devis, x.etat
-    from (select d,
-                 case when d.statut = 'brouillon' then 'brouillon'
-                      when f.document_chemin is null
-                        or not exists (select 1 from storage.objects o
-                                        where o.bucket_id = 'devis'
-                                          and o.name collate "C" = f.document_chemin
-                                          and o.metadata ->> 'eTag' = f.document_etag
-                                          and o.metadata ->> 'size' = f.document_octets::text) then 'a_ranger'
-                      else 'valide' end as etat
-            from public.devis d
-            left join public.devis_figes f on f.devis_id = d.id
-           where d.pro_id in (select public.mes_entreprises())) x
-   order by case x.etat when 'a_ranger' then 0 when 'brouillon' then 1 else 2 end,
-            coalesce((x.d).remis_le, (x.d).modifie_le) desc, (x.d).id
+  with b as (
+    select x.*, public.zone_de(x.statut, x.a_ranger, x.suite, x.fin, x.jour, null) as zone
+      from (select d, d.id, d.statut, d.remis_le, d.modifie_le, d.validite_jours,
+                   s.suite, s.accord_le, s.accord_moyen, s.note_le, j.jour,
+                   public.fin_de_validite(d.remis_le, d.validite_jours) as fin,
+                   (f.document_chemin is null
+                     or not exists (select 1 from storage.objects o
+                                     where o.bucket_id = 'devis'
+                                       and o.name collate "C" = f.document_chemin
+                                       and o.metadata ->> 'eTag' = f.document_etag
+                                       and o.metadata ->> 'size' = f.document_octets::text)) as a_ranger
+              from (select (now() at time zone 'Europe/Paris')::date as jour) j
+             cross join public.devis d
+              left join public.devis_figes f on f.devis_id = d.id
+              left join public.devis_suites s on s.devis_id = d.id
+             where d.pro_id in (select public.mes_entreprises())) x
+  ),
+  t as (
+    select jsonb_build_object('a_ranger', count(*) filter (where b.zone = 'a_ranger'),
+                              'brouillon', count(*) filter (where b.zone = 'brouillon'),
+                              'en_attente', count(*) filter (where b.zone = 'en_attente'),
+                              'a_modifier', count(*) filter (where b.zone = 'a_modifier'),
+                              'accepte', count(*) filter (where b.zone = 'accepte'),
+                              'refuse', count(*) filter (where b.zone = 'refuse'),
+                              'sans_suite', count(*) filter (where b.zone = 'sans_suite')) as totaux
+      from b
+  ),
+  c as (
+    select b.*,
+           row_number() over (partition by b.zone
+                              order by case when b.zone = 'en_attente' then b.fin end asc nulls last,
+                                       case when b.zone = 'sans_suite' then b.fin end desc nulls last,
+                                       case when b.zone in ('a_modifier', 'accepte', 'refuse') then b.note_le end desc nulls last,
+                                       case when b.zone = 'a_ranger' then b.remis_le
+                                            when b.zone = 'brouillon' then b.modifie_le end desc nulls last,
+                                       b.id) as rang
+      from b
+  )
+  select to_jsonb(c.d)
+           || jsonb_build_object('rangement', public.rangement_de(c.statut, c.a_ranger, c.remis_le, c.validite_jours, c.jour,
+                                                                  c.suite, c.accord_le, c.accord_moyen, c.note_le, null, null),
+                                 'totaux', t.totaux) as devis,
+         case when c.statut = 'brouillon' then 'brouillon' when c.a_ranger then 'a_ranger' else 'valide' end as etat
+    from c cross join t
+   where c.rang <= 28
+   order by array_position(array['a_ranger', 'brouillon', 'en_attente', 'a_modifier', 'accepte', 'refuse', 'sans_suite'], c.zone),
+            c.rang
    limit least(greatest(coalesce(p_limite, 201), 1), 201)
 $$;
 revoke all on function public.mes_devis_en_liste(integer) from public, anon;
 grant execute on function public.mes_devis_en_liste(integer) to authenticated;
 
 comment on function public.mes_devis_en_liste(integer) is
-  'Les devis de l’entreprise de l’appelant, chacun avec son état (a_ranger, brouillon, valide), triés '
-  'par la base : à ranger d’abord, puis les brouillons, puis les validés, le plus récent d’abord ; '
-  '201 au plus. Security invoker : la RLS tient. Section 56.4 (lot 2c, étape 2c-3b-3).';
+  'Les devis de l’entreprise de l’appelant, chacun avec son état (a_ranger, brouillon, valide), son rangement '
+  '(sa case, la fin de validité, la réponse notée) et le nombre de chaque case ; rangés par case (à ranger, '
+  'brouillons, en attente, à modifier, acceptés, refusés, sans suite), 28 au plus par case, 201 au plus. '
+  'Security invoker : la RLS tient. Section 57.6 (lot 2c, étape 2c-5a ; née en 56.4, 2c-3b-3).';
 
 -- --------------------------------------------------------------------------
 --  42. L'EXPORT RGPD — et pourquoi il est le DERNIER
@@ -20716,6 +21205,15 @@ as $$
     'numerotation_de_mes_devis',
                  coalesce((select jsonb_agg(to_jsonb(x) order by x.annee)
                              from public.devis_compteurs x where x.pro_id = auth.uid()), '[]'::jsonb),
+    /* LES RÉPONSES QUE J'AI NOTÉES SUR MES DEVIS (section 57, lot 2c-5a) :
+       « accepté », « refusé », « modifications demandées », le jour et la
+       façon d'un accord, et le moment de la note. C'est MON classement —
+       une donnée de l'artisan, comme `devis_emis` ; pour son client, ce que
+       l'article 28 impose (l'aider, lui rendre ses données). Triées comme
+       elles ont été notées (`note_le`, puis le devis). */
+    'reponses_a_mes_devis',
+                 coalesce((select jsonb_agg(to_jsonb(x) order by x.note_le, x.devis_id)
+                             from public.devis_suites x where x.pro_id = auth.uid()), '[]'::jsonb),
     /* Bornée : d'autres la remplissent (un « j'aime », un commentaire). */
     'mes_notifications', s.j -> 'mes_notifications',
     'limites_de_l_export',             s.j -> 'limites'

@@ -931,6 +931,21 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
      « Vos tarifs et vos prix » reste vrai : `ranger_le_document` ne rend
      AUCUN montant (le chemin, la taille du fichier, « déjà »), et
      `mes_devis_en_liste` ne rend que les devis de celui qui l'appelle. */
+  /* …ET LA SECTION 57 DEPUIS 2c-5a (décidé au commit du schéma ; cahier
+     2c-5 v2, §4.4 à §4.6 et §7.3) :
+       - `rangement_du_devis` entre dans la liste « devis » et dans celle des
+         blocs figés : elle lit le devis, son bloc, sa réponse et le stockage
+         pour dire sa CASE à sa fiche — `security invoker`, la RLS tient, sa
+         garde OP027 dans sa lecture ;
+       - `tient_la_suite_du_devis`, le déclencheur de `devis_suites`, entre
+         dans les deux mêmes listes : il lit le statut du devis et le chemin
+         de son document avant de laisser noter une réponse (OP035) —
+         `security invoker`, appelable par personne ;
+       - une NEUVIÈME liste, `devis_suites` : ses lecteurs sont la fiche, la
+         liste et l'export, rien d'autre.
+     « Vos tarifs et vos prix » reste vrai : aucune ne rend un montant (une
+     case, des dates, la réponse notée), et chacune ne rend que les devis de
+     celui qui l'appelle. */
   const LISTES = [
     { tables: /\b(emetteur_assurances|emetteur)\b/,
       permises: ['tient_l_emetteur', 'tient_l_assurance', 'emetteur_incomplet', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis',
@@ -947,7 +962,9 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
         /* 2c-3b-3, second commit (la relecture SEC-2) : le déclencheur qui
            fige la ventilation d'un devis validé lit le statut du devis —
            `security invoker`, appelable par personne. */
-        'fige_la_ventilation'] },
+        'fige_la_ventilation',
+        /* 2c-5a (section 57) : la case d'un devis, et le déclencheur des réponses. */
+        'rangement_du_devis', 'tient_la_suite_du_devis'] },
     /* LA QUATRIÈME, au lot P (section 50) : les phrases et les prix de
        référence de la base de postes. Son déclencheur et l'export, rien
        d'autre — ni une fonction `admin_*`, ni une fonction de la section 49.
@@ -989,7 +1006,17 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
        (un devis ne passe « remis » qu'avec son bloc), `valider_devis` (qui
        l'écrit, et lit le bloc d'un devis déjà validé), l'export. */
     { tables: /\bdevis_(figes|compteurs)\b/,
-      permises: ['fige_le_devis', 'valider_devis', 'mes_donnees', 'ranger_le_document', 'mes_devis_en_liste'] },
+      permises: ['fige_le_devis', 'valider_devis', 'mes_donnees', 'ranger_le_document', 'mes_devis_en_liste',
+        /* 2c-5a (section 57) : la fiche et le déclencheur des réponses lisent le chemin du document rangé. */
+        'rangement_du_devis', 'tient_la_suite_du_devis'] },
+    /* LA NEUVIÈME, à 2c-5a (section 57) : les réponses des clients. Une
+       réponse n'est pas un prix, mais elle est une donnée de l'artisan sur
+       SON client : ses lecteurs sont la fiche (`rangement_du_devis`), la
+       liste (`mes_devis_en_liste`) et l'export. Le déclencheur
+       `tient_la_suite_du_devis` ne la NOMME pas (il ne lit que NEW et OLD) :
+       il n'y est pas, exprès. */
+    { tables: /\bdevis_suites\b/,
+      permises: ['rangement_du_devis', 'mes_devis_en_liste', 'mes_donnees'] },
   ];
   const sansCommentairesSql = (t) => {
     let sortie = '';
@@ -2913,6 +2940,14 @@ console.log('\n« Ce que les autres voient de vous » : chaque table, chaque rè
       'la numérotation de ses devis : lui seul (« Ce que nous collectons »)'],
     ['devis_figes', 'soi', null, ['pro_idin(selectmes_entreprises())'],
       'le bloc figé de ses devis remis : lui seul (« Ce que nous collectons »)'],
+    /* Étape 2c-5a (section 57, décidé au commit du schéma ; cahier 2c-5
+       v2, §4.2 et §4.3) : une RAISON, pas de phrase — la réponse de son
+       client à un devis validé, notée par l'artisan, que lui seul lit et
+       écrit (une politique `for all to authenticated`, `pro_id in (select
+       mes_entreprises())`, rien d'autre). La forme exacte fait rougir le
+       jour où une politique l'ouvrirait à l'administration ou à d'autres. */
+    ['devis_suites', 'soi', null, ['pro_idin(selectmes_entreprises())'],
+      'la réponse de ses clients à ses devis validés, notée par lui : lui seul'],
     ['entreprise_registre', 'soi+admin', 'l’entreprise rattachée à chaque compte professionnel', [`${ENTREPRISE}orest_admin()`],
       'son entreprise lue au répertoire : lui et l’administration'],
     ['administrateurs', 'admin', null, ['est_admin()'], 'la liste des administrateurs : l’administration seule'],

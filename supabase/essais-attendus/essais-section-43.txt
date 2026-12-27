@@ -34,6 +34,7 @@ valeurs-jugees: 0
 | proname | definer | anon | authentifie
 | ----
 | a_deja_une_reponse | t | f | t
+| borne_de_l_accord | f | f | t
 | cle_de_rapprochement | f | f | t
 | devis_total_ligne | f | f | t
 | devis_tva_de | f | f | t
@@ -46,7 +47,7 @@ valeurs-jugees: 0
 | mes_entreprises | f | f | t
 | metier_du_sos | f | f | t
 | metiers_connus | f | t | t
-| (13 rows)
+| (14 rows)
 |
 | === 5. ET UNE ECRITURE PASSE ENCORE — les declencheurs travaillent ===
 | BEGIN

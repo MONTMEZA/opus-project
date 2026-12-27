@@ -9,7 +9,7 @@ essai: essais-suppression-compte
 
 [partie essai]
 erreurs: 3
-valeurs-jugees: 19
+valeurs-jugees: 21
 [erreurs]
 | @ === 2. LE RACCOURCI EST FERME : un pro ne supprime plus sa ligne ===
 |   42501 permission denied for table users
@@ -23,6 +23,7 @@ valeurs-jugees: 19
 | delete_attendu_false = f
 | lit_l_email_attendu_false = f
 | section_46_posee_attendu_6 = 6
+| reponse_posee_attendu_1 = 1
 | ligne_users_attendu_0 = 0
 | fiche_attendu_0 = 0
 | avis_marque_attendu_t = t
@@ -34,6 +35,7 @@ valeurs-jugees: 19
 | tarifs_attendu_0 = 0
 | labels_attendu_0 = 0
 | sous_traitants_attendu_0 = 0
+| reponses_attendu_0 = 0
 | session_encore_valable_attendu_1 = 1
 | ligne_users_attendu_0 = 0
 | fiche_attendu_0 = 0
@@ -85,6 +87,16 @@ valeurs-jugees: 19
 | (1 row)
 |
 | SET
+| INSERT 0 1
+| INSERT 0 1
+| INSERT 0 1
+| SET
+| reponse_posee_attendu_1
+| ----
+| 1
+| (1 row)
+|
+| SET
 | SET
 | resume
 | ----
@@ -97,9 +109,9 @@ valeurs-jugees: 19
 | 0 | 0 | Travail bacle, je deconseille. | t | t | 0
 | (1 row)
 |
-| emetteur_attendu_0 | assurances_attendu_0 | lieux_de_depot_attendu_0 | tarifs_attendu_0 | labels_attendu_0 | sous_traitants_attendu_0
+| emetteur_attendu_0 | assurances_attendu_0 | lieux_de_depot_attendu_0 | tarifs_attendu_0 | labels_attendu_0 | sous_traitants_attendu_0 | reponses_attendu_0
 | ----
-| 0 | 0 | 0 | 0 | 0 | 0
+| 0 | 0 | 0 | 0 | 0 | 0 | 0
 | (1 row)
 |
 | ROLLBACK
