@@ -35,5 +35,16 @@ question de la purge à un an des devis jamais acceptés.
   recommandées : le cahier v2 sert tel quel, sans v3 ; la phrase de la CGU de
   2c-5a approuvée mot pour mot ; l'alarme de poids relevée à 8 327 733 octets.
 
-La construction de 2c-5a commence après ces réponses ; ses notes de passation
-iront dans `construction/`.
+- `construction/` : 2c-5a construite le 27/12 (commits `f46e30d` à
+  `42323ad`) — les passations des quatre constructeurs, le banc, les quatre
+  relectures, les corrections, et les questions de l'essai sur l'iPhone.
+- `migration-2c-5a/` : la migration A, construite, simulée et relue par un
+  second regard dans la nuit du 27 au 28/12. **Pas encore appliquée** (le
+  `LISEZ-MOI.md` de ce dossier donne l'ordre exact des gestes).
+- `essai-vraie-base-2c-5a/` : les outils de l'essai sur la vraie base
+  (`outils.tar.gz`) et leur mode d'emploi, répétés contre un atelier local.
+  **Pas encore joués.**
+
+**Ne pas faire `git pull` avant la migration de 2c-5a.** 2c-5b (« Faire une
+nouvelle version ») et 2c-5c (la page « fait suite à ») ne sont pas
+commencées.
