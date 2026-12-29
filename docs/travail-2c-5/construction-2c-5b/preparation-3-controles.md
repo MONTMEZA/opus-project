@@ -60,8 +60,18 @@ quand rien d'autre n'est dit.
 `verifier-portes`. Donc : l'export ne change pas (54 clés ; les trois colonnes
 sortent par `devis_emis`), aucune fonction `security definer` ne naît, et la
 règle des déclencheurs fermés à tous est tenue par le balayage de la section
-43. **`FIGES`** (`verifier-atelier`) : `{38, 10, 3}` aujourd'hui (51 entrées),
-`{39, 11, 3}` (53) après 2c-5b, comme le dit le cahier.
+43. **`FIGES`** (`verifier-atelier`) : `{38, 10, 3}` aujourd'hui (51 entrées) ;
+`{39, 11, 3}` (53) d'après le cahier, `{39, 12, 3}` (54) avec la seconde
+procédure que demande la préparation 1.
+
+> **Deux rouges de plus avec le SQL de la préparation 1, qui fait foi.** Son
+> `refaire_devis` verrouille d'abord la fiche de l'entreprise : il NOMME donc
+> `professional_profiles`. Rougissent alors aussi **`verifier-lectures`** (« les
+> fonctions `security invoker` qui nomment `users` ou une fiche pro sont
+> EXACTEMENT les 9 de la liste fermée » : MESURÉ, il en faut 10) et l'essai
+> **51d** (L1 bis, la même liste, MESURÉ par la préparation 1). Ni l'un ni
+> l'autre n'est dans le cahier. `refaire_devis` ne lit de la fiche que son
+> identifiant, une colonne ouverte : c'est la raison à écrire dans la liste.
 
 ## 2. Ce qui rougit quand les TEXTES et le TÉLÉPHONE suivent (MESURÉ)
 
@@ -382,7 +392,7 @@ voyait que 5 des 20 défauts restés verts. Elle ne remplace aucune vérificatio
 
 ---
 
-## 5. Les leçons de 2c-5a, et le trou que 2c-5b rouvrirait
+## 5. Les leçons de 2c-5a, et les trous que 2c-5b rouvrirait
 
 Le banc de 2c-5a a laissé passer 20 défauts sur 94 ; la relecture a trouvé un
 grave et cinq moyens de plus. Chaque ligne dit où 2c-5b recommence, et la
@@ -538,3 +548,192 @@ console.log(refuses('témoin', 'Le contrat est conclu.').length ? 'le témoin es
 
 Le témoin compte : un script qui ne refuse rien ne prouve rien. (Les deux bornes,
 `const L5` et `const fautes2c5`, sont aux lignes 5500 et 5582 aujourd'hui.)
+
+---
+
+## 7. L'essai sur la vraie base (§9.2 du cahier)
+
+Les outils de 2c-5a (`../essai-vraie-base-2c-5a/outils.tar.gz`, relus) servent de
+base : ils ont rendu 225 justes sur 225, et leur atelier local permet de tout
+répéter sans toucher la vraie base. Rien à refaire, onze choses à ajouter.
+
+### 7.1 Ce qui change dans les scripts existants
+
+| fichier | quoi |
+|---|---|
+| `lib.mjs` | les adresses `e2c5b-…`, le dossier `/dev/shm/essai2c5b`, le port ; `ESSAI_MIGRATION=appliquee` veut dire la migration **B** ; **`refaire_devis` est une ÉCRITURE** : ne PAS l'ajouter à `LECTURES_RPC` (l. 166), sinon une coupure la renverrait trois fois |
+| `lib.mjs`, `restDe` | garder au journal le corps ENVOYÉ des écritures (la réserve du contrôleur de 2c-5a : 37 écritures dont seul le retour était gardé) |
+| `nav.mjs`, `GARDEES` (l. 30) | `refaire_devis` : corps envoyé et reçu |
+| `nav.mjs` | **une porte de plus, `perdreLaReponse(quoi)`** : la requête part, la base répond, le relais coupe avant de rendre. C'est le seul moyen de jouer E1 (la réponse perdue) pour de vrai ; `retenir` et `fabriquer` ne le font pas |
+| `releves/1-preuves-siret.sql`, `2-releve.sql` | les nouvelles adresses ; `migration_2c5b` : les trois colonnes, `refaire_devis`, `idx_devis_remplace` ; `comptes_de_cet_essai` sur `e2c5b-%` |
+| `3-devis.mjs` | les devis ci-dessous |
+| `12-menage.mjs`, `3-fin-identifiants` | les identifiants des VERSIONS, choisis par l'application : les relire en base AVANT le ménage, sinon le relevé de fin ne les cherche pas |
+| `local/contre-epreuves.sh` | au moins sept de plus : la marque « urgence » recopiée, l'ordre non renuméroté, les « non repris » à zéro au second appel, `accepte` non refusé, `ancien_accepte` retiré, l'index non unique, `remplace_numero` ouvert à l'écriture |
+
+### 7.2 Les devis de A
+
+| | quoi | sert à |
+|---|---|---|
+| R1 | « pour son entreprise », bâtiment neuf « Oui », « À la signature », réduction et acompte en %, SIX lignes d'`ordre` égal dont deux urgentes, une offerte, une option ; validé, rangé | la copie, les trois « non repris », la seconde écriture |
+| R2 | à titre privé, « Non » au bâtiment neuf, « Dès le 8e jour » choisi, réduction et acompte en euros ; validé, rangé | les `false` gardés ; BASE-2 |
+| R3 | validé, rangé, noté accepté AVANT toute version | OP036 `accepte` |
+| R4 | lié à une demande de P, acceptée ; validé, rangé ; puis P bloque A | OP036 `blocage` |
+| R5 | un brouillon | OP036 `non_valide` |
+
+Quatre numéros, puis un par version validée : ceux du compte jetable, jamais ceux
+du propriétaire.
+
+### 7.3 Le pas à pas
+
+| pas | quoi | ce qui se juge |
+|---|---|---|
+| 1 | un visiteur appelle `refaire_devis` | **401 · 42501** (un 404 veut dire que PostgREST n'a pas rechargé : attendre une minute) |
+| 2 | **au navigateur**, « Faire une nouvelle version » sur R1 | un seul appel ; la confirmation d'abord ; la saisie ouverte avec le numéro de l'ancien et ses trois phrases ; la copie comparée colonne par colonne et ligne par ligne, DANS L'ORDRE, les deux côtés gardés |
+| 3 | une ligne ajoutée, un prix changé aussitôt, au navigateur | acceptés, aucun OP015 |
+| 4 | la réponse PERDUE sur R2 (`perdreLaReponse`), puis la reprise | le MÊME identifiant renvoyé ; une seule version en base ; les mêmes faits |
+| 5 | par l'API, R1 avec un AUTRE identifiant | la même version, `existante: true`, `statut`, les mêmes faits |
+| 6 | R3 ; R5 ; un devis inventé ; R1 par B, puis par P | `accepte` ; `non_valide` ; OP027 ×3, la même phrase ; rien d'écrit après chacun |
+| 7 | **BASE-2** : la version de R2 prête, R2 noté accepté, la validation AU NAVIGATEUR | **OP036 `ancien_accepte`** à l'écran, « Revenir au devis », aucun numéro pris ; la note retirée, la validation passe au rang suivant |
+| 8 | la version de R1 VALIDÉE dans la séance où elle est née | la chaîne va au bout (jamais « il manque devisId ») ; R1 reste « En attente », « Une version plus récente existe » ; sa fiche ouvre celle de la version, sans rien garder de l'ancienne |
+| 9 | par l'API : `remplace_numero` écrit ; `remplace_id` modifié ; un lien posé à la main sur un devis de B | **403 · 42501** ×2 ; OP036 `non_valide` |
+| 10 | R4 : P bloque A, puis la version | **OP036 `blocage`**, aucune ligne laissée |
+| 11 | R1 supprimé (document, puis devis) ; puis un ancien supprimé quand sa version est encore un brouillon | aucun OP003 ; numéro et date gardés ; « (supprimé d’Opus) » |
+| 12 | l'export de A, de B | 54 clés ; les trois colonnes dans `devis_emis` ; rien de A chez B |
+| 13 | le ménage, le relevé de fin, le contrôle | identique au départ |
+
+**Et trois réserves du contrôle de 2c-5a à lever** : lancer le contrôle LE JOUR
+MÊME (les journaux du serveur ne vivent qu'un jour) ; recharger la page une fois,
+et relire l'écran ; ne plus écrire de vérification qui passe par construction.
+
+**Ce qu'il ne pourra pas jouer** : une validité finie (donc « à modifier » →
+« sans suite »), deux appels vraiment simultanés, la suppression du compte pendant
+la copie. L'essai SQL et les procédures les tiennent ; le compte rendu le dira.
+
+**Avant** : la migration B appliquée et relevée ; l'accord du propriétaire, Opus
+fermé sur les DEUX iPhone ; au moins 90 minutes avant minuit à Paris. Autour du
+1er janvier, l'essai entier tient dans une seule année (`0-avant` refuse déjà de
+partir trop près de minuit).
+
+---
+
+## 8. Le brouillon des questions de l'iPhone : 2c-5a et 2c-5b, en UN essai
+
+Sa réponse du 29/12 : « Oui, et un seul essai ». Le texte ci-dessous remplace les
+seize questions de `../construction/questions-iphone-2c-5a.md` et les six du
+cahier (§10.2). Il se joue avec **un seul devis d'essai et sa nouvelle version**.
+**Les mots entre guillemets seront à accorder à ce qui aura été construit** (la
+préparation 2 propose d'en changer plusieurs).
+
+> **Avant de commencer.** Attendez que je vous le dise : la base d'abord. Puis,
+> sur le PC, dans `C:\dev\opus` : `git pull`, puis `npx expo start -c`. Rien
+> d'autre à installer. Ouvrez Opus Dev (l'icône noire).
+>
+> **À savoir.** Cet essai prend **deux numéros de devis, pour toujours** : ils ne
+> seront jamais redonnés, même après suppression. Votre prochain numéro est
+> `DEV-2026-0003` jusqu'au 31 décembre, et `DEV-2027-0001` à partir du 1er
+> janvier. N'envoyez ces devis à personne.
+>
+> **Votre attestation décennale** n'est plus valable au 26 janvier 2027, et
+> peut-être déjà depuis le 2 janvier. Pour l'essai, répondez « Non » à la question
+> de la décennale. Pour vos prochains devis, demandez la nouvelle à votre assureur
+> dès maintenant.
+>
+> **Préparez** un nouveau devis d'essai, avec deux lignes au moins, dont une
+> marquée « Réparation urgente », et une validité de 30 jours.
+>
+> 1. « Mes devis » : voyez-vous les six cases, avec leurs nombres, et la première
+>    carte en dessous, sans faire défiler ? Votre brouillon est-il dans
+>    « Brouillons » ?
+> 2. Validez-le. Est-il dans « En attente », avec « Valable jusqu’au … » ? Après
+>    l'avoir ouvert puis refermé, êtes-vous toujours dans cette case ?
+> 3. Sur sa fiche, « Envoyer à votre client » est-il visible sans faire défiler ?
+>    Touchez-le, ouvrez la feuille de partage : y voyez-vous « Enregistrer dans
+>    Fichiers » ? Annulez.
+> 4. « Noter la réponse de votre client » : rien n'est-il choisi d'avance ?
+>    Choisissez « Accepté », puis « Une autre date » : seul aujourd'hui est-il
+>    ouvert dans le calendrier ?
+> 5. Choisissez « Aujourd’hui », « Par écrit », enregistrez. Le devis est-il passé
+>    dans « Acceptés » ? Sur sa fiche, « Faire une nouvelle version » est-il absent,
+>    et une phrase dit-elle de faire plutôt un nouveau devis ?
+> 6. « Changer la réponse notée » → « Refusé » : Opus vous demande-t-il de
+>    confirmer ? Puis « Retirer la réponse notée » : vous dit-il que le devis ira
+>    dans « En attente » ?
+> 7. En mode avion, notez une réponse : le message est-il en français, et rien
+>    n'a-t-il changé ? Remettez le réseau.
+> 8. **« Faire une nouvelle version »** : après la confirmation, le brouillon
+>    s'ouvre-t-il avec le numéro de l'ancien en haut, et les mêmes lignes dans le
+>    même ordre ? Une phrase vous dit-elle que « réparation urgente » est à marquer
+>    de nouveau ?
+> 9. Revenez sur l'ancien : le bouton dit-il « Ouvrir la nouvelle version », et
+>    rouvre-t-il le même brouillon ?
+> 10. Changez un prix, puis validez la nouvelle version : a-t-elle un nouveau
+>     numéro ? L'ancien est-il toujours dans « En attente », avec « Une version plus
+>     récente existe » ?
+> 11. Depuis l'ancien, « Ouvrir la nouvelle version » : est-ce bien la fiche du
+>     nouveau devis, avec son numéro et son prix ?
+> 12. Supprimez l'ancien : Opus vous dit-il que votre client pourrait encore
+>     l'accepter ? La nouvelle version s'ouvre-t-elle toujours, avec « (supprimé
+>     d’Opus) » ? Supprimez-la aussi.
+> 13. « Confidentialité et sécurité » → « Supprimer mon compte », **sans
+>     confirmer** : une phrase vous dit-elle de garder d'abord une copie de vos
+>     devis ?
+>
+> **Si vous avez le temps** : (a) le soir, laissez la fiche d'un devis validé
+> ouverte et verrouillez l'iPhone ; le lendemain, « Aujourd’hui » est-il le nouveau
+> jour ? (b) avec le texte agrandi au maximum, les boutons restent-ils
+> atteignables ? (c) un troisième devis d'une validité d'UN jour est-il passé dans
+> « Sans suite » deux jours plus tard ? Il prend un numéro de plus.
+
+**Ce qui n'est plus demandé, et pourquoi** : VoiceOver (facultatif deux fois, sans
+réponse deux fois) ; le compte en haut de « Mes devis » ; les bornes du calendrier
+deux jours après (tenues par `verifier-devis` et l'essai 57) ; la fiche quittée
+pendant l'enregistrement (`2c-5a.n`). Seul l'iPhone peut répondre à 1, 3, 8 et 10
+(la place, le toucher, la chaîne avec le vrai document) : ce sont les quatre qui
+comptent si le temps manque.
+
+---
+
+## 9. L'ordre que ces contrôles imposent
+
+1. les numéros de `mesure-devis` et le passage à 2027 (§3.5), seuls, avant tout ;
+2. la base : `schema.sql`, l'essai, les procédures, `FIGES`, `cas-instantane.json`
+   régénéré, les listes fermées de §1, les formes de 5b.c ET 5b.d, dans le même
+   commit ; `essais-sql --comme-github` ;
+3. le téléphone sans écran : `rowToDevis` et `cas-remise.json` (avec ses deux
+   registres, §3.1 et §3.2), OP036, les fonctions pures, le jumeau, la parité ;
+4. l'écran, avec 5b.h et 5b.i dans le même commit ;
+5. les textes légaux et `VERSION`, à la date du jour ;
+6. les graines, `mesure-devis`, `lire-exports` ; le poids ;
+7. le banc (§6), la relecture unique, les corrections ;
+8. la migration B, l'essai sur la vraie base (§7), PUIS le `git pull`, puis
+   l'iPhone (§8).
+
+## 10. Ce qui n'a pas été vérifié
+
+- les jumeaux et les écrans de 2c-5b n'existent pas : les 29 sabotages de §6.2
+  sont à poser après la construction ;
+- mon prototype de `rangement_du_devis` et de la liste n'est pas celui de la
+  préparation 1 (§2.3), qui fait foi : les nombres de §1 sont les miens, et les
+  siens (§6 de sa note) disent la même chose, plus les deux rouges notés à la fin
+  de §1 ;
+- la vraie base n'a pas été lue par moi (la préparation 1 l'a relevée le 29/12) ;
+- les scripts de l'essai ont été lus, pas relancés ; l'atelier local demande de
+  retélécharger PostgREST 12.2.12 ;
+- `mesure-devis` n'a pas été lancé au navigateur sous une autre date : ses numéros
+  faux sont établis en faisant tourner ses graines, pas en lançant la mesure ;
+- rien sur l'iPhone.
+
+## 11. Pour le propriétaire
+
+Rien n'empêche de commencer. À lui montrer avec le compte rendu, pas avant :
+
+1. les textes que les constructeurs auront écrits (la confirmation, les phrases
+   « non repris », OP036) : aucune machine ne juge s'ils sont justes ;
+2. quand un devis est supprimé, son numéro et sa date restent écrits sur la
+   nouvelle version qui y fait suite. L'écran le dit ; faut-il aussi une phrase dans
+   « Combien de temps » ? (« Une nouvelle version garde le numéro et la date du
+   devis auquel elle fait suite, même si vous le supprimez. » : elle passe la règle
+   de vocabulaire) ;
+3. l'essai unique prendra deux numéros, pour toujours ; en 2026 ou en 2027 selon le
+   jour ;
+4. sa nouvelle attestation décennale, à demander sans attendre.
