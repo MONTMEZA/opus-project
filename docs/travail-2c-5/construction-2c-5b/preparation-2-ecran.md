@@ -28,6 +28,17 @@ Par ordre de gravité. Le détail est aux paragraphes cités.
 | E9 | OP036 `ancien_accepte` à la validation | aujourd'hui OP036 serait « à réessayer » dans la chaîne de validation | l'ajouter aux refus définitifs, et aux deux listes des contrôles qui l'excluent EXPRÈS | 8 |
 | E10 | T25 : « l'écran le dit » quand l'ancien est noté accepté | aucun texte ne le dit avant la validation | une ligne dans la saisie de la version, et une phrase au moment de noter | 7 |
 
+**Recoupé avec les deux autres préparations** (`preparation-1-base.md`,
+`preparation-3-controles.md`, écrites en même temps, sans se lire) : la base
+arrive seule à E6 et E8 (`nullif(x, true)`, le `statut` rendu), et prouve E10
+(`fait_suite_a.accepte`). Sur E1, elle rend les trois « non repris » à CHAQUE appel
+de `refaire_devis` : la coupure est réparée. **Une différence reste à trancher à la
+construction** : rendus par ce seul appel, ils sont perdus dès qu'on rouvre le
+brouillon depuis « Mes devis » ; je propose de les mettre AUSSI dans
+`fait_suite_a` (§5). Et leur test doit être « vide », pas « pas vrai » : un artisan
+qui répond « Non » a répondu, la phrase doit se taire. Les vérifications côté base
+qui rougissent sont dans la préparation 3 ; le §11 ne redit que l'écran.
+
 ---
 
 ## 1. Ce que 2c-5a a déjà posé pour 2c-5b
@@ -353,7 +364,9 @@ contrat est conclu. ») l'est (MESURÉ).
 | `mentions` : « Nouvelle version en préparation » | juste ; **169,4 sur 170** : au moindre écart de l'iPhone, « … en prépara… » | « Nouvelle version en cours » (138) |
 | `suppressionOffre`, `suppressionAccepte` | inchangées, justes avec une version | — |
 | `OP036_ancien_accepte` | juste ; le numéro y vient deux fois : la base remplit deux `%` | la copie d'`erreurs.js` en porte deux aussi |
-| les cinq autres OP036 | justes | — |
+| `OP036_blocage` | nomme un blocage, ce qu'OP020 et OP031 évitent EXPRÈS (préparation 1, B8) | celle de la préparation 1 : « Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : la nouvelle version ne peut pas y être rattachée. Rien n’a été préparé. » |
+| `OP036_demande_pleine` | dit « La demande », vrai aussi d'une urgence | « La demande ou l’urgence liée… » (préparation 1, §5) |
+| `non_valide`, `accepte`, `lien_autre` | justes | — |
 | la CGU approuvée le 29/12 | juste en 2c-5b : elle ne parle pas de la page | — |
 | la collecte (§6.1 : « … le numéro et la date du devis auquel elle fait suite ») | juste | — |
 
