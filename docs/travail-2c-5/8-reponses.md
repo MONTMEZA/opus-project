@@ -36,6 +36,9 @@ Dans la condition « Vos devis », juste AVANT la phrase approuvée le 22/12
 La phrase de 2c-5b (« Faire une nouvelle version »…) n'est PAS encore
 approuvée : elle le sera avant la construction de 2c-5b.
 
+> **Approuvée le 29/12/2026** : voir « Les deux réponses du 29/12/2026
+> (2c-5b) », plus bas.
+
 ## Ce qui n'a pas été posé
 
 « À savoir, sans rien à répondre » (`7-questions.md`) lui a été dit dans le

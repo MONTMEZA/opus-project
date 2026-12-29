@@ -5,13 +5,23 @@
 que l'orchestrateur a appliqué la migration de 2c-5a sur la vraie base, et
 seulement après.
 
+> **Depuis le 29/12/2026 : ne pas poser ces questions seules, et ne pas
+> demander de `git pull` maintenant.** La migration de 2c-5a est faite
+> (28/12/2026, 18 h 25). Mais le propriétaire a choisi un seul essai pour
+> 2c-5a et 2c-5b (`../8-reponses.md`) : ces questions se posent AVEC celles
+> de 2c-5b, en une fois, une fois la migration de 2c-5b appliquée sur la
+> vraie base. Le numéro que prendra l'essai, et l'attestation décennale,
+> sont alors à relire (la date aura changé).
+
 ## Avant de commencer
 
-1. **La migration d'abord.** Tant qu'elle n'est pas appliquée, ne fais pas
-   `git pull` : « Mes devis » ne pourrait pas se lire.
-2. Sur le PC, dans PowerShell, dans `C:\dev\opus` : `git pull`, puis
-   `npx expo start -c`. Rien à installer : aucun paquet nouveau, aucun
-   module natif, Opus Dev n'a pas besoin d'être reconstruit.
+1. **Attends qu'on te le dise.** La migration de 2c-5b passe d'abord ; tant
+   qu'on ne t'a pas donné le feu vert, ne fais pas `git pull` : l'application
+   appellerait des choses que la base n'a pas encore.
+2. Une fois le feu vert donné : sur le PC, dans PowerShell, dans
+   `C:\dev\opus`, `git pull`, puis `npx expo start -c`. Rien à installer :
+   aucun paquet nouveau, aucun module natif, Opus Dev n'a pas besoin d'être
+   reconstruit.
 3. Ouvre **Opus Dev** (l'icône noire « DEV ») et connecte-toi à ton compte
    principal.
 

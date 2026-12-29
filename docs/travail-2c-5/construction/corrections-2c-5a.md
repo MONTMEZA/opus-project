@@ -85,6 +85,12 @@ l'état de LA fiche à l'écran, quelle qu'elle soit ; ouverte sur un autre
 devis entre-temps, celui-ci recevait la réponse du premier, et un échec se
 perdait (aucune fiche pour le dire).
 
+> **Précisé le 29/12/2026** (relu dans `git show af2efa4:src/OpusApp.js`) :
+> « celui-ci recevait la réponse du premier » est inexact. La fiche ne montre
+> une réponse que si elle porte SON identifiant : la fiche voisine perdait
+> donc sa ligne et son bouton jusqu'à sa réouverture, et rien de faux ne
+> s'affichait. `relecture-code-2c-5a.md` (CODE-2) le dit juste.
+
 **Corrigé** (`src/OpusApp.js`) : chaque ouverture d'une fiche est comptée
 (`ouvertureFiche`, posé en tête de `poserFicheDuDevis`) ; `ecrireLaReponse`
 ne touche la fiche que si c'est la MÊME ouverture, toujours à l'écran.

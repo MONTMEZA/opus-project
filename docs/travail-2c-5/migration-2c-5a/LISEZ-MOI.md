@@ -51,7 +51,10 @@ existante réécrite. Ce qui suit a été écrit AVANT.
 6. Avec la seule clé publiable, `rpc/rangement_du_devis` : **401 · 42501**
    (la fonction est connue de PostgREST, et refusée à un visiteur). Un
    404 · PGRST202 voudrait dire que son cache n'est pas rechargé.
-7. Puis le propriétaire fait `git pull` et `npx expo start -c`, aussitôt :
+7. *(Note du 29/12/2026 : PAS fait ainsi, et plus à faire. Le propriétaire a
+   choisi un seul essai pour 2c-5a et 2c-5b : pas de `git pull` tant que la
+   migration de 2c-5b n'est pas appliquée, `../8-reponses.md`.)*
+   Puis le propriétaire fait `git pull` et `npx expo start -c`, aussitôt :
    l'ancienne application lit la nouvelle liste (mêmes `etat`), dans un autre
    ordre, et ne dirait jamais qu'une case est coupée (relecture BASE-R4).
    Aucun module natif, aucune reconstruction. Enfin, l'essai du cahier (§9.1).

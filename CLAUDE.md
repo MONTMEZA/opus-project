@@ -1379,7 +1379,12 @@ demandes, envoi de fichiers — passe par le relais.
 > **Depuis le 28/12/2026 (essai de 2c-5a), la cause est probable** (DÉDUIT) :
 > ces connexions venaient de la page elle-même, que `page.route` ne voit pas.
 > Le WebSocket se coupe à part, par `page.routeWebSocket` : cinq connexions
-> demandées, cinq interceptées, aucune arrivée au serveur.
+> demandées, cinq interceptées, aucune arrivée au serveur. **`poserRelais()`
+> (`scripts/relais-supabase.mjs`) ne le fait PAS** : ce code n'est que dans
+> `scripts/nav.mjs`, à l'intérieur de
+> `docs/travail-2c-5/essai-vraie-base-2c-5a/outils.tar.gz`. Un essai qui ne
+> prend que `poserRelais()` ouvrira donc de nouveau des connexions vers la
+> vraie base (à y ajouter : `docs/A-FAIRE.md`, « Après l'étape 2c-5a », (d)).
 
 #### Et la prudence qui va avec
 
@@ -11160,6 +11165,9 @@ Sur la vraie base, 100,00 € de réduction sur deux taux font 56,44 € et
 - **la validité court depuis la date de REMISE**, celle qui s'imprimera
   (`docs/PLAN-DEVIS.md` §2.0) : un brouillon de septembre remis en novembre
   ne doit pas arriver périmé. Le passage des jours à une date est pour 2c.
+  > **Fait le 28/12/2026 (2c-5a, section 57.1, `fin_de_validite`)** : la
+  > fiche et « Mes devis » disent le dernier jour. La PAGE du devis, elle, ne
+  > porte toujours aucune date de fin.
 
 #### Ce que les relectures ont trouvé de plus instructif
 
@@ -19468,9 +19476,16 @@ paquet nouveau ; aucune page de devis ne change** (aucune version ne monte).
   choisi d'avance ; pour « Accepté », le jour où l'accord est arrivé
   (« Aujourd’hui », « Hier », « Une autre date », au calendrier borné des
   deux côtés) et la façon (par écrit, sur papier, de vive voix, d'une autre
-  façon). Elle se change et se retire, avec une confirmation quand elle
-  touche un « Accepté ». La fiche dit aussi « Validé le … · valable jusqu’au
-  … (30 jours) ».
+  façon). Elle se change (avec une confirmation quand le changement touche un
+  « Accepté », ou pour un accord arrivé après la validité) et se retire,
+  toujours après une confirmation. La fiche dit aussi « Validé le … · valable
+  jusqu’au … (30 jours) ».
+- **La fin de validité** : le jour de Paris de la validation, plus le nombre
+  de jours de l'offre, dernier jour compris. Validé le 28/12/2026 pour
+  30 jours : valable jusqu'au 27/01/2027 compris. C'est la lecture la plus
+  tardive ; un juriste pourrait la dire un jour plus courte, et rien ne la
+  repousse quand elle tombe un dimanche ou un jour férié (J-C2, au juriste).
+  Elle décide de la case, de l'accord tardif et de ce que l'écran affiche.
 - **« Mes devis » en six cases**, sur deux rangées : Brouillons · En attente ·
   À modifier / Acceptés · Refusés · Sans suite, chacune avec son nombre ; au
   dessus, une bande pour les documents à ranger. « En attente » commence par
@@ -19516,17 +19531,19 @@ paquet nouveau ; aucune page de devis ne change** (aucune version ne monte).
 
 **À lui rappeler** : 28 devis par case revient sur sa réponse du 15/12
 (« Plus tard » pour les 200 places de « Mes devis »). C'est écrit dans « À
-savoir » de `7-questions.md`, pas dans les questions qu'il a vues.
+savoir » de `7-questions.md`, pas dans les questions qu'il a vues. **Et à lui
+montrer** : tous les textes de l'étape, sauf la phrase de la CGU (« Ce qui
+n'a PAS été vérifié », plus bas).
 
 #### Ce qu'il ne faut pas redécouvrir
 
 > **Une coupe se compte AVANT de couper, et se dit PAR CASE.** L'ancienne
-> liste s'arrêtait à 201 lignes, brouillons d'abord : avec des cases, des
-> cases entières se seraient vidées en disant « Aucun devis ». La base rend
-> donc `totaux`, les sept nombres comptés avant la coupe. Et l'écran avait le
-> même défaut plus loin : « 36 validés » pour 37 en base, parce qu'il
-> comptait les CARTES reçues. C'est une case de 29 devis, posée exprès dans
-> la démonstration, qui l'a montré.
+> liste s'arrêtait à 201 lignes, les documents à ranger puis les brouillons
+> d'abord : avec des cases, des cases entières se seraient vidées en disant
+> « Aucun devis ». La base rend donc `totaux`, les sept nombres comptés avant
+> la coupe. Et l'écran avait le même défaut plus loin : « 36 validés » pour
+> 37 en base, parce qu'il comptait les CARTES reçues. C'est une case de
+> 29 devis, posée exprès dans la démonstration, qui l'a montré.
 
 > **« Aujourd’hui » est une date qui vieillit.** Le jour venait de la
 > dernière lecture de la fiche : ouverte le soir, notée le lendemain matin,
@@ -19545,9 +19562,10 @@ savoir » de `7-questions.md`, pas dans les questions qu'il a vues.
 
 > **Une écriture qui finit après l'écran ne se pose que sur la MÊME ouverture
 > de la fiche.** La barre de retour reste active pendant « Enregistrement… » :
-> quitter la fiche et en ouvrir une autre posait la réponse du premier devis
-> sur le second, et un échec n'était dit nulle part (CODE-2). Comparer
-> l'identifiant du devis ne suffit pas : on compte les ouvertures.
+> quitter la fiche et en ouvrir une autre faisait disparaître la ligne et le
+> bouton de réponse de la fiche VOISINE jusqu'à sa réouverture (rien de faux
+> en base), et un échec n'était dit nulle part (CODE-2).
+> Comparer l'identifiant du devis ne suffit pas : on compte les ouvertures.
 
 > **Un horodatage qui conditionne une écriture voyage en CHAÎNE.** `note_le`
 > est à la microseconde ; `new Date()` les perd, et la réponse aurait paru
@@ -19562,8 +19580,21 @@ savoir » de `7-questions.md`, pas dans les questions qu'il a vues.
 > cachées), ou aux BORDS de fonctions pures pourtant testées (le dernier jour
 > de validité, « Aucun… » sous une case de 29 devis coupée). Chacun a
 > maintenant sa garde (2c-5a.p à 2c-5a.w, l'essai 57, la parité).
-> **Et le cahier annonçait pour deux sabotages de la base une seconde garde
-> qui n'existait pas** : une garde annoncée se pose, puis se casse.
+> **Et le cahier annonçait pour plusieurs sabotages de la base (S3, S13,
+> S16 a, S43, S45) une seconde garde qui n'existait pas** : une garde annoncée
+> se pose, puis se casse (le tableau « Ce que le cahier annonçait, et qui ne
+> tient pas », `construction/banc-2c-5a.md`).
+
+> **Une valeur que l'écran propose se compare à la contrainte de la BASE.**
+> Un des trous graves du banc était à la base (D9) : `'autre'` retiré de
+> `devis_suite_moyen_check`, et la base refusait « D’une autre façon », que
+> l'écran propose. Les 60 contrôles ET les 51 essais restaient verts, et la
+> démonstration n'y voyait rien : c'est la panne du format `montage`, la
+> première règle de ce document. Tenu depuis par 2c-5a.s (les façons de la
+> contrainte = `FACONS`) et l'essai 57, cas 9 g. La façon `autre` n'a encore
+> jamais été rangée sur la vraie base. **Et une parité ne couvre que les états
+> qu'on lui donne** (N-S30) : aucun de ses 112 gestes n'avait un devis « à
+> ranger » qui porte une réponse ; trois gestes de plus.
 
 > **Une contrainte « a = b » laisse passer ce qu'on croit interdit.**
 > `(suite = 'accepte') = (date et façon présentes)` acceptait un REFUS qui
@@ -19628,7 +19659,8 @@ inverse ; simulée, relue par un second regard (« conforme ») ; relevé avant
 voyagé, pour la première fois, sans appel à part. **Les titres « NE PAS FAIRE
 git pull » de `f46e30d` à `42323ad` ne valent plus.**
 
-**L'essai sur la vraie base** : le 28/12 de 18 h 27 à 18 h 33, trois comptes
+**L'essai sur la vraie base** : le 28/12, les gestes de 18 h 27 à 18 h 33 (le
+relevé de fin à 19 h 06, comparé au départ le 29/12), trois comptes
 jetables à Brest, quatre devis validés au navigateur : **225 vérifications
 justes sur 225**, base revenue à l'identique, aucun numéro du propriétaire
 consommé (son compteur 2026 vaut toujours 2). Contrôlé par un second agent :
@@ -19641,7 +19673,11 @@ travail a redémarré après le ménage : rien de perdu dans le dépôt.
 Au 29/12, rien de 2c-5a n'a été vu sur un téléphone. Seize questions sont
 prêtes (`docs/travail-2c-5/construction/questions-iphone-2c-5a.md`) ; elles se
 joueront avec celles de 2c-5b, en une fois. **D'ici là, le propriétaire ne
-fait plus de `git pull`** : la migration de 2c-5b devra passer d'abord.
+fait plus de `git pull`** : la migration de 2c-5b devra passer d'abord. Son
+dernier `git pull` connu est du 27/12, avant 2c-5a (DÉDUIT) : son iPhone montre
+donc encore l'ANCIENNE liste de « Mes devis », lue dans la nouvelle base, et
+aucun geste pour noter une réponse ; sans effet avec trois brouillons
+(BASE-R4).
 L'essai prendra au moins un numéro pour toujours (`DEV-2026-0003`, ou
 `DEV-2027-0001` à partir du 1er janvier) ; et son attestation décennale peut
 ne plus être valable dès le 02/01/2027 : répondre « Non » à la question
@@ -19656,10 +19692,17 @@ décennale du devis d'essai, ou ranger d'abord la nouvelle.
   tardif (simulé au navigateur), le calendrier, « Modifications demandées »
   enregistrée depuis l'écran, la façon `autre`, une case de plus de 28 devis,
   une coupure pendant l'écriture, la suppression d'un devis noté par les
-  boutons ;
-- **quatorze textes écrits par la session**, que ni le propriétaire ni un
-  juriste n'ont lus ; et « Opus ne garde aucun devis au-delà de votre
-  compte » n'est pas tenu par le code dans deux cas (DROIT-A4) ;
+  boutons ; et la réponse relue après un rechargement complet de la page
+  (l'essai l'a relue en base, par une autre session, et dans « Mes devis » au
+  retour) ;
+- **les textes de 2c-5a restent à montrer au propriétaire** : ceux de l'écran
+  (`TEXTES_DE_LA_REPONSE`, 86 textes), les quatre phrases d'OP035 et les
+  phrases de la politique de confidentialité. `7-questions.md` promettait de
+  les lui montrer avant de les écrire ; le dépôt ne garde son accord que pour
+  la phrase de la CGU. Quatorze d'entre eux ne figuraient même pas dans le
+  cahier. Aucun juriste n'en a lu un seul ; et « Opus ne garde aucun devis
+  au-delà de votre compte » n'est pas tenu par le code dans deux cas
+  (DROIT-A4) ;
 - des fautes de la base que seul l'essai 57 voit (S12 à S14) : il tourne sur
   GitHub, pas dans `npm run verifier`.
 

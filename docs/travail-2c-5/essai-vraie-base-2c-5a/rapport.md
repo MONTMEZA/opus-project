@@ -7,7 +7,7 @@ base, avec trois comptes jetables supprimés à la fin.
 
 | | |
 |---|---|
-| quand | le 28/12/2026 de 18 h 27 à 18 h 33 (heure de Paris), juste après la migration `lot_2c_5a_reponse_du_client` (18 h 25) |
+| quand | le 28/12/2026 de 18 h 27 à 18 h 33 (heure de Paris), juste après la migration `lot_2c_5a_reponse_du_client` (18 h 25). C'est l'heure des GESTES : le relevé de fin a été pris à 19 h 06, et ses 35 comparaisons avec le départ (comptées dans les 225) ont été calculées le 29/12 à 4 h 03 |
 | l'accord | « Oui, Opus est fermé » (le propriétaire, pour les deux iPhone) |
 | le code | `600fdec` ; `src/` et `supabase/` n'ont pas changé depuis `42323ad` |
 | les comptes | un artisan A et un artisan B à Brest, inscrits sur les deux preuves SIRET d'essai déjà en base (SIRET fictifs `00004802500019` et `00004800900013`), et un particulier P ; adresses `…@exemple-opus.test` |
@@ -110,6 +110,9 @@ celles qui comptent pour un prochain essai :
   `../construction/questions-iphone-2c-5a.md` ;
 - **une validité réellement finie**, « Sans suite », et un vrai accord tardif
   (le pas 8 est simulé) ; le passage de minuit, et « Hier » ;
+- **un rechargement complet de la page** : la réponse notée à l'écran a été
+  relue en base par une autre session, et « Mes devis », relu au retour, la
+  montre ; la page elle-même n'a jamais été rechargée ;
 - à l'écran, sur la vraie base : « Une autre date » et le calendrier ; « Sur
   papier » et « D’une autre façon » ; « Modifications demandées » enregistrée
   avec succès ; les cases « À modifier », « Refusés » et « Sans suite » avec
@@ -123,3 +126,5 @@ celles qui comptent pour un prochain essai :
 
 La plupart sont tenus par `supabase/essais-section-57.sql`, la procédure à deux
 sessions `reponse-tardive` et `verifier-devis` ; le reste attend l'iPhone.
+Dans l'essai 57, `devis_id` et le fichier disparu sont joués ; `pro_id` et la
+façon `autre` n'y sont tenus que par la forme relue dans le catalogue.

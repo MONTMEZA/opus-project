@@ -54,7 +54,7 @@
 | **1 — Le chiffrage** | `devis` + `devis_lignes` + `devis_tva`, les totaux, la saisie, la liste | il ne peut **rien sortir**, donc il n'engage personne. On isole l'argent avant le document | **le mieux vérifiable du module** : aucun PDF dedans |
 | **2 — La remise ET le document** | numéro, instantané, figeage, PDF, espace de stockage, envoi à deux pièces | **seul palier pénal** : le jour où un PDF existe, il est signé sur place et devient le contrat | la moitié base **oui**, par le protocole du §3.11. Le rendu iOS **non** |
 | **3 — La TVA complète** | trois taux, ventilation, les trois cases de certification du client | palier **non plafonné** et le plus probable, mais la certification n'a de valeur que **figée** | les calculs oui, les deux gabarits oui |
-| **4 — Le cycle de vie** | relancer, accepter, refuser, expirer, refaire | il ne rend tenable que ce qui existe déjà ; sans PDF figé, « le client a accepté » ne désigne rien | oui, hors clavier |
+| **4 — Le cycle de vie** — **remplacé par 2c-5** (10.36, 27/12/2026) | relancer, accepter, refuser, expirer, refaire | il ne rend tenable que ce qui existe déjà ; sans PDF figé, « le client a accepté » ne désigne rien | oui, hors clavier |
 | **5 — Les cinq modèles** | cinq feuilles de style, `emetteur.modele` figé dans l'instantané | on ne dessine pas avant de savoir ce qu'il faut placer | le texte identique oui, **la géométrie non** |
 | *6 — Les tarifs publics* | *déplacer taux horaire et frais de déplacement vers ce que le public lit* | **n'existe que si la question 6 reçoit « oui »** | oui |
 
@@ -2242,6 +2242,23 @@ l'original à l'identique et durablement).
 > brouillon s'appuyait dessus.
 
 ### Lot 4 — Le cycle de vie : relancer, accepter, refaire
+
+> **29/12/2026 — ce lot est REMPLACÉ par 2c-5 (10.36).** Ce qui suit est le
+> plan d'AVANT, gardé pour la trace. Ce qui a été construit autrement :
+>
+> - `devis.statut` garde DEUX valeurs (`brouillon`, `remis`) : la réponse du
+>   client vit dans une table à part, `devis_suites` ;
+> - un accord arrivé après la fin de validité est NOTÉ, avec un rappel ; la
+>   base ne le refuse pas (Q3 du 27/12) ;
+> - un devis validé se supprime, même noté accepté, après une confirmation
+>   (Q2 du 10/12, Q4 du 27/12) ;
+> - « Mes devis » a six cases et une bande, pas trois pastilles ;
+> - `signe_le`, `mention_accord` et le statut `expire` n'existent pas :
+>   « Sans suite » est calculé par la base, jamais rangé.
+>
+> « Refaire » devient « Faire une nouvelle version » (2c-5b, en
+> construction) ; la suppression à un an attend l'étape de la ré-acceptation
+> des conditions (Q6).
 
 **Contenu.** La contrainte de statut refaite en
 `('brouillon','remis','accepte','refuse','expire')` — **sans accents sur les
@@ -5535,7 +5552,9 @@ s'arrêtait là. « Mes devis » était une seule liste où se mêlaient ceux qu
 faut relancer, ceux qui sont acceptés et ceux qui sont morts ; et avec plus de
 200 devis, des devis validés pouvaient ne plus s'afficher (CODE-2 de 4a). Opus
 ne sait rien de l'envoi (Q2 du 22/12) : c'est donc l'ARTISAN qui note la
-réponse, et la base qui range.
+réponse, et la base qui range. **2c-5 est l'ancien « lot 4 — Le cycle de
+vie »** de ce plan, construit autrement (la note en tête du lot 4 dit en
+quoi).
 
 **Le plan** (`5d44ce4`, `200e16a`, le 27/12) : trois lectures, un cahier v1,
 quatre critiques (82 constats, 10 graves), puis le cahier v2, qui sert
@@ -5573,6 +5592,11 @@ attendre : **« Oui, et un seul essai (Recommandé) »** ; et la phrase des CGU 
   Sans suite, et une bande au-dessus pour les documents à ranger. « En
   attente » commence par la validité qui finit le plus tôt ; « Sans suite »
   est calculé (validité finie, aucune réponse) ;
+- **la fin de validité**, calculée par la base : le jour de Paris de la
+  validation, plus le nombre de jours de l'offre, dernier jour compris (validé
+  le 28/12/2026 pour 30 jours : jusqu'au 27/01/2027 compris). C'est la lecture
+  la plus tardive ; rien ne la repousse un dimanche ou un jour férié (J-C2, au
+  juriste). La page du devis ne porte toujours aucune date de fin ;
 - **la fiche** : « Validé le … · valable jusqu’au … », « Noter la réponse de
   votre client » (accepté, avec le jour et la façon ; refusé ; modifications
   demandées), qui se change et se retire ; la confirmation d'une suppression
@@ -5599,15 +5623,17 @@ de Paris)**, `lot_2c_5a_reponse_du_client`, version `20261228172548` en UTC :
 après, aucune ligne existante réécrite. Aucune fonction Edge à redéployer,
 aucun module natif, aucun paquet nouveau, aucune page de devis changée.
 
-**L'essai sur la vraie base**, le même soir de 18 h 27 à 18 h 33, au navigateur
+**L'essai sur la vraie base**, le même soir de 18 h 27 à 18 h 33 (le relevé de
+fin à 19 h 06, comparé au départ le 29/12), au navigateur
 et par `curl`, avec trois comptes jetables à Brest et quatre devis validés :
 **225 vérifications justes sur 225**, la base revenue à son état de départ,
 aucun numéro du propriétaire consommé (son compteur 2026 vaut toujours 2,
 relevé par la forme). Contrôlé par un second agent : « fidèle, avec réserves »,
 toutes mineures (`docs/travail-2c-5/essai-vraie-base-2c-5a/`). MESURÉ là : la
-réponse notée à l'écran se relit après rechargement, le devis change de case,
-un autre artisan, un particulier et un visiteur ne la lisent ni ne l'écrivent ;
-un ajout resté en route et arrivé après un retrait, lui, passe (201, voulu).
+réponse notée à l'écran se relit en base par une autre session, et « Mes
+devis », relu au retour, la montre dans sa case (pas joué : un rechargement
+complet de la page) ; un autre artisan, un particulier et un visiteur ne la
+lisent ni ne l'écrivent ; un ajout resté en route et arrivé après un retrait, lui, passe (201, voulu).
 
 **Vérifié** : `npm run verifier` (60), `npm run essais-sql` (51 sur 51), le
 linter à 32, `mesure-devis` complet (1 367 justes, sur `09a63c0`), GitHub vert
@@ -5629,9 +5655,13 @@ GitHub).
 - **SR-1** : la ligne « sessions illisibles » des relevés ne peut pas rougir ;
   à corriger avant la migration de 2c-5b ;
 - **28 devis par case revient sur sa réponse du 15/12** (« Plus tard » pour les
-  200 places) : à lui rappeler. **Quatorze textes** écrits par la session n'ont
-  été lus ni par lui ni par un juriste ; et la fin de la phrase des CGU n'est
-  pas tenue par le code dans deux cas (DROIT-A4) ;
+  200 places) : à lui rappeler ;
+- **tous les textes de 2c-5a, sauf la phrase des CGU, restent à lui montrer**
+  (l'écran, les quatre phrases d'OP035, la politique de confidentialité) :
+  promis dans `7-questions.md`, aucun accord n'est gardé au dépôt. Quatorze
+  d'entre eux ne figuraient pas dans le cahier. Aucun juriste ne les a lus ;
+  et la fin de la phrase des CGU n'est pas tenue par le code dans deux cas
+  (DROIT-A4) ;
 - **au juriste**, en plus de J-V1 : les quatorze questions de
   `docs/travail-2c-5/7-questions.md` (J-C1 à J-C20 du cahier v2).
 

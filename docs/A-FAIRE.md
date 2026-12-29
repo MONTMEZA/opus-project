@@ -2502,7 +2502,9 @@ vous (relectures « écran » et « textes ») :
   bains Martin » pendant que vous chiffrez le devis d'un autre client
   (TEXTES17).
 
-**Au lot 4** :
+**Au lot 4** (remplacé par 2c-5 ; la purge se fera avec l'écran de
+ré-acceptation des conditions, votre réponse Q6 du 27/12 : « Après l'étape
+2c-3b-4b », (h)) :
 
 - [ ] la purge des devis jamais acceptés **ne touche pas la base de postes** :
   une phrase qui nomme un client survit à son devis. Le chemin d'effacement des
@@ -7530,6 +7532,12 @@ contrôlé le journal : « fidèle, avec réserves ». Restent :
   CLAUDE.md dit que le WebSocket ne passe pas depuis le conteneur de
   travail. **Cause non établie** : à comprendre avant le prochain essai au
   navigateur, et la note de CLAUDE.md à revoir.
+  > **28/12/2026 — cause probable (DÉDUIT)** : ces connexions viennent de la
+  > page elle-même, que `page.route` ne voit pas. À l'essai de 2c-5a, le
+  > WebSocket a été coupé à part (`page.routeWebSocket`) : cinq connexions
+  > demandées, cinq interceptées, aucune arrivée au serveur (MESURÉ). La note
+  > de CLAUDE.md est à jour (« Ce que ça ne couvre pas ») ; reste à mettre
+  > cette coupe dans `poserRelais()` (« Après l'étape 2c-5a », (d)).
 - [ ] **Un `PATCH professional_profiles` (204), la seule écriture du
   navigateur**, sur la fiche jetable de l'artisan d'essai selon le compte
   rendu : le journal n'en garde que le chemin, sans filtre, donc ni la fiche
@@ -8486,6 +8494,8 @@ d'Opus Dev la montre.
   réel du projet s'est arrêté seul à 00:32:21 UTC, et aucun emplacement de
   réplication n'est resté (relevé à 12 h 44 UTC). **La cause n'est pas
   établie.** Une lecture, pas une écriture.
+  > **28/12/2026** : cause probable, voir la note du 28/12 sous la première
+  > de ces connexions (l'essai de 2c-3a, le 08/12).
 - [ ] **Le contrôle du journal par un second agent** : « fidèle, avec
   réserves ». Le journal des requêtes n'a pas d'horodatage ; le code des
   mesures faites au navigateur n'est pas gardé ; plusieurs vérifications
@@ -8876,6 +8886,10 @@ message). Ce qui reste, et ce qui est à vous montrer :
   elle aussi.
   > **21/12/2026** : ces trois textes ne vous ont pas encore été montrés un
   > par un ; ils rejoignent la liste de « Après l'étape 2c-3b-4b », (a).
+  > **28/12/2026** : `piedTronque` est sans objet depuis 2c-5a. L'écran ne
+  > l'affiche plus ; chaque case coupée dit la sienne (`partiels`,
+  > `partielsAttente`). C'est un texte mort dans
+  > `TEXTES_DE_LA_VALIDATION`, à retirer plus tard. Restent les deux autres.
 - [x] **ÉCRAN-1 change ce que le plan de 4a disait (décision 7) : la carte
   d'un devis VALIDÉ ne montre plus le nom du carnet**, ni dans son texte ni
   dans ce que VoiceOver lit. Le carnet peut avoir été renommé depuis la
@@ -8929,6 +8943,8 @@ message). Ce qui reste, et ce qui est à vous montrer :
   > depuis sa fiche (la confirmation, puis le devis parti). Le reste de ce
   > point n'a pas été vu (la phrase d'échec à 320 × 568, le pied d'une liste
   > coupée, les deux phrases d'une issue inconnue).
+  > **28/12/2026** : le pied d'une liste coupée n'existe plus (2c-5a) ; ce qui
+  > reste à voir, c'est la phrase d'une CASE coupée, à plus de 28 devis.
 
 ### Après l'étape 2c-3b-4b — ce qui reste (21/12/2026)
 
@@ -9124,6 +9140,8 @@ partie 9, §5 et §6) :
   (`GET /realtime/v1/websocket`, statut 101, envoyées par HeadlessChrome) ;
   elles ont créé puis arrêté un emplacement de réplication (aucun ne reste).
   La cause n'est toujours pas établie (la troisième fois).
+  > **28/12/2026** : cause probable, voir la note du 28/12 sous la première
+  > de ces connexions (l'essai de 2c-3a, le 08/12).
 - [ ] **Un essai garde la preuve qu'il donne** : trois vérifications « justes »
   de l'essai du 17/12 étaient recopiées à la main ; les captures du premier
   devis ont été écrasées par celles du second (mêmes noms) ; les scripts
@@ -9156,6 +9174,11 @@ essai) :
   ré-accepter un compte inscrit avant. Une petite étape à part.
   > **24/12/2026** : la `VERSION` est passée au 22/12 avec 2c-4 (deux
   > phrases de plus, approuvées le 22/12) ; rien ne fait encore ré-accepter.
+  > **27/12/2026** : la `VERSION` est au 27/12 avec 2c-5a (une phrase de plus,
+  > approuvée le 27/12). **Et votre réponse Q6 (« Plus tard ») range ici la
+  > suppression automatique des devis jamais acceptés au bout d'un an** : elle
+  > se fera dans cette même étape, avec l'écran de ré-acceptation. Elle ne
+  > touchera pas la base de postes (« Au lot 4 », plus haut).
 - [ ] **La réponse d'un juriste à J-V1** (« … un devis de fourniture et pose
   est-il une vente ou un service ? ») : toujours « Pas encore ». Et les trois
   drapeaux `MENTIONS_RELUES_*`, vides.
@@ -10350,6 +10373,8 @@ second agent : « fidèle, avec réserves ». Le compte rendu entier :
   > deux reconnexions : celles-là sont normales (l'application ouvre le temps
   > réel sur le téléphone). La cause de celles du navigateur d'essai reste
   > non établie.
+  > **28/12/2026** : cause probable, voir la note du 28/12 sous la première
+  > de ces connexions (l'essai de 2c-3a, le 08/12).
 - [ ] **Les relevés de fin ne gardent pas leurs sorties brutes** (le
   contrôleur a dû reconstituer les requêtes des empreintes) : un prochain
   essai range la sortie de chaque relevé à côté de son journal.
@@ -10545,6 +10570,13 @@ section disait « rien de 2c-5a n'existe encore sur la vraie base ») :
   noter). **J-C15, au juriste** : ces trois phrases suffisent-elles, et
   « à votre tour » est-il juste quand l'artisan a commencé les travaux sans
   rien écrire ?
+- [ ] **Les AUTRES textes de 2c-5a, à vous montrer aussi** : ceux de l'écran
+  venus du cahier (`6-cahier-v2.md` §5.6 ; `TEXTES_DE_LA_REPONSE` en compte
+  86 en tout, les quatorze ci-dessus compris), les quatre phrases de refus
+  d'OP035 (§4.10) et les phrases nouvelles de la politique de confidentialité
+  (§6.1). `7-questions.md` promettait de vous les montrer avant de les
+  écrire ; le dépôt ne garde votre accord que pour la phrase de la CGU
+  (`8-reponses.md`).
 - [ ] **La phrase CGU de 2c-5a n'a pas bougé** (approuvée mot pour mot le
   27/12) : aucune correction ne la touche. Sa fin, « Opus ne garde aucun
   devis au-delà de votre compte », n'est pas tenue par le code dans deux cas
@@ -10577,8 +10609,8 @@ section disait « rien de 2c-5a n'existe encore sur la vraie base ») :
   n'est pas garantie au-delà.
 - [ ] **DROIT-A5** : `vides.en_attente` (« un devis validé vient ici tant que
   vous n’avez pas noté la réponse ») oublie la validité qui court et le
-  document rangé (texte du cahier, approuvé : à reprendre avec le
-  propriétaire).
+  document rangé (texte du cahier, pas encore montré au propriétaire : à
+  reprendre avec lui).
 - [ ] **DROIT-A6** (préexistant, élargi) : un particulier qui supprime son
   compte n'apprend pas que la note de SA réponse reste chez l'artisan
   (`CE_QUI_EST_GARDE`, « Combien de temps »).
@@ -10701,16 +10733,28 @@ section disait « rien de 2c-5a n'existe encore sur la vraie base ») :
   restants et la preuve de la version servie.
 - [ ] **Côté base, jamais éprouvé sur la vraie base** : la règle RLS de
   `devis_suites` à l'INSERTION (quand un autre écrit au nom de l'artisan, le
-  déclencheur refuse avant elle) ; `pro_id` et `devis_id` en modification
-  (un commentaire du script dit l'avoir fait, c'est faux : seule `note_le`
-  l'a été) ; la façon `autre` ; un document rangé dont le fichier a disparu
-  et qui garde sa réponse. Tout cela est tenu par
-  `supabase/essais-section-57.sql`, sur PostgreSQL 16.
+  déclencheur refuse avant elle) ; `pro_id` (un commentaire du script dit
+  l'avoir essayé, c'est faux : seule `note_le` l'a été) et `devis_id` en
+  modification ; la façon `autre` ; un document rangé dont le fichier a
+  disparu et qui garde sa réponse. Dans `supabase/essais-section-57.sql`
+  (PostgreSQL 16), `devis_id` (2 d) et le fichier disparu (5 c) sont JOUÉS ;
+  la RLS à l'insertion (9 a), `pro_id` (9 b) et la façon `autre` (9 g) n'y
+  sont tenus que par la forme relue dans le catalogue.
 - [ ] **À l'écran, jamais vu sur la vraie base** : « Sans suite » et une
   validité vraiment finie, un vrai accord tardif (simulé au navigateur), le
   calendrier, « Modifications demandées » enregistrée, une case coupée, une
   coupure pendant l'enregistrement, la suppression d'un devis noté par les
-  boutons.
+  boutons, la réponse relue après un rechargement complet de la page.
+- [ ] **Couper le temps réel dans `poserRelais()`**
+  (`scripts/relais-supabase.mjs`), par `page.routeWebSocket` : aujourd'hui, ce
+  code n'est que dans l'archive de l'essai
+  (`essai-vraie-base-2c-5a/outils.tar.gz`, `scripts/nav.mjs`). Sans lui, le
+  prochain essai qui ne prend que `poserRelais()` ouvrira de nouveau des
+  connexions vers la vraie base. Dans un commit à part.
+- [ ] **Du code mort laissé par les six cases** : `tronque` / `devisTronque`
+  (la base rend 196 devis au plus, donc jamais plus de 200) et la clé
+  `piedTronque`. Les commentaires le disent ; le retirer est une décision à
+  part.
 - [ ] **Un ajout en retard n'est pas arrêté** (MESURÉ, 201) : une réponse
   restée en route et arrivée après un retrait se note de nouveau. Le
   changement et le retrait, eux, sont conditionnés sur `note_le`. Voulu

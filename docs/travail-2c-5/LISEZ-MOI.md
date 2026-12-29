@@ -33,7 +33,13 @@ question de la purge à un an des devis jamais acceptés.
 
 - `8-reponses.md` : les réponses du propriétaire, le 27/12 — toutes les
   recommandées : le cahier v2 sert tel quel, sans v3 ; la phrase de la CGU de
-  2c-5a approuvée mot pour mot ; l'alarme de poids relevée à 8 327 733 octets.
+  2c-5a approuvée mot pour mot ; l'alarme de poids relevée à 8 327 733 octets ;
+  puis ses réponses du 29/12 (un seul essai, la phrase de 2c-5b).
+  **`scripts/verifier-legal.mjs` LIT ce fichier à chaque passage** (la phrase
+  approuvée, entre le titre « La phrase approuvée mot pour mot (2c-5a) » et la
+  ligne « (Apostrophes ») : ne pas le déplacer ni le renommer, ne pas changer
+  ce titre, sinon `npm run verifier` rougit ou plante. Un jour où ce dossier
+  serait fondu, changer d'abord le contrôle.
 
 - `construction/` : 2c-5a construite le 27/12 (commits `f46e30d` à
   `42323ad`) — les passations des quatre constructeurs, le banc, les quatre
@@ -47,6 +53,11 @@ question de la purge à un an des devis jamais acceptés.
   `controle-du-journal.md`, le contrôle par un second agent (« fidèle, avec
   réserves », toutes mineures) ; `journal.tar.gz`, le journal ;
   `outils.tar.gz` et `MODE-D-EMPLOI.md`, les scripts et leur usage.
+
+- `construction-2c-5b/` : la préparation de 2c-5b, depuis le 29/12
+  (`preparation-1-base.md`, `preparation-2-ecran.md`,
+  `preparation-3-controles.md`) : ce que le constructeur doit changer au
+  cahier, mesuré avant de construire.
 
 **Où on en est, le 29/12/2026.** 2c-5a est construite, migrée et essayée sur
 la vraie base ; **pas encore sur l'iPhone** (« Essai plus tard »). Le
