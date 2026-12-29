@@ -383,8 +383,8 @@ se charge que dans la branche `if (__DEV__)`.
 - **d'abord les numéros écrits en dur** (§3.5) ;
 - **la section neuve « 2c-5b »** se place après « 2c-5a » (l. 12407) et avant
   « Pour le remettre passe au VERT » (l. 12586). Son contenu : préparation 2, §11.
-  Elle doit porter, en plus, les trois parcours que le banc de 2c-5a a montrés
-  aveugles : la version VALIDÉE dans la même séance (la famille « il manque
+  Trois parcours y comptent plus que les autres, parce que rien d'autre ne les
+  jouerait à l'écran : la version VALIDÉE dans la même séance (la famille « il manque
   devisId »), la réponse perdue puis la reprise (E1), le passage d'une fiche à
   l'autre (E5) ;
 - ses attendus sont des chaînes ÉCRITES, jamais la constante importée du code
