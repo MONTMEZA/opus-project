@@ -267,10 +267,10 @@ l'essai 58 »).
 **La leçon N-S30 du banc de 2c-5a** (la parité ne contenait aucun devis « à
 ranger » qui porte une réponse, donc le jumeau pouvait diverger sans être vu) se
 ferme ici d'avance : la parité doit porter chaque COUPLE (case de l'ancienne ×
-état de la version), pas seulement chaque fonction. Les gestes 2 à 6 couvrent « en
-attente », « à modifier » et « sans suite » avec une version en brouillon et une
-version validée ; **manquent « refusé » et « à ranger » avec une version** : deux
-gestes de plus à écrire.
+état de la version), pas seulement chaque fonction. Les quarante gestes couvrent
+« à ranger », « en attente », « à modifier » et « sans suite » ; **manquent le
+rangement d'un ancien « refusé » et celui d'un ancien « accepté » qui ont une
+version** : deux gestes de plus à écrire. La liste complète est à l'annexe.
 
 `verifier-juge-sql` fige trois morceaux de ce générateur (`numeroDeLaBase`,
 `anneeDeParisEnSql`, son bloc `if (VERIFIER)`, l. 522-534) : ne pas y toucher.
@@ -304,11 +304,11 @@ choses, elles, demandent un geste :
 1. **`mesure-devis` écrit `DEV-2026-0001` … `DEV-2026-0005` en dur** (l. 11424 à
    12555 : la suppression, la bande, « En attente », « Ses devis », la validation
    d'un brouillon), alors que la démonstration numérote d'après l'HORLOGE. MESURÉ
-   en faisant tourner ses graines à trois dates :
+   en faisant tourner ses graines à quatre dates :
 
    | jour | le devis « validé » | « à ranger » | les deux du jour | la validation suivante |
    |---|---|---|---|---|
-   | 27/12/2026 | `DEV-2026-0001` | `DEV-2026-0002` | `0003`, `0004` | `DEV-2026-0005` |
+   | 29/12/2026 | `DEV-2026-0001` | `DEV-2026-0002` | `0003`, `0004` | `DEV-2026-0005` |
    | 02/01/2027 | `DEV-2026-0001` | `DEV-2027-0001` | `DEV-2027-0002`, `0003` | `DEV-2027-0004` |
    | 05/01/2027 | `DEV-2026-0002` | `DEV-2027-0001` | `DEV-2027-0002`, `0003` | `DEV-2027-0004` |
    | 20/01/2027 | `DEV-2027-0001` | `DEV-2027-0002` | `0003`, `0004` | `DEV-2027-0005` |
@@ -356,10 +356,13 @@ commit :
 | 2c-5b, estimé par le cahier (§11) | 10 000 à 20 000 |
 | la marge après 2c-5b (DÉDUIT) | 37 600 à 47 600 |
 
-Bien au-dessus des 15 000 octets où l'on prévient le propriétaire AVANT de
-continuer. L'estimation n'est pas une mesure : la taille du `.hbc` n'est pas
-additive (un seul littéral peut la déplacer de 11 000 octets, M1). 2c-5a était
-estimée à 28 000 à 45 000. **À mesurer après chaque commit qui touche `src/`**, à
+Au-dessus des 15 000 octets où l'on prévient le propriétaire AVANT de continuer.
+**Mais l'estimation est optimiste** : 2c-5a, estimée à 28 000 à 45 000, a coûté
+68 474 (8 270 116 moins 8 201 642, les deux mesures du dépôt), moitié plus que son
+maximum. À la même dérive, 2c-5b coûterait 30 000, et il en resterait 27 600 :
+toujours rien à demander, mais 2c-5c (2 000 à 5 000) serait à compter de près. La
+taille du `.hbc` n'est pas additive (un seul littéral peut la déplacer de 11 000
+octets, M1). **À mesurer après chaque commit qui touche `src/`**, à
 conditions égales : le vrai `node_modules`, `--clear`, un `TMPDIR` sous
 `/dev/shm`, le même d'une mesure à l'autre.
 
@@ -684,8 +687,8 @@ préparation 2 propose d'en changer plusieurs).
 > atteignables ? (c) un troisième devis d'une validité d'UN jour est-il passé dans
 > « Sans suite » deux jours plus tard ? Il prend un numéro de plus.
 
-**Ce qui n'est plus demandé, et pourquoi** : VoiceOver (facultatif deux fois, sans
-réponse deux fois) ; le compte en haut de « Mes devis » ; les bornes du calendrier
+**Ce qui n'est plus demandé, et pourquoi** : VoiceOver (aucun essai ne l'a encore
+renseigné ; il se redemandera à part) ; le compte en haut de « Mes devis » ; les bornes du calendrier
 deux jours après (tenues par `verifier-devis` et l'essai 57) ; la fiche quittée
 pendant l'enregistrement (`2c-5a.n`). Seul l'iPhone peut répondre à 1, 3, 8 et 10
 (la place, le toucher, la chaîne avec le vrai document) : ce sont les quatre qui
@@ -737,3 +740,53 @@ Rien n'empêche de commencer. À lui montrer avec le compte rendu, pas avant :
 3. l'essai unique prendra deux numéros, pour toujours ; en 2026 ou en 2027 selon le
    jour ;
 4. sa nouvelle attestation décennale, à demander sans attendre.
+
+---
+
+## Annexe — les quarante gestes de la parité, tels que joués
+
+`N…` : une réponse notée ; `V…` : une version ; `P…` : un devis posé dans le passé ;
+`V9` : un identifiant que rien ne doit jamais créer.
+
+```
+116 refaire D3 (un brouillon) → V9        OP036 non_valide
+117 refaire INVENTE → V9                  OP027
+118 refaire D6 par B → V9                 OP027
+119 refaire D2 (noté accepté) → V9        OP036 accepte
+120 refaire D6 → V1                       V1, brouillon, existante:false
+121 rangement D6                          à ranger ; plus récente V1, sans numéro ni jour
+122 rangement V1                          brouillon ; fait suite à D6, DEV-AAAA-0003, J, existe
+123 refaire D6 → V9                       V1, brouillon, existante:true
+124 liste                                 13 lignes
+125 valider V1                            rang 6
+126 rangement D6                          plus récente V1, DEV-AAAA-0006, J
+127 refaire D6 → V9                       V1, remis, existante:true
+128 refaire V1 → V2                       la chaîne
+129 supprimer D6
+130 rangement V1                          fait suite à D6, existe:false, numéro et jour gardés
+131 retirer la réponse de D2
+132 refaire D2 → V3
+133 noter D2 accepté (N7)
+134 valider V3                            OP036 ancien_accepte
+135 refaire D2 → V9                       V3 (l'existante passe AVANT « accepté »)
+136 retirer N7
+137 valider V3                            rang 7 : le refus n'a pris aucun numéro
+138 liste                                 14 lignes
+139 rangement D2                          en attente ; plus récente V3
+140 noter P3 « à modifier »
+141 refaire P3 → V4
+142 liste                                 15 lignes ; P3 reste « à modifier »
+143 poser P8 (J-5), lié à la demande d'une personne bloquée
+144 refaire P8 → V5                       OP036 blocage ; V5 n'existe pas
+145 poser P9 (J-40, 30 jours : fini)
+146 poser P10 (J-2), version VALIDÉE de P9
+147 noter P9 « à modifier »
+148 rangement P9                          sans suite
+149 rangement P10                         en attente ; fait suite à P9
+150 poser P11 (J-3), « riche »
+151 refaire P11 → V6                      neuf, signature, 2 urgences non repris
+152 contenu V6                            l'ordre, les colonnes remises, le total
+153 refaire P11 → V9                      V6, les MÊMES trois faits
+154 écrire une ligne dans V6              acceptée
+155 liste                                 20 lignes
+```
