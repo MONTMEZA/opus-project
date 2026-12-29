@@ -11403,14 +11403,43 @@ const remisLe4a = (id) => (GRAINES_4A.validations.find((v) => v.devisId === id) 
 const JOUR_VALIDE_4A = jourDeParis4a(remisLe4a(DEVIS_DEMO_IDS.valide));
 const JOUR_A_RANGER_4A = jourDeParis4a(remisLe4a(DEVIS_DEMO_IDS.aRanger));
 /* 2c-5a (constructeur 4, cahier 2c-5 v2 §5.8), AJOUTÉ EN LE DISANT : les
-   graines de la réponse notée — validées aujourd'hui (DEV-…-0003, la fin
-   dans deux jours ; DEV-…-0004, rangé du jour) ou l'an dernier (33 devis,
-   numérotés dans LEUR année : celle de la graine « à ranger » à la validité
-   finie, DEV-<an dernier>-0029). Les nombres de « Mes devis » s'écrivent
+   graines de la réponse notée — validées aujourd'hui (l'une finit dans deux
+   jours, l'autre est rangée du jour) ou l'an dernier (33 devis, numérotés
+   dans LEUR année). Les nombres de « Mes devis » s'écrivent
    ICI, en toutes lettres : 37 validés, dont 2 documents à ranger ; 3 « En
    attente », 1 « À modifier », 29 « Acceptés » (28 cartes : la case est
    COUPÉE), 1 « Refusés », 1 « Sans suite ». */
-const ANNEE_PASSEE_4A = jourDeParis4a(remisLe4a(DEVIS_DEMO_IDS.aRangerFini)).slice(-4);
+/* 2c-5b (29/12/2026, C19 du plan), CHANGÉ EN LE DISANT : LES NUMÉROS SE LISENT
+   DANS LES GRAINES. La démonstration numérote d'après l'HORLOGE (l'année de
+   Paris de chaque validation, un rang qui repart à 1 chaque 1er janvier) ;
+   « DEV-2026-0001 » écrit ici en toutes lettres aurait fait rougir les
+   sections 4a, 4b, 2c-4b et 2c-5a dès le 1er janvier 2027, sans qu'une ligne
+   du code ait changé. La règle du numéro est RÉÉCRITE ici (jamais celle de
+   `devis-demo.js`, que cette mesure juge) : les validations dans leur ordre,
+   l'année de Paris, un compteur par année, quatre chiffres au moins. */
+const NUMEROS_4A = {};
+const RANGS_4A = {};
+[...GRAINES_4A.validations].sort((a, b) => Date.parse(a.remisLe) - Date.parse(b.remisLe)).forEach((v) => {
+  const annee = jourDeParis4a(v.remisLe).slice(-4);
+  RANGS_4A[annee] = (RANGS_4A[annee] || 0) + 1;
+  NUMEROS_4A[v.devisId] = `DEV-${annee}-${String(RANGS_4A[annee]).padStart(4, '0')}`;
+});
+const N_VALIDE_4A = NUMEROS_4A[DEVIS_DEMO_IDS.valide];
+const N_A_RANGER_4A = NUMEROS_4A[DEVIS_DEMO_IDS.aRanger];
+const N_FIN_PROCHE_4A = NUMEROS_4A[DEVIS_DEMO_IDS.finProche];
+const N_DU_JOUR_4A = NUMEROS_4A[DEVIS_DEMO_IDS.duJour];
+const N_A_RANGER_FINI_4A = NUMEROS_4A[DEVIS_DEMO_IDS.aRangerFini];
+const N_REFUSE_4A = NUMEROS_4A[DEVIS_DEMO_IDS.refuse];
+/* Les notés acceptés, la note la plus récente d'abord — l'ordre de leur case :
+   le premier en tête, le 28e au bout de la liste, le 29e pas montré. */
+const N_ACCEPTES_4A = GRAINES_4A.suites.filter((x) => x.suite === 'accepte')
+  .sort((a, b) => Date.parse(b.noteLe) - Date.parse(a.noteLe)).map((x) => NUMEROS_4A[x.devisId]);
+/* Le numéro que prendra la PROCHAINE validation : l'année de Paris
+   d'aujourd'hui, le rang qui suit celui des graines de cette année. */
+const N_SUIVANT_4A = (() => {
+  const annee = jourDeParis4a(new Date().toISOString()).slice(-4);
+  return `DEV-${annee}-${String((RANGS_4A[annee] || 0) + 1).padStart(4, '0')}`;
+})();
 const VALIDES_4A = '37 validés, dont 2 documents à ranger';
 /* Les textes de la fiche et de la suppression, en toutes lettres (cahier §6.4,
    §6.5 ; `TEXTES_DE_LA_VALIDATION` les porte, `verifier-devis` B.1 compare).
@@ -11421,9 +11450,9 @@ const ESSAI_4A = 'Il a été validé pendant l’essai d’Opus : ses pages port
 const A_RANGER_4A = 'Son document n’est pas encore rangé dans votre espace privé. Pour l’envoyer à votre client, rangez-le d’abord.';
 const ECHEC_DOCUMENT_4A = 'Le document de ce devis n’a pas pu être retiré : rien n’a été supprimé. Réessayez.';
 const ECHEC_DEVIS_4A = 'Le document a été retiré, mais pas le devis : il reste validé, et son document est à ranger. Réessayez la suppression.';
-const FAITE_4A = 'Devis DEV-2026-0001 supprimé. Son numéro ne sera redonné à aucun autre devis de ce compte.';
+const FAITE_4A = `Devis ${N_VALIDE_4A} supprimé. Son numéro ne sera redonné à aucun autre devis de ce compte.`;
 const CORPS_4A = 'Il sera supprimé d’Opus en entier, avec son document. Vous ne pourrez plus prouver ce que vous aviez validé. S’il est '
-  + 'déjà parti chez votre client, sa copie y reste. Son numéro (DEV-2026-0001) ne sera redonné à aucun autre devis de ce compte.';
+  + `déjà parti chez votre client, sa copie y reste. Son numéro (${N_VALIDE_4A}) ne sera redonné à aucun autre devis de ce compte.`;
 /* 2c-3b-4b (étape F, plan v2 §F.4), CHANGÉ EN LE DISANT : la section 4a
    PERD `RIEN_DE_4B` (« ce qui vient en 4b, et que rien en 4a ne doit
    montrer ») — 4b existe. Ce qui reste vrai, et que la fiche garde au
@@ -11488,9 +11517,9 @@ await section('2c-3b-4a : « Mes devis » — les devis validés parmi les broui
   await page.getByText('Reprise d’un enduit de façade').first().waitFor({ timeout: 8000 });
   await attendre(500);
   /* 2c-5a (cahier 2c-5 v2 §5.2, T38), CHANGÉ EN LE DISANT : « Mes devis »
-     est en CASES — la bande (DEV-2026-0002, « à ranger ») au-dessus de la
-     grille, les brouillons dans « Brouillons », DEV-2026-0001 dans « En
-     attente ». Les cartes (et leurs pastilles) se relèvent donc dans les
+     est en CASES — la bande (la graine « à ranger ») au-dessus de la
+     grille, les brouillons dans « Brouillons », la graine « validée » dans
+     « En attente ». Les cartes (et leurs pastilles) se relèvent donc dans les
      deux cases, la bande une seule fois : la suite juge la même suite de
      cartes qu'avant — la bande, les brouillons, puis le devis validé. */
   const vueB = await cartesDeMesDevis();
@@ -11504,10 +11533,10 @@ await section('2c-3b-4a : « Mes devis » — les devis validés parmi les broui
   const brouillons = cartes.filter((c) => c.libelle.startsWith('Ouvrir le brouillon '));
   const valides = cartes.filter((c) => c.libelle.startsWith('Ouvrir le devis validé '));
   /* 2c-5a (constructeur 4, graines §5.8), CHANGÉ EN LE DISANT : cinq cartes
-     validées sur ces deux vues — les DEUX de la bande (DEV-2026-0002, puis la
-     graine « à ranger » à la validité finie) et les TROIS de « En attente »
-     (la fin la plus proche d'abord : DEV-2026-0003, DEV-2026-0001,
-     DEV-2026-0004). */
+     validées sur ces deux vues — les DEUX de la bande (la graine « à
+     ranger », puis celle à la validité finie) et les TROIS de « En attente »
+     (la fin la plus proche d'abord : la fin dans deux jours, la graine
+     « validée », puis celle du jour). */
   verifier(`cinq cartes « Ouvrir le devis validé … » parmi ${cartes.length} (${brouillons.length} brouillons) — les brouillons de la `
     + 'démonstration, les deux cartes de la bande et les trois de « En attente »', valides.length === 5 && brouillons.length >= 1
     && cartes.length === brouillons.length + 5,
@@ -11525,18 +11554,18 @@ await section('2c-3b-4a : « Mes devis » — les devis validés parmi les broui
      le plus récemment validé d'abord), les brouillons, puis « En attente »
      dans l'ordre de leur fin. */
   const enAttente4a = cartes.slice(-3).map((c) => net(c.libelle));
-  verifier('l’ordre de la base : « DEV-2026-0002 » puis la graine de l’an dernier (documents à ranger) d’abord, les brouillons ensuite, '
-    + 'puis « En attente » : DEV-2026-0003 (la fin dans deux jours), DEV-2026-0001, DEV-2026-0004',
+  verifier(`l’ordre de la base : « ${N_A_RANGER_4A} » puis la graine de l’an dernier (documents à ranger) d’abord, les brouillons ensuite, `
+    + `puis « En attente » : ${N_FIN_PROCHE_4A} (la fin dans deux jours), ${N_VALIDE_4A}, ${N_DU_JOUR_4A}`,
     /* 2c-3b-4b (étape D, décision 4, plan v2 §D.6), CHANGÉ EN LE DISANT :
        le libellé d'un devis validé nomme son client FIGÉ. */
-    /^Ouvrir le devis validé DEV-2026-0002, Reprise d’un enduit de façade, M\. Rossi, Total TTC 800,80 €, document à ranger$/.test(net(cartes[0].libelle))
-    && new RegExp(`^Ouvrir le devis validé DEV-${ANNEE_PASSEE_4A}-0029, Remplacement d’une porte de cave, Mme Martin, Total TTC 462,00 €, document à ranger$`).test(net(cartes[1].libelle))
+    new RegExp(`^Ouvrir le devis validé ${N_A_RANGER_4A}, Reprise d’un enduit de façade, M\\. Rossi, Total TTC 800,80 €, document à ranger$`).test(net(cartes[0].libelle))
+    && new RegExp(`^Ouvrir le devis validé ${N_A_RANGER_FINI_4A}, Remplacement d’une porte de cave, Mme Martin, Total TTC 462,00 €, document à ranger$`).test(net(cartes[1].libelle))
     /* 2c-5a (ECRAN-10), CHANGÉ EN LE DISANT : l'étiquette d'un devis
        validé finit par la mention de sa carte (« En attente » : sa
        validité). */
-    && /^Ouvrir le devis validé DEV-2026-0003, Réparation d’une gouttière, M\. Rossi, Total TTC 171,60 €, (?:Valable [^,]+|Dernier jour de validité)$/.test(enAttente4a[0])
-    && /^Ouvrir le devis validé DEV-2026-0001, Remplacement du ballon d’eau chaude, Mme Martin, Total TTC 1 210,00 €, (?:Valable [^,]+|Dernier jour de validité)$/.test(enAttente4a[1])
-    && /^Ouvrir le devis validé DEV-2026-0004, Remplacement d’un robinet de cuisine, Mme Martin, Total TTC 203,50 €, (?:Valable [^,]+|Dernier jour de validité)$/.test(enAttente4a[2])
+    && new RegExp(`^Ouvrir le devis validé ${N_FIN_PROCHE_4A}, Réparation d’une gouttière, M\\. Rossi, Total TTC 171,60 €, (?:Valable [^,]+|Dernier jour de validité)$`).test(enAttente4a[0])
+    && new RegExp(`^Ouvrir le devis validé ${N_VALIDE_4A}, Remplacement du ballon d’eau chaude, Mme Martin, Total TTC 1 210,00 €, (?:Valable [^,]+|Dernier jour de validité)$`).test(enAttente4a[1])
+    && new RegExp(`^Ouvrir le devis validé ${N_DU_JOUR_4A}, Remplacement d’un robinet de cuisine, Mme Martin, Total TTC 203,50 €, (?:Valable [^,]+|Dernier jour de validité)$`).test(enAttente4a[2])
     && cartes.slice(2, -3).every((c) => c.libelle.startsWith('Ouvrir le brouillon ')),
   cartes.map((c) => net(c.libelle)).join(' | '));
   /* LES PASTILLES : le texte dit l'état ; leur encre se calcule (`surFond`). */
@@ -11556,8 +11585,8 @@ await section('2c-3b-4a : « Mes devis » — les devis validés parmi les broui
   /* « VALIDÉ LE … » : le jour de Paris de la validation — jamais « modifié »
      ni « Client à choisir » sur un devis validé. */
   const t0 = cartes[0].texte;
-  const tN = (cartes.find((c) => c.libelle.startsWith('Ouvrir le devis validé DEV-2026-0001, ')) || { texte: '' }).texte;
-  verifier(`« validé le ${JOUR_A_RANGER_4A} » sur « DEV-2026-0002 », « validé le ${JOUR_VALIDE_4A} » sur « DEV-2026-0001 » — sans « modifié » `
+  const tN = (cartes.find((c) => c.libelle.startsWith(`Ouvrir le devis validé ${N_VALIDE_4A}, `)) || { texte: '' }).texte;
+  verifier(`« validé le ${JOUR_A_RANGER_4A} » sur « ${N_A_RANGER_4A} », « validé le ${JOUR_VALIDE_4A} » sur « ${N_VALIDE_4A} » — sans « modifié » `
     + 'ni « Client à choisir »',
   t0.includes(`validé le ${JOUR_A_RANGER_4A}`) && tN.includes(`validé le ${JOUR_VALIDE_4A}`)
     && ![t0, tN].some((x) => /modifié|Client à choisir|commencé le/.test(x)), `${t0} || ${tN}`);
@@ -11566,14 +11595,14 @@ await section('2c-3b-4a : « Mes devis » — les devis validés parmi les broui
      validation ; la carte n'imprime que ce que le devis a figé.
      2c-3b-4b (étape D, décision 4, plan v2 §D.6, M-14), CHANGÉ EN LE
      DISANT : la carte dit le nom FIGÉ, lu par la projection du bloc
-     (« M. Rossi » pour DEV-2026-0002, « Mme Martin » pour DEV-2026-0001,
+     (« M. Rossi » pour la graine « à ranger », « Mme Martin » pour la « validée »,
      les noms de leurs blocs de démonstration) — jamais celui de l'AUTRE. */
-  const carte0002 = valides.find((c) => c.libelle.startsWith('Ouvrir le devis validé DEV-2026-0002, '));
-  const carte0001 = valides.find((c) => c.libelle.startsWith('Ouvrir le devis validé DEV-2026-0001, '));
-  verifier('le nom FIGÉ (4b) sur la carte d’un devis validé : « M. Rossi » sur DEV-2026-0002, « Mme Martin » sur DEV-2026-0001, jamais '
+  const carteARanger4a = valides.find((c) => c.libelle.startsWith(`Ouvrir le devis validé ${N_A_RANGER_4A}, `));
+  const carteValide4a = valides.find((c) => c.libelle.startsWith(`Ouvrir le devis validé ${N_VALIDE_4A}, `));
+  verifier(`le nom FIGÉ (4b) sur la carte d’un devis validé : « M. Rossi » sur ${N_A_RANGER_4A}, « Mme Martin » sur ${N_VALIDE_4A}, jamais `
     + 'l’autre nom',
-    valides.length === 5 && !!carte0002 && !!carte0001
-    && /Rossi/.test(carte0002.texte) && !/Martin/.test(carte0002.texte) && /Martin/.test(carte0001.texte) && !/Rossi/.test(carte0001.texte),
+    valides.length === 5 && !!carteARanger4a && !!carteValide4a
+    && /Rossi/.test(carteARanger4a.texte) && !/Martin/.test(carteARanger4a.texte) && /Martin/.test(carteValide4a.texte) && !/Rossi/.test(carteValide4a.texte),
   valides.map((c) => `${net(c.texte)} || ${net(c.libelle)}`).join(' | '));
   await jugerMontants('« Mes devis » avec les devis validés');
   await jugerCibles('« Mes devis » avec les devis validés');
@@ -11581,12 +11610,12 @@ await section('2c-3b-4a : « Mes devis » — les devis validés parmi les broui
 });
 
 await section('2c-3b-4a : la fiche d’un devis « à ranger », puis celle d’un devis validé — ses textes, rien qui s’écrive, rien de 4b (cahier §6.4)', async () => {
-  if (!(await page.locator('button[aria-label^="Ouvrir le devis validé DEV-2026-0002, "]').count())) await allerAMesDevis();
-  await ouvrirLaFicheDepuisMesDevis('DEV-2026-0002');
+  if (!(await page.locator(`button[aria-label^="Ouvrir le devis validé ${N_A_RANGER_4A}, "]`).count())) await allerAMesDevis();
+  await ouvrirLaFicheDepuisMesDevis(N_A_RANGER_4A);
   let t = net(await texteLu());
-  verifier('« DEV-2026-0002 » : la FICHE (aucun bandeau de saisie), son titre, son numéro dans la barre de retour, « Document à ranger »',
-    !t.includes(BANDEAU) && t.includes('DEVIS DEV-2026-0002') && t.includes('Document à ranger')
-    && (await page.getByText('DEV-2026-0002', { exact: true }).count()) >= 1, t.slice(0, 300));
+  verifier(`« ${N_A_RANGER_4A} » : la FICHE (aucun bandeau de saisie), son titre, son numéro dans la barre de retour, « Document à ranger »`,
+    !t.includes(BANDEAU) && t.includes(`DEVIS ${N_A_RANGER_4A}`) && t.includes('Document à ranger')
+    && (await page.getByText(N_A_RANGER_4A, { exact: true }).count()) >= 1, t.slice(0, 300));
   /* 2c-5a (cahier 2c-5 v2 §5.3, T7), CHANGÉ EN LE DISANT : la ligne de la
      date devient celle de la VALIDITÉ (« Validé le … · valable jusqu’au …
      (30 jours) »), lue dans le rangement de la base. */
@@ -11611,14 +11640,14 @@ await section('2c-3b-4a : la fiche d’un devis « à ranger », puis celle d’
   await attendre(500);
   /* 2c-5a (constructeur 4, graines §5.8), CHANGÉ EN LE DISANT : 37 validés. */
   verifier('le retour ramène à « Mes devis »', (await texteLu()).includes(VALIDES_4A));
-  /* 2c-5a, AJOUTÉ EN LE DISANT : DEV-2026-0001 est dans la case « En
+  /* 2c-5a, AJOUTÉ EN LE DISANT : la graine « validée » est dans la case « En
      attente ». */
   await toucher(page.getByRole('tab', { name: /^En attente \(\d+\)$/ }).first());
   await attendre(400);
-  await ouvrirLaFicheDepuisMesDevis('DEV-2026-0001');
+  await ouvrirLaFicheDepuisMesDevis(N_VALIDE_4A);
   t = net(await texteLu());
   const manques1 = Object.entries({
-    titre: t.includes('DEVIS DEV-2026-0001'),
+    titre: t.includes(`DEVIS ${N_VALIDE_4A}`),
     pasARanger: !t.includes('Document à ranger'),
     pastille: (await page.getByText('Validé', { exact: true }).count()) >= 1,
     date: VALIDITE_4A(JOUR_VALIDE_4A).test(t),
@@ -11630,12 +11659,12 @@ await section('2c-3b-4a : la fiche d’un devis « à ranger », puis celle d’
     pasLaPhraseARanger: !t.includes(A_RANGER_4A),
     aucunBoutonHorsDeLaFiche: (await boutonsHorsDeLaFiche()).length === 0 && !t.includes(ENVOI_PAS_ENCORE),
     /* 2c-3b-4b (étape D, plan v2 §D.5, CODE-3) : le document de
-       DEV-2026-0001 est relu RANGÉ dans l'espace de démonstration —
+       la graine « validée » est relu RANGÉ dans l'espace de démonstration —
        « s'ouvre sur iPhone », au navigateur. */
     ouvrirSurIphone: t.includes(OUVRIR_SUR_IPHONE_4B) && !t.includes(RANGER_SUR_IPHONE_4B),
     pasDeSaisie: !t.includes(BANDEAU),
   }).filter(([, ok]) => !ok).map(([k]) => k);
-  verifier(`« DEV-2026-0001 » : « Validé » (pas « Document à ranger »), « Validé le ${JOUR_VALIDE_4A} · valable jusqu’au … », « Mme Martin », 1 210,00 €, le figé et `
+  verifier(`« ${N_VALIDE_4A} » : « Validé » (pas « Document à ranger »), « Validé le ${JOUR_VALIDE_4A} · valable jusqu’au … », « Mme Martin », 1 210,00 €, le figé et `
     + 'l’essai, SANS la phrase du document pas rangé', manques1.length === 0, `manque : ${manques1.join(', ')} — ${t.slice(0, 600)}`);
   await capture('4a-03-fiche-validee');
   await toucher(parLibelle('Revenir en arrière'));
@@ -11643,24 +11672,24 @@ await section('2c-3b-4a : la fiche d’un devis « à ranger », puis celle d’
   await attendre(400);
 });
 
-await section('2c-3b-4a : « Ses devis » de Mme Martin — « Validé · DEV-2026-0001 · le … », jamais « Brouillon », et l’appui ouvre la FICHE, pas la saisie (S60, S63 bis)', async () => {
+await section('2c-3b-4a : « Ses devis » de Mme Martin — « Validé · <son numéro> · le … », jamais « Brouillon », et l’appui ouvre la FICHE, pas la saisie (S60, S63 bis)', async () => {
   await toucher(page.getByRole('tab', { name: 'Profil' }));
   await attendre(900);
   await toucher(parLibelle('Mes clients'));
   await toucher(parLibelle('Ouvrir la fiche de Mme Martin'));
   await page.getByText('Ses devis', { exact: true }).first().waitFor({ timeout: 6000 });
   await attendre(800);
-  const rangee = page.locator('[aria-label^="Ouvrir le devis validé DEV-2026-0001, "]').first();
+  const rangee = page.locator(`[aria-label^="Ouvrir le devis validé ${N_VALIDE_4A}, "]`).first();
   const libelle = net(await rangee.getAttribute('aria-label', { timeout: 4000 }).catch(() => ''));
   const texteRangee = net(await rangee.innerText().catch(() => ''));
-  verifier(`la rangée : « Validé · DEV-2026-0001 · le ${JOUR_VALIDE_4A} », son libellé « Ouvrir le devis validé DEV-2026-0001, … », jamais « Brouillon »`,
-    texteRangee.includes(`Validé · DEV-2026-0001 · le ${JOUR_VALIDE_4A}`)
-    && libelle === 'Ouvrir le devis validé DEV-2026-0001, Remplacement du ballon d’eau chaude' && !/rouillon/i.test(texteRangee),
+  verifier(`la rangée : « Validé · ${N_VALIDE_4A} · le ${JOUR_VALIDE_4A} », son libellé « Ouvrir le devis validé ${N_VALIDE_4A}, … », jamais « Brouillon »`,
+    texteRangee.includes(`Validé · ${N_VALIDE_4A} · le ${JOUR_VALIDE_4A}`)
+    && libelle === `Ouvrir le devis validé ${N_VALIDE_4A}, Remplacement du ballon d’eau chaude` && !/rouillon/i.test(texteRangee),
   `${libelle} || ${texteRangee}`);
   const b = await rangee.boundingBox();
   verifier(`…44 points par sa boîte (${b && Math.round(b.height)})`, !!b && b.height >= TOUCHE - 0.5);
   await toucher(rangee);
-  await page.getByText('DEVIS DEV-2026-0001', { exact: true }).first().waitFor({ timeout: 8000 });
+  await page.getByText(`DEVIS ${N_VALIDE_4A}`, { exact: true }).first().waitFor({ timeout: 8000 });
   await attendre(400);
   const t = net(await texteLu());
   verifier('l’appui ouvre la FICHE du devis validé — aucun bandeau de saisie, aucun champ', !t.includes(BANDEAU)
@@ -11671,7 +11700,7 @@ await section('2c-3b-4a : « Ses devis » de Mme Martin — « Validé · DEV-20
   await toucher(parLibelle('Revenir en arrière'));
   const revenu = await jusqua(async () => (await page.getByLabel('Ouvrir la fiche de Mme Martin', { exact: true }).count()) > 0, 6000);
   verifier('le retour revient à « Mes clients » (la fiche du client s’était refermée en ouvrant le devis)',
-    revenu && !(await texteLu()).includes('DEVIS DEV-2026-0001'));
+    revenu && !(await texteLu()).includes(`DEVIS ${N_VALIDE_4A}`));
   await capture('4a-04-ses-devis');
 });
 
@@ -11679,7 +11708,7 @@ await section('2c-3b-4a : supprimer un devis validé — la feuille et son numé
   const TAILLE_4A = page.viewportSize();
   try {
     await allerAMesDevis();
-    await ouvrirLaFicheDepuisMesDevis('DEV-2026-0001');
+    await ouvrirLaFicheDepuisMesDevis(N_VALIDE_4A);
     const ouvrirLaFeuille = async () => {
       await toucher(bouton('Supprimer ce devis'));
       await attendreModales(1);
@@ -11692,7 +11721,7 @@ await section('2c-3b-4a : supprimer un devis validé — la feuille et son numé
     await capture('4a-05-feuille');
     await toucher(boutonDeLaFeuille('Annuler'));
     await attendreModales(0);
-    verifier('« Annuler » referme la feuille, et le devis est toujours là', (await texteLu()).includes('DEVIS DEV-2026-0001'));
+    verifier('« Annuler » referme la feuille, et le devis est toujours là', (await texteLu()).includes(`DEVIS ${N_VALIDE_4A}`));
     /* L'ÉCHEC AU DOCUMENT : rien n'est supprimé. Joué à 320 × 568, le plus
        petit écran : la phrase doit se LIRE au-dessus du bouton, jamais
        dessous, sous la barre d'onglets (relecture ÉCRAN-2). */
@@ -11705,7 +11734,7 @@ await section('2c-3b-4a : supprimer un devis validé — la feuille et son numé
     const vuD = await jusqua(async () => (await texteLu()).includes(ECHEC_DOCUMENT_4A), 8000);
     let t = net(await texteLu());
     verifier('un échec au DOCUMENT : la phrase, la feuille refermée, la fiche toujours « Validé » (rien n’a été supprimé), annoncée à VoiceOver',
-      vuD && (await modales()) === 0 && t.includes('DEVIS DEV-2026-0001') && !t.includes('Document à ranger')
+      vuD && (await modales()) === 0 && t.includes(`DEVIS ${N_VALIDE_4A}`) && !t.includes('Document à ranger')
       && (await annonces()).includes(ECHEC_DOCUMENT_4A), t.slice(0, 300));
     const phraseD = page.getByText(ECHEC_DOCUMENT_4A, { exact: true }).first();
     const bE = await phraseD.boundingBox().catch(() => null);
@@ -11752,7 +11781,7 @@ await section('2c-3b-4a : supprimer un devis validé — la feuille et son numé
        après la suppression, dont les deux documents à ranger de la bande. */
     const compte = `${nombre4a(brouillons, 'brouillon', 'brouillons')} · 36 validés, dont 2 documents à ranger`;
     verifier(`la réussite : le bandeau « ${FAITE_4A} », le retour à « Mes devis », la carte partie, « ${compte} »`,
-      vuF && ![...cartes, ...cartesA].some((c) => c.libelle.includes('DEV-2026-0001')) && cartes.some((c) => c.libelle.includes('DEV-2026-0002'))
+      vuF && ![...cartes, ...cartesA].some((c) => c.libelle.includes(N_VALIDE_4A)) && cartes.some((c) => c.libelle.includes(N_A_RANGER_4A))
       && t.includes(compte), `${t.slice(0, 300)} || ${cartes.map((c) => c.libelle).join(' | ')}`);
     await capture('4a-08-supprime');
   } finally {
@@ -11766,7 +11795,7 @@ await section('2c-3b-4a : supprimer un devis validé — la feuille et son numé
 /*  NUMÉROTER », AU NAVIGATEUR, EN DÉMONSTRATION, AVEC DE VRAIS ÉVÉNEMENTS  */
 /*  TACTILES. Juste avant la section du vert (qui reste la dernière avant   */
 /*  M2 : la règle « s. » de `verifier-devis`). Une démonstration NEUVE (la  */
-/*  page rechargée : la suppression de 4a a retiré DEV-2026-0001),          */
+/*  page rechargée : la suppression de 4a a retiré la graine « validée »),    */
 /*  « Mon entreprise » complétée PAR L'ÉCRAN, puis                          */
 /*  « Muret de clôture » : le bouton, la feuille, les refus posés par le     */
 /*  crochet `__opusValidationDemo`, la chaîne tenue, la chaîne jusqu'au      */
@@ -11783,10 +11812,9 @@ const T4B = {
   revenirEpure: 'Pour valider, revenez à « Épuré », la présentation de vos devis.',
   enCours: 'Validation en cours : attendez la fin avant de quitter ce devis.',
   coupure: 'La connexion s’est coupée pendant la validation : Opus ne sait pas encore si ce devis a été validé. Touchez de nouveau « Valider et numéroter » : s’il l’a été, il gardera son numéro.',
-  /* 2c-5a (constructeur 4, graines §5.8), CHANGÉ EN LE DISANT : deux graines
-     validées aujourd'hui prennent DEV-2026-0003 et 0004 — la validation
-     suivante prend 0005. */
-  surIphone: 'Devis validé : DEV-2026-0005. Son document se fabrique sur iPhone : ouvrez ce devis dans Opus sur votre iPhone, puis touchez « Ranger le document ».',
+  /* Le numéro : celui qui suit les graines validées cette année
+     (`N_SUIVANT_4A`, 2c-5b : plus aucun numéro écrit en dur). */
+  surIphone: `Devis validé : ${N_SUIVANT_4A}. Son document se fabrique sur iPhone : ouvrez ce devis dans Opus sur votre iPhone, puis touchez « Ranger le document ».`,
   rangerSurIphone: 'Le document de ce devis se fabrique et se range sur iPhone.',
 };
 /* Le jour de Paris d'aujourd'hui, JJ/MM/AAAA : celui que l'instantané de
@@ -12044,8 +12072,8 @@ await section('2c-3b-4b : « Valider et numéroter » — le bouton (44 × 361 �
     verifier(`…ce bandeau est ROUGE (${rouge && rouge.fond}, \`C.bad\`), un échec après le numéro (N13)`,
       !!rouge && rouge.erreur && rouge.fond === rgbDuTheme('bad') && rouge.fond === 'rgb(180, 67, 43)', JSON.stringify(rouge));
     const tf2 = net(await texteLu());
-    verifier('…et la FICHE de DEV-2026-0005 s’ouvre : « Document à ranger », la phrase « se fabrique et se range sur iPhone », aucun bouton du document',
-      tf2.includes('DEVIS DEV-2026-0005') && tf2.includes('Document à ranger') && tf2.includes(T4B.rangerSurIphone)
+    verifier(`…et la FICHE de ${N_SUIVANT_4A} s’ouvre : « Document à ranger », la phrase « se fabrique et se range sur iPhone », aucun bouton du document`,
+      tf2.includes(`DEVIS ${N_SUIVANT_4A}`) && tf2.includes('Document à ranger') && tf2.includes(T4B.rangerSurIphone)
       && (await page.getByRole('button', { name: /Ranger le document|Rouvrir le document/ }).count()) === 0, tf2.slice(0, 500));
     await capture('4b-fiche-0005');
 
@@ -12055,12 +12083,12 @@ await section('2c-3b-4b : « Valider et numéroter » — le bouton (44 × 361 �
     await jusqua(async () => (await page.getByText('Nouveau devis', { exact: true }).count()) > 0, 8000);
     await attendre(1000);
     const libelles = (await page.locator('button[aria-label^="Ouvrir le devis validé "]').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')))).map(net);
-    verifier('« Mes devis » : DEV-2026-0005, « Muret de clôture », le client FIGÉ (Mme Martin), « Total TTC » FIGÉ, document à ranger',
-      libelles.includes('Ouvrir le devis validé DEV-2026-0005, Muret de clôture, Mme Martin, Total TTC 2 098,80 €, document à ranger'),
+    verifier(`« Mes devis » : ${N_SUIVANT_4A}, « Muret de clôture », le client FIGÉ (Mme Martin), « Total TTC » FIGÉ, document à ranger`,
+      libelles.includes(`Ouvrir le devis validé ${N_SUIVANT_4A}, Muret de clôture, Mme Martin, Total TTC 2 098,80 €, document à ranger`),
     libelles.join(' | '));
     /* 2c-5a (cahier 2c-5 v2 §5.2), AJOUTÉ EN LE DISANT : un devis validé
        qui n'est pas « à ranger » est dans SA case (« En attente » pour
-       DEV-2026-0001, en démonstration) — sa pastille s'y lit. */
+       la graine « validée », en démonstration) — sa pastille s'y lit. */
     await toucher(page.getByRole('tab', { name: /^En attente \(\d+\)$/ }).first());
     await attendre(400);
     const pas = await pastillesDeMesDevis();
@@ -12097,10 +12125,8 @@ await section('2c-3b-4b : un brouillon CRÉÉ DANS LA SÉANCE se valide — « N
   try {
     await page.setViewportSize({ width: 393, height: 852 });
     await demonstrationNeuve4b();
-    const { annee } = jourDeParis4b();
-    /* 2c-5a (constructeur 4, graines §5.8), CHANGÉ EN LE DISANT : 0005 (deux
-       graines validées aujourd'hui avant lui). */
-    const NUMERO = `DEV-${annee}-0005`;
+    /* 2c-5b (C19), CHANGÉ EN LE DISANT : le numéro qui suit les graines. */
+    const NUMERO = N_SUIVANT_4A;
     const OBJET = 'Chaperon de muret (brouillon de la séance)';
 
     etape = '« Nouveau devis »';
@@ -12232,10 +12258,10 @@ const EXEMPLE_VOLET_2C4B = 'Exemple : volet d’envoi';
 const { ETATS_DU_VOLET_EXEMPLE: ETATS_VOLET_2C4B } = await import('../src/data/volet-exemples.js');
 await section('2c-4b : la fiche d’un devis validé au navigateur, et le volet « Envoyer à votre client » par ses trente états d’exemple, à 320 × 568 et 393 × 852 (cahier 2c-4 v3 §6.8)', async () => {
   const tailleAvant = page.viewportSize();
-  let etape = 'la fiche de DEV-2026-0001';
+  let etape = `la fiche de ${N_VALIDE_4A}`;
   try {
     await allerAMesDevis();
-    await ouvrirLaFicheDepuisMesDevis('DEV-2026-0001');
+    await ouvrirLaFicheDepuisMesDevis(N_VALIDE_4A);
     const t = net(await texteLu());
     const iOuvrir = t.indexOf(OUVRIR_SUR_IPHONE_4B);
     const iEnvoi = t.indexOf(COPIES_ENVOI_2C4B.surIphone);
@@ -12418,8 +12444,8 @@ await section('2c-5a : « Mes devis » en cases (six cases de 44 points, la band
          avec plus d'une carte, à 320 × 568, la grille descend sous la barre
          d'onglets — voulu par le cahier (§5.2), dit ici, pas refusé. Avec au
          plus une carte, toute la grille se voit sans défiler. Depuis les
-         graines de 2c-5a (§5.8), la démonstration en porte deux (DEV-2026-0002
-         et la graine de l'an dernier à la validité finie) : la NOTE dit la
+         graines de 2c-5a (§5.8), la démonstration en porte deux (la graine « à
+         ranger » et celle de l'an dernier à la validité finie) : la NOTE dit la
          hauteur, c'est la question laissée à la relecture (écart 3). */
       const yGrille = Math.min(...grille.map((g) => g.y));
       const dansLaBande = await page.evaluate((y) => [...document.querySelectorAll('[aria-label^="Ouvrir le devis validé "]')]
@@ -12431,7 +12457,7 @@ await section('2c-5a : « Mes devis » en cases (six cases de 44 points, la band
       verifier(`${W} × ${H} : une seule case choisie (aria-selected)`, grille.filter((g) => g.sel === 'true').length === 1);
     }
     const t0 = await texte();
-    /* Un document à ranger au moins : les graines DEV-2026-0002 et celle de
+    /* Un document à ranger au moins : la graine « à ranger » et celle de
        l'an dernier, plus ceux que les sections de 2c-3b-4b viennent de
        valider au navigateur. */
     verifier('la bande des documents à ranger est au-dessus de la grille (« N document(s) à ranger »), sans le pied de 2c-3b-4a',
@@ -12439,7 +12465,7 @@ await section('2c-5a : « Mes devis » en cases (six cases de 44 points, la band
     /* 2c-5a (constructeur 4, graines §5.8), CHANGÉ EN LE DISANT : chaque case
        a désormais une graine. « Acceptés » en compte 29 et en montre 28 : la
        case COUPÉE le dit. Puis la case VIDE : la réponse de la graine
-       refusée (DEV-<an dernier>-0031, validité finie) est retirée — la
+       refusée (l'an dernier, validité finie) est retirée — la
        confirmation nomme la case réelle, « Sans suite » (ECRAN-4) —,
        « Refusés (0) » dit où arrive un devis, et la graine est notée
        refusée de nouveau (la démonstration comme on l'a trouvée). */
@@ -12463,15 +12489,16 @@ await section('2c-5a : « Mes devis » en cases (six cases de 44 points, la band
     await attendre(500);
     const auBout = await cartesValidees();
     const tAcc = await texte();
-    verifier('la case COUPÉE : « Acceptés (29) », en tête le noté accepté de la démonstration (DEV-<an dernier>-0033) ; au bout de la liste, '
-      + 'la 28e carte (DEV-<an dernier>-0002), jamais la 29e (DEV-<an dernier>-0001), et la phrase « 1 devis de cette case n’est pas '
+    verifier(`la case COUPÉE : « Acceptés (29) », en tête le noté accepté de la démonstration (${N_ACCEPTES_4A[0]}) ; au bout de la liste, `
+      + `la 28e carte (${N_ACCEPTES_4A[27]}), jamais la 29e (${N_ACCEPTES_4A[28]}), et la phrase « 1 devis de cette case n’est pas `
       + 'affiché : le plus ancien. »',
-      enTete.some((l) => l.startsWith(`Ouvrir le devis validé DEV-${ANNEE_PASSEE_4A}-0033, Carrelage d’une salle d’eau, `))
-      && auBout.some((l) => l.startsWith(`Ouvrir le devis validé DEV-${ANNEE_PASSEE_4A}-0002, `))
-      && ![...enTete, ...auBout].some((l) => l.startsWith(`Ouvrir le devis validé DEV-${ANNEE_PASSEE_4A}-0001, `))
+      N_ACCEPTES_4A.length === 29
+      && enTete.some((l) => l.startsWith(`Ouvrir le devis validé ${N_ACCEPTES_4A[0]}, Carrelage d’une salle d’eau, `))
+      && auBout.some((l) => l.startsWith(`Ouvrir le devis validé ${N_ACCEPTES_4A[27]}, `))
+      && ![...enTete, ...auBout].some((l) => l.startsWith(`Ouvrir le devis validé ${N_ACCEPTES_4A[28]}, `))
       && /1 devis de cette case n’est pas affiché : le plus ancien\./.test(tAcc),
     `${enTete.length} en tête, ${auBout.length} au bout : ${auBout.slice(-2).join(' | ')}`);
-    const REFUSE_4C4 = `DEV-${ANNEE_PASSEE_4A}-0031`;
+    const REFUSE_4C4 = N_REFUSE_4A;
     await toucher(page.getByRole('tab', { name: /^Refusés \(1\)$/ }).first());
     await attendre(400);
     await toucher(page.locator(`[aria-label^="Ouvrir le devis validé ${REFUSE_4C4}, "]`).first());
@@ -12505,7 +12532,7 @@ await section('2c-5a : « Mes devis » en cases (six cases de 44 points, la band
     verifier(`noté refusé de nouveau : le RETOUR ouvre « Refusés (1) » (${choisieR.join(', ')})`, choisieR.some((l) => /^Refusés \(1\)$/.test(l)));
     await toucher(page.getByRole('tab', { name: /^En attente \(\d+\)$/ }).first());
     await attendre(300);
-    const carte = page.locator('[aria-label^="Ouvrir le devis validé DEV-2026-0001"]').first();
+    const carte = page.locator(`[aria-label^="Ouvrir le devis validé ${N_VALIDE_4A}, "]`).first();
     verifier('la carte « En attente » dit sa mention, dans son étiquette aussi (ECRAN-10)', /Valable/.test(await carte.getAttribute('aria-label')));
     await toucher(carte);
     await page.getByRole('button', { name: 'Noter la réponse de votre client', exact: true }).first().waitFor({ timeout: 8000 });
@@ -12547,12 +12574,12 @@ await section('2c-5a : « Mes devis » en cases (six cases de 44 points, la band
     await attendre(1500);
     const choisie = await page.evaluate(() => [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].map((e) => e.getAttribute('aria-label')));
     /* 2c-5a (constructeur 4, graines §5.8), CHANGÉ EN LE DISANT : 30 acceptés
-       (29 graines, et DEV-2026-0001). */
+       (29 graines, et la « validée »). */
     verifier(`le RETOUR ouvre la case où est le devis maintenant (« Acceptés (30) » : ${choisie.join(', ')})`, choisie.some((l) => /^Acceptés \(30\)$/.test(l)));
     /* Le devis de démonstration revient « En attente » : les sections qui
        suivent n'y comptent pas, mais on laisse la démonstration comme on l'a
        trouvée. */
-    await toucher(page.locator('[aria-label^="Ouvrir le devis validé DEV-2026-0001"]').first());
+    await toucher(page.locator(`[aria-label^="Ouvrir le devis validé ${N_VALIDE_4A}, "]`).first());
     await toucher(page.getByRole('button', { name: 'Changer la réponse notée', exact: true }).first());
     await toucher(page.getByRole('button', { name: 'Retirer la réponse notée', exact: true }).first());
     await attendre(300);
