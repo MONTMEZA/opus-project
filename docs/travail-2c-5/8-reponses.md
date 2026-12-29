@@ -43,3 +43,21 @@ cahier, pas montré dans la fenêtre des questions ; en particulier la coupe à
 28 devis par case, qui revient sur sa réponse du 15/12 (« Plus tard » pour
 les 200 places). Il ne l'a pas contestée ; à lui rappeler avec le compte
 rendu de 2c-5a.
+
+## Les deux réponses du 29/12/2026 (2c-5b)
+
+L'essai de 2c-5a sur son iPhone : « Essai plus tard ». Puis, à deux questions
+posées dans la même fenêtre :
+
+| question | sa réponse, mot pour mot | ce qu'elle décide |
+|---|---|---|
+| construire dès maintenant « Faire une nouvelle version », sans attendre son essai de 2c-5a ? | « Oui, et un seul essai (Recommandé) » | 2c-5b se construit ; il essaiera 2c-5a et 2c-5b ENSEMBLE, en une fois ; **il ne fait plus de `git pull`** avant qu'on le lui dise (la migration B d'abord) |
+| la phrase de la CGU « Vos devis » de 2c-5b, mot pour mot ? | « Oui, cette phrase (Recommandé) » | approuvée (ci-dessous) |
+
+La phrase approuvée, juste APRÈS celle de 2c-5a (donc toujours avant celle de
+2c-4, qui reste la dernière) :
+
+> « Faire une nouvelle version » prépare un nouveau brouillon à partir d’un
+> devis validé : il prend un nouveau numéro quand vous le validez, et l’ancien
+> devis ne change pas ; tant qu’il est valable, votre client, s’il l’a déjà,
+> peut encore l’accepter.
