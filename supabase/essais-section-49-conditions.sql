@@ -625,6 +625,10 @@ with attendu(tab, col, ins, upd) as (values
   -- visiteur.
   ('devis','energie_travaux',true,true), ('devis','energie_sans_label',true,true),
   ('devis','energie_sous_traitance',true,true), ('devis','energie_sous_traitants',true,true),
+  -- 2c-5b (49.4 nonies) : le devis que celui-ci remplace. Le LIEN se pose à
+  -- la création, par `refaire_devis` (invoker : elle a les droits de
+  -- l'artisan), jamais ensuite ; le numéro et le jour, jamais par le client.
+  ('devis','remplace_id',true,false), ('devis','remplace_numero',false,false), ('devis','remplace_jour',false,false),
   ('devis_lignes','id',true,false), ('devis_lignes','devis_id',true,false),
   ('devis_lignes','ordre',true,true), ('devis_lignes','type',true,true), ('devis_lignes','designation',true,true),
   ('devis_lignes','quantite_milliemes',true,true), ('devis_lignes','unite',true,true),
@@ -650,7 +654,7 @@ select count(*) = 0 as droits_sans_ecart_attendu_t,
     or r.upd is distinct from coalesce(a.upd, false)
     or r.anon;
 \echo '--- et chaque colonne attendue existe (une faute de frappe ici ne passerait pas)'
-select count(*) as colonnes_attendues_trouvees, count(*) = 55 as colonnes_trouvees_attendu_t
+select count(*) as colonnes_attendues_trouvees, count(*) = 58 as colonnes_trouvees_attendu_t
   from information_schema.columns c
  where c.table_schema = 'public' and c.table_name in ('devis', 'devis_lignes')
    and (c.table_name, c.column_name) in (
@@ -668,12 +672,13 @@ select count(*) as colonnes_attendues_trouvees, count(*) = 55 as colonnes_trouve
      ('devis','dechets_sans_depot'),('devis','dechets_cout_centimes'),
      ('devis','energie_travaux'),('devis','energie_sans_label'),('devis','energie_sous_traitance'),
      ('devis','energie_sous_traitants'),
+     ('devis','remplace_id'),('devis','remplace_numero'),('devis','remplace_jour'),
      ('devis_lignes','id'),('devis_lignes','devis_id'),('devis_lignes','ordre'),('devis_lignes','type'),
      ('devis_lignes','designation'),('devis_lignes','quantite_milliemes'),('devis_lignes','unite'),
      ('devis_lignes','prix_unitaire_centimes'),('devis_lignes','taux_tva_centiemes'),('devis_lignes','offert'),
      ('devis_lignes','main_oeuvre'),('devis_lignes','fourniture_non_comprise'),
      ('devis_lignes','surface_sol_milliemes'),('devis_lignes','surface_murs_milliemes'),('devis_lignes','generation'));
-\echo '    attendu : 55 (34 jusqu’à 2b-1, les cinq colonnes de 49.4 ter, les trois de 2b-3, la colonne de 2b-4, les huit de 2b-5, et les quatre de 2b-6) ; colonnes_trouvees_attendu_t t'
+\echo '    attendu : 58 (34 jusqu’à 2b-1, les cinq colonnes de 49.4 ter, les trois de 2b-3, la colonne de 2b-4, les huit de 2b-5, les quatre de 2b-6, et les trois de 2c-5b) ; colonnes_trouvees_attendu_t t'
 select has_table_privilege('authenticated', 'public.devis', 'INSERT') as table_devis_insert,
        has_table_privilege('authenticated', 'public.devis', 'UPDATE') as table_devis_update,
        has_table_privilege('authenticated', 'public.devis', 'SELECT') as table_devis_select,
@@ -706,7 +711,7 @@ select t.tgname, pg_get_triggerdef(t.oid) like '%AFTER UPDATE OF remise_centieme
   from pg_trigger t
  where t.tgrelid = 'public.devis'::regclass and not t.tgisinternal
  order by 1;
-\echo '    attendu : trg_fige_le_devis f ; trg_recalcule_apres_reduction t ; trg_tient_le_devis f ; trg_tient_le_lien_du_devis f'
+\echo '    attendu : trg_fige_le_devis f ; trg_recalcule_apres_reduction t ; trg_tient_la_version_du_devis f ; trg_tient_le_devis f ; trg_tient_le_lien_du_devis f'
 \echo '    (trg_fige_le_devis depuis 2c-3b-1, section 55 : un devis validé ne se modifie plus ; il passe EN TÊTE, l ordre des noms'
 \echo '     en collation C fait l ordre des déclencheurs « before », et le figeage doit venir avant tout le reste)'
 

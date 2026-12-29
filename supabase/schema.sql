@@ -14254,10 +14254,45 @@ comment on column public.devis.remis_le is
   'un brouillon (le nom interne reste « remis », l’écran dit « validé »). 49.4 octies.';
 
 -- --------------------------------------------------------------------------
---  49.5 Les contraintes — quarante-cinq ici (sept de plus depuis 2b-5,
+--  49.4 nonies LE LIEN VERS L'ANCIEN DEVIS (lot 2c, étape 2c-5b, 29/12/2026)
+--
+--  « Faire une nouvelle version » d'un devis validé (section 58) prépare un
+--  brouillon NEUF, qui dit de quel devis il est la nouvelle version. Trois
+--  colonnes, vides sur tout autre devis :
+--
+--    remplace_id      l'ancien. AUCUNE clé étrangère, et c'est voulu : une
+--                     clé `on delete set null` récrirait un devis peut-être
+--                     déjà validé quand on supprime l'ancien ; ici, l'ancien
+--                     se supprime sans que celui-ci bouge. Écrit à la
+--                     CRÉATION seulement (49.7) : un lien ne se change pas ;
+--    remplace_numero, remplace_jour
+--                     son numéro et le jour de Paris de sa validation,
+--                     COPIÉS PAR LA BASE à la création (58.1), hors de tout
+--                     droit de colonne : ils restent quand l'ancien est
+--                     supprimé, et aucun client ne peut les inventer.
+--
+--  Posées ICI, avec la table ; leur déclencheur et leur fonction vivent en
+--  section 58, parce que leurs corps nomment `devis_suites` (57.2).
+-- --------------------------------------------------------------------------
+alter table public.devis add column if not exists remplace_id     uuid;
+alter table public.devis add column if not exists remplace_numero text;
+alter table public.devis add column if not exists remplace_jour   date;
+
+comment on column public.devis.remplace_id is
+  'Le devis validé dont celui-ci est la nouvelle version, ou vide. Aucune clé étrangère : l’ancien se supprime '
+  'sans toucher celui-ci. Écrit à la création seulement. 49.4 nonies.';
+comment on column public.devis.remplace_numero is
+  'Le numéro de ce devis-là, COPIÉ PAR LA BASE à la création : il reste quand l’ancien est supprimé. 49.4 nonies.';
+comment on column public.devis.remplace_jour is
+  'Le jour de Paris de sa validation, COPIÉ PAR LA BASE à la création. 49.4 nonies.';
+
+-- --------------------------------------------------------------------------
+--  49.5 Les contraintes — quarante-six ici (sept de plus depuis 2b-5,
 --       trois de plus depuis 2b-6, une de plus depuis 2c-3b-1 :
---       `devis_remis_check`), toutes en `_check`, et une quarante-sixième
---       en 49.6 ter (`devis_calculs_check`, posée APRÈS son rattrapage)
+--       `devis_remis_check`, une de plus depuis 2c-5b :
+--       `devis_remplace_check`), toutes en `_check`, et une
+--       quarante-septième en 49.6 ter (`devis_calculs_check`, posée APRÈS
+--       son rattrapage)
 --
 --  `src/lib/erreurs.js` ne reconnaît une contrainte qu'à ce suffixe, et
 --  donne à chacune une phrase qui dit QUOI FAIRE (`MESSAGES_CONTRAINTE`).
@@ -14362,6 +14397,15 @@ alter table public.devis add constraint devis_remis_check
       or (statut = 'remis' and remis_le is not null and rang >= 1
           and annee = extract(year from (remis_le at time zone 'Europe/Paris'))::integer
           and numero = 'DEV-' || annee::text || '-' || lpad(rang::text, greatest(4, length(rang::text)), '0')));
+/* LE LIEN VERS L'ANCIEN (49.4 nonies) : les trois ensemble, ou aucune ; et
+   un devis n'est pas sa propre nouvelle version. Vraie par construction
+   (`tient_la_version_du_devis`, 58.1, pose les deux copies) : seul un
+   identifiant choisi par un client modifié peut la violer. */
+alter table public.devis drop constraint if exists devis_remplace_check;
+alter table public.devis add constraint devis_remplace_check
+  check ((remplace_id is null and remplace_numero is null and remplace_jour is null)
+      or (remplace_id is not null and remplace_numero is not null and remplace_jour is not null
+          and remplace_id <> id));
 /* Un garde-fou : `tient_le_devis()` la rend vraie par construction. */
 alter table public.devis drop constraint if exists devis_totaux_check;
 alter table public.devis add constraint devis_totaux_check
@@ -15815,6 +15859,12 @@ create policy "ventilation de mes devis" on public.devis_tva
      listes : le numéro et la date d'un devis validé (`annee`, `rang`,
      `numero`, `remis_le`, 49.4 octies). Seule `valider_devis` (section 55)
      les écrit, comme `statut`.
+     Depuis 2c-5b, un devis NAÎT aussi avec le lien vers l'ancien dont il est
+     la nouvelle version (`remplace_id`, 49.4 nonies), et il ne se MODIFIE
+     PAS dessus : à l'insertion seulement. C'est `refaire_devis` (58.2),
+     `security invoker`, qui s'en sert avec les droits de l'artisan. Les deux
+     copies (`remplace_numero`, `remplace_jour`) ne sont dans AUCUNE liste :
+     la base les pose, un client qui les envoie rend 42501.
    Une colonne que l'application enverrait sans que la liste la rende ferait
    refuser la requête ENTIÈRE (42501) : c'est pourquoi `verifier-devis`
    compare cette liste à ce que l'application envoie, et l'essai du lot 2a la
@@ -15829,7 +15879,8 @@ grant insert (id, pro_id, source, client_id, quote_request_id, sos_request_id, o
               engage_decennale, acompte_a_la_signature, cout_devis_centimes,
               dechets_concerne, dechets_quantite_milliemes, dechets_unite, dechets_flux,
               dechets_sur_place, dechets_lieux, dechets_sans_depot, dechets_cout_centimes,
-              energie_travaux, energie_sans_label, energie_sous_traitance, energie_sous_traitants, generation)
+              energie_travaux, energie_sans_label, energie_sous_traitance, energie_sous_traitants,
+              remplace_id, generation)
   on public.devis to authenticated;
 grant update (client_id, quote_request_id, sos_request_id, objet,
               lieu_adresse, lieu_code_postal, lieu_ville, delai_execution,
@@ -15885,6 +15936,13 @@ create index if not exists idx_devis_lignes_devis on public.devis_lignes (devis_
    L'essai 55 (cas 16) relève dans le catalogue qu'ils sont partiels. */
 create unique index if not exists idx_devis_rang   on public.devis (pro_id, annee, rang) where rang is not null;
 create unique index if not exists idx_devis_numero on public.devis (pro_id, numero)      where numero is not null;
+
+/* UNE SEULE NOUVELLE VERSION À LA FOIS (2c-5b) : deux appuis, deux
+   appareils, et la seconde copie bute ici — `refaire_devis` (58.2) rend
+   alors la version qui existe. PARTIEL pour la raison ci-dessus, et parce
+   que presque tous les devis ont ce lien vide. Il ne porte pas `pro_id` :
+   le déclencheur (58.1) exige que l'ancien soit à la même entreprise. */
+create unique index if not exists idx_devis_remplace on public.devis (remplace_id) where remplace_id is not null;
 
 -- --------------------------------------------------------------------------
 --  49.9 CE QU'IL MANQUE POUR REMETTRE CE DEVIS (lot 2b, étape 2b-1,
@@ -20484,9 +20542,9 @@ comment on function public.borne_de_l_accord(date, date, date) is
      7. sinon                                  → en_attente
    La réponse notée passe avant ce que calcule Opus : c'est le classement
    de l'artisan. Une version plus récente validée ne change RIEN tant que
-   l'ancienne court (DROIT-3). En 2c-5a, `p_plus_recente` n'est jamais vrai
-   (la nouvelle version naît en 2c-5b) : la règle est écrite une fois, avec
-   son paramètre, et ne changera pas. */
+   l'ancienne court (DROIT-3). `p_plus_recente` n'est vrai que depuis 2c-5b
+   (section 58) : la règle avait été écrite une fois, avec son paramètre, et
+   n'a pas changé. */
 create or replace function public.zone_de(p_statut text, p_a_ranger boolean, p_suite text,
                                           p_fin date, p_jour date, p_plus_recente boolean)
 returns text
@@ -20522,11 +20580,12 @@ comment on function public.zone_de(text, boolean, text, date, date, boolean) is
    `set timezone = 'UTC'` la rend la même quel que soit le réglage de la
    session — sans lui, la fonction ne serait pas vraiment immuable.
 
-   LES DEUX LIENS DE VERSION SONT DÉJÀ DES PARAMÈTRES (`jsonb`, vides en
-   2c-5a), alors que 2c-5b n'existe pas encore : changer la signature d'une
-   fonction la SURCHARGE au lieu de la remplacer (section 34), et le
-   connecteur refuse de retirer l'ancienne. `{ "statut": "remis", … }` dans
-   `p_plus_recente` dira « une version plus récente validée ». */
+   LES DEUX LIENS DE VERSION ONT ÉTÉ DES PARAMÈTRES DÈS 2c-5a (`jsonb`, vides
+   alors), parce que changer la signature d'une fonction la SURCHARGE au lieu
+   de la remplacer (section 34), et que le connecteur refuse de retirer
+   l'ancienne. Depuis 2c-5b, la fiche (57.5) et la liste (57.6) les
+   remplissent ; `{ "statut": "remis", … }` dans `p_plus_recente` dit « une
+   version plus récente validée ». */
 create or replace function public.rangement_de(p_statut text, p_a_ranger boolean, p_remis timestamptz,
                                                p_validite integer, p_jour date, p_suite text,
                                                p_accord_le date, p_accord_moyen text, p_note_le timestamptz,
@@ -20754,6 +20813,22 @@ create or replace trigger trg_tient_la_suite_du_devis
 --  liste (57.6) : une fonction appelée par ligne rendrait la liste plus
 --  lente. L'essai compare, pour CHAQUE devis, la case de la liste et celle
 --  de la fiche.
+--
+--  DEPUIS 2c-5b, LES DEUX LIENS DE VERSION (section 58) :
+--  `version_plus_recente`, celle qui remplace ce devis (son numéro et son
+--  jour, vides tant qu'elle est un brouillon), et `fait_suite_a`, l'ancien
+--  que ce devis remplace — son numéro et son jour COPIÉS à la création, et
+--  `existe`, faux quand il a été supprimé.
+--
+--  ET UNE CLÉ QUE LA LISTE N'A PAS, `ancien` : ce que l'ancien avait et
+--  qu'une nouvelle version ne reprend pas (« Oui » au bâtiment neuf, « À la
+--  signature », ses lignes marquées « réparation urgente »), et s'il est noté
+--  accepté — la nouvelle version ne se valide pas alors (58.1). Elle n'est
+--  là que pour une nouvelle version dont l'ancien existe encore. Relue à
+--  CHAQUE ouverture du brouillon, elle survit à une coupure, à un
+--  redémarrage et à un second appareil ; rendue par `refaire_devis` seul,
+--  elle se perdait à la première réponse perdue. La liste s'en passe, et
+--  c'est mesuré : à 5 000 devis, 81 à 96 ms sans elle, 216 à 247 avec.
 -- --------------------------------------------------------------------------
 create or replace function public.rangement_du_devis(p_devis uuid)
 returns jsonb
@@ -20773,12 +20848,27 @@ begin
                                                  and o.metadata ->> 'eTag' = f.document_etag
                                                  and o.metadata ->> 'size' = f.document_octets::text)),
                              d.remis_le, d.validite_jours, j.jour,
-                             s.suite, s.accord_le, s.accord_moyen, s.note_le, null, null)
+                             s.suite, s.accord_le, s.accord_moyen, s.note_le,
+                             case when v.id is not null then
+                               jsonb_build_object('id', v.id, 'numero', v.numero, 'statut', v.statut,
+                                                  'jour', (v.remis_le at time zone 'Europe/Paris')::date) end,
+                             case when d.remplace_id is not null then
+                               jsonb_build_object('id', d.remplace_id, 'numero', d.remplace_numero, 'jour', d.remplace_jour,
+                                                  'existe', a.id is not null) end)
+         || case when a.id is null then '{}'::jsonb else
+              jsonb_build_object('ancien', jsonb_build_object(
+                'accepte',   sa.suite is not distinct from 'accepte',
+                'neuf',      a.chantier_neuf_conso is true,
+                'signature', a.acompte_a_la_signature is true,
+                'urgences',  (select count(*) from public.devis_lignes l where l.devis_id = a.id and l.urgence))) end
     into v_rangement
     from (select (now() at time zone 'Europe/Paris')::date as jour) j
    cross join public.devis d
     left join public.devis_figes f on f.devis_id = d.id
     left join public.devis_suites s on s.devis_id = d.id
+    left join public.devis v on v.remplace_id = d.id and v.pro_id = d.pro_id
+    left join public.devis a on a.id = d.remplace_id and a.pro_id = d.pro_id
+    left join public.devis_suites sa on sa.devis_id = a.id
    where d.id = p_devis
      and public.est_mon_entreprise(d.pro_id);
   if not found then
@@ -20792,8 +20882,9 @@ revoke all on function public.rangement_du_devis(uuid) from public, anon;
 grant execute on function public.rangement_du_devis(uuid) to authenticated;
 
 comment on function public.rangement_du_devis(uuid) is
-  'Le rangement d’un devis de l’entreprise de l’appelant (sa case, la fin de validité, la réponse notée), '
-  'pour sa fiche ; OP027 sinon. Security invoker : la RLS tient. Section 57.5 (lot 2c, étape 2c-5a).';
+  'Le rangement d’un devis de l’entreprise de l’appelant (sa case, la fin de validité, la réponse notée, les '
+  'deux liens de version, et, pour une nouvelle version, ce que l’ancien avait et qu’elle ne reprend pas), '
+  'pour sa fiche ; OP027 sinon. Security invoker : la RLS tient. Section 57.5 (lot 2c, étapes 2c-5a et 2c-5b).';
 
 -- --------------------------------------------------------------------------
 --  57.6 « Mes devis » EN CASES — la liste, DÉMÉNAGÉE de 56.4 (BASE-3).
@@ -20833,6 +20924,12 @@ comment on function public.rangement_du_devis(uuid) is
 --
 --  `security invoker` : la RLS de `devis`, de `devis_figes`, de
 --  `devis_suites` et de `storage.objects` (« lecture de mes devis ») tient.
+--
+--  DEPUIS 2c-5b, les deux liens de version (57.5) : la version qui remplace
+--  ce devis est jointe pour TOUS, parce que la case en dépend (« à modifier »
+--  finie, sixième argument de `zone_de`) ; l'ancien, lui, est joint APRÈS la
+--  coupe à 28 par case : il ne coûte que pour ce qui s'affiche. Pas de clé
+--  `ancien` ici (57.5).
 -- --------------------------------------------------------------------------
 create or replace function public.mes_devis_en_liste(p_limite integer default 201)
 returns table (devis jsonb, etat text)
@@ -20842,9 +20939,11 @@ security invoker
 set search_path = public
 as $$
   with b as (
-    select x.*, public.zone_de(x.statut, x.a_ranger, x.suite, x.fin, x.jour, null) as zone
-      from (select d, d.id, d.statut, d.remis_le, d.modifie_le, d.validite_jours,
+    select x.*, public.zone_de(x.statut, x.a_ranger, x.suite, x.fin, x.jour, x.v_statut = 'remis') as zone
+      from (select d, d.id, d.pro_id, d.statut, d.remis_le, d.modifie_le, d.validite_jours,
+                   d.remplace_id, d.remplace_numero, d.remplace_jour,
                    s.suite, s.accord_le, s.accord_moyen, s.note_le, j.jour,
+                   v.id as v_id, v.numero as v_numero, v.statut as v_statut, v.remis_le as v_remis_le,
                    public.fin_de_validite(d.remis_le, d.validite_jours) as fin,
                    (f.document_chemin is null
                      or not exists (select 1 from storage.objects o
@@ -20856,6 +20955,7 @@ as $$
              cross join public.devis d
               left join public.devis_figes f on f.devis_id = d.id
               left join public.devis_suites s on s.devis_id = d.id
+              left join public.devis v on v.remplace_id = d.id and v.pro_id = d.pro_id
              where d.pro_id in (select public.mes_entreprises())) x
   ),
   t as (
@@ -20881,10 +20981,17 @@ as $$
   )
   select to_jsonb(c.d)
            || jsonb_build_object('rangement', public.rangement_de(c.statut, c.a_ranger, c.remis_le, c.validite_jours, c.jour,
-                                                                  c.suite, c.accord_le, c.accord_moyen, c.note_le, null, null),
+                                                                  c.suite, c.accord_le, c.accord_moyen, c.note_le,
+                                                                  case when c.v_id is not null then
+                                                                    jsonb_build_object('id', c.v_id, 'numero', c.v_numero, 'statut', c.v_statut,
+                                                                                       'jour', (c.v_remis_le at time zone 'Europe/Paris')::date) end,
+                                                                  case when c.remplace_id is not null then
+                                                                    jsonb_build_object('id', c.remplace_id, 'numero', c.remplace_numero, 'jour', c.remplace_jour,
+                                                                                       'existe', a.id is not null) end),
                                  'totaux', t.totaux) as devis,
          case when c.statut = 'brouillon' then 'brouillon' when c.a_ranger then 'a_ranger' else 'valide' end as etat
     from c cross join t
+    left join public.devis a on a.id = c.remplace_id and a.pro_id = c.pro_id
    where c.rang <= 28
    order by array_position(array['a_ranger', 'brouillon', 'en_attente', 'a_modifier', 'accepte', 'refuse', 'sans_suite'], c.zone),
             c.rang
@@ -20895,9 +21002,297 @@ grant execute on function public.mes_devis_en_liste(integer) to authenticated;
 
 comment on function public.mes_devis_en_liste(integer) is
   'Les devis de l’entreprise de l’appelant, chacun avec son état (a_ranger, brouillon, valide), son rangement '
-  '(sa case, la fin de validité, la réponse notée) et le nombre de chaque case ; rangés par case (à ranger, '
-  'brouillons, en attente, à modifier, acceptés, refusés, sans suite), 28 au plus par case, 201 au plus. '
-  'Security invoker : la RLS tient. Section 57.6 (lot 2c, étape 2c-5a ; née en 56.4, 2c-3b-3).';
+  '(sa case, la fin de validité, la réponse notée, les deux liens de version) et le nombre de chaque case ; '
+  'rangés par case (à ranger, brouillons, en attente, à modifier, acceptés, refusés, sans suite), 28 au plus '
+  'par case, 201 au plus. Security invoker : la RLS tient. Section 57.6 (lot 2c, étapes 2c-5a et 2c-5b ; née en '
+  '56.4, 2c-3b-3).';
+
+-- ==========================================================================
+--  58. « FAIRE UNE NOUVELLE VERSION » D'UN DEVIS VALIDÉ (lot 2c, étape
+--      2c-5b, 29/12/2026, cahier 2c-5 v2, §4.6 à §4.10, corrigé par le plan
+--      de 2c-5b)
+--
+--  Un devis validé ne se modifie JAMAIS (55.5, OP003). Quand un client
+--  demande un changement, l'artisan recopiait tout à la main dans un nouveau
+--  devis. Cette section laisse la BASE préparer la copie : un brouillon neuf,
+--  relié à l'ancien, qui prendra son propre numéro, et sa propre date, à SA
+--  validation.
+--
+--  CE QUI NE BOUGE PAS : l'ancien devis. Aucune ligne de cette section ne
+--  l'écrit, et `fige_le_devis` le refuserait. Son offre court toujours
+--  jusqu'à la fin de sa validité (une version plus récente ne la retire
+--  pas), son document reste rangé, son numéro n'est jamais redonné.
+--  `tient_le_devis`, `fige_le_devis`, `valider_devis` et
+--  `instantane_du_devis` ne changent pas : la page d'une nouvelle version est
+--  celle d'un devis ordinaire.
+--
+--  UNE SEULE NOUVELLE VERSION À LA FOIS (l'index unique `idx_devis_remplace`,
+--  49.8) : un second appui, un second appareil ou une réponse perdue rendent
+--  la version qui existe déjà. Une version de la version est permise.
+--  Supprimer celle du milieu d'une chaîne rend la première refaisable : deux
+--  nouvelles versions du même travail peuvent alors coexister, chacune avec
+--  son numéro — su, et accepté.
+--
+--  UN DEVIS NOTÉ ACCEPTÉ N'A PAS DE NOUVELLE VERSION : si le client l'a
+--  accepté, c'est un contrat, qui ne se change qu'avec son accord (C. civ.
+--  1193). Deux gardes : à la création de la version, et à SA validation si
+--  l'ancien a été noté accepté ENTRE-TEMPS.
+--
+--  OP036, six détails : `non_valide`, `accepte`, `ancien_accepte` (levés par
+--  le déclencheur, 58.1) ; `lien_autre`, `demande_pleine`, `blocage` (OP013,
+--  OP017 et OP020, relevés par `refaire_devis`, 58.2, avec une phrase qui
+--  parle de la nouvelle version). La phrase de `blocage` ne nomme aucun
+--  blocage, comme celles d'OP020 et d'OP031. OP037 est le premier code libre.
+--
+--  DISCIPLINE : deux fonctions `security invoker` (la RLS et les droits de
+--  colonne de l'artisan tiennent), AUCUNE fonction `security definer`. Aucune
+--  ligne de cette section ne commence par un ordre de suppression, et aucune
+--  barre oblique inverse n'y entre (le transport du connecteur).
+--
+--  POSÉE ICI, APRÈS LA SECTION 57 ET AVANT L'EXPORT (42) : les deux corps
+--  nomment `devis_suites` (57.2). Les colonnes, la contrainte, l'index et le
+--  droit vivent avec la table, en section 49 (49.4 nonies, 49.5, 49.7, 49.8).
+--  L'export n'a rien à gagner : les trois colonnes sortent avec le devis.
+-- ==========================================================================
+
+-- --------------------------------------------------------------------------
+--  58.1 Le lien vers l'ancien — un déclencheur À PART, avec les colonnes
+--  qu'il garde : `tient_le_devis` et `fige_le_devis` ne changent pas, et ils
+--  gardent d'autres colonnes. Son nom le range entre `trg_fige_le_devis` et
+--  `trg_tient_le_devis` : le figeage passe donc le premier (retoucher le lien
+--  d'un devis VALIDÉ rend OP003).
+--
+--    à la création     le numéro et le jour de l'ancien viennent de la BASE,
+--                      jamais de l'appelant (S36) ; l'ancien doit être à la
+--                      MÊME entreprise et VALIDÉ, sinon OP036 `non_valide` —
+--                      la même réponse pour le devis d'un autre, un brouillon
+--                      et un devis inventé : aucun oracle ; et il ne doit pas
+--                      être noté accepté, sinon OP036 `accepte` ;
+--    en modification   les trois colonnes reprennent leur ancienne valeur ;
+--    à la validation   OP036 `ancien_accepte` si l'ancien a été noté accepté
+--                      entre-temps. `valider_devis` écrit ce passage en
+--                      `security definer` : la RLS ne joue plus, d'où le
+--                      filtre par `pro_id` écrit dans la lecture. Un accord
+--                      noté APRÈS la validation de la nouvelle version reste
+--                      permis : c'est le classement de l'artisan.
+--
+--  Le jour est celui de PARIS : un devis validé à 23 h 30 UTC l'est le
+--  lendemain (la règle de 57.1).
+-- --------------------------------------------------------------------------
+create or replace function public.tient_la_version_du_devis()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_numero text;
+  v_remis  timestamptz;
+begin
+  if tg_op = 'INSERT' then
+    -- Le numéro et le jour de l'ancien viennent de la BASE, jamais de l'appelant.
+    new.remplace_numero := null;
+    new.remplace_jour := null;
+    if new.remplace_id is null then
+      return new;
+    end if;
+    select a.numero, a.remis_le into v_numero, v_remis
+      from public.devis a
+     where a.id = new.remplace_id and a.pro_id = new.pro_id and a.statut = 'remis';
+    if not found then
+      raise exception 'On ne fait une nouvelle version que d’un devis validé. Rien n’a été préparé.'
+        using errcode = 'OP036', detail = 'non_valide';
+    end if;
+    if exists (select 1 from public.devis_suites s
+                where s.devis_id = new.remplace_id and s.pro_id = new.pro_id and s.suite = 'accepte') then
+      raise exception 'Vous avez noté ce devis accepté : si votre client l’a accepté, c’est un contrat, qui ne se change qu’avec son accord. Pour des travaux en plus, faites un nouveau devis : il ne remplace pas celui-ci. Rien n’a été préparé.'
+        using errcode = 'OP036', detail = 'accepte';
+    end if;
+    new.remplace_numero := v_numero;
+    new.remplace_jour := (v_remis at time zone 'Europe/Paris')::date;
+    return new;
+  end if;
+  -- En modification, le lien ne bouge plus.
+  new.remplace_id := old.remplace_id;
+  new.remplace_numero := old.remplace_numero;
+  new.remplace_jour := old.remplace_jour;
+  -- LA SECONDE GARDE : la nouvelle version ne se valide pas quand l'ancien a
+  -- été noté accepté ENTRE-TEMPS (`valider_devis` écrit ce passage).
+  if old.statut = 'brouillon' and new.statut = 'remis' and new.remplace_id is not null
+     and exists (select 1 from public.devis_suites s
+                  where s.devis_id = new.remplace_id and s.pro_id = new.pro_id and s.suite = 'accepte') then
+    raise exception 'Le devis n° %, auquel celui-ci fait suite, est noté accepté : cette nouvelle version ne se valide pas. Supprimez ce brouillon, ou retirez d’abord la réponse notée sur le devis n° %. Rien n’a été validé.',
+      new.remplace_numero, new.remplace_numero
+      using errcode = 'OP036', detail = 'ancien_accepte';
+  end if;
+  return new;
+end;
+$$;
+
+create or replace trigger trg_tient_la_version_du_devis
+  before insert or update on public.devis
+  for each row execute function public.tient_la_version_du_devis();
+
+comment on function public.tient_la_version_du_devis() is
+  'Tient le lien d’un devis vers l’ancien dont il est la nouvelle version : le numéro et le jour copiés par la '
+  'base, l’ancien validé, à la même entreprise et pas noté accepté (OP036 non_valide, accepte) ; le lien ne se '
+  'modifie plus ; à la validation, OP036 ancien_accepte si l’ancien a été noté accepté entre-temps. Section 58.1 '
+  '(lot 2c, étape 2c-5b).';
+
+-- --------------------------------------------------------------------------
+--  58.2 `refaire_devis` — un devis validé recopié en un brouillon neuf.
+--
+--  LA LISTE EST NOMMÉE, colonne par colonne, et `verifier-devis` refuse une
+--  colonne de `devis` ou de `devis_lignes` qui n'est rangée nulle part :
+--    copiées       ce que l'artisan a écrit (l'en-tête, les conditions, les
+--                  réponses, les liens d'origine, les lignes) ;
+--    remises       ce qui engage sur des FAITS à redire : la confirmation du
+--                  bâtiment neuf et le paiement « À la signature » — seul
+--                  « Oui » s'efface (`nullif(x, true)`) ; un « Non » ou un
+--                  « Dès le 8e jour » CHOISI reste, il change la page d'un
+--                  client « pour son entreprise » — et la marque « réparation
+--                  urgente » de chaque ligne ;
+--    jamais        l'identifiant, l'état, le numéro et ses dates, et ce que
+--                  la base recalcule (les totaux) ou pose (les dates) ;
+--    par la base   le lien, et les deux copies du déclencheur (58.1).
+--  Les lignes sont copiées dans l'ordre de la PAGE (`ordre`, puis `id`), et
+--  `ordre` est renuméroté 1000, 2000… : à égalité d'`ordre`, les nouveaux
+--  identifiants, tirés au hasard, sépareraient un titre de ses postes.
+--
+--  DEUX VERROUS, ET LES DEUX SONT MESURÉS (PostgreSQL 16, deux sessions) :
+--    - la FICHE de l'entreprise d'abord, `for key share`, dans le même ordre
+--      que `valider_devis` : `preparer_suppression_compte()` la prend `for
+--      update` à sa première ligne. Sans elle, le départ du compte pendant la
+--      copie s'interbloquait avec le verrou suivant (40P01, la famille de
+--      CON-1) ;
+--    - l'ANCIEN, `for key share` : supprimé pendant la copie, il laissait une
+--      nouvelle version à ZÉRO ligne.
+--
+--  LA VERSION QUI EXISTE PASSE AVANT TOUT REFUS : cherchée au début, et
+--  relue quand une garde refuse. Au vingtième devis d'une demande, le second
+--  de deux appuis attend le verrou d'OP017, puis compte le devis que le
+--  premier vient de créer : il serait refusé à tort.
+--
+--  TOUT OU RIEN : un refus annule l'en-tête et les lignes.
+--
+--  L'HORLOGE du brouillon est l'heure du SERVEUR. Le téléphone doit donc
+--  l'ouvrir comme un devis EN BASE (il lit l'horloge, puis écrit « lue + 1 »),
+--  jamais comme un brouillon neuf : il recevrait OP015.
+-- --------------------------------------------------------------------------
+create or replace function public.refaire_devis(p_devis uuid, p_nouveau uuid)
+returns jsonb
+language plpgsql
+volatile
+security invoker
+set search_path = public
+as $$
+declare
+  v_version   uuid;
+  v_existante boolean := true;
+  v_g         bigint;
+  v_code      text;
+  v_rendu     jsonb;
+begin
+  -- 0. La fiche de l'entreprise d'abord, `for key share`, comme
+  --    `valider_devis` : la suppression du compte la prend `for update` à sa
+  --    première ligne ; les deux s'ordonnent sur elle (40P01 sinon).
+  perform 1 from public.professional_profiles p where p.id = auth.uid() for key share;
+
+  -- 1. Une version existe déjà : c'est elle, quel que soit `p_nouveau`.
+  select v.id into v_version from public.devis v
+   where v.remplace_id = p_devis and public.est_mon_entreprise(v.pro_id);
+
+  if v_version is null then
+    -- 2. L'ancien, tenu `for key share` : supprimé pendant la copie, il
+    --    laisserait un en-tête sans ses lignes.
+    perform 1 from public.devis d
+      where d.id = p_devis and public.est_mon_entreprise(d.pro_id) for key share;
+    if not found then
+      raise exception 'Ce devis n’existe pas, ou il n’est pas le vôtre.'
+        using errcode = 'OP027';
+    end if;
+    -- 3. L'horloge du brouillon : l'heure du serveur, en millisecondes ; elle
+    --    MONTE ligne à ligne (49.5 bis, le contrat).
+    v_g := (extract(epoch from clock_timestamp()) * 1000)::bigint;
+    begin
+      -- 4. L'en-tête : la liste NOMMÉE des colonnes copiées.
+      insert into public.devis
+             (id, pro_id, remplace_id, generation,
+              client_id, quote_request_id, sos_request_id, source,
+              objet, lieu_adresse, lieu_code_postal, lieu_ville, delai_execution,
+              retenue_garantie_centiemes, remise_centiemes, remise_centimes,
+              acompte_centiemes, acompte_centimes, acompte_nature, validite_jours,
+              pour_qui, pour_qui_client, chantier_neuf_tva, engage_decennale, cout_devis_centimes,
+              dechets_concerne, dechets_quantite_milliemes, dechets_unite, dechets_flux,
+              dechets_sur_place, dechets_lieux, dechets_sans_depot, dechets_cout_centimes,
+              energie_travaux, energie_sans_label, energie_sous_traitance, energie_sous_traitants,
+              chantier_neuf_conso, acompte_a_la_signature)
+      select coalesce(p_nouveau, gen_random_uuid()), d.pro_id, d.id, v_g,
+             d.client_id, d.quote_request_id, d.sos_request_id, d.source,
+             d.objet, d.lieu_adresse, d.lieu_code_postal, d.lieu_ville, d.delai_execution,
+             d.retenue_garantie_centiemes, d.remise_centiemes, d.remise_centimes,
+             d.acompte_centiemes, d.acompte_centimes, d.acompte_nature, d.validite_jours,
+             d.pour_qui, d.pour_qui_client, d.chantier_neuf_tva, d.engage_decennale, d.cout_devis_centimes,
+             d.dechets_concerne, d.dechets_quantite_milliemes, d.dechets_unite, d.dechets_flux,
+             d.dechets_sur_place, d.dechets_lieux, d.dechets_sans_depot, d.dechets_cout_centimes,
+             d.energie_travaux, d.energie_sans_label, d.energie_sous_traitance, d.energie_sous_traitants,
+             nullif(d.chantier_neuf_conso, true), nullif(d.acompte_a_la_signature, true)
+        from public.devis d
+       where d.id = p_devis and public.est_mon_entreprise(d.pro_id)
+      returning id into v_version;
+      -- 5. Ses lignes, dans l'ordre de la page, `ordre` renuméroté.
+      insert into public.devis_lignes
+             (devis_id, ordre, generation, urgence,
+              type, designation, quantite_milliemes, unite, prix_unitaire_centimes, taux_tva_centiemes,
+              offert, main_oeuvre, fourniture_non_comprise, surface_sol_milliemes, surface_murs_milliemes)
+      select v_version, l.n * 1000, v_g + l.n, false,
+             l.type, l.designation, l.quantite_milliemes, l.unite, l.prix_unitaire_centimes, l.taux_tva_centiemes,
+             l.offert, l.main_oeuvre, l.fourniture_non_comprise, l.surface_sol_milliemes, l.surface_murs_milliemes
+        from (select x.*, row_number() over (order by x.ordre, x.id) as n
+                from public.devis_lignes x where x.devis_id = p_devis) l
+       order by l.n;
+      v_existante := false;
+    exception
+      -- 6. Les refus des gardes existantes, relevés avec SA phrase. Une version
+      --    née ENTRE-TEMPS (un second appui) passe avant tout refus.
+      when unique_violation or sqlstate 'OP013' or sqlstate 'OP017' or sqlstate 'OP020' then
+        v_code := sqlstate;
+        select v.id into v_version from public.devis v
+         where v.remplace_id = p_devis and public.est_mon_entreprise(v.pro_id);
+        if v_version is null then
+          case v_code
+            when 'OP013' then
+              raise exception 'Une fiche ou une demande liée à ce devis n’est plus à vous : faites plutôt un nouveau devis. Rien n’a été préparé.'
+                using errcode = 'OP036', detail = 'lien_autre';
+            when 'OP017' then
+              raise exception 'La demande ou l’urgence liée à ce devis a déjà vingt devis : la nouvelle version ne peut pas y être liée. Faites plutôt un nouveau devis. Rien n’a été préparé.'
+                using errcode = 'OP036', detail = 'demande_pleine';
+            when 'OP020' then
+              raise exception 'Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : la nouvelle version ne peut pas y être rattachée. Rien n’a été préparé.'
+                using errcode = 'OP036', detail = 'blocage';
+            else
+              raise;
+          end case;
+        end if;
+    end;
+  end if;
+
+  -- 7. Ce que l'ancien avait et que la nouvelle n'a pas se lit dans
+  --    `rangement_du_devis` (clé `ancien`), à chaque ouverture : pas ici.
+  select jsonb_build_object('id', n.id, 'statut', n.statut, 'existante', v_existante)
+    into v_rendu from public.devis n where n.id = v_version;
+  return v_rendu;
+end;
+$$;
+revoke all on function public.refaire_devis(uuid, uuid) from public, anon;
+grant execute on function public.refaire_devis(uuid, uuid) to authenticated;
+
+comment on function public.refaire_devis(uuid, uuid) is
+  'Prépare la nouvelle version d’un devis validé de l’entreprise de l’appelant : un brouillon relié à l’ancien, '
+  'ses lignes dans l’ordre de la page. Rend { id, statut, existante } ; une version qui existe déjà est rendue '
+  'telle quelle, quel que soit l’identifiant proposé. L’ancien n’est jamais écrit. OP027 (pas le vôtre), OP036 '
+  '(non_valide, accepte, lien_autre, demande_pleine, blocage). Security invoker : la RLS et les droits de colonne '
+  'tiennent. Section 58.2 (lot 2c, étape 2c-5b).';
 
 -- --------------------------------------------------------------------------
 --  42. L'EXPORT RGPD — et pourquoi il est le DERNIER

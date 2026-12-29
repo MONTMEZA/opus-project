@@ -176,7 +176,7 @@ valeurs-jugees: 201
 | liste_fermee_attendu_t = t
 | liste_fermee_attendu_t = t
 | colonnes_interdites_attendu_0 = 0
-| check_attendu_46 = 46
+| check_attendu_47 = 47
 | non_suffixees_attendu_0 = 0
 | numerotees_attendu_0 = 0
 | prix_attendu_1000 = 1000
@@ -419,10 +419,10 @@ valeurs-jugees: 201
 |
 | ROLLBACK
 |
-| === 1. LES COLONNES — la liste FERMÉE (cahier §2.2-2.4, plus `generation`, 49.5 bis, plus les CONDITIONS du lot 2a, 49.4 bis : neuf sur devis, une sur devis_tva, plus « À QUEL TITRE » ET LE CHANTIER, 2b-2, 49.4 ter : cinq sur devis, toutes nullables, plus 2b-3 : la RÉPARATION URGENTE sur une ligne, 49.3 bis, not null, et la DÉCENNALE et le MOMENT DE L’ACOMPTE sur devis, 49.4 quater, nullables, plus 2b-4 : le PRIX DU DEVIS LUI-MÊME sur devis, 49.4 quinquies, nullable, plus 2b-5 : les DÉCHETS DU CHANTIER sur devis, 49.4 sexies, huit nullables dont trois TABLEAUX, lus par leur udt_name (_text, _uuid : data_type ne dit que « ARRAY »), plus 2b-6 : les TRAVAUX D’ÉNERGIE ET LE LABEL RGE sur devis, 49.4 septies, quatre nullables dont trois TABLEAUX, plus 2c-3b-1 : le NUMÉRO D’UN DEVIS VALIDÉ sur devis, 49.4 octies, quatre nullables — annee, rang, numero, remis_le —, que seule `valider_devis` écrit — 52 colonnes sur devis) ===
+| === 1. LES COLONNES — la liste FERMÉE (cahier §2.2-2.4, plus `generation`, 49.5 bis, plus les CONDITIONS du lot 2a, 49.4 bis : neuf sur devis, une sur devis_tva, plus « À QUEL TITRE » ET LE CHANTIER, 2b-2, 49.4 ter : cinq sur devis, toutes nullables, plus 2b-3 : la RÉPARATION URGENTE sur une ligne, 49.3 bis, not null, et la DÉCENNALE et le MOMENT DE L’ACOMPTE sur devis, 49.4 quater, nullables, plus 2b-4 : le PRIX DU DEVIS LUI-MÊME sur devis, 49.4 quinquies, nullable, plus 2b-5 : les DÉCHETS DU CHANTIER sur devis, 49.4 sexies, huit nullables dont trois TABLEAUX, lus par leur udt_name (_text, _uuid : data_type ne dit que « ARRAY »), plus 2b-6 : les TRAVAUX D’ÉNERGIE ET LE LABEL RGE sur devis, 49.4 septies, quatre nullables dont trois TABLEAUX, plus 2c-3b-1 : le NUMÉRO D’UN DEVIS VALIDÉ sur devis, 49.4 octies, quatre nullables — annee, rang, numero, remis_le —, que seule `valider_devis` écrit, plus 2c-5b : LE DEVIS QUE CELUI-CI REMPLACE sur devis, 49.4 nonies, trois nullables — remplace_id, que seule `refaire_devis` pose, à la création, et remplace_numero, remplace_jour, que le déclencheur de 58.1 copie — 55 colonnes sur devis) ===
 | table_name | liste_fermee_attendu_t | colonnes
 | ----
-| devis | t | 52
+| devis | t | 55
 | devis_lignes | t | 18
 | devis_tva | t | 6
 |
@@ -431,10 +431,10 @@ valeurs-jugees: 201
 | 0
 |
 |
-| === 2. LES CONTRAINTES — 46 check (23 du lot 1, neuf du lot 2a : acompte, acompte_nature, acompte_une_forme, calculs, remise, remise_une_forme, validite, tva_remise, tva_vide ; une de 2b-2 : pour_qui ; une de 2b-3 : ligne_urgence ; une de 2b-4 : cout ; sept de 2b-5 : dechets_cout, dechets_flux, dechets_lieux, dechets_quantite, dechets_sans_depot, dechets_sur_place, dechets_unite ; trois de 2b-6 : energie_sans_label, energie_sous_traitants, energie_travaux ; une de 2c-3b-1 : remis — le numéro, l’année et la date d’un devis validé, tous vides sur un brouillon), toutes en _check, aucune numérotée ===
-| check_attendu_46 | non_suffixees_attendu_0 | numerotees_attendu_0
+| === 2. LES CONTRAINTES — 47 check (23 du lot 1, neuf du lot 2a : acompte, acompte_nature, acompte_une_forme, calculs, remise, remise_une_forme, validite, tva_remise, tva_vide ; une de 2b-2 : pour_qui ; une de 2b-3 : ligne_urgence ; une de 2b-4 : cout ; sept de 2b-5 : dechets_cout, dechets_flux, dechets_lieux, dechets_quantite, dechets_sans_depot, dechets_sur_place, dechets_unite ; trois de 2b-6 : energie_sans_label, energie_sous_traitants, energie_travaux ; une de 2c-3b-1 : remis — le numéro, l’année et la date d’un devis validé, tous vides sur un brouillon ; une de 2c-5b : remplace — un devis n’est pas sa propre nouvelle version), toutes en _check, aucune numérotée ===
+| check_attendu_47 | non_suffixees_attendu_0 | numerotees_attendu_0
 | ----
-| 46 | 0 | 0
+| 47 | 0 | 0
 |
 | -- les onze de devis_lignes, dans l'ordre où PostgreSQL les applique (designation < forme < offert < prix < quantite < surfaces < taux < total < type < unite < urgence)
 | contraintes_de_ligne
@@ -1412,7 +1412,7 @@ valeurs-jugees: 201
 | --- 27a. le motif : qui nomme les tables (prosrc + prosqlbody, guillemets dépliés, commentaires et chaînes retirés, AUCUN regard en avant)
 | liste_fermee_attendu_t | qui_les_nomme | definer_trois_attendu_t | qui_est_definer | admin_attendu_0
 | ----
-| t | public.fige_la_ligne_de_devis, public.fige_la_ventilation, public.fige_le_bloc, public.instantane_du_devis, public.mes_devis_en_liste, public.mes_donnees, public.motifs_refus_remise, public.rangement_du_devis, public.ranger_le_document, public.recalcule_devis, public.tient_la_suite_du_devis, public.tient_le_devis, public.valider_devis | t | ranger_le_document, recalcule_devis, valider_devis | 0
+| t | public.fige_la_ligne_de_devis, public.fige_la_ventilation, public.fige_le_bloc, public.instantane_du_devis, public.mes_devis_en_liste, public.mes_donnees, public.motifs_refus_remise, public.rangement_du_devis, public.ranger_le_document, public.recalcule_devis, public.refaire_devis, public.tient_la_suite_du_devis, public.tient_la_version_du_devis, public.tient_le_devis, public.valider_devis | t | ranger_le_document, recalcule_devis, valider_devis | 0
 |
 | --- 27b. sans texte : les fonctions security definer EXÉCUTABLES SANS COMPTE (par anon) — il n y en a aucune, et une seule suffit à rougir
 | definer_anon_attendu_aucune
@@ -1439,10 +1439,10 @@ valeurs-jugees: 201
 | ----
 | 0
 |
-| --- 27f. sans texte : les déclencheurs posés sur les trois tables (hors clés étrangères) — exactement les huit nommés (trg_tient_le_lien_du_devis depuis le lot S-b : un nouveau lien vers la demande d une personne en blocage, OP020 ; trg_recalcule_apres_reduction depuis le lot 2a : la réduction change, la ventilation se refait ; trg_fige_le_devis et trg_fige_la_ligne_de_devis depuis 2c-3b-1 : un devis validé ne se modifie plus, ni ses lignes ; trg_fige_la_ventilation depuis 2c-3b-3 : ni sa ventilation), et aucune règle sur elles
+| --- 27f. sans texte : les déclencheurs posés sur les trois tables (hors clés étrangères) — exactement les neuf nommés (trg_tient_le_lien_du_devis depuis le lot S-b : un nouveau lien vers la demande d une personne en blocage, OP020 ; trg_recalcule_apres_reduction depuis le lot 2a : la réduction change, la ventilation se refait ; trg_fige_le_devis et trg_fige_la_ligne_de_devis depuis 2c-3b-1 : un devis validé ne se modifie plus, ni ses lignes ; trg_fige_la_ventilation depuis 2c-3b-3 : ni sa ventilation ; trg_tient_la_version_du_devis depuis 2c-5b : le devis que celui-ci remplace, validé et de la même entreprise), et aucune règle sur elles
 | declencheurs_exacts_attendu_t | declencheurs | regles_sur_elles_attendu_0
 | ----
-| t | devis.trg_fige_le_devis, devis.trg_recalcule_apres_reduction, devis.trg_tient_le_devis, devis.trg_tient_le_lien_du_devis, devis_lignes.trg_fige_la_ligne_de_devis, devis_lignes.trg_recalcule_devis, devis_lignes.trg_tient_la_ligne_de_devis, devis_tva.trg_fige_la_ventilation | 0
+| t | devis.trg_fige_le_devis, devis.trg_recalcule_apres_reduction, devis.trg_tient_la_version_du_devis, devis.trg_tient_le_devis, devis.trg_tient_le_lien_du_devis, devis_lignes.trg_fige_la_ligne_de_devis, devis_lignes.trg_recalcule_devis, devis_lignes.trg_tient_la_ligne_de_devis, devis_tva.trg_fige_la_ventilation | 0
 |
 |
 | === 28. LES POLITIQUES — trois, les chaînes exactes COMPARÉES ===
@@ -1509,7 +1509,7 @@ valeurs-jugees: 201
 |
 | les_cinq_declencheurs_nommes
 | ----
-| trg_fige_la_ligne_de_devis, trg_fige_la_ventilation, trg_fige_le_devis, trg_recalcule_apres_reduction, trg_recalcule_devis, trg_tient_la_ligne_de_devis, trg_tient_le_devis, trg_tient_le_lien_du_devis
+| trg_fige_la_ligne_de_devis, trg_fige_la_ventilation, trg_fige_le_devis, trg_recalcule_apres_reduction, trg_recalcule_devis, trg_tient_la_ligne_de_devis, trg_tient_la_version_du_devis, trg_tient_le_devis, trg_tient_le_lien_du_devis
 |
 |
 | === 32. LA REQUÊTE TARDIVE (49.5 bis) — les formes qui se jouent l une après l autre ===

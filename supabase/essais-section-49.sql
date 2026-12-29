@@ -267,13 +267,13 @@ rollback;
 
 -- ==========================================================================
 \echo ''
-\echo '=== 1. LES COLONNES — la liste FERMÉE (cahier §2.2-2.4, plus `generation`, 49.5 bis, plus les CONDITIONS du lot 2a, 49.4 bis : neuf sur devis, une sur devis_tva, plus « À QUEL TITRE » ET LE CHANTIER, 2b-2, 49.4 ter : cinq sur devis, toutes nullables, plus 2b-3 : la RÉPARATION URGENTE sur une ligne, 49.3 bis, not null, et la DÉCENNALE et le MOMENT DE L’ACOMPTE sur devis, 49.4 quater, nullables, plus 2b-4 : le PRIX DU DEVIS LUI-MÊME sur devis, 49.4 quinquies, nullable, plus 2b-5 : les DÉCHETS DU CHANTIER sur devis, 49.4 sexies, huit nullables dont trois TABLEAUX, lus par leur udt_name (_text, _uuid : data_type ne dit que « ARRAY »), plus 2b-6 : les TRAVAUX D’ÉNERGIE ET LE LABEL RGE sur devis, 49.4 septies, quatre nullables dont trois TABLEAUX, plus 2c-3b-1 : le NUMÉRO D’UN DEVIS VALIDÉ sur devis, 49.4 octies, quatre nullables — annee, rang, numero, remis_le —, que seule `valider_devis` écrit — 52 colonnes sur devis) ==='
+\echo '=== 1. LES COLONNES — la liste FERMÉE (cahier §2.2-2.4, plus `generation`, 49.5 bis, plus les CONDITIONS du lot 2a, 49.4 bis : neuf sur devis, une sur devis_tva, plus « À QUEL TITRE » ET LE CHANTIER, 2b-2, 49.4 ter : cinq sur devis, toutes nullables, plus 2b-3 : la RÉPARATION URGENTE sur une ligne, 49.3 bis, not null, et la DÉCENNALE et le MOMENT DE L’ACOMPTE sur devis, 49.4 quater, nullables, plus 2b-4 : le PRIX DU DEVIS LUI-MÊME sur devis, 49.4 quinquies, nullable, plus 2b-5 : les DÉCHETS DU CHANTIER sur devis, 49.4 sexies, huit nullables dont trois TABLEAUX, lus par leur udt_name (_text, _uuid : data_type ne dit que « ARRAY »), plus 2b-6 : les TRAVAUX D’ÉNERGIE ET LE LABEL RGE sur devis, 49.4 septies, quatre nullables dont trois TABLEAUX, plus 2c-3b-1 : le NUMÉRO D’UN DEVIS VALIDÉ sur devis, 49.4 octies, quatre nullables — annee, rang, numero, remis_le —, que seule `valider_devis` écrit, plus 2c-5b : LE DEVIS QUE CELUI-CI REMPLACE sur devis, 49.4 nonies, trois nullables — remplace_id, que seule `refaire_devis` pose, à la création, et remplace_numero, remplace_jour, que le déclencheur de 58.1 copie — 55 colonnes sur devis) ==='
 -- ==========================================================================
 select t.table_name,
        string_agg(c.column_name || ':' || case when c.data_type = 'ARRAY' then c.udt_name else c.data_type end
                   || ':' || c.is_nullable, ',' order by c.ordinal_position)
          = case t.table_name
-             when 'devis' then 'id:uuid:NO,pro_id:uuid:NO,client_id:uuid:YES,quote_request_id:uuid:YES,sos_request_id:uuid:YES,source:text:NO,statut:text:NO,objet:text:YES,lieu_adresse:text:YES,lieu_code_postal:text:YES,lieu_ville:text:YES,delai_execution:text:YES,retenue_garantie_centiemes:integer:YES,total_ht_centimes:bigint:NO,total_tva_centimes:bigint:NO,total_ttc_centimes:bigint:NO,generation:bigint:NO,created_at:timestamp with time zone:NO,modifie_le:timestamp with time zone:NO,remise_centiemes:integer:YES,remise_centimes:bigint:YES,acompte_centiemes:integer:YES,acompte_centimes:bigint:YES,acompte_nature:text:YES,validite_jours:integer:YES,remise_ht_centimes:bigint:NO,acompte_ttc_centimes:bigint:NO,total_ttc_options_centimes:bigint:NO,pour_qui:text:YES,pour_qui_client:uuid:YES,chantier_neuf_conso:boolean:YES,chantier_neuf_conso_le:timestamp with time zone:YES,chantier_neuf_tva:boolean:YES,engage_decennale:boolean:YES,acompte_a_la_signature:boolean:YES,cout_devis_centimes:bigint:YES,dechets_concerne:boolean:YES,dechets_quantite_milliemes:bigint:YES,dechets_unite:text:YES,dechets_flux:_text:YES,dechets_sur_place:_text:YES,dechets_lieux:_uuid:YES,dechets_sans_depot:boolean:YES,dechets_cout_centimes:bigint:YES,energie_travaux:_text:YES,energie_sans_label:_text:YES,energie_sous_traitance:boolean:YES,energie_sous_traitants:_uuid:YES,annee:integer:YES,rang:integer:YES,numero:text:YES,remis_le:timestamp with time zone:YES'
+             when 'devis' then 'id:uuid:NO,pro_id:uuid:NO,client_id:uuid:YES,quote_request_id:uuid:YES,sos_request_id:uuid:YES,source:text:NO,statut:text:NO,objet:text:YES,lieu_adresse:text:YES,lieu_code_postal:text:YES,lieu_ville:text:YES,delai_execution:text:YES,retenue_garantie_centiemes:integer:YES,total_ht_centimes:bigint:NO,total_tva_centimes:bigint:NO,total_ttc_centimes:bigint:NO,generation:bigint:NO,created_at:timestamp with time zone:NO,modifie_le:timestamp with time zone:NO,remise_centiemes:integer:YES,remise_centimes:bigint:YES,acompte_centiemes:integer:YES,acompte_centimes:bigint:YES,acompte_nature:text:YES,validite_jours:integer:YES,remise_ht_centimes:bigint:NO,acompte_ttc_centimes:bigint:NO,total_ttc_options_centimes:bigint:NO,pour_qui:text:YES,pour_qui_client:uuid:YES,chantier_neuf_conso:boolean:YES,chantier_neuf_conso_le:timestamp with time zone:YES,chantier_neuf_tva:boolean:YES,engage_decennale:boolean:YES,acompte_a_la_signature:boolean:YES,cout_devis_centimes:bigint:YES,dechets_concerne:boolean:YES,dechets_quantite_milliemes:bigint:YES,dechets_unite:text:YES,dechets_flux:_text:YES,dechets_sur_place:_text:YES,dechets_lieux:_uuid:YES,dechets_sans_depot:boolean:YES,dechets_cout_centimes:bigint:YES,energie_travaux:_text:YES,energie_sans_label:_text:YES,energie_sous_traitance:boolean:YES,energie_sous_traitants:_uuid:YES,annee:integer:YES,rang:integer:YES,numero:text:YES,remis_le:timestamp with time zone:YES,remplace_id:uuid:YES,remplace_numero:text:YES,remplace_jour:date:YES'
              when 'devis_lignes' then 'id:uuid:NO,devis_id:uuid:NO,ordre:integer:NO,type:text:NO,designation:text:YES,quantite_milliemes:bigint:YES,unite:text:YES,prix_unitaire_centimes:bigint:YES,taux_tva_centiemes:integer:YES,total_centimes:bigint:YES,offert:boolean:NO,main_oeuvre:boolean:NO,fourniture_non_comprise:boolean:NO,surface_sol_milliemes:bigint:YES,surface_murs_milliemes:bigint:YES,generation:bigint:NO,modifie_le:timestamp with time zone:NO,urgence:boolean:NO'
              when 'devis_tva' then 'devis_id:uuid:NO,taux_tva_centiemes:integer:NO,base_centimes:bigint:NO,tva_centimes:bigint:NO,nb_lignes:integer:NO,remise_centimes:bigint:NO'
            end as liste_fermee_attendu_t,
@@ -291,9 +291,9 @@ select count(*) as colonnes_interdites_attendu_0
 
 -- ==========================================================================
 \echo ''
-\echo '=== 2. LES CONTRAINTES — 46 check (23 du lot 1, neuf du lot 2a : acompte, acompte_nature, acompte_une_forme, calculs, remise, remise_une_forme, validite, tva_remise, tva_vide ; une de 2b-2 : pour_qui ; une de 2b-3 : ligne_urgence ; une de 2b-4 : cout ; sept de 2b-5 : dechets_cout, dechets_flux, dechets_lieux, dechets_quantite, dechets_sans_depot, dechets_sur_place, dechets_unite ; trois de 2b-6 : energie_sans_label, energie_sous_traitants, energie_travaux ; une de 2c-3b-1 : remis — le numéro, l’année et la date d’un devis validé, tous vides sur un brouillon), toutes en _check, aucune numérotée ==='
+\echo '=== 2. LES CONTRAINTES — 47 check (23 du lot 1, neuf du lot 2a : acompte, acompte_nature, acompte_une_forme, calculs, remise, remise_une_forme, validite, tva_remise, tva_vide ; une de 2b-2 : pour_qui ; une de 2b-3 : ligne_urgence ; une de 2b-4 : cout ; sept de 2b-5 : dechets_cout, dechets_flux, dechets_lieux, dechets_quantite, dechets_sans_depot, dechets_sur_place, dechets_unite ; trois de 2b-6 : energie_sans_label, energie_sous_traitants, energie_travaux ; une de 2c-3b-1 : remis — le numéro, l’année et la date d’un devis validé, tous vides sur un brouillon ; une de 2c-5b : remplace — un devis n’est pas sa propre nouvelle version), toutes en _check, aucune numérotée ==='
 -- ==========================================================================
-select count(*) as check_attendu_46,
+select count(*) as check_attendu_47,
        count(*) filter (where conname !~ '_check$') as non_suffixees_attendu_0,
        count(*) filter (where conname ~ '_check[0-9]+$') as numerotees_attendu_0
   from pg_constraint
@@ -1301,6 +1301,19 @@ select t as table_,
 -- Aucune `definer` de plus : la liste `definer` ne change pas. (`devis_suites`
 -- elle-même n'est pas vue par le motif — le trait de soulignement est une
 -- lettre de mot —, et les fonctions pures de 57.1 ne lisent aucune table.)
+--
+-- ET À 2c-5b (section 58, décidé au commit du schéma ; plan 2c-5b §4.1) :
+-- DEUX fonctions de plus nomment les tables du devis. `refaire_devis()` LIT
+-- l'ancien devis et ses lignes, et ÉCRIT un brouillon neuf et sa copie des
+-- lignes : `security invoker` — la RLS et les droits de COLONNE de 49.7
+-- valent pour elle (c'est pourquoi `remplace_id` entre dans le `grant
+-- insert`, et lui seul) —, sa garde OP027 écrite dans sa première lecture.
+-- `tient_la_version_du_devis()`, le déclencheur de 58.1, lit l'ancien devis
+-- pour refuser un lien vers autre chose qu'un devis validé de la même
+-- entreprise, et copie son numéro et son jour : `security invoker`, une
+-- fonction de déclencheur appelable par personne (section 43). Aucune
+-- `definer` de plus : la liste `definer`, 27b et 27c ne changent pas. Et 27f
+-- gagne son déclencheur, `devis.trg_tient_la_version_du_devis`.
 \echo '--- 27a. le motif : qui nomme les tables (prosrc + prosqlbody, guillemets dépliés, commentaires et chaînes retirés, AUCUN regard en avant)'
 with corps as (
   select n.nspname, p.proname, p.prosecdef,
@@ -1316,7 +1329,7 @@ with corps as (
    where n.nspname not in ('pg_catalog', 'information_schema') and n.nspname !~ '^pg_' and p.prokind in ('f', 'p')
 )
 select string_agg(nspname || '.' || proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M')
-         = 'public.fige_la_ligne_de_devis, public.fige_la_ventilation, public.fige_le_bloc, public.instantane_du_devis, public.mes_devis_en_liste, public.mes_donnees, public.motifs_refus_remise, public.rangement_du_devis, public.ranger_le_document, public.recalcule_devis, public.tient_la_suite_du_devis, public.tient_le_devis, public.valider_devis' as liste_fermee_attendu_t,
+         = 'public.fige_la_ligne_de_devis, public.fige_la_ventilation, public.fige_le_bloc, public.instantane_du_devis, public.mes_devis_en_liste, public.mes_donnees, public.motifs_refus_remise, public.rangement_du_devis, public.ranger_le_document, public.recalcule_devis, public.refaire_devis, public.tient_la_suite_du_devis, public.tient_la_version_du_devis, public.tient_le_devis, public.valider_devis' as liste_fermee_attendu_t,
        string_agg(nspname || '.' || proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M') as qui_les_nomme,
        string_agg(proname, ', ' order by proname) filter (where src ~* '\m(public\s*\.\s*)?devis(_lignes|_tva)?\M' and prosecdef)
          = 'ranger_le_document, recalcule_devis, valider_devis' as definer_trois_attendu_t,
@@ -1381,9 +1394,9 @@ select count(distinct v.oid) as vues_ou_regles_attendu_0
   join pg_class v on v.oid = r.ev_class
  where d.refobjid in ('public.devis'::regclass, 'public.devis_lignes'::regclass, 'public.devis_tva'::regclass)
    and v.oid not in ('public.devis'::regclass, 'public.devis_lignes'::regclass, 'public.devis_tva'::regclass);
-\echo '--- 27f. sans texte : les déclencheurs posés sur les trois tables (hors clés étrangères) — exactement les huit nommés (trg_tient_le_lien_du_devis depuis le lot S-b : un nouveau lien vers la demande d une personne en blocage, OP020 ; trg_recalcule_apres_reduction depuis le lot 2a : la réduction change, la ventilation se refait ; trg_fige_le_devis et trg_fige_la_ligne_de_devis depuis 2c-3b-1 : un devis validé ne se modifie plus, ni ses lignes ; trg_fige_la_ventilation depuis 2c-3b-3 : ni sa ventilation), et aucune règle sur elles'
+\echo '--- 27f. sans texte : les déclencheurs posés sur les trois tables (hors clés étrangères) — exactement les neuf nommés (trg_tient_le_lien_du_devis depuis le lot S-b : un nouveau lien vers la demande d une personne en blocage, OP020 ; trg_recalcule_apres_reduction depuis le lot 2a : la réduction change, la ventilation se refait ; trg_fige_le_devis et trg_fige_la_ligne_de_devis depuis 2c-3b-1 : un devis validé ne se modifie plus, ni ses lignes ; trg_fige_la_ventilation depuis 2c-3b-3 : ni sa ventilation ; trg_tient_la_version_du_devis depuis 2c-5b : le devis que celui-ci remplace, validé et de la même entreprise), et aucune règle sur elles'
 select string_agg(c.relname || '.' || t.tgname, ', ' order by c.relname, t.tgname)
-         = 'devis.trg_fige_le_devis, devis.trg_recalcule_apres_reduction, devis.trg_tient_le_devis, devis.trg_tient_le_lien_du_devis, devis_lignes.trg_fige_la_ligne_de_devis, devis_lignes.trg_recalcule_devis, devis_lignes.trg_tient_la_ligne_de_devis, devis_tva.trg_fige_la_ventilation' as declencheurs_exacts_attendu_t,
+         = 'devis.trg_fige_le_devis, devis.trg_recalcule_apres_reduction, devis.trg_tient_la_version_du_devis, devis.trg_tient_le_devis, devis.trg_tient_le_lien_du_devis, devis_lignes.trg_fige_la_ligne_de_devis, devis_lignes.trg_recalcule_devis, devis_lignes.trg_tient_la_ligne_de_devis, devis_tva.trg_fige_la_ventilation' as declencheurs_exacts_attendu_t,
        string_agg(c.relname || '.' || t.tgname, ', ' order by c.relname, t.tgname) as declencheurs,
        (select count(*) from pg_rewrite r
          where r.ev_class in ('public.devis'::regclass, 'public.devis_lignes'::regclass, 'public.devis_tva'::regclass)) as regles_sur_elles_attendu_0

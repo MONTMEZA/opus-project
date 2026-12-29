@@ -1031,10 +1031,11 @@ select p.proname as fonction, c.relname as table_nommee
    and p.prosrc ~* ('public\.' || c.relname || '\M')
  order by 1, 2;
 
-\echo '--- L1 bis. Les fonctions INVOKER (déclencheurs compris) dont le corps nomme `users` ou une fiche pro sont EXACTEMENT ces neuf, chacune appelée en M12 ou en M12 bis, sauf la neuvième — après M2, une colonne fermée nommée par l une d elles la ferait échouer EN ENTIER (relecture M2, BASE-1 et APP-M2-2 ; attendu : ajoute_au_portfolio, artisans_urgence, emetteur_incomplet, est_un_pro, exige_un_compte_pro, fil_filtre, mes_conversations, tient_l_urgence, tient_le_compteur_de_devis)'
+\echo '--- L1 bis. Les fonctions INVOKER (déclencheurs compris) dont le corps nomme `users` ou une fiche pro sont EXACTEMENT ces dix, chacune appelée en M12 ou en M12 bis, sauf les deux dernières venues — après M2, une colonne fermée nommée par l une d elles la ferait échouer EN ENTIER (relecture M2, BASE-1 et APP-M2-2 ; attendu : ajoute_au_portfolio, artisans_urgence, emetteur_incomplet, est_un_pro, exige_un_compte_pro, fil_filtre, mes_conversations, refaire_devis, tient_l_urgence, tient_le_compteur_de_devis)'
 \echo '    (la neuvième depuis 2c-3b-1, section 55 : le déclencheur du compteur des numéros de devis ne lit que professional_profiles.id, une colonne OUVERTE,'
 \echo '     pour reconnaître la cascade de la suppression du compte ; aucun client n écrit le compteur — seule valider_devis, definer, et la cascade —,'
-\echo '     et l essai 55 l appelle, cas 10 et 11)'
+\echo '     et l essai 55 l appelle, cas 10 et 11 ; la dixième depuis 2c-5b, section 58 : refaire_devis prend la fiche de l appelant pour key share avant tout, comme'
+\echo '     valider_devis, et n en lit que l identifiant, une colonne OUVERTE ; un compte connecté l appelle pour de vrai dans l essai 58)'
 select p.proname as fonction
   from pg_proc p
   join pg_namespace n on n.oid = p.pronamespace

@@ -644,9 +644,9 @@ valeurs-jugees: 55
 | --- et chaque colonne attendue existe (une faute de frappe ici ne passerait pas)
 | colonnes_attendues_trouvees | colonnes_trouvees_attendu_t
 | ----
-| 55 | t
+| 58 | t
 |
-|     attendu : 55 (34 jusqu’à 2b-1, les cinq colonnes de 49.4 ter, les trois de 2b-3, la colonne de 2b-4, les huit de 2b-5, et les quatre de 2b-6) ; colonnes_trouvees_attendu_t t
+|     attendu : 58 (34 jusqu’à 2b-1, les cinq colonnes de 49.4 ter, les trois de 2b-3, la colonne de 2b-4, les huit de 2b-5, les quatre de 2b-6, et les trois de 2c-5b) ; colonnes_trouvees_attendu_t t
 | table_devis_insert | table_devis_update | table_devis_select | table_devis_delete | tva_select | tva_update | droits_de_table_attendu_t
 | ----
 | f | f | t | t | t | f | t
@@ -665,10 +665,11 @@ valeurs-jugees: 55
 | ----
 | trg_fige_le_devis | f
 | trg_recalcule_apres_reduction | t
+| trg_tient_la_version_du_devis | f
 | trg_tient_le_devis | f
 | trg_tient_le_lien_du_devis | f
 |
-|     attendu : trg_fige_le_devis f ; trg_recalcule_apres_reduction t ; trg_tient_le_devis f ; trg_tient_le_lien_du_devis f
+|     attendu : trg_fige_le_devis f ; trg_recalcule_apres_reduction t ; trg_tient_la_version_du_devis f ; trg_tient_le_devis f ; trg_tient_le_lien_du_devis f
 |     (trg_fige_le_devis depuis 2c-3b-1, section 55 : un devis validé ne se modifie plus ; il passe EN TÊTE, l ordre des noms
 |      en collation C fait l ordre des déclencheurs « before », et le figeage doit venir avant tout le reste)
 |

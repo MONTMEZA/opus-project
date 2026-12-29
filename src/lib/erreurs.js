@@ -273,6 +273,11 @@ export const MESSAGES_CONTRAINTE = Object.freeze({
      2c-3b, §3.6, mot pour mot. */
   devis_remis_check: 'le numéro et la date d’un devis validé sont posés par la base : cette version d’Opus ne peut pas '
     + 'les écrire.',
+  /* 2c-5b (49.4 nonies) : le lien d'une nouvelle version vers l'ancien
+     devis. La base pose les deux copies avec le lien (58.1) : seul un client
+     modifié, qui proposerait l'identifiant de l'ancien pour la nouvelle
+     version, peut lire cette phrase. */
+  devis_remplace_check: 'un devis n’est pas sa propre nouvelle version.',
   /* 2b-5 (49.4 sexies) : les déchets du chantier (annexe A.8 du cahier). La
      carte refuse « 0 » AVANT d'envoyer (`versQuantiteDesDechets`,
      `versCoutDesDechets`, avec les deux premières phrases) ; les listes et

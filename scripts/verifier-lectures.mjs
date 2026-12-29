@@ -1163,10 +1163,16 @@ verifier('aucune table de `public` ne naît d’un `create table … as` (une co
    devis, nomme `professional_profiles` pour reconnaître la cascade de la
    suppression du compte (`p.id = old.pro_id`) — `id`, une colonne OUVERTE ;
    aucun client n'écrit le compteur (seules `valider_devis` et la cascade).
-   L'essai 51d (L1 bis) en compte désormais neuf, et l'essai 55 l'appelle
-   (cas 10 et 11). */
+   L'essai 51d (L1 bis) en compte neuf depuis, et l'essai 55 l'appelle
+   (cas 10 et 11).
+   2c-5b (section 58, décidé au commit du schéma ; plan 2c-5b §4.1) :
+   `refaire_devis`, « Faire une nouvelle version », prend la fiche de
+   l'appelant `for key share` avant tout, comme `valider_devis` — sans quoi
+   elle s'interbloquerait avec la suppression du compte —, et n'en lit que
+   l'identifiant, une colonne OUVERTE. L'essai 51d en compte désormais dix. */
 const INVOKER_LECTRICES = ['ajoute_au_portfolio', 'artisans_urgence', 'emetteur_incomplet', 'est_un_pro',
-  'exige_un_compte_pro', 'fil_filtre', 'mes_conversations', 'tient_l_urgence', 'tient_le_compteur_de_devis'];
+  'exige_un_compte_pro', 'fil_filtre', 'mes_conversations', 'refaire_devis', 'tient_l_urgence',
+  'tient_le_compteur_de_devis'];
 const invokerTrouvees = new Map();
 for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:"?public"?\s*\.\s*)?"?(\w+)"?\s*\(/gi)) {
   const reste = sql.slice(m.index);

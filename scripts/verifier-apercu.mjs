@@ -463,8 +463,14 @@ const AJOUTS_VIDES_DES_ENTREES = Object.freeze({ lieux: [], labels: [], sousTrai
    d'un devis validé —, vides pour les 237 cas, qui sont des brouillons :
    `generer-cas-remise` les y a rangées, à `null`, et RIEN d'autre (relu par
    script : 948 clés, 237 × 4). Ce commentaire annonçait le numéro « en
-   2c-3a » : 2c-3a ne l'a pas appris, c'est 2c-3b-1. */
-const AJOUTS_VIDES_DES_CAS_REMISE = Object.freeze({ annee: null, rang: null, numero: null, remisLe: null });
+   2c-3a » : 2c-3a ne l'a pas appris, c'est 2c-3b-1. Et, depuis 2c-5b
+   (section 49.4 nonies), les trois colonnes du devis que celui-ci
+   REMPLACE — vides pour les 237 cas, dont aucun n'est une nouvelle version :
+   711 clés à `null` (237 × 3), et rien d'autre (relu par script). */
+const AJOUTS_VIDES_DES_CAS_REMISE = Object.freeze({
+  annee: null, rang: null, numero: null, remisLe: null,
+  remplaceId: null, remplaceNumero: null, remplaceJour: null,
+});
 /* LE JUMEAU POUR `supabase/cas-instantane.json` (2c-3b-1, cahier 2c-3b §3.6) :
    ce fichier range les LECTURES brutes du téléphone (`lectures.devis` est
    un `select *` de `devis`, aux noms de la base), et `generer-cas-instantane`
@@ -473,8 +479,14 @@ const AJOUTS_VIDES_DES_CAS_REMISE = Object.freeze({ annee: null, rang: null, num
    la sortie de la base, J.1) : le registre ne retire rien. Il DÉCLARE ce
    que ces colonnes valent dans chaque cas, et J.1 l'exige — un numéro, une
    date ou un rang posés sur un cas de la parité diraient qu'un générateur
-   a joué une validation que le miroir ne sait pas encore lire. */
-const AJOUTS_VIDES_DES_LECTURES_INSTANTANE = Object.freeze({ annee: null, rang: null, numero: null, remis_le: null });
+   a joué une validation que le miroir ne sait pas encore lire. Et, depuis
+   2c-5b, les trois colonnes de 49.4 nonies, vides elles aussi : aucun des
+   36 cas n'est une nouvelle version, et l'instantané ne les porte pas (la
+   page ne dit pas « fait suite à » : c'est 2c-5c). */
+const AJOUTS_VIDES_DES_LECTURES_INSTANTANE = Object.freeze({
+  annee: null, rang: null, numero: null, remis_le: null,
+  remplace_id: null, remplace_numero: null, remplace_jour: null,
+});
 /* LE REGISTRE DES AJOUTS VIDES (étape 0 de M2, critique ECT-21 a) : chaque
    `AJOUTS_VIDES_*` de ce fichier y est nommé, et B.15 exige, EN DUR, que
    chacune de leurs valeurs soit `null` ou `[]`. Sans cela, déclarer
@@ -12950,16 +12962,18 @@ await sousGarde('J.1', async () => {
     r0.ok && canon(r0.faits) !== canon(faux.base) && egal(cheminsQuiDifferent(r0.faits, faux.base), ['devis.objet']),
     r0.ok ? JSON.stringify(cheminsQuiDifferent(r0.faits, faux.base)) : JSON.stringify(r0));
   /* LE REGISTRE JUMEAU (2c-3b-1) : `lectures.devis` est un `select *` — il
-     porte les colonnes du schéma, les quatre de 49.4 octies comprises, et
-     chacune des clés du registre y vaut sa valeur vide, dans chaque cas. */
+     porte les colonnes du schéma, les quatre de 49.4 octies et (2c-5b) les
+     trois de 49.4 nonies comprises, et chacune des clés du registre y vaut
+     sa valeur vide, dans chaque cas. */
   const nouvelles = Object.entries(AJOUTS_VIDES_DES_LECTURES_INSTANTANE);
   const horsRegistre = LES_CAS_INSTANTANE.flatMap((c) => nouvelles
     .filter(([k, v]) => !(c.lectures && c.lectures.devis && Object.prototype.hasOwnProperty.call(c.lectures.devis, k)
       && canon(c.lectures.devis[k]) === canon(v)))
     .map(([k]) => `cas ${c.n} : ${k} = ${JSON.stringify(c.lectures && c.lectures.devis ? c.lectures.devis[k] : undefined)}`));
   verifier(`J.1 les lectures du devis des ${LES_CAS_INSTANTANE.length} cas portent les ${nouvelles.length} colonnes de 49.4 octies `
-    + '(annee, rang, numero, remis_le), chacune à sa valeur vide (AJOUTS_VIDES_DES_LECTURES_INSTANTANE) : la parité ne joue que '
-    + 'des brouillons', LES_CAS_INSTANTANE.length > 0 && nouvelles.length === 4 && horsRegistre.length === 0,
+    + '(annee, rang, numero, remis_le) et de 49.4 nonies (remplace_id, remplace_numero, remplace_jour), chacune à sa valeur vide '
+    + '(AJOUTS_VIDES_DES_LECTURES_INSTANTANE) : la parité ne joue que des brouillons, dont aucun n’est une nouvelle version',
+  LES_CAS_INSTANTANE.length > 0 && nouvelles.length === 7 && horsRegistre.length === 0,
   horsRegistre.slice(0, 5).join(' | '));
 });
 

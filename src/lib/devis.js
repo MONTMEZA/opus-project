@@ -221,7 +221,7 @@ export const CONTRAINTES_LIGNE = Object.freeze([
   'devis_ligne_urgence_check',
 ]);
 
-/** Les trente contraintes de `devis`, triées de même (dix au lot 1, sept
+/** Les trente et une contraintes de `devis`, triées de même (dix au lot 1, sept
  *  au lot 2a, une à 2b-2 : la réponse « à quel titre » ; une à 2b-4 : le
  *  prix du devis lui-même, `devis_cout_check`, rangée entre `calculs` et
  *  `delai` — PostgreSQL nomme la première dans cet ordre, et une ligne à
@@ -232,7 +232,9 @@ export const CONTRAINTES_LIGNE = Object.freeze([
  *  rangées entre `delai` et `lieu` — « de » vient avant « en », et « sa »,
  *  « so », « tr » dans cet ordre ; une à 2c-3b-1 : `devis_remis_check`, la
  *  forme du numéro et de la date d'un devis validé, que la base seule pose —
- *  rangée entre `pour_qui` et `remise`, « remis » vient avant « remise »).
+ *  rangée entre `pour_qui` et `remise`, « remis » vient avant « remise » ;
+ *  une à 2c-5b : `devis_remplace_check`, le lien vers l'ancien devis et les
+ *  deux copies que la base seule pose, rangée entre `remise` et `retenue`).
  *  `validerDevis()` teste celles qui portent sur ce que l'artisan écrit ;
  *  `devis_plafond_check` est tenu par `totauxDevis()` ;
  *  `devis_totaux_check` et `devis_calculs_check` par la base seule. */
@@ -262,6 +264,7 @@ export const CONTRAINTES_DEVIS = Object.freeze([
   'devis_remis_check',
   'devis_remise_check',
   'devis_remise_une_forme_check',
+  'devis_remplace_check',
   'devis_retenue_check',
   'devis_source_check',
   'devis_statut_check',
@@ -2060,6 +2063,16 @@ export function rowToDevis(d) {
     rang: nombreOuNul(d.rang),
     numero: d.numero ?? null,
     remisLe: d.remis_le ?? null,
+    /* 2c-5b (49.4 nonies) : l'ancien devis validé dont celui-ci est la
+       NOUVELLE VERSION — son identifiant, puis son numéro et le jour de sa
+       validation, COPIÉS PAR LA BASE à la création (`refaire_devis`, section
+       58) : ils restent quand l'ancien est supprimé. Les trois vides sur
+       tout autre devis. HORS de `CHAMPS_DEVIS` : l'application les lit, elle
+       ne les envoie jamais — le lien ne se change pas, et les deux copies
+       ne sont dans aucun droit (42501 sur la requête entière). */
+    remplaceId: d.remplace_id ?? null,
+    remplaceNumero: d.remplace_numero ?? null,
+    remplaceJour: d.remplace_jour ?? null,
     generation: nombreOuNul(d.generation),
     createdAt: d.created_at ?? null,
     modifieLe: d.modifie_le ?? null,

@@ -946,6 +946,22 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
      « Vos tarifs et vos prix » reste vrai : aucune ne rend un montant (une
      case, des dates, la réponse notée), et chacune ne rend que les devis de
      celui qui l'appelle. */
+  /* …ET LA SECTION 58 DEPUIS 2c-5b (décidé au commit du schéma ; plan 2c-5b
+     §1, C20, et §4.1) :
+       - `refaire_devis`, « Faire une nouvelle version », entre dans la liste
+         « devis » : elle lit SON devis validé et ses lignes, et en écrit la
+         copie dans un brouillon — `security invoker`, la RLS et les droits de
+         colonne tiennent, sa garde OP027 dans sa première lecture. Elle lit
+         le VRAI devis, jamais son bloc figé (la liste des blocs ne bouge
+         pas) ;
+       - `tient_la_version_du_devis`, le déclencheur de `devis.remplace_id`,
+         entre dans la liste « devis » (il lit le statut, le numéro et le jour
+         de l'ancien) et dans celle des réponses (`devis_suites` : on ne
+         refait pas un devis que le client a accepté) — `security invoker`,
+         appelable par personne, il ne rend rien.
+     « Vos tarifs et vos prix » reste vrai : `refaire_devis` rend un
+     identifiant, un état et « existe déjà », jamais un montant, et tout ce
+     qu'elle lit et écrit est à celui qui l'appelle. */
   const LISTES = [
     { tables: /\b(emetteur_assurances|emetteur)\b/,
       permises: ['tient_l_emetteur', 'tient_l_assurance', 'emetteur_incomplet', 'mes_donnees', 'motifs_refus_remise', 'instantane_du_devis',
@@ -964,7 +980,9 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
            `security invoker`, appelable par personne. */
         'fige_la_ventilation',
         /* 2c-5a (section 57) : la case d'un devis, et le déclencheur des réponses. */
-        'rangement_du_devis', 'tient_la_suite_du_devis'] },
+        'rangement_du_devis', 'tient_la_suite_du_devis',
+        /* 2c-5b (section 58) : la copie d'un devis validé en brouillon, et le déclencheur de son lien. */
+        'refaire_devis', 'tient_la_version_du_devis'] },
     /* LA QUATRIÈME, au lot P (section 50) : les phrases et les prix de
        référence de la base de postes. Son déclencheur et l'export, rien
        d'autre — ni une fonction `admin_*`, ni une fonction de la section 49.
@@ -1014,9 +1032,11 @@ const LIRE_OU_VOIR = /(^|[^\p{L}])(lire|lisent|lit|lisibles?|voir|voit|voient|co
        SON client : ses lecteurs sont la fiche (`rangement_du_devis`), la
        liste (`mes_devis_en_liste`) et l'export. Le déclencheur
        `tient_la_suite_du_devis` ne la NOMME pas (il ne lit que NEW et OLD) :
-       il n'y est pas, exprès. */
+       il n'y est pas, exprès. Depuis 2c-5b (section 58),
+       `tient_la_version_du_devis` la lit : on ne refait pas un devis que le
+       client a accepté. */
     { tables: /\bdevis_suites\b/,
-      permises: ['rangement_du_devis', 'mes_devis_en_liste', 'mes_donnees'] },
+      permises: ['rangement_du_devis', 'mes_devis_en_liste', 'mes_donnees', 'tient_la_version_du_devis'] },
   ];
   const sansCommentairesSql = (t) => {
     let sortie = '';
@@ -3346,6 +3366,26 @@ console.log('\nÉtape 2b-2 — la déclaration sur l’honneur, à quel titre, l
     created_at: 'une date technique',
     modifie_le: 'une date technique',
     pour_qui_client: 'le client pour lequel la réponse a été donnée : la fiche du carnet, déjà nommée',
+    /* 2c-5b (49.4 nonies) : le lien d'une nouvelle version vers le devis
+       qu'elle remplace — ce devis est nommé par son numéro et sa date
+       (`NOMMEES_AVEC_LA_VERSION`, juste dessous). */
+    remplace_id: 'le lien vers ce devis, déjà nommé par son numéro',
+  };
+  /* LES DEUX COPIES DU DEVIS REMPLACÉ (2c-5b, 49.4 nonies) — EN ATTENTE DE
+     LEUR PHRASE, et seulement jusque-là. Le schéma les porte dès l'étape 1 de
+     2c-5b ; leur phrase vient à l'étape 6, avec les autres textes légaux et
+     la `VERSION` (plan 2c-5b, §3.12 et C20) : « …, et, pour une nouvelle
+     version, le numéro et la date du devis auquel elle fait suite ». Rien ne
+     part au propriétaire entre les deux : ni `git pull`, ni migration, avant
+     la fin de 2c-5b.
+     C'est le procédé de `NOMMEES_QUAND_ON_VALIDERA` (2c-3b-1), avec une garde
+     de plus : la liste n'est juste QUE tant que la phrase n'y est pas. Le
+     jour où elle arrive, ce contrôle rougit — on DÉPLACE les deux clés dans
+     `NOMMEES_DEVIS` et on VIDE cette liste, jamais dans les deux. */
+  const PHRASE_DE_LA_VERSION = 'le numéro et la date du devis auquel elle fait suite';
+  const NOMMEES_AVEC_LA_VERSION = {
+    remplace_numero: PHRASE_DE_LA_VERSION,
+    remplace_jour: PHRASE_DE_LA_VERSION,
   };
   /* LES QUATRE COLONNES DE LA VALIDATION (2c-3b-1, 49.4 octies) — l'année,
      le rang, le numéro et la date d'un devis validé. Jusqu'à 2c-3b-4b, elles
@@ -3366,7 +3406,14 @@ console.log('\nÉtape 2b-2 — la déclaration sur l’honneur, à quel titre, l
   COLONNES_DE_LA_VALIDATION.filter((c) => !colonnesDevis.includes(c) || !(c in NOMMEES_DEVIS) || (c in TECHNIQUES_DEVIS)).join(', '));
   const iPhraseDevis = collecte.indexOf('devis, en préparation ou validés');
   const phraseDevis2b2 = iPhraseDevis < 0 ? '' : collecte.slice(iPhraseDevis, collecte.indexOf('. ', iPhraseDevis));
-  const sansPlaceDevis = colonnesDevis.filter((c) => !(c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS));
+  verifier('les deux copies du devis remplacé (remplace_numero, remplace_jour) sont en attente de leur phrase : des colonnes de '
+    + '`devis`, ni nommées ni techniques, et la phrase qui les nommera n’est PAS encore dans « Ce que nous collectons » — quand elle '
+    + 'y entrera (étape 6 de 2c-5b), ces clés passent dans NOMMEES_DEVIS et cette liste se VIDE',
+  Object.entries(NOMMEES_AVEC_LA_VERSION).every(([c, mot]) => colonnesDevis.includes(c) && !(c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS)
+    && !collecte.includes(mot)),
+  Object.entries(NOMMEES_AVEC_LA_VERSION).filter(([c, mot]) => !colonnesDevis.includes(c) || (c in NOMMEES_DEVIS) || (c in TECHNIQUES_DEVIS)
+    || collecte.includes(mot)).map(([c, mot]) => (collecte.includes(mot) ? `« ${mot} » est dans la collecte : \`${c}\` n’attend plus` : `\`${c}\``)).join(', '));
+  const sansPlaceDevis = colonnesDevis.filter((c) => !(c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS) && !(c in NOMMEES_AVEC_LA_VERSION));
   const absentesDevis = Object.entries(NOMMEES_DEVIS).filter(([c, mot]) => colonnesDevis.includes(c) && !phraseDevis2b2.includes(mot));
   verifier(`« Ce que nous collectons » nomme chaque colonne de \`devis\`, lue dans le schéma (${colonnesDevis.length} colonnes), dans la phrase des devis`,
     colonnesDevis.length >= 33 && sansPlaceDevis.length === 0 && absentesDevis.length === 0,
