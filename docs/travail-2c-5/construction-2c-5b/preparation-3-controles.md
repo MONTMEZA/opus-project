@@ -15,7 +15,10 @@ de la base de 2c-5b a été posé dans un `git clone` sous `/dev/shm` (les trois
 colonnes, la contrainte, l'index, le droit, le déclencheur
 `tient_la_version_du_devis`, `refaire_devis`, `rangement_du_devis` et la
 liste avec leurs jointures), puis les 60 contrôles et les 51 essais y ont
-tourné. C'est un prototype de mesure, pas la construction.
+tourné (§1). Ensuite, sur le même clone, un prototype du TÉLÉPHONE et des
+TEXTES (les phrases de `legal.js`, quinze textes du cahier §5.6, les six
+phrases d'OP036, `rowToDevis`), et les contrôles rejoués (§2). Ce sont des
+prototypes de mesure, pas la construction.
 
 ## 1. Ce qui rougit dès que la BASE de 2c-5b est posée (MESURÉ)
 
@@ -25,33 +28,178 @@ tourné. C'est un prototype de mesure, pas la construction.
 lancer `node scripts/verifier-devis.mjs` seul pour les voir tous.
 `npm run essais-sql` : **3 entrées rouges sur 51**.
 
+Les lignes citées sont celles d'aujourd'hui, dans `scripts/verifier-devis.mjs`
+quand rien d'autre n'est dit.
+
 | ce qui rougit | dans le cahier §7.3 ? | à faire, EN LE DISANT dans le commit |
 |---|---|---|
-| `verifier-devis` 12 : « `devis` : exactement ses 52 colonnes » (`FERMEE`, l. 3576) | oui | + `remplace_id uuid`, `remplace_numero text`, `remplace_jour date` : 55 |
-| `verifier-devis` 12 : les `add column` permis (`AJOUTS_PERMIS`, l. 3568) | oui (« 12 bis ») | une liste `AJOUTS_2C5B` de trois, et le libellé |
-| `verifier-devis` 12 bis : chaque `alter table` (l. 3657) | oui | la même liste, plus la contrainte |
-| `verifier-devis` 12 bis et 14 : **46 contraintes → 47, 30 sur les devis → 31** (l. 3755, l. 4114, l. 4263) | **NON** | `devis_remplace_check` dans `CONTRAINTES_ATTENDUES`, dans la forme entière (l. 4208), et les comptes |
-| `verifier-devis` : « chacune a sa phrase dans `MESSAGES_CONTRAINTE` », et « exactement les trente de `devis` » (`CONTRAINTES_DEVIS`, `devis.js:262`) | **NON** | une phrase pour `devis_remplace_check` dans `erreurs.js`, et son nom dans `CONTRAINTES_DEVIS` |
-| `verifier-devis` 12 ter : qui ÉCRIT les tables du devis (l. 3829) | oui | `refaire_devis`, ses DEUX `insert` comparés ENTIERS |
-| `verifier-devis` 22 : les six `grant` exacts (`DROITS_DE_COLONNE`, l. 3422) | oui | `remplace_id` dans `insert devis` seulement |
-| `verifier-devis` : la liste fermée des `grant`/`revoke` (`DROITS_DU_DEVIS`, l. 5041) | oui | suit `DROITS_DE_COLONNE`, plus rien |
-| `verifier-devis` : les déclencheurs de `devis`, « EXACTEMENT les cinq de la section 49 et les trois du figeage » | **NON** | + `trg_tient_la_version_du_devis` |
-| `verifier-devis` : les fonctions qui nomment les tables du devis (`FERMEE`, l. 5182) | oui | + `refaire_devis`, `tient_la_version_du_devis` |
-| `verifier-devis` : la forme de `mes_devis_en_liste` (l. 6224) | oui | recopiée |
-| `verifier-devis` 2c-5a.t (`FORMES_57`, l. 26147) : `rangement_du_devis` | **NON** (née du banc de 2c-5a) | recopiée ; et y ajouter les deux fonctions neuves (§4) |
-| `verifier-devis` 23 : chaque colonne a un ÉCRIVAIN et un LECTEUR (79 → 82) | **NON** | `remplace_id` écrit par `refaire_devis`, les deux copies par le déclencheur ; lecteur : `rowToDevis` |
-| `verifier-devis` : `rowToDevis` lit CHAQUE colonne de `devis` | **NON** | trois champs de plus dans `rowToDevis` (`devis.js`) |
-| `verifier-devis` : OP027 « levé CINQ fois » | **NON** | SIX (+ `refaire_devis`) — ou la fonction ne le lève pas, mais alors un devis d'un autre rendrait OP036 : le cahier §4.6 veut OP027 |
-| `verifier-legal` : la liste fermée des fonctions qui lisent les tables du devis | oui | + `refaire_devis`, `tient_la_version_du_devis` |
-| `verifier-legal` : « Ce que nous collectons » nomme chaque colonne de `devis` (55) | oui | voir §2 |
-| essai 49 : 55 colonnes, 47 contraintes, la liste 27 a, les déclencheurs exacts | **NON** (le cahier ne cite que l'essai 49-refaire) | l'attendu ÉCRIT dans l'essai change (`check_attendu_46`, la liste 27 a, la liste des déclencheurs), PUIS `--figer` |
+| « exactement ses 52 colonnes » (`FERMEE`, l. 3576) | oui | + `remplace_id uuid`, `remplace_numero text`, `remplace_jour date` : 55 |
+| les `add column` permis (`AJOUTS_PERMIS`, l. 3568) et chaque `alter table` (l. 3736, « trente-cinq colonnes ») | oui (« 12 bis ») | une liste `AJOUTS_2C5B` de trois, et les deux libellés |
+| **46 contraintes → 47, 30 sur les devis → 31** (l. 3753, l. 4132) | **NON** | `devis_remplace_check` dans la liste attendue, dans la forme entière (l. 4208), et les comptes |
+| « chacune a sa phrase dans `MESSAGES_CONTRAINTE` » (l. 4243), « trente noms » et « les trente de `devis` » (`CONTRAINTES_DEVIS`, `devis.js:239` ; l. 4262, l. 4268) | **NON** | une phrase dans `erreurs.js`, le nom dans `CONTRAINTES_DEVIS`, les comptes |
+| `phraseEchecDuDevis` : « les vingt-cinq que l'application peut violer » (l. 7534-7540) | **NON** | `devis_remplace_check` dans `parLaBase` (seule la base pose les deux copies ; `remplace_id` seul ne viole rien) |
+| qui ÉCRIT les tables du devis (12 ter, l. 3829) | oui | `refaire_devis`, ses DEUX `insert` comparés ENTIERS |
+| « six `grant` exacts » (l. 4783 ; `DROITS_DE_COLONNE`, l. 3422) | oui | `remplace_id` dans `insert devis` SEULEMENT |
+| la liste fermée des `grant` / `revoke` (l. 5083 ; `DROITS_DU_DEVIS`, l. 5041) | oui | suit `DROITS_DE_COLONNE`, plus le `revoke` et le `grant` de `refaire_devis` |
+| les déclencheurs de `devis` : « EXACTEMENT les cinq de la section 49 et les trois du figeage » (l. 4997) | **NON** | + `trg_tient_la_version_du_devis` |
+| les fonctions qui nomment les tables du devis (`FERMEE`, l. 5182) | oui | + `refaire_devis`, `tient_la_version_du_devis` |
+| la forme de `mes_devis_en_liste` (l. 6224) | oui | recopiée |
+| 2c-5a.t (`FORMES_57`, l. 26147) : `rangement_du_devis` | **NON** (née du banc de 2c-5a) | recopiée ; et y ajouter les deux fonctions neuves (§5) |
+| « chacune des 79 colonnes a un ÉCRIVAIN », puis un LECTEUR (l. 7268-7350) | **NON** | 82 ; `remplace_id` écrit par `refaire_devis`, les deux copies par le déclencheur ; lecteur : `rowToDevis` |
+| `rowToDevis` lit CHAQUE colonne de `devis` (l. 8632, l. 8730) | **NON** | trois champs de plus dans `rowToDevis` — avec trois conséquences, §3.2 |
+| OP027 « levé CINQ fois » (l. 10617) | **NON** | SIX (+ `refaire_devis`) |
+| `verifier-legal` l. 1117 : la liste fermée des fonctions qui lisent les tables du devis | oui | + `refaire_devis`, `tient_la_version_du_devis`, avec leur raison (`LISTES`, vers l. 940) |
+| `verifier-legal` l. 3261 : « Ce que nous collectons » nomme chaque colonne de `devis` | oui | voir §2 |
+| essai 49 : 55 colonnes, 47 contraintes, la liste 27 a, les déclencheurs exacts | **NON** (le cahier ne cite que l'essai 49-refaire) | l'attendu ÉCRIT dans l'essai change (`check_attendu_46`, la liste 27 a, celle des déclencheurs), PUIS `--figer` |
 | essai 49-conditions : `droits_sans_ecart` (le catalogue des droits de colonne) | **NON** | + `remplace_id ins=t upd=f` dans sa liste, puis `--figer` |
-| **`parite-cas-instantane`** | **NON** : le cahier la croit intacte jusqu'à 2c-5c | `cas-instantane.json` range `to_jsonb` de la ligne `devis` : trois clés vides de plus dans chacun des 36 cas. Régénérer (MESURÉ : 0 autre écart ; `verifier-apercu` vert dessus, aucune page ne bouge) |
+| **`parite-cas-instantane`** | **NON** : le cahier la croit intacte jusqu'à 2c-5c | `cas-instantane.json` range `to_jsonb` de la ligne `devis` : trois clés vides de plus dans chacun des 36 cas. Régénérer (MESURÉ : 0 autre écart) |
 
-**Restent VERTS sur le prototype (MESURÉ)** : les essais 55, 56, 57, 51d,
-suppression-compte, les dix procédures, `parite-cas-remise` (237),
+**Restent VERTS sur le prototype de la base (MESURÉ)** : les essais 55, 56,
+57, 51d, suppression-compte, les dix procédures, `parite-cas-remise` (237),
 `parite-cas-validation` (115), `verifier-apercu`, `verifier-lectures`,
-`verifier-portes`. Donc : l'export ne change pas (les trois colonnes sortent
-par `devis_emis`), aucune fonction `security definer` ne naît, la règle des
-déclencheurs fermés à tous est tenue par le balayage de la section 43.
+`verifier-portes`. Donc : l'export ne change pas (54 clés ; les trois colonnes
+sortent par `devis_emis`), aucune fonction `security definer` ne naît, et la
+règle des déclencheurs fermés à tous est tenue par le balayage de la section
+43. **`FIGES`** (`verifier-atelier`) : `{38, 10, 3}` aujourd'hui (51 entrées),
+`{39, 11, 3}` (53) après 2c-5b, comme le dit le cahier.
 
+## 2. Ce qui rougit quand les TEXTES et le TÉLÉPHONE suivent (MESURÉ)
+
+### 2.1 La place EXACTE de la phrase approuvée le 29/12
+
+`src/data/legal.js`, la CGU « Vos devis » (`texte`, l. 1806-1821). La phrase
+entre juste après la ligne 1815 (« … Opus ne garde aucun devis au-delà de
+votre compte. ») et juste avant la ligne 1816 (« Avec « Envoyer à votre
+client », c’est vous qui transmettez… »), qui reste la DERNIÈRE. Mot pour mot
+(`../8-reponses.md`, « Les deux réponses du 29/12/2026 ») :
+
+> « Faire une nouvelle version » prépare un nouveau brouillon à partir d’un
+> devis validé : il prend un nouveau numéro quand vous le validez, et l’ancien
+> devis ne change pas ; tant qu’il est valable, votre client, s’il l’a déjà,
+> peut encore l’accepter.
+
+Relue contre ce que la base fera (DÉDUIT du prototype) : vraie, morceau par
+morceau. `refaire_devis` ne fait qu'insérer (l'ancien n'est jamais écrit, et
+`fige_le_devis` le refuserait) ; le numéro vient de `valider_devis`. Un seul
+cas n'est pas dit : un devis noté accepté n'a pas de nouvelle version
+(OP036 `accepte`). La phrase ne le promet pas non plus : rien à changer.
+
+**Deux copies d'un même fait, à tenir ensemble** : le nom du bouton cité par
+la CGU et la clé `faireVersion` (« Faire une nouvelle version »). Aucun
+contrôle ne les compare aujourd'hui pour « Envoyer à votre client » ni pour
+celle-ci : à ajouter (une ligne : `cgu.includes('« ' + TR.faireVersion + ' »')`).
+
+### 2.2 Les autres phrases de §6.1
+
+| où (`legal.js` d'aujourd'hui) | faut-il changer ? | pourquoi |
+|---|---|---|
+| « Ce que nous collectons », la fin de la phrase des devis, l. 2329-2330 | **OUI** | les deux copies (`remplace_numero`, `remplace_jour`) sont des données de plus : « …et la date à laquelle Opus a enregistré votre note**, et, pour une nouvelle version, le numéro et la date du devis auquel elle fait suite**. » — avant le point, la phrase reste UNE |
+| « Combien de temps », l. 2943 (« Une réponse que vous notez suit son devis. ») | non, mais c'est un choix à dire | les deux copies vivent dans la NOUVELLE version et partent avec elle. Quand l'ancien est supprimé, son numéro et sa date restent donc sur la nouvelle version. Ce n'est contraire à aucune phrase (le numéro n'est pas « redonné »), et aucun nom de client n'est copié. L'écran le dit (`versionDeSupprime`) |
+| « Pourquoi, et sur quelle base » | non | préparer un devis est déjà « exécution du contrat » |
+| « Bloquer quelqu’un » | non | elle dit déjà qu'un artisan « ne peut plus … y rattacher un nouveau devis » : c'est OP036 `blocage` |
+| « Une décision automatique, et comment la faire revoir », l. 2623 | non | OP036 `ancien_accepte` suit une note que l'artisan retire lui-même ; ce n'est pas une décision d'Opus sur une personne. Le bloc d'historique le dit (« aucune décision automatique »), comme celui de 2c-5a |
+| « Les clients que vous enregistrez », les deux branches | non | aucune donnée nouvelle sur le client |
+| `CE_QUI_RESTE_D_UN_CLIENT` | non | relue : « seule la suppression du devis … les efface » parle du nom, du SIRET et de l'adresse, que la nouvelle version ne copie pas de l'ANCIEN bloc figé : elle a son propre lien vers la fiche |
+
+### 2.3 `VERSION` et son historique
+
+`VERSION` vaut `'2026-12-27'` (`legal.js:34`). 2c-5b la monte **à la date du
+commit des textes**, jamais au-delà du lendemain, jamais `'2026-12-27'` ni
+`'2026-12-28'` si cette date n'est pas celle du commit. Le bloc nouveau suit
+immédiatement `VERSION`, et finit par `/* VERSION PRÉCÉDENTE : '2026-12-27'. */`
+juste avant le bloc de 2c-5a, qui ne change pas d'un caractère. Il doit
+nommer (sur le modèle des 23 fragments de 2c-5a) : « UNE NOUVELLE VERSION D'UN
+DEVIS (étape 2c-5b », « section 58 », `remplace_id`, `remplace_numero`,
+`remplace_jour`, « UNE DONNÉE NOUVELLE », « « VOS DEVIS » », « approuvée le
+29/12, mot pour mot », « JUSTE AVANT », « aucune décision automatique », « RIEN
+D'AUTRE », « LA MÊME LIMITE » (exigée par une vérification à part, l. 3427 et
+suivantes : MESURÉ, elle rougit sans), « 2019/1150 », « ré-accepter ».
+
+### 2.4 `verifier-legal` : douze vérifications rouges, et ce qu'elles deviennent (MESURÉ)
+
+Prototype : la phrase de la CGU, celle de la collecte, `VERSION`, quinze
+textes de plus dans `TEXTES_DE_LA_REPONSE`.
+
+| vérification (ligne d'aujourd'hui) | ce qui change, EN LE DISANT |
+|---|---|
+| la liste fermée des fonctions qui lisent les tables du devis (l. 1117) | §1 |
+| « LA MÊME LIMITE » dans le bloc de la version en cours | le bloc nouveau la dit |
+| l'empreinte de « Ce que nous collectons » (l. 2726, `cda3cc72…`) | la nouvelle empreinte, après relecture de la section ENTIÈRE |
+| chaque colonne de `devis` nommée (`NOMMEES_DEVIS`, l. 3261 ; `TECHNIQUES_DEVIS`, l. 3339) | `remplace_numero` et `remplace_jour` nommées par « le numéro et la date du devis auquel elle fait suite » ; `remplace_id` : technique, « le lien vers ce devis, déjà nommé par son numéro » |
+| `PHRASE_DEVIS` entière (l. 4010), et « elle reste UNE phrase » (l. 4025, qui finit par `endsWith`) | la fin nouvelle, aux deux endroits |
+| la CGU « Vos devis » mot pour mot (l. 4640) | la phrase nouvelle à sa place, et le libellé (« l'avant-dernière le 29/12 ») |
+| §E.2 « collecte (2) » (l. 4670) | l'adjacence « votre note**, et, pour une nouvelle version…** Quand vous validez… » |
+| §8.2 « CGU « Vos devis » » (l. 4971) | la phrase de 2c-4 suit désormais « peut encore l’accepter. » |
+| N24 (2c-5a) (l. 5302-5315) | ce bloc ne suit plus `VERSION` : l'ancre devient `/* VERSION PRÉCÉDENTE : '2026-12-27'. */`, la date `27/12/2026` écrite en dur (exactement ce que 2c-5a a fait à celui de 2c-4, l. 4914-4925) ; S64 (2c-5a) garde sa borne |
+| §6.1-6.2 `PHRASES_2C5` (l. 5353 et suivantes) | « CGU » : l'APRÈS de la phrase de 2c-5a devient « « Faire une nouvelle version » prépare… » ; « collecte » : sa phrase ne finit plus par « note. » mais par « note, » |
+| « la phrase du 22/12 FINIT… et celle de 2c-5a est l'avant-dernière » (l. 5389) | l'avant-dernière est celle de 2c-5b, celle de 2c-5a l'antépénultième |
+| « les 57 clés » (l. 5461-5477) et « 86 + 4 + 6 » (l. 5488) | les clés nouvelles, le compte, et les phrases d'OP036 dans `TEXTES_2C5` |
+
+À AJOUTER, une section « Étape 2c-5b » sur le modèle de 2c-5a : S64 et N24
+(2c-5b) ; la phrase de la CGU égale à la citation du 29/12 de
+`8-reponses.md` (le contrôle de 2c-5a lit son titre « ## La phrase approuvée
+mot pour mot (2c-5a) » et s'arrête à « (Apostrophes » : le nouveau doit
+découper sous « ## Les deux réponses du 29/12/2026 (2c-5b) » ; **ces deux
+titres ne se renomment plus**) ; le nom du bouton (§2.1).
+
+**La règle de vocabulaire de 2c-5, jouée sur les textes nouveaux (MESURÉ)** :
+la VRAIE règle, extraite de `verifier-legal.mjs`, sur les quinze textes du
+cahier §5.6, les six phrases d'OP036, la phrase de la CGU, celle de la
+collecte et les trois mentions de carte (27 textes) : **aucun passage refusé**.
+Le seul passage attrapé, « si votre client l’a accepté, c’est un contrat »
+(OP036 `accepte`), est couvert par une phrase déjà permise. `PERMISES_2C5` ne
+gagne donc RIEN — et surtout pas une phrase « au cas où », qui serait un
+fantôme et rougirait. Les textes que l'angle 2 propose de récrire
+(`urgencesRetirees`, `versionCorps` en trois formes) devront repasser par
+elle : la commande est au §6.
+
+### 2.5 `verifier-devis` : cinq vérifications de plus (MESURÉ)
+
+| vérification (ligne) | ce qui change |
+|---|---|
+| 2c-5a.a : `TEXTES_DE_LA_REPONSE` mot pour mot (l. 25419) | les textes nouveaux en toutes lettres |
+| 2c-5a.c et la liste des refus définitifs (l. 25461, l. 10652) | **les deux exigent aujourd'hui qu'OP036 soit réessayable** ; il devient DÉFINITIF : le `35` de `estUnRefusDefinitif` (`erreurs.js:679`) devient `35\|36`, OP036 passe dans `definitifs2c3b`, et OP037 reste le premier code non décidé |
+| « …et ils COUVRENT la règle » (`cas-remise.json`) | la forme du miroir a trois clés de plus : §3.2 |
+| `rowToDevis` faite tourner (l. 8632) | la ligne d'exemple et l'attendu gagnent trois champs |
+| « les trente contraintes du devis… DÉFINITIF » (l. 8776) | trente et une |
+
+Et OP036 doit avoir SA vérification, jumelle de 2c-5a.c : les phrases levées
+par `schema.sql` (section 58) égales, octet pour octet et dans les deux sens,
+à une constante d'`erreurs.js`. **Attention au motif de lecture** : celui de
+2c-5a.c attend `raise exception '…' [, args] using errcode = 'OP035', detail =
+'…'` ; `ancien_accepte` a DEUX arguments sur leur ligne. MESURÉ sur le
+prototype : le même motif, avec OP036, lit les SEPT levées — six détails, et
+`non_valide` levé deux fois (le déclencheur, et `refaire_devis` avant de
+copier ; la phrase doit y être la même). Le contrôle compare donc des
+ENSEMBLES de couples (détail, phrase), compte les levées, et dit dans quelle
+fonction est chacune.
+
+## 3. Les parités, les essais, la démonstration
+
+### 3.1 `parite-cas-instantane` : à régénérer AVEC la migration B
+
+Voir §1. `cas-instantane.json` change dans le même commit que `schema.sql`,
+sinon GitHub rougit (`essais-sql`). Et `verifier-apercu` J.1 exige que chaque
+colonne neuve y vaille sa valeur vide : son registre
+`AJOUTS_VIDES_DES_LECTURES_INSTANTANE` (`verifier-apercu.mjs:477`) gagne
+`remplace_id`, `remplace_numero`, `remplace_jour`, et son compte `=== 4`
+(l. 12960) devient 7, libellé compris. MESURÉ : fait sur le clone, tout
+`verifier-apercu` passe, sauf ce compte.
+
+### 3.2 `parite-cas-remise` : elle rougira aussi, et le cahier ne le dit pas
+
+`cas-remise.json` range la sortie de `rowToDevis`. Verte tant que seule la
+base change (§1), elle rougit dès que `rowToDevis` lit les trois colonnes —
+or `verifier-devis` l'exige (§1). MESURÉ sur le clone :
+
+1. `node scripts/generer-cas-remise.mjs --verifier` : « ne correspond plus » ;
+2. régénéré : 237 cas, **0 écart** hors des trois clés (`remplaceId`,
+   `remplaceNumero`, `remplaceJour`, toutes vides) ;
+3. et alors `verifier-apercu` B.15 rougit : « les DONNÉES d'un cas ancien ont
+   changé », pour les 237 cas ;
+4. la parade prévue par le contrôle lui-même : les trois clés dans
+   `AJOUTS_VIDES_DES_CAS_REMISE` (`verifier-apercu.mjs:467`). MESURÉ : B.15
+   redevient verte, SANS `--figer`, et sans toucher aux références des pages.
+
+**Jamais `--figer`, jamais supprimer une référence** pour sortir de ce rouge :
+2c-5b ne change aucune page, et c'est cette vérification qui le prouve.
