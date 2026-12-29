@@ -39,12 +39,15 @@ question de la purge à un an des devis jamais acceptés.
   `42323ad`) — les passations des quatre constructeurs, le banc, les quatre
   relectures, les corrections, et les questions de l'essai sur l'iPhone.
 - `migration-2c-5a/` : la migration A, construite, simulée et relue par un
-  second regard dans la nuit du 27 au 28/12. **Pas encore appliquée** (le
-  `LISEZ-MOI.md` de ce dossier donne l'ordre exact des gestes).
+  second regard dans la nuit du 27 au 28/12, **appliquée le 28/12 à 18 h 25**
+  (heure de Paris), 55 lignes justes sur 55 avant comme après.
 - `essai-vraie-base-2c-5a/` : les outils de l'essai sur la vraie base
-  (`outils.tar.gz`) et leur mode d'emploi, répétés contre un atelier local.
-  **Pas encore joués.**
+  (`outils.tar.gz`) et leur mode d'emploi, répétés contre un atelier local,
+  puis **joués le 28/12 de 18 h 27 à 18 h 33** (heure de Paris) : 225
+  vérifications justes sur 225 ; le journal est dans `journal.tar.gz`.
 
-**Ne pas faire `git pull` avant la migration de 2c-5a.** 2c-5b (« Faire une
+**Le `git pull` peut se faire** : la migration de 2c-5a est en place, et les
+titres « NE PAS FAIRE git pull » des commits `f46e30d` à `42323ad` ne valent
+plus. 2c-5b (« Faire une
 nouvelle version ») et 2c-5c (la page « fait suite à ») ne sont pas
 commencées.

@@ -1,7 +1,14 @@
 # La migration A de 2c-5a — la réponse du client, la fin de validité, « Mes devis » en cases
 
 Construite et simulée dans la nuit du 27 au 28/12/2026, sur HEAD `42323ad`.
-**PAS ENCORE APPLIQUÉE.** Elle passe AVANT le `git pull` des commits
+**APPLIQUÉE le 28/12/2026 à 18 h 25 (heure de Paris)** — migration
+`lot_2c_5a_reponse_du_client`, version `20261228172548` en UTC —, avec
+l'accord du propriétaire (« Oui, Opus est fermé »), en un envoi, la garde
+acceptant le md5. Relevé avant : 55 lignes justes sur 55 ; relevé après :
+55 sur 55 (empreinte `5e2e6afefd03914d17c3ac0751824bd6`), aucune ligne
+existante réécrite. Ce qui suit a été écrit AVANT.
+
+ Elle passe AVANT le `git pull` des commits
 « NE PAS FAIRE git pull AVANT LA MIGRATION 2c-5a ».
 
 | fichier | ce que c'est |

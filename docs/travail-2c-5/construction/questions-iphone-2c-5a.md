@@ -46,8 +46,10 @@ seulement après.
    aller au bout (bandeau vert « Devis validé : DEV-… »). Le devis est-il
    dans **« En attente »**, avec « Valable jusqu’au … » sur sa carte ?
    Ouvre-le puis reviens : es-tu toujours dans « En attente », sur ce devis ?
-3. **« Nouveau devis »**, puis reviens sans rien écrire (ou avec une ligne) :
-   le brouillon est-il dans « Brouillons », et es-tu sur cette case ?
+3. **« Nouveau devis »**, écris un objet ou une ligne, puis reviens : le
+   brouillon est-il dans « Brouillons », et es-tu sur cette case ? *(Sans
+   rien écrire, aucun brouillon ne se crée : c'est voulu. Corrigé le 29/12,
+   E-12.)*
 4. Sur la fiche du devis validé : vois-tu « Validé le … · valable jusqu’au …
    (… jours) » (le nombre de jours de sa validité), puis « Aucune réponse
    notée » ? « Envoyer à votre client » et « Rouvrir le document » sont-ils
@@ -103,7 +105,7 @@ seulement après.
     ligne « Enregistrer dans Fichiers » ? (Ta réponse décide si un texte
     d'Opus pourra un jour la citer ; aujourd'hui aucun ne le fait.)
 14. *(Confidentialité et sécurité → Supprimer mon compte, SANS confirmer)*
-    Sous le texte rouge, vois-tu « Vos devis partent avec votre compte, ceux
+    Sous le titre rouge, vois-tu, en noir, « Vos devis partent avec votre compte, ceux
     que vous avez notés acceptés aussi : gardez d’abord, hors d’Opus, une
     copie de ceux que vous devez conserver, avec ce que vos clients vous ont
     signé ou écrit. » ? Puis quitte cet écran **sans rien supprimer**.
