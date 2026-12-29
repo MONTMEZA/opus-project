@@ -5582,8 +5582,9 @@ attendre : **« Oui, et un seul essai (Recommandé) »** ; et la phrase des CGU 
 - **la démonstration et les contrôles** : 37 devis validés inventés, la parité
   à 115 gestes, l'essai 57, une dixième procédure à deux sessions ; les textes
   légaux (`VERSION = '2026-12-27'`) ;
-- **le banc et les relectures** : 94 sabotages, dont 20 que
-  `npm run verifier` et les essais ne refusaient pas (15 que rien ne voyait) ;
+- **le banc et les relectures** : 94 sabotages, dont 20 sans vraie
+  garde (19 verts aux contrôles et aux essais SQL, un tenu par le seul cliquet
+  du linter ; 15 que rien ne voyait) ;
   37 constats des quatre relectures, un seul grave : « Aujourd’hui » venait de
   la dernière lecture de la fiche, donc notait la veille le lendemain matin.
   Graves et moyens corrigés par `42323ad`, 54 sabotages refusés sur 54 ; les

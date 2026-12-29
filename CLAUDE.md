@@ -19555,8 +19555,9 @@ savoir » de `7-questions.md`, pas dans les questions qu'il a vues.
 > dans le filtre. Ce que ce verrou ne couvre PAS : un AJOUT resté en route et
 > arrivé après un retrait (MESURÉ sur la vraie base : 201).
 
-> **Le banc : 94 sabotages, 20 que rien ne refusait**, dont 15 que rien ne
-> voyait, pas même `mesure-devis`. Dix-huit étaient à l'écran : dans la COLLE
+> **Le banc : 94 sabotages, 20 sans vraie garde** (19 verts aux 60 contrôles
+> et aux essais SQL, un tenu par le seul cliquet du linter), dont 15 que rien
+> ne voyait, pas même `mesure-devis`. Dix-huit étaient à l'écran : dans la COLLE
 > (la bande retirée, un retrait sans confirmation, les cartes non classées
 > cachées), ou aux BORDS de fonctions pures pourtant testées (le dernier jour
 > de validité, « Aucun… » sous une case de 29 devis coupée). Chacun a
