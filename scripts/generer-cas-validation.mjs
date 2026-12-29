@@ -131,8 +131,11 @@ const IDS = {
   A: 'a7a00000-0000-4000-8000-00000000000a',
   B: 'a7a00000-0000-4000-8000-00000000000b',
   P: 'a7a00000-0000-4000-8000-00000000000e',
+  Q: 'a7a00000-0000-4000-8000-00000000000f',
   C1: 'c7a00000-0000-4000-8000-0000000000c1',
   QA: 'e7a00000-0000-4000-8000-00000000a0a1',
+  QB: 'e7a00000-0000-4000-8000-00000000a0a2',
+  SB: 'e7a00000-0000-4000-8000-00000000b0a1',
   INVENTE: 'd7a00000-0000-4000-8000-0000000000ff',
   LX: 'f7a00000-0000-4000-8000-0000000000e1',
 };
@@ -147,14 +150,15 @@ for (let k = 1; k <= 9; k += 1) {
 // 2c-5a : quatre devis de A validés DANS LE PASSÉ (le geste `poser_passe`,
 // le chemin de l'éditeur SQL) — « Sans suite », un accord tardif, « À
 // modifier » sur une validité finie, « Refusé ».
-// 2c-5b : cinq de plus — P8 (rattaché à la demande de P, qui a bloqué A), P9
+// 2c-5b : six de plus — P8 (rattaché à la demande de P, qui a bloqué A), P9
 // et P10 (une paire : l'ancien, fini, et sa version validée), P11 et P12
-// (remplis : la copie s'y juge).
-for (let k = 1; k <= 12; k += 1) IDS[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k.toString(16)}`;
+// (remplis : la copie s'y juge), P13 (rattaché à une demande ET à une urgence
+// de Q, que personne n'a bloqué : la copie des liens s'y juge).
+for (let k = 1; k <= 13; k += 1) IDS[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k.toString(16)}`;
 // 2c-5b : les identifiants que le téléphone PROPOSE pour une nouvelle version.
 // V5 et V9 ne doivent JAMAIS exister : tout geste qui les propose est refusé,
 // ou rend la version qui existe déjà.
-for (let k = 1; k <= 10; k += 1) IDS[`V${k}`] = `d7a00000-0000-4000-8000-0000000000e${k.toString(16)}`;
+for (let k = 1; k <= 12; k += 1) IDS[`V${k}`] = `d7a00000-0000-4000-8000-0000000000e${k.toString(16)}`;
 // Les lignes de P11 (R1 à R5, au MÊME `ordre`) et de P12 (R6), deux lignes
 // écrites par le téléphone (LV, LW), et ce qu'un devis choisit dans « Mon
 // entreprise » (des identifiants sans clé étrangère : 49.4 sexies, septies).
@@ -198,7 +202,8 @@ const PDF_CHARSET = { mimetype: 'application/pdf; charset=binary', octets: 12345
 /* ---------------------------------------------------------------------------
    LE DÉCOR — celui de l'essai 55 : A complet (fiche, entreprise, « Mon
    entreprise » en franchise, tarifs, une décennale et son fichier, une fiche
-   client), B (une fiche), P (sa demande à A, acceptée). En superutilisateur,
+   client), B (une fiche), P (sa demande à A, acceptée), Q (une demande et une
+   urgence à A, acceptées : 2c-5b). En superutilisateur,
    comme l'éditeur SQL ; puis les neuf devis de A, chacun DANS SA
    TRANSACTION et par le chemin d'un client (droits de colonne,
    déclencheurs, recalcul).
@@ -220,11 +225,15 @@ insert into auth.users (id, email, raw_user_meta_data) values
    'entreprise', 'A Validation', 'metiers', jsonb_build_array('macon'), 'ville', 'Lambesc (13)')),
  (${q(IDS.B)}, 'b-validation@exemple-opus.test', jsonb_build_object('type', 'pro', 'siret', '00005501200017', 'nom', 'B Validation',
    'entreprise', 'B Validation', 'metiers', jsonb_build_array('plombier'), 'ville', 'Aix (13)')),
- (${q(IDS.P)}, 'p-validation@exemple-opus.test', jsonb_build_object('type', 'particulier', 'nom', 'P Validation', 'ville', 'Lambesc (13)'));
+ (${q(IDS.P)}, 'p-validation@exemple-opus.test', jsonb_build_object('type', 'particulier', 'nom', 'P Validation', 'ville', 'Lambesc (13)')),
+ (${q(IDS.Q)}, 'q-validation@exemple-opus.test', jsonb_build_object('type', 'particulier', 'nom', 'Q Validation', 'ville', 'Lambesc (13)'));
 insert into public.clients (id, pro_id, type, nom, adresse, code_postal, ville) values
  (${q(IDS.C1)}, ${q(IDS.A)}, 'particulier', 'Client de validation', '4 rue de l''Essai', '13410', 'Lambesc');
 insert into public.quote_requests (id, client_id, professional_id, metier, description, ville, budget, statut) values
- (${q(IDS.QA)}, ${q(IDS.P)}, ${q(IDS.A)}, 'macon', 'Refaire la salle de bain', 'Lambesc', 'environ 2 000 €', 'accepte');
+ (${q(IDS.QA)}, ${q(IDS.P)}, ${q(IDS.A)}, 'macon', 'Refaire la salle de bain', 'Lambesc', 'environ 2 000 €', 'accepte'),
+ (${q(IDS.QB)}, ${q(IDS.Q)}, ${q(IDS.A)}, 'macon', 'Reprendre un mur', 'Lambesc', null, 'accepte');
+insert into public.sos_requests (id, client_id, professional_id, metier_key, probleme_key, statut) values
+ (${q(IDS.SB)}, ${q(IDS.Q)}, ${q(IDS.A)}, 'plomberie', 'fuite', 'acceptee');
 insert into public.emetteur
     (pro_id, registre, greffe_ville, capital_centimes, telephone, email, regime_tva,
      mediateur_nom, mediateur_adresse, mediateur_site, garantie_legale_texte,
@@ -580,6 +589,30 @@ const SUITE = [
   { geste: 'ecrire', acteur: 'A', devis: 'V4', args: { quoi: 'devis', action: 'supprimer', brouillonSeulement: true, generationMax: BORNE } },
   { geste: 'rangement', acteur: 'A', devis: 'P3' },
   { geste: 'refaire', acteur: 'A', devis: 'P3', args: { nouveau: 'V10' } },
+  /* UN ANCIEN REFUSÉ SE REFAIT : seul « accepté » est un contrat — et sa
+     version se valide (V2 fait suite à V1, noté refusé : le rang 8). */
+  { geste: 'noter', acteur: 'A', devis: 'P5', args: { suite: 'refuse', accord: null, moyen: null, nomme: 'N14' } },
+  { geste: 'refaire', acteur: 'A', devis: 'P5', args: { nouveau: 'V11' } },
+  { geste: 'rangement', acteur: 'A', devis: 'P5' },
+  { geste: 'poser_objet', acteur: 'A', devis: 'V1', args: PDF1 },
+  { geste: 'ranger', acteur: 'A', devis: 'V1' },
+  { geste: 'noter', acteur: 'A', devis: 'V1', args: { suite: 'refuse', accord: null, moyen: null, nomme: 'N15' } },
+  { geste: 'valider', acteur: 'A', devis: 'V2', args: { empreinte: 'apercu', ...VALIDES } },
+  { geste: 'rangement', acteur: 'A', devis: 'V1' },
+  /* L'ancien noté accepté ENTRE-TEMPS ne ferme que la validation : le
+     brouillon s'écrit encore. */
+  { geste: 'noter', acteur: 'A', devis: 'P12', args: { suite: 'accepte', accord: 'J', moyen: 'oral', nomme: 'N16' } },
+  { geste: 'ecrire', acteur: 'A', devis: 'V7', args: { quoi: 'devis', action: 'modifier', generation: 'lue+1', valeurs: { objet: 'Objet de la version' } } },
+  { geste: 'rangement', acteur: 'A', devis: 'V7' },
+  /* LES LIENS de l'ancien : la demande, l'urgence et l'origine sont copiées. */
+  { geste: 'poser_passe', acteur: 'A', devis: 'P13', args: { jours: -4, validite: 30, rang: 913, demande: 'QB', urgence: 'SB' } },
+  { geste: 'refaire', acteur: 'A', devis: 'P13', args: { nouveau: 'V12' } },
+  { geste: 'contenu', acteur: 'A', devis: 'V12' },
+  /* LE PLAFOND SEUL, sur une demande que rien ne ferme : P13 et dix-neuf
+     brouillons font vingt devis, la version supprimée ne se refait plus. */
+  { geste: 'ecrire', acteur: 'A', devis: 'V12', args: { quoi: 'devis', action: 'supprimer', brouillonSeulement: true, generationMax: BORNE } },
+  { geste: 'remplir_demande', acteur: 'A', args: { demande: 'QB', nombre: 19, depuis: 100 } },
+  { geste: 'refaire', acteur: 'A', devis: 'P13', args: { nouveau: 'V5' } },
   /* L'identifiant d'un AUTRE devis (23505, brut : `issueDeLaVersion` le
      reconnaît), puis un ancien dont la fiche client a quitté le carnet : la
      version naît sans client. */
@@ -587,11 +620,10 @@ const SUITE = [
   { geste: 'supprimer_client', acteur: 'A' },
   { geste: 'refaire', acteur: 'A', devis: 'P1', args: { nouveau: 'V8' } },
   { geste: 'contenu', acteur: 'A', devis: 'V8' },
-  /* L'ORDRE DES REFUS (passation 3) : la demande, bloquée, reçoit dix-huit
-     brouillons de plus (vingt devis avec D7 et P8) — « pleine » passe avant
+  /* L'ORDRE DES REFUS (passation 3) : la demande de P, bloquée, reçoit
+     dix-huit brouillons de plus (vingt devis avec D7 et P8) — « pleine » passe avant
      « bloquée » ; puis elle n'est plus adressée à A — « plus à vous » passe
-     avant tout. EN DERNIER : ces dix-huit brouillons ne sont dans aucune
-     liste. */
+     avant tout. EN DERNIER : ces brouillons ne sont dans aucune liste. */
   { geste: 'remplir_demande', acteur: 'A', args: { demande: 'QA', nombre: 18 } },
   { geste: 'refaire', acteur: 'A', devis: 'P8', args: { nouveau: 'V5' } },
   { geste: 'perdre_demande', acteur: 'A', args: { demande: 'QA' } },
@@ -710,7 +742,7 @@ SUITE.forEach((g, k) => {
     const generation = a.generation === 'lue+1' ? `(select d.generation + 1 from public.devis d where d.id = ${q(D)})` : a.generation;
     if (a.quoi === 'devis' && a.action === 'modifier') {
       const sets = Object.entries(a.valeurs).map(([c, v]) => `${colonne(c)} = ${q(v)}`).join(', ');
-      ordre = `with w as (update public.devis set ${sets}, generation = ${a.generation} where id = ${q(D)} returning 1) `
+      ordre = `with w as (update public.devis set ${sets}, generation = ${generation} where id = ${q(D)} returning 1) `
         + 'select to_jsonb(count(*)) from w';
     } else if (a.quoi === 'ligne' && a.action === 'inserer') {
       const cols = Object.keys(a.valeurs);
@@ -779,17 +811,17 @@ SUITE.forEach((g, k) => {
        se taisent, les contraintes `check` restent ; le précédent de l'essai
        57, cas 3 n et 3 o). Son numéro est hors du compteur (qui n'avance
        pas) ; son document est rangé, et son fichier présent. 2c-5b : une
-       demande, des colonnes, des lignes et un ancien, quand le geste les dit. */
+       demande, une urgence, des colonnes, des lignes et un ancien, quand le geste les dit. */
     const P = IDS[g.devis];
     const nom = `${IDS.A}/${P}.pdf`;
     const a = g.args;
     const plus = Object.entries(a.valeurs || {});
     s += 'set local session_replication_role = replica;\n';
     s += `insert into public.devis (id, pro_id, source, quote_request_id, client_id, objet, validite_jours, statut, numero, annee, rang, remis_le, `
-      + `generation, remplace_id, remplace_numero, remplace_jour${plus.map(([c]) => `, ${colonne(c)}`).join('')}) `
+      + `sos_request_id, generation, remplace_id, remplace_numero, remplace_jour${plus.map(([c]) => `, ${colonne(c)}`).join('')}) `
       + `select ${q(P)}, ${q(IDS.A)}, ${q(a.demande ? 'demande' : 'manuelle')}, ${q(a.demande ? identifiant(a.demande) : null)}::uuid, ${q(IDS.C1)}, `
       + `${q(`Devis passé ${g.devis}`)}, ${a.validite}, 'remis', `
-      + `'DEV-' || y || '-' || lpad('${a.rang}', 4, '0'), y, ${a.rang}, r, 1, `
+      + `'DEV-' || y || '-' || lpad('${a.rang}', 4, '0'), y, ${a.rang}, r, ${q(a.urgence ? identifiant(a.urgence) : null)}::uuid, 1, `
       + `x.id, x.numero, (x.remis_le at time zone 'Europe/Paris')::date${plus.map(([c, v]) => `, ${litteral(c, v)}`).join('')} `
       + `from (select r, extract(year from (r at time zone 'Europe/Paris'))::int as y from (select ((((now() at time zone 'Europe/Paris')::date `
       + `+ (${a.jours})) + time '12:00') at time zone 'Europe/Paris') as r) a) b `
@@ -864,11 +896,13 @@ SUITE.forEach((g, k) => {
       + 'select to_jsonb(count(*)) from w')})`);
   } else if (g.geste === 'remplir_demande') {
     /* 2c-5b : des brouillons VIDES de A sur la même demande, posés comme
-       l'éditeur SQL les poserait (la demande est bloquée : un client ne peut
-       plus y rattacher un devis). */
+       l'éditeur SQL les poserait (celle de P est bloquée : un client ne peut
+       plus y rattacher un devis). `depuis` : là où commencent leurs
+       identifiants, quand deux demandes sont remplies. */
+    const depuis = g.args.depuis || 0;
     s += 'set local session_replication_role = replica;\n';
     s += `insert into public.devis (id, pro_id, source, quote_request_id, generation) select ('d7b00000-0000-4000-8000-0000000000' `
-      + `|| lpad(to_hex(k), 2, '0'))::uuid, ${q(IDS.A)}, 'demande', ${q(identifiant(g.args.demande))}, 1 from generate_series(1, ${g.args.nombre}) k;\n`;
+      + `|| lpad(to_hex(k), 2, '0'))::uuid, ${q(IDS.A)}, 'demande', ${q(identifiant(g.args.demande))}, 1 from generate_series(${depuis + 1}, ${depuis + g.args.nombre}) k;\n`;
     s += 'set local session_replication_role = origin;\n';
     s += ligneDeSortie(n, "jsonb_build_object('fait', true)");
   } else if (g.geste === 'perdre_demande') {
@@ -1169,11 +1203,11 @@ const casBis = casDe(sorties[1]);
     && c.args.quoi === 'devis' && c.args.action === 'supprimer' && c.attendu.ok === true && c.attendu.lignes === 1));
   garde('une validation « déjà »', cas.some((c) => c.geste === 'valider' && c.attendu.ok && c.attendu.deja === true));
   garde('un rangement « déjà »', cas.some((c) => c.geste === 'ranger' && c.attendu.ok && c.attendu.deja === true));
-  /* 2c-5b : 6 et 7, les deux nouvelles versions — sans trou : le refus
-     `ancien_accepte`, entre les deux, n'a pris aucun rang. */
-  garde('les rangs 1, 2, 3, 4, 5, 6, 7, jamais redonnés après trois suppressions, aucun de sauté',
+  /* 2c-5b : 6, 7 et 8, les trois nouvelles versions validées — sans trou : le
+     refus `ancien_accepte`, entre les deux premières, n'a pris aucun rang. */
+  garde('les rangs 1, 2, 3, 4, 5, 6, 7, 8, jamais redonnés après trois suppressions, aucun de sauté',
     JSON.stringify(cas.filter((c) => c.geste === 'valider' && c.attendu.ok && !c.attendu.deja).map((c) => c.attendu.rang))
-      === JSON.stringify([1, 2, 3, 4, 5, 6, 7]));
+      === JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]));
   /* 2c-3b-4b (plan v2 §C.4) : ce que les seize gestes nouveaux prouvent. */
   const etatDe = (c, d) => ((c.attendu.liste || []).find((x) => x.devis === d) || {}).etat || null;
   const listeApres = (geste, d) => {
@@ -1256,6 +1290,7 @@ const casBis = casDe(sorties[1]);
     && c.attendu.detail === 'ancien_accepte' && c.attendu.phrase.split('DEV-AAAA-').length === 3));
   garde('la même demande : bloquée, puis pleine ET bloquée, puis plus à vous (l’ordre des refus)',
     JSON.stringify(refaits.filter((c) => c.devis === 'P8').map((c) => c.attendu.detail)) === JSON.stringify(['blocage', 'demande_pleine', 'lien_autre']));
+  garde('la demande pleine, sans blocage : le plafond seul', refaits.some((c) => c.devis === 'P13' && c.attendu.detail === 'demande_pleine'));
   garde('OP027 : le devis d’un autre et un devis inventé, la même phrase', refaits.some((c) => c.acteur === 'B' && c.attendu.code === 'OP027')
     && refaits.some((c) => c.devis === 'INVENTE' && c.attendu.code === 'OP027')
     && new Set(refaits.filter((c) => c.attendu.code === 'OP027').map((c) => c.attendu.phrase)).size === 1);
@@ -1305,9 +1340,9 @@ const casBis = casDe(sorties[1]);
     && JSON.stringify(x.ancien) === JSON.stringify({ accepte: false, neuf: false, signature: false, urgences: 1 })));
   const contenus = cas.filter((c) => c.geste === 'contenu').map((c) => ({ ...c.attendu, devis: c.devis }));
   const remplies = new Set(contenus.flatMap((x) => Object.keys(x.entete).filter((c) => x.entete[c] !== null)));
-  garde('la copie remplit chaque colonne de l’en-tête, sauf le numéro, la date du « Oui » au neuf, l’urgence et sa demande (l’essai 58 les tient)',
+  garde('la copie remplit chaque colonne de l’en-tête, sauf le numéro et la date du « Oui » au neuf (l’essai 58 les tient)',
     JSON.stringify(Object.keys(COLONNES_DE_L_ENTETE).filter((c) => !remplies.has(c)))
-      === JSON.stringify(['numero', 'quoteRequestId', 'sosRequestId', 'chantierNeufConsoLe']));
+      === JSON.stringify(['numero', 'chantierNeufConsoLe']));
   garde('« Oui » s’efface, « Non » reste : le bâtiment neuf et « À la signature »', contenus.some((x) => x.devis === 'V6'
     && x.entete.chantierNeufConso === null && x.entete.acompteALaSignature === null)
     && contenus.some((x) => x.devis === 'V7' && x.entete.chantierNeufConso === false && x.entete.acompteALaSignature === false));
@@ -1320,6 +1355,14 @@ const casBis = casDe(sorties[1]);
   garde('la première écriture du téléphone (« lue + 1 ») passe ; le numéro d’un brouillon neuf : OP015', cas.some((c) => c.geste === 'ecrire'
     && c.args.generation === 'lue+1' && c.attendu.ok && c.attendu.lignes === 1) && cas.some((c) => c.geste === 'ecrire' && c.attendu.code === 'OP015'));
   garde('la fiche client supprimée : la version naît sans client', contenus.some((x) => x.entete.clientId === null) && contenus.some((x) => x.entete.clientId === 'C1'));
+  garde('un ancien refusé se refait, et la version d’un ancien refusé se valide', refaits.some((c) => c.devis === 'P5' && c.attendu.existante === false)
+    && lus.some((x) => x.devis === 'P5' && x.zone === 'refuse' && x.version_plus_recente && x.version_plus_recente.id === 'V11')
+    && lus.some((x) => x.devis === 'V1' && x.zone === 'refuse' && x.version_plus_recente && x.version_plus_recente.statut === 'remis'));
+  garde('l’ancien noté accepté entre-temps : le brouillon s’écrit encore', cas.some((c, k) => c.geste === 'ecrire' && c.devis === 'V7'
+    && c.args.quoi === 'devis' && c.attendu.ok && c.attendu.lignes === 1
+    && cas[k + 1].geste === 'rangement' && cas[k + 1].devis === 'V7' && cas[k + 1].attendu.rangement.ancien.accepte === true));
+  garde('la demande, l’urgence et l’origine de l’ancien sont copiées', contenus.some((x) => x.entete.source === 'demande'
+    && x.entete.quoteRequestId === 'QB' && x.entete.sosRequestId === 'SB'));
   garde('une version en brouillon supprimée : plus de lien, et l’ancien se refait', cas.some((c, k) => c.geste === 'ecrire' && c.devis === 'V4' && c.attendu.ok
     && lus.some((x) => x.n > k && x.devis === 'P3' && x.version_plus_recente === null)
     && cas.slice(k + 1).some((x) => x.geste === 'refaire' && x.devis === 'P3' && x.attendu.existante === false)));
