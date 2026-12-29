@@ -41,13 +41,19 @@ question de la purge à un an des devis jamais acceptés.
 - `migration-2c-5a/` : la migration A, construite, simulée et relue par un
   second regard dans la nuit du 27 au 28/12, **appliquée le 28/12 à 18 h 25**
   (heure de Paris), 55 lignes justes sur 55 avant comme après.
-- `essai-vraie-base-2c-5a/` : les outils de l'essai sur la vraie base
-  (`outils.tar.gz`) et leur mode d'emploi, répétés contre un atelier local,
-  puis **joués le 28/12 de 18 h 27 à 18 h 33** (heure de Paris) : 225
-  vérifications justes sur 225 ; le journal est dans `journal.tar.gz`.
+- `essai-vraie-base-2c-5a/` : l'essai de 2c-5a sur la vraie base, **joué le
+  28/12 de 18 h 27 à 18 h 33** (heure de Paris), 225 vérifications justes
+  sur 225. `rapport.md` est le compte rendu, à lire en premier ;
+  `controle-du-journal.md`, le contrôle par un second agent (« fidèle, avec
+  réserves », toutes mineures) ; `journal.tar.gz`, le journal ;
+  `outils.tar.gz` et `MODE-D-EMPLOI.md`, les scripts et leur usage.
 
-**Le `git pull` peut se faire** : la migration de 2c-5a est en place, et les
-titres « NE PAS FAIRE git pull » des commits `f46e30d` à `42323ad` ne valent
-plus. 2c-5b (« Faire une
-nouvelle version ») et 2c-5c (la page « fait suite à ») ne sont pas
-commencées.
+**Où on en est, le 29/12/2026.** 2c-5a est construite, migrée et essayée sur
+la vraie base ; **pas encore sur l'iPhone** (« Essai plus tard »). Le
+propriétaire a choisi **un seul essai pour 2c-5a et 2c-5b ensemble**
+(`8-reponses.md`, « Les deux réponses du 29/12/2026 ») : 2c-5b (« Faire une
+nouvelle version ») se construit, et **il ne fait plus de `git pull` avant
+qu'on le lui dise**, puisque la migration de 2c-5b devra passer d'abord. La
+migration de 2c-5a, elle, est en place : les titres « NE PAS FAIRE git
+pull » des commits `f46e30d` à `42323ad` ne valent plus pour elle. 2c-5c (la
+page « Ce devis fait suite au devis n° … ») vient après.
