@@ -4192,14 +4192,16 @@ export function nomsDesRefus(cles, { noms = {}, nature = null } = {}) {
  * CE QUE VOICEOVER DIT D'UN BROUILLON DANS « MES DEVIS » (relecture
  * ÉCRAN-14 du lot 2a) : sur iOS, l'étiquette d'une carte qu'on touche
  * REMPLACE celles de ses enfants. Elle ne disait que l'objet et le client
- * — ni le total, ni « réduction comprise », écrits dessous.
+ * — ni le total, ni « réduction comprise », écrits dessous. La MENTION d'un
+ * brouillon qui est une nouvelle version (« Fait suite à … »,
+ * `mentionDeLaCarte`, 2c-5b) y entre pour la même raison.
  */
 export function libelleCarteDevis({
-  objet = null, client = null, libelleTotal = 'Total', total = null, reduction = false,
+  objet = null, client = null, libelleTotal = 'Total', total = null, reduction = false, mention = null,
 } = {}) {
   const montant = present(total) ? centimesLisibles(total) : 'montant inconnu';
   return `Ouvrir le brouillon ${objet || 'sans objet'}, ${client || 'client à choisir'}, ${libelleTotal} ${montant}`
-    + `${reduction ? ', réduction comprise' : ''}`;
+    + `${reduction ? ', réduction comprise' : ''}${mention ? `, ${mention}` : ''}`;
 }
 
 /* Les tarifs, tels que l'écran les tient (`mesTarifs`) : la ligne de

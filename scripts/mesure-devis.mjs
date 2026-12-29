@@ -1293,8 +1293,11 @@ await section('« Mon profil » → « Mes devis »', async () => {
      « Pour le remettre » se voie dans ses deux états sans `.env`. Ils sont
      plus anciens : la liste les range après. CINQ depuis l'étape 2b-6 :
      « Isolation des combles et des murs », le plus ancien, qui fait voir le
-     point `devis_energie_mentions` et l'avis du label. */
-  verifier(`cinq cartes de brouillon (${cartes})`, cartes === 5);
+     point `devis_energie_mentions` et l'avis du label. SIX depuis 2c-5b
+     (étape 3, 29/12/2026, EN LE DISANT) : « Rénovation d’un escalier en
+     bois », la nouvelle version du devis « à modifier », plus ancienne
+     encore. */
+  verifier(`six cartes de brouillon (${cartes})`, cartes === 6);
   /* LES EXEMPLES DE L'APERÇU (2c-1, cahier §6.4, §8.2) : en Opus Dev — le
      serveur de développement, `__DEV__` vrai — « Mes devis » porte trois
      boutons « Exemple : … » sous « Ma base de postes » ; CINQ depuis 2c-2
@@ -1305,7 +1308,7 @@ await section('« Mon profil » → « Mes devis »', async () => {
      2c-3b-2 (« devis validé », cahier 2c-3b §4.8) — et la même faute a été
      refaite : l'oracle était resté à six, la relecture de 2c-3b-2 (TEL-1)
      l'a fait rougir par cette section. Ce ne sont pas des brouillons : les
-     cinq cartes restent cinq, et aucun exemple n'est « Ouvrir le
+     six cartes restent six, et aucun exemple n'est « Ouvrir le
      brouillon … » — l'exemple d'un devis validé non plus. HUIT depuis le
      commit 5 de 2c-4b (« volet d’envoi », cahier 2c-4 v3 §4.5.4) — et la
      faute a été refaite UNE TROISIÈME FOIS : le commit 5 n'avait joué que
@@ -1314,14 +1317,14 @@ await section('« Mon profil » → « Mes devis »', async () => {
      DANS LE MÊME COMMIT. */
   const exemples = await page.getByRole('button', { name: /^Exemple : / }).evaluateAll((es) => es.map((e) => e.getAttribute('aria-label') || e.innerText));
   verifier(`…et les huit exemples d’Opus Dev n’y comptent pas (${exemples.length} : ${exemples.join(' ; ')})`,
-    exemples.length === 8 && cartes === 5 && exemples.every((x) => !/^Ouvrir le brouillon /.test(x))
+    exemples.length === 8 && cartes === 6 && exemples.every((x) => !/^Ouvrir le brouillon /.test(x))
     && exemples.includes('Exemple : tout urgent') && exemples.includes('Exemple : bâtiment neuf')
     && exemples.includes('Exemple : avec un logo') && exemples.includes('Exemple : devis validé')
     && exemples.includes('Exemple : volet d’envoi'));
   const ordre = await page.locator('button[aria-label^="Ouvrir le brouillon "]').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label')));
   verifier('…dans l’ordre « Mes devis » (le plus récemment modifié d’abord) : les deux du lot 1, puis « Terrasse », « Muret », puis '
-    + '« Isolation des combles et des murs » (2b-6)',
-    ordre.length === 5 && /Rénovation salle de bains|Sol du séjour/.test(ordre[0]) && /Rénovation salle de bains|Sol du séjour/.test(ordre[1])
+    + '« Isolation des combles et des murs » (2b-6), puis la nouvelle version, « Rénovation d’un escalier en bois » (2c-5b)',
+    ordre.length === 6 && /Rénovation d’un escalier en bois/.test(ordre[5]) && /Rénovation salle de bains|Sol du séjour/.test(ordre[0]) && /Rénovation salle de bains|Sol du séjour/.test(ordre[1])
     && /Terrasse en bois/.test(ordre[2]) && /Muret de clôture/.test(ordre[3]) && /Isolation des combles et des murs/.test(ordre[4]),
     JSON.stringify(ordre));
   verifier('deux pastilles « Brouillon »', (t.match(/\bBrouillon\b/g) || []).length >= 2);
@@ -11404,11 +11407,14 @@ const JOUR_VALIDE_4A = jourDeParis4a(remisLe4a(DEVIS_DEMO_IDS.valide));
 const JOUR_A_RANGER_4A = jourDeParis4a(remisLe4a(DEVIS_DEMO_IDS.aRanger));
 /* 2c-5a (constructeur 4, cahier 2c-5 v2 §5.8), AJOUTÉ EN LE DISANT : les
    graines de la réponse notée — validées aujourd'hui (l'une finit dans deux
-   jours, l'autre est rangée du jour) ou l'an dernier (33 devis, numérotés
+   jours, l'autre est rangée du jour) ou l'an dernier (35 devis, numérotés
    dans LEUR année). Les nombres de « Mes devis » s'écrivent
-   ICI, en toutes lettres : 37 validés, dont 2 documents à ranger ; 3 « En
-   attente », 1 « À modifier », 29 « Acceptés » (28 cartes : la case est
-   COUPÉE), 1 « Refusés », 1 « Sans suite ». */
+   ICI, en toutes lettres : 39 validés, dont 2 documents à ranger ; 3 « En
+   attente », 2 « À modifier », 29 « Acceptés » (28 cartes : la case est
+   COUPÉE), 1 « Refusés », 2 « Sans suite ». (2c-5b, étape 3, EN LE DISANT :
+   la nouvelle version ajoute une paire validée l'an dernier — l'ancien en
+   « Sans suite », sa version en « À modifier » — et un sixième brouillon ;
+   c'étaient 37, 1 et 1.) */
 /* 2c-5b (29/12/2026, C19 du plan), CHANGÉ EN LE DISANT : LES NUMÉROS SE LISENT
    DANS LES GRAINES. La démonstration numérote d'après l'HORLOGE (l'année de
    Paris de chaque validation, un rang qui repart à 1 chaque 1er janvier) ;
@@ -11440,7 +11446,7 @@ const N_SUIVANT_4A = (() => {
   const annee = jourDeParis4a(new Date().toISOString()).slice(-4);
   return `DEV-${annee}-${String((RANGS_4A[annee] || 0) + 1).padStart(4, '0')}`;
 })();
-const VALIDES_4A = '37 validés, dont 2 documents à ranger';
+const VALIDES_4A = '39 validés, dont 2 documents à ranger';
 /* Les textes de la fiche et de la suppression, en toutes lettres (cahier §6.4,
    §6.5 ; `TEXTES_DE_LA_VALIDATION` les porte, `verifier-devis` B.1 compare).
    2c-4b (cahier 2c-4 v3 §4.7), CHANGÉS EN LE DISANT : `FIGE_4A`,
@@ -11544,7 +11550,7 @@ await section('2c-3b-4a : « Mes devis » — les devis validés parmi les broui
   /* LE COMPTE (`compteDesDevis`) : les trois états, chaque morceau seulement
      s'il n'est pas nul — attendu depuis les cartes vues, écrit ici.
      2c-5a (constructeur 4), CHANGÉ EN LE DISANT : compté avec les nombres
-     de la base (37 validés : la case « Acceptés », coupée, en montre 28 de
+     de la base (39 validés depuis 2c-5b : la case « Acceptés », coupée, en montre 28 de
      29). */
   const compte = `${nombre4a(brouillons.length, 'brouillon', 'brouillons')} · ${VALIDES_4A}`;
   verifier(`le compte : « ${compte} »`, (await texteLu()).includes(compte), (await texteLu()).slice(0, 200));
@@ -11638,7 +11644,8 @@ await section('2c-3b-4a : la fiche d’un devis « à ranger », puis celle d’
   await toucher(parLibelle('Revenir en arrière'));
   await page.getByText('Nouveau devis', { exact: true }).first().waitFor({ timeout: 8000 });
   await attendre(500);
-  /* 2c-5a (constructeur 4, graines §5.8), CHANGÉ EN LE DISANT : 37 validés. */
+  /* 2c-5a (constructeur 4, graines §5.8), CHANGÉ EN LE DISANT : 37 validés ;
+     2c-5b, étape 3 : 39. */
   verifier('le retour ramène à « Mes devis »', (await texteLu()).includes(VALIDES_4A));
   /* 2c-5a, AJOUTÉ EN LE DISANT : la graine « validée » est dans la case « En
      attente ». */
@@ -11777,9 +11784,10 @@ await section('2c-3b-4a : supprimer un devis validé — la feuille et son numé
     await attendre(400);
     const cartesA = await cartesDeMesDevis();
     const brouillons = cartes.filter((c) => c.libelle.startsWith('Ouvrir le brouillon ')).length;
-    /* 2c-5a (constructeur 4, graines §5.8), CHANGÉ EN LE DISANT : 36 validés
+    /* 2c-5a (constructeur 4, graines §5.8 ; 2c-5b, étape 3 : deux validés de
+       plus), CHANGÉ EN LE DISANT : 38 validés
        après la suppression, dont les deux documents à ranger de la bande. */
-    const compte = `${nombre4a(brouillons, 'brouillon', 'brouillons')} · 36 validés, dont 2 documents à ranger`;
+    const compte = `${nombre4a(brouillons, 'brouillon', 'brouillons')} · 38 validés, dont 2 documents à ranger`;
     verifier(`la réussite : le bandeau « ${FAITE_4A} », le retour à « Mes devis », la carte partie, « ${compte} »`,
       vuF && ![...cartes, ...cartesA].some((c) => c.libelle.includes(N_VALIDE_4A)) && cartes.some((c) => c.libelle.includes(N_A_RANGER_4A))
       && t.includes(compte), `${t.slice(0, 300)} || ${cartes.map((c) => c.libelle).join(' | ')}`);
@@ -12514,11 +12522,13 @@ await section('2c-5a : « Mes devis » en cases (six cases de 44 points, la band
     await toucher(page.getByLabel('Revenir en arrière', { exact: true }).first());
     await attendre(1200);
     const choisieSS = await page.evaluate(() => [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].map((e) => e.getAttribute('aria-label')));
-    verifier(`le RETOUR ouvre « Sans suite (2) », où est le devis maintenant (${choisieSS.join(', ')})`, choisieSS.some((l) => /^Sans suite \(2\)$/.test(l)));
+    /* 2c-5b (étape 3, EN LE DISANT) : trois, avec l'ancien de la paire
+       validée, dont une version plus récente existe. */
+    verifier(`le RETOUR ouvre « Sans suite (3) », où est le devis maintenant (${choisieSS.join(', ')})`, choisieSS.some((l) => /^Sans suite \(3\)$/.test(l)));
     await toucher(page.getByRole('tab', { name: /^Refusés \(0\)$/ }).first());
     await attendre(300);
     verifier('une case vide dit où arrive un devis (« Aucun devis noté refusé. »)', /Aucun devis noté refusé\./.test(await texte()));
-    await toucher(page.getByRole('tab', { name: /^Sans suite \(2\)$/ }).first());
+    await toucher(page.getByRole('tab', { name: /^Sans suite \(3\)$/ }).first());
     await attendre(400);
     await toucher(page.locator(`[aria-label^="Ouvrir le devis validé ${REFUSE_4C4}, "]`).first());
     await page.getByRole('button', { name: 'Noter la réponse de votre client', exact: true }).first().waitFor({ timeout: 8000 });

@@ -37,15 +37,27 @@
  * LES TEXTES (`TEXTES_DE_LA_REPONSE`) sont ceux du cahier (§5.6), mot pour
  * mot, apostrophes typographiques ; le « % » est la place qu'une mise en
  * forme remplit (une date, un nombre), comme dans `TEXTES_DE_LA_VALIDATION`.
- * Les textes de 2c-5b (« Faire une nouvelle version », « Fait suite à… »)
- * n'y sont PAS : ils naîtront avec leur geste. Trois textes sont écrits par
- * le constructeur 2 de 2c-5a (27/12), faute de la forme au singulier ou au
- * pluriel dans le cahier (`partielUn`, `partielUnAttente`,
- * `bandePlusieurs`) — ils sont marqués, et à montrer au propriétaire.
+ * Trois textes sont écrits par le constructeur 2 de 2c-5a (27/12), faute de
+ * la forme au singulier ou au pluriel dans le cahier (`partielUn`,
+ * `partielUnAttente`, `bandePlusieurs`) — ils sont marqués, et à montrer au
+ * propriétaire.
+ *
+ * ET LA NOUVELLE VERSION D'UN DEVIS (2c-5b, « Faire une nouvelle version »)
+ * ---------------------------------------------------------------------
+ * Ses textes et ses mises en forme vivent ici aussi (le plan :
+ * `docs/travail-2c-5/construction-2c-5b/PLAN-2C-5B.md`, §3) : le bouton, le
+ * corps de la confirmation, la ligne de la fiche, les phrases en haut du
+ * brouillon, l'issue de l'appel, les mentions des cartes. La même règle :
+ * elles LISENT ce que la base a rendu — `version_plus_recente`,
+ * `fait_suite_a` et `ancien` dans le rangement (57.5, 58) —, et n'inventent
+ * rien quand il n'a pas pu être lu (ni bouton, ni « supprimé »). Aucun de
+ * ces textes ne dit que la PAGE du devis nomme l'ancien : elle ne le fera
+ * qu'en 2c-5c.
  */
 import { jourAParis, joursEntre, nombreDe } from './formats.js';
-/* `erreurs.js` n'importe rien : le refus définitif (OP035) se lit ici. */
-import { estUnRefusDefinitif } from './erreurs.js';
+/* `erreurs.js` n'importe rien : le refus définitif (OP035, OP036), la
+   coupure et la phrase d'une erreur se lisent ici. */
+import { estUnRefusDefinitif, estUneCoupure, messageClair } from './erreurs.js';
 
 /* ================================================================== */
 /*  LES CASES                                                           */
@@ -186,6 +198,12 @@ export const TEXTES_DE_LA_REPONSE = Object.freeze({
     accord: 'Accord du %',
     refuse: 'Refusé (noté le %)',
     finie: 'Validité finie le %',
+    /* 2c-5b : une version (brouillon), et un devis validé qui en a une.
+       « … en préparation » ferait 169,4 points sur les 170 de la carte à 320
+       points (mesuré par la préparation 2) : « en cours ». */
+    faitSuiteA: 'Fait suite à %',
+    plusRecente: 'Une version plus récente existe',
+    enCours: 'Nouvelle version en cours',
   }),
   ficheValableJusquau: 'Validé le % · valable jusqu’au % (%)',
   ficheFinie: 'Validité finie le %. Si votre client vous avait donné son accord avant, notez-le.',
@@ -244,6 +262,58 @@ export const TEXTES_DE_LA_REPONSE = Object.freeze({
     + 'Gardez-en d’abord une copie hors d’Opus.',
   jourChange: 'Le jour a changé depuis l’ouverture de cette fiche : « Aujourd’hui » et « Hier » ne sont plus les mêmes jours. '
     + 'Vérifiez quand vous avez eu son accord, puis touchez de nouveau « Enregistrer ». Rien n’a été enregistré.',
+  /* ----------------------------------------------------------------------
+     LA NOUVELLE VERSION D'UN DEVIS (2c-5b) — le plan, §3.1, MOT POUR MOT ; à
+     montrer au propriétaire. Les six refus de la base (OP036) vivent dans
+     `erreurs.js` (`REFUS_NOUVELLE_VERSION`).
+     ---------------------------------------------------------------------- */
+  /* Le bouton de la fiche. */
+  faireVersion: 'Faire une nouvelle version',
+  ouvrirVersion: 'Ouvrir la nouvelle version',
+  pasDeVersion: 'Noté accepté : pour des travaux en plus, faites un nouveau devis.',
+  /* La confirmation : le corps, toujours, puis UNE des trois suites. */
+  versionTitre: 'Faire une nouvelle version de ce devis ?',
+  versionCorps: 'Opus prépare un brouillon avec les mêmes lignes et les mêmes conditions ; si une réponse n’est pas '
+    + 'reprise, il vous le dit en haut du brouillon. Vous le modifiez, puis vous le validez : il aura un nouveau numéro, '
+    + 'et la date de ce jour-là.',
+  versionCorpsCourt: 'Ce devis-ci ne change pas : si votre client l’a déjà, il peut encore l’accepter jusqu’au %, et '
+    + 'vous restez tenu par lui.',
+  versionCorpsFini: 'Ce devis-ci ne change pas ; il était valable jusqu’au %.',
+  versionCorpsSimple: 'Ce devis-ci ne change pas.',
+  versionOui: 'Préparer la nouvelle version',
+  versionAttente: 'Préparation de la nouvelle version…',
+  /* L'issue. */
+  versionCoupure: 'Opus ne sait pas si la nouvelle version a été préparée : vérifiez votre réseau, puis réessayez. '
+    + 'Elle ne sera pas préparée deux fois.',
+  versionPrete: 'La nouvelle version est prête : elle est dans vos brouillons.',
+  versionBasePasPrete: 'La base d’Opus n’est pas encore prête pour les nouvelles versions : rien n’a été préparé.',
+  versionIdentifiant: 'Cet appareil ne sait pas préparer une nouvelle version : mettez Opus à jour. Rien n’a été '
+    + 'préparé.',
+  /* La fiche : UNE ligne, sans appui ; le numéro va au-dessus du bouton. */
+  plusRecente: 'Une version plus récente existe.',
+  enCours: 'Nouvelle version en cours.',
+  numeroDeLaVersion: '%, validée le %.',
+  faitSuiteAu: 'Fait suite au n° % du %.',
+  faitSuiteSupprime: 'Fait suite au n° % (supprimé).',
+  /* En haut du brouillon d'une version. */
+  versionDe: 'Nouvelle version du devis n° % du %.',
+  versionDeSupprime: 'Nouvelle version du devis n° % du % (supprimé d’Opus).',
+  versionBloquee: 'Le devis n° % est noté accepté : tant qu’il l’est, cette nouvelle version ne se valide pas.',
+  neufNonRecopie: 'Votre réponse à « Pour les droits de votre client » n’a pas été recopiée : répondez de nouveau dans '
+    + '« Le chantier ».',
+  signatureRetiree: 'Le paiement « À la signature » n’a pas été repris : choisissez-le de nouveau dans « Conditions », '
+    + 's’il est permis.',
+  urgencesRetirees: 'La marque « réparation urgente » de % lignes n’a pas été reprise : marquez-les de nouveau si '
+    + 'l’urgence demeure.',
+  urgenceRetiree: 'La marque « réparation urgente » d’une ligne n’a pas été reprise : marquez-la de nouveau si '
+    + 'l’urgence demeure.',
+  /* Noter « Accepté » un devis dont une version est en brouillon ;
+     supprimer un brouillon qui est une version — la seconde phrase tombe
+     quand l'ancien n'existe plus (`suppressionVersionSeule`). */
+  accepteAvecVersion: 'Une nouvelle version est en préparation : tant que ce devis est noté accepté, elle ne se valide '
+    + 'pas.',
+  suppressionVersion: 'Définitif : ce brouillon et toutes ses lignes partent. Le devis n° % ne change pas.',
+  suppressionVersionSeule: 'Définitif : ce brouillon et toutes ses lignes partent.',
 });
 
 /* Pose les valeurs aux places « % », dans l'ordre. Un texte tapé n'y est
@@ -396,17 +466,45 @@ function faconDansLaPhrase(moyen) {
   return TEXTES_DE_LA_REPONSE.faconDansLaPhrase[moyen] || null;
 }
 
+/* 2c-5b — LES DEUX LIENS QUE LA BASE A RENDUS (`version_plus_recente` et
+   `fait_suite_a`, 57.5 et 57.6). Un objet sans identifiant lisible ne vaut
+   rien : l'écran ne saurait pas quoi ouvrir. */
+const texteLisible = (x) => (typeof x === 'string' && x.trim() !== '' ? x : null);
+function versionPlusRecente(r) {
+  const v = r && r.version_plus_recente;
+  return v && typeof v === 'object' && !Array.isArray(v) && texteLisible(v.id) ? v : null;
+}
+function ancienDevis(r) {
+  const a = r && r.fait_suite_a;
+  return a && typeof a === 'object' && !Array.isArray(a) && texteLisible(a.id) ? a : null;
+}
+
 /**
  * LA MENTION D'UNE CARTE de « Mes devis » (cahier §5.2, ECRAN-9), lue dans
  * le rangement que la base a rendu ; `null` quand la case n'en porte pas
- * (un brouillon, la bande, un rangement illisible). « Validité finie » ne
- * s'affiche JAMAIS sur un devis noté accepté ou refusé (ECRAN-18).
+ * (la bande, un brouillon ordinaire, un rangement illisible). « Validité
+ * finie » ne s'affiche JAMAIS sur un devis noté accepté ou refusé
+ * (ECRAN-18).
+ *
+ * 2c-5b — UNE NOUVELLE VERSION EXISTE (préparation 2, §8.1) : VALIDÉE, elle
+ * passe avant la validité et avant « Modifications demandées » (« En
+ * attente », « À modifier », « Sans suite ») ; encore en BROUILLON, elle ne
+ * se dit que dans « À modifier » — en attente, la validité décide encore.
+ * « Acceptés » et « Refusés » ne changent pas : la réponse prime. Et un
+ * BROUILLON qui est une version dit de quel devis (« Fait suite à … »).
  */
 export function mentionDeLaCarte(rangement) {
   const r = rangementLu(rangement);
   if (!r) return null;
   const M = TEXTES_DE_LA_REPONSE.mentions;
   const s = r.suite && typeof r.suite === 'object' ? r.suite : null;
+  if (r.zone === 'brouillon') {
+    const a = ancienDevis(r);
+    const numero = a ? texteLisible(a.numero) : null;
+    return numero ? remplir(M.faitSuiteA, numero) : null;
+  }
+  const v = versionPlusRecente(r);
+  if (v && v.statut === 'remis' && ['en_attente', 'a_modifier', 'sans_suite'].includes(r.zone)) return M.plusRecente;
   if (r.zone === 'en_attente') {
     const k = joursEntre(r.jour, r.fin_validite);
     if (k === null || k < 0) return null;
@@ -415,7 +513,7 @@ export function mentionDeLaCarte(rangement) {
     if (k <= 7) return remplir(M.valableEncore, k);
     return remplir(M.valableJusquau, dateCourte(r.fin_validite));
   }
-  if (r.zone === 'a_modifier') return M.aModifier;
+  if (r.zone === 'a_modifier') return v ? M.enCours : M.aModifier;
   if (r.zone === 'accepte') {
     const d = s ? dateCourte(s.accord_le) : null;
     return d ? remplir(M.accord, d) : null;
@@ -642,6 +740,200 @@ export function reponseDansLeRangement(rangement, reponse) {
     zone_a_relire: true,
     suite: lue ? { ...lue, accord_tardif: lue.suite === 'accepte' && accordTardif(r, lue.accord_le) } : null,
   };
+}
+
+/* ================================================================== */
+/*  LA NOUVELLE VERSION D'UN DEVIS (2c-5b)                              */
+/* ================================================================== */
+
+/**
+ * CE QUE LA FICHE PROPOSE, dans cet ordre — la première règle qui vaut :
+ *   - `null` : le rangement n'est pas lu, ou c'est un brouillon — jamais
+ *     « Faire une nouvelle version » sur un état qu'on ne connaît pas ;
+ *   - `'ouvrir'` : une version existe, en brouillon ou validée — MÊME si
+ *     l'ancien est noté accepté : c'est elle qu'OP036 (`ancien_accepte`)
+ *     demande de supprimer, l'artisan doit pouvoir la retrouver ;
+ *   - `'pasDeVersion'` : noté accepté, aucune version (la base refuserait :
+ *     OP036 `accepte`) — une phrase, aucun bouton ;
+ *   - `'faire'` : tout le reste, « à ranger » compris.
+ */
+export function boutonDeLaVersion(rangement) {
+  const r = rangementLu(rangement);
+  if (!r || r.zone === 'brouillon') return null;
+  if (versionPlusRecente(r)) return 'ouvrir';
+  if (r.suite && typeof r.suite === 'object' && r.suite.suite === 'accepte') return 'pasDeVersion';
+  return 'faire';
+}
+
+/**
+ * LE CORPS DE LA CONFIRMATION : `versionCorps`, puis UNE phrase sur ce
+ * devis-ci (la règle de `phraseDeLaSuppression`) :
+ *   - noté refusé, ou une fin de validité qui ne se lit pas : rien de promis
+ *     (`versionCorpsSimple`) ;
+ *   - la validité finie : « … il était valable jusqu’au … » ;
+ *   - sinon, elle court encore — le dernier jour compris — : le client peut
+ *     encore l'accepter.
+ * « Court encore » se juge avec le jour que la BASE a rendu, jamais avec
+ * l'horloge du téléphone. `null` quand la fiche ne propose pas de faire une
+ * version.
+ */
+export function corpsDeLaVersion(rangement) {
+  if (boutonDeLaVersion(rangement) !== 'faire') return null;
+  const T = TEXTES_DE_LA_REPONSE;
+  const r = rangementLu(rangement);
+  const refuse = !!r.suite && typeof r.suite === 'object' && r.suite.suite === 'refuse';
+  const fin = jourLisible(r.fin_validite);
+  const jour = jourLisible(r.jour);
+  let suite = T.versionCorpsSimple;
+  if (!refuse && fin && jour) suite = remplir(fin < jour ? T.versionCorpsFini : T.versionCorpsCourt, dateCourte(fin));
+  return `${T.versionCorps} ${suite}`;
+}
+
+/**
+ * LA LIGNE COURTE de la carte de la fiche, sans appui — UNE seule (deux
+ * pousseraient « Envoyer à votre client » sous la barre à 320 points) :
+ * d'abord ce qui vient APRÈS ce devis (« Une version plus récente existe. »,
+ * « Nouvelle version en cours. »), sinon ce dont il est la suite (« Fait
+ * suite au n° … du …. », ou « … (supprimé). » si et seulement si la base a
+ * rendu `existe: false`). `null` sinon.
+ */
+export function ligneDeLaVersion(rangement) {
+  const r = rangementLu(rangement);
+  if (!r || r.zone === 'brouillon') return null;
+  const T = TEXTES_DE_LA_REPONSE;
+  const v = versionPlusRecente(r);
+  if (v) return v.statut === 'remis' ? T.plusRecente : T.enCours;
+  const a = ancienDevis(r);
+  const numero = a ? texteLisible(a.numero) : null;
+  if (!numero) return null;
+  if (a.existe === false) return remplir(T.faitSuiteSupprime, numero);
+  const jour = dateCourte(a.jour);
+  return jour ? remplir(T.faitSuiteAu, numero, jour) : null;
+}
+
+/** « DEV-…, validée le …. », au-dessus du bouton « Ouvrir la nouvelle
+ *  version », pour une version VALIDÉE ; `null` sinon (un brouillon n'a pas
+ *  de numéro). */
+export function numeroDeLaVersion(rangement) {
+  const v = versionPlusRecente(rangementLu(rangement));
+  if (!v || v.statut !== 'remis') return null;
+  const numero = texteLisible(v.numero);
+  const jour = dateCourte(v.jour);
+  return numero && jour ? remplir(TEXTES_DE_LA_REPONSE.numeroDeLaVersion, numero, jour) : null;
+}
+
+/**
+ * CE QUE DIT LE HAUT DU BROUILLON D'UNE VERSION, dans l'ordre d'affichage :
+ * `[{ cle, phrase }]`, vide pour un devis qui n'est pas une version (ou qui
+ * n'est plus un brouillon).
+ *   - `versionDe`, toujours : le numéro et le jour COPIÉS dans le devis par
+ *     la base (ils survivent à l'ancien) ; `versionDeSupprime` si et
+ *     seulement si la base a rendu `existe: false` — une lecture ratée ne
+ *     dit jamais « supprimé » ;
+ *   - puis ce que l'ancien avait et que la version n'a pas (`ancien`, 57.5),
+ *     relu à chaque ouverture, chaque phrase SE TAISANT dès que l'artisan a
+ *     répondu : « Non » est une réponse, seule la réponse VIDE compte ; et
+ *     l'urgence, dès qu'une ligne est marquée urgente ;
+ *   - `versionBloquee` tant que l'ancien est noté accepté : la base
+ *     refusera la validation (OP036).
+ * Sans le rangement (pas encore lu, ou lecture ratée) : la première seule.
+ */
+export function phrasesDeLaVersion({ devis = null, lignes = null, rangement = null } = {}) {
+  const T = TEXTES_DE_LA_REPONSE;
+  const numero = devis && devis.remplaceId ? texteLisible(devis.remplaceNumero) : null;
+  const jour = numero ? dateCourte(devis.remplaceJour) : null;
+  if (!numero || !jour || (devis.statut && devis.statut !== 'brouillon')) return [];
+  const r = rangementLu(rangement);
+  const a = ancienDevis(r);
+  const supprime = !!a && a.existe === false;
+  const phrases = [supprime
+    ? { cle: 'versionDeSupprime', phrase: remplir(T.versionDeSupprime, numero, jour) }
+    : { cle: 'versionDe', phrase: remplir(T.versionDe, numero, jour) }];
+  const avant = !supprime && r && r.ancien && typeof r.ancien === 'object' ? r.ancien : null;
+  if (!avant) return phrases;
+  const vide = (x) => x === null || x === undefined;
+  if (avant.accepte === true) phrases.push({ cle: 'versionBloquee', phrase: remplir(T.versionBloquee, numero) });
+  if (avant.neuf === true && vide(devis.chantierNeufConso)) phrases.push({ cle: 'neufNonRecopie', phrase: T.neufNonRecopie });
+  if (avant.signature === true && vide(devis.acompteALaSignature)) {
+    phrases.push({ cle: 'signatureRetiree', phrase: T.signatureRetiree });
+  }
+  const urgences = Number(avant.urgences);
+  if (Number.isSafeInteger(urgences) && urgences > 0 && Array.isArray(lignes) && !lignes.some((l) => l && l.urgence === true)) {
+    phrases.push(urgences === 1
+      ? { cle: 'urgenceRetiree', phrase: T.urgenceRetiree }
+      : { cle: 'urgencesRetirees', phrase: remplir(T.urgencesRetirees, urgences) });
+  }
+  return phrases;
+}
+
+/** Sous « Accepté », dans le mode de la réponse : une version de CE devis est
+ *  encore en BROUILLON, elle ne se validera pas tant qu'il est noté accepté.
+ *  `null` sans version, ou quand elle est déjà validée. */
+export function avertissementAccepteAvecVersion(rangement) {
+  const v = versionPlusRecente(rangementLu(rangement));
+  return v && v.statut === 'brouillon' ? TEXTES_DE_LA_REPONSE.accepteAvecVersion : null;
+}
+
+/** Le DÉBUT de la confirmation « Supprimer ce brouillon » quand il est une
+ *  version (« Rien n’avait été envoyé au client » tromperait qui a envoyé
+ *  l'ancien) ; `null` pour un brouillon ordinaire : sa phrase d'aujourd'hui.
+ *  « Le devis n° … ne change pas. » tombe quand la base a dit que l'ancien
+ *  n'existe plus. */
+export function debutDeLaSuppressionDUneVersion({ devis = null, rangement = null } = {}) {
+  const numero = devis && devis.remplaceId ? texteLisible(devis.remplaceNumero) : null;
+  if (!numero) return null;
+  const a = ancienDevis(rangementLu(rangement));
+  const T = TEXTES_DE_LA_REPONSE;
+  return a && a.existe === false ? T.suppressionVersionSeule : remplir(T.suppressionVersion, numero);
+}
+
+/* Les refus d'OP036 après lesquels un NOUVEAU devis est la bonne suite (la
+   phrase de la base le dit) : l'écran pose « Nouveau devis » à côté. */
+const REFUS_VERS_UN_NOUVEAU_DEVIS = Object.freeze(['lien_autre', 'demande_pleine', 'accepte']);
+
+/**
+ * L'ISSUE DE « FAIRE UNE NOUVELLE VERSION » (`api.faireUneNouvelleVersion`),
+ * lue dans ce que PostgREST a rendu — `{ data, error }`, ou `{ error }` pour
+ * une exception :
+ *   - `{ ok: true, id, statut, existante }` : la version, neuve ou déjà là.
+ *     `statut` vient de la BASE : une version existante peut être déjà
+ *     validée (`remis`), sa fiche s'ouvre alors, pas la saisie ;
+ *   - `{ ok: false, definitif: true, code, detail, phrase, nouveauDevis }` :
+ *     OP036 ou OP027 — la phrase de la base ; `nouveauDevis` quand c'est la
+ *     suite que la phrase propose ;
+ *   - `{ ok: false, definitif: true, basePasPrete: true, phrase }` : la base
+ *     n'a pas la fonction (PGRST202, 42883) ;
+ *   - `{ ok: false, coupure: true, phrase }` : le réseau, le délai, ou une
+ *     réponse qui ne se lit pas — on ne SAIT PAS si elle a été préparée,
+ *     jamais « rien n’a été préparé ». Un second appel avec le MÊME
+ *     identifiant est sans danger ;
+ *   - `{ ok: false, identifiantPris: true, phrase }` : 23505, l'identifiant
+ *     proposé est celui d'un AUTRE devis (une version née entre-temps, la
+ *     base la rend elle-même) — le prochain essai en prend un neuf ;
+ *   - `{ ok: false, definitif: false, phrase }` : le reste, réessayable.
+ * `erreur` est l'erreur brute, quand il y en a une.
+ */
+export function issueDeLaVersion({ data = null, error = null } = {}) {
+  const T = TEXTES_DE_LA_REPONSE;
+  if (error) {
+    const code = String(error.code || '');
+    if (code === 'PGRST202' || code === '42883') {
+      return { ok: false, definitif: true, basePasPrete: true, code, erreur: error, phrase: T.versionBasePasPrete };
+    }
+    if (estUneCoupure(error)) return { ok: false, coupure: true, erreur: error, phrase: T.versionCoupure };
+    if (code === '23505') return { ok: false, identifiantPris: true, code, erreur: error, phrase: T.versionCoupure };
+    if (estUnRefusDefinitif(error)) {
+      const detail = code === 'OP036' ? texteLisible(error.details) : null;
+      return {
+        ok: false, definitif: true, code, detail, erreur: error, phrase: messageClair(error, ''),
+        nouveauDevis: REFUS_VERS_UN_NOUVEAU_DEVIS.includes(detail),
+      };
+    }
+    return { ok: false, definitif: false, code, erreur: error, phrase: messageClair(error, 'La nouvelle version') };
+  }
+  const id = data && typeof data === 'object' && !Array.isArray(data) ? texteLisible(data.id) : null;
+  if (!id) return { ok: false, coupure: true, phrase: T.versionCoupure };
+  return { ok: true, id, statut: data.statut === 'remis' ? 'remis' : 'brouillon', existante: data.existante === true };
 }
 
 /* ================================================================== */

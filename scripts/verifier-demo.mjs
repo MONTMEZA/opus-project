@@ -456,8 +456,10 @@ console.log('\nLe blocage se voit en démonstration (relecture du 26/10)');
    leurs textes (objets, désignations) n'ont ni chiffre de téléphone ni
    arobase. La démonstration ne montre jamais un état que la base refuse :
    les jumeaux refusent une réponse de graine impossible au chargement
-   (`verifier-devis`, e et e bis, les comptent). */
-console.log('\nLes graines de la réponse notée (2c-5a)');
+   (`verifier-devis`, e et e bis, les comptent). 2c-5b (29/12/2026), EN LE
+   DISANT : trois graines de plus, la NOUVELLE VERSION — un brouillon qui fait
+   suite au devis « à modifier », et une paire validée : quarante. */
+console.log('\nLes graines de la réponse notée (2c-5a) et de la nouvelle version (2c-5b)');
 {
   const { fabriquerDevisValidesDemo } = await import('../src/data/devis-demo.js');
   const { initialClients } = await import('../src/data/demo.js');
@@ -468,8 +470,8 @@ console.log('\nLes graines de la réponse notée (2c-5a)');
     .map((k) => `${d.id}.${k}`));
   const textes = [...g.devis.map((d) => d.objet), ...g.lignes.map((l) => l.designation)];
   const suspects = textes.filter((t) => /@|\d{2}[ .]?\d{2}[ .]?\d{2}[ .]?\d{2}[ .]?\d{2}/.test(String(t)));
-  verifier(`les ${g.devis.length} graines validées visent une fiche du carnet de démonstration, n’écrivent ni téléphone, ni e-mail, ni nom `
-    + 'à elles, et leurs objets et désignations n’ont ni numéro ni arobase', g.devis.length >= 37 && hors.length === 0
+  verifier(`les ${g.devis.length} graines (dont la version en brouillon) visent une fiche du carnet de démonstration, n’écrivent ni téléphone, ni e-mail, ni nom `
+    + 'à elles, et leurs objets et désignations n’ont ni numéro ni arobase', g.devis.length >= 40 && hors.length === 0
     && champs.length === 0 && suspects.length === 0, [...hors, ...champs, ...suspects].slice(0, 4).join(' | '));
 }
 

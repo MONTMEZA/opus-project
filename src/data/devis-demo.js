@@ -130,6 +130,7 @@ import {
 import { nettoyerPoste, validerPoste, POSTES_MAX } from '../lib/postes.js';
 import {
   REFUS_DEVIS, SUPPRESSION_DEPASSEE, REFUS_POSTES, REFUS_DEMANDES, REFUS_VALIDATION, REFUS_REPONSE,
+  REFUS_NOUVELLE_VERSION,
 } from '../lib/erreurs.js';
 /* 2c-5a : le jour décalé (sans `new Date('AAAA-MM-JJ')`), les cases et les
    réponses de « Mes devis » — un fichier pur, qui n'importe que
@@ -183,6 +184,12 @@ export const DEVIS_DEMO_IDS = Object.freeze({
   refuse: 'de000012-0000-4000-8000-000000000012',
   sansSuite: 'de000013-0000-4000-8000-000000000013',
   aRangerFini: 'de000014-0000-4000-8000-000000000014',
+  /* 2c-5b (plan, étape 3) : la NOUVELLE VERSION — un brouillon qui fait suite
+     au devis « à modifier », puis une paire validée (l'ancien et sa version).
+     Les numéros 15 à 42 sont pris par `DEVIS_DEMO_ACCEPTES`. */
+  versionEnCours: 'de000043-0000-4000-8000-000000000043',
+  versionAncienne: 'de000044-0000-4000-8000-000000000044',
+  versionValidee: 'de000045-0000-4000-8000-000000000045',
 });
 
 /* 2c-5a (cahier 2c-5 v2 §5.8) : ASSEZ D'ACCEPTÉS POUR QU'UNE CASE SOIT
@@ -737,7 +744,16 @@ export function fabriquerPostesDemo(maintenant = new Date()) {
  *     dans sa validité), un noté À MODIFIER, un noté REFUSÉ, un à la
  *     validité finie sans réponse (« Sans suite »), un « à ranger » à la
  *     validité finie (dans la bande), et 28 acceptés de plus : « Acceptés »
- *     en compte 29, la case est COUPÉE.
+ *     en compte 29, la case est COUPÉE ;
+ *   - 2c-5b, la NOUVELLE VERSION : un BROUILLON qui fait suite au devis « à
+ *     modifier » (sa carte dit « Fait suite à … », celle de l'ancien
+ *     « Nouvelle version en cours ») ; et une PAIRE validée l'an dernier, il y
+ *     a plus de 366 jours et moins de 367 (les deux derniers numéros de cette
+ *     année-là) — l'ancien, dont la validité est finie, va dans « Sans suite »
+ *     (« Une version plus récente existe »), sa version est notée « à
+ *     modifier ». La seule ligne de la gouttière est une « réparation
+ *     urgente », payable à la signature : en faire une nouvelle version montre
+ *     les deux phrases « … n’a pas été repris… ».
  *
  * Toutes les dates se CALCULENT depuis `maintenant` (jamais une date
  * figée). Validées par le geste de l'éditeur SQL, pas par « Valider et
@@ -748,11 +764,14 @@ export function fabriquerPostesDemo(maintenant = new Date()) {
  * urgence. Une réponse n'est notée que sur un devis dont le document est
  * rangé (OP035 `non_range`), et après sa validation.
  *
- * Rend `{ devis, lignes, validations, suites }` : les devis ENCORE
- * brouillons (la base les fige au chargement), leurs lignes, pour chacun
- * la date de sa validation, son empreinte, son document quand il est
- * rangé, et les réponses notées (`suites`, aux noms de l'application :
- * `devisId`, `suite`, `accordLe`, `accordMoyen`, `noteLe`).
+ * Rend `{ devis, lignes, validations, suites, versions }` : les devis
+ * ENCORE brouillons (la base les fige au chargement — sauf la version en
+ * cours, qui le reste), leurs lignes, pour chacun la date de sa validation,
+ * son empreinte, son document quand il est rangé, les réponses notées
+ * (`suites`, aux noms de l'application : `devisId`, `suite`, `accordLe`,
+ * `accordMoyen`, `noteLe`), et les liens de version (`versions` :
+ * `{ devisId, remplace }`) — le numéro et le jour de l'ancien, la base les
+ * copie elle-même.
  */
 export function fabriquerDevisValidesDemo(maintenant = new Date()) {
   const t = maintenant.getTime();
@@ -823,14 +842,16 @@ export function fabriquerDevisValidesDemo(maintenant = new Date()) {
     { devisId: R, remisLe: il(2 * HEURE), empreinte: hex(7), document: null },
   ];
   const suites = [];
+  const versions = [];
   /* 2c-5a : une graine de plus — le devis, son unique poste, sa validation,
      et sa réponse notée s'il en a une. `valideIl` : l'âge de sa validation ;
-     `document` : son document est-il rangé ? */
+     `document` : son document est-il rangé ? `plus` : ce que CE devis dit de
+     plus que les autres. */
   const ajouter = ({
-    n, id, cl, objet, validiteJours, valideIl, document = true, ligne, suite = null,
+    n, id, cl, objet, validiteJours, valideIl, document = true, ligne, suite = null, plus = {},
   }) => {
     const age = valideIl + 2 * HEURE;
-    devis.push(graine(id, client(cl), objet, age, validiteJours));
+    devis.push({ ...graine(id, client(cl), objet, age, validiteJours), ...plus });
     lignes.push(poste(n, 1, { devisId: id, tauxTvaCentiemes: 1000, ...ligne }, age));
     validations.push({ devisId: id, remisLe: il(valideIl), empreinte: hex(n), document: document ? rangee(n, 90000 + n * 113) : null });
     if (suite) suites.push({ devisId: id, ...suite });
@@ -839,7 +860,13 @@ export function fabriquerDevisValidesDemo(maintenant = new Date()) {
   ajouter({
     n: 9, id: DEVIS_DEMO_IDS.finProche, cl: 'cl-ancien', objet: 'Réparation d’une gouttière', validiteJours: 2,
     valideIl: 90 * MINUTE,
-    ligne: { designation: 'Remplacement de quatre mètres de gouttière en zinc', unite: 'm', quantiteMilliemes: 4000, prixUnitaireCentimes: 3900 },
+    /* 2c-5b : une réparation urgente demandée par le client, payée à la
+       signature (permis : toutes ses lignes sont urgentes, à titre privé). */
+    ligne: {
+      designation: 'Remplacement de quatre mètres de gouttière en zinc', unite: 'm', quantiteMilliemes: 4000, prixUnitaireCentimes: 3900,
+      urgence: true,
+    },
+    plus: { acompteALaSignature: true },
   });
   ajouter({
     n: 8, id: DEVIS_DEMO_IDS.duJour, cl: 'cl-martin', objet: 'Remplacement d’un robinet de cuisine', validiteJours: 30,
@@ -902,7 +929,38 @@ export function fabriquerDevisValidesDemo(maintenant = new Date()) {
       },
     });
   });
-  return { devis, lignes, validations, suites };
+  /* 2c-5b — LA NOUVELLE VERSION. Le brouillon qui fait suite au devis « à
+     modifier » : le même client, le même objet, la même ligne, un prix
+     changé — modifié il y a cinquante jours, donc après les cinq brouillons
+     de `fabriquerDevisDemo` dans la case. */
+  const ageVersion = 50 * JOUR;
+  devis.push(graine(DEVIS_DEMO_IDS.versionEnCours, client('cl-ancien'), 'Rénovation d’un escalier en bois', ageVersion));
+  lignes.push(poste(43, 1, {
+    devisId: DEVIS_DEMO_IDS.versionEnCours, designation: 'Ponçage et vitrification des marches', unite: 'forfait',
+    quantiteMilliemes: 1000, prixUnitaireCentimes: 68000, tauxTvaCentiemes: 1000,
+  }, ageVersion));
+  versions.push({ devisId: DEVIS_DEMO_IDS.versionEnCours, remplace: DEVIS_DEMO_IDS.aModifier });
+  /* La paire validée : l'ancien il y a 366 jours et 20 heures, noté « à
+     modifier » deux heures plus tard, sa version douze heures après lui —
+     plus de 366 jours, comme les autres : leurs numéros sont ceux de cette
+     année-là, et la prochaine validation garde le sien. */
+  const PORTE = { designation: 'Porte coulissante en applique, fournie et posée', unite: 'u', quantiteMilliemes: 1000 };
+  ajouter({
+    n: 44, id: DEVIS_DEMO_IDS.versionAncienne, cl: 'cl-ancien', objet: 'Pose d’une porte coulissante', validiteJours: 30,
+    valideIl: 366 * JOUR + 20 * HEURE,
+    ligne: { ...PORTE, prixUnitaireCentimes: 54000 },
+    suite: { suite: 'a_modifier', accordLe: null, accordMoyen: null, noteLe: il(366 * JOUR + 18 * HEURE) },
+  });
+  ajouter({
+    n: 45, id: DEVIS_DEMO_IDS.versionValidee, cl: 'cl-ancien', objet: 'Pose d’une porte coulissante', validiteJours: 30,
+    valideIl: 366 * JOUR + 8 * HEURE,
+    ligne: { ...PORTE, prixUnitaireCentimes: 49500 },
+    suite: { suite: 'a_modifier', accordLe: null, accordMoyen: null, noteLe: il(360 * JOUR) },
+    /* Née après la validation de l'ancien. */
+    plus: { createdAt: il(366 * JOUR + 14 * HEURE) },
+  });
+  versions.push({ devisId: DEVIS_DEMO_IDS.versionValidee, remplace: DEVIS_DEMO_IDS.versionAncienne });
+  return { devis, lignes, validations, suites, versions };
 }
 
 /* ================================================================== */
@@ -1349,8 +1407,8 @@ export function creerBaseDevisDemo({
   /* `valider_devis` (55.7), dans son ordre : OP027 → déjà validé (la même
      empreinte : `deja`, une autre : OP003 avec le numéro) → OP028 → OP033
      (le SEUL cas que le jumeau sait voir : un instantané sans année, qu'il
-     ne saurait pas numéroter) → OP030 → OP029 → OP031 → OP032 → le
-     compteur, le bloc, le devis. */
+     ne saurait pas numéroter) → OP030 → OP029 → OP031 → OP032 →
+     OP036 (`ancien_accepte`, 2c-5b) → le compteur, le bloc, le devis. */
   async function valider(proId, { devisId, empreinte = null, composition, gabarit } = {}) {
     await pause();
     return enSerie(async () => {
@@ -1382,6 +1440,11 @@ export function creerBaseDevisDemo({
       const quoi = await v.fichierAbsentDe(copie(d), a);
       if (quoi === 'votre logo') throw refus('OP032', REFUS_VALIDATION.OP032_logo);
       if (quoi) throw refus('OP032', REFUS_VALIDATION.OP032_fichier.replace('%', String(quoi)));
+      /* 2c-5b — LA SECONDE GARDE de `tient_la_version_du_devis` (58.1) :
+         l'ancien a été noté accepté entre-temps. La base la joue quand le
+         devis passe à « remis », et annule toute la transaction : aucun
+         numéro n'est pris. Ici, donc, AVANT le rang. */
+      if (noteAccepte(d.remplaceId)) throw refusDeLaVersion('ancien_accepte', d.remplaceNumero);
       const rang = prendreUnRang(d.proId, annee);
       const remisLe = horodatage();
       figer(d, { instantane: a.instantane, empreinte, statut: a.statut ?? null, composition, gabarit }, annee, rang, remisLe);
@@ -1496,15 +1559,36 @@ export function creerBaseDevisDemo({
     return envoyee !== null && envoyee === microsDeLaNote(s.note_le) ? s : null;
   }
 
+  /* 2c-5b — LA NOUVELLE VERSION : la version d'un devis (une au plus :
+     l'index unique `idx_devis_remplace`), l'ancien d'une version s'il existe
+     encore, et « est-il noté accepté ? ». */
+  const versionDe = (proId, devisId) => [...devis.values()].find((v) => v.remplaceId != null && v.remplaceId === devisId
+    && estAMoi(v, proId)) || null;
+  const noteAccepte = (id) => id != null && (suites.get(id) || {}).suite === 'accepte';
+  const ancienDe = (d) => {
+    const a = d.remplaceId != null ? devis.get(d.remplaceId) : null;
+    return a && String(a.proId) === String(d.proId) ? a : null;
+  };
+
   /* Le rangement d'un devis, comme `rangement_du_devis` et la liste : les
      faits, puis `rangementDe`. « À ranger » est l'état que relit `etatDe`
      (le même test que la base : le nom, l'eTag et la taille). */
   const rangementDuDevisDe = (d, jour) => {
     const s = suites.get(d.id) || null;
+    /* 2c-5b : les deux liens de version, aux noms de la base (57.5, 57.6). Le
+       numéro et le jour de l'ancien sont les COPIES du devis : ils restent
+       quand l'ancien est supprimé, seul `existe` change. */
+    const v = versionDe(d.proId, d.id);
     return rangementDe({
       statut: d.statut, aRanger: etatDe(d) !== 'valide', remisLe: d.remisLe ?? null, validiteJours: d.validiteJours ?? null,
       jour, suite: s ? s.suite : null, accordLe: s ? s.accord_le : null, accordMoyen: s ? s.accord_moyen : null,
       noteLe: s ? s.note_le : null,
+      plusRecente: v ? {
+        id: v.id, numero: v.numero ?? null, statut: v.statut, jour: v.remisLe ? jourAParis(v.remisLe) : null,
+      } : null,
+      faitSuiteA: d.remplaceId != null ? {
+        id: d.remplaceId, numero: d.remplaceNumero ?? null, jour: d.remplaceJour ?? null, existe: ancienDe(d) !== null,
+      } : null,
     });
   };
 
@@ -1595,7 +1679,93 @@ export function creerBaseDevisDemo({
     await pause();
     const d = devis.get(devisId);
     if (!estAMoi(d, proId)) throw refus('OP027', REFUS_VALIDATION.OP027);
-    return rangementDuDevisDe(d, jourDeLaBase(jour));
+    const r = rangementDuDevisDe(d, jourDeLaBase(jour));
+    /* 2c-5b : la clé `ancien`, dans cette lecture SEULE (la liste ne l'a
+       pas) et seulement quand l'ancien existe encore — ce qu'il avait et que
+       la version n'a pas repris, relu à chaque ouverture. */
+    const a = ancienDe(d);
+    return a ? {
+      ...r,
+      ancien: {
+        accepte: noteAccepte(a.id),
+        neuf: a.chantierNeufConso === true,
+        signature: a.acompteALaSignature === true,
+        urgences: lignesDe(a.id).filter((l) => l.urgence === true).length,
+      },
+    } : r;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /*  LA NOUVELLE VERSION D'UN DEVIS — les jumeaux de la section 58      */
+  /*  (2c-5b) : `refaire_devis` et son déclencheur, dans leur ordre et    */
+  /*  avec leurs mots (`REFUS_NOUVELLE_VERSION`).                         */
+  /* ---------------------------------------------------------------- */
+  const refusDeLaVersion = (detail, numero = null) => refus('OP036',
+    REFUS_NOUVELLE_VERSION[`OP036_${detail}`].split('%').join(numero ?? '%'), detail);
+  let numeroVersion = 0;
+
+  /** `refaire_devis(p_devis, p_nouveau)` (58.2) : la version qui existe déjà
+   *  d'abord, quel que soit l'identifiant proposé ; sinon une COPIE de
+   *  l'ancien, en brouillon, reliée à lui — les lignes dans l'ordre de la
+   *  page, renumérotées. Rien n'est écrit tant que tout n'est pas accepté :
+   *  un refus ne laisse ni en-tête ni ligne. Rend
+   *  `{ id, statut, existante }`. */
+  async function refaire(proId, devisId, nouveauId = null) {
+    await pause();
+    return enSerie(async () => {
+      const deja = versionDe(proId, devisId);
+      if (deja) return { id: deja.id, statut: deja.statut, existante: true };
+      const ancien = devis.get(devisId);
+      if (!estAMoi(ancien, proId)) throw refus('OP027', REFUS_VALIDATION.OP027);
+      if (ancien.statut !== 'remis') throw refusDeLaVersion('non_valide');
+      if (noteAccepte(ancien.id)) throw refusDeLaVersion('accepte');
+      numeroVersion += 1;
+      const suffixe = String(numeroVersion).padStart(4, '0');
+      const id = nouveauId ?? `de5b${suffixe}-0000-4000-8000-000000000000`;
+      const x = copieListes(choisirChamps(ancien, CHAMPS_DEVIS));
+      /* Une fiche du carnet SUPPRIMÉE vide le lien des devis (la cascade
+         `on delete set null` de la base) : en démonstration, le carnet la
+         retire sans toucher au devis — c'est donc ici que le lien se vide. */
+      if (x.clientId != null && !initialClients.some((c) => String(c.id) === String(x.clientId))) x.clientId = null;
+      /* Seul « Oui » s'efface, dans les deux réponses qui retirent un droit au
+         client ou permettent d'être payé tout de suite ; un « Non » choisi
+         reste (58.2). */
+      if (x.chantierNeufConso === true) x.chantierNeufConso = null;
+      if (x.acompteALaSignature === true) x.acompteALaSignature = null;
+      try {
+        /* L'ordre de la base : « pas à vous » (OP013), le plafond (OP017),
+           puis le blocage (OP020). */
+        try {
+          verifierLiens(proId, x, null);
+        } catch (e) {
+          if (e.code === 'OP020') verifierPlafond(proId, x, null, id);
+          throw e;
+        }
+        verifierPlafond(proId, x, null, id);
+      } catch (e) {
+        const detail = { OP013: 'lien_autre', OP017: 'demande_pleine', OP020: 'blocage' }[e.code];
+        throw detail ? refusDeLaVersion(detail) : e;
+      }
+      if (devis.has(id)) throw refusCle('devis', id);
+      const g = maintenant().getTime();
+      const n = horodatage();
+      const neuves = trierLignes(lignesDe(ancien.id)).map((l, i) => ({
+        ...videLigne(), ...choisirChamps(l, CHAMPS_LIGNE),
+        id: `de5c${suffixe}-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+        devisId: id, ordre: (i + 1) * 1000, urgence: false, generation: g + i + 1, modifieLe: n,
+      }));
+      const neuf = {
+        ...x, chantierNeufConsoLe: null, id, proId, statut: 'brouillon',
+        remplaceId: ancien.id, remplaceNumero: ancien.numero, remplaceJour: jourAParis(ancien.remisLe),
+        generation: g + neuves.length, createdAt: n, modifieLe: n,
+      };
+      const t = totauxDevis(neuves, conditionsDe(neuf));
+      if (!t.ok) throw refusCheck(t.contrainte === 'devis_plafond_check' ? 'devis' : 'devis_lignes', t.contrainte);
+      poserTotaux(neuf, t);
+      devis.set(id, neuf);
+      neuves.forEach((l) => lignes.set(l.id, l));
+      return { id, statut: 'brouillon', existante: false };
+    });
   }
 
   /* Un échec simulé de la suppression d'un devis validé (pour la mesure des
@@ -1650,6 +1820,20 @@ export function creerBaseDevisDemo({
         note_le: noteDeLaBase(micros),
       });
       if (micros > derniereNote) derniereNote = micros;
+    });
+    /* 2c-5b — LES LIENS DE VERSION DES GRAINES, posés comme `refaire_devis`
+       les aurait laissés : l'ancien validé AVANT que la version ne naisse, pas
+       noté accepté, une version au plus ; le numéro et le jour de l'ancien,
+       copiés de lui — jamais écrits dans la graine. Un lien que la base
+       refuserait arrête le chargement. */
+    (graines.versions || []).forEach((g) => {
+      const d = devis.get(g.devisId);
+      const a = devis.get(g.remplace);
+      if (!d || !a || a.statut !== 'remis' || String(a.proId) !== String(d.proId) || noteAccepte(a.id)
+        || versionDe(a.proId, a.id) || !(Date.parse(d.createdAt) > Date.parse(a.remisLe))) {
+        throw new Error(`La version de démonstration ${g.devisId} est un état que la base refuserait.`);
+      }
+      Object.assign(d, { remplaceId: a.id, remplaceNumero: a.numero, remplaceJour: jourAParis(a.remisLe) });
     });
   }
 
@@ -2196,6 +2380,9 @@ export function creerBaseDevisDemo({
     changerReponse,
     retirerReponse,
     rangementDuDevis,
+
+    /* LA NOUVELLE VERSION (2c-5b) — le jumeau de `refaire_devis`. */
+    refaire,
 
     /** Un devis validé et son bloc figé (aux noms de `devis_figes`), ou `null`. */
     async unValide(proId, devisId) {

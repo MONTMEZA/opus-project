@@ -5501,10 +5501,14 @@ console.log('\nÉtape 2c-5a — la réponse du client : la version, son historiq
   /*  aucune relance par téléphone (L. 223-1). Sur la liste FERMÉE       */
   /*  `TEXTES_2C5` : chaque texte de `TEXTES_DE_LA_REPONSE` (ses clés     */
   /*  écrites en toutes lettres), les phrases d'OP035, et les phrases de  */
-  /*  §6.1 et §6.2. OP036 n'existe pas encore (2c-5b) : elle y entrera.   */
+  /*  §6.1 et §6.2. DEPUIS 2c-5b (plan, étape 3, 29/12/2026), EN LE       */
+  /*  DISANT : les vingt-neuf textes de LA NOUVELLE VERSION d'un devis,   */
+  /*  ses trois mentions de carte et les six phrases d'OP036             */
+  /*  (`REFUS_NOUVELLE_VERSION`). Aucun passage de plus n'est permis :    */
+  /*  `PERMISES_2C5` ne change pas.                                       */
   /* ---------------------------------------------------------------- */
   const { TEXTES_DE_LA_REPONSE: TR } = await import('../src/lib/reponse-devis.js');
-  const { REFUS_REPONSE } = await import('../src/lib/erreurs.js');
+  const { REFUS_REPONSE, REFUS_NOUVELLE_VERSION } = await import('../src/lib/erreurs.js');
   const CLES_DE_LA_REPONSE = ['zones', 'aucune', 'pasEncore', 'noteAccepte', 'noteAccepteTardif', 'noteRefuse', 'noteAModifier',
     'faconDansLaPhrase', 'noter', 'changer', 'titre', 'choix', 'quand', 'quandChoix', 'facon', 'faconChoix', 'oral', 'aide', 'hierFerme',
     'tardif', 'manque', 'changerAccepte', 'retirer', 'retirerSansSuite', 'retirerAccepte', 'retirerSansDestination', 'entreTemps',
@@ -5514,25 +5518,33 @@ console.log('\nÉtape 2c-5a — la réponse du client : la version, son historiq
     'nonClasse', 'nonClasses',
     /* Les quatre du correcteur de 2c-5a (27/12 : DROIT-A1 et E-1) — à
        montrer au propriétaire, et les trois premières au juriste (J-C15). */
-    'changerAccepteTardif', 'retirerAccepteTardif', 'suppressionAccepteTardif', 'jourChange'];
+    'changerAccepteTardif', 'retirerAccepteTardif', 'suppressionAccepteTardif', 'jourChange',
+    /* 2c-5b : la nouvelle version d'un devis (plan, §3.1) — à montrer au
+       propriétaire. */
+    'faireVersion', 'ouvrirVersion', 'pasDeVersion', 'versionTitre', 'versionCorps', 'versionCorpsCourt', 'versionCorpsFini',
+    'versionCorpsSimple', 'versionOui', 'versionAttente', 'versionCoupure', 'versionPrete', 'versionBasePasPrete', 'versionIdentifiant',
+    'plusRecente', 'enCours', 'numeroDeLaVersion', 'faitSuiteAu', 'faitSuiteSupprime', 'versionDe', 'versionDeSupprime', 'versionBloquee',
+    'neufNonRecopie', 'signatureRetiree', 'urgencesRetirees', 'urgenceRetiree', 'accepteAvecVersion', 'suppressionVersion',
+    'suppressionVersionSeule'];
   const clesReponse = Object.keys(TR);
   const nonEcrites = clesReponse.filter((k) => !CLES_DE_LA_REPONSE.includes(k));
   const fantomesCles = CLES_DE_LA_REPONSE.filter((k) => !clesReponse.includes(k));
   verifier(`2c-5 : les ${CLES_DE_LA_REPONSE.length} clés de \`TEXTES_DE_LA_REPONSE\` sont écrites en toutes lettres dans le contrôle — une clé `
     + 'nouvelle se classe, et la règle de vocabulaire de 2c-5 la juge',
-  CLES_DE_LA_REPONSE.length === 57 && clesReponse.length === 57 && nonEcrites.length === 0 && fantomesCles.length === 0
-    && new Set(CLES_DE_LA_REPONSE).size === 57, `non écrites : ${nonEcrites.join(', ')} ; fantômes : ${fantomesCles.join(', ')}`);
+  CLES_DE_LA_REPONSE.length === 86 && clesReponse.length === 86 && nonEcrites.length === 0 && fantomesCles.length === 0
+    && new Set(CLES_DE_LA_REPONSE).size === 86, `non écrites : ${nonEcrites.join(', ')} ; fantômes : ${fantomesCles.join(', ')}`);
   const feuilles = (prefixe, x) => (typeof x === 'string' ? [[prefixe, x]]
     : Object.entries(x || {}).flatMap(([k, v]) => feuilles(`${prefixe}.${k}`, v)));
   const TEXTES_2C5 = [
     ...CLES_DE_LA_REPONSE.flatMap((k) => feuilles(`TEXTES_DE_LA_REPONSE.${k}`, TR[k])),
     ...Object.entries(REFUS_REPONSE).map(([k, t]) => [`REFUS_REPONSE.${k}`, t]),
+    ...Object.entries(REFUS_NOUVELLE_VERSION).map(([k, t]) => [`REFUS_NOUVELLE_VERSION.${k}`, t]),
     ...Object.entries(PHRASES_2C5).map(([nom, [, , phrase]]) => [`§6 ${nom}`, phrase]),
   ];
   const sansTexte = TEXTES_2C5.filter(([, t]) => typeof t !== 'string' || !t.trim()).map(([n]) => n);
-  verifier(`2c-5 : chacun des ${TEXTES_2C5.length} noms de la liste FERMÉE \`TEXTES_2C5\` a son texte (86 textes de la réponse + 4 phrases `
-    + 'd’OP035 + 6 phrases de §6) — un nom sans texte rougit',
-  sansTexte.length === 0 && TEXTES_2C5.length === 86 + 4 + 6, `${TEXTES_2C5.length} ; sans texte : ${sansTexte.join(', ')}`);
+  verifier(`2c-5 : chacun des ${TEXTES_2C5.length} noms de la liste FERMÉE \`TEXTES_2C5\` a son texte (118 textes de la réponse et de la nouvelle version + 4 phrases `
+    + 'd’OP035 + 6 d’OP036 + 6 phrases de §6) — un nom sans texte rougit',
+  sansTexte.length === 0 && TEXTES_2C5.length === 118 + 4 + 6 + 6, `${TEXTES_2C5.length} ; sans texte : ${sansTexte.join(', ')}`);
 
   /* LA RÈGLE : une frontière de mot à la main (`\b` ne voit pas une lettre
      accentuée), le drapeau `u`, la casse ignorée. Chaque ligne du tableau

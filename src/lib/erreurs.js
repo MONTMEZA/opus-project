@@ -559,6 +559,47 @@ export const REFUS_REPONSE = Object.freeze({
 });
 
 /**
+ * LES REFUS DE LA NOUVELLE VERSION D'UN DEVIS (2c-5b, section 58 de
+ * `schema.sql`), AU CARACTÈRE PRÈS — OP036, et son `detail` :
+ *   - `non_valide` : l'ancien n'est pas un devis validé de cette entreprise ;
+ *   - `accepte` : l'ancien est noté accepté ;
+ *   - `ancien_accepte` : À LA VALIDATION de la nouvelle version, quand
+ *     l'ancien a été noté accepté entre-temps ;
+ *   - `lien_autre`, `demande_pleine`, `blocage` : ce que OP013, OP017 et
+ *     OP020 refusent pendant la copie, relevés par `refaire_devis` avec une
+ *     phrase qui parle de la nouvelle version.
+ * Les trois premiers sont levés par le déclencheur (58.1,
+ * `tient_la_version_du_devis`), les trois autres par `refaire_devis` (58.2).
+ * La clé est `OP036_<detail>`.
+ *
+ * UN OBJET À PART, comme `REFUS_REPONSE` : chacun est comparé clé par clé à
+ * SA section. La même raison d'exister : `messageClair` rend la phrase de la
+ * base TELLE QUELLE ; ces copies servent à la DÉMONSTRATION
+ * (`devis-demo.js`), qui refuse avec les mots exacts de la base.
+ * `verifier-devis` (5b.j) compare les deux ensembles dans les DEUX sens. Les
+ * deux `%` d'`OP036_ancien_accepte` sont la place que la base remplit : le
+ * numéro de l'ancien, deux fois.
+ *
+ * AUCUNE NE NOMME UN BLOCAGE (la règle de `REFUS_DEMANDES` : ce serait
+ * apprendre à l'artisan que le client l'a bloqué).
+ */
+export const REFUS_NOUVELLE_VERSION = Object.freeze({
+  OP036_non_valide: 'On ne fait une nouvelle version que d’un devis validé. Rien n’a été préparé.',
+  OP036_accepte: 'Vous avez noté ce devis accepté : si votre client l’a accepté, c’est un contrat, qui ne se '
+    + 'change qu’avec son accord. Pour des travaux en plus, faites un nouveau devis : il ne remplace pas celui-ci. '
+    + 'Rien n’a été préparé.',
+  OP036_ancien_accepte: 'Le devis n° %, auquel celui-ci fait suite, est noté accepté : cette nouvelle version ne '
+    + 'se valide pas. Supprimez ce brouillon, ou retirez d’abord la réponse notée sur le devis n° %. Rien n’a été '
+    + 'validé.',
+  OP036_lien_autre: 'Une fiche ou une demande liée à ce devis n’est plus à vous : faites plutôt un nouveau devis. '
+    + 'Rien n’a été préparé.',
+  OP036_demande_pleine: 'La demande ou l’urgence liée à ce devis a déjà vingt devis : la nouvelle version ne peut '
+    + 'pas y être liée. Faites plutôt un nouveau devis. Rien n’a été préparé.',
+  OP036_blocage: 'Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : la '
+    + 'nouvelle version ne peut pas y être rattachée. Rien n’a été préparé.',
+});
+
+/**
  * LE REFUS QUE LA BASE ÉCRIT ELLE-MÊME POUR UN POSTE (section 50.4 de
  * `schema.sql`), AU MOT PRÈS — OP018, le plafond de 1 000 postes par
  * entreprise.
@@ -649,11 +690,20 @@ export class ErreurDeLaBase extends Error {
  * un document pas rangé, une date d'accord hors des bornes) : renvoyée telle
  * quelle, la même réponse serait refusée pareil. Il y entre EN LE DISANT, le
  * 27/12/2026 : jusque-là, ce commentaire disait qu'aucun code au-delà
- * d'OP034 n'était décidé. OP036 est réservé à 2c-5b et n'y est PAS : un code
- * réservé reste réessayable tant que rien ne le lève. « Définitif » ne veut dire que « pas de
- * Réessayer » : « Ranger le document » après un OP034 (cahier 2c-3b, §3.4)
- * est un AUTRE geste, qu'aucune réponse de cette fonction ne doit cacher
- * (relecture de l'étape 0, COD-7).
+ * d'OP034 n'était décidé.
+ *
+ * …ET OP036 (2c-5b, section 58 : la nouvelle version d'un devis), EN LE
+ * DISANT, le 29/12/2026 : réservé tant que rien ne le levait, il est levé
+ * depuis la section 58. Ses six cas ne changent pas d'un appui à l'autre —
+ * il faut un AUTRE geste (retirer la réponse notée, ranger, faire un nouveau
+ * devis). Resté « réessayable », il ferait proposer « Réessayer » sans fin à
+ * la validation d'une version dont l'ancien est noté accepté. OP037 est le
+ * premier code qui n'est pas décidé : un tel code reste réessayable.
+ *
+ * « Définitif » ne veut dire que « pas de Réessayer » : « Ranger le
+ * document » après un OP034 (cahier 2c-3b, §3.4) est un AUTRE geste,
+ * qu'aucune réponse de cette fonction ne doit cacher (relecture de l'étape 0,
+ * COD-7).
  *
  * …ET UNE CONTRAINTE `check` QUI REFUSE (23514 — relecture du lot 2a, point
  * transmis par les groupes BASE et ÉCRAN, mesuré par la vraie file et la base
@@ -681,7 +731,7 @@ export class ErreurDeLaBase extends Error {
  */
 export function estUnRefusDefinitif(e) {
   const code = String((e && e.code) || '');
-  return /^OP0(03|13|19|20|21|25|27|28|29|30|31|32|33|34|35)$/.test(code) || code === 'REPONSE_FERMEE' || code === '23514';
+  return /^OP0(03|13|19|20|21|25|27|28|29|30|31|32|33|34|35|36)$/.test(code) || code === 'REPONSE_FERMEE' || code === '23514';
 }
 
 /* --------------------------------------------------------------------------
@@ -1111,10 +1161,12 @@ export function messageClair(e, quoi = '', { rienAffiche = false } = {}) {
      (`instantane_du_devis`, section 49.10) — la même phrase pour les deux ;
      OP003 — un devis validé, qui ne se modifie plus — et OP028 à OP033 —
      la validation —, avec 2c-3b-1, section 55 (et la garde du recalcul,
-     49.6) ; OP034 — le rangement de son document — naîtra avec 2c-3b-3,
-     section 56. Leurs phrases sont copiées dans `REFUS_VALIDATION`, pour la
-     démonstration ; `verifier-devis` vérifie qu'elles passent ICI
-     inchangées)
+     49.6) ; OP034 — le rangement de son document — avec 2c-3b-3,
+     section 56 ; OP035 — la réponse notée — avec 2c-5a, section 57 ; OP036
+     — la nouvelle version d'un devis — avec 2c-5b, section 58. Leurs
+     phrases sont copiées dans `REFUS_VALIDATION`, `REFUS_REPONSE` et
+     `REFUS_NOUVELLE_VERSION`, pour la démonstration ; `verifier-devis`
+     vérifie qu'elles passent ICI inchangées)
      PORTENT LEUR PHRASE,
      en français, et elle dit quoi faire : « touchez « Vérifier » à
      nouveau », « Profil → Passer en compte professionnel ». La reformuler

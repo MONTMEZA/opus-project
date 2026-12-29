@@ -86,7 +86,7 @@ import { POSTES_MAX } from './postes';
 /* La réponse du client, notée par l'artisan (2c-5a, section 57).
    `reponse-devis.js` n'importe que deux fichiers purs (`formats.js`,
    `erreurs.js`) : aucun cycle avec ce fichier. */
-import { rangementLu, totauxDeLaListe, issueDeLaReponse } from './reponse-devis';
+import { rangementLu, totauxDeLaListe, issueDeLaReponse, issueDeLaVersion } from './reponse-devis';
 
 export const mode = hasSupabase ? 'supabase' : 'demo';
 
@@ -4330,6 +4330,43 @@ async function validerDevisDemo(devisId, { empreinte, composition, gabarit } = {
   }
 }
 export const validerDevis = hasSupabase ? validerDevisSupabase : validerDevisDemo;
+
+/**
+ * FAIRE UNE NOUVELLE VERSION D'UN DEVIS VALIDÉ (2c-5b, `refaire_devis`,
+ * section 58.2) — la BASE recopie l'ancien en un brouillon relié à lui, en
+ * une transaction ; l'ancien ne change pas. `nouveauId` : l'identifiant que
+ * l'appareil propose pour la version ; la base rend celle qui existe déjà,
+ * quel qu'il soit : un second appel ne la prépare jamais deux fois.
+ *
+ * Rend l'issue d'`issueDeLaVersion` (`reponse-devis.js`, que `node` fait
+ * tourner) — jamais une exception. Les réponses de l'ancien qui n'ont pas été
+ * reprises ne sont PAS dans l'issue : elles se lisent dans le rangement de la
+ * version (`rangementDuDevis`, clé `ancien`), à chaque ouverture — perdues
+ * avec une réponse coupée, sinon. 20 s : la base en met une et demie pour
+ * 500 lignes (mesuré), le réseau d'un chantier s'y ajoute.
+ */
+async function faireUneNouvelleVersionSupabase(devisId, nouveauId = null) {
+  const controle = typeof AbortController === 'function' ? new AbortController() : null;
+  try {
+    const { data, error } = await avecDelai(Promise.resolve().then(() => avecSignal(supabase.rpc('refaire_devis', {
+      p_devis: devisId, p_nouveau: nouveauId ?? null,
+    }), controle ? controle.signal : null)), DELAI_VALIDATION, 'La nouvelle version du devis');
+    return issueDeLaVersion({ data, error });
+  } catch (e) {
+    if (controle) {
+      try { controle.abort(); } catch (x) { /* rien à annuler */ }
+    }
+    return issueDeLaVersion({ error: e || new Error('') });
+  }
+}
+async function faireUneNouvelleVersionDemo(devisId, nouveauId = null) {
+  try {
+    return issueDeLaVersion({ data: await baseDevisDeDemo().refaire(moiEnDemo(), devisId, nouveauId) });
+  } catch (e) {
+    return issueDeLaVersion({ error: e || new Error('') });
+  }
+}
+export const faireUneNouvelleVersion = hasSupabase ? faireUneNouvelleVersionSupabase : faireUneNouvelleVersionDemo;
 
 /**
  * RELIRE LE DEVIS VALIDÉ ET SON BLOC FIGÉ (`unDevisValide`, EXISTANT) — la

@@ -282,6 +282,12 @@ const MARQUES_DE_DEVELOPPEMENT = [
      compte pas comme une chaîne — MESURÉ, il a fait rougir ce contrôle.) */
   { fichier: 'src/data/devis-demo.js', marque: 'de000014-0000-4000-8000-000000000014' },
   { fichier: 'src/data/devis-demo.js', marque: 'Joint silicone de la douche' },
+  /* 2c-5b (plan, étape 3, 29/12/2026) : LES GRAINES DE LA NOUVELLE VERSION et
+     le jumeau de `refaire_devis`, dans le même fichier — la désignation de la
+     paire validée (une chaîne de SON code, écrite dans ce seul fichier de
+     `src/`). Absente des `.hbc` publiés, présente dans le paquet de
+     développement. */
+  { fichier: 'src/data/devis-demo.js', marque: 'Porte coulissante en applique, fournie et posée' },
   /* 2c-4a (22/12/2026) : la marque de LA SONDE DU PARTAGE d'Opus Dev
      (`essai-du-partage.js`) vivait ici ; la sonde est RETIRÉE avec 2c-4b
      (cahier 2c-4 v3 §3.1, E23), sa marque avec elle. */
