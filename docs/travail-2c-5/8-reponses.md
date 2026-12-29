@@ -64,3 +64,13 @@ La phrase approuvée, juste APRÈS celle de 2c-5a (donc toujours avant celle de
 > devis validé : il prend un nouveau numéro quand vous le validez, et l’ancien
 > devis ne change pas ; tant qu’il est valable, votre client, s’il l’a déjà,
 > peut encore l’accepter.
+
+## La phrase de « Combien de temps » (2c-5b), le 29/12/2026 au soir
+
+À la question « Est-ce que j'ajoute cette phrase au paragraphe « Combien de
+temps » ? » (la politique de confidentialité), sa réponse, mot pour mot :
+« Oui, cette phrase (Recommandé) ». Elle ENTRE donc dans `legal.js`, à
+l'étape 6 de 2c-5b, mot pour mot :
+
+> Une nouvelle version garde le numéro et la date du devis auquel elle fait
+> suite, même si vous le supprimez.
