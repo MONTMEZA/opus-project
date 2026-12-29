@@ -4329,6 +4329,11 @@ incomplet).
 > **27/12/2026** : 2c-4 est essayée sur l'iPhone, dans Opus Dev, sur la
 > vraie base (10.35).
 
+> **29/12/2026** : 2c-5 est découpée en trois (10.36). 2c-5a (la réponse du
+> client, « Mes devis » en six cases) est migrée et essayée sur la vraie base
+> le 28/12 ; 2c-5b (« Faire une nouvelle version ») se construit ; 2c-5c (la
+> page « fait suite au devis n° … ») viendra après.
+
 | question | réponse du propriétaire | ce qu'elle change |
 |---|---|---|
 | 2c en essai ? | **« Oui, que des essais »** | `STATUT` reste `'essai'` pendant tout 2c ; chaque PDF porte « Document d'essai — sans valeur » ; aucun ne part chez un vrai client |
@@ -5519,3 +5524,124 @@ le cahier v3 y reste tel qu'il a servi (`6-cahier-v3.md`).
 `docs/CAHIER-LOT-2C-4.md` en est l'entrée : ce qui a changé depuis le cahier
 v3, et où trouver quoi. **Aucun vrai devis pour un vrai client avant l'écran
 de ré-acceptation des conditions et la réponse d'un juriste à J-V1.**
+
+> **28/12/2026** : 2c-5a est faite et en place sur la vraie base (10.36) ;
+> l'alarme de poids est à 8 327 733 octets depuis le 27/12.
+
+### 10.36 La réponse du client, et « Mes devis » en six cases — 2c-5a, construite les 27 et 28/12/2026, migrée et essayée sur la vraie base le 28/12 (pas encore sur l'iPhone)
+
+**Pourquoi cette étape** : un devis partait chez le client (2c-4), et Opus
+s'arrêtait là. « Mes devis » était une seule liste où se mêlaient ceux qu'il
+faut relancer, ceux qui sont acceptés et ceux qui sont morts ; et avec plus de
+200 devis, des devis validés pouvaient ne plus s'afficher (CODE-2 de 4a). Opus
+ne sait rien de l'envoi (Q2 du 22/12) : c'est donc l'ARTISAN qui note la
+réponse, et la base qui range.
+
+**Le plan** (`5d44ce4`, `200e16a`, le 27/12) : trois lectures, un cahier v1,
+quatre critiques (82 constats, 10 graves), puis le cahier v2, qui sert
+(`docs/travail-2c-5/6-cahier-v2.md`). Il découpe 2c-5 en trois : **2c-5a**, la
+réponse et les cases ; **2c-5b**, « Faire une nouvelle version » ; **2c-5c**,
+la page de cette nouvelle version.
+
+**Les décisions du propriétaire** (27/12, `docs/travail-2c-5/8-reponses.md`,
+toutes les recommandées) : Q1 **« Six cases (Recommandé) »** ; Q2 **« Le jour
+et la façon (Recommandé) »** (aucune copie de l'accord dans Opus) ; Q3 **« Le
+noter, avec un rappel (Recommandé) »** (un accord arrivé après la fin de
+validité) ; Q4 **« Permis, mieux prévenu (Recommandé) »** (supprimer un devis
+noté accepté) ; Q5 **« « Fait suite à » (Recommandé) »** (2c-5c) ; Q6 **« Plus
+tard (Recommandé) »** (la suppression au bout d'un an) ; Q7 **« Relever
+l'alarme (Recommandé) »** (`9f5122d` : 8 227 733 → 8 327 733 octets ; la règle
+des 15 000 octets ne change pas). La phrase des CGU : **« Oui, cette phrase
+(Recommandé) »**. Le 28/12, pour la migration et l'essai : **« Oui, Opus est
+fermé »**. Le 29/12 : **« Essai plus tard »** ; construire 2c-5b sans
+attendre : **« Oui, et un seul essai (Recommandé) »** ; et la phrase des CGU de
+2c-5b : **« Oui, cette phrase (Recommandé) »**.
+
+**Ce qui est fait** :
+
+- **la base** (`f46e30d`, section 57 de `schema.sql`) : une table neuve,
+  `devis_suites`, une ligne au plus par devis (« en attente », c'est aucune
+  ligne) ; quatre fonctions PURES, où le jour est un paramètre
+  (`fin_de_validite`, `borne_de_l_accord`, `zone_de`, `rangement_de`) ;
+  `rangement_du_devis` ; `mes_devis_en_liste` déménagée de 56.4 en 57.6, même
+  signature : 28 devis au plus par case, et `totaux`, les sept nombres comptés
+  AVANT la coupe. **OP035** (non validé, non rangé, accord avant le devis ou
+  dans le futur). `devis.statut` garde ses deux valeurs, aucune fonction
+  `security definer` nouvelle, rien pour `anon` ; l'export gagne
+  `reponses_a_mes_devis` ;
+- **les cases** : Brouillons · En attente · À modifier / Acceptés · Refusés ·
+  Sans suite, et une bande au-dessus pour les documents à ranger. « En
+  attente » commence par la validité qui finit le plus tôt ; « Sans suite »
+  est calculé (validité finie, aucune réponse) ;
+- **la fiche** : « Validé le … · valable jusqu’au … », « Noter la réponse de
+  votre client » (accepté, avec le jour et la façon ; refusé ; modifications
+  demandées), qui se change et se retire ; la confirmation d'une suppression
+  prévient plus fort quand le devis est noté accepté ;
+- **ce que c'est** : la déclaration de l'artisan, qui classe ses devis. L'écran
+  et la CGU disent qu'elle ne prouve pas l'accord du client ;
+- **la démonstration et les contrôles** : 37 devis validés inventés, la parité
+  à 115 gestes, l'essai 57, une dixième procédure à deux sessions ; les textes
+  légaux (`VERSION = '2026-12-27'`) ;
+- **le banc et les relectures** : 94 sabotages, dont 20 que
+  `npm run verifier` et les essais ne refusaient pas (15 que rien ne voyait) ;
+  37 constats des quatre relectures, un seul grave : « Aujourd’hui » venait de
+  la dernière lecture de la fiche, donc notait la veille le lendemain matin.
+  Graves et moyens corrigés par `42323ad`, 54 sabotages refusés sur 54 ; les
+  mineurs dans `docs/A-FAIRE.md`, « Après l'étape 2c-5a ».
+
+**Livrée dans l'ordre** : construite et relue les 27 et 28/12 (onze commits, de
+`f46e30d` à `42323ad`, marqués « NE PAS FAIRE git pull » : cela ne vaut plus) ;
+la migration construite depuis `schema.sql`, simulée, relue par un second
+regard (« conforme », `600fdec`) ; **appliquée le 28/12/2026 à 18 h 25 (heure
+de Paris)**, `lot_2c_5a_reponse_du_client`, version `20261228172548` en UTC :
+46 ordres, 36 138 octets gardés par leur md5, relevé 55 sur 55 avant comme
+après, aucune ligne existante réécrite. Aucune fonction Edge à redéployer,
+aucun module natif, aucun paquet nouveau, aucune page de devis changée.
+
+**L'essai sur la vraie base**, le même soir de 18 h 27 à 18 h 33, au navigateur
+et par `curl`, avec trois comptes jetables à Brest et quatre devis validés :
+**225 vérifications justes sur 225**, la base revenue à son état de départ,
+aucun numéro du propriétaire consommé (son compteur 2026 vaut toujours 2,
+relevé par la forme). Contrôlé par un second agent : « fidèle, avec réserves »,
+toutes mineures (`docs/travail-2c-5/essai-vraie-base-2c-5a/`). MESURÉ là : la
+réponse notée à l'écran se relit après rechargement, le devis change de case,
+un autre artisan, un particulier et un visiteur ne la lisent ni ne l'écrivent ;
+un ajout resté en route et arrivé après un retrait, lui, passe (201, voulu).
+
+**Vérifié** : `npm run verifier` (60), `npm run essais-sql` (51 sur 51), le
+linter à 32, `mesure-devis` complet (1 367 justes, sur `09a63c0`), GitHub vert
+sur `42323ad`, `600fdec` et `7948ccc`. Le `.hbc` iOS : **8 270 116 octets,
+57 617 sous l'alarme** (il était de 8 201 642 sur `ac1e2f5`, mesuré par
+GitHub).
+
+**Ce que la suite doit savoir** :
+
+- **l'iPhone reste à faire**, avec 2c-5b, en une fois
+  (`docs/travail-2c-5/construction/questions-iphone-2c-5a.md`, seize
+  questions). **D'ici là, le propriétaire ne fait plus de `git pull`** : la
+  migration de 2c-5b passera d'abord ;
+- **2c-5b passe le lien de version aux DEUX endroits de la liste** (`b.zone`,
+  qui coupe et compte, et `rangement_de`, qui affiche) : BASE-R2. Les
+  paramètres de `rangement_de` l'attendent déjà, vides ; en ajouter
+  surchargerait la fonction ;
+- **OP036 est réservé à 2c-5b** ; le prochain code libre est OP037 ;
+- **SR-1** : la ligne « sessions illisibles » des relevés ne peut pas rougir ;
+  à corriger avant la migration de 2c-5b ;
+- **28 devis par case revient sur sa réponse du 15/12** (« Plus tard » pour les
+  200 places) : à lui rappeler. **Quatorze textes** écrits par la session n'ont
+  été lus ni par lui ni par un juriste ; et la fin de la phrase des CGU n'est
+  pas tenue par le code dans deux cas (DROIT-A4) ;
+- **au juriste**, en plus de J-V1 : les quatorze questions de
+  `docs/travail-2c-5/7-questions.md` (J-C1 à J-C20 du cahier v2).
+
+**La suite** : **2c-5b**, « Faire une nouvelle version » — un brouillon neuf
+fait des lignes d'un devis validé, relié à l'ancien, qui ne change pas ; en
+construction depuis le 29/12, avec sa migration (la base d'abord, puis
+`git pull`) et l'essai commun sur l'iPhone. Puis **2c-5c** : « Ce devis fait
+suite au devis n° … du … » sur la page, qui montera l'instantané puis la
+composition (les deux règles de livraison de 2c-3b-2 : la migration du triplet
+avant le `git pull`, et les devis « à ranger » comptés avant). Puis, dans un
+lot à part, la signature du client dans Opus ; et une petite étape pour la
+ré-acceptation des conditions, avec la suppression au bout d'un an (Q6).
+**Aucun vrai devis pour un vrai client avant cette ré-acceptation et la réponse
+d'un juriste à J-V1.**
