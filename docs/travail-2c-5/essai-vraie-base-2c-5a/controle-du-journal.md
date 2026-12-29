@@ -86,6 +86,10 @@ Fenêtre 17:20 à 18:10 UTC.
 | temps réel | **0 connexion**, aucun statut 101 | 5 demandées par la page, toutes interceptées |
 | servi par un cache | 0 | — |
 
+Une limite : pour 470 des 478 requêtes, le CHEMIN n'est comparé que par
+famille (chemin, méthode, statut), pas une à une ; il ne l'est une à une que
+pour les 8 premières.
+
 Deux choses utiles :
 
 - **personne d'autre n'a touché la base pendant l'essai** : Opus était bien
@@ -112,8 +116,11 @@ Le 29/12 à 18:08:10 UTC, par la forme, la requête de l'essai mot pour mot.
 - Contre-épreuve : un vrai devis est bien trouvé (la recherche lit quelque
   chose).
 
-**Le propriétaire n'a pas rouvert Opus** : aucune requête n'est passée par la
-passerelle depuis la fin de l'essai. Il n'y a donc rien à lui attribuer.
+**Rien ne montre que le propriétaire ait rouvert Opus** : aucune requête à la
+passerelle après l'essai, ni jusqu'à 18:10 UTC le 28/12 (réponses du premier
+contrôleur), ni de 18:15 UTC à 18:19 UTC le lendemain (relu par moi). Cinq
+minutes, de 18:10 à 18:15, n'ont été relues par personne ; la base, elle, est
+identique. Il n'y a donc rien à lui attribuer.
 
 Restent en base, comme prévu : les deux preuves SIRET d'essai, aux adresses
 des comptes supprimés, expirées et inutilisables (le connecteur ne sait pas
@@ -167,9 +174,10 @@ comptes n'existent plus : il n'ouvrirait rien.
 1. **Mineure — les journaux du serveur sont de seconde main** (§1). Je ne
    peux plus les redemander.
 2. **Mineure — ce que `curl` a ENVOYÉ n'est pas au journal.** Pour les 37
-   écritures sur `devis_suites` passées par `curl` (pas 6, 7, 9 et 11), on a le chemin, le statut et le
-   code, pas le corps : la date d'accord, la façon, l'entreprise au nom de qui
-   B écrit ne se lisent que dans les scripts. Les réponses du serveur concordent
+   écritures sur `devis_suites` passées par `curl` (celles du visiteur
+   comprises), on a le chemin, le statut et le code, pas le corps : la date
+   d'accord, la façon, l'entreprise au nom de qui B écrit ne se lisent que
+   dans les scripts. Les réponses du serveur concordent
    (le détail d'OP035 dit `avant`, `futur`, `non_range`, `non_valide`). Au
    navigateur, les corps sont gardés.
 3. **Mineure — `pro_id` en modification n'a pas été essayé**, alors qu'un
