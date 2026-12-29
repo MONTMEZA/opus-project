@@ -49,6 +49,17 @@
  * forme d'instantané que la base ne sait pas figer, une erreur d'Opus) n'est
  * PAS jouée : les jumeaux n'ont pas d'instantané à juger.
  *
+ * 2c-5b — « FAIRE UNE NOUVELLE VERSION » (section 58) : `refaire_devis`, les
+ * deux gardes de son déclencheur, et les deux liens (`version_plus_recente`,
+ * `fait_suite_a`) plus la clé `ancien` du rangement. LA COUVERTURE, DITE : les
+ * SIX détails d'OP036 sont joués, leur ORDRE compris (la demande d'un autre,
+ * puis la demande pleine, puis le blocage) ; chaque COUPLE (case de l'ancien ×
+ * état de sa version) ; la copie, dans les deux formes d'une réduction et d'un
+ * acompte ; et le refus `ancien_accepte` ne prend aucun rang. CE QU'ELLE NE
+ * JUGE PAS, tenu par l'essai 58 et ses deux procédures : les verrous, deux
+ * appuis simultanés, le jour de l'ancien à minuit de Paris, les droits, une
+ * colonne échangée avec une autre À LA FOIS dans la base et dans le jumeau.
+ *
  * AUCUN NUMÉRO NI AUCUNE ANNÉE EN CLAIR (critique CT-2) : le numéro imprime
  * l'année, et un fichier « DEV-2026-0001 » rougirait le 01/01/2027 sur un
  * dépôt immobile. Le script VÉRIFIE, dans la même transaction, que le numéro
@@ -136,7 +147,23 @@ for (let k = 1; k <= 9; k += 1) {
 // 2c-5a : quatre devis de A validés DANS LE PASSÉ (le geste `poser_passe`,
 // le chemin de l'éditeur SQL) — « Sans suite », un accord tardif, « À
 // modifier » sur une validité finie, « Refusé ».
-for (let k = 1; k <= 7; k += 1) IDS[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k}`;
+// 2c-5b : cinq de plus — P8 (rattaché à la demande de P, qui a bloqué A), P9
+// et P10 (une paire : l'ancien, fini, et sa version validée), P11 et P12
+// (remplis : la copie s'y juge).
+for (let k = 1; k <= 12; k += 1) IDS[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k.toString(16)}`;
+// 2c-5b : les identifiants que le téléphone PROPOSE pour une nouvelle version.
+// V5 et V9 ne doivent JAMAIS exister : tout geste qui les propose est refusé,
+// ou rend la version qui existe déjà.
+for (let k = 1; k <= 10; k += 1) IDS[`V${k}`] = `d7a00000-0000-4000-8000-0000000000e${k.toString(16)}`;
+// Les lignes de P11 (R1 à R5, au MÊME `ordre`) et de P12 (R6), deux lignes
+// écrites par le téléphone (LV, LW), et ce qu'un devis choisit dans « Mon
+// entreprise » (des identifiants sans clé étrangère : 49.4 sexies, septies).
+for (let k = 1; k <= 6; k += 1) IDS[`R${k}`] = `f7a00000-0000-4000-8000-0000000000b${k}`;
+Object.assign(IDS, {
+  LV: 'f7a00000-0000-4000-8000-0000000000e2', LW: 'f7a00000-0000-4000-8000-0000000000e3',
+  G1: '1a7a0000-0000-4000-8000-000000000001', G2: '1a7a0000-0000-4000-8000-000000000002',
+  T1: '2a7a0000-0000-4000-8000-000000000001', T2: '2a7a0000-0000-4000-8000-000000000002',
+});
 const SYMBOLE = new Map(Object.entries(IDS).map(([s, id]) => [id, s]));
 const symbole = (id) => {
   if (!SYMBOLE.has(id)) throw new Error(`identifiant inattendu dans la sortie : ${id}`);
@@ -420,17 +447,201 @@ const SUITE = [
   { geste: 'retirer_objet', acteur: 'A', devis: 'P2' },
   { geste: 'rangement', acteur: 'A', devis: 'P2' },
   { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  /* 2c-5b (plan, étape 4) — « FAIRE UNE NOUVELLE VERSION » (section 58).
+     Ajoutés À LA FIN : les 115 gestes d'avant gardent leur numéro, et rendent
+     ce qu'ils rendaient. `nouveau` : l'identifiant que le téléphone PROPOSE ;
+     V9 est proposé chaque fois que rien ne doit naître. D'abord ce qui se
+     refuse : un brouillon, un devis inventé, celui d'un autre, un devis noté
+     accepté (D2, la note N2). */
+  { geste: 'refaire', acteur: 'A', devis: 'D3', args: { nouveau: 'V9' } },
+  { geste: 'refaire', acteur: 'A', devis: 'INVENTE', args: { nouveau: 'V9' } },
+  { geste: 'refaire', acteur: 'B', devis: 'D6', args: { nouveau: 'V9' } },
+  { geste: 'refaire', acteur: 'A', devis: 'D2', args: { nouveau: 'V9' } },
+  /* La première version, sur un devis « à ranger » : le lien des deux côtés ;
+     un second appel, avec un AUTRE identifiant, rend la même. */
+  { geste: 'refaire', acteur: 'A', devis: 'D6', args: { nouveau: 'V1' } },
+  { geste: 'rangement', acteur: 'A', devis: 'D6' },
+  { geste: 'rangement', acteur: 'A', devis: 'V1' },
+  { geste: 'refaire', acteur: 'A', devis: 'D6', args: { nouveau: 'V9' } },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  /* La version validée (le rang suivant), puis une version de la version :
+     V1 porte alors les DEUX liens. L'ancien supprimé, son numéro et son jour
+     restent sur V1, `existe` devient faux, et la clé `ancien` disparaît. */
+  { geste: 'valider', acteur: 'A', devis: 'V1', args: { empreinte: 'apercu', ...VALIDES } },
+  { geste: 'rangement', acteur: 'A', devis: 'D6' },
+  { geste: 'refaire', acteur: 'A', devis: 'D6', args: { nouveau: 'V9' } },
+  { geste: 'refaire', acteur: 'A', devis: 'V1', args: { nouveau: 'V2' } },
+  { geste: 'rangement', acteur: 'A', devis: 'V1' },
+  { geste: 'supprimer', acteur: 'A', devis: 'D6', args: { generationMax: BORNE } },
+  { geste: 'rangement', acteur: 'A', devis: 'V1' },
+  /* BASE-2 : l'ancien noté accepté ENTRE-TEMPS. La version ne se valide pas,
+     et ne prend AUCUN rang ; elle se rend quand même (l'existante passe avant
+     « accepté ») ; la note retirée, elle prend le rang suivant. D2 a été
+     validé PAR LA SUITE : son numéro est de l'année de Paris du jour — un
+     devis posé dans le passé ferait lever le générateur en janvier. */
+  { geste: 'retirer', acteur: 'A', devis: 'D2', args: { note: 'N2' } },
+  { geste: 'refaire', acteur: 'A', devis: 'D2', args: { nouveau: 'V3' } },
+  { geste: 'rangement', acteur: 'A', devis: 'D2' },
+  { geste: 'noter', acteur: 'A', devis: 'D2', args: { suite: 'accepte', accord: 'J', moyen: 'papier', nomme: 'N7' } },
+  { geste: 'rangement', acteur: 'A', devis: 'D2' },
+  { geste: 'rangement', acteur: 'A', devis: 'V3' },
+  { geste: 'valider', acteur: 'A', devis: 'V3', args: { empreinte: 'apercu', ...VALIDES } },
+  { geste: 'refaire', acteur: 'A', devis: 'D2', args: { nouveau: 'V9' } },
+  { geste: 'retirer', acteur: 'A', devis: 'D2', args: { note: 'N7' } },
+  { geste: 'valider', acteur: 'A', devis: 'V3', args: { empreinte: 'apercu', ...VALIDES } },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  /* LES CASES DE L'ANCIEN, sa version VALIDÉE (la validité de D2 court) : en
+     attente, et l'offre court toujours ; puis noté accepté, refusé, à
+     modifier. */
+  { geste: 'rangement', acteur: 'A', devis: 'D2' },
+  { geste: 'noter', acteur: 'A', devis: 'D2', args: { suite: 'accepte', accord: 'J', moyen: 'message', nomme: 'N8' } },
+  { geste: 'rangement', acteur: 'A', devis: 'D2' },
+  { geste: 'changer', acteur: 'A', devis: 'D2', args: { note: 'N8', suite: 'refuse', accord: null, moyen: null, nomme: 'N9' } },
+  { geste: 'rangement', acteur: 'A', devis: 'D2' },
+  { geste: 'changer', acteur: 'A', devis: 'D2', args: { note: 'N9', suite: 'a_modifier', accord: null, moyen: null, nomme: 'N10' } },
+  { geste: 'rangement', acteur: 'A', devis: 'D2' },
+  /* …et sa version en BROUILLON (la validité de P3 est finie) : à modifier —
+     il le reste tant que la version n'est pas validée —, refusé, puis sans
+     réponse (sans suite). */
+  { geste: 'noter', acteur: 'A', devis: 'P3', args: { suite: 'a_modifier', accord: null, moyen: null, nomme: 'N11' } },
+  { geste: 'refaire', acteur: 'A', devis: 'P3', args: { nouveau: 'V4' } },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  { geste: 'rangement', acteur: 'A', devis: 'P3' },
+  { geste: 'changer', acteur: 'A', devis: 'P3', args: { note: 'N11', suite: 'refuse', accord: null, moyen: null, nomme: 'N12' } },
+  { geste: 'rangement', acteur: 'A', devis: 'P3' },
+  { geste: 'retirer', acteur: 'A', devis: 'P3', args: { note: 'N12' } },
+  { geste: 'rangement', acteur: 'A', devis: 'P3' },
+  /* Le BLOCAGE : P8 est rattaché à la demande de P, qui a bloqué A. Rien n'est
+     préparé : ni version, ni lien. */
+  { geste: 'poser_passe', acteur: 'A', devis: 'P8', args: { jours: -5, validite: 30, rang: 908, demande: 'QA' } },
+  { geste: 'refaire', acteur: 'A', devis: 'P8', args: { nouveau: 'V5' } },
+  { geste: 'rangement', acteur: 'A', devis: 'V5' },
+  { geste: 'rangement', acteur: 'A', devis: 'P8' },
+  /* « À modifier » → « sans suite » : la validité finie ET une version plus
+     récente VALIDÉE. */
+  { geste: 'poser_passe', acteur: 'A', devis: 'P9', args: { jours: -40, validite: 30, rang: 909 } },
+  { geste: 'poser_passe', acteur: 'A', devis: 'P10', args: { jours: -2, validite: 30, rang: 910, remplace: 'P9' } },
+  { geste: 'noter', acteur: 'A', devis: 'P9', args: { suite: 'a_modifier', accord: null, moyen: null, nomme: 'N13' } },
+  { geste: 'rangement', acteur: 'A', devis: 'P9' },
+  { geste: 'rangement', acteur: 'A', devis: 'P10' },
+  /* LA COPIE, première forme : la réduction et l'acompte en pour cent, « Oui »
+     aux deux réponses qui s'effacent, cinq lignes au MÊME `ordre` écrites dans
+     le désordre, deux urgentes, une offerte. Un second appel rend la même
+     version, et le rangement les MÊMES trois faits. */
+  { geste: 'poser_passe', acteur: 'A', devis: 'P11', args: { jours: -3, validite: 45, rang: 911,
+    valeurs: { lieuAdresse: '12 chemin des Pins', lieuCodePostal: '13100', lieuVille: 'Rognes', delaiExecution: 'Trois semaines à partir du 5',
+      retenueGarantieCentiemes: 300, remiseCentiemes: 1250, acompteCentiemes: 2750, acompteNature: 'arrhes',
+      pourQui: 'professionnel_hors_activite', pourQuiClient: 'C1', chantierNeufConso: true, chantierNeufTva: true, engageDecennale: false,
+      acompteALaSignature: true, coutDevisCentimes: 4200, dechetsConcerne: true, dechetsQuantiteMilliemes: 1700, dechetsUnite: 't',
+      dechetsFlux: ['bois', 'platre'], dechetsSurPlace: ['compostage'], dechetsLieux: ['G1', 'G2'], dechetsCoutCentimes: 8800,
+      energieTravaux: ['ventilation', 'fenetres'], energieSansLabel: ['fenetres'], energieSousTraitance: true, energieSousTraitants: ['T1', 'T2'] },
+    lignes: [
+      { ligne: 'R4', ordre: 2000, type: 'option', designation: 'Peinture du plafond', quantiteMilliemes: 24700, unite: 'm2',
+        prixUnitaireCentimes: 1700, tauxTvaCentiemes: 2000, mainOeuvre: true },
+      { ligne: 'R2', ordre: 2000, type: 'poste', designation: 'Dépose de l’ancien évier', quantiteMilliemes: 2500, unite: 'h',
+        prixUnitaireCentimes: 4505, tauxTvaCentiemes: 1000, mainOeuvre: true, urgence: true },
+      { ligne: 'R5', ordre: 2000, type: 'reserve', designation: 'Support humide à vérifier' },
+      { ligne: 'R1', ordre: 2000, type: 'piece', designation: 'Cuisine', surfaceSolMilliemes: 12500, surfaceMursMilliemes: 31200 },
+      { ligne: 'R3', ordre: 2000, type: 'poste', designation: 'Recherche de la fuite', quantiteMilliemes: 1000, unite: 'forfait',
+        prixUnitaireCentimes: 7200, tauxTvaCentiemes: 2000, offert: true, fournitureNonComprise: true, urgence: true },
+    ] } },
+  { geste: 'refaire', acteur: 'A', devis: 'P11', args: { nouveau: 'V6' } },
+  { geste: 'rangement', acteur: 'A', devis: 'V6' },
+  { geste: 'contenu', acteur: 'A', devis: 'V6' },
+  { geste: 'refaire', acteur: 'A', devis: 'P11', args: { nouveau: 'V9' } },
+  { geste: 'rangement', acteur: 'A', devis: 'V6' },
+  /* La première écriture du téléphone dans la copie : « lue + 1 » passe ; le
+     numéro d'un brouillon NEUF (2) est refusé — l'horloge de la copie est
+     l'heure du serveur, une version s'ouvre donc comme un devis en base. */
+  { geste: 'ecrire', acteur: 'A', devis: 'V6', args: { quoi: 'ligne', action: 'inserer', ligne: 'LV', generation: 'lue+1',
+    valeurs: { ordre: 6000, type: 'poste', designation: 'Ligne ajoutée à la version', quantiteMilliemes: 1000, unite: 'forfait',
+      prixUnitaireCentimes: 5000, tauxTvaCentiemes: 2000, offert: false } } },
+  { geste: 'ecrire', acteur: 'A', devis: 'V6', args: { quoi: 'ligne', action: 'inserer', ligne: 'LW', generation: 2,
+    valeurs: { ordre: 7000, type: 'poste', designation: 'Ligne en retard', quantiteMilliemes: 1000, unite: 'forfait',
+      prixUnitaireCentimes: 5000, tauxTvaCentiemes: 2000, offert: false } } },
+  { geste: 'contenu', acteur: 'A', devis: 'V6' },
+  { geste: 'liste', acteur: 'A', args: { limite: 201 } },
+  /* LA COPIE, seconde forme : la réduction et l'acompte en euros, « Non » et
+     « Dès le 8e jour » CHOISIS — ils restent (C4). */
+  { geste: 'poser_passe', acteur: 'A', devis: 'P12', args: { jours: -1, validite: 20, rang: 912,
+    valeurs: { retenueGarantieCentiemes: 450, remiseCentimes: 5000, acompteCentimes: 60000, acompteNature: 'acompte', pourQui: 'professionnel',
+      pourQuiClient: 'C1', chantierNeufConso: false, chantierNeufTva: false, engageDecennale: true, acompteALaSignature: false,
+      coutDevisCentimes: 0, dechetsConcerne: false, dechetsFlux: ['aucune'], dechetsSansDepot: true, energieTravaux: ['aucun'],
+      energieSousTraitance: false },
+    lignes: [
+      { ligne: 'R6', ordre: 10, type: 'poste', designation: 'Remplacement du siphon', quantiteMilliemes: 1333, unite: 'u',
+        prixUnitaireCentimes: 90000, tauxTvaCentiemes: 550, urgence: true },
+    ] } },
+  { geste: 'refaire', acteur: 'A', devis: 'P12', args: { nouveau: 'V7' } },
+  { geste: 'rangement', acteur: 'A', devis: 'V7' },
+  { geste: 'contenu', acteur: 'A', devis: 'V7' },
+  /* Une version encore en brouillon SUPPRIMÉE : l'ancien n'a plus de version,
+     et se refait. */
+  { geste: 'ecrire', acteur: 'A', devis: 'V4', args: { quoi: 'devis', action: 'supprimer', brouillonSeulement: true, generationMax: BORNE } },
+  { geste: 'rangement', acteur: 'A', devis: 'P3' },
+  { geste: 'refaire', acteur: 'A', devis: 'P3', args: { nouveau: 'V10' } },
+  /* L'identifiant d'un AUTRE devis (23505, brut : `issueDeLaVersion` le
+     reconnaît), puis un ancien dont la fiche client a quitté le carnet : la
+     version naît sans client. */
+  { geste: 'refaire', acteur: 'A', devis: 'P1', args: { nouveau: 'D3' } },
+  { geste: 'supprimer_client', acteur: 'A' },
+  { geste: 'refaire', acteur: 'A', devis: 'P1', args: { nouveau: 'V8' } },
+  { geste: 'contenu', acteur: 'A', devis: 'V8' },
+  /* L'ORDRE DES REFUS (passation 3) : la demande, bloquée, reçoit dix-huit
+     brouillons de plus (vingt devis avec D7 et P8) — « pleine » passe avant
+     « bloquée » ; puis elle n'est plus adressée à A — « plus à vous » passe
+     avant tout. EN DERNIER : ces dix-huit brouillons ne sont dans aucune
+     liste. */
+  { geste: 'remplir_demande', acteur: 'A', args: { demande: 'QA', nombre: 18 } },
+  { geste: 'refaire', acteur: 'A', devis: 'P8', args: { nouveau: 'V5' } },
+  { geste: 'perdre_demande', acteur: 'A', args: { demande: 'QA' } },
+  { geste: 'refaire', acteur: 'A', devis: 'P8', args: { nouveau: 'V5' } },
 ];
 
 /* Les noms de l'application (ceux de la file d'écriture) vers ceux de la
-   base, pour les seules colonnes que la suite écrit. */
-const COLONNE = {
-  objet: 'objet', ordre: 'ordre', type: 'type', designation: 'designation', quantiteMilliemes: 'quantite_milliemes',
-  unite: 'unite', prixUnitaireCentimes: 'prix_unitaire_centimes', tauxTvaCentiemes: 'taux_tva_centiemes', offert: 'offert',
+   base : les colonnes que la suite écrit, et, depuis 2c-5b, celles que
+   `contenu` relit — l'en-tête d'une version en entier (les trente-deux
+   colonnes copiées, les deux réponses remises, le lien, les totaux), puis ses
+   lignes. Une seconde écriture, voulue : le générateur n'importe rien de
+   `src/`. */
+const COLONNES_DE_L_ENTETE = {
+  statut: 'statut', numero: 'numero', clientId: 'client_id', quoteRequestId: 'quote_request_id', sosRequestId: 'sos_request_id', source: 'source',
+  objet: 'objet', lieuAdresse: 'lieu_adresse', lieuCodePostal: 'lieu_code_postal', lieuVille: 'lieu_ville', delaiExecution: 'delai_execution',
+  retenueGarantieCentiemes: 'retenue_garantie_centiemes', remiseCentiemes: 'remise_centiemes', remiseCentimes: 'remise_centimes',
+  acompteCentiemes: 'acompte_centiemes', acompteCentimes: 'acompte_centimes', acompteNature: 'acompte_nature', validiteJours: 'validite_jours',
+  pourQui: 'pour_qui', pourQuiClient: 'pour_qui_client', chantierNeufConso: 'chantier_neuf_conso', chantierNeufConsoLe: 'chantier_neuf_conso_le',
+  chantierNeufTva: 'chantier_neuf_tva', engageDecennale: 'engage_decennale', acompteALaSignature: 'acompte_a_la_signature',
+  coutDevisCentimes: 'cout_devis_centimes', dechetsConcerne: 'dechets_concerne', dechetsQuantiteMilliemes: 'dechets_quantite_milliemes',
+  dechetsUnite: 'dechets_unite', dechetsFlux: 'dechets_flux', dechetsSurPlace: 'dechets_sur_place', dechetsLieux: 'dechets_lieux',
+  dechetsSansDepot: 'dechets_sans_depot', dechetsCoutCentimes: 'dechets_cout_centimes', energieTravaux: 'energie_travaux',
+  energieSansLabel: 'energie_sans_label', energieSousTraitance: 'energie_sous_traitance', energieSousTraitants: 'energie_sous_traitants',
+  remplaceId: 'remplace_id', remplaceNumero: 'remplace_numero', remplaceJour: 'remplace_jour',
+  totalHtCentimes: 'total_ht_centimes', totalTvaCentimes: 'total_tva_centimes', totalTtcCentimes: 'total_ttc_centimes',
+  remiseHtCentimes: 'remise_ht_centimes', acompteTtcCentimes: 'acompte_ttc_centimes', totalTtcOptionsCentimes: 'total_ttc_options_centimes',
 };
+const COLONNES_D_UNE_LIGNE = {
+  ordre: 'ordre', type: 'type', designation: 'designation', quantiteMilliemes: 'quantite_milliemes', unite: 'unite',
+  prixUnitaireCentimes: 'prix_unitaire_centimes', tauxTvaCentiemes: 'taux_tva_centiemes', offert: 'offert', mainOeuvre: 'main_oeuvre',
+  fournitureNonComprise: 'fourniture_non_comprise', surfaceSolMilliemes: 'surface_sol_milliemes', surfaceMursMilliemes: 'surface_murs_milliemes',
+  urgence: 'urgence',
+};
+const COLONNE = { ...COLONNES_DE_L_ENTETE, ...COLONNES_D_UNE_LIGNE };
 const colonne = (c) => {
   if (!COLONNE[c]) throw new Error(`colonne non écrite par la suite : ${c}`);
   return COLONNE[c];
+};
+/* 2c-5b : les colonnes qui portent un IDENTIFIANT — écrites et relues par
+   leur nom symbolique. */
+const IDENTIFIANTS = new Set(['clientId', 'pourQuiClient', 'quoteRequestId', 'sosRequestId', 'dechetsLieux', 'energieSousTraitants', 'remplaceId']);
+const identifiant = (s) => {
+  if (!IDS[s]) throw new Error(`identifiant symbolique inconnu : ${s}`);
+  return IDS[s];
+};
+const litteral = (c, v) => {
+  if (Array.isArray(v)) {
+    return `array[${v.map((x) => q(IDENTIFIANTS.has(c) ? identifiant(x) : x)).join(', ')}]::${IDENTIFIANTS.has(c) ? 'uuid' : 'text'}[]`;
+  }
+  return q(IDENTIFIANTS.has(c) && v !== null ? identifiant(v) : v);
 };
 const tente = (sql) => `public.cas_tente(${q(sql)})`;
 const commeClient = (qui) => `set local role authenticated;${'\n'}set local request.jwt.claim.sub = ${q(IDS[qui])};${'\n'}`;
@@ -481,9 +692,10 @@ SUITE.forEach((g, k) => {
     s += commeClient(g.acteur);
     /* 2c-5a : la case de chaque ligne (`rangement.zone`) et les nombres des
        sept cases (`totaux`, le même objet dans chaque ligne : celui de la
-       première). */
-    s += ligneDeSortie(n, `jsonb_build_object('liste', coalesce((select jsonb_agg(jsonb_build_object('id', l.devis ->> 'id', 'etat', l.etat, `
-      + `'zone', l.devis -> 'rangement' ->> 'zone') order by l.n) from public.mes_devis_en_liste(${g.args.limite}) with ordinality `
+       première). 2c-5b : les deux liens de version, que la carte dit. */
+    s += ligneDeSortie(n, `jsonb_build_object('jour', ${jourDeParisEnSql()}, 'liste', coalesce((select jsonb_agg(jsonb_build_object('id', l.devis ->> 'id', 'etat', l.etat, `
+      + `'zone', l.devis -> 'rangement' ->> 'zone', 'plus', l.devis -> 'rangement' -> 'version_plus_recente', `
+      + `'avant', l.devis -> 'rangement' -> 'fait_suite_a') order by l.n) from public.mes_devis_en_liste(${g.args.limite}) with ordinality `
       + `as l(devis, etat, n)), '[]'::jsonb), 'totaux', (select l.devis -> 'totaux' from public.mes_devis_en_liste(${g.args.limite}) `
       + 'with ordinality as l(devis, etat, n) order by l.n limit 1))');
   } else if (g.geste === 'ranger') {
@@ -493,6 +705,9 @@ SUITE.forEach((g, k) => {
     let ordre;
     let relireApres = false;
     const a = g.args;
+    /* 2c-5b : « lue + 1 », ce que le téléphone écrit après avoir OUVERT un
+       devis en base (`file-ecriture.js`). */
+    const generation = a.generation === 'lue+1' ? `(select d.generation + 1 from public.devis d where d.id = ${q(D)})` : a.generation;
     if (a.quoi === 'devis' && a.action === 'modifier') {
       const sets = Object.entries(a.valeurs).map(([c, v]) => `${colonne(c)} = ${q(v)}`).join(', ');
       ordre = `with w as (update public.devis set ${sets}, generation = ${a.generation} where id = ${q(D)} returning 1) `
@@ -500,7 +715,7 @@ SUITE.forEach((g, k) => {
     } else if (a.quoi === 'ligne' && a.action === 'inserer') {
       const cols = Object.keys(a.valeurs);
       ordre = `with w as (insert into public.devis_lignes (id, devis_id, ${cols.map(colonne).join(', ')}, generation) values `
-        + `(${q(IDS[a.ligne])}, ${q(D)}, ${cols.map((c) => q(a.valeurs[c])).join(', ')}, ${a.generation}) returning 1) `
+        + `(${q(IDS[a.ligne])}, ${q(D)}, ${cols.map((c) => q(a.valeurs[c])).join(', ')}, ${generation}) returning 1) `
         + 'select to_jsonb(count(*)) from w';
     } else if (a.quoi === 'ligne' && a.action === 'modifier') {
       const sets = Object.entries(a.valeurs).map(([c, v]) => `${colonne(c)} = ${q(v)}`).join(', ');
@@ -563,15 +778,32 @@ SUITE.forEach((g, k) => {
        (`session_replication_role = replica` : les déclencheurs qui figent
        se taisent, les contraintes `check` restent ; le précédent de l'essai
        57, cas 3 n et 3 o). Son numéro est hors du compteur (qui n'avance
-       pas) ; son document est rangé, et son fichier présent. */
+       pas) ; son document est rangé, et son fichier présent. 2c-5b : une
+       demande, des colonnes, des lignes et un ancien, quand le geste les dit. */
     const P = IDS[g.devis];
     const nom = `${IDS.A}/${P}.pdf`;
+    const a = g.args;
+    const plus = Object.entries(a.valeurs || {});
     s += 'set local session_replication_role = replica;\n';
-    s += `insert into public.devis (id, pro_id, source, client_id, objet, validite_jours, statut, numero, annee, rang, remis_le, generation) `
-      + `select ${q(P)}, ${q(IDS.A)}, 'manuelle', ${q(IDS.C1)}, ${q(`Devis passé ${g.devis}`)}, ${g.args.validite}, 'remis', `
-      + `'DEV-' || y || '-' || lpad('${g.args.rang}', 4, '0'), y, ${g.args.rang}, r, 1 `
+    s += `insert into public.devis (id, pro_id, source, quote_request_id, client_id, objet, validite_jours, statut, numero, annee, rang, remis_le, `
+      + `generation, remplace_id, remplace_numero, remplace_jour${plus.map(([c]) => `, ${colonne(c)}`).join('')}) `
+      + `select ${q(P)}, ${q(IDS.A)}, ${q(a.demande ? 'demande' : 'manuelle')}, ${q(a.demande ? identifiant(a.demande) : null)}::uuid, ${q(IDS.C1)}, `
+      + `${q(`Devis passé ${g.devis}`)}, ${a.validite}, 'remis', `
+      + `'DEV-' || y || '-' || lpad('${a.rang}', 4, '0'), y, ${a.rang}, r, 1, `
+      + `x.id, x.numero, (x.remis_le at time zone 'Europe/Paris')::date${plus.map(([c, v]) => `, ${litteral(c, v)}`).join('')} `
       + `from (select r, extract(year from (r at time zone 'Europe/Paris'))::int as y from (select ((((now() at time zone 'Europe/Paris')::date `
-      + `+ (${g.args.jours})) + time '12:00') at time zone 'Europe/Paris') as r) a) b;\n`;
+      + `+ (${a.jours})) + time '12:00') at time zone 'Europe/Paris') as r) a) b `
+      + `left join public.devis x on x.id = ${q(a.remplace ? identifiant(a.remplace) : null)}::uuid;\n`;
+    /* Ses lignes, dans l'ordre du geste — pas celui de la page. */
+    for (const l of a.lignes || []) {
+      const { ligne, ...v } = l;
+      const cols = Object.entries(v);
+      /* Son total : celui que le déclencheur, muet ici, aurait posé. */
+      const total = v.prixUnitaireCentimes === undefined ? 'null' : (v.offert ? '0'
+        : `public.devis_total_ligne(${v.quantiteMilliemes}, ${v.prixUnitaireCentimes})`);
+      s += `insert into public.devis_lignes (id, devis_id, generation, total_centimes, ${cols.map(([c]) => colonne(c)).join(', ')}) values `
+        + `(${q(identifiant(ligne))}, ${q(P)}, 1, ${total}, ${cols.map(([c, x]) => litteral(c, x)).join(', ')});\n`;
+    }
     s += 'insert into public.devis_figes (devis_id, pro_id, instantane, empreinte, statut_document, composition, gabarit, '
       + 'document_chemin, document_octets, document_etag, document_range_le) '
       + `select ${q(P)}, ${q(IDS.A)}, '{}'::jsonb, md5(${q(`passe ${g.devis}`)}), 'essai', 5, 6, ${q(nom)}, ${PDF1.octets}, ${q(PDF1.etag)}, `
@@ -613,10 +845,43 @@ SUITE.forEach((g, k) => {
     s += `select public.cas_tente(${ordre})::text as tente_${n} ${BS}gset\n`;
     s += ligneDeSortie(n, `jsonb_build_object('jour', ${jour}, 'tente', :'tente_${n}'::jsonb)`);
     if (a.nomme) s += `select coalesce(:'tente_${n}'::jsonb -> 'rendu' -> 0 ->> 'note_le', '') as note_${a.nomme.toLowerCase()} ${BS}gset\n`;
+  } else if (g.geste === 'refaire') {
+    /* 2c-5b : « Faire une nouvelle version », par le chemin d'un client. */
+    s += commeClient(g.acteur);
+    s += ligneDeSortie(n, `jsonb_build_object('tente', `
+      + `${tente(`select public.refaire_devis(${q(D)}::uuid, ${q(identifiant(g.args.nouveau))}::uuid)`)})`);
+  } else if (g.geste === 'contenu') {
+    /* 2c-5b : la version telle que le téléphone l'ouvre — sa ligne entière,
+       puis ses lignes dans l'ordre de la page (`ordre`, puis `id`). */
+    s += commeClient(g.acteur);
+    s += ligneDeSortie(n, `jsonb_build_object('jour', ${jourDeParisEnSql()}, 'devis', (select to_jsonb(d) from public.devis d where d.id = ${q(D)}), `
+      + `'lignes', (select coalesce(jsonb_agg(to_jsonb(l) order by l.ordre, l.id), '[]'::jsonb) from public.devis_lignes l where l.devis_id = ${q(D)}))`);
+  } else if (g.geste === 'supprimer_client') {
+    /* 2c-5b : la fiche du carnet supprimée par l'artisan ; la cascade vide le
+       lien de chaque devis, validés compris (D3, D11). */
+    s += commeClient(g.acteur);
+    s += ligneDeSortie(n, `jsonb_build_object('tente', ${tente(`with w as (delete from public.clients where id = ${q(IDS.C1)} returning 1) `
+      + 'select to_jsonb(count(*)) from w')})`);
+  } else if (g.geste === 'remplir_demande') {
+    /* 2c-5b : des brouillons VIDES de A sur la même demande, posés comme
+       l'éditeur SQL les poserait (la demande est bloquée : un client ne peut
+       plus y rattacher un devis). */
+    s += 'set local session_replication_role = replica;\n';
+    s += `insert into public.devis (id, pro_id, source, quote_request_id, generation) select ('d7b00000-0000-4000-8000-0000000000' `
+      + `|| lpad(to_hex(k), 2, '0'))::uuid, ${q(IDS.A)}, 'demande', ${q(identifiant(g.args.demande))}, 1 from generate_series(1, ${g.args.nombre}) k;\n`;
+    s += 'set local session_replication_role = origin;\n';
+    s += ligneDeSortie(n, "jsonb_build_object('fait', true)");
+  } else if (g.geste === 'perdre_demande') {
+    /* 2c-5b : la demande n'est plus adressée à A, mais à B. */
+    s += 'set local session_replication_role = replica;\n';
+    s += `update public.quote_requests set professional_id = ${q(IDS.B)} where id = ${q(identifiant(g.args.demande))};\n`;
+    s += 'set local session_replication_role = origin;\n';
+    s += ligneDeSortie(n, "jsonb_build_object('fait', true)");
   } else {
     throw new Error(`geste inconnu : ${g.geste}`);
   }
   s += 'reset role;\n';
+
   s += g.avant ? 'rollback;\n' : 'commit;\n';
   suite += s;
 });
@@ -687,6 +952,51 @@ const noteDeLaBase = (n, note) => {
   }
   return 'note';
 };
+/* 2c-5b — LES DEUX LIENS DE VERSION, réduits : l'identifiant par son nom, le
+   numéro par sa forme, le jour RELATIF. Les clés sont EXIGÉES : une clé de
+   plus, ou de moins, rendue par la base ne se perd pas en silence. */
+function exigerLesCles(n, quoi, objet, cles) {
+  const lues = objet && typeof objet === 'object' && !Array.isArray(objet) ? Object.keys(objet).sort() : null;
+  if (JSON.stringify(lues) !== JSON.stringify(cles)) {
+    throw new Error(`geste ${n} : ${quoi} rend les clés ${JSON.stringify(lues)}, attendu ${JSON.stringify(cles)}`);
+  }
+}
+const CLES_D_UN_LIEN = { version_plus_recente: ['id', 'jour', 'numero', 'statut'], fait_suite_a: ['existe', 'id', 'jour', 'numero'] };
+const lienRelatif = (n, quoi, lien, jour) => {
+  if (lien === null) return null;
+  exigerLesCles(n, quoi, lien, CLES_D_UN_LIEN[quoi]);
+  if (lien.numero !== null && !/^DEV-[0-9]{4}-[0-9]{4,}$/.test(lien.numero)) throw new Error(`geste ${n} : ${quoi}, le numéro « ${lien.numero} »`);
+  const numero = lien.numero === null ? null : formeDuNumero(lien.numero);
+  return quoi === 'version_plus_recente'
+    ? { id: symbole(lien.id), numero, statut: lien.statut, jour: relatif(jour, lien.jour) }
+    : { id: symbole(lien.id), numero, jour: relatif(jour, lien.jour), existe: lien.existe };
+};
+const ancienLu = (n, x) => {
+  exigerLesCles(n, 'ancien', x, ['accepte', 'neuf', 'signature', 'urgences']);
+  return { accepte: x.accepte, neuf: x.neuf, signature: x.signature, urgences: x.urgences };
+};
+/* 2c-5b — CE QU'UNE VERSION CONTIENT, aux noms de l'application et dans
+   l'ordre de `COLONNES_DE_L_ENTETE` : les identifiants par leur nom, le numéro
+   de l'ancien par sa forme, son jour relatif. `horloge` : le numéro
+   d'écriture de l'en-tête couvre celui de chaque ligne (le téléphone écrit
+   ensuite « lue + 1 »). Un devis qui ne se lit pas arrête le script. */
+const contenuDe = (n, r) => {
+  if (!r.devis || !Array.isArray(r.lignes)) throw new Error(`geste ${n} : la version ne se lit pas`);
+  const lue = (c, brut) => {
+    if (brut === undefined) throw new Error(`geste ${n} : la colonne ${colonne(c)} n’existe pas`);
+    if (brut === null) return null;
+    if (IDENTIFIANTS.has(c)) return Array.isArray(brut) ? brut.map(symbole) : symbole(brut);
+    if (c === 'remplaceNumero') return formeDuNumero(brut);
+    if (c === 'remplaceJour') return relatif(r.jour, brut);
+    return brut;
+  };
+  const lire = (colonnes, ligne) => Object.fromEntries(Object.keys(colonnes).map((c) => [c, lue(c, ligne[COLONNE[c]])]));
+  return {
+    entete: lire(COLONNES_DE_L_ENTETE, r.devis),
+    lignes: r.lignes.map((l) => lire(COLONNES_D_UNE_LIGNE, l)),
+    horloge: r.lignes.every((l) => l.generation <= r.devis.generation),
+  };
+};
 /* L'objet « rangement », dans un ORDRE de clés FIXE (celui de
    `rangement_de`, 57.1 — la base range les clés d'un jsonb à sa façon), ses
    jours relatifs, sa note réduite. Les jumeaux sont réduits de la même
@@ -702,8 +1012,11 @@ const rangementRelatif = (n, rg, jour) => {
     zone_sans_reponse: rg.zone_sans_reponse,
     suite: s ? { suite: s.suite, accord_le: relatif(jour, s.accord_le), accord_moyen: s.accord_moyen, note_le: noteDeLaBase(n, s.note_le),
       accord_tardif: s.accord_tardif } : null,
-    version_plus_recente: rg.version_plus_recente,
-    fait_suite_a: rg.fait_suite_a,
+    version_plus_recente: lienRelatif(n, 'version_plus_recente', rg.version_plus_recente, jour),
+    fait_suite_a: lienRelatif(n, 'fait_suite_a', rg.fait_suite_a, jour),
+    /* 2c-5b : ce que l'ancien avait et que la version n'a pas repris — la clé
+       n'est là que quand l'ancien existe encore. */
+    ...('ancien' in rg ? { ancien: ancienLu(n, rg.ancien) } : {}),
   };
 };
 const casDe = (sortieBrute) => {
@@ -734,7 +1047,12 @@ const casDe = (sortieBrute) => {
          ligne, donc pas de nombres (`null`). */
       const totaux = r.totaux ? Object.fromEntries(['a_ranger', 'brouillon', 'en_attente', 'a_modifier', 'accepte', 'refuse', 'sans_suite']
         .map((z) => [z, r.totaux[z]])) : null;
-      c.attendu = { liste: r.liste.map((x) => ({ devis: symbole(x.id), etat: x.etat, zone: x.zone })), totaux };
+      jours.add(r.jour);
+      c.attendu = { liste: r.liste.map((x) => ({ devis: symbole(x.id), etat: x.etat, zone: x.zone,
+        /* 2c-5b : les liens, seulement là où il y en a (les listes d'avant
+           ne changent pas d'un caractère). */
+        ...(x.plus ? { version_plus_recente: lienRelatif(n, 'version_plus_recente', x.plus, r.jour) } : {}),
+        ...(x.avant ? { fait_suite_a: lienRelatif(n, 'fait_suite_a', x.avant, r.jour) } : {}) })), totaux };
       return c;
     }
     /* 2c-5a : la réponse notée et le rangement d'un devis. */
@@ -759,7 +1077,13 @@ const casDe = (sortieBrute) => {
       }
       return c;
     }
-    if (g.geste === 'poser_objet' || g.geste === 'retirer_objet' || g.geste === 'bloquer' || g.geste === 'poser_passe') {
+    /* 2c-5b : ce qu'une version contient, lu comme le téléphone le lit. */
+    if (g.geste === 'contenu') {
+      jours.add(r.jour);
+      c.attendu = contenuDe(n, r);
+      return c;
+    }
+    if (['poser_objet', 'retirer_objet', 'bloquer', 'poser_passe', 'remplir_demande', 'perdre_demande'].includes(g.geste)) {
       if (r.fait !== true) throw new Error(`geste ${n} : le décor n’a pas été posé`);
       c.attendu = { fait: true };
       return c;
@@ -789,6 +1113,8 @@ const casDe = (sortieBrute) => {
         annees.add(Number(m[1]));
       }
       c.attendu = { ok: false, code: t.code, phrase };
+      /* 2c-5b : le détail d'OP036, celui que l'écran lit. */
+      if (t.code === 'OP036') c.attendu.detail = t.detail;
       return c;
     }
     const rendu = t.rendu;
@@ -797,6 +1123,9 @@ const casDe = (sortieBrute) => {
       annees.add(rendu.annee);
       if (annees.size > 1) throw new Error('la suite a traversé le changement d’année à Paris : relancez le script');
       c.attendu = { ok: true, deja: rendu.deja, rang: rendu.rang, numeroForme: formeDuNumero(rendu.numero) };
+    } else if (g.geste === 'refaire') {
+      exigerLesCles(n, 'refaire_devis', rendu, ['existante', 'id', 'statut']);
+      c.attendu = { ok: true, version: symbole(rendu.id), statut: rendu.statut, existante: rendu.existante };
     } else if (g.geste === 'ranger') {
       c.attendu = { ok: true, deja: rendu.deja, chemin: cheminSymbolique(rendu.chemin), octets: rendu.octets };
     } else {
@@ -840,9 +1169,11 @@ const casBis = casDe(sorties[1]);
     && c.args.quoi === 'devis' && c.args.action === 'supprimer' && c.attendu.ok === true && c.attendu.lignes === 1));
   garde('une validation « déjà »', cas.some((c) => c.geste === 'valider' && c.attendu.ok && c.attendu.deja === true));
   garde('un rangement « déjà »', cas.some((c) => c.geste === 'ranger' && c.attendu.ok && c.attendu.deja === true));
-  garde('les rangs 1, 2, 3, 4, 5, jamais redonnés après deux suppressions',
+  /* 2c-5b : 6 et 7, les deux nouvelles versions — sans trou : le refus
+     `ancien_accepte`, entre les deux, n'a pris aucun rang. */
+  garde('les rangs 1, 2, 3, 4, 5, 6, 7, jamais redonnés après trois suppressions, aucun de sauté',
     JSON.stringify(cas.filter((c) => c.geste === 'valider' && c.attendu.ok && !c.attendu.deja).map((c) => c.attendu.rang))
-      === JSON.stringify([1, 2, 3, 4, 5]));
+      === JSON.stringify([1, 2, 3, 4, 5, 6, 7]));
   /* 2c-3b-4b (plan v2 §C.4) : ce que les seize gestes nouveaux prouvent. */
   const etatDe = (c, d) => ((c.attendu.liste || []).find((x) => x.devis === d) || {}).etat || null;
   const listeApres = (geste, d) => {
@@ -902,7 +1233,7 @@ const casBis = casDe(sorties[1]);
   garde('« en attente », la fin à J+30', rg('en_attente', (r) => r.fin_validite === 'J+30' && r.jour_du_devis === 'J'));
   garde('un brouillon : sa case, ni jour du devis ni fin', rg('brouillon', (r) => r.jour_du_devis === null && r.fin_validite === null));
   garde('OP027 du rangement (un autre, un devis inventé, un devis supprimé)', cas.filter((c) => c.geste === 'rangement'
-    && c.attendu.code === 'OP027').length === 3);
+    && c.attendu.code === 'OP027' && !/^V/.test(c.devis)).length === 3);
   garde('un accord le jour même de la fin de validité : PAS tardif', rg('accepte', (r) => r.suite && r.suite.accord_le === r.fin_validite
     && r.suite.accord_tardif === false));
   garde('un devis noté accepté dont le fichier a quitté le stockage : « à ranger », sa réponse gardée (banc N-S30)',
@@ -911,6 +1242,89 @@ const casBis = casDe(sorties[1]);
   const dansLaCase = (z) => (derniere ? derniere.attendu.liste.filter((x) => x.zone === z).map((x) => x.devis) : []);
   garde('« en attente » porte deux fins différentes (P5 à J+20, P6 à J+25)', ['P5', 'P6'].every((d) => dansLaCase('en_attente').includes(d)));
   garde('« sans suite » porte deux fins différentes (P1 à J-10, P7 à J-30)', ['P1', 'P7'].every((d) => dansLaCase('sans_suite').includes(d)));
+  /* 2c-5b (plan, étape 4) — LA COUVERTURE DE « FAIRE UNE NOUVELLE VERSION ».
+     LES SIX détails d'OP036 sont joués ici, `lien_autre` et `demande_pleine`
+     compris (le plan les laissait à l'essai 58, qui les tient aussi) ; les
+     verrous, deux appuis simultanés, minuit à Paris et les droits restent à
+     l'essai 58 et à ses deux procédures. */
+  const refaits = cas.filter((c) => c.geste === 'refaire');
+  const op036 = cas.filter((c) => c.attendu && c.attendu.code === 'OP036');
+  for (const d of ['non_valide', 'accepte', 'blocage', 'demande_pleine', 'lien_autre']) {
+    garde(`OP036 ${d}, par refaire_devis`, op036.some((c) => c.geste === 'refaire' && c.attendu.detail === d));
+  }
+  garde('OP036 ancien_accepte, à la validation : le numéro de l’ancien deux fois dans la phrase', op036.some((c) => c.geste === 'valider'
+    && c.attendu.detail === 'ancien_accepte' && c.attendu.phrase.split('DEV-AAAA-').length === 3));
+  garde('la même demande : bloquée, puis pleine ET bloquée, puis plus à vous (l’ordre des refus)',
+    JSON.stringify(refaits.filter((c) => c.devis === 'P8').map((c) => c.attendu.detail)) === JSON.stringify(['blocage', 'demande_pleine', 'lien_autre']));
+  garde('OP027 : le devis d’un autre et un devis inventé, la même phrase', refaits.some((c) => c.acteur === 'B' && c.attendu.code === 'OP027')
+    && refaits.some((c) => c.devis === 'INVENTE' && c.attendu.code === 'OP027')
+    && new Set(refaits.filter((c) => c.attendu.code === 'OP027').map((c) => c.attendu.phrase)).size === 1);
+  garde('l’identifiant d’un autre devis : 23505', refaits.some((c) => c.attendu.code === '23505' && c.attendu.phrase.includes('"devis_pkey"')));
+  garde('la version existante, avec un AUTRE identifiant : en brouillon, puis validée', ['brouillon', 'remis'].every((e) => refaits.some((c) => c.attendu.ok
+    && c.attendu.existante === true && c.attendu.version !== c.args.nouveau && c.attendu.statut === e)));
+  garde('la version existante passe avant « noté accepté »', refaits.some((c) => c.attendu.existante === true
+    && (cas.slice(0, c.n - 1).filter((x) => x.geste === 'rangement' && x.devis === c.devis).pop() || { attendu: { rangement: {} } })
+      .attendu.rangement.zone === 'accepte'));
+  garde('V5 et V9 n’ont jamais existé', !cas.some((c) => c.attendu && (['V5', 'V9'].includes(c.attendu.version)
+    || (c.attendu.liste || []).some((x) => ['V5', 'V9'].includes(x.devis)))) && cas.some((c) => c.devis === 'V5' && c.attendu.code === 'OP027'));
+  {
+    const i = cas.findIndex((c) => c.geste === 'valider' && c.attendu.detail === 'ancien_accepte');
+    const j = cas.findIndex((c, k) => k > i && i >= 0 && c.geste === 'valider' && c.devis === cas[i].devis && c.attendu.ok);
+    const avant = cas.slice(0, Math.max(i, 0)).filter((c) => c.geste === 'valider' && c.attendu.ok && !c.attendu.deja).pop();
+    garde('ancien_accepte, puis la même version validée au rang SUIVANT : le refus n’en a pris aucun', j > 0 && !!avant
+      && cas[j].attendu.rang === avant.attendu.rang + 1);
+  }
+  const lus = cas.filter((c) => c.geste === 'rangement' && c.attendu.ok).map((c) => ({ ...c.attendu.rangement, n: c.n, devis: c.devis }));
+  for (const z of ['a_ranger', 'en_attente', 'a_modifier', 'accepte', 'refuse', 'sans_suite']) {
+    for (const e of ['brouillon', 'remis']) {
+      garde(`un ancien « ${z} », sa version « ${e} »`, lus.some((x) => x.zone === z && x.version_plus_recente && x.version_plus_recente.statut === e));
+    }
+  }
+  garde('« à modifier », la validité finie : il y reste tant que la version est un brouillon, « sans suite » une fois qu’elle est validée',
+    [['a_modifier', 'brouillon'], ['sans_suite', 'remis']].every(([z, e]) => lus.some((x) => x.zone === z && x.suite && x.suite.suite === 'a_modifier'
+      && /^J-/.test(x.fin_validite) && x.version_plus_recente && x.version_plus_recente.statut === e)));
+  garde('une version en brouillon n’a ni numéro ni jour ; validée, les deux', lus.filter((x) => x.version_plus_recente)
+    .every((x) => (x.version_plus_recente.numero !== null) === (x.version_plus_recente.statut === 'remis')
+      && (x.version_plus_recente.jour !== null) === (x.version_plus_recente.statut === 'remis')));
+  garde('le milieu d’une chaîne : les deux liens à la fois', lus.some((x) => x.version_plus_recente && x.fait_suite_a));
+  garde('l’ancien supprimé : son numéro et son jour restent, `existe` faux, `ancien` absent', lus.some((x) => x.fait_suite_a
+    && x.fait_suite_a.existe === false && x.fait_suite_a.numero && x.fait_suite_a.jour && !('ancien' in x)));
+  garde('`ancien` présent exactement quand l’ancien existe', lus.every((x) => ('ancien' in x) === !!(x.fait_suite_a && x.fait_suite_a.existe)));
+  garde('`ancien.accepte` vrai, puis faux, sur la même version', lus.some((x) => x.ancien && x.ancien.accepte === true)
+    && lus.some((x) => x.ancien && x.ancien.accepte === false));
+  {
+    /* À la création ET après le second appel : les MÊMES faits. */
+    const i = cas.findIndex((c) => c.geste === 'refaire' && c.args.nouveau === 'V6' && c.attendu.existante === false);
+    const j = cas.findIndex((c, k) => k > i && c.geste === 'refaire' && c.attendu.version === 'V6' && c.attendu.existante === true);
+    const faits = (a, b) => cas.slice(a + 1, b).filter((c) => c.geste === 'rangement' && c.devis === 'V6').map((c) => JSON.stringify(c.attendu.rangement.ancien));
+    const voulus = JSON.stringify({ accepte: false, neuf: true, signature: true, urgences: 2 });
+    garde('ce que l’ancien avait et que la version n’a pas repris : à la création ET après le second appel', i >= 0 && j > i
+      && faits(i, j).includes(voulus) && faits(j, cas.length).includes(voulus));
+  }
+  garde('« Non », « Dès le 8e jour » et une seule urgence : rien de perdu que la marque', lus.some((x) => x.ancien
+    && JSON.stringify(x.ancien) === JSON.stringify({ accepte: false, neuf: false, signature: false, urgences: 1 })));
+  const contenus = cas.filter((c) => c.geste === 'contenu').map((c) => ({ ...c.attendu, devis: c.devis }));
+  const remplies = new Set(contenus.flatMap((x) => Object.keys(x.entete).filter((c) => x.entete[c] !== null)));
+  garde('la copie remplit chaque colonne de l’en-tête, sauf le numéro, la date du « Oui » au neuf, l’urgence et sa demande (l’essai 58 les tient)',
+    JSON.stringify(Object.keys(COLONNES_DE_L_ENTETE).filter((c) => !remplies.has(c)))
+      === JSON.stringify(['numero', 'quoteRequestId', 'sosRequestId', 'chantierNeufConsoLe']));
+  garde('« Oui » s’efface, « Non » reste : le bâtiment neuf et « À la signature »', contenus.some((x) => x.devis === 'V6'
+    && x.entete.chantierNeufConso === null && x.entete.acompteALaSignature === null)
+    && contenus.some((x) => x.devis === 'V7' && x.entete.chantierNeufConso === false && x.entete.acompteALaSignature === false));
+  garde('aucune ligne d’une version n’est urgente', contenus.every((x) => x.lignes.every((l) => l.urgence === false)));
+  garde('les lignes dans l’ordre de la page, renumérotées', contenus.some((x) => x.devis === 'V6'
+    && JSON.stringify(x.lignes.map((l) => [l.ordre, l.type])) === JSON.stringify([[1000, 'piece'], [2000, 'poste'], [3000, 'poste'], [4000, 'option'], [5000, 'reserve']])));
+  garde('une réduction et un acompte, dans les deux formes, et leurs effectifs', contenus.some((x) => x.entete.remiseCentiemes && x.entete.remiseHtCentimes > 0
+    && x.entete.acompteCentiemes && x.entete.acompteTtcCentimes > 0) && contenus.some((x) => x.entete.remiseCentimes && x.entete.remiseHtCentimes > 0
+    && x.entete.acompteCentimes && x.entete.acompteTtcCentimes > 0));
+  garde('la première écriture du téléphone (« lue + 1 ») passe ; le numéro d’un brouillon neuf : OP015', cas.some((c) => c.geste === 'ecrire'
+    && c.args.generation === 'lue+1' && c.attendu.ok && c.attendu.lignes === 1) && cas.some((c) => c.geste === 'ecrire' && c.attendu.code === 'OP015'));
+  garde('la fiche client supprimée : la version naît sans client', contenus.some((x) => x.entete.clientId === null) && contenus.some((x) => x.entete.clientId === 'C1'));
+  garde('une version en brouillon supprimée : plus de lien, et l’ancien se refait', cas.some((c, k) => c.geste === 'ecrire' && c.devis === 'V4' && c.attendu.ok
+    && lus.some((x) => x.n > k && x.devis === 'P3' && x.version_plus_recente === null)
+    && cas.slice(k + 1).some((x) => x.geste === 'refaire' && x.devis === 'P3' && x.attendu.existante === false)));
+  garde('la liste porte les deux liens', ['version_plus_recente', 'fait_suite_a'].every((l) => cas.some((c) => c.geste === 'liste'
+    && c.attendu.liste.some((x) => x[l]))));
   if (gardes.length) throw new Error(`branches non atteintes : ${gardes.join(' | ')}`);
 }
 
@@ -924,7 +1338,9 @@ const LISEZ_MOI = 'Engendré par scripts/generer-cas-validation.mjs : ce que val
   + 'état et leur case, dans l’ordre, et les nombres des sept cases). DEPUIS 2c-5a : la réponse notée (devis_suites, section 57 : '
   + 'noter, changer, retirer — une note se nomme et se reprend par son nom), le rangement d’un devis (rangement_du_devis, 57.5) et '
   + 'sept devis validés dans le passé (poser_passe, le chemin de l’éditeur SQL) ; une réponse : sa suite, le jour de l’accord et sa '
-  + 'façon ; un refus OP035 : son détail. Les jours sont RELATIFS au jour de Paris de la transaction (J, J-1, J+30) : aucune date en '
+  + 'façon ; un refus OP035 : son détail. DEPUIS 2c-5b : « Faire une nouvelle version » (refaire_devis, section 58) — refaire (la version '
+  + 'rendue, son état, existante ; un refus OP036 : son détail), les deux liens du rangement et de la liste, la clé ancien (ce que la version '
+  + 'n’a pas repris), et contenu (l’en-tête et les lignes d’une version, aux noms de l’application). Les jours sont RELATIFS au jour de Paris de la transaction (J, J-1, J+30) : aucune date en '
   + 'clair. Aucun numéro ni aucune année en clair, aucun horodatage, aucun identifiant réel. verifier-devis (les '
   + 'jumeaux rejoués) rejoue la suite sur les jumeaux de src/data/devis-demo.js et exige la même issue, geste par geste. À relancer '
   + 'et commiter dès que l’une de ces fonctions ou les jumeaux changent.';

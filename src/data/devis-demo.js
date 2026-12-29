@@ -2469,19 +2469,32 @@ export function creerBaseDevisDemo({
     /** UN DEVIS VALIDÉ DANS LE PASSÉ, posé comme l'éditeur SQL le poserait
      *  (2c-5a) — le jumeau du décor de la parité (`poser_passe`,
      *  `generer-cas-validation.mjs`, sous `session_replication_role =
-     *  replica`) : le devis naît « remis » à `remisLe`, sans ligne, avec son
+     *  replica`) : le devis naît « remis » à `remisLe`, sans ligne (sauf
+     *  celles que `lignes` donne), avec son
      *  numéro (`rang`, hors du compteur, qui n'avance pas), son bloc figé et
      *  son document rangé, présent au chemin calculé. Seule une validation
      *  dans le passé fait voir « Sans suite » et un accord tardif : la
      *  validation, elle, ne date jamais que d'aujourd'hui. Jamais appelé par
-     *  un écran. */
-    figerUnDevisPasse(proId, { id, objet = 'Devis passé', validiteJours = null, remisLe, rang, document } = {}) {
+     *  un écran. 2c-5b : `valeurs` (des colonnes de `CHAMPS_DEVIS`, écrites
+     *  telles quelles), `lignes` (chacune avec son `id`) et `remplace`
+     *  (l'ancien dont il est la nouvelle version : le numéro et le jour sont
+     *  COPIÉS de lui, comme par la base). */
+    figerUnDevisPasse(proId, {
+      id, objet = 'Devis passé', validiteJours = null, remisLe, rang, document, valeurs = {}, lignes: siennes = [], remplace = null,
+    } = {}) {
       const annee = Number(String(jourAParis(remisLe)).slice(0, 4));
+      const a = remplace != null ? devis.get(remplace) : null;
       const d = {
-        ...videDevis(), id, proId, source: 'manuelle', objet, validiteJours, statut: 'remis',
+        ...videDevis(), source: 'manuelle', ...copieListes(choisirChamps(valeurs, CHAMPS_DEVIS)), id, proId, objet, validiteJours, statut: 'remis',
         annee, rang, numero: numeroDuDevis(annee, rang), remisLe, generation: 1, createdAt: remisLe, modifieLe: remisLe,
+        ...(a ? { remplaceId: a.id, remplaceNumero: a.numero, remplaceJour: jourAParis(a.remisLe) } : {}),
       };
-      poserTotaux(d, totauxDevis([], conditionsDe(d)));
+      const posees = siennes.map((l) => ({
+        ...videLigne(), offert: false, mainOeuvre: false, fournitureNonComprise: false, urgence: false, ...choisirChamps(l, CHAMPS_LIGNE),
+        id: l.id, devisId: id, generation: 1, modifieLe: remisLe,
+      }));
+      posees.forEach((l) => lignes.set(l.id, l));
+      poserTotaux(d, totauxDevis(posees, conditionsDe(d)));
       devis.set(id, d);
       const chemin = cheminDuDocument(proId, id);
       blocs.set(id, {

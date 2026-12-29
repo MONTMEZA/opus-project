@@ -18406,8 +18406,35 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
     IDV[`D${k}`] = `d7a00000-0000-4000-8000-0000000000d${k}`;
     IDV[`L${k}`] = `f7a00000-0000-4000-8000-0000000000d${k}`;
   }
-  /* 2c-5a : les quatre devis validés DANS LE PASSÉ du générateur. */
-  for (let k = 1; k <= 7; k += 1) IDV[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k}`;
+  /* 2c-5a : les devis validés DANS LE PASSÉ du générateur — douze depuis
+     2c-5b. */
+  for (let k = 1; k <= 12; k += 1) IDV[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k.toString(16)}`;
+  /* 2c-5b : les nouvelles versions, les lignes des deux anciens remplis, la
+     fiche client, la demande de P, et ce qu'un devis choisit dans « Mon
+     entreprise ». */
+  for (let k = 1; k <= 10; k += 1) IDV[`V${k}`] = `d7a00000-0000-4000-8000-0000000000e${k.toString(16)}`;
+  for (let k = 1; k <= 6; k += 1) IDV[`R${k}`] = `f7a00000-0000-4000-8000-0000000000b${k}`;
+  Object.assign(IDV, {
+    C1: 'c7a00000-0000-4000-8000-0000000000c1', QA: 'e7a00000-0000-4000-8000-00000000a0a1',
+    LV: 'f7a00000-0000-4000-8000-0000000000e2', LW: 'f7a00000-0000-4000-8000-0000000000e3',
+    G1: '1a7a0000-0000-4000-8000-000000000001', G2: '1a7a0000-0000-4000-8000-000000000002',
+    T1: '2a7a0000-0000-4000-8000-000000000001', T2: '2a7a0000-0000-4000-8000-000000000002',
+  });
+  /* La fiche client du décor, dans le carnet VIVANT de la démonstration : le
+     jumeau vérifie ses liens contre lui (OP013), et `supprimer_client` l'en
+     retire. Rendue au carnet à chaque base neuve, retirée à la fin. */
+  const { initialClients: carnetV } = await import('../src/data/demo.js');
+  const oterLaFicheV = () => {
+    const i = carnetV.findIndex((x) => x.id === IDV.C1);
+    if (i < 0) return 0;
+    carnetV.splice(i, 1);
+    return 1;
+  };
+  const poserLaFicheV = () => {
+    oterLaFicheV();
+    carnetV.push({ id: IDV.C1, proId: IDV.A, type: 'particulier', nom: 'Client de validation' });
+  };
+  const IDENTIFIANTS_V = ['clientId', 'pourQuiClient', 'quoteRequestId', 'sosRequestId', 'dechetsLieux', 'energieSousTraitants', 'remplaceId'];
   const SYMV = new Map(Object.entries(IDV).map(([s, id]) => [id, s]));
   /* 2c-5a — LES JOURS RELATIFS (CONTROLES-1) : le jour des jumeaux est
      celui de leur horloge (le 15/06/2026 à Paris), et chaque jour rendu se
@@ -18429,6 +18456,19 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
   };
   const phraseRelativeV = (phrase) => String(phrase)
     .replace(/([0-9]{2})[/]([0-9]{2})[/]([0-9]{4})/g, (_, j, m, a) => relatifV(`${a}-${m}-${j}`));
+  const formeV = (t) => String(t).replace(/DEV-([0-9]{4})-([0-9]{4,})/g, (_, a, r) => `DEV-AAAA-${r}`);
+  /* 2c-5b — LES DEUX LIENS DE VERSION, réduits comme le générateur réduit
+     ceux de la base : l'identifiant par son nom, le numéro par sa forme, le
+     jour relatif. Une clé de plus, ou de moins, se dit. */
+  const lienRelatifV = (quoi, lien) => {
+    if (lien === null) return null;
+    const cles = quoi === 'version_plus_recente' ? ['id', 'jour', 'numero', 'statut'] : ['existe', 'id', 'jour', 'numero'];
+    if (!lien || json(Object.keys(lien).sort()) !== json(cles)) return { cles_inattendues: lien === undefined ? 'absent' : Object.keys(lien || {}) };
+    const numero = lien.numero === null ? null : formeV(lien.numero);
+    return quoi === 'version_plus_recente'
+      ? { id: SYMV.get(lien.id) ?? lien.id, numero, statut: lien.statut, jour: relatifV(lien.jour) }
+      : { id: SYMV.get(lien.id) ?? lien.id, numero, jour: relatifV(lien.jour), existe: lien.existe };
+  };
   const rangementRelatifV = (rg) => {
     if (!rg || rg.jour !== JOUR_V) return { jour_inattendu: rg && rg.jour };
     const x = rg.suite;
@@ -18440,20 +18480,26 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
       zone_sans_reponse: rg.zone_sans_reponse,
       suite: x ? { suite: x.suite, accord_le: relatifV(x.accord_le), accord_moyen: x.accord_moyen,
         note_le: typeof x.note_le === 'string' && x.note_le !== '' ? 'note' : x.note_le, accord_tardif: x.accord_tardif } : null,
-      version_plus_recente: rg.version_plus_recente,
-      fait_suite_a: rg.fait_suite_a,
+      version_plus_recente: lienRelatifV('version_plus_recente', rg.version_plus_recente),
+      fait_suite_a: lienRelatifV('fait_suite_a', rg.fait_suite_a),
+      /* 2c-5b : ce que l'ancien avait et que la version n'a pas repris. */
+      ...('ancien' in rg ? { ancien: rg.ancien } : {}),
     };
   };
-  const formeV = (t) => String(t).replace(/DEV-([0-9]{4})-([0-9]{4,})/g, (_, a, r) => `DEV-AAAA-${r}`);
   const essayerV = async (f) => { try { return { r: await f() }; } catch (e) { return { e }; } };
   /* Le décor du générateur : neuf devis de A, nés un par un, une ligne
      chacun. */
   const nouvelleBaseV = async (plus = {}) => {
     let t = Date.UTC(2026, 5, 15, 10, 0, 0);
-    const etat = { faits: null };
+    /* 2c-5b : la demande de P (à A jusqu'à `perdre_demande`), et son blocage
+       (`bloquer`). */
+    const etat = { faits: null, bloque: false, demandes: new Set([IDV.QA]) };
+    poserLaFicheV();
     const base = DEMO.creerBaseDevisDemo({
       maintenant: () => new Date((t += 1000)),
       donnees: { devis: [], lignes: [], postes: [] },
+      demandeDe: (genre, id) => (genre === 'devis' && etat.demandes.has(id) ? { id, createdAt: '2026-06-01T10:00:00Z', clientId: IDV.P } : null),
+      lienFerme: (genre, id) => genre === 'devis' && etat.bloque && id === IDV.QA,
       validation: {
         apercuDe: async (pro, d) => ({ motifs: etat.faits.motifs, empreinte: `apercu:${d.id}`, statut: 'essai', instantane: { annee: 2026 } }),
         rendusAcceptes: async () => etat.faits.rendus,
@@ -18467,7 +18513,8 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
       /* La validité du décor du générateur (2c-5a : elle donne la fin de
          validité du rangement) : 30 jours, sauf D3 et D9, qui n'en ont pas. */
       await base.ecrire(IDV.A, { quoi: 'devis', action: 'inserer', id: IDV[`D${k}`], generation: g++,
-        valeurs: { source: 'manuelle', objet: `Devis ${k}`, validiteJours: k === 3 || k === 9 ? null : 30 } });
+        valeurs: { source: k === 7 ? 'demande' : 'manuelle', objet: `Devis ${k}`, validiteJours: k === 3 || k === 9 ? null : 30,
+          clientId: IDV.C1, ...(k === 7 ? { quoteRequestId: IDV.QA } : {}) } });
       await base.ecrire(IDV.A, { quoi: 'ligne', action: 'inserer', id: IDV[`L${k}`], generation: g++, valeurs: {
         devisId: IDV[`D${k}`], ordre: 1000, type: 'poste', designation: 'Ligne d’essai', quantiteMilliemes: 1000, unite: 'forfait',
         prixUnitaireCentimes: 100000, tauxTvaCentiemes: 0, offert: false } });
@@ -18482,14 +18529,26 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
     const id = c.devis ? IDV[c.devis] : null;
     if (c.geste === 'liste') {
       const l = await base.enListe(pro, c.args.limite, { jour: JOUR_V });
-      return { liste: l.map((x) => ({ devis: SYMV.get(x.devis.id), etat: x.etat, zone: x.devis.rangement.zone })),
+      /* 2c-5b : les deux liens, seulement là où il y en a (comme le fichier) ;
+         la liste ne porte JAMAIS la clé `ancien`. */
+      return { liste: l.map((x) => ({ devis: SYMV.get(x.devis.id), etat: x.etat, zone: x.devis.rangement.zone,
+        ...(x.devis.rangement.version_plus_recente
+          ? { version_plus_recente: lienRelatifV('version_plus_recente', x.devis.rangement.version_plus_recente) } : {}),
+        ...(x.devis.rangement.fait_suite_a ? { fait_suite_a: lienRelatifV('fait_suite_a', x.devis.rangement.fait_suite_a) } : {}),
+        ...('ancien' in x.devis.rangement ? { ancien: 'dans la liste' } : {}) })),
         totaux: l.length ? l[0].devis.totaux : null };
     }
     /* 2c-5a : la réponse notée, le rangement, et un devis validé dans le
        passé (le geste de l'éditeur SQL). */
     if (c.geste === 'poser_passe') {
-      base.figerUnDevisPasse(pro, { id, objet: `Devis passé ${c.devis}`, validiteJours: c.args.validite,
-        remisLe: `${REPONSE.jourDecale(JOUR_V, c.args.jours)}T10:00:00.000Z`, rang: c.args.rang,
+      const a = c.args;
+      const reel = (x) => (Array.isArray(x) ? x.map((y) => IDV[y]) : IDV[x]);
+      const valeurs = Object.fromEntries(Object.entries(a.valeurs || {}).map(([k, v]) => [k, IDENTIFIANTS_V.includes(k) ? reel(v) : v]));
+      base.figerUnDevisPasse(pro, { id, objet: `Devis passé ${c.devis}`, validiteJours: a.validite,
+        remisLe: `${REPONSE.jourDecale(JOUR_V, a.jours)}T10:00:00.000Z`, rang: a.rang,
+        valeurs: { clientId: IDV.C1, ...(a.demande ? { source: 'demande', quoteRequestId: IDV[a.demande] } : {}), ...valeurs },
+        lignes: (a.lignes || []).map(({ ligne, ...v }) => ({ id: IDV[ligne], ...v })),
+        remplace: a.remplace ? IDV[a.remplace] : null,
         document: { octets: 123456, etag: '"0123456789abcdef0123456789abcdef"', mimetype: 'application/pdf' } });
       return { fait: true };
     }
@@ -18537,7 +18596,47 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
       base.retirerObjet(D.cheminDuDocument(pro, id));
       return { fait: true };
     }
-    if (c.geste === 'bloquer') return { fait: true };
+    if (c.geste === 'bloquer') { etat.bloque = true; return { fait: true }; }
+    /* 2c-5b — LES GESTES DE « FAIRE UNE NOUVELLE VERSION ». */
+    if (c.geste === 'refaire') {
+      const y = await essayerV(() => base.refaire(pro, id, IDV[c.args.nouveau]));
+      if (y.e) {
+        return { ok: false, code: y.e.code, phrase: formeV(y.e.message), ...(y.e.code === 'OP036' ? { detail: y.e.details } : {}) };
+      }
+      const { id: version, statut, existante, ...enPlus } = y.r;
+      return { ok: true, version: SYMV.get(version) ?? version, statut, existante, ...enPlus };
+    }
+    if (c.geste === 'contenu') {
+      const lu = await base.un(pro, id);
+      if (!lu) return { illisible: true };
+      const valeur = (k, v) => {
+        if (v === null || v === undefined) return null;
+        if (IDENTIFIANTS_V.includes(k)) return Array.isArray(v) ? v.map((y) => SYMV.get(y) ?? y) : (SYMV.get(v) ?? v);
+        if (k === 'remplaceNumero') return formeV(v);
+        return k === 'remplaceJour' ? relatifV(v) : v;
+      };
+      return {
+        entete: Object.fromEntries(Object.keys(c.attendu.entete).map((k) => [k, valeur(k, lu.devis[k])])),
+        lignes: lu.lignes.map((l) => Object.fromEntries(D.CHAMPS_LIGNE.map((k) => [k, valeur(k, l[k])]))),
+        horloge: lu.lignes.every((l) => l.generation <= lu.devis.generation),
+      };
+    }
+    if (c.geste === 'supprimer_client') return { ok: true, lignes: oterLaFicheV() };
+    /* Des brouillons vides sur la même demande : le blocage se tait le temps
+       de les poser, comme les déclencheurs du générateur. */
+    if (c.geste === 'remplir_demande') {
+      etat.bloque = false;
+      for (let k = 1; k <= c.args.nombre; k += 1) {
+        await base.ecrire(pro, { quoi: 'devis', action: 'inserer', id: `d7b00000-0000-4000-8000-0000000000${k.toString(16).padStart(2, '0')}`,
+          generation: 1, valeurs: { source: 'demande', quoteRequestId: IDV[c.args.demande] } });
+      }
+      etat.bloque = true;
+      return { fait: true };
+    }
+    if (c.geste === 'perdre_demande') {
+      etat.demandes.delete(IDV[c.args.demande]);
+      return { fait: true };
+    }
     let x;
     if (c.geste === 'valider') {
       etat.faits = c.faits;
@@ -18553,7 +18652,10 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
       }
     } else if (c.geste === 'ecrire') {
       const a = c.args;
-      const op = { quoi: a.quoi, action: a.action, id: a.quoi === 'devis' ? id : IDV[a.ligne], generation: a.generation,
+      /* « lue + 1 » (2c-5b) : ce que le téléphone écrit après avoir ouvert un
+         devis en base. */
+      const generation = a.generation === 'lue+1' ? (await base.un(pro, id)).devis.generation + 1 : a.generation;
+      const op = { quoi: a.quoi, action: a.action, id: a.quoi === 'devis' ? id : IDV[a.ligne], generation,
         generationMax: a.generationMax, valeurs: a.action === 'inserer' ? { ...a.valeurs, devisId: id } : a.valeurs,
         /* « Supprimer ce brouillon » (relecture CODE-1) : la condition de la file. */
         ...(a.brouillonSeulement === undefined ? {} : { brouillonSeulement: a.brouillonSeulement }) };
@@ -18565,18 +18667,24 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
     } else {
       return { geste_inconnu: c.geste };
     }
-    return x.e ? { ok: false, code: x.e.code, phrase: formeV(x.e.message) } : x.r;
+    if (!x.e) return x.r;
+    /* 2c-5b : le détail d'OP036, celui que l'écran lit. */
+    return { ok: false, code: x.e.code, phrase: formeV(x.e.message), ...(x.e.code === 'OP036' ? { detail: x.e.details } : {}) };
   };
 
   const { base: bV, etat: eV } = await nouvelleBaseV();
   const ecartsV = [];
   for (const c of CASV) {
-    const recu = await jouerV(bV, eV, c);
+    /* Un geste qui LÈVE se dit : sans cette garde, tout le contrôle
+       s'arrêterait sans un « ✘ ». */
+    let recu;
+    try { recu = await jouerV(bV, eV, c); } catch (e) { recu = { levee: String((e && e.message) || e) }; }
     if (json(recu) !== json(c.attendu)) ecartsV.push(`geste ${c.n} (${c.geste}) : attendu ${json(c.attendu)}, reçu ${json(recu)}`);
   }
   verifier(`a. les ${CASV.length} gestes de la suite rendent, sur les jumeaux, EXACTEMENT ce que la base a rendu (le refus et sa `
-    + 'phrase, « déjà », le rang, la forme du numéro, le chemin du document, l’état et l’ordre de la liste)',
-  CASV.length >= 40 && ecartsV.length === 0, ecartsV.slice(0, 4).join(' | ') || `${CASV.length} gestes`);
+    + 'phrase, « déjà », le rang, la forme du numéro, le chemin du document, l’état et l’ordre de la liste ; 2c-5b : la version rendue, les '
+    + 'deux liens, ce que l’ancien avait, et la copie colonne par colonne)',
+  CASV.length >= 191 && ecartsV.length === 0, ecartsV.slice(0, 4).join(' | ') || `${CASV.length} gestes`);
 
   /* b. CE QUE LA SUITE COUVRE — une suite vidée ne prouverait rien. */
   const codesV = new Set(CASV.filter((c) => c.attendu && c.attendu.ok === false).map((c) => c.attendu.code));
@@ -18585,23 +18693,27 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
   /* 2c-3b-4b (plan v2 §C.4), EN LE DÉCIDANT : la suite passe de 48 à 64
      gestes, et son dernier numéro est le rang 5 (D2, validé après OP029 :
      le chemin « Refaire l’aperçu » de CODE-1). */
+  /* 2c-5b (EN LE DISANT) : sept rangs — les deux nouvelles versions —, et le
+     refus `ancien_accepte`, entre les deux, n'en a pris aucun. */
   verifier('b. la suite couvre les huit codes (OP003, OP027 à OP032, OP034), « déjà » d’une validation et d’un rangement, les trois '
-    + 'états de la liste, et des rangs 1, 2, 3, 4, 5 — deux devis validés supprimés entre-temps : aucun rang n’est redonné (S63)',
+    + 'états de la liste, et des rangs 1, 2, 3, 4, 5, 6, 7 — trois devis validés supprimés entre-temps : aucun rang n’est redonné (S63), aucun '
+    + 'n’est sauté',
   ['OP003', 'OP027', 'OP028', 'OP029', 'OP030', 'OP031', 'OP032', 'OP034'].every((k) => codesV.has(k))
     && CASV.some((c) => c.geste === 'valider' && c.attendu.deja === true) && CASV.some((c) => c.geste === 'ranger' && c.attendu.deja === true)
-    && ['a_ranger', 'brouillon', 'valide'].every((e) => etatsV.has(e)) && json(rangsV) === json([1, 2, 3, 4, 5])
+    && ['a_ranger', 'brouillon', 'valide'].every((e) => etatsV.has(e)) && json(rangsV) === json([1, 2, 3, 4, 5, 6, 7])
     /* 2c-5a (EN LE DISANT) : un troisième devis validé est supprimé, P4 —
        un devis posé DANS LE PASSÉ, hors du compteur, pour la cascade de sa
-       réponse notée : ce sont toujours DEUX devis validés PAR LA SUITE (D1,
-       D4) qui le sont. */
-    && CASV.filter((c) => c.geste === 'supprimer' && /^D/.test(c.devis)).length === 2
-    && CASV.filter((c) => c.geste === 'supprimer').length === 3,
+       réponse notée : ce sont DEUX devis validés PAR LA SUITE (D1, D4) qui le
+       sont. 2c-5b (EN LE DISANT) : un de plus, D6, l'ancien d'une version. */
+    && json(CASV.filter((c) => c.geste === 'supprimer').map((c) => c.devis)) === json(['D4', 'D1', 'P4', 'D6']),
   json({ codes: [...codesV], rangs: rangsV, etats: [...etatsV] }));
   /* b bis. « SUPPRIMER CE BROUILLON » SUR UN DEVIS VALIDÉ (relecture CODE-1) :
         la base ne supprime RIEN et l'application dit sa phrase (OP003) ; sur
         un brouillon, il part. Les deux joués par la VRAIE base, puis par les
         jumeaux (a.). */
-  const supprBrouillon = CASV.filter((c) => c.geste === 'ecrire' && c.args.quoi === 'devis' && c.args.action === 'supprimer');
+  /* 2c-5b (EN LE DISANT) : la suite supprime aussi une nouvelle version en
+     brouillon (V4) ; celle-là se juge en b ter. */
+  const supprBrouillon = CASV.filter((c) => c.geste === 'ecrire' && c.args.quoi === 'devis' && c.args.action === 'supprimer' && !/^V/.test(c.devis));
   verifier('b bis. la suite joue « Supprimer ce brouillon » (`brouillonSeulement`) sur un devis VALIDÉ — rien de supprimé, OP003, la '
     + 'phrase de `REFUS_VALIDATION.OP003_devis` — puis sur un brouillon — supprimé ; et la liste qui suit garde le devis validé',
   supprBrouillon.length === 2 && supprBrouillon.every((c) => c.args.brouillonSeulement === true)
@@ -18612,6 +18724,56 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
       && c.attendu.liste.some((x) => x.devis === supprBrouillon[0].devis)
       && !c.attendu.liste.some((x) => x.devis === supprBrouillon[1].devis)),
   json(supprBrouillon.map((c) => c.attendu)));
+
+  /* b ter. CE QUE LA SUITE COUVRE DE « FAIRE UNE NOUVELLE VERSION » (2c-5b,
+        plan, étape 4) — le générateur le garde aussi, mais il ne tourne
+        qu'avec une base (`npm run essais-sql`, GitHub). La leçon N-S30 : une
+        parité qui ne contient pas un cas ne juge pas ce cas. Ce qu'elle ne
+        juge pas (les verrous, deux appuis simultanés, minuit à Paris, les
+        droits) est tenu par l'essai 58 et ses deux procédures. */
+  {
+    const fautes = [];
+    const exige = (quoi, ok) => { if (!ok) fautes.push(quoi); };
+    const refaits = CASV.filter((c) => c.geste === 'refaire');
+    const details = new Set(CASV.filter((c) => c.attendu && c.attendu.code === 'OP036').map((c) => c.attendu.detail));
+    exige('les six détails d’OP036', json([...details].sort()) === json(['accepte', 'ancien_accepte', 'blocage', 'demande_pleine', 'lien_autre', 'non_valide']));
+    exige('la même demande bloquée, puis pleine, puis plus à vous', json(refaits.filter((c) => c.devis === 'P8').map((c) => c.attendu.detail))
+      === json(['blocage', 'demande_pleine', 'lien_autre']));
+    exige('OP027 (un autre, un devis inventé) et 23505', refaits.filter((c) => c.attendu.code === 'OP027').length === 2
+      && refaits.some((c) => c.attendu.code === '23505'));
+    exige('la version existante rendue sous un AUTRE identifiant, en brouillon et validée', ['brouillon', 'remis'].every((e) => refaits.some((c) =>
+      c.attendu.existante === true && c.attendu.statut === e && c.args.nouveau === 'V9')));
+    exige('V5 et V9 n’existent jamais', !refaits.some((c) => ['V5', 'V9'].includes(c.attendu.version))
+      && !CASV.some((c) => c.geste === 'liste' && c.attendu.liste.some((x) => ['V5', 'V9'].includes(x.devis))));
+    const lus = CASV.filter((c) => c.geste === 'rangement' && c.attendu.ok).map((c) => c.attendu.rangement);
+    for (const z of ['a_ranger', 'en_attente', 'a_modifier', 'accepte', 'refuse', 'sans_suite']) {
+      for (const e of ['brouillon', 'remis']) {
+        exige(`un ancien « ${z} », sa version « ${e} »`, lus.some((x) => x.zone === z && x.version_plus_recente && x.version_plus_recente.statut === e));
+      }
+    }
+    exige('l’ancien supprimé', lus.some((x) => x.fait_suite_a && x.fait_suite_a.existe === false && x.fait_suite_a.numero && !('ancien' in x)));
+    exige('les deux liens à la fois', lus.some((x) => x.fait_suite_a && x.version_plus_recente));
+    exige('ce que l’ancien avait, lu deux fois', lus.filter((x) => json(x.ancien) === json({ accepte: false, neuf: true, signature: true, urgences: 2 })).length === 2);
+    exige('« Non » et une seule urgence', lus.some((x) => json(x.ancien) === json({ accepte: false, neuf: false, signature: false, urgences: 1 })));
+    const contenus = CASV.filter((c) => c.geste === 'contenu').map((c) => c.attendu);
+    const cles = [...D.CHAMPS_DEVIS, 'statut', 'numero', 'chantierNeufConsoLe', 'remplaceId', 'remplaceNumero', 'remplaceJour', 'totalHtCentimes',
+      'totalTvaCentimes', 'totalTtcCentimes', 'remiseHtCentimes', 'acompteTtcCentimes', 'totalTtcOptionsCentimes'].sort();
+    exige('la copie relit CHAQUE champ de l’en-tête, le lien et les totaux', contenus.length >= 4
+      && contenus.every((x) => json(Object.keys(x.entete).sort()) === json(cles)));
+    exige('la copie relit CHAQUE champ d’une ligne', contenus.every((x) => x.lignes.every((l) => json(Object.keys(l)) === json([...D.CHAMPS_LIGNE]))));
+    const jamais = cles.filter((k) => contenus.every((x) => x.entete[k] === null));
+    exige(`chaque champ porte une valeur dans une copie au moins (vides partout : ${jamais.join(', ')})`,
+      json(jamais) === json(['chantierNeufConsoLe', 'numero', 'quoteRequestId', 'sosRequestId']));
+    exige('« Non » et « Dès le 8e jour » gardés, « Oui » et « À la signature » effacés', ['chantierNeufConso', 'acompteALaSignature'].every((k) =>
+      contenus.some((x) => x.entete[k] === false) && !contenus.some((x) => x.entete[k] === true)));
+    exige('la première écriture du téléphone dans la copie, et celle d’un brouillon neuf refusée', CASV.some((c) => c.geste === 'ecrire'
+      && c.args.generation === 'lue+1' && c.attendu.ok) && CASV.some((c) => c.geste === 'ecrire' && c.devis === 'V6' && c.attendu.code === 'OP015'));
+    exige('une version en brouillon supprimée, puis l’ancien refait', refaits.filter((c) => c.devis === 'P3' && c.attendu.existante === false).length === 2);
+    verifier('b ter. (2c-5b) la suite joue « Faire une nouvelle version » par la VRAIE base : les six détails d’OP036 et leur ordre, OP027, 23505, la '
+      + 'version existante (en brouillon, validée), chaque case de l’ancien × chaque état de sa version (12 couples), l’ancien supprimé, une chaîne, '
+      + 'ce que l’ancien avait, la copie de CHAQUE champ (les deux formes d’une réduction et d’un acompte), la première écriture du téléphone',
+    fautes.length === 0, fautes.slice(0, 5).join(' | '));
+  }
 
   /* c. LE COMPTEUR NE RECULE PAS, HORS DE LA SUITE AUSSI : trois devis
         validés, tous supprimés, puis un quatrième — rang 4 (S63). */
@@ -18625,6 +18787,7 @@ console.log('\n2c-3b-4a — les jumeaux de la validation, rejoués sur ce que la
     }
     const quatre = await b.valider(IDV.A, { devisId: IDV.D4, empreinte: `apercu:${IDV.D4}`, composition: 5, gabarit: 6 });
     const restants = (await b.enListe(IDV.A)).map((x) => SYMV.get(x.devis.id));
+    oterLaFicheV();
     verifier('c. trois devis validés puis supprimés (le document, puis le devis entier) : le quatrième prend le rang 4 — le compteur ne '
       + 'recule jamais — et la liste ne les montre plus', json(rangs) === json([1, 2, 3]) && quatre.rang === 4
       && quatre.numero === 'DEV-2026-0004' && !restants.some((s) => ['D1', 'D2', 'D3'].includes(s)) && restants[0] === 'D4',
@@ -21800,7 +21963,9 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
     for (let k = 1; k <= 9; k += 1) IDF[`D${k}`] = `d7a00000-0000-4000-8000-0000000000d${k}`;
     /* 2c-5a : les devis validés DANS LE PASSÉ (`poser_passe`), EN LE DISANT —
        leur document rangé, leur fichier présent : « rangés » pour la fiche. */
-    for (let k = 1; k <= 7; k += 1) IDF[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k}`;
+    for (let k = 1; k <= 12; k += 1) IDF[`P${k}`] = `d7a00000-0000-4000-8000-0000000000a${k.toString(16)}`;
+    /* 2c-5b : les nouvelles versions — une version validée a SON document. */
+    for (let k = 1; k <= 10; k += 1) IDF[`V${k}`] = `d7a00000-0000-4000-8000-0000000000e${k.toString(16)}`;
     let t = Date.UTC(2026, 5, 15, 10, 0, 0);
     const etatF = { faits: null };
     const base = DEMO.creerBaseDevisDemo({
@@ -21846,7 +22011,9 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
         else if (c.geste === 'poser_passe') {
           base.figerUnDevisPasse(pro, { id, validiteJours: c.args.validite, remisLe: '2026-05-06T10:00:00.000Z', rang: c.args.rang,
             document: { octets: 123456, etag: '"0123456789abcdef0123456789abcdef"', mimetype: 'application/pdf' } });
-        }
+        /* 2c-5b : seulement les versions que la base a FAITES (cette base-ci ne
+           note aucune réponse : elle ne refuserait pas un devis accepté). */
+        } else if (c.geste === 'refaire' && c.attendu.ok && !c.attendu.existante) await base.refaire(pro, id, IDF[c.args.nouveau]);
       } catch { /* le refus est jugé par la parité (2c-3b-4a) */ }
       if (c.geste !== 'liste' || c.acteur !== 'A') continue;
       listesJugees.push(c.n);

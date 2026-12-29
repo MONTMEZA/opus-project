@@ -261,8 +261,8 @@ export const PARITES = [
     script: 'scripts/generer-cas-validation.mjs',
     fichier: 'supabase/cas-validation.json',
     raison: 'la moitié « base » de la parité de la validation : les vraies fonctions rejouées sur la suite de gestes de '
-      + 'supabase/cas-validation.json (refus et phrases, « déjà », rangs, ordre et états de la liste), dont verifier-devis '
-      + 'fait tourner les jumeaux',
+      + 'supabase/cas-validation.json (refus et phrases, « déjà », rangs, ordre et états de la liste ; la réponse notée ; '
+      + '« Faire une nouvelle version »), dont verifier-devis fait tourner les jumeaux',
   },
 ];
 
