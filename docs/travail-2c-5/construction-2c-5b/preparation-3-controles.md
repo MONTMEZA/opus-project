@@ -433,7 +433,8 @@ de sortie seul.
 Trente-cinq défauts posés un par un dans le SQL de la préparation 1, dans le clone,
 puis `generer-cas-validation --verifier` : **19 refusés, 16 restés VERTS.** La
 parité ne suffit donc pas : la dernière colonne dit qui doit refuser les seize.
-« Forme » veut dire 5b.c, la forme figée dans `verifier-devis`.
+« Forme » veut dire 5b.c, la forme figée dans `verifier-devis` ; « essai », l'essai
+SQL neuf (§3.4).
 
 | n° | le défaut posé | la parité | qui doit le refuser |
 |---|---|---|---|
@@ -558,7 +559,7 @@ Le témoin compte : un script qui ne refuse rien ne prouve rien. (Les deux borne
 
 Les outils de 2c-5a (`../essai-vraie-base-2c-5a/outils.tar.gz`, relus) servent de
 base : ils ont rendu 225 justes sur 225, et leur atelier local permet de tout
-répéter sans toucher la vraie base. Rien à refaire, onze choses à ajouter.
+répéter sans toucher la vraie base. Rien n'est à refaire ; voici ce qui s'ajoute.
 
 ### 7.1 Ce qui change dans les scripts existants
 
