@@ -6879,6 +6879,12 @@ publie », appliquée à l'envoi : l'agent écrit, l'artisan envoie).
   > 10.35).
   > **27/12/2026** : 2c-4 essayée aussi sur l'iPhone (dix « oui » ; voir
   > « Après l'étape 2c-4b », (h)).
+  > **29/12/2026** : 2c-5 se fait en trois. **2c-5a** (la réponse du client,
+  > « Mes devis » en six cases) est construite, migrée et essayée sur la vraie
+  > base le 28/12, pas encore sur l'iPhone ; **2c-5b** (« Faire une nouvelle
+  > version ») se construit ; **2c-5c** (« Ce devis fait suite au devis
+  > n° … », dans la page) viendra après (`docs/PLAN-DEVIS.md` 10.36, et
+  > « Après l'étape 2c-5a », tout en bas).
 
 **Pas vérifié, à savoir** : M1 a été essayé en bloc sur votre iPhone le
 02/12, mais rien en détail — ni la rangée au pouce, ni le dépliant, ni
@@ -8293,6 +8299,8 @@ d'Opus Dev la montre.
   > (Recommandé) »** (`f12529c` : 8 227 733 octets ; la règle des 15 000
   > octets ne change pas). La démonstration sans `.env` reste dans le paquet
   > publié : pas décidé.
+  > **27/12/2026 — relevée une seconde fois, même réponse** (`9f5122d` :
+  > 8 327 733 octets) ; 2c-5a en laisse 57 617.
 - [x] **Le poids du paquet publié : il reste 15 008 octets sous l'alarme**
   (MESURÉ dans le dépôt, les quatre exports comme GitHub : le `.hbc` iOS fait
   8 112 725 octets, plafond 8 127 733). **La prochaine retouche de `src/`
@@ -8855,6 +8863,9 @@ message). Ce qui reste, et ce qui est à vous montrer :
   > **21/12/2026 — décidé par vous le 15/12 : « Plus tard (Recommandé) »**.
   > Rien n'a changé : le pied de la liste le dit. Reste ouvert, comme
   > décision prise.
+  > **28/12/2026 — changé par 2c-5a** : la coupe à 200 n'existe plus ;
+  > chaque case en montre 28 au plus, comptés avant la coupe, et le dit.
+  > Cela revient sur votre réponse : « Après l'étape 2c-5a », (a).
 - [ ] **Trois textes écrits par la relecture, à vous montrer** :
   `piedTronque` (« Opus n’affiche que 200 devis : d’abord les documents à
   ranger, puis les brouillons, puis les devis validés, les plus récents
@@ -10451,6 +10462,9 @@ Ce qu'il laisse :
 La suite : 2c-5, en remesurant d'abord le poids du paquet iOS (marge
 d'environ 26 000 octets sous l'alarme de 8 227 733).
 
+> **29/12/2026** : l'alarme a été relevée à 8 327 733 octets le 27/12, et
+> 2c-5a est en place sur la vraie base (section suivante).
+
 ## Après l'étape 2c-5a — ce qui reste
 
 Écrit le 27/12/2026 par le correcteur de 2c-5a, après le banc
@@ -10459,15 +10473,56 @@ d'environ 26 000 octets sous l'alarme de 8 227 733).
 `relecture-ecran-2c-5a.md`, `relecture-code-2c-5a.md`). Les constats graves
 et moyens sont corrigés (`corrections-2c-5a.md`, dans le même dossier) ;
 ce qui suit est ce qui reste : les mineurs, que la règle « Accélérer » ne
-fait pas corriger, et ce que les corrections laissent ouvert. **La migration
-de 2c-5a n'est pas appliquée** : rien de 2c-5a n'existe encore sur la vraie
-base, ni sur l'iPhone.
+fait pas corriger, et ce que les corrections laissent ouvert.
+
+**Où on en est, le 29/12/2026** (mis à jour ce jour-là : le 27/12, cette
+section disait « rien de 2c-5a n'existe encore sur la vraie base ») :
+
+- [x] **la migration** `lot_2c_5a_reponse_du_client` : appliquée le 28/12 à
+  18 h 25 (heure de Paris), relevée avant et après, 55 lignes justes sur 55
+  chaque fois (`docs/travail-2c-5/migration-2c-5a/LISEZ-MOI.md`) ;
+- [x] **l'essai sur la vraie base** : le 28/12 de 18 h 27 à 18 h 33,
+  225 vérifications justes sur 225, base revenue à l'identique ; contrôlé :
+  « fidèle, avec réserves »
+  (`docs/travail-2c-5/essai-vraie-base-2c-5a/rapport.md`) ;
+- [ ] **l'essai sur votre iPhone** : seize questions prêtes
+  (`docs/travail-2c-5/construction/questions-iphone-2c-5a.md`). Vous avez
+  répondu « Essai plus tard », puis « Oui, et un seul essai » (29/12) :
+  2c-5a et 2c-5b s'essaieront ENSEMBLE. **D'ici là, ne faites plus de
+  `git pull`** : la migration de 2c-5b doit passer d'abord, et on vous dira
+  quand. L'essai prendra au moins un numéro pour toujours (`DEV-2026-0003`,
+  ou `DEV-2027-0001` à partir du 1er janvier) ;
+- [ ] **votre nouvelle attestation décennale**, à ranger dans « Mon
+  entreprise » : toujours à faire, et la vôtre peut ne plus être valable dès
+  le 02/01/2027 (« Après l'étape 2c-4b », (h)). Une fois la vôtre finie, un devis,
+  même d'essai, ne se validera qu'avec « Non » à la question décennale.
 
 ### (a) À montrer au propriétaire, puis au juriste
 
-- [ ] **Quatre textes écrits par le correcteur** (`TEXTES_DE_LA_REPONSE`,
-  `src/lib/reponse-devis.js`), qu'aucun cahier n'a donnés et que personne
-  n'a approuvés :
+- [ ] **28 devis par case : cela revient sur votre réponse du 15/12**
+  (« Plus tard » pour les 200 places de « Mes devis »). Une case coupée dit
+  combien de devis ne sont pas affichés ; ceux-là s'ouvrent depuis la fiche
+  de leur client (« Ses devis »). C'était écrit dans « À savoir » de
+  `docs/travail-2c-5/7-questions.md`, mais pas dans les questions que vous
+  avez vues. Aujourd'hui, avec trois brouillons, rien ne se voit. Si cela ne
+  vous convient pas, dites-le : 28 est un nombre à changer, avec une
+  migration.
+- [ ] **Quatorze textes écrits pendant la construction**, qu'aucun cahier n'a
+  donnés et que personne n'a approuvés (`TEXTES_DE_LA_REPONSE`,
+  `src/lib/reponse-devis.js`). Les dix premiers, courts :
+  - les trois boutons de confirmation : « Le noter accepté », « Le noter
+    autrement », « Retirer la réponse » (`confirmerTardif`,
+    `confirmerChangement`, `confirmerRetrait`) ;
+  - sous une case coupée d'un seul devis : « 1 devis de cette case n’est pas
+    affiché : le plus ancien. », ou « … : celui dont la validité finit le
+    plus tard. » dans « En attente » (`partielUn`, `partielUnAttente`) ;
+  - « 2 documents à ranger », le pluriel de la bande (`bandePlusieurs`) ;
+  - « La réponse notée de ce devis n’a pas pu être lue. » (`nonLue`) ;
+  - « Le devis que vous venez de quitter est dans cette case, parmi ceux qui
+    ne sont pas affichés. » (`cibleCachee`) ;
+  - « 1 devis n’a pas pu être classé dans une case : le voici. » et son
+    pluriel (`nonClasse`, `nonClasses`).
+  Les quatre autres, écrits par le correcteur, disent du droit ou une règle :
   - `changerAccepteTardif` — « Vous l’aviez noté accepté (accord du …),
     après la fin de validité. Le noter autrement ? S’il l’a vraiment accepté
     et que vous avez accepté sa réponse à votre tour, le contrat existe :
@@ -10495,10 +10550,18 @@ base, ni sur l'iPhone.
   devis au-delà de votre compte », n'est pas tenue par le code dans deux cas
   (DROIT-A4, plus bas) : à trancher avec le propriétaire avant la mise en
   ligne.
+- [ ] **Au juriste, avec J-V1** : quatorze questions, écrites en français
+  courant dans `docs/travail-2c-5/7-questions.md`, « Ce qui va au juriste »,
+  et avec leurs articles dans `6-cahier-v2.md` §6.5 (J-C1 à J-C20). Celles
+  que 2c-5a touche déjà : ce que vaut « Accepté » noté par l'artisan (J-C1),
+  la fin de validité un dimanche ou un jour férié (J-C2), l'accord tardif
+  (J-C3, J-C15), la suppression d'un devis accepté (J-C10), le refus (J-C11)
+  et l'accord de vive voix (J-C16). Rien n'empêche un devis d'essai ; tout
+  est à relire avant votre premier vrai devis.
 
 ### (b) Les mineurs des relectures
 
-- [ ] **DROIT-A2** (le jour « Aujourd’hui » d'une lecture de la veille) :
+- [x] **DROIT-A2** (le jour « Aujourd’hui » d'une lecture de la veille) :
   **réglé par la correction E-1 / CODE-1** (la fiche ouverte relit son
   rangement quand le jour de Paris du téléphone change, et
   `ecrireLaReponse` relit avant d'écrire un accord). Reste ce qu'aucun
@@ -10529,15 +10592,21 @@ base, ni sur l'iPhone.
 - [ ] **BASE-R2** : la case est calculée DEUX fois dans la liste
   (`zone_de` pour couper et compter, `rangement_de` pour afficher) ; égales
   tant que 2c-5b ne passe pas `p_plus_recente` : un piège pour 2c-5b.
+  **2c-5b doit passer le lien de version aux DEUX endroits** (`b.zone` et
+  l'appel de `rangement_de`) : mesuré par la même relecture sur une copie,
+  l'un sans l'autre range 28 cartes dans une case qui n'est pas la leur.
 - [ ] **BASE-R3 / CTL-4** : la parité `cas-validation` et l'essai 57
   rougissent s'ils passent à cheval sur minuit à Paris (quelques secondes par
   jour) — un « Run failed » sans défaut.
+  Le geste à faire si cela arrive : relancer le job, rien d'autre.
 - [ ] **BASE-R4** : entre la migration et le `git pull`, l'application
   d'avant reçoit au plus 28 devis par case sans le dire (aucun effet
-  aujourd'hui : 3 brouillons).
+  aujourd'hui : 3 brouillons). C'est l'état de votre iPhone depuis le
+  28/12 (DÉDUIT : votre dernier `git pull` connu est celui du 27/12),
+  jusqu'à celui qu'on vous demandera.
 - [ ] **E-3** : la grille déborde en texte agrandi (AX1 et au-delà : les
   rangées se chevauchent ; la case a une hauteur fixe).
-- [ ] **E-4** : quitter pendant l'écriture ramenait dans l'ancienne case —
+- [x] **E-4** : quitter pendant l'écriture ramenait dans l'ancienne case —
   **réglé en passant par CODE-2** (la cible du devis repart à vide, la liste
   relue dit sa case) ; pas revu au navigateur.
 - [ ] **E-5** : VoiceOver — les choix du mode ne forment pas un
@@ -10558,10 +10627,10 @@ base, ni sur l'iPhone.
 - [ ] **E-11 / CODE-4** : après sa propre écriture partie dans un délai
   dépassé, l'écran dit « modifiée entre-temps : la voici » (et, après un
   retrait, ne montre rien).
-- [ ] **E-12** : `questions-iphone-2c-5a.md` — Q14 parle d'un « texte
+- [x] **E-12** : `questions-iphone-2c-5a.md` — Q14 parle d'un « texte
   rouge » (c'est le paragraphe en encre, sous un titre rouge), et Q3 dit
-  « sans rien écrire » d'un geste qui n'écrit rien. Non corrigé (mineur) : à
-  dire en posant les questions.
+  « sans rien écrire » d'un geste qui n'écrit rien. **Corrigé le 29/12**
+  (`7948ccc`).
 - [ ] **E-13** : « Ma base de postes » est au pied de la liste, après
   jusqu'à 28 cartes (la porte existe aussi dans « Mon profil »).
 - [ ] **CODE-6** : `chargerDevis` appelle `setZoneMesDevis` à l'intérieur
@@ -10570,7 +10639,7 @@ base, ni sur l'iPhone.
 - [ ] **CODE-7** (préexistant, aggravé) : « Mes devis » ne se relit pas en
   se rouvrant ; depuis 2c-5a, la case dépend du jour (une liste de la veille
   garde « En attente » pour un devis passé « Sans suite » à minuit).
-- [ ] **CTL-2** : un succès qui ne relit plus rien passait les 60 contrôles
+- [x] **CTL-2** : un succès qui ne relit plus rien passait les 60 contrôles
   — **fermé par 2c-5a.n** (le vrai corps d'`ecrireLaReponse`, exécuté,
   exige la relecture de la fiche et de la liste).
 - [ ] **CTL-3** : le défilement vers la carte du devis quitté ne recale
@@ -10581,7 +10650,7 @@ base, ni sur l'iPhone.
   depuis la correction, `2c-5a.n` fait tourner `ecrireLaReponse`, mais
   `revenirDuDevis`, `poserLaCaseDuRetour` et l'effet du jour ne tournent
   nulle part hors du téléphone.
-- [ ] **V-D8** (banc) : `devis_suite_accord_check` sous sa forme fautive
+- [x] **V-D8** (banc) : `devis_suite_accord_check` sous sa forme fautive
   passait `npm run verifier` — **fermé en passant par 2c-5a.s** (la même
   lecture que D9).
 - [ ] **CAHIER-ATTRIB** (banc) : le cahier §8 attribuait S3, S13, S24, S30,
@@ -10614,3 +10683,40 @@ base, ni sur l'iPhone.
 - [ ] **Le bandeau d'un échec après avoir quitté la fiche (CODE-2)** dit
   la phrase de l'issue (ou celle de `messageClair`) : jamais vu au
   navigateur ni sur l'iPhone (question 9 complétée).
+
+### (d) Ce que la migration et l'essai sur la vraie base ont laissé
+
+- [ ] **SR-1, à corriger dans les outils AVANT la migration de 2c-5b** : la
+  ligne « sessions illisibles » des relevés ne peut pas rougir. PostgreSQL
+  cache aussi `backend_type` d'une session qu'on n'a pas le droit de lire, et
+  la mesure filtre justement sur lui (mesuré : 0 avec le filtre, 1 sans).
+  Sans danger le 28/12 : le rôle de lecture voyait toutes les sessions. Les
+  deux autres remarques du second regard (SR-2, SR-3) sont dans
+  `docs/travail-2c-5/migration-2c-5a/second-regard.md`.
+- [ ] **Pour l'essai de 2c-5b, trois règles tirées du contrôle** : faire
+  contrôler le journal LE JOUR MÊME (ceux de Supabase ne vivent qu'un jour :
+  le second contrôleur ne les a eus que de seconde main) ; journaliser aussi
+  ce que `curl` ENVOIE, pas seulement ce que le serveur répond (37 écritures
+  sans leur corps) ; ranger dans l'archive le relevé des identifiants
+  restants et la preuve de la version servie.
+- [ ] **Côté base, jamais éprouvé sur la vraie base** : la règle RLS de
+  `devis_suites` à l'INSERTION (quand un autre écrit au nom de l'artisan, le
+  déclencheur refuse avant elle) ; `pro_id` et `devis_id` en modification
+  (un commentaire du script dit l'avoir fait, c'est faux : seule `note_le`
+  l'a été) ; la façon `autre` ; un document rangé dont le fichier a disparu
+  et qui garde sa réponse. Tout cela est tenu par
+  `supabase/essais-section-57.sql`, sur PostgreSQL 16.
+- [ ] **À l'écran, jamais vu sur la vraie base** : « Sans suite » et une
+  validité vraiment finie, un vrai accord tardif (simulé au navigateur), le
+  calendrier, « Modifications demandées » enregistrée, une case coupée, une
+  coupure pendant l'enregistrement, la suppression d'un devis noté par les
+  boutons.
+- [ ] **Un ajout en retard n'est pas arrêté** (MESURÉ, 201) : une réponse
+  restée en route et arrivée après un retrait se note de nouveau. Le
+  changement et le retrait, eux, sont conditionnés sur `note_le`. Voulu
+  (cahier v2) : elle se voit sur la fiche et se retire.
+- [ ] **Deux petits textes vus au navigateur** : « Sur iPhone, ouvrez ces
+  devis pour ranger leur document. » s'affiche aussi pour UN seul devis
+  (`bandeSurIphone`, jamais sur l'iPhone) ; et, dans la phrase d'un devis
+  d'essai (`ficheEssai`, écrite en 2c-3b), le guillemet ouvrant peut rester
+  seul en fin de ligne : l'espace qui le suit n'est pas insécable (LU).
