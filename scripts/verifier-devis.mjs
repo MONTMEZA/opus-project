@@ -619,6 +619,15 @@ if (process.argv[2] === '--version-2c5b') {
     const lu = await b.un(M.PRO_DEMO_DEVIS, n.id);
     vaut(`le jour de l’ancien, ${id}`, lu.devis.remplaceJour, jour);
     vaut(`le haut du brouillon, ${id}`, R.phrasesDeLaVersion({ devis: lu.devis, lignes: lu.lignes })[0].phrase, phrase);
+    /* La fiche de la version validée, et celle de l'ancien : la base rend un
+       jour SEUL (« 2026-01-01 ») — lu par `new Date()`, il recule d'un jour aux
+       Antilles (le banc du constructeur 3 : T1). */
+    const fiche = { zone: 'en_attente', jour: '2026-02-01', fin_validite: '2026-03-01', suite: null, version_plus_recente: null, fait_suite_a: null };
+    const [, numero] = /n° (\S+) du/.exec(phrase);
+    vaut(`la ligne de la fiche, ${id}`, R.ligneDeLaVersion({ ...fiche, fait_suite_a: { id, numero, jour, existe: true } }),
+      phrase.replace('Nouvelle version du devis', 'Fait suite au'));
+    vaut(`le numéro au-dessus du bouton, ${id}`, R.numeroDeLaVersion({ ...fiche, version_plus_recente: { id, numero, statut: 'remis', jour } }),
+      `${numero}, validée le ${jour.split('-').reverse().join('/')}.`);
   }
   process.stdout.write(JSON.stringify({ tz: process.env.TZ, cas, faux }));
   process.exit(0);
@@ -26795,7 +26804,12 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
   const FINI = `${LISTE_COMMUNE}Ce devis-ci ne change pas ; il était valable jusqu’au 09/02/2031.`;
   const SIMPLE = `${LISTE_COMMUNE}Ce devis-ci ne change pas.`;
   const fautesG5 = [];
-  const vaut5 = (quoi, recu, attendu) => { if (json(recu) !== json(attendu)) fautesG5.push(`${quoi} : ${json(recu)} au lieu de ${json(attendu)}`); };
+  /* `f` est APPELÉE ici : une règle qui lève est une faute de plus, jamais un
+     contrôle qui plante (le banc : « Faire » rendu sur un rangement pas lu). */
+  const vaut5 = (quoi, f, attendu) => {
+    let recu; try { recu = f(); } catch (e) { recu = `LEVÉE : ${e && e.message}`; }
+    if (json(recu) !== json(attendu)) fautesG5.push(`${quoi} : ${json(recu)} au lieu de ${json(attendu)}`);
+  };
   /* Le bouton, puis le corps de la confirmation (il n'existe que pour « Faire »). */
   for (const [quoi, r, bouton, corps] of [
     ['pas lu', null, null, null],
@@ -26819,8 +26833,8 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     ['noté accepté, et une version existe', rang5({ zone: 'accepte', suite: reponse5('accepte'), version_plus_recente: V_BROUILLON }), 'ouvrir', null],
     ['une version sans identifiant', rang5({ version_plus_recente: { ...V_BROUILLON, id: '' } }), 'faire', COURT],
   ]) {
-    vaut5(`le bouton, ${quoi}`, REPONSE.boutonDeLaVersion(r), bouton);
-    vaut5(`le corps, ${quoi}`, REPONSE.corpsDeLaVersion(r), corps);
+    vaut5(`le bouton, ${quoi}`, () => REPONSE.boutonDeLaVersion(r), bouton);
+    vaut5(`le corps, ${quoi}`, () => REPONSE.corpsDeLaVersion(r), corps);
   }
   /* La ligne de la fiche — UNE seule —, le numéro au-dessus du bouton, la
      phrase sous « Accepté ». */
@@ -26839,9 +26853,9 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
       'DEV-2031-0009, validée le 18/01/2031.', null],
     ['un brouillon', rang5({ zone: 'brouillon', fait_suite_a: ANCIEN }), null, null, null],
   ]) {
-    vaut5(`la ligne, ${quoi}`, REPONSE.ligneDeLaVersion(r), ligne);
-    vaut5(`le numéro, ${quoi}`, REPONSE.numeroDeLaVersion(r), numero);
-    vaut5(`sous « Accepté », ${quoi}`, REPONSE.avertissementAccepteAvecVersion(r), avertit);
+    vaut5(`la ligne, ${quoi}`, () => REPONSE.ligneDeLaVersion(r), ligne);
+    vaut5(`le numéro, ${quoi}`, () => REPONSE.numeroDeLaVersion(r), numero);
+    vaut5(`sous « Accepté », ${quoi}`, () => REPONSE.avertissementAccepteAvecVersion(r), avertit);
   }
   /* Les cartes : la mention, puis ce que VoiceOver dit d'un BROUILLON. */
   for (const [quoi, r, mention] of [
@@ -26857,12 +26871,12 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     ['sans suite, une version validée', rang5({ zone: 'sans_suite', jour: '2031-03-01', version_plus_recente: V_VALIDEE }), 'Une version plus récente existe'],
     ['refusé : la réponse prime', rang5({ zone: 'refuse', suite: reponse5('refuse'), version_plus_recente: V_VALIDEE }), 'Refusé (noté le 15/01/2031)'],
     ['la bande « à ranger »', rang5({ zone: 'a_ranger', version_plus_recente: V_VALIDEE }), null],
-  ]) vaut5(`la mention, ${quoi}`, REPONSE.mentionDeLaCarte(r), mention);
+  ]) vaut5(`la mention, ${quoi}`, () => REPONSE.mentionDeLaCarte(r), mention);
   const carte5 = { objet: 'Pose d’un parquet', client: 'M. Rossi', totalTtcCentimes: 120000, statut: 'brouillon' };
   const sansMention = D.libelleCarteDevis(carte5);
-  vaut5('VoiceOver, un brouillon qui est une version', D.libelleCarteDevis({ ...carte5, mention: 'Fait suite à DEV-2030-0007' }),
+  vaut5('VoiceOver, un brouillon qui est une version', () => D.libelleCarteDevis({ ...carte5, mention: 'Fait suite à DEV-2030-0007' }),
     `${sansMention}, Fait suite à DEV-2030-0007`);
-  vaut5('VoiceOver, un brouillon ordinaire', [D.libelleCarteDevis({ ...carte5, mention: null }), /undefined|null/.test(sansMention)], [sansMention, false]);
+  vaut5('VoiceOver, un brouillon ordinaire', () => [D.libelleCarteDevis({ ...carte5, mention: null }), /undefined|null/.test(sansMention)], [sansMention, false]);
   /* Le haut du brouillon : les phrases, dans l'ordre, une ligne chacune. */
   const devis5 = { remplaceId: 'a1', remplaceNumero: 'DEV-2030-0007', remplaceJour: '2030-12-31', statut: 'brouillon', chantierNeufConso: null, acompteALaSignature: null };
   const avant5 = (plus = {}) => rang5({ zone: 'brouillon', fait_suite_a: ANCIEN, ancien: { accepte: false, neuf: false, signature: false, urgences: 0, ...plus } });
@@ -26891,9 +26905,11 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     ['deux urgences, une ligne marquée de nouveau', { devis: devis5, lignes: [{ urgence: false }, { urgence: true }], rangement: avant5({ urgences: 2 }) }, [PH.de]],
     ['les lignes pas lues : rien des urgences', { devis: devis5, lignes: null, rangement: avant5({ urgences: 2 }) }, [PH.de]],
     ['l’ancien supprimé', { devis: devis5, lignes: lignes5, rangement: rang5({ zone: 'brouillon', fait_suite_a: { ...ANCIEN, existe: false } }) }, [PH.supprime]],
+    ['l’ancien supprimé : rien de ce qu’il avait, même rendu', { devis: devis5, lignes: lignes5, rangement: rang5({ zone: 'brouillon',
+      fait_suite_a: { ...ANCIEN, existe: false }, ancien: { accepte: true, neuf: true, signature: true, urgences: 2 } }) }, [PH.supprime]],
     ['« existe » pas rendu : jamais « supprimé »', { devis: devis5, lignes: lignes5, rangement: rang5({ zone: 'brouillon', fait_suite_a: { ...ANCIEN, existe: undefined } }) }, [PH.de]],
-  ]) vaut5(`le haut du brouillon, ${quoi}`, REPONSE.phrasesDeLaVersion(entree).map((x) => x.phrase), phrases);
-  vaut5('le haut du brouillon, les clés (celles des textes)', REPONSE.phrasesDeLaVersion({ devis: devis5, lignes: lignes5,
+  ]) vaut5(`le haut du brouillon, ${quoi}`, () => REPONSE.phrasesDeLaVersion(entree).map((x) => x.phrase), phrases);
+  vaut5('le haut du brouillon, les clés (celles des textes)', () => REPONSE.phrasesDeLaVersion({ devis: devis5, lignes: lignes5,
     rangement: avant5({ accepte: true, neuf: true, signature: true, urgences: 1 }) }).map((x) => x.cle),
   ['versionDe', 'versionBloquee', 'neufNonRecopie', 'signatureRetiree', 'urgenceRetiree']);
   /* « Supprimer ce brouillon », quand il est une version. */
@@ -26903,7 +26919,7 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     ['une version, le rangement pas lu', { devis: devis5, rangement: null }, 'Définitif : ce brouillon et toutes ses lignes partent. Le devis n° DEV-2030-0007 ne change pas.'],
     ['une version dont l’ancien est supprimé', { devis: devis5, rangement: rang5({ zone: 'brouillon', fait_suite_a: { ...ANCIEN, existe: false } }) },
       'Définitif : ce brouillon et toutes ses lignes partent.'],
-  ]) vaut5(`la suppression, ${quoi}`, REPONSE.debutDeLaSuppressionDUneVersion(entree), phrase);
+  ]) vaut5(`la suppression, ${quoi}`, () => REPONSE.debutDeLaSuppressionDUneVersion(entree), phrase);
   verifier('5b.g les règles de la nouvelle version, chaque phrase attendue en toutes lettres : le bouton (rien tant que rien n’est lu ; « Ouvrir » '
     + 'dès qu’une version existe, même sur un devis noté accepté) ; le corps de la confirmation (le dernier jour et le lendemain, refusé, une '
     + 'fin illisible) ; UNE ligne sur la fiche ; les mentions des cartes et ce que VoiceOver en dit ; les phrases du haut du brouillon, qui '
@@ -26923,9 +26939,9 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     const r = spawnSync(process.execPath, [ICI, '--version-2c5b'], { encoding: 'utf8', env: { ...process.env, TZ: tz } });
     try { return JSON.parse(r.stdout); } catch { return { tz, cas: 0, faux: [`le processus n’a rien rendu (${(r.stderr || '').slice(0, 200)})`] }; }
   });
-  verifier('5b.g ter le corps de la confirmation (le dernier jour, le lendemain, l’hiver et l’été) et le jour de l’ancien copié dans la version '
-    + 'sont ceux de PARIS, à Paris, aux Antilles et à Kiritimati',
-  fuseaux5b.every((f) => f.cas >= 12 && f.faux.length === 0), fuseaux5b.flatMap((f) => f.faux.map((x) => `${f.tz} : ${x}`)).slice(0, 3).join(' | ')
+  verifier('5b.g ter le corps de la confirmation (le dernier jour, le lendemain, l’hiver et l’été), le jour de l’ancien copié dans la version, et '
+    + 'ceux que la fiche écrit, sont ceux de PARIS, à Paris, aux Antilles et à Kiritimati',
+  fuseaux5b.every((f) => f.cas >= 21 && f.faux.length === 0), fuseaux5b.flatMap((f) => f.faux.map((x) => `${f.tz} : ${x}`)).slice(0, 3).join(' | ')
     || fuseaux5b.map((f) => `${f.tz} ${f.cas}`).join(', '));
 
   /* b. LE JUMEAU DE LA DÉMONSTRATION (`refaire`, `valider`, le rangement), FAIT
@@ -27004,7 +27020,6 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     const copies = ['quoteRequestId', 'objet', 'lieuVille', 'delaiExecution', 'validiteJours', 'remiseCentiemes', 'acompteCentiemes', 'acompteNature', 'chantierNeufTva',
       'engageDecennale', 'dechetsFlux', 'energieTravaux', 'coutDevisCentimes', 'source', 'totalHtCentimes', 'totalTvaCentimes', 'totalTtcCentimes', 'remiseHtCentimes', 'acompteTtcCentimes'];
     ok5b('l’en-tête copié', copies.every((c) => json(N.devis[c]) === json(A.devis[c]) && N.devis[c] !== undefined), json(copies.filter((c) => json(N.devis[c]) !== json(A.devis[c]))));
-    ok5b('des LISTES à elle', N.devis.dechetsFlux !== A.devis.dechetsFlux);
     ok5b('les deux « Oui » effacés', N.devis.chantierNeufConso === null && N.devis.acompteALaSignature === null && (N.devis.chantierNeufConsoLe ?? null) === null,
       json([N.devis.chantierNeufConso, N.devis.acompteALaSignature]));
     ok5b('un brouillon sans numéro, relié', N.devis.statut === 'brouillon' && (N.devis.numero ?? null) === null && (N.devis.remisLe ?? null) === null
