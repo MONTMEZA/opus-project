@@ -3689,9 +3689,10 @@ function instantaneDeGraineDemo(devis, lignes, remisLe) {
   return r.faits;
 }
 /* LES DEVIS VALIDÉS DE DÉMONSTRATION (plan B.6) : allumés ICI, pour que
-   « Mes devis » montre ses trois états sans `.env` — « Document à
-   ranger », « Brouillon », « Validé ». Les autres jumeaux (`verifier-postes`,
-   le rejeu des contrôles) gardent leur base sans eux. */
+   « Mes devis » montre ses trois états sans `.env` — « Document à ranger »,
+   « Brouillon », « Validé » — et, depuis 2c-5a, ses six cases. Les autres
+   jumeaux (`verifier-postes`, le rejeu des contrôles) gardent leur base sans
+   eux. */
 function baseDevisDeDemo() {
   if (!baseDevisDemo) {
     baseDevisDemo = creerBaseDevisDemo({
@@ -3861,11 +3862,13 @@ export function fileExistante(devisId) {
 /* --------------------------------------------------------------------------
    LIRE
 
-   « Mes devis » : bornée à 200. 201 lignes demandées pour SAVOIR s'il y en
-   a plus de 200 : la liste le DIT (`tronque`), une liste coupée en silence
-   cache du travail. Au lot 1 il n'y avait qu'un statut, et elle était
-   triée par date ; depuis 2c-3b-4a, ce qui attend passe devant, côté base
-   (`mes_devis_en_liste`, ci-dessous) — et `verifier-devis` l'exige.
+   « Mes devis » : bornée PAR CASE depuis 2c-5a. La base rend 28 devis au
+   plus par case, la bande comprise (57.6 : 7 × 28 = 196), et `totaux`, le
+   nombre de chaque case compté AVANT la coupe : une case coupée le DIT, une
+   liste coupée en silence cache du travail. Les 201 lignes demandées et
+   `tronque` (« plus de 200 ») sont l'ancienne borne : un filet, qui ne peut
+   plus être vrai avec cette base. L'ordre vient de la base, et
+   `verifier-devis` l'exige.
    -------------------------------------------------------------------------- */
 /* `LIENS_DU_DEVIS` et `LIENS_DU_DEVIS_OUVERT` vivent dans `devis.js`, avec
    leur lecture. UN DEVIS OUVERT montre aussi ce que le client a demandé :
@@ -3873,16 +3876,18 @@ export function fileExistante(devisId) {
    laisse l'artisan lire ce qui lui est adressé —, et seulement pour le devis
    ouvert : une liste de 200 devis n'a pas à transporter 200 textes. */
 
-/* « MES DEVIS » DEPUIS 2c-3b-4a (étape B, cahier §6.6) : l'ORDRE et l'ÉTAT
-   viennent de la BASE, `mes_devis_en_liste` (56.4) — « à ranger » d'abord,
-   puis les brouillons, puis les devis validés ; l'état « à ranger » relit le
-   stockage, ce que le téléphone ne sait pas faire. Elle ne rend que la ligne
-   du devis (`to_jsonb(d)`) : les LIENS que la carte affiche (le nom du
-   client, la date de la demande ou de l'urgence) se lisent à part, par
-   paquets de 50 identifiants, en parallèle (`LIENS_DE_LA_LISTE`, écrits
-   dans `devis.js`). Un échec de l'une OU de l'autre lecture est « Lecture
-   impossible » — jamais une carte qui dirait « client à choisir » à tort.
-   Une fonction absente (une base pas encore à jour) le DIT (`baseEnRetard`). */
+/* « MES DEVIS » : l'ORDRE, l'ÉTAT et la CASE viennent de la BASE,
+   `mes_devis_en_liste` (57.6 depuis 2c-5a, née en 56.4) — « à ranger »
+   d'abord, puis les brouillons, puis les cases des devis validés (en
+   attente, à modifier, acceptés, refusés, sans suite) ; l'état « à ranger »
+   relit le stockage, ce que le téléphone ne sait pas faire. Elle ne rend que
+   la ligne du devis (`to_jsonb(d)`), son `rangement` et les `totaux` : les
+   LIENS que la carte affiche (le nom du client, la date de la demande ou de
+   l'urgence) se lisent à part, par paquets de 50 identifiants, en parallèle
+   (`LIENS_DE_LA_LISTE`, écrits dans `devis.js`). Un échec de l'une OU de
+   l'autre lecture est « Lecture impossible » — jamais une carte qui dirait
+   « client à choisir » à tort. Une fonction absente (une base pas encore à
+   jour) le DIT (`baseEnRetard`). */
 const PAQUET_DES_LIENS = 50;
 async function mesDevisSupabase() {
   const { data, error } = await lectureDevis('La lecture de vos devis', (signal) => avecSignal(

@@ -18,13 +18,16 @@
  *     cartes, et une case coupée dit combien elle n'affiche pas (le pied de
  *     2c-3b-4a, `piedTronque`, a disparu) — une liste coupée en silence
  *     cache du travail ;
- *   - DANS L'ORDRE DE LA BASE (2c-3b-4a, cahier §6.6) : `mes_devis_en_liste`
- *     range d'abord ce qui attend — un devis validé dont le document n'est
- *     pas rangé (« Document à ranger ») —, puis les brouillons, puis les
- *     devis validés ; chacun du plus récent au plus ancien. TROIS
- *     pastilles : « Brouillon », « Validé », « Document à ranger » ; le
- *     compte en tête les dit, accordés (« 2 brouillons · 2 validés, dont 1
- *     document à ranger », `compteDesDevis`) ;
+ *   - DANS L'ORDRE DE LA BASE (`mes_devis_en_liste`, 57.6 depuis 2c-5a) :
+ *     une bande en tête pour les devis validés dont le document n'est pas
+ *     rangé (« Document à ranger »), puis les six cases (Brouillons, En
+ *     attente, À modifier, Acceptés, Refusés, Sans suite). La case d'un
+ *     devis et sa place viennent de la base, jamais de l'écran : « En
+ *     attente » commence par la validité qui finit le plus TÔT, « Sans
+ *     suite » par celle qui a fini le plus récemment, les autres par le plus
+ *     récent. TROIS pastilles : « Brouillon », « Validé », « Document à
+ *     ranger » ; le compte en tête les dit, accordés (« 2 brouillons · 2
+ *     validés, dont 1 document à ranger », `compteDesDevis`) ;
  *   - UN APPUI OUVRE LE BON ÉCRAN : un brouillon ouvre la SAISIE, un devis
  *     validé sa FICHE — la carte rend le DEVIS (son statut et son état),
  *     jamais un identifiant seul : la porte unique (`ouvrirUnDevis`,

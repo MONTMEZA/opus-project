@@ -2288,13 +2288,16 @@ export function trierDevis(liste) {
 }
 
 /**
- * LA BORNE DE « MES DEVIS », écrite UNE fois : la lecture demande
- * `PLAFOND_LISTE + 1` devis, DÉJÀ TRIÉS (la base par `modifie_le` puis `id`,
- * la démonstration par `trierDevis`) ; on en garde `PLAFOND_LISTE`, et
- * `tronque` dit qu'il en existait d'autres. La Supabase et la démonstration
- * passent toutes deux par ici — et `verifier-devis` la FAIT TOURNER sur 201
- * devis : le pied « Les plus anciens ne sont pas affichés » n'était tenu par
- * rien qui la fasse tourner (relecture « conformité » des étapes 4 à 7, I3).
+ * LA BORNE DE « MES DEVIS », écrite UNE fois. **Un FILET depuis 2c-5a** : la
+ * base rend 28 devis au plus par case (57.6), donc jamais plus de 196, et
+ * c'est chaque CASE qui dit sa coupe ; `tronque` ne peut plus être vrai avec
+ * cette base. La lecture demande encore `PLAFOND_LISTE + 1` devis, DÉJÀ
+ * TRIÉS (par la base, et par son jumeau en démonstration) ; on en garde
+ * `PLAFOND_LISTE`, et `tronque` dit qu'il en existait d'autres. La Supabase
+ * et la démonstration passent toutes deux par ici — et `verifier-devis` la
+ * FAIT TOURNER sur 201 devis : le pied « Les plus anciens ne sont pas
+ * affichés » n'était tenu par rien qui la fasse tourner (relecture
+ * « conformité » des étapes 4 à 7, I3).
  */
 export function decouperListe(lus) {
   const liste = Array.isArray(lus) ? lus : [];
@@ -8995,17 +8998,20 @@ export function cheminDuDocument(entreprise, devisId) {
 }
 
 /** Les trois états d'un devis dans « Mes devis », dans l'ordre où la base
- *  les range (`mes_devis_en_liste`, 56.4). */
+ *  les range (`mes_devis_en_liste`, 57.6 ; née en 56.4). Les CASES d'un devis
+ *  validé (en attente, accepté…) sont ailleurs : `rangement.zone`. */
 export const ETATS_DE_LA_LISTE = Object.freeze(['a_ranger', 'brouillon', 'valide']);
 
 /**
- * L'ORDRE DE « MES DEVIS », TEL QUE LA BASE LE DONNE (`mes_devis_en_liste`,
- * 56.4) : l'état d'abord (à ranger, brouillon, validé), puis
- * `coalesce(remis_le, modifie_le)` du plus récent au plus ancien, puis
- * l'identifiant. Une date illisible passe EN TÊTE, comme une valeur vide
- * dans un tri décroissant de PostgreSQL (« nulls first »). Chaque élément :
- * `{ devis, etat }`, `devis` aux noms de l'application (`remisLe`,
- * `modifieLe`, `id`). Rend une copie triée ; ne coupe rien.
+ * L'ORDRE DE « MES DEVIS » D'AVANT LES CASES (56.4, 2c-3b-4a). Depuis 2c-5a,
+ * la base range par case (57.6), et cette fonction ne sert plus qu'aux
+ * BROUILLONS entre eux (`rangerDansMesDevis`). L'état d'abord (à ranger,
+ * brouillon, validé), puis `coalesce(remis_le, modifie_le)` du plus récent
+ * au plus ancien, puis l'identifiant. Une date illisible passe EN TÊTE,
+ * comme une valeur vide dans un tri décroissant de PostgreSQL (« nulls
+ * first »). Chaque élément : `{ devis, etat }`, `devis` aux noms de
+ * l'application (`remisLe`, `modifieLe`, `id`). Rend une copie triée ; ne
+ * coupe rien.
  */
 export function trierCommeLaBase(liste) {
   const rang = (e) => {
@@ -9031,10 +9037,11 @@ export function trierCommeLaBase(liste) {
 /* ================================================================== */
 
 /**
- * LES LIENS DE LA LISTE « MES DEVIS » (2c-3b-4a, étape B) : `mes_devis_en_liste`
- * (56.4) ne rend que la ligne du devis (`to_jsonb(d)`) — ni le nom du client,
- * ni la date de la demande ou de l'urgence que la carte affiche. Une seconde
- * lecture les joint, par identifiant ; elle lit EXACTEMENT les liens de
+ * LES LIENS DE LA LISTE « MES DEVIS » (2c-3b-4a, étape B) :
+ * `mes_devis_en_liste` (57.6 depuis 2c-5a) rend la ligne du devis
+ * (`to_jsonb(d)`), sa case et les nombres — ni le nom du client, ni la date
+ * de la demande ou de l'urgence que la carte affiche. Une seconde lecture
+ * les joint, par identifiant ; elle lit EXACTEMENT les liens de
  * `LIENS_DU_DEVIS`, sans la ligne elle-même. Écrite EN TOUTES LETTRES, et
  * pas calculée : `verifier-lectures` relit chaque liste de colonnes que
  * l'application demande à la base, et ne sait pas exécuter un `replace`.
@@ -9057,10 +9064,10 @@ export const TEXTES_DE_LA_VALIDATION = Object.freeze({
   pastilleARanger: 'Document à ranger',
   titreDevis: 'Mes devis',
   titreBrouillons: 'Mes brouillons',
-  /* La liste COUPÉE à 200 (relecture CODE-2 de 2c-3b-4a) : elle dit l'ordre
-     RÉEL de la base — à ranger, puis brouillons, puis validés —, jamais
-     « vos 200 devis les plus récents », faux dès que la liste est coupée.
-     Texte de la relecture, à montrer au propriétaire. */
+  /* UN TEXTE MORT depuis 2c-5a : plus aucun écran ne l'affiche. La liste se
+     coupait à 200 (relecture CODE-2 de 2c-3b-4a) ; chaque case dit désormais
+     sa propre coupe (`partiels`, `partielsAttente`, `reponse-devis.js`). Le
+     retirer est une décision à part (`docs/A-FAIRE.md`). */
   piedTronque: 'Opus n’affiche que % devis : d’abord les documents à ranger, puis les brouillons, puis les devis validés, les plus récents d’abord dans chaque groupe. Les autres ne sont pas affichés.',
   listeVide: 'Vos devis restent ici, en brouillon ou validés. Sur iPhone, la fiche d’un devis validé, une fois son document rangé, vous permet de l’envoyer à votre client par l’application de votre choix.',
   valideLe: 'validé le %',
@@ -9077,12 +9084,14 @@ export const TEXTES_DE_LA_VALIDATION = Object.freeze({
   ouvrirLeValideLibelle: 'Ouvrir le devis validé le plus récent pour cette demande',
   /* La fiche d'un devis validé (cahier §6.4, étape C) : tout ce qu'elle
      montre vient du BLOC figé et des quatre colonnes du numéro. « valable N
-     jours à compter de cette date » : `validite_jours` du bloc, jamais une
-     date de fin calculée (la règle de calcul est au juriste). La phrase de
-     l'essai suit le statut FIGÉ dans le bloc, jamais celui d'Opus
-     d'aujourd'hui (DR-9). « Son document n’est pas encore rangé… » : un
-     FAIT, et aucun geste promis — « Ranger le document » vient en 4b (texte
-     de 2c-3b-4a, à montrer au propriétaire, É-5). */
+     jours à compter de cette date » (`validite_jours` du bloc) n'est plus
+     qu'un REPLI depuis 2c-5a, quand le rangement n'a pas pu se lire : sinon,
+     la fiche dit la date de fin calculée par la BASE (`fin_de_validite`,
+     57.1 ; `ligneDeValidite`, `reponse-devis.js`). La phrase de l'essai suit
+     le statut FIGÉ dans le bloc, jamais celui d'Opus d'aujourd'hui (DR-9).
+     « Son document n’est pas encore rangé… » : un FAIT, et aucun geste
+     promis — « Ranger le document » vient en 4b (texte de 2c-3b-4a, à
+     montrer au propriétaire, É-5). */
   ficheTitre: 'DEVIS %',
   ficheValideLe: 'Validé le %',
   ficheValable: ' · valable % à compter de cette date',
@@ -9673,7 +9682,7 @@ export function objetDuDocumentListe(liste, nom) {
 
 /**
  * L'ÉTAT DU DOCUMENT D'UN DEVIS VALIDÉ, LU PAR LE TÉLÉPHONE (CODE-3 de
- * 2c-3b-4a) — LA RÈGLE DE LA BASE (`mes_devis_en_liste`, 56.4), redite ici
+ * 2c-3b-4a) — LA RÈGLE DE LA BASE (`mes_devis_en_liste`, 57.6), redite ici
  * pour la fiche : un document est RANGÉ quand le bloc figé porte son chemin
  * (EXACTEMENT `<entreprise>/<devis>.pdf`, `cheminDuDocument`) ET que l'objet
  * lu dans l'espace privé porte le MÊME eTag ET la MÊME taille que ceux que

@@ -4663,12 +4663,13 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
   };
 
   /** Une seule porte pour RANGER un devis dans « Mes devis » — le modèle de
-   *  `rangerClient`. `retire` : il n'existe plus. Depuis 2c-3b-4a, dans
-   *  l'ORDRE DE LA BASE (le miroir de `mes_devis_en_liste`) : un brouillon
-   *  enregistré ne passe pas devant un « Document à ranger ». La règle vit
-   *  dans `rangerDansMesDevis` (`devis.js`), que `verifier-devis` fait
-   *  tourner (relectures CTL-3 et CTL-5) ; l'heure du téléphone n'y sert
-   *  que sans l'heure de la BASE, jusqu'à la prochaine lecture de la liste. */
+   *  `rangerClient`. `retire` : il n'existe plus. Depuis 2c-5a, seuls les
+   *  BROUILLONS se rangent ici, entre eux (un brouillon enregistré remonte
+   *  en tête de sa case) ; la case et la place d'un devis validé ne viennent
+   *  que de la base, à la relecture de la liste (57.6). La règle vit dans
+   *  `rangerDansMesDevis` (`devis.js`), que `verifier-devis` fait tourner
+   *  (relectures CTL-3 et CTL-5) ; l'heure du téléphone n'y sert que sans
+   *  l'heure de la BASE, jusqu'à la prochaine lecture de la liste. */
   const rangerDevis = useCallback((d, { retire = false } = {}) => {
     setDevis((liste) => rangerDansMesDevis(liste, d, { retire, maintenant: new Date().toISOString() }));
   }, []);
