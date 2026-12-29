@@ -203,3 +203,127 @@ or `verifier-devis` l'exige (§1). MESURÉ sur le clone :
 
 **Jamais `--figer`, jamais supprimer une référence** pour sortir de ce rouge :
 2c-5b ne change aucune page, et c'est cette vérification qui le prouve.
+
+### 3.3 `parite-cas-validation` : quarante gestes de plus, joués (MESURÉ)
+
+Prototype joué sur le clone, par les VRAIES fonctions de la base (section 58
+prototype) puis par des jumeaux provisoires : **115 → 155 gestes**, tous rendus
+comme attendu, `--verifier` vert, 3,4 s au lieu de 2,7 s.
+
+**Ce que les quarante gestes jouent** (à reprendre, dans cet ordre) :
+
+1. les refus sans rien laisser : un brouillon (`non_valide`), un devis inventé et
+   celui d'un autre (OP027 ×2, la même phrase), un devis noté accepté (`accepte`) ;
+2. **la première version** : `existante: false` ; le rangement de l'ancienne
+   (« version en brouillon », sans numéro ni jour) et celui de la nouvelle (`fait
+   suite à`, l'ancienne existe) ; un second appel avec un AUTRE identifiant : la
+   même version, `existante: true` ; la liste ;
+3. la version validée : rang suivant ; l'ancienne dit son numéro ; un troisième
+   appel rend la version VALIDÉE ; une version de la version (la chaîne) ;
+4. l'ancienne supprimée : `existe: false`, le numéro et la date gardés ;
+5. **BASE-2** : version préparée, l'ancienne notée acceptée, validation →
+   `ancien_accepte` ; note retirée → la validation passe, au rang suivant, sans
+   trou ;
+6. **les cases** : une ancienne « en attente » le reste avec une version plus
+   récente validée (DROIT-3) ; une ancienne « à modifier » le reste tant que la
+   version est un brouillon, puis va « sans suite » quand sa validité est finie
+   ET sa version validée ;
+7. **le blocage** (`blocage`) sur un devis lié à la demande d'une personne
+   bloquée ;
+8. **le contenu** : cinq lignes d'`ordre` égal, deux urgentes, une offerte, un
+   bâtiment neuf, « À la signature », une réduction : la copie dans l'ordre de la
+   page (1 000 à 5 000), les trois remises à zéro et ce que la base en dit, le
+   total égal ;
+9. la première écriture du téléphone dans la copie : acceptée (aucun OP015).
+
+`lien_autre` et `demande_pleine` ne se jouent pas simplement ici (il faut un lien
+devenu faux, ou vingt devis) : ils restent à l'essai SQL, et le générateur doit le
+DIRE (une garde de couverture écrite « les six détails, sauf ces deux-là, tenus par
+l'essai 58 »).
+
+**Ce qui doit changer dans le générateur ET dans son rejeu** :
+
+| où | pourquoi |
+|---|---|
+| `rangementRelatif` (`generer-cas-validation.mjs:694`) et `rangementRelatifV` (`verifier-devis.mjs:18230`) | ils passent `version_plus_recente` et `fait_suite_a` TELS QUELS : un vrai identifiant, un vrai numéro, une vraie date. La garde d'écriture du générateur les refuse (MESURÉ). Les réduire : identifiant symbolique, `DEV-AAAA-nnnn`, jour relatif |
+| la garde « les rangs 1, 2, 3, 4, 5 » (l. 843) et son jumeau (`verifier-devis.mjs:18390`) | sept rangs |
+| les comptes de `supprimer` (`verifier-devis.mjs`, vers l. 18395) | une suppression de plus |
+| `jouerV` | `refaire`, `contenu`, la première écriture |
+| la garde de couverture | chaque détail d'OP036 joué ; `existante` avec un AUTRE identifiant ; `existante` sur une version validée ; `existe: false` ; `ancien_accepte` PUIS le succès ; « à modifier » → « sans suite » ; « en attente » inchangée |
+
+**La leçon N-S30 du banc de 2c-5a** (la parité ne contenait aucun devis « à
+ranger » qui porte une réponse, donc le jumeau pouvait diverger sans être vu) se
+ferme ici d'avance : la parité doit porter chaque COUPLE (case de l'ancienne ×
+état de la version), pas seulement chaque fonction. Les gestes 2 à 6 couvrent « en
+attente », « à modifier » et « sans suite » avec une version en brouillon et une
+version validée ; **manquent « refusé » et « à ranger » avec une version** : deux
+gestes de plus à écrire.
+
+`verifier-juge-sql` fige trois morceaux de ce générateur (`numeroDeLaBase`,
+`anneeDeParisEnSql`, son bloc `if (VERIFIER)`, l. 522-534) : ne pas y toucher.
+Puis `node scripts/jouer-essais-sql.mjs --figer parite-cas-validation`, et relire
+le diff de l'oracle (le nombre de cas seulement).
+
+### 3.4 L'essai neuf, les procédures, `FIGES`
+
+La préparation 1 (§6) le détaille, avec ses comptes mesurés ; ce que les
+CONTRÔLES en exigent :
+
+- le nom : la fonction vit en section 58, donc `essais-section-58.sql` (le cahier
+  dit `49-refaire`). **Un seul nom, à prendre avant d'écrire** : l'essai, son
+  oracle, la liste fermée de `jouer-essais-sql.mjs`, et les phrases des contrôles
+  qui le citent ;
+- `verifier-atelier` (`FIGES`, vers l. 522) : `{ 38, 10, 3 }` devient `{ 39, 11, 3 }`,
+  ou `{ 39, 12, 3 }` avec la seconde procédure que propose la préparation 1 ;
+- `verifier-juge-sql` fige ENTIÈRE `jouerProcedure` (l. 696-921) et les dix noms
+  de `NOMS_DES_PROCEDURES` (l. 932-947) : une procédure de plus y change les deux,
+  EN LE DISANT ;
+- l'essai garde ses comptes ANNONCÉS dans son en-tête (les refus attendus) : une
+  garde coupée se voit au compte, pas seulement à un `f` (la leçon du lot 2a).
+
+### 3.5 Le passage à 2027 : trois jours après cette préparation
+
+C'est le piège le plus proche. MESURÉ sur le HEAD propre, l'horloge avancée par
+`faketime` : les **60 contrôles restent verts** au 02/01/2027 et au 20/01/2027
+(code 0). Trois choses, elles, ne le sont pas :
+
+1. **`mesure-devis` écrit `DEV-2026-0001` … `DEV-2026-0005` en dur** (l. 11424 à
+   12555 : la suppression, la bande, « En attente », « Ses devis », la validation
+   d'un brouillon), alors que la démonstration numérote d'après l'HORLOGE. MESURÉ
+   en faisant tourner ses graines à trois dates :
+
+   | jour | le devis « validé » | « à ranger » | les deux du jour | la validation suivante |
+   |---|---|---|---|---|
+   | 27/12/2026 | `DEV-2026-0001` | `DEV-2026-0002` | `0003`, `0004` | `DEV-2026-0005` |
+   | 02/01/2027 | `DEV-2026-0001` | `DEV-2027-0001` | `DEV-2027-0002`, `0003` | `DEV-2027-0004` |
+   | 05/01/2027 | `DEV-2026-0002` | `DEV-2027-0001` | `DEV-2027-0002`, `0003` | `DEV-2027-0004` |
+   | 20/01/2027 | `DEV-2027-0001` | `DEV-2027-0002` | `0003`, `0004` | `DEV-2027-0005` |
+
+   Ses sections 4a, 4b, 2c-4b et 2c-5a rougiront donc dès le 1er janvier, sans
+   qu'aucune ligne n'ait changé. **À faire en PREMIER dans 2c-5b** : lire le numéro
+   attendu dans les graines (`fabriquerDevisValidesDemo`, déjà importé, l. 11398 :
+   exactement ce que fait `ANNEE_PASSEE_4A`, l. 11413). La mesure n'est ni dans
+   `npm run verifier` ni sur GitHub : rien d'autre ne le dira.
+2. **La parité** : le générateur lève « le numéro de la phrase n'est pas de
+   l'année de Paris » (l. 788) si `ancien_accepte` se joue sur un devis validé dans
+   le passé. Le jouer sur un devis validé DANS la suite.
+3. **L'essai neuf** : aucun numéro ni aucune date de l'année en cours en clair dans
+   sa sortie (`regexp_replace(…, 'DEV-[0-9]{4}-', 'DEV-AAAA-')`, une date relative),
+   sinon son oracle rougit le 1er janvier. Les oracles 55, 56 et 57 n'en portent
+   aucun (MESURÉ) : c'est le modèle.
+
+Et une date écrite dans l'essai est passée, ou lointaine (2099), jamais proche (la
+leçon de 2c-E).
+
+### 3.6 Les graines de la démonstration
+
+La préparation 2 (§9) les choisit (une version en brouillon ; une paire validée
+l'an dernier, `0034` et `0035`). Ce qu'elles font bouger, à changer dans le MÊME
+commit :
+
+| contrôle | ce qui est écrit aujourd'hui |
+|---|---|
+| `verifier-devis` l. 18510 | `{ a_ranger: 2, brouillon: 5, en_attente: 3, a_modifier: 1, accepte: 29, refuse: 1, sans_suite: 1 }` |
+| `verifier-devis` l. 18449-18545 | 41 cartes, 37 graines, 31 réponses, 33 numéros de l'an dernier, le rang suivant 5 |
+| `mesure-devis` l. 11410-11414, 12446-12555 | « 37 validés, dont 2 documents à ranger », « Acceptés (29) » et « (30) », « Sans suite (2) » |
+| `lire-exports` `MARQUES_DE_DEVELOPPEMENT` (l. 197-290) | une marque pour la graine neuve : une CHAÎNE du code (son identifiant, une désignation), jamais dans un gabarit `${…}` (la leçon B1 de M0) |
