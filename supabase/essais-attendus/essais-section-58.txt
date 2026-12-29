@@ -1,0 +1,1115 @@
+# Ce que doit rendre supabase/essais-section-58.sql, joué par `npm run essais-sql`
+# (scripts/jouer-essais-sql.mjs). ENGENDRÉ par
+# `npm run essais-sql -- --figer essais-section-58` : ne s'écrit pas à la main. Un changement
+# se relit dans le diff — [sortie] est la sortie de psql, normalisée, ligne à
+# ligne —, puis se commite avec sa raison. Le compte d’erreurs figé ici doit
+# rester celui que l’essai ANNONCE quand il en annonce un.
+oracle: 2
+essai: essais-section-58
+
+[partie essai]
+erreurs: 4
+valeurs-jugees: 177
+[erreurs]
+| @ --- 3 a. un visiteur (attendu : ERROR permission denied for function refaire_devis)
+|   42501 permission denied for function refaire_devis
+| @ --- 4 a. A envoie `remplace_numero` à la création : la requête ENTIÈRE est refusée (attendu : ERROR permission denied for table devis)
+|   42501 permission denied for table devis
+| @ --- 4 b. A envoie `remplace_jour` à la création (attendu : ERROR permission denied for table devis)
+|   42501 permission denied for table devis
+| @ --- 4 c. A modifie le lien d’un de ses brouillons (attendu : ERROR permission denied for table devis)
+|   42501 permission denied for table devis
+[valeurs]
+| valides_a_attendu_5 = 5
+| ranges_a_attendu_5 = 5
+| brouillons_a_attendu_1 = 1
+| valides_b_attendu_1 = 1
+| versions_attendu_0 = 0
+| reponses_attendu_0 = 0
+| vides_dans_les_deux_attendu_t = t
+| toutes_differentes_attendu_t = t
+| source_pas_par_defaut_attendu_t = t
+| chaque_colonne_remplie_attendu_t = t
+| toutes_differentes_attendu_t = t
+| lignes_attendu_10 = 10
+| rend_attendu_t = t
+| rien_d_autre_attendu_t = t
+| lien_attendu_t = t
+| sans_numero_attendu_t = t
+| neuf_a_redire_attendu_t = t
+| signature_a_redire_attendu_t = t
+| seule_l_urgence_change_attendu_t = t
+| ordre_de_la_page_attendu_t = t
+| renumerotee_attendu_t = t
+| aucune_urgente_attendu_t = t
+| totaux_egaux_attendu_t = t
+| ventilation_egale_attendu_t = t
+| ancien_intact_attendu_t = t
+| tenu_pendant_la_copie_attendu_t = t
+| rend_attendu_t = t
+| rien_d_autre_attendu_t = t
+| formes_en_euros_et_non_gardes_attendu_t = t
+| heure_du_serveur_attendu_t = t
+| une_par_ligne_attendu_t = t
+| en_tete_au_plus_haut_attendu_t = t
+| une_fois_attendu_t = t
+| l_ordre_se_perd_attendu_t = t
+| versions_attendu_9 = 9
+| seul_oui_s_efface_attendu_t = t
+| lignes_attendu_500 = 500
+| numeros_attendu_500 = 500
+| dernier_ordre_attendu_500000 = 500000
+| hiver_avant_minuit_attendu_t = t
+| hiver_minuit_attendu_t = t
+| ete_avant_minuit_attendu_t = t
+| ete_minuit_attendu_t = t
+| une_fois_attendu_t = t
+| la_veille_attendu_t = t
+| b_attendu_t = t
+| p_attendu_t = t
+| invente_attendu_t = t
+| rien_laisse_attendu_t = t
+| non_valide_attendu_t = t
+| rien_laisse_attendu_t = t
+| accepte_attendu_t = t
+| rien_laisse_attendu_t = t
+| reponse_retiree_attendu_t = t
+| fiche_attendu_t = t
+| demande_attendu_t = t
+| urgence_attendu_t = t
+| rien_laisse_attendu_t = t
+| demande_attendu_t = t
+| urgence_attendu_t = t
+| rien_laisse_attendu_t = t
+| a_dix_neuf_attendu_t = t
+| par_la_demande_attendu_t = t
+| par_l_urgence_attendu_t = t
+| dans_l_autre_sens_attendu_t = t
+| rien_laisse_attendu_t = t
+| ne_nomme_aucun_blocage_attendu_t = t
+| le_decor_attendu_t = t
+| refuse_attendu_t = t
+| a_modifier_attendu_t = t
+| a_ranger_et_fini_attendu_t = t
+| numero_de_l_ancien_attendu_t = t
+| jour_de_l_ancien_attendu_t = t
+| une_seule_attendu_t = t
+| de_b_attendu_t = t
+| invente_attendu_t = t
+| brouillon_attendu_t = t
+| accepte_attendu_t = t
+| numero_impose_ignore_attendu_t = t
+| lien_inchange_attendu_t = t
+| fige_attendu_op003 = OP003
+| premier_attendu_t = t
+| autre_identifiant_attendu_t = t
+| sans_identifiant_attendu_t = t
+| versions_attendu_1 = 1
+| lignes_attendu_1 = 1
+| la_base_choisit_attendu_t = t
+| l_ancien_attendu_t = t
+| un_autre_de_a_attendu_t = t
+| celui_de_b_attendu_t = t
+| rien_laisse_attendu_t = t
+| accepte_depuis_attendu_t = t
+| bloque_depuis_attendu_t = t
+| rien_ne_manque_attendu_t = t
+| refusee_attendu_t = t
+| phrase_attendu_t = t
+| reste_un_brouillon_attendu_t = t
+| aucun_numero_consomme_attendu_t = t
+| rang_suivant_attendu_t = t
+| accord_note_apres_attendu_t = t
+| la_version_reste_validee_attendu_t = t
+| a_modifier_attendu_t = t
+| refuse_attendu_t = t
+| il_existe_attendu_t = t
+| numero_et_jour_restent_attendu_t = t
+| sans_ancien_attendu_t = t
+| se_valide_attendu_t = t
+| deja_validee_attendu_t = t
+| ne_bouge_pas_attendu_t = t
+| ancien_disparu_attendu_t = t
+| la_troisieme_attendu_t = t
+| la_premiere_rend_la_deuxieme_attendu_t = t
+| milieu_supprime_attendu_t = t
+| versions_attendu_2 = 2
+| refait_attendu_t = t
+| lien_recopie_attendu_t = t
+| les_deux_restent_attendu_t = t
+| devis_attendu_0 = 0
+| lignes_attendu_0 = 0
+| reponses_attendu_0 = 0
+| compteurs_attendu_0 = 0
+| export_de_a_attendu_t = t
+| export_de_b_attendu_t = t
+| en_retard_attendu_t = t
+| tout_est_la_attendu_t = t
+| juste_attendu_t = t
+| juste_attendu_t = t
+| juste_attendu_t = t
+| juste_attendu_t = t
+| juste_attendu_t = t
+| juste_attendu_t = t
+| juste_attendu_t = t
+| juste_attendu_t = t
+| devis_attendu_21 = 21
+| fiche_et_liste_attendu_t = t
+| liste_sans_ancien_attendu_t = t
+| ancien_a_sa_place_attendu_t = t
+| totaux_attendu_t = t
+| case_par_case_attendu_t = t
+| en_brouillon_attendu_t = t
+| validee_attendu_t = t
+| fait_suite_attendu_t = t
+| sans_lien_attendu_t = t
+| e1_attendu_t = t
+| e2_attendu_t = t
+| apres_le_second_appel_attendu_t = t
+| note_accepte_attendu_t = t
+| l_ancien_attendu_2 = 2
+| la_version_attendu_2 = 2
+| fiche_version_attendu_1 = 1
+| fiche_ancien_attendu_1 = 1
+| sans_version_attendu_t = t
+| avec_une_version_attendu_t = t
+| b_apprend_la_version_attendu_t = t
+| b_refait_le_devis_de_a_attendu_t = t
+| b_ne_l_apprend_pas_attendu_t = t
+| sans_ancien_attendu_t = t
+| liste_de_b_attendu_t = t
+| fiche_de_a_attendu_t = t
+| liste_de_a_attendu_t = t
+| a_voit_b_attendu_t = t
+| b_voit_a_attendu_t = t
+| signatures_attendu_1 = 1
+| forme_attendu_t = t
+| artisan_attendu_t = t
+| ni_anon_ni_public_attendu_t = t
+| invoker_attendu_t = t
+| appelable_par_personne_attendu_t = t
+| avant_toute_ecriture_attendu_t = t
+| ordre_attendu_t = t
+| contrainte_attendu_t = t
+| index_attendu_t = t
+| le_lien_attendu_t = t
+| les_copies_attendu_t = t
+| anon_rien_attendu_t = t
+| liste_fermee_attendu_t = t
+| aucune_definer_attendu_t = t
+[sortie]
+| NOTICE function public.essai_58_tente(text) does not exist, skipping
+| NOTICE function public.essai_58_ecarts(jsonb,jsonb) does not exist, skipping
+| NOTICE function public.essai_58_remettre(uuid,timestamptz,pg_catalog.int4) does not exist, skipping
+| NOTICE function public.essai_58_ancien(uuid,timestamptz,pg_catalog.int4) does not exist, skipping
+|
+| ##### 0. LE DÉCOR ET LA DONNÉE #####
+| --- 0 a. A : trois devis validés et rangés par le vrai chemin, deux anciens remplis, un brouillon ; B : un devis validé ; aucune version, aucune réponse notée (attendu : 5 | 5 | 1 | 1 | 0 | 0)
+| valides_a_attendu_5 | ranges_a_attendu_5 | brouillons_a_attendu_1 | valides_b_attendu_1 | versions_attendu_0 | reponses_attendu_0
+| ----
+| 5 | 5 | 1 | 1 | 0 | 0
+| (1 row)
+|
+|
+| ##### 1. LA COPIE EXACTE #####
+| --- 1 a. E1 et E2 remplissent CHAQUE colonne de `devis`, d’après le catalogue : seules les trois colonnes du lien sont vides dans les deux (une colonne ajoutée demain rougit ici) (attendu : t)
+| vides_dans_les_deux_attendu_t
+| ----
+| t
+| (1 row)
+|
+| --- 1 b. aucune valeur n’est celle de sa voisine : deux colonnes du même type ne portent jamais les mêmes valeurs dans E1 ET dans E2 (sinon les échanger ne se verrait pas) ; les deux réponses remises se jugent au cas 1 l (attendu : t | t)
+| toutes_differentes_attendu_t | source_pas_par_defaut_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 1 c. les dix lignes de E1 remplissent chaque colonne de `devis_lignes`, et deux colonnes du même type ne portent jamais la même suite de valeurs (attendu : t | t | 10)
+| chaque_colonne_remplie_attendu_t | toutes_differentes_attendu_t | lignes_attendu_10
+| ----
+| t | t | 10
+| (1 row)
+|
+| --- 1 d. A refait E1 : la fonction rend EXACTEMENT { id, statut, existante }, avec l’identifiant proposé ; les SEULES colonnes qui changent sont nommées (attendu : t | t)
+| BEGIN
+| SET
+| SET
+| SET
+| SET
+| SET
+| rend_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| colonnes_qui_changent | rien_d_autre_attendu_t
+| ----
+| acompte_a_la_signature, annee, chantier_neuf_conso, chantier_neuf_conso_le, created_at, generation, id, modifie_le, numero, rang, remis_le, remplace_id, remplace_jour, remplace_numero, statut | t
+| (1 row)
+|
+| --- 1 e. la nouvelle version de E1 : le lien, le numéro et le jour de l’ancien ; ni numéro, ni date, ni confirmation du bâtiment neuf, ni « À la signature » (attendu : t | t | t | t)
+| lien_attendu_t | sans_numero_attendu_t | neuf_a_redire_attendu_t | signature_a_redire_attendu_t
+| ----
+| t | t | t | t
+| (1 row)
+|
+| --- 1 f. ses dix lignes, dans l’ordre de la PAGE de l’ancien (à égalité d’`ordre`, la pièce reste devant ses postes), `ordre` renuméroté ; colonne par colonne, seule la marque « urgente » a changé (attendu : t ×4)
+| rang | ordre | designation | ce_qui_change
+| ----
+| 1 | 1000 | Rez-de-chaussée |
+| 2 | 2000 | Cuisine |
+| 3 | 3000 | Dépose de l’ancien évier | urgence
+| 4 | 4000 | Cloison en plaques |
+| 5 | 5000 | Pose de la crédence |
+| 6 | 6000 | Support humide à vérifier |
+| 7 | 7000 | Salon |
+| 8 | 8000 | Nettoyage de fin de chantier |
+| 9 | 9000 | Recherche de la fuite | urgence
+| 10 | 10000 | Peinture du plafond |
+| (10 rows)
+|
+| seule_l_urgence_change_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ordre_de_la_page_attendu_t | renumerotee_attendu_t | aucune_urgente_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| --- 1 g. les totaux et la ventilation par taux, RECALCULÉS par la base, égalent ceux de l’ancien (attendu : t | t)
+| totaux_egaux_attendu_t | ventilation_egale_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 1 h. l’ANCIEN n’a pas été écrit — ni lui, ni ses lignes, ni sa ventilation, ni sa copie figée, ni le compteur (les mêmes lignes, jusqu’à leur `xmin`) ; il a été TENU pendant la copie, par cette transaction (attendu : t | t)
+| ancien_intact_attendu_t
+| ----
+| t
+| (1 row)
+|
+| tenu_pendant_la_copie_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 1 i. E2, l’autre forme (réduction et acompte en EUROS, « Non » et « Dès le 8e jour » CHOISIS) : ces deux réponses restent, aucune colonne de plus ne change, les totaux sont les mêmes (attendu : t | t | t)
+| BEGIN
+| SET
+| SET
+| rend_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| colonnes_qui_changent | rien_d_autre_attendu_t | formes_en_euros_et_non_gardes_attendu_t
+| ----
+| annee, created_at, generation, id, modifie_le, numero, rang, remis_le, remplace_id, remplace_jour, remplace_numero, statut | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 1 j. l’horloge de la copie : celle du SERVEUR (à une minute près), un numéro à soi pour chaque ligne, dans l’ordre de la page, et l’en-tête au plus haut (attendu : t | t | t)
+| BEGIN
+| SET
+| SET
+| heure_du_serveur_attendu_t | une_par_ligne_attendu_t | en_tete_au_plus_haut_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 1 k. contre-épreuve : le départage « x.ordre, x.id » est écrit UNE fois ; sans lui, les lignes au même `ordre` ne sont plus dans l’ordre de la page (attendu : t | t)
+| BEGIN
+| SET
+| SET
+| SET
+| une_fois_attendu_t
+| ----
+| t
+| (1 row)
+|
+| CREATE FUNCTION
+| SET
+| SET
+| l_ordre_se_perd_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 1 l. les deux réponses remises, dans leurs neuf états : seul « Oui » s’efface, un « Non » et un vide restent ; aucune date de confirmation posée (attendu : 9 | t)
+| BEGIN
+| INSERT 0 9
+| SET
+| SET
+| neuf | signature | neuf_apres | signature_apres
+| ----
+| ∅ | ∅ | ∅ | ∅
+| ∅ | t | ∅ | ∅
+| ∅ | f | ∅ | f
+| t | ∅ | ∅ | ∅
+| t | t | ∅ | ∅
+| t | f | ∅ | f
+| f | ∅ | f | ∅
+| f | t | f | ∅
+| f | f | f | f
+| (9 rows)
+|
+| versions_attendu_9 | seul_oui_s_efface_attendu_t
+| ----
+| 9 | t
+| (1 row)
+|
+| ROLLBACK
+| --- 1 m. un devis au plafond de 500 lignes se refait : 500 lignes, 500 numéros d’horloge (attendu : 500 | 500 | 500000)
+| BEGIN
+| INSERT 0 500
+| SET
+| SET
+| lignes_attendu_500 | numeros_attendu_500 | dernier_ordre_attendu_500000
+| ----
+| 500 | 500 | 500000
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 2. LE JOUR DE L’ANCIEN, À L’HEURE DE PARIS #####
+| --- 2 a. quatre anciens au bord de minuit de Paris, l’HIVER (UTC+1) et l’ÉTÉ (UTC+2) : une seconde avant, puis à minuit (attendu : t | t | t | t)
+| BEGIN
+| SET
+| SET
+| hiver_avant_minuit_attendu_t | hiver_minuit_attendu_t | ete_avant_minuit_attendu_t | ete_minuit_attendu_t
+| ----
+| t | t | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 2 b. contre-épreuve : le fuseau est écrit UNE fois dans le déclencheur ; une copie DÉRIVÉE en UTC se trompe d’un jour à minuit, l’hiver et l’été (attendu : t | t)
+| BEGIN
+| une_fois_attendu_t
+| ----
+| t
+| (1 row)
+|
+| CREATE FUNCTION
+| SET
+| SET
+| la_veille_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 3. LES REFUS #####
+| --- 3 a. un visiteur (attendu : ERROR permission denied for function refaire_devis)
+| BEGIN
+| SET
+| ERREUR 42501 permission denied for function refaire_devis
+| ROLLBACK
+| --- 3 b. OP027, la MÊME phrase : B sur le devis de A, le particulier P, un devis inventé ; aucune ligne laissée (attendu : t | t | t | t)
+| BEGIN
+| SET
+| SET
+| b_attendu_t
+| ----
+| t
+| (1 row)
+|
+| SET
+| p_attendu_t
+| ----
+| t
+| (1 row)
+|
+| SET
+| invente_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| rien_laisse_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 3 c. OP036 non_valide : un brouillon (attendu : t | t)
+| BEGIN
+| SET
+| SET
+| non_valide_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| rien_laisse_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 3 d. OP036 accepte : S1 noté accepté ; la réponse retirée, il se refait (attendu : t | t | t)
+| BEGIN
+| SET
+| SET
+| INSERT 0 1
+| accepte_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| rien_laisse_attendu_t
+| ----
+| t
+| (1 row)
+|
+| SET
+| SET
+| DELETE 1
+| reponse_retiree_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 3 e. OP036 lien_autre : la fiche du client, la demande, ou l’urgence, passée à B (attendu : t | t | t | t)
+| BEGIN
+| UPDATE 1
+| SET
+| SET
+| fiche_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| UPDATE 1
+| UPDATE 1
+| UPDATE 1
+| SET
+| SET
+| demande_attendu_t
+| ----
+| t
+| (1 row)
+|
+| urgence_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| rien_laisse_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 3 f. OP036 demande_pleine : la demande de E1, puis l’urgence de E2, ont déjà VINGT devis ; à dix-neuf, la nouvelle version passe (attendu : t | t | t | t)
+| BEGIN
+| SET
+| SET
+| INSERT 0 19
+| INSERT 0 19
+| RESET
+| SET
+| SET
+| demande_attendu_t
+| ----
+| t
+| (1 row)
+|
+| urgence_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| rien_laisse_attendu_t
+| ----
+| t
+| (1 row)
+|
+| DELETE 1
+| SET
+| SET
+| a_dix_neuf_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 3 g. OP036 blocage : P a bloqué A, puis A a bloqué P — par la demande et par l’urgence ; la phrase ne nomme aucun blocage (attendu : t | t | t | t | t)
+| BEGIN
+| INSERT 0 1
+| SET
+| SET
+| par_la_demande_attendu_t
+| ----
+| t
+| (1 row)
+|
+| par_l_urgence_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| DELETE 1
+| INSERT 0 1
+| SET
+| SET
+| dans_l_autre_sens_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| rien_laisse_attendu_t | ne_nomme_aucun_blocage_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 3 h. ce qui N’EST PAS refusé : un devis noté refusé, « à modifier », « à ranger », ou dont la validité est finie (attendu : t | t | t | t)
+| BEGIN
+| DELETE 1
+| SET
+| SET
+| INSERT 0 2
+| le_decor_attendu_t
+| ----
+| t
+| (1 row)
+|
+| refuse_attendu_t | a_modifier_attendu_t | a_ranger_et_fini_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 4. L’APPEL DIRECT, SANS `refaire_devis` #####
+| --- 4 a. A envoie `remplace_numero` à la création : la requête ENTIÈRE est refusée (attendu : ERROR permission denied for table devis)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 permission denied for table devis
+| ROLLBACK
+| --- 4 b. A envoie `remplace_jour` à la création (attendu : ERROR permission denied for table devis)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 permission denied for table devis
+| ROLLBACK
+| --- 4 c. A modifie le lien d’un de ses brouillons (attendu : ERROR permission denied for table devis)
+| BEGIN
+| SET
+| SET
+| ERREUR 42501 permission denied for table devis
+| ROLLBACK
+| --- 4 d. A crée un devis VIDE relié à S1 : accepté, et c’est la BASE qui pose le numéro et le jour (attendu : t | t)
+| BEGIN
+| SET
+| SET
+| INSERT 0 1
+| numero_de_l_ancien_attendu_t | jour_de_l_ancien_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 4 e. …et un second devis relié au MÊME ancien : l’index unique le refuse (attendu : t)
+| une_seule_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 4 f. relié au devis de B, à un devis inventé, à un brouillon, à un devis noté accepté : la même réponse aux trois premiers (aucun oracle) (attendu : t | t | t | t)
+| BEGIN
+| SET
+| SET
+| INSERT 0 1
+| de_b_attendu_t | invente_attendu_t | brouillon_attendu_t | accepte_attendu_t
+| ----
+| t | t | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 4 g. même le PROPRIÉTAIRE de la table (l’éditeur SQL) n’impose ni le numéro ni le jour, et ne change pas le lien d’un brouillon (attendu : t | t)
+| BEGIN
+| INSERT 0 1
+| numero_impose_ignore_attendu_t
+| ----
+| t
+| (1 row)
+|
+| UPDATE 1
+| lien_inchange_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 4 h. le lien d’un devis VALIDÉ : le figeage passe le premier (attendu : op003)
+| BEGIN
+| fige_attendu_op003
+| ----
+| OP003
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 5. UNE SEULE NOUVELLE VERSION À LA FOIS #####
+| --- 5 a. un second appel, avec un AUTRE identifiant, puis sans identifiant : la même version, `existante` à vrai ; une seule en base, ses lignes une seule fois (attendu : t | t | t | 1 | 1)
+| BEGIN
+| SET
+| SET
+| premier_attendu_t
+| ----
+| t
+| (1 row)
+|
+| autre_identifiant_attendu_t
+| ----
+| t
+| (1 row)
+|
+| sans_identifiant_attendu_t
+| ----
+| t
+| (1 row)
+|
+| versions_attendu_1 | lignes_attendu_1
+| ----
+| 1 | 1
+| (1 row)
+|
+| ROLLBACK
+| --- 5 b. aucun identifiant proposé : la base en choisit un (attendu : t)
+| BEGIN
+| SET
+| SET
+| la_base_choisit_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 5 c. l’identifiant de l’ANCIEN, celui d’un autre devis de A, celui du devis de B : refusés, aucune ligne laissée (attendu : t | t | t | t)
+| BEGIN
+| SET
+| SET
+| l_ancien_attendu_t
+| ----
+| t
+| (1 row)
+|
+| un_autre_de_a_attendu_t
+| ----
+| t
+| (1 row)
+|
+| celui_de_b_attendu_t
+| ----
+| t
+| (1 row)
+|
+| RESET
+| rien_laisse_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 5 d. la version qui existe passe AVANT tout refus : l’ancien noté accepté depuis, ou un blocage posé depuis avec le client de la demande, ne la cachent pas (attendu : t | t)
+| BEGIN
+| SET
+| SET
+| INSERT 0 1
+| INSERT 0 1
+| accepte_depuis_attendu_t | bloque_depuis_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 6. LA SECONDE GARDE, À LA VALIDATION #####
+| --- 6 a. S1 noté accepté pendant que sa nouvelle version se prépare : `valider_devis` la refuse par OP036 ancien_accepte, sans consommer de numéro ; la réponse retirée, elle prend le rang SUIVANT ; un accord noté APRÈS reste permis et ne la touche pas (attendu : t ×8)
+| BEGIN
+| SET
+| SET
+| rien_ne_manque_attendu_t
+| ----
+| t
+| (1 row)
+|
+| INSERT 0 1
+| RESET
+| SET
+| SET
+| refusee_attendu_t | phrase_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| RESET
+| reste_un_brouillon_attendu_t | aucun_numero_consomme_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| SET
+| SET
+| DELETE 1
+| rang_suivant_attendu_t
+| ----
+| t
+| (1 row)
+|
+| INSERT 0 1
+| accord_note_apres_attendu_t | la_version_reste_validee_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 6 b. ce qu’elle ne refuse PAS : l’ancien noté « à modifier », ou refusé, pendant que sa nouvelle version se prépare ; les deux se valident, l’une après l’autre (attendu : t | t)
+| BEGIN
+| SET
+| SET
+| INSERT 0 2
+| a_modifier_attendu_t
+| ----
+| t
+| (1 row)
+|
+| refuse_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 7. LA VIE D’UNE VERSION #####
+| --- 7 a. l’ancien supprimé quand la nouvelle est un BROUILLON : elle reste, avec le numéro et le jour ; la fiche dit qu’il n’existe plus, sans la clé `ancien` ; elle se valide (attendu : t | t | t | t)
+| BEGIN
+| SET
+| SET
+| il_existe_attendu_t
+| ----
+| t
+| (1 row)
+|
+| DELETE 1
+| numero_et_jour_restent_attendu_t | sans_ancien_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| se_valide_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 7 b. l’ancien supprimé quand la nouvelle est VALIDÉE : aucun OP003, elle ne bouge pas ; refaire l’ancien disparu rend la version, son état compris (attendu : t | t | t)
+| BEGIN
+| SET
+| SET
+| deja_validee_attendu_t
+| ----
+| t
+| (1 row)
+|
+| DELETE 1
+| ne_bouge_pas_attendu_t | ancien_disparu_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 7 c. une chaîne de TROIS versions : refaire la première rend la deuxième ; celle du MILIEU supprimée, la première se refait et la troisième reste — chacune sa vie (attendu : t | t | t | 2)
+| BEGIN
+| SET
+| SET
+| la_troisieme_attendu_t
+| ----
+| t
+| (1 row)
+|
+| la_premiere_rend_la_deuxieme_attendu_t
+| ----
+| t
+| (1 row)
+|
+| DELETE 1
+| milieu_supprime_attendu_t
+| ----
+| t
+| (1 row)
+|
+| versions_attendu_2
+| ----
+| 2
+| (1 row)
+|
+| ROLLBACK
+| --- 7 d. la nouvelle version supprimée : l’ancien se refait, avec un AUTRE identifiant (attendu : DELETE 1, puis t)
+| BEGIN
+| SET
+| SET
+| DELETE 1
+| refait_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 7 e. le client de la demande supprime SON compte : les liens passent à vide sur l’ancien ET sur sa nouvelle version, qui reste reliée à l’ancien (attendu : t | t)
+| BEGIN
+| SET
+| SET
+| lien_recopie_attendu_t
+| ----
+| t
+| (1 row)
+|
+| SET
+| RESET
+| les_deux_restent_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+| --- 7 f. l’artisan supprime SON compte, avec une version validée, un brouillon et une réponse notée : rien ne reste (attendu : 0 | 0 | 0 | 0)
+| BEGIN
+| SET
+| SET
+| INSERT 0 1
+| RESET
+| devis_attendu_0 | lignes_attendu_0 | reponses_attendu_0 | compteurs_attendu_0
+| ----
+| 0 | 0 | 0 | 0
+| (1 row)
+|
+| ROLLBACK
+| --- 7 g. l’export de A : le lien, le numéro et le jour sortent avec la nouvelle version ; celui de B n’a rien de A (attendu : t | t)
+| BEGIN
+| SET
+| SET
+| export_de_a_attendu_t
+| ----
+| t
+| (1 row)
+|
+| SET
+| export_de_b_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 8. L’HORLOGE : UN TÉLÉPHONE EN RETARD D’UNE HEURE #####
+| --- 8. la copie porte l’heure du SERVEUR. Le téléphone lit l’horloge, écrit « lue + 1 » : l’en-tête, une ligne copiée, une ligne neuve passent ; s’il numérote d’après SON heure, en retard : OP015 (attendu : UPDATE 1, UPDATE 1, INSERT 0 1, puis t | t)
+| BEGIN
+| SET
+| SET
+| UPDATE 1
+| UPDATE 1
+| INSERT 0 1
+| en_retard_attendu_t
+| ----
+| t
+| (1 row)
+|
+| tout_est_la_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 9. « MES DEVIS » ET LA FICHE #####
+| --- 9 a. la case de l’ANCIEN selon sa version : elle ne retire pas une offre qui court ; elle range un « à modifier » fini, une fois VALIDÉE ; elle ne change rien à un refus (attendu : t, puis t | t)
+| BEGIN
+| INSERT 0 4
+| SET
+| SET
+| RESET
+| SET
+| SET
+| k | situation | case_de_l_ancien | juste_attendu_t
+| ----
+| 1 | court, version en brouillon | en_attente | t
+| 2 | court, version validée | en_attente | t
+| 3 | fini, sans version | sans_suite | t
+| 4 | fini, version en brouillon | sans_suite | t
+| 5 | à modifier, fini, version en brouillon | a_modifier | t
+| 6 | à modifier, fini, version validée | sans_suite | t
+| 7 | à modifier, court, version validée | a_modifier | t
+| 8 | refusé, fini, version validée | refuse | t
+| (8 rows)
+|
+| --- 9 b. pour CHAQUE devis de A — vingt et un, dont huit versions, l’une d’un ancien disparu —, la fiche dit ce que la liste dit, plus la clé `ancien`, là où il y a une version ET un ancien, nulle part ailleurs ; les sept totaux comptent ces mêmes cases, et la liste va case par case (attendu : 21 | t | t | t | t | t)
+| DELETE 1
+| devis_attendu_21 | fiche_et_liste_attendu_t | liste_sans_ancien_attendu_t | ancien_a_sa_place_attendu_t
+| ----
+| 21 | t | t | t
+| (1 row)
+|
+| totaux_attendu_t | case_par_case_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 9 c. les deux liens : la version en brouillon sans numéro ni jour, la version validée avec les siens ; l’ancien par son numéro et son jour ; un devis sans lien n’en a aucun (attendu : t | t | t | t)
+| en_brouillon_attendu_t | validee_attendu_t | fait_suite_attendu_t | sans_lien_attendu_t
+| ----
+| t | t | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 9 d. la clé `ancien` : ce que E1 avait et que sa version ne reprend pas, E2 n’a rien ; la même après un SECOND appel ; elle suit la réponse notée sur l’ancien (attendu : t | t | t | t)
+| BEGIN
+| SET
+| SET
+| e1_attendu_t | e2_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| INSERT 0 1
+| apres_le_second_appel_attendu_t | note_accepte_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 10. SANS LA RLS : LES GARDES ÉCRITES DANS LES LECTURES #####
+| --- 10 a. dans les vraies fonctions, chaque garde est écrite le nombre de fois attendu (attendu : 2 | 2 | 1 | 1)
+| l_ancien_attendu_2 | la_version_attendu_2 | fiche_version_attendu_1 | fiche_ancien_attendu_1
+| ----
+| 2 | 2 | 1 | 1
+| (1 row)
+|
+| BEGIN
+| SET
+| SET
+| RESET
+| CREATE FUNCTION
+| CREATE FUNCTION
+| CREATE FUNCTION
+| GRANT
+| SET
+| SET
+| --- 10 b. par l’enveloppe, B ne refait pas le devis de A, et n’apprend pas la version qui existe : OP027 les deux fois (attendu : t | t)
+| sans_version_attendu_t | avec_une_version_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 10 c. la copie SANS les gardes : B apprend la version de A, et refait un devis de A — c’est ce qu’elles protègent (attendu : t | t)
+| b_apprend_la_version_attendu_t | b_refait_le_devis_de_a_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 10 d. un lien FORCÉ d’un devis de B vers un devis de A, sous des enveloppes : B lit « il n’existe plus », sans `ancien`, sur la fiche et dans la liste ; A n’y voit aucune version, ni sur la fiche ni dans la liste (attendu : t | t | t | t | t)
+| BEGIN
+| INSERT 0 1
+| CREATE FUNCTION
+| CREATE FUNCTION
+| CREATE FUNCTION
+| CREATE FUNCTION
+| GRANT
+| SET
+| SET
+| b_ne_l_apprend_pas_attendu_t | sans_ancien_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| liste_de_b_attendu_t
+| ----
+| t
+| (1 row)
+|
+| SET
+| fiche_de_a_attendu_t | liste_de_a_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 10 e. la copie SANS les filtres par entreprise : A voit la « version » de B, et B l’ancien de A (attendu : t | t)
+| a_voit_b_attendu_t
+| ----
+| t
+| (1 row)
+|
+| SET
+| b_voit_a_attendu_t
+| ----
+| t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 11. LE CATALOGUE #####
+| --- 11 a. `refaire_devis` : une seule signature ; `volatile`, `security invoker`, son `search_path` ; exécutable par `authenticated`, jamais par `anon` ni PUBLIC (attendu : 1 | t | t | t)
+| signatures_attendu_1 | forme_attendu_t | artisan_attendu_t | ni_anon_ni_public_attendu_t
+| ----
+| 1 | t | t | t
+| (1 row)
+|
+| --- 11 b. le déclencheur du lien : `security invoker`, appelable par personne ; avant l’insertion ET toute modification, ligne par ligne, sans condition (attendu : t | t | t)
+| invoker_attendu_t | appelable_par_personne_attendu_t | avant_toute_ecriture_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| --- 11 c. l’ordre RÉEL des déclencheurs d’avant : le figeage, le lien vers l’ancien, le nettoyage, le lien d’origine (attendu : t)
+| ordre | ordre_attendu_t
+| ----
+| trg_fige_le_devis → trg_tient_la_version_du_devis → trg_tient_le_devis → trg_tient_le_lien_du_devis | t
+| (1 row)
+|
+| --- 11 d. la contrainte et l’index, EN ENTIER : les trois ensemble ou aucune, jamais soi-même ; UNIQUE et PARTIEL (attendu : t | t)
+| contrainte | contrainte_attendu_t
+| ----
+| CHECK ((((remplace_id IS NULL) AND (remplace_numero IS NULL) AND (remplace_jour IS NULL)) OR ((remplace_id IS NOT NULL) AND (remplace_numero IS NOT NULL) AND (remplace_jour IS NOT NULL) AND (remplace_id <> id)))) | t
+| (1 row)
+|
+| index_entier | index_attendu_t
+| ----
+| CREATE UNIQUE INDEX idx_devis_remplace ON public.devis USING btree (remplace_id) WHERE (remplace_id IS NOT NULL) | t
+| (1 row)
+|
+| --- 11 e. les droits de colonne : `remplace_id` à la création SEULEMENT ; les deux copies, jamais ; rien pour `anon` (attendu : t | t | t)
+| le_lien_attendu_t | les_copies_attendu_t | anon_rien_attendu_t
+| ----
+| t | t | t
+| (1 row)
+|
+| --- 11 f. les SEULES fonctions qui nomment le lien, et aucune n’est `security definer` : `tient_le_devis`, `fige_le_devis`, `valider_devis` et `instantane_du_devis` ne le connaissent pas (attendu : t | t)
+| fonctions | liste_fermee_attendu_t | aucune_definer_attendu_t
+| ----
+| mes_devis_en_liste, rangement_du_devis, refaire_devis, tient_la_version_du_devis | t | t
+| (1 row)
+|
+|
+| ##### FIN — 4 refus attendus #####

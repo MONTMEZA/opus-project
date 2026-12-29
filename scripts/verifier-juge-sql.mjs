@@ -669,7 +669,9 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
      et 2, la PHRASE des lignes, « aucun interblocage ») : un `pb.push(…)`
      retiré, une phrase changée ou une condition retournée rendaient une
      procédure verte sans rien éprouver, et rien ne le voyait. Changer l'une
-     d'elles se DÉCIDE : le script, puis cette copie, dans le même commit. */
+     d'elles se DÉCIDE : le script, puis cette copie, dans le même commit.
+     2c-5b (étape 2 du plan) : `refaireV`, `reponseDeVersion` et les deux
+     branches `refaire-…` y entrent ; rien d'autre n'y change. */
   const PROCEDURES = [
     "const COMME_V = ['begin', 'set local role authenticated', `set local request.jwt.claim.sub = '${V_A}'`];",
     "const validerV = (d) => `select public.valider_devis('${d}', public.apercu_du_devis('${d}') ->> 'empreinte', 5, 6)`;",
@@ -683,6 +685,16 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
     "for (const l of texte.split('\\n')) {",
     "const t = l.trim();",
     "if (t.startsWith('{') && t.includes('\"numero\"')) {",
+    "try { return JSON.parse(t); } catch {  }",
+    "}",
+    "}",
+    "return null;",
+    "}",
+    "const refaireV = (d, n) => `select public.refaire_devis('${d}', '${n}')`;",
+    "function reponseDeVersion(texte) {",
+    "for (const l of texte.split('\\n')) {",
+    "const t = l.trim();",
+    "if (t.startsWith('{') && t.includes('\"existante\"')) {",
     "try { return JSON.parse(t); } catch {  }",
     "}",
     "}",
@@ -743,7 +755,7 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
     "if (!/OP017/.test(s2.texte)) pb.push(`le second 20e devis n’a pas été refusé par OP017 : « ${premiereErreur(s2.texte)} »`);",
     "const n = q(`select count(*) from public.devis where quote_request_id = '${D_QA}'`);",
     "if (n !== '20') pb.push(`${n} devis liés à la demande au lieu de 20 : deux insertions simultanées ont compté chacune 19.`);",
-    "} else if (p.nom.startsWith('validation-') || p.nom === 'reponse-tardive') {",
+    "} else if (p.nom.startsWith('validation-') || p.nom.startsWith('refaire-') || p.nom === 'reponse-tardive') {",
     "const sur = async (b, o1, o2) => {",
     "const qb = (sql) => g.requete(sql, b);",
     "const premiere = g.session(b, o1, sortie(`${b === base ? 'a' : 'b'}.session-1`));",
@@ -900,6 +912,76 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
     "if (b.d2 <= 1000) pb.push('b) le retrait n’a pas attendu la modification.');",
     "const suiteB = q(`select coalesce((select suite from public.devis_suites where devis_id = '${V_D1}'), 'aucune')`);",
     "if (suiteB !== 'refuse') pb.push(`b) la réponse vaut ${suiteB} au lieu de refuse.`);",
+    "} else if (p.nom === 'refaire-deux-fois') {",
+    "const commeA = (sql) => `begin; set local role authenticated; set local request.jwt.claim.sub = '${V_A}'; ${sql}; commit;`;",
+    "q(`update public.devis set quote_request_id = '${V_QA}', generation = generation + 1 where id = '${V_D1}'`);",
+    "for (const d of [V_D1, V_D2, V_D3]) q(commeA(validerV(d)));",
+    "q(commeA(`insert into public.devis (pro_id, quote_request_id, generation) select '${V_A}', '${V_QA}', 1 from generate_series(1, 18)`));",
+    "const lies = q(`select count(*) from public.devis where quote_request_id = '${V_QA}'`);",
+    "if (lies !== '19') pb.push(`le décor a ${lies} devis liés à la demande au lieu de 19.`);",
+    "for (const [lettre, d, fin] of [['a', V_D1, 'commit'], ['b', V_D2, 'commit'], ['c', V_D3, 'rollback']]) {",
+    "const [n1, n2] = [V_N1, V_N2].map((n) => n.replace('00000000f', `0000000${lettre}f`));",
+    "const r = await sur(base, [...COMME_V, refaireV(d, n1), 'select pg_sleep(3)', fin], [...COMME_V, refaireV(d, n2), 'commit']);",
+    "const [v1, v2] = [reponseDeVersion(r.r1.texte), reponseDeVersion(r.r2.texte)];",
+    "if (r.r1.code !== 0 || !v1) pb.push(`${lettre}) la première a échoué : « ${premiereErreur(r.r1.texte)} »`);",
+    "if (r.r2.code !== 0 || !v2) pb.push(`${lettre}) la seconde a échoué : « ${premiereErreur(r.r2.texte)} »`);",
+    "if (r.d2 <= 1000) pb.push(`${lettre}) la seconde n’a pas attendu la première.`);",
+    "if (v1 && (v1.id !== n1 || v1.existante !== false)) pb.push(`${lettre}) la première n’a pas créé la version qu’elle proposait.`);",
+    "const garde = fin === 'commit' ? n1 : n2;",
+    "if (v2 && (v2.id !== garde || v2.existante !== (fin === 'commit'))) {",
+    "pb.push(fin === 'commit' ? `${lettre}) la seconde n’a pas rendu la version de la première.` : `${lettre}) la première annulée, la seconde n’a pas créé la sienne.`);",
+    "}",
+    "const [versions, lignes, id] = q(`select (select count(*) from public.devis where remplace_id = '${d}'), `",
+    "+ `(select count(*) from public.devis_lignes l join public.devis v on v.id = l.devis_id where v.remplace_id = '${d}'), `",
+    "+ `(select min(id::text) from public.devis where remplace_id = '${d}')`).split('\\t');",
+    "if (versions !== '1' || lignes !== '1' || id !== garde) pb.push(`${lettre}) ${versions} version(s), ${lignes} ligne(s) au lieu d’une version et d’une ligne.`);",
+    "}",
+    "const pleine = q(`select count(*) from public.devis where quote_request_id = '${V_QA}'`);",
+    "if (pleine !== '20') pb.push(`${pleine} devis liés à la demande au lieu de 20.`);",
+    "} else if (p.nom === 'refaire-contre-suppression') {",
+    "const commeA = (sql) => `begin; set local role authenticated; set local request.jwt.claim.sub = '${V_A}'; ${sql}; commit;`;",
+    "const temoin = (b, nom, quand, table) => {",
+    "g.requete(`create function public.${nom}() returns trigger language plpgsql as $f$ `",
+    "+ `begin ${table === 'devis' ? 'if new.remplace_id is not null then perform pg_sleep(3); end if; return new;' : 'perform pg_sleep(3); return old;'} end; $f$`, b);",
+    "g.requete(`create trigger zz_${nom} before ${quand} on public.${table} for each row execute function public.${nom}()`, b);",
+    "};",
+    "const suppression = 'select public.preparer_suppression_compte() is not null as suppr';",
+    "const resteDuCompte = (qb) => qb(`select (select count(*) from public.devis where pro_id = '${V_A}'), `",
+    "+ `(select count(*) from public.devis_lignes l where not exists (select 1 from public.devis d where d.id = l.devis_id)), `",
+    "+ `(select count(*) from public.users where id = '${V_A}')`);",
+    "q(commeA(validerV(V_D1)));",
+    "q(commeA(validerV(V_D2)));",
+    "temoin(base, 'essai_58_temoin_devis', 'insert', 'devis');",
+    "const a = await sur(base, [...COMME_V, refaireV(V_D1, V_N1), 'commit'], [...COMME_V, `delete from public.devis where id = '${V_D1}'`, 'commit']);",
+    "const va = reponseDeVersion(a.r1.texte);",
+    "if (a.r1.code !== 0 || !va || va.id !== V_N1) pb.push(`a) la nouvelle version a échoué : « ${premiereErreur(a.r1.texte)} »`);",
+    "if (a.r2.code !== 0 || !/^DELETE 1$/m.test(a.r2.texte)) pb.push(`a) l’ancien n’a pas été supprimé : « ${premiereErreur(a.r2.texte)} »`);",
+    "if (a.d2 <= 1000) pb.push('a) la suppression de l’ancien n’a pas attendu la copie : l’ancien n’est plus tenu.');",
+    "const [ancienA, lignesA, totalA] = q(`select (select count(*) from public.devis where id = '${V_D1}'), `",
+    "+ `(select count(*) from public.devis_lignes where devis_id = '${V_N1}'), `",
+    "+ `(select total_ht_centimes from public.devis where id = '${V_N1}')`).split('\\t');",
+    "if (ancienA !== '0') pb.push('a) l’ancien est toujours là.');",
+    "if (lignesA !== '1' || totalA !== '100000') pb.push(`a) la nouvelle version a ${lignesA} ligne(s) et un total de ${totalA} au lieu d’une ligne et 100000 : l’ancien est parti pendant la copie.`);",
+    "const b = await sur(base, [...COMME_V, refaireV(V_D2, V_N2), 'commit'], [...COMME_V, suppression, 'commit']);",
+    "if (b.r1.code !== 0 || !reponseDeVersion(b.r1.texte)) pb.push(`b) la nouvelle version a échoué : « ${premiereErreur(b.r1.texte)} »`);",
+    "if (b.r2.code !== 0) pb.push(`b) la suppression du compte a échoué : « ${premiereErreur(b.r2.texte)} »`);",
+    "if (b.d2 <= 1000) pb.push('b) la suppression du compte n’a pas attendu la copie.');",
+    "if (resteDuCompte(q) !== '0\\t0\\t0') pb.push(`b) après la suppression : ${resteDuCompte(q).replace(/\\t/g, ', ')} (devis, lignes orphelines, compte) au lieu de 0, 0, 0.`);",
+    "const baseC = `${base}_c`;",
+    "g.creerBase(baseC, decor);",
+    "try {",
+    "poser(baseC);",
+    "g.requete(commeA(validerV(V_D1)), baseC);",
+    "temoin(baseC, 'essai_58_temoin_users', 'delete', 'users');",
+    "const c = await sur(baseC, [...COMME_V, suppression, 'commit'], [...COMME_V, refaireV(V_D1, V_N1), 'commit']);",
+    "if (c.r1.code !== 0) pb.push(`c) la suppression du compte a échoué : « ${premiereErreur(c.r1.texte)} »`);",
+    "if (c.r2.code === 0) pb.push('c) une nouvelle version est née pendant la suppression du compte.');",
+    "else if (!/OP027/.test(c.r2.texte) || !c.r2.texte.includes(PHRASE_OP027)) pb.push(`c) la nouvelle version n’a pas été refusée par OP027 : « ${premiereErreur(c.r2.texte)} »`);",
+    "if (c.d2 <= 1000) pb.push('c) la nouvelle version n’a pas attendu la suppression du compte.');",
+    "if (resteDuCompte(c.qb) !== '0\\t0\\t0') pb.push(`c) après la suppression : ${resteDuCompte(c.qb).replace(/\\t/g, ', ')} (devis, lignes orphelines, compte) au lieu de 0, 0, 0.`);",
+    "} finally {",
+    "g.supprimerBase(baseC);",
+    "}",
     "} else {",
     "pb.push(`aucune branche ne joue « ${p.nom} » : la procédure n’a pas eu lieu.`);",
     "}",
@@ -918,7 +1000,7 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
   const djp = unique(jouer, 'async function jouerProcedure(');
   const fjp = djp < 0 ? -1 : jouer.indexOf('\n}\n', djp);
   const procedures = dv < 0 || djp < dv || fjp < 0 ? '' : forme(jouer.slice(dv, fjp + 2));
-  verifier('les outils des procédures P1 à P4 b (2c-3b-1) et le corps ENTIER de `jouerProcedure` — les oracles des dix procédures à deux '
+  verifier('les outils des procédures P1 à P4 b (2c-3b-1), R (2c-5a), V et V 2 (2c-5b), et le corps ENTIER de `jouerProcedure` — les oracles des douze procédures à deux '
     + 'sessions — : forme figée', procedures !== '' && procedures === fige(PROCEDURES),
   procedures === '' ? '« const COMME_V = [ » puis « async function jouerProcedure( » introuvables, ou là deux fois, ou dans le désordre'
     : ecart(procedures, fige(PROCEDURES)));
@@ -927,7 +1009,7 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
      branche dans `jouerProcedure` (figée ci-dessus). Un nom changé dans
      PROCEDURES_A_DEUX, et pas dans sa branche, ne jouait plus rien : la
      procédure passait au vert sans rien éprouver, et le compte des entrées
-     (`FIGES`) restait juste. Les noms sont donc figés (dix depuis 2c-5a), dans leur ordre ;
+     (`FIGES`) restait juste. Les noms sont donc figés (douze depuis 2c-5b), dans leur ordre ;
      en changer un se DÉCIDE, avec sa branche, dans le même commit. */
   const NOMS_DES_PROCEDURES = [
     'concurrence-sans-temoin', 'concurrence-avec-temoin', 'requete-tardive', 'plafond-par-demande',
@@ -940,9 +1022,14 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
        du client, à deux sessions — décidée ici, avec sa branche, dans le
        même commit. */
     'reponse-tardive',
+    /* V et V 2, à 2c-5b (étape 2 du plan) : « Faire une nouvelle version » à
+       deux sessions — deux appuis à la fois ; l'ancien, puis le compte,
+       supprimés pendant la copie. Décidées ici, avec leurs branches, dans le
+       même commit. */
+    'refaire-deux-fois', 'refaire-contre-suppression',
   ];
   const noms = PROCEDURES_A_DEUX.map((p) => p.nom);
-  verifier('`PROCEDURES_A_DEUX` porte EXACTEMENT ces dix noms, dans cet ordre — chacun choisit une branche de `jouerProcedure`',
+  verifier('`PROCEDURES_A_DEUX` porte EXACTEMENT ces douze noms, dans cet ordre — chacun choisit une branche de `jouerProcedure`',
     noms.length === NOMS_DES_PROCEDURES.length && noms.every((n, i) => n === NOMS_DES_PROCEDURES[i]),
     `reçu : ${noms.join(', ')}`);
 

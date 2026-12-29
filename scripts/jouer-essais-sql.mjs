@@ -201,6 +201,14 @@ export const ESSAIS = [
     annonce: { motif: /FIN — (\d+) refus attendus/ },
     audit: true,
   },
+  {
+    nom: 'essais-section-58',
+    raison: '« Faire une nouvelle version » (2c-5b) : deux anciens dont CHAQUE colonne est remplie, comparés d’après le '
+      + 'catalogue, l’ancien jamais écrit, le jour de Paris, OP027 et les six détails d’OP036, une seule version, la seconde '
+      + 'garde à la validation, la vie d’une version, l’horloge, la fiche et la liste, les gardes sans la RLS, le catalogue',
+    annonce: { motif: /FIN — (\d+) refus attendus/ },
+    audit: true,
+  },
   { nom: 'essais-suppression-compte', raison: 'le chemin de sortie, que 2c-3 fera passer par des devis figés' },
 ];
 
@@ -279,6 +287,10 @@ export const PROCEDURES_A_DEUX = [
   /* 2c-5a (cahier 2c-5 v2, §4.11, T12) : l'ÉCRITURE TARDIVE d'une réponse du
      client, à deux sessions, sur le décor des procédures de la validation. */
   { nom: 'reponse-tardive', titre: 'R : deux écritures conditionnées sur le MÊME `note_le` — la seconde attend, puis ne touche rien (UPDATE 0, puis DELETE 0)' },
+  /* 2c-5b (plan de 2c-5b, étape 2 ; ses corrections C1 à C3) : « Faire une
+     nouvelle version » à deux sessions, sur le même décor. */
+  { nom: 'refaire-deux-fois', titre: 'V : deux « nouvelle version » du MÊME devis à la fois, sur une demande à dix-neuf devis, puis sur un devis libre — la seconde attend, puis rend la MÊME version ; la première annulée, la seconde crée la sienne' },
+  { nom: 'refaire-contre-suppression', titre: 'V 2 : l’ancien, puis le compte, supprimés PENDANT la copie, et le compte supprimé d’abord — l’un attend l’autre ; la version garde ses lignes ; aucun interblocage' },
 ];
 
 /* --------------------------------------------------------------------------
@@ -322,6 +334,10 @@ const V_SQ = 'e5510000-0000-4000-8000-00000000b0a1';
 const V_D1 = 'd5510000-0000-4000-8000-0000000000d1';
 const V_D2 = 'd5510000-0000-4000-8000-0000000000d2';
 const V_D3 = 'd5510000-0000-4000-8000-0000000000d3';
+/* 2c-5b : les identifiants que deux téléphones proposent pour la nouvelle
+   version (procédures `refaire-…`). */
+const V_N1 = 'd5510000-0000-4000-8000-0000000000f1';
+const V_N2 = 'd5510000-0000-4000-8000-0000000000f2';
 const DECOR_VALIDATION = [
   `insert into public.preuves_siret (siret, denomination, est_ei, forme_juridique, est_siege, tva, adresse, code_postal, commune, `
     + `statut_diffusion, maj_insee, source, expire_le, pour_email) values ('00005502000010', 'ESSAIS 55 PROCEDURES', false, '5499', `
@@ -1259,6 +1275,18 @@ function reponseDeValidation(texte) {
   }
   return null;
 }
+/* 2c-5b : une nouvelle version demandée, et la réponse jsonb lue dans la
+   sortie de la session (`existante` n'est que dans celle-là). */
+const refaireV = (d, n) => `select public.refaire_devis('${d}', '${n}')`;
+function reponseDeVersion(texte) {
+  for (const l of texte.split('\n')) {
+    const t = l.trim();
+    if (t.startsWith('{') && t.includes('"existante"')) {
+      try { return JSON.parse(t); } catch { /* une autre ligne */ }
+    }
+  }
+  return null;
+}
 /* MINUIT À PARIS (critique m-3) : l'empreinte porte le jour de Paris ; deux
    sessions de part et d'autre d'un minuit de Paris ne valideraient pas la même
    photo, et l'année de deux numéros pourrait différer. À moins de 15 s du
@@ -1319,7 +1347,7 @@ async function jouerProcedure(g, decor, p, sorties) {
       if (!/OP017/.test(s2.texte)) pb.push(`le second 20e devis n’a pas été refusé par OP017 : « ${premiereErreur(s2.texte)} »`);
       const n = q(`select count(*) from public.devis where quote_request_id = '${D_QA}'`);
       if (n !== '20') pb.push(`${n} devis liés à la demande au lieu de 20 : deux insertions simultanées ont compté chacune 19.`);
-    } else if (p.nom.startsWith('validation-') || p.nom === 'reponse-tardive') {
+    } else if (p.nom.startsWith('validation-') || p.nom.startsWith('refaire-') || p.nom === 'reponse-tardive') {
       /* P1 à P4 (cahier 2c-3b v2, §3.10). Aucun oracle ne juge une durée
          (m-2) : « a attendu » est un booléen (> 1 s), l'ordre et les
          résultats sont jugés ; aucun ne porte un numéro ni une année (CT-2). */
@@ -1506,6 +1534,95 @@ async function jouerProcedure(g, decor, p, sorties) {
         if (b.d2 <= 1000) pb.push('b) le retrait n’a pas attendu la modification.');
         const suiteB = q(`select coalesce((select suite from public.devis_suites where devis_id = '${V_D1}'), 'aucune')`);
         if (suiteB !== 'refuse') pb.push(`b) la réponse vaut ${suiteB} au lieu de refuse.`);
+      } else if (p.nom === 'refaire-deux-fois') {
+        /* V (2c-5b, plan §1, C3) : deux téléphones proposent chacun SON
+           identifiant, en même temps. a) D1 est lié à la demande de P, qui a
+           dix-neuf devis : la seconde attend le verrou d'OP017, puis compte
+           le vingtième que la première vient de créer — elle serait refusée à
+           tort (« demande pleine ») si la version qui existe n'était pas
+           relue avant tout refus. b) D2, sans lien : la seconde attend
+           l'index unique, puis relit ; un index qui ne serait plus unique
+           laisserait DEUX versions. c) D3, la première ANNULÉE : la seconde
+           crée la sienne. */
+        const commeA = (sql) => `begin; set local role authenticated; set local request.jwt.claim.sub = '${V_A}'; ${sql}; commit;`;
+        q(`update public.devis set quote_request_id = '${V_QA}', generation = generation + 1 where id = '${V_D1}'`);
+        for (const d of [V_D1, V_D2, V_D3]) q(commeA(validerV(d)));
+        q(commeA(`insert into public.devis (pro_id, quote_request_id, generation) select '${V_A}', '${V_QA}', 1 from generate_series(1, 18)`));
+        const lies = q(`select count(*) from public.devis where quote_request_id = '${V_QA}'`);
+        if (lies !== '19') pb.push(`le décor a ${lies} devis liés à la demande au lieu de 19.`);
+        for (const [lettre, d, fin] of [['a', V_D1, 'commit'], ['b', V_D2, 'commit'], ['c', V_D3, 'rollback']]) {
+          const [n1, n2] = [V_N1, V_N2].map((n) => n.replace('00000000f', `0000000${lettre}f`));
+          const r = await sur(base, [...COMME_V, refaireV(d, n1), 'select pg_sleep(3)', fin], [...COMME_V, refaireV(d, n2), 'commit']);
+          const [v1, v2] = [reponseDeVersion(r.r1.texte), reponseDeVersion(r.r2.texte)];
+          if (r.r1.code !== 0 || !v1) pb.push(`${lettre}) la première a échoué : « ${premiereErreur(r.r1.texte)} »`);
+          if (r.r2.code !== 0 || !v2) pb.push(`${lettre}) la seconde a échoué : « ${premiereErreur(r.r2.texte)} »`);
+          if (r.d2 <= 1000) pb.push(`${lettre}) la seconde n’a pas attendu la première.`);
+          if (v1 && (v1.id !== n1 || v1.existante !== false)) pb.push(`${lettre}) la première n’a pas créé la version qu’elle proposait.`);
+          const garde = fin === 'commit' ? n1 : n2;
+          if (v2 && (v2.id !== garde || v2.existante !== (fin === 'commit'))) {
+            pb.push(fin === 'commit' ? `${lettre}) la seconde n’a pas rendu la version de la première.` : `${lettre}) la première annulée, la seconde n’a pas créé la sienne.`);
+          }
+          const [versions, lignes, id] = q(`select (select count(*) from public.devis where remplace_id = '${d}'), `
+            + `(select count(*) from public.devis_lignes l join public.devis v on v.id = l.devis_id where v.remplace_id = '${d}'), `
+            + `(select min(id::text) from public.devis where remplace_id = '${d}')`).split('\t');
+          if (versions !== '1' || lignes !== '1' || id !== garde) pb.push(`${lettre}) ${versions} version(s), ${lignes} ligne(s) au lieu d’une version et d’une ligne.`);
+        }
+        const pleine = q(`select count(*) from public.devis where quote_request_id = '${V_QA}'`);
+        if (pleine !== '20') pb.push(`${pleine} devis liés à la demande au lieu de 20.`);
+      } else if (p.nom === 'refaire-contre-suppression') {
+        /* V 2 (2c-5b, plan §1, C1 et C2). Un témoin fait dormir la copie 3 s
+           juste AVANT l'insertion de l'en-tête (le dernier des déclencheurs
+           d'avant) : l'ancien est déjà tenu, la clé vers la fiche de
+           l'entreprise n'est pas encore vérifiée. Posé après, l'interblocage
+           ne se reproduit pas (mesuré). a) l'ANCIEN supprimé pendant ce
+           sommeil : sans le verrou de `refaire_devis` sur lui, la nouvelle
+           version naît à ZÉRO ligne. b) le COMPTE supprimé pendant ce
+           sommeil : sans la fiche prise d'abord, les deux s'interbloquent
+           (40P01). c) l'ordre inverse, le compte d'abord (le témoin de
+           P4 b) : la copie attend, puis OP027. */
+        const commeA = (sql) => `begin; set local role authenticated; set local request.jwt.claim.sub = '${V_A}'; ${sql}; commit;`;
+        const temoin = (b, nom, quand, table) => {
+          g.requete(`create function public.${nom}() returns trigger language plpgsql as $f$ `
+            + `begin ${table === 'devis' ? 'if new.remplace_id is not null then perform pg_sleep(3); end if; return new;' : 'perform pg_sleep(3); return old;'} end; $f$`, b);
+          g.requete(`create trigger zz_${nom} before ${quand} on public.${table} for each row execute function public.${nom}()`, b);
+        };
+        const suppression = 'select public.preparer_suppression_compte() is not null as suppr';
+        const resteDuCompte = (qb) => qb(`select (select count(*) from public.devis where pro_id = '${V_A}'), `
+          + `(select count(*) from public.devis_lignes l where not exists (select 1 from public.devis d where d.id = l.devis_id)), `
+          + `(select count(*) from public.users where id = '${V_A}')`);
+        q(commeA(validerV(V_D1)));
+        q(commeA(validerV(V_D2)));
+        temoin(base, 'essai_58_temoin_devis', 'insert', 'devis');
+        const a = await sur(base, [...COMME_V, refaireV(V_D1, V_N1), 'commit'], [...COMME_V, `delete from public.devis where id = '${V_D1}'`, 'commit']);
+        const va = reponseDeVersion(a.r1.texte);
+        if (a.r1.code !== 0 || !va || va.id !== V_N1) pb.push(`a) la nouvelle version a échoué : « ${premiereErreur(a.r1.texte)} »`);
+        if (a.r2.code !== 0 || !/^DELETE 1$/m.test(a.r2.texte)) pb.push(`a) l’ancien n’a pas été supprimé : « ${premiereErreur(a.r2.texte)} »`);
+        if (a.d2 <= 1000) pb.push('a) la suppression de l’ancien n’a pas attendu la copie : l’ancien n’est plus tenu.');
+        const [ancienA, lignesA, totalA] = q(`select (select count(*) from public.devis where id = '${V_D1}'), `
+          + `(select count(*) from public.devis_lignes where devis_id = '${V_N1}'), `
+          + `(select total_ht_centimes from public.devis where id = '${V_N1}')`).split('\t');
+        if (ancienA !== '0') pb.push('a) l’ancien est toujours là.');
+        if (lignesA !== '1' || totalA !== '100000') pb.push(`a) la nouvelle version a ${lignesA} ligne(s) et un total de ${totalA} au lieu d’une ligne et 100000 : l’ancien est parti pendant la copie.`);
+        const b = await sur(base, [...COMME_V, refaireV(V_D2, V_N2), 'commit'], [...COMME_V, suppression, 'commit']);
+        if (b.r1.code !== 0 || !reponseDeVersion(b.r1.texte)) pb.push(`b) la nouvelle version a échoué : « ${premiereErreur(b.r1.texte)} »`);
+        if (b.r2.code !== 0) pb.push(`b) la suppression du compte a échoué : « ${premiereErreur(b.r2.texte)} »`);
+        if (b.d2 <= 1000) pb.push('b) la suppression du compte n’a pas attendu la copie.');
+        if (resteDuCompte(q) !== '0\t0\t0') pb.push(`b) après la suppression : ${resteDuCompte(q).replace(/\t/g, ', ')} (devis, lignes orphelines, compte) au lieu de 0, 0, 0.`);
+        const baseC = `${base}_c`;
+        g.creerBase(baseC, decor);
+        try {
+          poser(baseC);
+          g.requete(commeA(validerV(V_D1)), baseC);
+          temoin(baseC, 'essai_58_temoin_users', 'delete', 'users');
+          const c = await sur(baseC, [...COMME_V, suppression, 'commit'], [...COMME_V, refaireV(V_D1, V_N1), 'commit']);
+          if (c.r1.code !== 0) pb.push(`c) la suppression du compte a échoué : « ${premiereErreur(c.r1.texte)} »`);
+          if (c.r2.code === 0) pb.push('c) une nouvelle version est née pendant la suppression du compte.');
+          else if (!/OP027/.test(c.r2.texte) || !c.r2.texte.includes(PHRASE_OP027)) pb.push(`c) la nouvelle version n’a pas été refusée par OP027 : « ${premiereErreur(c.r2.texte)} »`);
+          if (c.d2 <= 1000) pb.push('c) la nouvelle version n’a pas attendu la suppression du compte.');
+          if (resteDuCompte(c.qb) !== '0\t0\t0') pb.push(`c) après la suppression : ${resteDuCompte(c.qb).replace(/\t/g, ', ')} (devis, lignes orphelines, compte) au lieu de 0, 0, 0.`);
+        } finally {
+          g.supprimerBase(baseC);
+        }
       } else {
         /* Banc de 2c-3b-1 (AT-H1) : un nom changé dans PROCEDURES_A_DEUX
            sans sa branche ne jouait plus RIEN, et la procédure passait au
