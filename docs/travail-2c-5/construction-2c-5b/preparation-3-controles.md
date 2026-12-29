@@ -167,12 +167,12 @@ Et OP036 doit avoir SA vérification, jumelle de 2c-5a.c : les phrases levées
 par `schema.sql` (section 58) égales, octet pour octet et dans les deux sens,
 à une constante d'`erreurs.js`. **Attention au motif de lecture** : celui de
 2c-5a.c attend `raise exception '…' [, args] using errcode = 'OP035', detail =
-'…'` ; `ancien_accepte` a DEUX arguments sur leur ligne. MESURÉ sur le
-prototype : le même motif, avec OP036, lit les SEPT levées — six détails, et
-`non_valide` levé deux fois (le déclencheur, et `refaire_devis` avant de
-copier ; la phrase doit y être la même). Le contrôle compare donc des
-ENSEMBLES de couples (détail, phrase), compte les levées, et dit dans quelle
-fonction est chacune.
+'…'` ; `ancien_accepte` a DEUX arguments sur leur ligne. MESURÉ : le même
+motif, avec OP036, les lit toutes — sept levées dans mon prototype (`non_valide`
+y était levé deux fois), SIX dans celui de la préparation 1, qui fait foi : une
+par détail. Le contrôle compare des ENSEMBLES de couples (détail, phrase), exige
+le nombre de levées, et dit dans quelle fonction est chacune (trois dans
+`tient_la_version_du_devis`, trois dans `refaire_devis`).
 
 ## 3. Les parités, les essais, la démonstration
 
@@ -206,9 +206,12 @@ or `verifier-devis` l'exige (§1). MESURÉ sur le clone :
 
 ### 3.3 `parite-cas-validation` : quarante gestes de plus, joués (MESURÉ)
 
-Prototype joué sur le clone, par les VRAIES fonctions de la base (section 58
-prototype) puis par des jumeaux provisoires : **115 → 155 gestes**, tous rendus
-comme attendu, `--verifier` vert, 3,4 s au lieu de 2,7 s.
+Prototype joué sur le clone, par les VRAIES fonctions de la base : **115 → 155
+gestes**, tous rendus comme attendu, `--verifier` vert, 3,4 s au lieu de 2,7 s.
+Rejoué ensuite avec le SQL EXACT de la préparation 1 (§2.2, copié depuis son
+fichier) : les mêmes 155 gestes, et ses deux corrections s'y voient — `statut`
+dans la réponse (`remis` pour une version déjà validée), et les trois faits « non
+repris » rendus aussi au second appel (E1).
 
 **Ce que les quarante gestes jouent** (à reprendre, dans cet ordre) :
 
@@ -285,7 +288,8 @@ CONTRÔLES en exigent :
 
 C'est le piège le plus proche. MESURÉ sur le HEAD propre, l'horloge avancée par
 `faketime` : les **60 contrôles restent verts** au 02/01/2027 et au 20/01/2027
-(code 0). Trois choses, elles, ne le sont pas :
+(code 0), et les **51 entrées d'`essais-sql`** au 02/01/2027 (code 0). Trois
+choses, elles, demandent un geste :
 
 1. **`mesure-devis` écrit `DEV-2026-0001` … `DEV-2026-0005` en dur** (l. 11424 à
    12555 : la suppression, la bande, « En attente », « Ses devis », la validation
@@ -327,3 +331,210 @@ commit :
 | `verifier-devis` l. 18449-18545 | 41 cartes, 37 graines, 31 réponses, 33 numéros de l'an dernier, le rang suivant 5 |
 | `mesure-devis` l. 11410-11414, 12446-12555 | « 37 validés, dont 2 documents à ranger », « Acceptés (29) » et « (30) », « Sans suite (2) » |
 | `lire-exports` `MARQUES_DE_DEVELOPPEMENT` (l. 197-290) | une marque pour la graine neuve : une CHAÎNE du code (son identifiant, une désignation), jamais dans un gabarit `${…}` (la leçon B1 de M0) |
+
+---
+
+## 4. Le poids, `lire-exports`, `mesure-devis`
+
+### 4.1 Le poids : rien à demander
+
+| | octets |
+|---|---|
+| le `.hbc` iOS publié après 2c-5a | 8 270 116 |
+| l'alarme (`PLAFOND_HBC_IOS`, `lire-exports.mjs:175`) | 8 327 733 |
+| la marge aujourd'hui | **57 617** |
+| 2c-5b, estimé par le cahier (§11) | 10 000 à 20 000 |
+| la marge après 2c-5b (DÉDUIT) | 37 600 à 47 600 |
+
+Bien au-dessus des 15 000 octets où l'on prévient le propriétaire AVANT de
+continuer. L'estimation n'est pas une mesure : la taille du `.hbc` n'est pas
+additive (un seul littéral peut la déplacer de 11 000 octets, M1). 2c-5a était
+estimée à 28 000 à 45 000. **À mesurer après chaque commit qui touche `src/`**, à
+conditions égales : le vrai `node_modules`, `--clear`, un `TMPDIR` sous
+`/dev/shm`, le même d'une mesure à l'autre.
+
+Le SQL, les essais, les jumeaux et les graines ne pèsent rien : `devis-demo.js` ne
+se charge que dans la branche `if (__DEV__)`.
+
+### 4.2 `scripts/lire-exports.mjs` (sur GitHub seulement)
+
+- `ORACLES_UTF16` (l. 130) : **un texte de 2c-5b, avec un accent** — « Préparer la
+  nouvelle version ». Hermes range en UTF-16 une chaîne qui a un caractère hors
+  ASCII, et un octet par caractère sinon : « Faire une nouvelle version » (aucun
+  accent) n'y serait JAMAIS trouvée, et le contrôle rougirait à tort ;
+- `MARQUES_DE_DEVELOPPEMENT` (l. 197) : la graine neuve (§3.6) ;
+- le plafond et le seuil ne bougent pas (`verifier-atelier` les tient aussi).
+
+### 4.3 `scripts/mesure-devis.mjs`
+
+- **d'abord les numéros écrits en dur** (§3.5) ;
+- **la section neuve « 2c-5b »** se place après « 2c-5a » (l. 12407) et avant
+  « Pour le remettre passe au VERT » (l. 12586). Son contenu : préparation 2, §11.
+  Elle doit porter, en plus, les trois parcours que le banc de 2c-5a a montrés
+  aveugles : la version VALIDÉE dans la même séance (la famille « il manque
+  devisId »), la réponse perdue puis la reprise (E1), le passage d'une fiche à
+  l'autre (E5) ;
+- ses attendus sont des chaînes ÉCRITES, jamais la constante importée du code
+  (deux phrases permutées dans le code le seraient aussi dans la mesure : 29/10).
+
+La mesure est hors de `npm run verifier` et de GitHub : au banc de 2c-5a, elle ne
+voyait que 5 des 20 défauts restés verts. Elle ne remplace aucune vérification.
+
+---
+
+## 5. Les leçons de 2c-5a, et le trou que 2c-5b rouvrirait
+
+Le banc de 2c-5a a laissé passer 20 défauts sur 94 ; la relecture a trouvé un
+grave et cinq moyens de plus. Chaque ligne dit où 2c-5b recommence, et la
+vérification à écrire DANS LE MÊME COMMIT que le code (les noms `5b.x` sont des
+propositions).
+
+| la leçon | le trou que 2c-5b rouvre | la vérification, dès le premier commit |
+|---|---|---|
+| 18 des 20 défauts vivaient dans la **colle** : `OpusApp`, le composant, le rendu | `faireUneNouvelleVersion`, `VersionDuDevis.js`, les deux lignes de la fiche, le bloc de la saisie | **5b.h** : le VRAI corps du geste, pris dans l'arbre et exécuté (le modèle de 2c-5a.n) ; **5b.i** : `VersionDuDevis.js` figé ENTIER, comme `VoletEnvoi.js` (4b.19) |
+| les **bords** des fonctions pures n'étaient pas joués (dernier jour, « 29 comptés, 0 affichés ») | `boutonDeLaVersion`, `corpsDeLaVersion`, `phrasesDeLaVersion`, les mentions | **5b.g** : le dernier jour et le lendemain ; noté refusé ; 0, 1 et 2 urgences ; `true`, `false` et vide ; ancien supprimé ; rangement jamais lu |
+| huit défauts de la base n'étaient vus que par l'essai, donc par GitHub | `refaire_devis`, `tient_la_version_du_devis` ; `rangement_du_devis` et `mes_devis_en_liste` recréées | **5b.c** : les deux premières entrent dans `FORMES_57` (l. 26147) EN TOUTES LETTRES ; les deux autres recopiées en le disant |
+| une contrainte fausse passait (D8, D9) | `devis_remplace_check`, `idx_devis_remplace` (UNIQUE et PARTIEL), le droit `insert (remplace_id)` seul, le `revoke` de `refaire_devis` | **5b.d** : les quatre en entier, lus dans `schema.sql` |
+| la **parité** ne contenait pas le cas (N-S30) | §3.3 | les quarante gestes, et leurs gardes de couverture ; le §6 mesure ce qu'elle ne voit PAS |
+| **minuit** (E-1, le seul grave) : une fiche restée ouverte écrivait la veille | aucune date de 2c-5b ne vient du téléphone : le numéro et le jour de l'ancien sont copiés par la base. Seul le corps de la confirmation dit un jour | **5b.g** : « jusqu'au » se juge avec `rangement.jour`, jamais l'horloge ; **5b.h** : aucun `new Date(` dans le geste |
+| quitter la fiche **pendant** l'écriture (CODE-2) | l'appel peut durer 20 s, et il OUVRE un écran à la fin : l'artisan serait arraché à ce qu'il fait | **5b.h** : fiche quittée → rien ne s'ouvre, un bandeau, la liste relue |
+| **un état pas encore lu** pris pour un état (CODE-3) | un bouton « Faire… » pendant la lecture ; une phrase « (supprimé d’Opus) » sur une lecture ratée | **5b.g** : `lecture` et `illisible` → rien ; « supprimé » seulement si la base a rendu `existe: false` |
+| une phrase **affirmait trop** (DROIT-A1) | `versionCorps` promet « jusqu’au » une date passée ; `urgencesRetirees` annonce une perte qui n'a pas lieu (préparation 2, E2 et E3) | **5b.a** : chaque texte écrit en toutes lettres, et relu contre chaque état |
+| « il manque devisId » (21/12) : un essai qui ne part que de devis déjà en base ne voit pas un état né dans la séance | la version est validée dans la séance où elle naît | **5b.h**, et `mesure-devis` |
+| le **cliquet du linter** refusait cinq défauts à lui seul : une garde qui se consomme | — | ne jamais compter dessus : au banc, un défaut vu par lui seul est VERT |
+| une vérification qui **plante** n'est pas une vérification qui refuse (C3b) | toute fonction appelée avec `null` | l'appeler sous la garde `sansLever` |
+| un texte changé AVEC sa copie passe tout (C2) | les textes neufs | aucune machine ne le voit : ils se montrent au propriétaire |
+| F.13 rougissait à une date (CTL-1) | §3.5 | rejouer les contrôles ET les essais sous `faketime`, au 02/01 et au 20/01 |
+
+Et deux de méthode : la vérification « Relire » mesure de vraies millisecondes et
+rougit quand plusieurs contrôles tournent ensemble (la rejouer seule avant
+d'accuser) ; et un sabotage se juge à la vérification qui le refuse, jamais au code
+de sortie seul.
+
+---
+
+## 6. Le banc de 2c-5b : soixante-quatre sabotages
+
+### 6.1 Ceux de la base, DÉJÀ JOUÉS contre la parité (MESURÉ)
+
+Trente-cinq défauts posés un par un dans le SQL de la préparation 1, dans le clone,
+puis `generer-cas-validation --verifier` : **19 refusés, 16 restés VERTS.** La
+parité ne suffit donc pas : la dernière colonne dit qui doit refuser les seize.
+« Forme » veut dire 5b.c, la forme figée dans `verifier-devis`.
+
+| n° | le défaut posé | la parité | qui doit le refuser |
+|---|---|---|---|
+| S31a | copie « Oui » au bâtiment neuf | refusé | essai ; forme |
+| S31b | copie la marque « réparation urgente » | refusé | essai ; forme |
+| S31c | copie « À la signature » | refusé | essai ; forme |
+| B1 | efface aussi « Dès le 8e jour » (`false` devient vide) | **VERT** | essai : un ancien à `false` ; forme |
+| B2 | efface aussi « Non » au bâtiment neuf | **VERT** | essai : idem ; forme |
+| S32a | oublie `dechets_lieux` | **VERT** | essai : un ancien dont CHAQUE colonne est remplie ; 5b.e (la classification) |
+| S32b | oublie la réduction en euros (celle en % est jouée) | **VERT** | essai : DEUX anciens, un par forme ; 5b.e |
+| S32c | oublie la durée de validité | refusé | essai ; 5b.e |
+| S32d | oublie le témoin de « à quel titre » | refusé | essai ; 5b.e |
+| S32e | oublie le lien vers la demande | refusé | essai ; 5b.e |
+| S32f | oublie « Offert » | refusé | essai ; 5b.e |
+| S32g | oublie « fourniture non comprise » | **VERT** | essai ; 5b.e |
+| S32h | échange deux colonnes de même type (adresse et ville) | **VERT** | essai : des valeurs toutes DIFFÉRENTES ; forme |
+| S33 | refait un devis noté accepté | refusé | essai (`accepte`) ; 5b.g (aucun bouton) |
+| S34 | laisse passer OP020 tel quel | refusé | essai (`blocage`, aucune ligne laissée) |
+| S36 | prend le numéro de l'appelant | **VERT** | essai (42501 par l'API ; et l'insertion par le propriétaire de la table) ; forme |
+| S37 | l'index de `remplace_id` non unique | **VERT** | procédure `refaire-deux-fois` ; 5b.d |
+| S38a | ne cherche plus la version existante d'abord | refusé | essai ; forme |
+| S38b | …et l'index non unique | refusé | essai |
+| S44 | l'horloge de la copie en avance d'une heure | **VERT** | **mutation équivalente** : le téléphone lit l'horloge et écrit « lue + 1 » (LU `file-ecriture.js:439`). Le vrai défaut à poser : une ligne dont l'horloge DÉPASSE celle de l'en-tête sans que le recalcul la remonte |
+| S46 | la seconde garde retirée | refusé | essai (BASE-2) ; forme |
+| S47 | la seconde garde aux seuls appels imbriqués | refusé | essai, par `valider_devis` |
+| S48 | l'ordre des lignes non renuméroté | refusé | essai |
+| B3 | l'ordre sans le départage par `id` | **VERT** | essai : des `ordre` égaux dont les `id` sont rangés À L'ENVERS de leur création ; forme |
+| B4 | les « non repris » à zéro pour une version existante (E1) | refusé | essai (deux appels, la même réponse) |
+| B5 | refait un brouillon | refusé | essai (`non_valide`) |
+| B6 | une autre phrase pour le devis d'un autre | refusé | essai (la même qu'un devis inventé) ; `verifier-devis`, phrases d'OP027 |
+| B7 | le jour de l'ancien pris en UTC | **VERT** | essai : `remis_le` à 23 h 30 UTC, l'hiver ET l'été ; forme |
+| B8 | le lien se change en modification | **VERT** | essai (par le propriétaire de la table ; le client, lui, n'a pas le droit) ; forme |
+| B9 | la fiche de l'entreprise pas verrouillée | **VERT** | la seconde procédure de la préparation 1 (compte supprimé pendant la copie) ; forme |
+| B10 | l'ancien pas verrouillé | **VERT** | procédure : l'ancien supprimé pendant la copie ; forme |
+| B11 | `security definer` | **VERT** | `verifier-devis`, `-legal` et `-lectures`, par leurs listes fermées (MESURÉ : les trois rougissent) ; essai (catalogue) |
+| B12 | `anon` peut l'appeler (le `revoke` retiré) | **VERT** | essai (catalogue). **Aucun contrôle de texte ne le voit aujourd'hui** (MESURÉ sur `-devis`, `-legal`, `-lectures`, `-portes`) : à mettre dans 5b.d |
+| B13 | la réduction oubliée, donc un total faux | refusé | essai (totaux égaux) |
+| B14 | `statut` absent de la réponse | refusé | 5b.f (l'issue sans `statut`) |
+
+> **Ce que ce tableau dit à l'essai neuf** : son ancien devis doit remplir CHAQUE
+> colonne de `devis` et de `devis_lignes` d'une valeur différente de son défaut ET
+> de ses voisines, en DEUX exemplaires (réduction et acompte en %, puis en euros ;
+> `true`, puis `false`) ; et la comparaison se fait colonne par colonne depuis le
+> CATALOGUE, pour qu'une colonne ajoutée demain rougisse (S32, forme 2).
+
+### 6.2 Ceux du téléphone, à poser après la construction
+
+| n° | le défaut à poser | qui doit le refuser |
+|---|---|---|
+| S32 bis | une colonne ajoutée à `devis` sans être classée | 5b.e, calculée depuis `schema.sql` |
+| E01 | « Faire une nouvelle version » montré sur un devis noté accepté | 5b.g ; `mesure-devis` |
+| E02 | « Faire… » au lieu d'« Ouvrir… » quand une version existe | 5b.g |
+| E03 | un bouton pendant la lecture, ou sur un rangement illisible | 5b.g |
+| E04 | « Ouvrir » caché sur un ancien ACCEPTÉ qui a une version | 5b.g |
+| E05 | la phrase « il peut encore l’accepter jusqu’au » sur une validité finie | 5b.g |
+| E06 | …ou sur un devis noté refusé | 5b.g |
+| E07 | …ou jugée avec l'horloge du téléphone | 5b.g, dans trois fuseaux (le modèle de 2c-5a.w) |
+| E08 | « 1 lignes », ou la phrase à zéro urgence | 5b.g |
+| E09 | la phrase « non repris » reste après que l'artisan a répondu « Non » | 5b.g (vide, et pas « pas vrai ») |
+| E10 | « (supprimé d’Opus) » sur une lecture ratée | 5b.g |
+| E11 | la confirmation sautée : un appui prépare tout de suite | 5b.i ; `mesure-devis` |
+| E12 | un identifiant neuf à chaque essai | 5b.h (deux appels, le même) |
+| E13 | l'identifiant gardé après la réussite | 5b.h |
+| E14 | le verrou du devis jamais rendu après un échec | 5b.h (chaque issue) |
+| E15 | la fiche quittée : la saisie s'ouvre quand même | 5b.h |
+| E16 | une version déjà VALIDÉE ouverte dans la saisie | 5b.h (la porte unique, avec `statut`) |
+| E17 | « Mes devis » pas relu après une version faite | 5b.h |
+| E18 | une coupure dite « rien n’a été préparé » | 5b.f ; 5b.a |
+| E19 | OP036 proposé en « Réessayer » | 2c-5a.c et la liste des refus, retournées (§2.5) ; `verifier-etats` |
+| E20 | OP036 pendant la validation rangé « à réessayer » | 5b.l (la chaîne, faite tourner avec ce refus) |
+| E21 | la fiche sans `key` : l'échec de l'ancienne reste sur la neuve | 5b.i ; `mesure-devis` |
+| E22 | un appel d'`api` posé directement dans la fiche | 4b.19 |
+| E23 | « Envoyer » poussé sous le bouton de la version | 4b.17 ; `mesure-devis` à 320 × 568 |
+| E24 | la mention de la carte absente de son étiquette parlée | 5b.g (`libelleCarteDevis`) |
+| E25 | le jumeau qui consomme un numéro sur `ancien_accepte` | la parité (le rang qui suit) |
+| E26 | un mot changé dans la phrase de la CGU, ou sa place | `verifier-legal` (mot pour mot ; l'adjacence) |
+| E27 | la `VERSION` des conditions pas montée | `verifier-legal` (S64, N24, section 2c-5b) |
+| E28 | la collecte sans « le numéro et la date du devis » | `verifier-legal` (colonne par colonne) |
+
+Soit 35 + 29 = **64 défauts, dont 35 déjà joués** contre la parité. S7 (la borne
+`caduc`) est sans objet : la réponse à Q3 est A.
+
+### 6.3 Les neutralisations
+
+Le défaut ET sa vérification retirés ensemble. Celles du cahier : S31, S34, S46.
+À ajouter, parce que leur défaut est grave ou n'a qu'une garde : S32a, S37, B1,
+B10, B12, E05, E12, E15, E20, E21. Une neutralisation qui reste verte dit que la
+vérification est la SEULE garde : lui en donner une seconde quand le défaut est
+grave.
+
+### 6.4 La méthode
+
+Un `git clone` sous `/dev/shm`, `node_modules` en lien ; un sabotage à la fois ; un
+sabotage qui ne se pose pas s'arrête et le dit (le motif compté) ; la passe rapide
+puis, pour chaque VERT, le passage complet ; `git clean -fd -e node_modules` entre
+deux. Pour la base, une grappe à soi (`PGHOST`, `PGPORT`, `PGUSER` dans le MÊME
+appel que le générateur).
+
+### 6.5 Juger un texte neuf par la vraie règle de vocabulaire
+
+Un script de quelques lignes, à lancer avant de montrer un texte au propriétaire
+ou d'écrire la moindre exception. Il prend la règle DANS `verifier-legal.mjs` (rien
+n'est recopié) :
+
+```js
+import { readFileSync } from 'node:fs';
+const src = readFileSync('/home/user/opus-project/scripts/verifier-legal.mjs', 'utf8');
+const a = src.indexOf("  const L5 = '(?<!"); const b = src.indexOf('  const fautes2c5 = [];');
+const refuses = Function(`${src.slice(a, b)}; return passagesRefuses;`)();
+for (const [cle, texte] of Object.entries({ /* les textes neufs */ })) {
+  const r = refuses(cle, texte); if (r.length) console.log(cle, r);
+}
+console.log(refuses('témoin', 'Le contrat est conclu.').length ? 'le témoin est refusé' : 'LA RÈGLE NE VOIT RIEN');
+```
+
+Le témoin compte : un script qui ne refuse rien ne prouve rien. (Les deux bornes,
+`const L5` et `const fautes2c5`, sont aux lignes 5500 et 5582 aujourd'hui.)
