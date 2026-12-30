@@ -2602,9 +2602,14 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
        Étape 2c-5a (cahier 2c-5 v2 §6.1), CHANGÉE EN LE DISANT : une phrase
        après celle du compteur, « Une réponse que vous notez suit son
        devis. », sans aucune durée (Q6 = A). Rien d'autre (empreinte
-       d'avant : d93e2e03…). Gardée en toutes lettres par « Étape 2c-5a ». */
+       d'avant : d93e2e03…). Gardée en toutes lettres par « Étape 2c-5a ».
+       Étape 2c-5b (plan 2c-5b, étape 6), CHANGÉE EN LE DISANT : une phrase
+       après elle, approuvée mot pour mot le 29/12/2026 — « Une nouvelle
+       version garde le numéro et la date du devis auquel elle fait suite,
+       même si vous le supprimez. » Rien d'autre (empreinte d'avant :
+       83c6923a…). Gardée en toutes lettres par « Étape 2c-5b ». */
     'CONFIDENTIALITE:Combien de temps': [section(CONFIDENTIALITE, 'Combien de temps').split(CE_QUI_RESTE_EN_LIGNE).join('[CE_QUI_RESTE_EN_LIGNE]'),
-      '83c6923ab1080e28304ec50125bc7233e3f8832aef975b069c0cfcd2ff4140d3'],
+      '669a3a736029adb5ed7b8134baab56a077cd46d5efd916db6c6fe95ed6f853d3'],
     /* Étape M2 (05/12/2026) : « Vos droits » sert `EXCLUSIONS_DE_L_EXPORT`
        telle quelle, qui gagne l'exception d'un fichier retiré (plus bas) ;
        rien d'autre (empreinte d'avant : 5601e935…).
@@ -2741,9 +2746,15 @@ console.log('\nLa position du téléphone : la promesse et le paquet ne se contr
        de quelle façon, et la date à laquelle Opus a enregistré votre note ».
        Rien d'autre (empreinte d'avant : ae25609c…, celle de 2c-3b-4b).
        Gardée en toutes lettres par « Étape 2b-6 » (la phrase des devis,
-       entière) et « Étape 2c-5a » (colonne par colonne). */
+       entière) et « Étape 2c-5a » (colonne par colonne).
+       Étape 2c-5b (cahier 2c-5 v2 §6.1 ; plan 2c-5b, étape 6), CHANGÉE EN LE
+       DISANT : à la fin de la même phrase, avant son point, « et, pour une
+       nouvelle version, le numéro et la date du devis auquel elle fait
+       suite ». Rien d'autre (empreinte d'avant : cda3cc72…). Gardée en
+       toutes lettres par « Étape 2b-6 » (la phrase entière) et « Étape
+       2c-5b ». */
     'CONFIDENTIALITE:Ce que nous collectons': [section(CONFIDENTIALITE, 'Ce que nous collectons'),
-      'cda3cc722a602bb62445814cbd6e8ea685db5f4a69ee9cc2e70475fb59f07c48'],
+      'ae88e45cbd876ec4502407d80e8a35ef39be81f8911e0942c399ad85b46c9b85'],
     /* Étape M2 du lot S-d (02/11/2026) : la section qui dit qui lit quoi.
        Étape « modèles et logo », M2 (05/12/2026, cahier M2 §6.4) : « vos
        justificatifs, les pièces jointes des messages et le logo de vos
@@ -3355,6 +3366,12 @@ console.log('\nÉtape 2b-2 — la déclaration sur l’honneur, à quel titre, l
     rang: 'pour un devis validé, son numéro',
     numero: 'pour un devis validé, son numéro',
     remis_le: 'sa date de validation',
+    /* 2c-5b, étape 6 (49.4 nonies) : les deux copies du devis remplacé,
+       posées par la base (58.1). Elles ont QUITTÉ la liste d'attente
+       `NOMMEES_AVEC_LA_VERSION` (déplacées, jamais laissées dans les deux) :
+       la phrase des devis les nomme désormais, à sa fin. Chacune a SES mots. */
+    remplace_numero: 'et, pour une nouvelle version, le numéro',
+    remplace_jour: 'la date du devis auquel elle fait suite',
   };
   const TECHNIQUES_DEVIS = {
     id: 'un identifiant, qui ne dit rien de personne',
@@ -3368,25 +3385,19 @@ console.log('\nÉtape 2b-2 — la déclaration sur l’honneur, à quel titre, l
     pour_qui_client: 'le client pour lequel la réponse a été donnée : la fiche du carnet, déjà nommée',
     /* 2c-5b (49.4 nonies) : le lien d'une nouvelle version vers le devis
        qu'elle remplace — ce devis est nommé par son numéro et sa date
-       (`NOMMEES_AVEC_LA_VERSION`, juste dessous). */
+       (`remplace_numero`, `remplace_jour`, dans `NOMMEES_DEVIS`). */
     remplace_id: 'le lien vers ce devis, déjà nommé par son numéro',
   };
-  /* LES DEUX COPIES DU DEVIS REMPLACÉ (2c-5b, 49.4 nonies) — EN ATTENTE DE
-     LEUR PHRASE, et seulement jusque-là. Le schéma les porte dès l'étape 1 de
-     2c-5b ; leur phrase vient à l'étape 6, avec les autres textes légaux et
-     la `VERSION` (plan 2c-5b, §3.12 et C20) : « …, et, pour une nouvelle
-     version, le numéro et la date du devis auquel elle fait suite ». Rien ne
-     part au propriétaire entre les deux : ni `git pull`, ni migration, avant
-     la fin de 2c-5b.
-     C'est le procédé de `NOMMEES_QUAND_ON_VALIDERA` (2c-3b-1), avec une garde
-     de plus : la liste n'est juste QUE tant que la phrase n'y est pas. Le
-     jour où elle arrive, ce contrôle rougit — on DÉPLACE les deux clés dans
-     `NOMMEES_DEVIS` et on VIDE cette liste, jamais dans les deux. */
-  const PHRASE_DE_LA_VERSION = 'le numéro et la date du devis auquel elle fait suite';
-  const NOMMEES_AVEC_LA_VERSION = {
-    remplace_numero: PHRASE_DE_LA_VERSION,
-    remplace_jour: PHRASE_DE_LA_VERSION,
-  };
+  /* LES DEUX COPIES DU DEVIS REMPLACÉ (2c-5b, 49.4 nonies). De l'étape 1 à
+     l'étape 6 de 2c-5b, elles attendaient leur phrase dans
+     `NOMMEES_AVEC_LA_VERSION`, une liste qui n'était juste que tant que la
+     phrase n'y était pas. Ce jour est venu (étape 6, 30/12/2026) : la phrase
+     des devis finit par « et, pour une nouvelle version, le numéro et la date
+     du devis auquel elle fait suite », les deux clés sont DÉPLACÉES dans
+     `NOMMEES_DEVIS`, et la liste d'attente a disparu avec elles — le procédé
+     de `NOMMEES_QUAND_ON_VALIDERA` (2c-3b-1, puis 2c-3b-4b). LA GARDE reste
+     une PROPRIÉTÉ, juste après celle des quatre colonnes de la validation. */
+  const COLONNES_DU_DEVIS_REMPLACE = ['remplace_numero', 'remplace_jour'];
   /* LES QUATRE COLONNES DE LA VALIDATION (2c-3b-1, 49.4 octies) — l'année,
      le rang, le numéro et la date d'un devis validé. Jusqu'à 2c-3b-4b, elles
      vivaient dans `NOMMEES_QUAND_ON_VALIDERA`, « nommées plus tard, et
@@ -3406,14 +3417,13 @@ console.log('\nÉtape 2b-2 — la déclaration sur l’honneur, à quel titre, l
   COLONNES_DE_LA_VALIDATION.filter((c) => !colonnesDevis.includes(c) || !(c in NOMMEES_DEVIS) || (c in TECHNIQUES_DEVIS)).join(', '));
   const iPhraseDevis = collecte.indexOf('devis, en préparation ou validés');
   const phraseDevis2b2 = iPhraseDevis < 0 ? '' : collecte.slice(iPhraseDevis, collecte.indexOf('. ', iPhraseDevis));
-  verifier('les deux copies du devis remplacé (remplace_numero, remplace_jour) sont en attente de leur phrase : des colonnes de '
-    + '`devis`, ni nommées ni techniques, et la phrase qui les nommera n’est PAS encore dans « Ce que nous collectons » — quand elle '
-    + 'y entrera (étape 6 de 2c-5b), ces clés passent dans NOMMEES_DEVIS et cette liste se VIDE',
-  Object.entries(NOMMEES_AVEC_LA_VERSION).every(([c, mot]) => colonnesDevis.includes(c) && !(c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS)
-    && !collecte.includes(mot)),
-  Object.entries(NOMMEES_AVEC_LA_VERSION).filter(([c, mot]) => !colonnesDevis.includes(c) || (c in NOMMEES_DEVIS) || (c in TECHNIQUES_DEVIS)
-    || collecte.includes(mot)).map(([c, mot]) => (collecte.includes(mot) ? `« ${mot} » est dans la collecte : \`${c}\` n’attend plus` : `\`${c}\``)).join(', '));
-  const sansPlaceDevis = colonnesDevis.filter((c) => !(c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS) && !(c in NOMMEES_AVEC_LA_VERSION));
+  verifier('les deux copies du devis remplacé (remplace_numero, remplace_jour) sont des colonnes de `devis`, NOMMÉES dans la phrase des '
+    + 'devis (« le numéro et la date du devis auquel elle fait suite »), jamais techniques ; le lien, `remplace_id`, est technique (2c-5b, étape 6)',
+  COLONNES_DU_DEVIS_REMPLACE.every((c) => colonnesDevis.includes(c) && (c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS))
+    && colonnesDevis.includes('remplace_id') && ('remplace_id' in TECHNIQUES_DEVIS) && !('remplace_id' in NOMMEES_DEVIS),
+  [...COLONNES_DU_DEVIS_REMPLACE, 'remplace_id'].filter((c) => !colonnesDevis.includes(c)
+    || (c === 'remplace_id' ? !(c in TECHNIQUES_DEVIS) || (c in NOMMEES_DEVIS) : !(c in NOMMEES_DEVIS) || (c in TECHNIQUES_DEVIS))).join(', '));
+  const sansPlaceDevis = colonnesDevis.filter((c) => !(c in NOMMEES_DEVIS) && !(c in TECHNIQUES_DEVIS));
   const absentesDevis = Object.entries(NOMMEES_DEVIS).filter(([c, mot]) => colonnesDevis.includes(c) && !phraseDevis2b2.includes(mot));
   verifier(`« Ce que nous collectons » nomme chaque colonne de \`devis\`, lue dans le schéma (${colonnesDevis.length} colonnes), dans la phrase des devis`,
     colonnesDevis.length >= 33 && sansPlaceDevis.length === 0 && absentesDevis.length === 0,
@@ -4059,8 +4069,12 @@ console.log('\nÉtape 2b-6 — le label RGE et les sous-traitants : les textes e
     + 'et, pour un devis validé, son numéro et sa date de validation, '
     /* 2c-5a (cahier 2c-5 v2 §6.1, Q2 = A), CHANGÉE EN LE DISANT : la
        réponse notée, à la fin, avant le point — la phrase reste UNE phrase. */
-    + 'et, si vous la notez, la réponse de votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré votre note.';
-  verifier('« Ce que nous collectons (devis) » porte, mot pour mot et ENTIÈRE, la phrase des devis (2a, 2b-2 à 2b-6, le numéro et la date de validation de 2c-3b-4b, et la réponse notée de 2c-5a)',
+    + 'et, si vous la notez, la réponse de votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré votre note, '
+    /* 2c-5b (cahier 2c-5 v2 §6.1 ; plan 2c-5b, étape 6), CHANGÉE EN LE
+       DISANT : les deux copies du devis remplacé, après la réponse notée et
+       avant le point — la phrase reste UNE phrase. */
+    + 'et, pour une nouvelle version, le numéro et la date du devis auquel elle fait suite.';
+  verifier('« Ce que nous collectons (devis) » porte, mot pour mot et ENTIÈRE, la phrase des devis (2a, 2b-2 à 2b-6, le numéro et la date de validation de 2c-3b-4b, la réponse notée de 2c-5a, et le devis remplacé de 2c-5b)',
     collecte.includes(PHRASE_DEVIS), `attendu : « …${PHRASE_DEVIS.slice(720, 980)}… »`);
   /* …UNE phrase : `NOMMEES_DEVIS` (section 2b-2) la découpe de « devis, en
      préparation ou validés » au point suivant ; un point au milieu en
@@ -4069,9 +4083,12 @@ console.log('\nÉtape 2b-6 — le label RGE et les sous-traitants : les textes e
      c'est là que les quatre colonnes de la validation sont nommées. */
   /* 2c-5a, CHANGÉ EN LE DISANT : la phrase finit désormais par la réponse
      notée (« … la date à laquelle Opus a enregistré votre note ») ; « son
-     numéro et sa date de validation » reste JUSTE avant elle. */
-  verifier('…et elle reste UNE phrase (aucun « . » avant sa fin) : la découpe de `NOMMEES_DEVIS` va jusqu’à « la date à laquelle Opus a enregistré votre note », après « son numéro et sa date de validation »',
-    PHRASE_DEVIS.indexOf('. ') < 0 && PHRASE_DEVIS.endsWith('d’où ils viennent, et, pour un devis validé, son numéro et sa date de validation, et, si vous la notez, la réponse de votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré votre note.'));
+     numéro et sa date de validation » reste JUSTE avant elle.
+     2c-5b, CHANGÉ EN LE DISANT : elle finit désormais par le devis remplacé
+     (« … le numéro et la date du devis auquel elle fait suite »), JUSTE après
+     la réponse notée. */
+  verifier('…et elle reste UNE phrase (aucun « . » avant sa fin) : la découpe de `NOMMEES_DEVIS` va jusqu’à « le numéro et la date du devis auquel elle fait suite », après la réponse notée et « son numéro et sa date de validation »',
+    PHRASE_DEVIS.indexOf('. ') < 0 && PHRASE_DEVIS.endsWith('d’où ils viennent, et, pour un devis validé, son numéro et sa date de validation, et, si vous la notez, la réponse de votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré votre note, et, pour une nouvelle version, le numéro et la date du devis auquel elle fait suite.'));
   const iDevis6 = collecte.indexOf('devis, en préparation ou validés');
   const REPERES = ['ce que deviendront leurs déchets (quantité, tri, lieux de dépôt, coût estimé)', FRAGMENT_ENERGIE,
     'leurs lignes', 'leurs prix et leurs totaux', 'base de postes'];
@@ -4683,7 +4700,12 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
      27/12/2026 (`docs/travail-2c-5/8-reponses.md`) — « Vous pouvez noter la
      réponse de votre client… Opus ne garde aucun devis au-delà de votre
      compte. » Celle du 22/12 reste la dernière ; la section « Étape 2c-5a »,
-     plus bas, tient la phrase nouvelle à sa place. */
+     plus bas, tient la phrase nouvelle à sa place.
+     2c-5b (cahier 2c-5 v2 §6.2 ; plan 2c-5b, étape 6), CHANGÉE EN LE DISANT :
+     entre les deux, la phrase APPROUVÉE MOT POUR MOT par le propriétaire le
+     29/12/2026 (même fichier) — « « Faire une nouvelle version » prépare un
+     nouveau brouillon… peut encore l’accepter. » Celle du 22/12 reste la
+     dernière ; la section « Étape 2c-5b » tient la nouvelle à sa place. */
   const CGU_VOS_DEVIS = 'Les informations que vous avez déclarées dans Opus et que vos devis impriment — celles de « Mon entreprise », de la '
     + 'fiche de votre client et du devis lui-même — y figurent sous votre responsabilité. C’est vous qui validez chaque devis, avec « Valider '
     + 'et numéroter » : il prend alors un numéro et la date du jour, et il ne se modifie plus. Vous pouvez le supprimer ; son numéro n’est '
@@ -4691,12 +4713,14 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
     + 'page, et le garde. Vous pouvez noter la réponse de votre client à un devis validé : accepté, refusé, ou des modifications demandées, '
     + 'et le jour où vous avez eu son accord. Cette note est la vôtre : Opus ne sait pas si elle est exacte, et elle ne prouve pas l’accord '
     + 'de votre client ; ce qui peut le prouver, c’est d’abord ce qu’il vous a lui-même signé ou écrit : gardez-le. Opus ne garde aucun '
-    + 'devis au-delà de votre compte. Avec « Envoyer à votre client », c’est vous qui transmettez, sous votre responsabilité, le document d’un devis '
+    + 'devis au-delà de votre compte. « Faire une nouvelle version » prépare un nouveau brouillon à partir d’un devis validé : il prend un '
+    + 'nouveau numéro quand vous le validez, et l’ancien devis ne change pas ; tant qu’il est valable, votre client, s’il l’a déjà, peut '
+    + 'encore l’accepter. Avec « Envoyer à votre client », c’est vous qui transmettez, sous votre responsabilité, le document d’un devis '
     + 'validé et ses pièces, par l’application de votre téléphone que vous choisissez — y compris quand Opus vous signale qu’une pièce '
     + 'manque ou qu’une attestation a pris fin ; Opus ne l’envoie pas lui-même, ne sait pas s’il est arrivé, et n’en garde aucune trace.';
   const titresCgu = CGU.map((b) => b.titre);
   const iVos = titresCgu.indexOf('Vos devis');
-  verifier('la CGU « Vos devis », MOT POUR MOT (approuvée le 16/12, l’avant-dernière phrase le 27/12, la dernière le 22/12), juste après « Votre logo » et avant « Ce qui est interdit »',
+  verifier('la CGU « Vos devis », MOT POUR MOT (approuvée le 16/12 ; à la fin, ce qui a été approuvé le 27/12, puis le 29/12, puis le 22/12), juste après « Votre logo » et avant « Ce qui est interdit »',
     bloc(CGU, 'Vos devis') === CGU_VOS_DEVIS && iVos > 0 && titresCgu[iVos - 1] === 'Votre logo' && titresCgu[iVos + 1] === 'Ce qui est interdit',
     `${JSON.stringify(titresCgu.slice(Math.max(0, iVos - 1), iVos + 2))} : « ${bloc(CGU, 'Vos devis').slice(0, 80)}… »`);
 
@@ -4713,8 +4737,9 @@ console.log('\nÉtape 2c-3b-4b — valider et numéroter un devis : les textes e
     'collecte (1)': ['Ce que nous collectons', collecte, 'et vos devis, en préparation ou validés, eux-mêmes :'],
     /* 2c-5a (cahier 2c-5 v2 §6.1), CHANGÉ EN LE DISANT : entre « sa date
        de validation » et la copie figée, la réponse notée, qui finit la
-       phrase des devis. */
-    'collecte (2)': ['Ce que nous collectons', collecte, `et, s’il y a lieu, la demande ou l’urgence d’où ils viennent, et, pour un devis validé, son numéro et sa date de validation, et, si vous la notez, la réponse de votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré votre note. ${FIGEE} Et votre base de postes`],
+       phrase des devis. 2c-5b (plan 2c-5b, étape 6), CHANGÉ EN LE DISANT : le
+       devis remplacé, juste après elle, la finit désormais. */
+    'collecte (2)': ['Ce que nous collectons', collecte, `et, s’il y a lieu, la demande ou l’urgence d’où ils viennent, et, pour un devis validé, son numéro et sa date de validation, et, si vous la notez, la réponse de votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré votre note, et, pour une nouvelle version, le numéro et la date du devis auquel elle fait suite. ${FIGEE} Et votre base de postes`],
     'pourquoi': ['Pourquoi, et sur quelle base', bloc(CONFIDENTIALITE, 'Pourquoi, et sur quelle base'),
       'Garder la présentation de vos devis et votre logo, et imprimer ce logo sur vos devis : exécution du contrat. Valider et numéroter vos devis, garder leur copie figée, leur document et le compteur de leurs numéros : exécution du contrat — c’est ce qui fait d’un devis un document daté qui ne change plus — et intérêt légitime à ce qu’un numéro ne soit jamais donné deux fois dans votre compte.'],
     'décision automatique': ['Une décision automatique, et comment la faire revoir', bloc(CONFIDENTIALITE, 'Une décision automatique, et comment la faire revoir'),
@@ -5014,8 +5039,10 @@ console.log('\nÉtape 2c-4b — envoyer un devis à son client : la version, son
     /* 2c-5a (cahier 2c-5 v2 §6.2, DROIT-15), CHANGÉ EN LE DISANT : la phrase
        de 2c-4 suit désormais la phrase de 2c-5a, dont la fin devient son
        fragment ; « page, et le garde. » précède la phrase de 2c-5a (tenu
-       par la section « Étape 2c-5a »). */
-    'CGU « Vos devis »': [bloc(CGU, 'Vos devis'), 'Opus ne garde aucun devis au-delà de votre compte.',
+       par la section « Étape 2c-5a »).
+       2c-5b (plan 2c-5b, étape 6), CHANGÉ EN LE DISANT : elle suit désormais
+       la phrase de 2c-5b, dont la fin devient son fragment. */
+    'CGU « Vos devis »': [bloc(CGU, 'Vos devis'), 'votre client, s’il l’a déjà, peut encore l’accepter.',
       'Avec « Envoyer à votre client », c’est vous qui transmettez, sous votre responsabilité, le document d’un devis validé et ses pièces, par l’application de votre téléphone que vous choisissez — y compris quand Opus vous signale qu’une pièce manque ou qu’une attestation a pris fin ; Opus ne l’envoie pas lui-même, ne sait pas s’il est arrivé, et n’en garde aucune trace.'],
     'CGU « Bloquer quelqu’un »': [bloc(CGU, 'Bloquer quelqu’un'), 'et l’artisan qu’il concerne le lit toujours.',
       'Envoyer un devis déjà validé passe par les applications de votre téléphone, hors d’Opus : le blocage ne l’arrête pas.'],
@@ -5326,8 +5353,14 @@ console.log('\nÉtape 2c-4b — envoyer un devis à son client : la version, son
 /*  suppression du compte ; et la règle de vocabulaire de 2c-5 (§6.3),  */
 /*  sur la liste FERMÉE `TEXTES_2C5`, avec ses phrases permises écrites */
 /*  en toutes lettres (`PERMISES_2C5`), chacune qui SERT.                */
+/*  DEPUIS 2c-5b (30/12/2026) : `VERSION` et la phrase qui précède celle  */
+/*  du 22/12 sont celles de 2c-5b, tenues par la section suivante.       */
 /* ================================================================== */
 console.log('\nÉtape 2c-5a — la réponse du client : la version, son historique, chaque phrase à sa place, et la règle de vocabulaire de 2c-5');
+/* La règle de vocabulaire de 2c-5, posée à la fin de cette section et PRÊTÉE à
+   la suivante (« Étape 2c-5b »), qui lui donne ses trois phrases légales : une
+   seule écriture de la règle. Tant qu'elle n'est pas posée, tout est refusé. */
+let jugerSelonLaRegleDe2c5 = () => ['la règle de vocabulaire de 2c-5 n’a pas été posée'];
 {
   const plat = (t) => String(t || '').replace(/\s+/g, ' ').trim();
   const bloc = (liste, titre) => (liste.find((b) => b.titre === titre) || {}).texte || '';
@@ -5346,27 +5379,32 @@ console.log('\nÉtape 2c-5a — la réponse du client : la version, son historiq
     + 'phrase de « Vos devis » — et jamais après demain (M-7)',
   /^\d{4}-\d{2}-\d{2}$/.test(VERSION) && VERSION > '2026-12-22' && VERSION <= demain, `VERSION = ${VERSION}`);
 
-  /* N24 (2c-5a) : le bloc d'historique SUIT IMMÉDIATEMENT `VERSION`, porte
-     la date de la version (« JJ/MM/AAAA — LA RÉPONSE DU CLIENT (étape
-     2c-5a »), nomme ses faits, et il est suivi de « VERSION PRÉCÉDENTE :
-     '2026-12-22' ». */
-  const iVersion = sourceLegal.indexOf(`export const VERSION = '${VERSION}';`);
-  const apresVersion = iVersion < 0 ? '' : sourceLegal.slice(iVersion + `export const VERSION = '${VERSION}';`.length).trimStart();
+  /* N24 (2c-5a) : le bloc d'historique de 2c-5a porte sa date (« 27/12/2026
+     — LA RÉPONSE DU CLIENT (étape 2c-5a »), nomme ses faits, et il est suivi
+     de « VERSION PRÉCÉDENTE : '2026-12-22' ».
+     2c-5b (plan 2c-5b, étape 6), CHANGÉ EN LE DISANT : depuis que `VERSION` a
+     monté (2c-5b), ce bloc ne suit plus `VERSION` : il suit « VERSION
+     PRÉCÉDENTE : '2026-12-27' », qui suit le bloc de 2c-5b — comme celui de
+     2c-4 depuis 2c-5a ; la section « Étape 2c-5b », plus bas, tient le bloc
+     qui suit `VERSION`. Sa date est désormais écrite en dur. */
+  const ancre2c5a = "/* VERSION PRÉCÉDENTE : '2026-12-27'. */";
+  const iVersion = sourceLegal.indexOf(ancre2c5a);
+  const apresVersion = iVersion < 0 ? '' : sourceLegal.slice(iVersion + ancre2c5a.length).trimStart();
   const finHist = apresVersion.startsWith('/*') ? apresVersion.indexOf('*/') : -1;
   const histoire = finHist < 0 ? '' : plat(apresVersion.slice(0, finHist));
-  const dateFr = /^\d{4}-\d{2}-\d{2}$/.test(VERSION) ? VERSION.split('-').reverse().join('/') : '';
+  const dateFr = '27/12/2026';
   const ATTENDUS_HISTOIRE = ['LA RÉPONSE DU CLIENT (étape 2c-5a', 'section 57', 'UNE DONNÉE NOUVELLE COLLECTÉE', '`devis_suites.suite`',
     '`accord_le`', '`accord_moyen`', '`note_le`', 'UNE BASE LÉGALE', 'CE QU\'OPUS NE RECUEILLE PAS', 'LA DURÉE', 'LE CONTRAT DE SOUS-TRAITANCE',
     'DROIT-17', '« VOS DEVIS »', 'approuvée le 27/12, mot pour mot', 'JUSTE AVANT', 'L\'ÉCRAN DE SUPPRESSION DU COMPTE', 'suppressionCompte',
     "RIEN D'AUTRE", 'aucune décision automatique', 'Q6', 'LA MÊME LIMITE', '2019/1150', 'ré-accepter'];
-  verifier('N24 (2c-5a) le bloc d’historique « LA RÉPONSE DU CLIENT » suit IMMÉDIATEMENT `VERSION`, porte sa date, nomme les faits (la '
+  verifier('N24 (2c-5a) le bloc d’historique « LA RÉPONSE DU CLIENT » suit IMMÉDIATEMENT « VERSION PRÉCÉDENTE : \'2026-12-27\' » (2c-5b), porte sa date, nomme les faits (la '
     + 'donnée nouvelle, colonne par colonne, la base légale, la signature qu’Opus ne recueille pas, la durée, le contrat, « Vos devis », '
     + 'l’écran de suppression, « RIEN D’AUTRE », la limite connue) — et il est suivi de « VERSION PRÉCÉDENTE : \'2026-12-22\' »',
-  dateFr !== '' && histoire.startsWith(`/* ${dateFr} — LA RÉPONSE DU CLIENT (étape 2c-5a`)
+  histoire.startsWith(`/* ${dateFr} — LA RÉPONSE DU CLIENT (étape 2c-5a`)
     && ATTENDUS_HISTOIRE.every((x) => histoire.includes(x))
     && apresVersion.slice(finHist + 2).trimStart().startsWith("/* VERSION PRÉCÉDENTE : '2026-12-22'. */"),
   histoire ? ATTENDUS_HISTOIRE.filter((x) => !histoire.includes(x)).map((x) => `« ${x} » manque`).join(' · ') || `le début ou la suite (${dateFr})`
-    : 'aucun bloc juste après VERSION');
+    : 'aucun bloc juste après « VERSION PRÉCÉDENTE : \'2026-12-27\' »');
 
   /* LA PHRASE DE LA CGU, APPROUVÉE MOT POUR MOT le 27/12/2026 — écrite ici
      EN TOUTES LETTRES, et relue dans `8-reponses.md` (la citation entre
@@ -5396,12 +5434,17 @@ console.log('\nÉtape 2c-5a — la réponse du client : la version, son historiq
         constanteLegal('SOUS_TRAITANTS_D_UNE_AUTRE_ENTREPRISE_CONTRAT'), constanteLegal('CE_QUI_RESTE_D_UN_CLIENT'));
     } catch (e) { return ''; }
   })();
+  /* 2c-5b (plan 2c-5b, étape 6), CHANGÉES EN LE DISANT : ce qui SUIT trois de
+     ces phrases est désormais une phrase de 2c-5b (la CGU, « Combien de
+     temps »), ou la fin que 2c-5b ajoute à la même phrase (la collecte, où
+     « votre note. » devient « votre note, »). Leurs mots n'ont pas bougé ; la
+     section « Étape 2c-5b » tient les nouvelles à leur place. */
   const PHRASES_2C5 = {
     'CGU « Vos devis »': [bloc(CGU, 'Vos devis'), 'page, et le garde.', CGU_2C5A,
-      'Avec « Envoyer à votre client », c’est vous qui transmettez'],
+      '« Faire une nouvelle version » prépare un nouveau brouillon'],
     'Ce que nous collectons': [bloc(CONFIDENTIALITE, 'Ce que nous collectons'), 'et, pour un devis validé, son numéro et sa date de validation,',
-      'et, si vous la notez, la réponse de votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré votre note.',
-      'Quand vous validez un devis, Opus en garde aussi une copie figée'],
+      'et, si vous la notez, la réponse de votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré votre note,',
+      'et, pour une nouvelle version, le numéro et la date'],
     'Pourquoi, et sur quelle base': [bloc(CONFIDENTIALITE, 'Pourquoi, et sur quelle base'),
       'pour que vous les transmettiez à votre client : exécution du contrat.',
       'Noter la réponse de votre client à un devis validé, et garder cette note : exécution du contrat.', 'Remettre en avant vos publications'],
@@ -5409,7 +5452,7 @@ console.log('\nÉtape 2c-5a — la réponse du client : la version, son historiq
       'Opus ne recueille pas la signature de votre client : quand vous notez qu’il a accepté un devis, c’est votre déclaration.', null],
     'Combien de temps': [bloc(CONFIDENTIALITE, 'Combien de temps'),
       'pour qu’un numéro ne soit jamais redonné à un autre devis de ce compte, et part avec lui.',
-      'Une réponse que vous notez suit son devis.', 'Si l’administration a retiré une entreprise à votre compte'],
+      'Une réponse que vous notez suit son devis.', 'Une nouvelle version garde le numéro et la date du devis'],
     'Les clients que vous enregistrez (branche du contrat)': [brancheContrat, null,
       'Le carnet de clients d’un artisan, les devis qu’il prépare, la réponse de ses clients qu’il y note et, quand une phrase y nomme un client, sa base de postes, contiennent des données personnelles sur des tiers.',
       'L’artisan en est le responsable du traitement'],
@@ -5427,15 +5470,19 @@ console.log('\nÉtape 2c-5a — la réponse du client : la version, son historiq
     }
   }
   verifier(`chaque phrase de §6.1 et §6.2 (${Object.keys(PHRASES_2C5).length}), en toutes lettres, une fois, JUSTE APRÈS son fragment et JUSTE `
-    + 'AVANT ce qui la suit — la CGU entre « page, et le garde. » et la phrase du 22/12 ; la branche du CONTRAT, qui ne s’affiche pas, lue '
+    + 'AVANT ce qui la suit — la CGU entre « page, et le garde. » et la phrase de 2c-5b ; la branche du CONTRAT, qui ne s’affiche pas, lue '
     + 'dans sa source, la commence ; « Ce que nous ne collectons pas » finit par elle',
   fautes.length === 0, fautes.join(' · '));
-  /* …et la phrase du 22/12 FINIT toujours la CGU (DROIT-15), et celle de
-     2c-5a en est l'AVANT-DERNIÈRE : rien ne s'est glissé entre elles. */
+  /* …et la phrase du 22/12 FINIT toujours la CGU (DROIT-15). 2c-5b, CHANGÉ
+     EN LE DISANT : celle de 2c-5a n'en est plus l'avant-dernière, mais
+     l'ANTÉPÉNULTIÈME ; la phrase de 2c-5b est entre elle et celle du 22/12,
+     et rien d'autre ne s'est glissé (« Étape 2c-5b » compare la fin ENTIÈRE
+     de la CGU). */
   const cgu = plat(bloc(CGU, 'Vos devis'));
-  verifier('la phrase du 22/12 FINIT toujours « Vos devis », et celle de 2c-5a est l’avant-dernière (DROIT-15)',
-    cgu.endsWith('n’en garde aucune trace.') && cgu.includes(`${CGU_2C5A} Avec « Envoyer à votre client »`)
-      && cgu.indexOf(CGU_2C5A) < cgu.indexOf('Avec « Envoyer à votre client »'));
+  verifier('la phrase du 22/12 FINIT toujours « Vos devis », et celle de 2c-5a est l’antépénultième : la phrase de 2c-5b entre elles (DROIT-15)',
+    cgu.endsWith('n’en garde aucune trace.') && cgu.includes(`${CGU_2C5A} « Faire une nouvelle version »`)
+      && cgu.indexOf(CGU_2C5A) < cgu.indexOf('« Faire une nouvelle version »')
+      && cgu.indexOf('« Faire une nouvelle version »') < cgu.indexOf('Avec « Envoyer à votre client »'));
 
   /* LA COLLECTE DE `devis_suites`, COLONNE PAR COLONNE, LUE DANS LE SCHÉMA :
      chaque colonne est NOMMÉE dans la phrase des devis (découpée de
@@ -5677,6 +5724,158 @@ console.log('\nÉtape 2c-5a — la réponse du client : la version, son historiq
   ];
   verifier(`2c-5 : les contre-épreuves de la règle (${REFUSEES.length} refusées — chaque mot interdit, et chaque phrase permise changée d’un `
     + `mot —, ${PASSENT.length} acceptées)`, fausses.length === 0, fausses.join(' · '));
+  jugerSelonLaRegleDe2c5 = passagesRefuses;
+}
+
+/* ================================================================== */
+/*  2c-5b (cahier 2c-5 v2 §6 ; plan 2c-5b, étape 6) — LA NOUVELLE       */
+/*  VERSION D'UN DEVIS : la version et son bloc d'historique ; DEUX      */
+/*  phrases APPROUVÉES MOT POUR MOT par le propriétaire le 29/12/2026   */
+/*  (`docs/travail-2c-5/8-reponses.md`), celle de « Vos devis » et celle */
+/*  de « Combien de temps » ; la fin de « Ce que nous collectons » ;     */
+/*  chacune une fois, À SA PLACE ; le nom des boutons que la CGU cite ;  */
+/*  ce que le schéma doit tenir pour qu'elles soient vraies ; et aucune  */
+/*  promesse sur la page du nouveau devis (2c-5c).                       */
+/*  Les colonnes de `devis` sont jugées par « Étape 2b-2 »               */
+/*  (`NOMMEES_DEVIS`), les textes de l'écran par « Étape 2c-5a »         */
+/*  (`TEXTES_2C5`).                                                      */
+/* ================================================================== */
+console.log('\nÉtape 2c-5b — la nouvelle version d’un devis : la version, son historique, les phrases approuvées le 29/12 à leur place');
+{
+  const plat = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+  const bloc = (liste, titre) => (liste.find((b) => b.titre === titre) || {}).texte || '';
+  const sourceLegal = readFileSync('src/data/legal.js', 'utf8');
+
+  /* S64 (2c-5b) : une version NOUVELLE — jamais celle de 2c-5a (la règle du
+     24/10) —, et jamais plus loin que le lendemain (M-7). Une donnée nouvelle
+     est gardée (le numéro et la date du devis remplacé). La date du COMMIT,
+     elle, ne se vérifie pas ici : elle se tient au commit (la leçon de
+     2b-5). */
+  const demain = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
+  verifier('S64 (2c-5b) VERSION est plus récente que celle de 2c-5a (2026-12-27) — une donnée nouvelle (le numéro et la date du devis '
+    + 'remplacé), une phrase de « Vos devis » — et jamais après demain (M-7)',
+  /^\d{4}-\d{2}-\d{2}$/.test(VERSION) && VERSION > '2026-12-27' && VERSION <= demain, `VERSION = ${VERSION}`);
+
+  /* N24 (2c-5b) : le bloc d'historique SUIT IMMÉDIATEMENT `VERSION`, porte la
+     date de la version (« JJ/MM/AAAA — UNE NOUVELLE VERSION D'UN DEVIS (étape
+     2c-5b »), nomme ses faits, et il est suivi de « VERSION PRÉCÉDENTE :
+     '2026-12-27' ». */
+  const ancre = `export const VERSION = '${VERSION}';`;
+  const iVersion = sourceLegal.indexOf(ancre);
+  const apresVersion = iVersion < 0 ? '' : sourceLegal.slice(iVersion + ancre.length).trimStart();
+  const finHist = apresVersion.startsWith('/*') ? apresVersion.indexOf('*/') : -1;
+  const histoire = finHist < 0 ? '' : plat(apresVersion.slice(0, finHist));
+  const dateFr = /^\d{4}-\d{2}-\d{2}$/.test(VERSION) ? VERSION.split('-').reverse().join('/') : '';
+  const ATTENDUS_HISTOIRE = ['UNE NOUVELLE VERSION D\'UN DEVIS (étape 2c-5b', 'section 58', 'UN GESTE NOUVEAU, CELUI DE L\'ARTISAN',
+    '« Faire une nouvelle version »', 'UNE DONNÉE NOUVELLE', '`remplace_id`', '`remplace_numero`', '`remplace_jour`', 'LA DURÉE',
+    '« Combien de temps » le dit', '« VOS DEVIS »', 'approuvée le 29/12, mot pour mot', 'JUSTE AVANT', "RIEN D'AUTRE",
+    'aucune décision automatique', 'OP036', '2c-5c', 'LA MÊME LIMITE', '2019/1150', 'ré-accepter'];
+  verifier('N24 (2c-5b) le bloc d’historique « UNE NOUVELLE VERSION D’UN DEVIS » suit IMMÉDIATEMENT `VERSION`, porte sa date, nomme les faits '
+    + '(le geste, la donnée nouvelle colonne par colonne, la durée, « Vos devis », « RIEN D’AUTRE » et la décision automatique, la page '
+    + 'reportée à 2c-5c, la limite connue) — et il est suivi de « VERSION PRÉCÉDENTE : \'2026-12-27\' »',
+  dateFr !== '' && histoire.startsWith(`/* ${dateFr} — UNE NOUVELLE VERSION D'UN DEVIS (étape 2c-5b`)
+    && ATTENDUS_HISTOIRE.every((x) => histoire.includes(x))
+    && apresVersion.slice(finHist + 2).trimStart().startsWith("/* VERSION PRÉCÉDENTE : '2026-12-27'. */"),
+  histoire ? ATTENDUS_HISTOIRE.filter((x) => !histoire.includes(x)).map((x) => `« ${x} » manque`).join(' · ') || `le début ou la suite (${dateFr})`
+    : 'aucun bloc juste après VERSION');
+
+  /* LES DEUX PHRASES APPROUVÉES le 29/12/2026, écrites ici EN TOUTES LETTRES,
+     et relues dans `8-reponses.md` : la citation (« > ») sous SON titre —
+     deux titres qui ne se renomment plus —, à côté de la réponse du
+     propriétaire. Une retouche de l'une sans l'autre rougit. */
+  const CGU_2C5B = '« Faire une nouvelle version » prépare un nouveau brouillon à partir d’un devis validé : il prend un nouveau numéro '
+    + 'quand vous le validez, et l’ancien devis ne change pas ; tant qu’il est valable, votre client, s’il l’a déjà, peut encore '
+    + 'l’accepter.';
+  const DUREE_2C5B = 'Une nouvelle version garde le numéro et la date du devis auquel elle fait suite, même si vous le supprimez.';
+  const reponses = readFileSync('docs/travail-2c-5/8-reponses.md', 'utf8');
+  const sectionDesReponses = (titre) => (reponses.split(`\n${titre}\n`)[1] || '').split('\n## ')[0];
+  const citationSous = (titre) => plat(sectionDesReponses(titre).split('\n').filter((l) => l.startsWith('>'))
+    .map((l) => l.replace(/^>\s?/, '')).join(' '));
+  const APPROUVEES = [
+    ['« Vos devis »', '## Les deux réponses du 29/12/2026 (2c-5b)', CGU_2C5B],
+    ['« Combien de temps »', '## La phrase de « Combien de temps » (2c-5b), le 29/12/2026 au soir', DUREE_2C5B],
+  ];
+  const nonApprouvees = APPROUVEES.filter(([, titre, phrase]) => citationSous(titre) !== phrase
+    || !plat(sectionDesReponses(titre)).includes('« Oui, cette phrase (Recommandé) »'));
+  verifier('les deux phrases de 2c-5b (« Vos devis », « Combien de temps ») sont, au caractère près, celles APPROUVÉES le 29/12 '
+    + '(`docs/travail-2c-5/8-reponses.md`), chacune sous sa réponse « Oui, cette phrase (Recommandé) »',
+  nonApprouvees.length === 0, nonApprouvees.map(([nom, titre]) => `${nom} : « ${citationSous(titre).slice(0, 70)}… »`).join(' · '));
+
+  /* CHAQUE PHRASE, EN TOUTES LETTRES, une fois, JUSTE APRÈS son fragment et
+     JUSTE AVANT ce qui la suit. */
+  const collecte = plat(bloc(CONFIDENTIALITE, 'Ce que nous collectons'));
+  const cgu = plat(bloc(CGU, 'Vos devis'));
+  const COLLECTE_2C5B = 'et, pour une nouvelle version, le numéro et la date du devis auquel elle fait suite.';
+  const PHRASES_2C5B = {
+    'CGU « Vos devis »': [cgu, 'Opus ne garde aucun devis au-delà de votre compte.', CGU_2C5B, 'Avec « Envoyer à votre client », c’est vous qui transmettez'],
+    'Ce que nous collectons': [collecte, 'et la date à laquelle Opus a enregistré votre note,', COLLECTE_2C5B,
+      'Quand vous validez un devis, Opus en garde aussi une copie figée'],
+    'Combien de temps': [plat(bloc(CONFIDENTIALITE, 'Combien de temps')), 'Une réponse que vous notez suit son devis.', DUREE_2C5B,
+      'Si l’administration a retiré une entreprise à votre compte'],
+  };
+  const fautes = [];
+  for (const [nom, [t, avant, phrase, apres]] of Object.entries(PHRASES_2C5B)) {
+    if (!t) { fautes.push(`${nom} : texte introuvable`); continue; }
+    if (t.split(phrase).length !== 2) { fautes.push(`${nom} : la phrase manque, ou est en double`); continue; }
+    if (!t.includes(`${avant} ${phrase} ${apres}`)) fautes.push(`${nom} : la phrase n’est pas entre « ${avant.slice(-40)} » et « ${apres.slice(0, 40)} »`);
+  }
+  verifier(`chaque phrase de 2c-5b (${Object.keys(PHRASES_2C5B).length}), en toutes lettres, une fois, JUSTE APRÈS son fragment et JUSTE AVANT ce `
+    + 'qui la suit — la CGU entre la phrase de 2c-5a et celle du 22/12, qui reste la dernière',
+  fautes.length === 0, fautes.join(' · '));
+  /* …et la promesse « Aucun écran d’Opus ne les montre » couvre le devis
+     remplacé : la fin de la phrase des devis est AVANT elle. */
+  verifier('…et le devis remplacé est AVANT « Aucun écran d’Opus ne les montre », qui le couvre',
+    collecte.includes(COLLECTE_2C5B) && collecte.indexOf('Aucun écran d’Opus ne les montre') > collecte.indexOf(COLLECTE_2C5B));
+
+  /* LES BOUTONS QUE LA CGU CITE PORTENT CE NOM À L'ÉCRAN (préparation 3,
+     §2.1) : un bouton renommé d'un seul côté laisserait les conditions parler
+     d'un geste qui n'existe pas. Les trois, dont deux qu'aucun contrôle ne
+     comparait. */
+  const { TEXTES_DE_LA_REPONSE: TR } = await import('../src/lib/reponse-devis.js');
+  const { TEXTES_DE_LA_VALIDATION: TV } = await import('../src/lib/devis.js');
+  const { TEXTES_DE_L_ENVOI: TE } = await import('../src/lib/envoi-devis.js');
+  const BOUTONS_CITES = {
+    'TEXTES_DE_LA_VALIDATION.valider': TV.valider, 'TEXTES_DE_LA_REPONSE.faireVersion': TR.faireVersion, 'TEXTES_DE_L_ENVOI.bouton': TE.bouton,
+  };
+  const malCites = Object.entries(BOUTONS_CITES).filter(([, t]) => typeof t !== 'string' || !t || !cgu.includes(`« ${t} »`));
+  verifier('les trois boutons que cite la CGU « Vos devis » (« Valider et numéroter », « Faire une nouvelle version », « Envoyer à votre client ») '
+    + 'portent EXACTEMENT ce nom à l’écran',
+  malCites.length === 0, malCites.map(([k, t]) => `\`${k}\` vaut « ${t} »`).join(' · '));
+
+  /* CE QUE LE SCHÉMA DOIT TENIR POUR QUE « MÊME SI VOUS LE SUPPRIMEZ » SOIT
+     VRAI : les trois colonnes n'ont AUCUNE clé étrangère — une clé `on delete
+     cascade` emporterait la nouvelle version avec l'ancien devis, une clé `on
+     delete set null` viderait le lien. (Leur vie est éprouvée par l'essai 58,
+     groupe 7.) */
+  const schema = readFileSync('supabase/schema.sql', 'utf8').replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const ajouts = ['remplace_id', 'remplace_numero', 'remplace_jour'].map((c) => [c,
+    [...schema.matchAll(new RegExp(`add column(?: if not exists)?\\s+${c}\\b([^;,]*)[;,]`, 'gi'))].map((m) => plat(m[1]).toLowerCase())]);
+  const TYPES = { remplace_id: 'uuid', remplace_numero: 'text', remplace_jour: 'date' };
+  const cleEtrangere = [...schema.matchAll(/foreign\s+key\s*\(([^)]*)\)/gi)].filter((m) => /\bremplace_/i.test(m[1])).map((m) => m[0]);
+  const fautesSchema = [
+    ...ajouts.filter(([c, l]) => l.length !== 1 || l[0] !== TYPES[c]).map(([c, l]) => `\`${c}\` : ${l.length ? l.join(' | ') : 'introuvable'}`),
+    ...cleEtrangere,
+  ];
+  verifier('« même si vous le supprimez » : les trois colonnes du devis remplacé sont nues dans le schéma (un type, aucune clé étrangère, ni '
+    + 'défaut) — supprimer l’ancien devis ne les efface pas',
+  fautesSchema.length === 0, fautesSchema.join(' · '));
+
+  /* AUCUN TEXTE LÉGAL NE PROMET LA PAGE (plan 2c-5b, C12) : la page du
+     nouveau devis ne dit pas encore quel devis elle suit — c'est 2c-5c.
+     « Fait suite » ne se lit donc qu'aux DEUX endroits où l'on parle de ce
+     qu'Opus GARDE. 2c-5c changera ce compte, en le disant. */
+  const tousTextes = [...MENTIONS, ...CGU, ...CONFIDENTIALITE].map((b) => [b.titre, plat(b.texte)]);
+  const ouFaitSuite = tousTextes.flatMap(([titre, t]) => [...t.matchAll(/fai(?:t|sant|re|sait)\s+suite/giu)].map(() => titre));
+  verifier('aucun texte légal ne promet que la page du nouveau devis nomme l’ancien (2c-5c) : « fait suite » ne se lit que dans « Ce que nous '
+    + 'collectons » et « Combien de temps », une fois chacun',
+  ouFaitSuite.slice().sort().join(' · ') === ['Ce que nous collectons', 'Combien de temps'].join(' · '), ouFaitSuite.join(' · ') || 'nulle part');
+
+  /* LA RÈGLE DE VOCABULAIRE DE 2c-5, sur les trois phrases (la CGU entière
+     est jugée AUSSI par la règle de 4b, plus haut) ; et la règle prêtée est
+     bien LA règle : un mot interdit y est refusé. */
+  const refuses = Object.entries(PHRASES_2C5B).flatMap(([nom, [, , phrase]]) => jugerSelonLaRegleDe2c5(`§6 (2c-5b) ${nom}`, phrase).map((x) => `${nom} : ${x}`));
+  verifier('la règle de vocabulaire de 2c-5 ne refuse aucune des trois phrases de 2c-5b, et refuse le témoin (« une preuve »)',
+    refuses.length === 0 && jugerSelonLaRegleDe2c5('témoin', 'L’ancien devis reste une preuve.').length === 1, refuses.join(' · '));
 }
 
 console.log('');

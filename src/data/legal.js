@@ -29,7 +29,50 @@
  * « quelque chose », sans savoir quoi. À changer à chaque modification de
  * fond des textes ci-dessous.
  */
-export const VERSION = '2026-12-27';
+export const VERSION = '2026-12-30';
+/* 30/12/2026 — UNE NOUVELLE VERSION D'UN DEVIS (étape 2c-5b ; section 58 de
+   `schema.sql` et 49.4 nonies, la migration B de 2c-5b ; plan 2c-5b, étape 6 ;
+   décisions du propriétaire du 29/12/2026 : construire « Faire une nouvelle
+   version », et deux phrases approuvées mot pour mot, celle de « Vos devis »
+   et celle de « Combien de temps » — `docs/travail-2c-5/8-reponses.md`). Ce
+   qui a changé DE FOND :
+     - UN GESTE NOUVEAU, CELUI DE L'ARTISAN : « Faire une nouvelle version »,
+       sur la fiche d'un devis validé qui n'est pas noté accepté. La base en
+       recopie les lignes et les conditions dans un brouillon (`refaire_devis`,
+       58.2) ; l'ancien n'est jamais écrit (OP003 le refuserait), et la
+       nouvelle version prend son propre numéro à SA validation ;
+     - UNE DONNÉE NOUVELLE : une nouvelle version garde le numéro et la date
+       du devis auquel elle fait suite (`remplace_numero`, `remplace_jour`),
+       posés par la BASE (58.1 ; le téléphone n'a pas le droit de les écrire),
+       et le lien vers lui (`remplace_id`, un identifiant). « Ce que nous
+       collectons » les nomme À LA FIN de la phrase des devis, qui reste UNE
+       phrase, avant « Aucun écran d'Opus ne les montre », qui les couvre. Le
+       reste de la copie (les lignes, les prix, le lieu, la fiche du client)
+       appartient à la nouvelle version : cette même phrase le nomme déjà ;
+     - LA DURÉE : ces deux copies vivent dans la nouvelle version, et partent
+       avec elle. Le lien n'est pas une clé étrangère : supprimer l'ancien
+       devis ne les efface donc pas, et « Combien de temps » le dit (la phrase
+       approuvée le 29/12 au soir, mot pour mot). Aucune durée n'est promise ;
+     - « VOS DEVIS » : la phrase approuvée le 29/12, mot pour mot, juste APRÈS
+       celle du 27/12 et JUSTE AVANT celle du 22/12 (« Avec « Envoyer à votre
+       client »… »), qui reste la dernière de la condition ;
+     - RIEN D'AUTRE : aucune décision automatique (Opus ne laisse pas valider
+       une nouvelle version tant que l'ancien devis est noté accepté — OP036 —,
+       mais c'est la suite d'une note que l'artisan a écrite et qu'il retire
+       lui-même, pas une décision d'Opus sur quelqu'un) ; aucune base légale
+       nouvelle (préparer un devis est déjà l'exécution du contrat) ; aucune
+       donnée de plus sur le client ; et aucun texte ne dit que la page du
+       nouveau devis nomme l'ancien : elle ne le fait pas encore (2c-5c) ;
+     - LA MÊME LIMITE QUE LES VERSIONS PRÉCÉDENTES : aucun écran ne fait
+       ré-accepter les conditions à un compte existant, et le préavis de
+       quinze jours du règlement 2019/1150 (art. 3.2) s'appliquerait. Sans
+       effet tant que STATUT vaut 'essai' ; l'écran de ré-acceptation viendra
+       dans une petite étape à part, avant le premier vrai devis (décision
+       Q3 du 10/12).
+   Cette version prend la date du commit des textes (30/12/2026, heure de
+   Paris) — jamais plus loin que le lendemain du jour où l'on publie ;
+   jamais la même qu'un texte précédent (la règle du 24/10). */
+/* VERSION PRÉCÉDENTE : '2026-12-27'. */
 /* 27/12/2026 — LA RÉPONSE DU CLIENT (étape 2c-5a ; section 57 de
    `schema.sql`, la migration A de 2c-5a ; cahier 2c-5 v2 §6 ; décisions du
    propriétaire du 27/12/2026 — Q1 : six cases dans « Mes devis », Q2 : le
@@ -1800,7 +1843,28 @@ export const CGU = [
            Aucune durée n'est promise en deçà : la purge est reportée (Q6).
        Aucun mot interdit par la règle de 4b ; les deux passages que la règle
        de 2c-5 attrape (« prouve », « prouver ») sont des phrases permises,
-       écrites en toutes lettres dans `verifier-legal` (`PERMISES_2C5`). */
+       écrites en toutes lettres dans `verifier-legal` (`PERMISES_2C5`).
+
+       ÉTAPE 2c-5b (cahier 2c-5 v2 §6.2 ; plan 2c-5b, étape 6) : une phrase
+       juste APRÈS celle du 27/12, et JUSTE AVANT celle du 22/12, qui reste la
+       dernière — APPROUVÉE MOT POUR MOT par le propriétaire le 29/12/2026
+       (`docs/travail-2c-5/8-reponses.md`). Relue contre le code :
+         - « Faire une nouvelle version » : le nom du bouton, celui de la
+           fiche (`TEXTES_DE_LA_REPONSE.faireVersion`) — `verifier-legal`
+           compare les deux ;
+         - « prépare un nouveau brouillon à partir d’un devis validé » :
+           `refaire_devis` (58.2) insère un devis en brouillon et ses lignes,
+           et refuse tout ce qui n'est pas validé (OP036 `non_valide`) ;
+         - « il prend un nouveau numéro quand vous le validez » : celui de
+           `valider_devis`, comme tout devis ;
+         - « l’ancien devis ne change pas » : la copie ne l'écrit jamais, et
+           les déclencheurs de la section 55 le refuseraient (OP003) ;
+         - « tant qu’il est valable, votre client, s’il l’a déjà, peut encore
+           l’accepter » : deux conditions, parce qu'Opus ne sait ni s'il l'a
+           reçu, ni ce qu'il en fera.
+       Elle ne promet RIEN d'un devis noté accepté, qui n'a pas de nouvelle
+       version (OP036 `accepte`), ni de la page du nouveau devis, qui ne
+       nomme pas l'ancien (2c-5c). Aucun mot interdit. */
     titre: 'Vos devis',
     texte: 'Les informations que vous avez déclarées dans Opus et que vos devis impriment — '
       + 'celles de « Mon entreprise », de la fiche de votre client et du devis lui-même — y '
@@ -1813,6 +1877,9 @@ export const CGU = [
       + 'Cette note est la vôtre : Opus ne sait pas si elle est exacte, et elle ne prouve pas '
       + 'l’accord de votre client ; ce qui peut le prouver, c’est d’abord ce qu’il vous a '
       + 'lui-même signé ou écrit : gardez-le. Opus ne garde aucun devis au-delà de votre compte. '
+      + '« Faire une nouvelle version » prépare un nouveau brouillon à partir d’un devis validé : '
+      + 'il prend un nouveau numéro quand vous le validez, et l’ancien devis ne change pas ; tant '
+      + 'qu’il est valable, votre client, s’il l’a déjà, peut encore l’accepter. '
       + 'Avec « Envoyer à votre client », c’est vous qui transmettez, sous '
       + 'votre responsabilité, le document d’un devis validé et ses pièces, par l’application de '
       + 'votre téléphone que vous choisissez — y compris quand Opus vous signale qu’une pièce '
@@ -2256,7 +2323,15 @@ export const CONFIDENTIALITE = [
        découpe de « devis, en préparation ou validés » au point suivant. Elle
        est avant « Aucun écran d’Opus ne les montre », qui la couvre : une
        seule politique, `pro_id in (select mes_entreprises())`, rien pour
-       l'administration ni pour `anon`. */
+       l'administration ni pour `anon`.
+
+       LA NOUVELLE VERSION D'UN DEVIS, étape 2c-5b (cahier 2c-5 v2 §6.1) : À
+       LA FIN de la même phrase, après la réponse notée et avant son point —
+       « et, pour une nouvelle version, le numéro et la date du devis auquel
+       elle fait suite » —, mot pour mot le fragment du cahier. Ce sont deux
+       colonnes de `devis` (`remplace_numero`, `remplace_jour`, 49.4 nonies),
+       que `verifier-legal` lit dans le schéma ; la troisième,
+       `remplace_id`, est le lien vers ce devis. La phrase reste UNE phrase. */
     texte: 'Votre adresse électronique et votre mot de passe (chiffré : '
       + 'personne, chez Opus, ne peut le lire). Votre nom, votre ville et '
       + 'votre code postal. Les coordonnées géographiques APPROXIMATIVES de '
@@ -2327,7 +2402,8 @@ export const CONFIDENTIALITE = [
       + 'devis validé, son numéro et sa date de validation, et, si vous la notez, la réponse de '
       + 'votre client à un devis validé (accepté, refusé, ou des modifications demandées), le jour '
       + 'où vous avez eu son accord et de quelle façon, et la date à laquelle Opus a enregistré '
-      + 'votre note. Quand vous validez un devis, Opus en '
+      + 'votre note, et, pour une nouvelle version, le numéro et la date du devis auquel elle fait '
+      + 'suite. Quand vous validez un devis, Opus en '
       + 'garde aussi une copie figée : ce qui compose sa page ce jour-là — votre entreprise, votre '
       + 'client, ses lignes, ses totaux, sa présentation, l’emplacement dans vos espaces privés de '
       + 'votre logo et des pièces qu’elle cite, et les réponses qui décident de ce qu’elle porte, '
@@ -2909,7 +2985,14 @@ export const CONFIDENTIALITE = [
        compteur — « Une réponse que vous notez suit son devis. » — et AUCUNE
        durée : la réponse part avec son devis (`on delete cascade` sur
        `(devis_id, pro_id)`), donc avec le compte ; la purge à un an est
-       reportée (Q6 = A). */
+       reportée (Q6 = A).
+
+       ÉTAPE 2c-5b (plan 2c-5b, §4) : une phrase après elle, APPROUVÉE MOT
+       POUR MOT par le propriétaire le 29/12/2026 au soir (`docs/travail-2c-5/
+       8-reponses.md`). Le numéro et la date de l'ancien devis sont recopiés
+       dans la nouvelle version (58.1), et le lien n'est PAS une clé étrangère
+       (49.4 nonies) : supprimer l'ancien ne les efface pas. Ils partent avec
+       la nouvelle version, donc avec le compte. Aucune durée. */
     texte: 'Vos données sont conservées tant que votre compte existe. Mais quand une AUTRE '
       + 'personne supprime son compte, ce qui n’existait qu’avec elle part avec lui : vos '
       + 'conversations avec elle, vos propres messages compris ; les commentaires sous ses '
@@ -2940,7 +3023,8 @@ export const CONFIDENTIALITE = [
       + 'postes aussi ; supprimer un devis ne retire pas les phrases '
       + 'que vous en avez rangées dans votre base. Le compteur des numéros de vos devis reste tant '
       + 'que votre compte existe, pour qu’un numéro ne soit jamais redonné à un autre devis de ce '
-      + 'compte, et part avec lui. Une réponse que vous notez suit son devis. Si '
+      + 'compte, et part avec lui. Une réponse que vous notez suit son devis. Une nouvelle version '
+      + 'garde le numéro et la date du devis auquel elle fait suite, même si vous le supprimez. Si '
       + 'l’administration a retiré une entreprise à votre compte, son numéro SIREN '
       + 'reste en outre réservé, sans aucune autre information, jusqu’à ce que son '
       + 'titulaire en obtienne le rattachement : sans cela, il suffirait de '
