@@ -27739,8 +27739,12 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     const recusM = ficheM && ficheM.parameters.length === 1 && ts.isObjectBindingPattern(ficheM.parameters[0].name)
       ? ficheM.parameters[0].name.elements.map((e) => e.getText(FICm)) : [];
     const reditsM = ficheM ? tousM(ficheM.body, (n) => (ts.isVariableDeclaration(n) || ts.isParameter(n) || ts.isBindingElement(n) || ts.isFunctionDeclaration(n))
-      && n.name && ts.isIdentifier(n.name) && PROPS_M.includes(n.name.text)).map((n) => n.name.text) : ['?'];
-    verifier('5b.m 2 la fiche reçoit ses dix paramètres, écrits ici, et n’en redéclare aucun (un rappel masqué laisse un bouton qui ne fait rien)',
+      && n.name && ts.isIdentifier(n.name) && PROPS_M.includes(n.name.text)).map((n) => n.name.text)
+      /* …ni n'en remplace la valeur (`onFaireUneVersion = null;`, l'épreuve
+         des corrections du 30/12 : vert, le linter compris). */
+      .concat(tousM(ficheM.body, (n) => ts.isBinaryExpression(n) && n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment
+        && n.operatorToken.kind <= ts.SyntaxKind.LastAssignment && ts.isIdentifier(n.left) && PROPS_M.includes(n.left.text)).map((n) => n.left.text)) : ['?'];
+    verifier('5b.m 2 la fiche reçoit ses dix paramètres, écrits ici, et n’en redéclare ni n’en remplace aucun (un rappel masqué laisse un bouton qui ne fait rien)',
       json(recusM.map((x) => x.split(' ')[0])) === json(PROPS_M) && recusM.every((x) => !x.includes(':')) && reditsM.length === 0, json({ recusM, reditsM }));
 
     const blocM = tousM(ENTm, (n) => ts.isJsxExpression(n) && n.expression && ts.isBinaryExpression(n.expression) && imprM(n.expression.left, ENTm) === 'version.length > 0');
@@ -27921,6 +27925,13 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     vautO('sans version, la même liste', () => { const ls = [l0, lA]; return D.daterLesLignesRecopiees(ls) === ls; }, true);
     vautO('la mémoire sans la règle proposerait l’ancien prix (le témoin)', () => D.memoireDesLignes([l0, lA, l1], 'faience')[0].prixUnitaireCentimes, 100000);
     vautO('une version : le prix écrit APRÈS l’ancien devis reste premier', () => prix([l1, lA, l0]), [120000, [120000, 100000]]);
+    /* Telles que PostgREST les rend (`memoireDesLignesSupabase`), par
+       `ligneDepuisBase`. */
+    const brute = (l) => ({ id: l.id, type: l.type, designation: l.designation, unite: l.unite, prix_unitaire_centimes: l.prixUnitaireCentimes, offert: false, main_oeuvre: false,
+      fourniture_non_comprise: false, modifie_le: l.modifieLe, devis: { id: l.devis.id, objet: l.devis.objet, source: 'manuelle', modifie_le: l.devis.modifieLe,
+        created_at: l.devis.creeLe, remplace_id: l.devis.remplaceId, remplace_jour: l.devis.remplaceJour } });
+    vautO('les mêmes, telles que la base les rend', () => prix([l2, l1, lA, l0].map(brute).map(D.ligneDepuisBase)), [120000, [120000, 100000]]);
+    vautO('…et sans l’ancien', () => prix([l1, lA].map(brute).map(D.ligneDepuisBase)), [120000, [120000, 100000]]);
     vautO('une chaîne de versions : la date remonte jusqu’à la ligne écrite', () => [prix([l2, l1, lA, l0]), dates([l2, l1, lA, l0]).l2], [[120000, [120000, 100000]], l0.modifieLe]);
     vautO('l’ancien n’est plus lisible : le début du jour de sa validation', () => [prix([l1, lA]), dates([l1, lA]).l1], [[120000, [120000, 100000]], '2031-01-03T00:00:00.000Z']);
     vautO('retouchée plus tard, au même prix : sa date à elle', () => prix([{ ...l1, modifieLe: '2031-01-10T09:02:00.000000+00:00' }, lA, l0]), [100000, [100000, 120000]]);

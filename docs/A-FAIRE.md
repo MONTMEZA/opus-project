@@ -10764,3 +10764,171 @@ section disait « rien de 2c-5a n'existe encore sur la vraie base ») :
   (`bandeSurIphone`, jamais sur l'iPhone) ; et, dans la phrase d'un devis
   d'essai (`ficheEssai`, écrite en 2c-3b), le guillemet ouvrant peut rester
   seul en fin de ligne : l'espace qui le suit n'est pas insécable (LU).
+
+## Après l'étape 2c-5b — ce qui reste
+
+Écrit le 30/12/2026 par le correcteur de 2c-5b (« Faire une nouvelle
+version »), après le banc (`banc-base.md`, `banc-ecran.md`) et les trois
+relectures (`relecture-base.md`, `relecture-ecran-droit.md`,
+`relecture-code.md`), tous dans `docs/travail-2c-5/construction-2c-5b/`. Aucun
+constat grave ; les moyens sont corrigés (`corrections.md`, même dossier). Ce
+qui suit est ce qui reste : les mineurs, que la règle « Accélérer » ne fait pas
+corriger, et ce que les corrections laissent ouvert.
+
+**Où on en est** : le code est sur la branche, **rien n'existe encore sur la
+vraie base ni sur votre iPhone**. L'ordre ne change pas : la migration B, puis
+son essai avec des comptes jetables, puis seulement votre `git pull`.
+**Jusque-là, ne faites pas de `git pull`.**
+
+### (a) AVANT la migration B
+
+- [ ] **BASE-1 : la migration porte 24 ordres, pas 22.** Le plan
+  (`PLAN-2C-5B.md`, §5) et la préparation 1 (§7.1) oublient deux
+  `comment on function` : `schema.sql` change aussi le commentaire de
+  `rangement_du_devis` et celui de `mes_devis_en_liste`. Construite avec 22
+  ordres, la migration laisserait deux commentaires en retard, et le relevé
+  d'après comparerait deux md5 faux (MESURÉ sur 1 559 lignes de catalogue). La
+  liste des 24, dans l'ordre (environ 20 Ko), et chaque valeur à relire
+  APRÈS : `relecture-base.md`, §5.
+- [ ] **Depuis les corrections, une version de l'application tirée AVANT la
+  migration B perdrait aussi la mémoire des prix** : sa lecture demande
+  `remplace_id` et `remplace_jour`, deux colonnes que la migration B pose
+  (LU : PostgREST refuserait la requête ; l'écran dirait que la lecture a
+  échoué, sans rien casser d'autre). Une raison de plus de garder l'ordre.
+- [ ] **SR-1** (« Après l'étape 2c-5a », (d)) : la ligne « sessions
+  illisibles » des relevés ne peut pas rougir ; à corriger dans les outils
+  avant de s'en servir de nouveau.
+
+### (b) À montrer au propriétaire, puis au juriste
+
+- [ ] **Quatre textes écrits le 30/12 par le correcteur**, que personne n'a
+  approuvés :
+  - la fin de la confirmation « Valider et numéroter » (ED-1) : « Ensuite, il
+    ne se modifiera plus : pour le changer, vous ferez une nouvelle version,
+    avec un autre numéro. Vous pourrez le supprimer, et son numéro ne sera
+    redonné à aucun autre devis de ce compte. » ;
+  - en haut du brouillon, quand la lecture a échoué (ED-2 / CODE-1) : « Opus
+    n’a pas pu vérifier si toutes les réponses du devis n° … ont été
+    reprises. », puis « Réessayer » ;
+  - sur la fiche d'une version, et sous « Accepté » (ED-3) : « Le devis n° …,
+    auquel celui-ci fait suite, est noté accepté. » ;
+  - sous « Accepté », pour l'ancien (ED-3) : « Une version plus récente est
+    validée (n° …) : si votre client l’a déjà, il peut encore l’accepter tant
+    qu’elle est valable. »
+  Les autres textes de 2c-5b sont ceux du §3 du plan ; les trois de l'étape 2
+  écrits pendant la construction sont nommés en tête de
+  `TEXTES_DE_LA_REPONSE` (`src/lib/reponse-devis.js`).
+- [ ] **BE-11 : « … et vous restez tenu par lui », la phrase de la
+  confirmation qui porte le droit** (C. civ. 1116), n'a été montrée à
+  personne, et la machine ne peut pas la garder : un texte changé AVEC toutes
+  ses copies passe tous les contrôles (la limite connue C2). La lui montrer, et
+  ranger sa réponse dans `docs/travail-2c-5/8-reponses.md`, comme les deux
+  phrases légales.
+- [ ] **Au juriste, avec J-C5** : deux offres pour le même travail, dont l'une
+  est acceptée (ED-3) — que doit dire l'artisan au client, et la seconde
+  tombe-t-elle ? Opus dit aujourd'hui ce qui est noté, jamais ce qui tombe.
+- [ ] **ED-10, au juriste avec J-C15** : le refus d'une nouvelle version dit
+  « si votre client l’a accepté, c’est un contrat » ; un accord arrivé après la
+  fin de validité n'est qu'une proposition du client (C. civ. 1117 et 1118).
+  La phrase ne se lit que si la réponse a été notée ailleurs entre-temps.
+- [ ] **ED-11, au juriste** : le PRIX DU DEVIS LUI-MÊME est recopié — un devis
+  payant refait redemande son prix au même client, pour le même travail. Et un
+  délai écrit avec des dates (« du 12 au 20 janvier ») est recopié tel quel,
+  même passé : « les mêmes conditions » l'annonce, rien de plus ne le dit.
+
+### (c) Les mineurs de l'écran
+
+- [ ] **ED-4** : quand une pièce manque ou qu'une attestation a pris fin, le
+  volet d'envoi dit encore « … puis faites un nouveau devis » (`suiteManquantes`,
+  `avisDecennaleFinie`, `avisDecennalesFinies`, `src/lib/envoi-devis.js`) ;
+  « Faire une nouvelle version » suffit désormais, sauf pour un devis noté
+  accepté. **C'est le cas que vous vivrez en janvier avec votre attestation.**
+- [ ] **ED-5** : l'ancien SUPPRIMÉ avant d'avoir répondu, le brouillon ne dit
+  plus ce qui n'a pas été repris (la base relit l'ancien, qui n'existe plus).
+  Les réponses effacées laissent le cas le plus protecteur pour le client
+  (quatorze jours, paiement dès le 8e jour, aucune ligne urgente), mais plus
+  rien ne le rappelle à l'artisan.
+- [ ] **ED-6** : un client supprimé du carnet — la version naît sans client. Le
+  haut du brouillon ne le dit pas ; « Pour qui ? — À choisir » se lit juste
+  dessous, et « Pour le remettre » le compte.
+- [ ] **ED-7 / CODE-2** : à l'ouverture d'une version, « Pour le remettre »
+  descend de **124 points** quand la lecture revient (MESURÉ, deux phrases).
+  Une fois par ouverture. Réserver la place, ou attendre cette lecture une
+  seconde ou deux ; ses phrases, quand elle réussit du premier coup, ne
+  s'annoncent pas à VoiceOver.
+- [ ] **ED-8** : une version déjà validée sur un AUTRE téléphone s'ouvre sous
+  « Devis validé », sans son numéro dans la barre du haut (la carte l'a).
+- [ ] **ED-9 / CODE-5** : sur un réseau qui ne répond pas du tout, la feuille
+  reste inerte **quarante secondes** au plus (deux appels de vingt), sur la
+  même phrase. À juger sur un vrai chantier ; sinon, changer la phrase au
+  second appel.
+- [ ] **ED-12** : des lignes qui commencent par « : », des guillemets seuls en
+  fin de ligne — la passe typographique (ECRAN-1 de M1), pas ici.
+- [ ] **CODE-3** : une version supprimée pendant que « Mes devis » se relit
+  encore y laisse une carte fantôme jusqu'à la lecture suivante (MESURÉ, une
+  lecture retenue 6,5 s). Une ligne à changer dans `revenirDuDevis`.
+- [ ] **CODE-4** : si cette même relecture échoue, un bandeau rouge « Vos devis
+  n'ont pas pu être lus » s'affiche par-dessus le brouillon qui vient de
+  s'ouvrir (LU). La correction proposée ferme aussi CODE-3 ; la forme de 5b.m 9
+  change avec elle.
+- [ ] **CODE-6** : `existante`, `erreur` et `basePasPrete`, rendus par
+  `issueDeLaVersion`, ne sont lus par aucun écran ; et le commentaire de
+  `VersionDuDevis.js` « La feuille se ferme AVANT que la version s’ouvre » dit
+  plus que ce qui est établi (les deux partent dans le même rendu).
+- [ ] **ED-3, ce que la correction laisse** : la ligne de l'ancien accepté tient
+  sur DEUX lignes (32 points, MESURÉ à 320 et à 393) là où « Fait suite au
+  n° … » en prenait une ; sur l'iPhone, elle pousse d'autant « Envoyer à votre
+  client », qui n'existe pas au navigateur. Et « Envoyer » n'est pas retiré :
+  la ligne le précède, rien ne le bloque.
+
+### (d) Les mineurs de la base, des essais et des contrôles
+
+- [ ] **BASE-2, ce que la correction laisse** : les 500 places de la mémoire
+  des prix se comptent sur la date de la base. Dix versions de cinquante lignes
+  en font sortir tout ce qui est plus ancien (DÉDUIT). Et une ligne retouchée
+  SANS changer son prix, plus de dix secondes après la copie, prend la date de
+  la retouche : son vieux prix passe alors devant.
+- [ ] **BASE-3** : « la version qui existe passe avant TOUT refus » n'est pas
+  vrai d'OP036 levé par le déclencheur (MESURÉ à trois sessions). L'écran
+  relit et se corrige seul ; le commentaire de 58.2 dit un peu trop.
+- [ ] **B-1** : le jour de Paris d'une version VALIDÉE (« DEV-…, validée
+  le … ») n'est tenu que par des formes figées ; aucun essai ne le joue à minuit.
+  Fermeture prête : F1, `banc-base.md`, annexe.
+- [ ] **B-2** : « OP027 (un autre, un devis inventé) » compte deux refus sans
+  regarder lesquels (`b ter`). F2.
+- [ ] **B-3** : rien ne tient que l'ancien de la parité porte des lignes au même
+  `ordre` ; remises en ordre, le jumeau n'est plus éprouvé sur le départage. F3.
+- [ ] **B-4** : quand le générateur de parité lève, le journal n'imprime que la
+  fin de la pile, pas la raison. F4 (la forme de `verifier-juge-sql` change avec
+  elle).
+- [ ] **B-5** : le filtre par entreprise, à la création d'une version, n'est
+  tenu que par une forme figée. F5.
+- [ ] **B-6 : les vérifications qui sont la SEULE garde de leur défaut**, à ne
+  pas retirer par mégarde : `5b.f`, `5b.f bis` (l'exception relancée, la vraie
+  base branchée sur la démonstration) et `5b.g`. Depuis le 30/12, `5b.h` et
+  `5b.i` ont chacune une seconde garde (5b.m 9 et 5b.m 10), et `lireLaVersion`
+  tourne (5b.n).
+- [ ] **B-7** : sous une machine très chargée, trois vérifications de
+  `verifier-devis` qui attendent de vraies millisecondes peuvent rougir sans
+  défaut (18 fois sur 153 ; dont « Relire » touché pendant qu'une ligne
+  s'écrit). Un rouge de celle-là seule se relance.
+- [x] **BE-7 à BE-10** : fermés le 30/12, en collant les fermetures du banc
+  (la promesse sur la page dans CHAQUE section légale, le geste et la feuille
+  tenus deux fois, les deux marques de `lire-exports`, la phrase de
+  `devis_remplace_check`, une réponse sans `statut`). La règle de `verifier-legal`
+  « aucune page ne nomme le devis d'origine » est à CHANGER en 2c-5c, en le
+  disant.
+- [ ] **CTL-1** : `import 'react-native-web'`, un import sans nom, échappe à
+  `verifier-dependances` (MESURÉ). Une expression à compléter
+  (`importeParLApplication`).
+
+### (e) Ce que personne n'a encore vérifié
+
+- [ ] **L'iPhone** : rien de 2c-5b n'y a été vu. Les quatorze questions sont
+  prêtes (`construction-2c-5b/questions-iphone.md`).
+- [ ] **La vraie base** : ni la migration B, ni la lecture de la mémoire des prix
+  avec ses trois colonnes de plus, ni une version faite par l'application. La
+  règle de BASE-2 est éprouvée sous `node`, en démonstration, et une fois sur
+  un PostgreSQL 16 privé.
+- [ ] **« Réessayer » en haut du brouillon** : mesuré au navigateur, la lecture
+  coupée étant SIMULÉE ; jamais sur une vraie coupure.

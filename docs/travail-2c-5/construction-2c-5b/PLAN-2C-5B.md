@@ -353,6 +353,12 @@ dit pas « fait suite à ».
 
 ## 5. La migration B, et l'ordre de livraison
 
+> **CORRIGÉ le 30/12/2026 (relecture BASE-1) : 24 ordres, pas 22.** Les
+> commentaires de `rangement_du_devis` et de `mes_devis_en_liste` changent aussi
+> dans `schema.sql` : leurs deux `comment on function` partent avec la
+> migration. La liste dans l'ordre, la taille (environ 20 Ko) et les valeurs à
+> relire après : `relecture-base.md`, §5. Le reste de ce paragraphe tient.
+
 **Le contenu** : P1 §7.1, dans son ordre — 20 ordres, plus les deux `comment on function` : **22**,
 environ 19 Ko, un seul envoi. `lock_timeout` 5 s ; trois colonnes et leurs commentaires ; la
 contrainte SOUS CONDITION ; la garde de l'index homonyme, puis l'index ;

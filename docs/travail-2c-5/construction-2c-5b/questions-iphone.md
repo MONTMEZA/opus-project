@@ -48,7 +48,9 @@ remplissez le reste jusqu'à ce que « Pour le remettre » ne demande plus rien.
    modifier, Acceptés, Refusés, Sans suite) avec leurs nombres, et la première
    carte en dessous, sans faire défiler ? Votre devis d'essai est-il dans
    « Brouillons » ?
-2. **Validez-le** (« Aperçu du devis », puis « Valider et numéroter »). De retour
+2. **Validez-le** (« Aperçu du devis », puis « Valider et numéroter »). Avant le
+   dernier appui, Opus vous dit-il que, pour le changer ensuite, vous ferez une
+   nouvelle version, avec un autre numéro ? De retour
    dans « Mes devis », est-il dans « En attente », avec « Valable jusqu’au … » ?
    Ouvrez-le, puis revenez : êtes-vous toujours dans « En attente » ?
 3. **Sur sa fiche**, « Envoyer à votre client » se voit-il sans faire défiler ?
@@ -88,7 +90,10 @@ remplissez le reste jusqu'à ce que « Pour le remettre » ne demande plus rien.
 12. **Ouvrez l'ancien, puis « Ouvrir la nouvelle version ».** Est-ce bien la fiche
     du NOUVEAU devis, avec son numéro ? « Rouvrir le document » montre-t-il ce
     nouveau numéro et votre nouveau prix ? (Le document ne dit pas encore qu'il
-    fait suite à l'ancien : c'est l'étape suivante.)
+    fait suite à l'ancien : c'est l'étape suivante.) Revenez sur l'ANCIEN, puis
+    « Changer la réponse notée » → « Accepté » : une phrase vous dit-elle que votre
+    client peut aussi accepter la nouvelle version ? Touchez « Annuler », rien n'est
+    enregistré.
 13. **Supprimez l'ANCIEN** depuis sa fiche. Avant le dernier appui, Opus vous
     dit-il que votre client pourrait encore l'accepter ? Ensuite, la fiche du
     nouveau dit-elle « Fait suite au n° … (supprimé) » ? Supprimez le nouveau
@@ -136,6 +141,13 @@ attente ») ; et elle se demande d'abord SANS réseau. C'est la seule question o
 l'iPhone peut montrer autre chose que le navigateur : la forme d'une coupure y est
 celle d'Expo, dans la langue du téléphone (09/12), et la seconde demande doit
 rendre la MÊME version.
+
+**Changé le 30/12 après les relectures** : la 2 demande la nouvelle fin de la
+confirmation (ED-1), la 12 la phrase des deux offres (ED-3). La troisième
+correction, « Opus n'a pas pu vérifier… » et son « Réessayer » en haut du
+brouillon (ED-2), n'est PAS demandée : il faudrait une coupure qui tombe entre
+deux lectures d'une même seconde. S'il la voit par hasard, à la 9 ou à la 10, ce
+n'est pas un défaut : « Réessayer », et les phrases reviennent.
 
 **Si une réponse est non** : à la 8, un message en anglais ou « Rien n'a été
 préparé » serait faux (Opus ne le sait pas) ; à la 9 ou à la 10, deux brouillons
