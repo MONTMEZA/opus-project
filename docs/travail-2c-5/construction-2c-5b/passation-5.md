@@ -58,6 +58,12 @@ règles, 38 refusés par la vérification visée ; six défauts de la mesure
 elle-même (un texte copié changé, un `return` en tête, une vérification retirée,
 une section renommée, un `catch` muet, une section déplacée), six refusés.
 
+**La mesure au navigateur éprouvée de même**, sur un serveur à part : huit défauts
+posés dans l'écran (la fiche sans clé, la croix active pendant l'appel, un
+identifiant neuf à chaque essai, la fiche quittée qui ouvre quand même, ce qui n'a
+pas été repris jamais lu, la mention d'un brouillon tue, la phrase sous « Accepté »
+tue, la suppression sans son début) — les huit font rougir une mesure « 2c-5b ».
+
 ## 3. La mesure au navigateur
 
 Trois sections « 2c-5b » dans `mesure-devis`, avant celle du vert, en
