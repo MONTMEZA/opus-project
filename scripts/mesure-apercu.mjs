@@ -1514,8 +1514,14 @@ if (SANS_APPLICATION) {
     verifier('…sept boutons EN COLONNE (2c-2 : deux de plus ; M2 : « avec un logo » ; 2c-3b-2 : « devis validé »), de 44 points au moins, à la même abscisse',
       boites.length === 7 && boites.every((x) => x && x.height >= 43.5 && x.width >= 43.5)
       && boites.every((x, k) => k === 0 || x.y > boites[k - 1].y) && boites.every((x) => Math.abs(x.x - boites[0].x) < 1), JSON.stringify(boites.map((x) => x && [Math.round(x.x), Math.round(x.y), Math.round(x.height)])));
-    verifier('…et les cartes de brouillon sont toujours cinq (les exemples n’en sont pas)',
-      (await page.locator('button[aria-label^="Ouvrir le brouillon "]').count()) === 5);
+    /* SIX depuis 2c-5b (30/12/2026) : la démonstration porte une nouvelle
+       version en brouillon, celle du devis « à modifier » (la graine
+       `versionEnCours` de `devis-demo.js`). Le nombre s'écrit ici, jamais lu
+       dans les graines : un exemple compté pour un brouillon les ferait
+       bouger ensemble. */
+    const brouillons = await page.locator('button[aria-label^="Ouvrir le brouillon "]').count();
+    verifier('…et les cartes de brouillon sont toujours six (cinq, plus la nouvelle version en brouillon de 2c-5b ; les exemples n’en sont pas)',
+      brouillons === 6, `${brouillons} carte(s)`);
     await capture('mes-devis');
     const ATTENDUS = { [NOMS[0]]: 'Terrasse', [NOMS[1]]: 'Rénovation', [NOMS[2]]: 'Łukasz',
       [NOMS[3]]: 'Étaiement d’urgence du mur de façade fissuré', [NOMS[4]]: 'Fondations et dalle de l’extension', [NOMS[5]]: 'Rénovation',
