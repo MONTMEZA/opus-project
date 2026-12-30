@@ -30,6 +30,9 @@ ED-2 et ED-3 sont des textes et un branchement d'écran, à faire avant le
   démonstration, sans `.env`), Chromium, de vrais événements tactiles, à
   320 × 568 et 393 × 852 ;
 - les trois sections « 2c-5b » de `mesure-devis`, rejouées : code 0 ;
+- les sections VOISINES rejouées : « Mes devis » et la fiche (2c-3b-4a, 2c-5a),
+  la validation (2c-3b-4b), le volet d'envoi par ses exemples (2c-4b) : code 0,
+  aucune en échec ;
 - dix parcours à moi, dans une copie de `mesure-devis` restée dans le clone
   (jamais commitée) : le texte agrandi (× 1,35 et × 2), la lecture ratée, la
   réponse notée après coup, le client supprimé, l'ancien supprimé, la version
@@ -295,6 +298,9 @@ et la date… même si vous le supprimez. » sont dans `legal.js`, entières.
   rien ; une coupure garde le même identifiant ; une réponse perdue devient
   « Ouvrir la nouvelle version » ; la fiche quittée, rien ne s'ouvre (sections
   2c-5b rejouées) ;
+- **les parcours voisins** — la réponse du client, la validation, la
+  suppression, les cases de « Mes devis », les trente états du volet d'envoi —
+  tiennent leurs mesures d'avant (sections rejouées) ;
 - **la suppression** : celle de l'ancien dit que l'offre survit (« le supprimer
   d'Opus ne retire pas votre offre ») ; celle du brouillon dit que l'ancien ne
   change pas.
