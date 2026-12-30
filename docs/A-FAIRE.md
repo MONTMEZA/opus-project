@@ -10880,6 +10880,9 @@ son essai avec des comptes jetables, puis seulement votre `git pull`.
   n° … » en prenait une ; sur l'iPhone, elle pousse d'autant « Envoyer à votre
   client », qui n'existe pas au navigateur. Et « Envoyer » n'est pas retiré :
   la ligne le précède, rien ne le bloque.
+  Et quand c'est la VERSION qui est déjà notée acceptée, la phrase du mode de
+  l'ancien (« … il peut encore l’accepter… ») ne le sait pas : la base ne rend
+  de la version que son numéro, son jour et son statut (LU, 57.5).
 
 ### (d) Les mineurs de la base, des essais et des contrôles
 

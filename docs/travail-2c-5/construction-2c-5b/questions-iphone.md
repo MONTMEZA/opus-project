@@ -92,8 +92,8 @@ remplissez le reste jusqu'à ce que « Pour le remettre » ne demande plus rien.
     nouveau numéro et votre nouveau prix ? (Le document ne dit pas encore qu'il
     fait suite à l'ancien : c'est l'étape suivante.) Revenez sur l'ANCIEN, puis
     « Changer la réponse notée » → « Accepté » : une phrase vous dit-elle que votre
-    client peut aussi accepter la nouvelle version ? Touchez « Annuler », rien n'est
-    enregistré.
+    client peut aussi accepter la nouvelle version ? Touchez « ‹ Devis », en haut,
+    sans enregistrer.
 13. **Supprimez l'ANCIEN** depuis sa fiche. Avant le dernier appui, Opus vous
     dit-il que votre client pourrait encore l'accepter ? Ensuite, la fiche du
     nouveau dit-elle « Fait suite au n° … (supprimé) » ? Supprimez le nouveau

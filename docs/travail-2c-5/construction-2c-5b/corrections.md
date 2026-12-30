@@ -115,3 +115,45 @@ elle).
 | BASE-2 (13) | sans la règle, sans ses colonnes, l'écart trop large ou trop court, sans remontée, l'autre prix ignoré, le jour illisible, la boucle… | 5b.o |
 | la mesure elle-même (2), le second appel avec un autre identifiant (1) | un `return` en tête, un texte retouché ; E12b | 5b.i ter ; 5b.h et 5b.m 9 |
 
+Rien n'est neutralisé dans cette épreuve (le défaut ET sa vérification retirée) :
+5b.n et 5b.o sont, dans `npm run verifier`, la seule garde de ce qu'elles
+tiennent ; `mesure-devis`, au navigateur, voit la première.
+
+## 4. La vérification d'ensemble
+
+| | relevé |
+|---|---|
+| `npm run verifier` | 60 sur 60, code 0 ; `verifier-devis`, `-legal`, `-demo` rejoués le 31/12/2026 à 23 h 20 (Paris), le 02/01/2027 et le 29/02/2028 (`faketime`) : code 0, neuf sur neuf |
+| le linter | 32, le plafond ; aucune alerte `no-undef` |
+| `npm run essais-sql -- --comme-github` | « Les 54 essais rendent ce qu’ils rendaient » (`supabase/` n'a pas changé) |
+| les quatre exports, puis `lire-exports` | code 0 ; un « Exported » chacun |
+| le paquet iOS | **8 302 952 octets, 24 781 sous l'alarme** de 8 327 733 (8 297 289 avant) : la règle des 15 000 ne mord pas, mais 2c-5c doit le remesurer D'ABORD |
+| `mesure-devis`, passage COMPLET | **1 468 justes, 0 en échec**, 58 minutes, sur le `src/` de ces commits |
+| la feuille de validation, plus longue | à 320 × 568, ses deux boutons se voient sans défiler (le second finit à 536 points sur 568) |
+| la page d'un devis | inchangée : `verifier-apercu` vert, aucun `--figer`, les onze empreintes identiques |
+| GitHub | les deux jobs verts sur `bcea868` et `638794b` |
+
+## 5. Ce qui n'est PAS vérifié
+
+- **l'iPhone** : rien. La ligne de l'ancien accepté prend 32 points, deux lignes,
+  à 320 comme à 393 : elle pousse d'autant « Envoyer à votre client », qui
+  n'existe pas au navigateur ;
+- **la vraie base** : ni la lecture de la mémoire des prix avec ses trois colonnes
+  de plus par PostgREST, ni `rangement_du_devis` après la migration B ;
+- **une vraie coupure** : la lecture ratée est simulée (l'export remplacé dans la
+  page), en démonstration ;
+- `mesure-apercu` n'a pas été rejoué : ni le gabarit, ni la composition, ni les
+  tampons n'ont changé ;
+- le banc complet des deux moitiés (base, écran) n'a pas été rejoué, seulement les
+  verts qu'il avait laissés et ceux de ces corrections ;
+- le droit : aucun des quatre textes nouveaux n'a été lu par le propriétaire ni
+  par un juriste.
+
+## 6. Pour la suite
+
+1. la migration B : **24 ordres** (BASE-1), et SR-1 à corriger dans les outils du
+   relevé ;
+2. l'essai sur la vraie base : ajouter aux treize pas une lecture de la mémoire
+   des prix APRÈS une nouvelle version (l'appui doit recopier le prix le plus
+   récemment ÉCRIT), et l'ancien noté accepté après la validation de sa version ;
+3. l'essai unique sur l'iPhone : les questions 2 et 12 ont changé.
