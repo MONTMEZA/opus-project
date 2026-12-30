@@ -145,8 +145,8 @@ const ORACLES_UTF16 = [
      et pas « Faire une nouvelle version » : Hermes ne range en UTF-16 qu'une
      chaîne qui a un caractère hors ASCII. Le nom du bouton n'a aucun accent :
      il est rangé un octet par caractère, et la recherche en UTF-16 n'y
-     trouverait que le TITRE de la confirmation, qui commence par les mêmes
-     mots (MESURÉ sur le paquet du 30/12) — un bouton disparu passerait. */
+     trouverait que les CONDITIONS D'UTILISATION, qui citent le bouton
+     (MESURÉ sur le paquet du 30/12) — un bouton disparu passerait. */
   'Préparer la nouvelle version',
 ];
 const nonAscii = (t) => [...t].some((c) => c.codePointAt(0) > 127);
