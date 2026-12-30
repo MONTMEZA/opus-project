@@ -2539,7 +2539,13 @@ export function creerBaseDevisDemo({
         .slice(0, MEMOIRE_MAX)
         .map((l) => {
           const d = devis.get(l.devisId);
-          return { ...l, devis: { id: d.id, objet: d.objet, source: d.source, modifieLe: d.modifieLe } };
+          return {
+            ...l,
+            devis: {
+              id: d.id, objet: d.objet, source: d.source, modifieLe: d.modifieLe,
+              creeLe: d.createdAt ?? null, remplaceId: d.remplaceId ?? null, remplaceJour: d.remplaceJour ?? null,
+            },
+          };
         });
     },
   };

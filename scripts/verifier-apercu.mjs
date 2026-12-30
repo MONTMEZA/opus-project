@@ -1476,12 +1476,14 @@ section('A.5 La parité avec la base (K10) : lignes brutes → conversions de l�
   const brut = { id: 'l', devis_id: 'd', ordre: '1000', type: null, designation: undefined, quantite_milliemes: '12500', unite: 'm2',
     prix_unitaire_centimes: 4500, taux_tva_centiemes: null, total_centimes: 56250, offert: 'true', main_oeuvre: true,
     fourniture_non_comprise: false, surface_sol_milliemes: null, surface_murs_milliemes: 3000, urgence: true, generation: 7,
-    modifie_le: 'm', devis: { id: 'd', objet: 'O', source: 's', modifie_le: 'm2' } };
+    modifie_le: 'm', devis: { id: 'd', objet: 'O', source: 's', modifie_le: 'm2', created_at: 'c2', remplace_id: 'd0', remplace_jour: 'j0' } };
   verifier('A.5 ligneDepuisBase, en littéraux', egal(ligneDepuisBase(brut), {
     id: 'l', devisId: 'd', ordre: 1000, type: 'poste', designation: null, quantiteMilliemes: 12500, unite: 'm2',
     prixUnitaireCentimes: 4500, tauxTvaCentiemes: null, totalCentimes: 56250, offert: false, mainOeuvre: true,
     fournitureNonComprise: false, surfaceSolMilliemes: null, surfaceMursMilliemes: 3000, urgence: true, generation: 7, modifieLe: 'm',
-    devis: { id: 'd', objet: 'O', source: 's', modifieLe: 'm2' },
+    /* 2c-5b (30/12, BASE-2), CHANGÉ EN LE DISANT : ce qui date une ligne
+       recopiée par une nouvelle version. */
+    devis: { id: 'd', objet: 'O', source: 's', modifieLe: 'm2', creeLe: 'c2', remplaceId: 'd0', remplaceJour: 'j0' },
   }) && ligneDepuisBase(null) === null, JSON.stringify(ligneDepuisBase(brut)));
   verifier('A.5 clientDepuisBase, en littéraux', egal(clientDepuisBase({ id: 'c', pro_id: 'p', type: '', nom: 'N', siret: '',
     telephone: 't', email: '', adresse: 'a', code_postal: null, ville: 'v', notes: '', archive: 1, created_at: 'x' }), {

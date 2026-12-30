@@ -314,6 +314,20 @@ export const TEXTES_DE_LA_REPONSE = Object.freeze({
     + 'pas.',
   suppressionVersion: 'Définitif : ce brouillon et toutes ses lignes partent. Le devis n° % ne change pas.',
   suppressionVersionSeule: 'Définitif : ce brouillon et toutes ses lignes partent.',
+  /* …et TROIS textes ÉCRITS PAR LE CORRECTEUR de 2c-5b (30/12, après la
+     relecture), à montrer au propriétaire — les deux derniers au juriste
+     aussi, avec J-C5 :
+       - la lecture de ce qui n'a pas été repris a échoué : la confirmation
+         promet « il vous le dit en haut du brouillon » (relectures ED-2 et
+         CODE-1) — un « Réessayer » suit, qui ne relance qu'elle ;
+       - l'ancien devis noté accepté APRÈS la validation de sa version :
+         deux offres sont dehors, dont une est devenue un contrat. La fiche de la
+         version le dit, et le mode de la réponse aussi, des deux côtés
+         (relecture ED-3). */
+  versionNonVerifiee: 'Opus n’a pas pu vérifier si toutes les réponses du devis n° % ont été reprises.',
+  ancienAccepte: 'Le devis n° %, auquel celui-ci fait suite, est noté accepté.',
+  accepteAvecVersionValidee: 'Une version plus récente est validée (n° %) : si votre client l’a déjà, il peut encore '
+    + 'l’accepter tant qu’elle est valable.',
 });
 
 /* Pose les valeurs aux places « % », dans l'ordre. Un texte tapé n'y est
@@ -789,18 +803,35 @@ export function corpsDeLaVersion(rangement) {
   return `${T.versionCorps} ${suite}`;
 }
 
+/* « Le devis n° …, auquel celui-ci fait suite, est noté accepté. » : seulement
+   si la base l'a dit d'un ancien qui existe encore (57.5, la clé `ancien`,
+   rendue avec le rangement de la version). `null` sinon. */
+function phraseDeLAncienAccepte(r) {
+  const a = ancienDevis(r);
+  const numero = a && a.existe !== false ? texteLisible(a.numero) : null;
+  const avant = numero && r.ancien && typeof r.ancien === 'object' ? r.ancien : null;
+  return avant && avant.accepte === true ? remplir(TEXTES_DE_LA_REPONSE.ancienAccepte, numero) : null;
+}
+
 /**
- * LA LIGNE COURTE de la carte de la fiche, sans appui — UNE seule (deux
- * pousseraient « Envoyer à votre client » sous la barre à 320 points) :
- * d'abord ce qui vient APRÈS ce devis (« Une version plus récente existe. »,
- * « Nouvelle version en cours. »), sinon ce dont il est la suite (« Fait
- * suite au n° … du …. », ou « … (supprimé). » si et seulement si la base a
- * rendu `existe: false`). `null` sinon.
+ * LA LIGNE COURTE de la carte de la fiche, sans appui — UNE seule phrase (deux
+ * lignes pousseraient « Envoyer à votre client » sous la barre à 320 points) :
+ *   - D'ABORD l'ancien devis noté ACCEPTÉ (relecture ED-3) : deux offres pour
+ *     le même travail, dont une est un contrat — à lire AVANT d'envoyer
+ *     celle-ci ; elle nomme l'ancien, et passe devant ce qui vient après
+ *     (le bouton « Ouvrir la nouvelle version » le dit déjà) ;
+ *   - puis ce qui vient APRÈS ce devis (« Une version plus récente existe. »,
+ *     « Nouvelle version en cours. ») ;
+ *   - sinon ce dont il est la suite (« Fait suite au n° … du …. », ou
+ *     « … (supprimé). » si et seulement si la base a rendu `existe: false`).
+ * `null` sinon.
  */
 export function ligneDeLaVersion(rangement) {
   const r = rangementLu(rangement);
   if (!r || r.zone === 'brouillon') return null;
   const T = TEXTES_DE_LA_REPONSE;
+  const accepte = phraseDeLAncienAccepte(r);
+  if (accepte) return accepte;
   const v = versionPlusRecente(r);
   if (v) return v.statut === 'remis' ? T.plusRecente : T.enCours;
   const a = ancienDevis(r);
@@ -855,9 +886,13 @@ export function numeroDeLaVersion(rangement) {
  *     l'urgence, dès qu'une ligne est marquée urgente ;
  *   - `versionBloquee` tant que l'ancien est noté accepté : la base
  *     refusera la validation (OP036).
- * Sans le rangement (pas encore lu, ou lecture ratée) : la première seule.
+ * Sans le rangement : la première seule, tant qu'il se lit ; et
+ * `versionNonVerifiee` quand sa lecture a ÉCHOUÉ (`illisible`,
+ * `lectureDeLaVersion`) — la confirmation a promis de dire ce qui n'est pas
+ * repris, un silence passerait pour « tout est repris » (relectures ED-2 et
+ * CODE-1).
  */
-export function phrasesDeLaVersion({ devis = null, lignes = null, rangement = null } = {}) {
+export function phrasesDeLaVersion({ devis = null, lignes = null, rangement = null, illisible = false } = {}) {
   const T = TEXTES_DE_LA_REPONSE;
   const numero = devis && devis.remplaceId ? texteLisible(devis.remplaceNumero) : null;
   const jour = numero ? dateCourte(devis.remplaceJour) : null;
@@ -868,6 +903,7 @@ export function phrasesDeLaVersion({ devis = null, lignes = null, rangement = nu
   const phrases = [supprime
     ? { cle: 'versionDeSupprime', phrase: remplir(T.versionDeSupprime, numero, jour) }
     : { cle: 'versionDe', phrase: remplir(T.versionDe, numero, jour) }];
+  if (illisible) return [...phrases, { cle: 'versionNonVerifiee', phrase: remplir(T.versionNonVerifiee, numero) }];
   const avant = !supprime && r && r.ancien && typeof r.ancien === 'object' ? r.ancien : null;
   if (!avant) return phrases;
   const vide = (x) => x === null || x === undefined;
@@ -885,12 +921,36 @@ export function phrasesDeLaVersion({ devis = null, lignes = null, rangement = nu
   return phrases;
 }
 
-/** Sous « Accepté », dans le mode de la réponse : une version de CE devis est
- *  encore en BROUILLON, elle ne se validera pas tant qu'il est noté accepté.
- *  `null` sans version, ou quand elle est déjà validée. */
+/**
+ * CE QUE LA SAISIE GARDE de `api.rangementDuDevis(id)` pour un brouillon qui
+ * est une version : `{ etat: 'lue', rangement }` quand la base a dit ce que
+ * l'ancien avait — ou qu'il n'existe plus —, `{ etat: 'illisible',
+ * rangement: null }` pour tout le reste (un échec, une exception — `null` —,
+ * une réponse d'une autre forme, ou sans la clé `ancien`) : on n'a RIEN
+ * vérifié, et l'écran le dit au lieu de se taire.
+ */
+export function lectureDeLaVersion(x) {
+  const r = x && x.ok === true ? rangementLu(x.rangement) : null;
+  const a = r ? ancienDevis(r) : null;
+  const dit = !!a && (a.existe === false || (!!r.ancien && typeof r.ancien === 'object'));
+  return dit ? { etat: 'lue', rangement: r } : { etat: 'illisible', rangement: null };
+}
+
+/** Sous « Accepté », dans le mode de la réponse, quand un AUTRE devis du même
+ *  travail est en jeu : l'ancien, déjà noté accepté (`ancienAccepte`) ; puis
+ *  la version de CE devis — en BROUILLON, elle ne se validera pas tant qu'il
+ *  est noté accepté ; déjà VALIDÉE, son offre est dehors aussi, et le client
+ *  peut l'accepter à son tour (relecture ED-3). Les deux, s'il le faut.
+ *  `null` sinon. */
 export function avertissementAccepteAvecVersion(rangement) {
-  const v = versionPlusRecente(rangementLu(rangement));
-  return v && v.statut === 'brouillon' ? TEXTES_DE_LA_REPONSE.accepteAvecVersion : null;
+  const T = TEXTES_DE_LA_REPONSE;
+  const r = rangementLu(rangement);
+  const v = versionPlusRecente(r);
+  const numero = v && v.statut === 'remis' ? texteLisible(v.numero) : null;
+  let version = null;
+  if (v && v.statut === 'brouillon') version = T.accepteAvecVersion;
+  else if (numero) version = remplir(T.accepteAvecVersionValidee, numero);
+  return [r ? phraseDeLAncienAccepte(r) : null, version].filter(Boolean).join(' ') || null;
 }
 
 /** Le DÉBUT de la confirmation « Supprimer ce brouillon » quand il est une

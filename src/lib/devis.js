@@ -1570,6 +1570,68 @@ function plusRecentDAbord(a, b) {
   return comparerIds(a.id, b.id);
 }
 
+/* Le temps que la base met, au plus, à recopier un devis entier (mesuré :
+   une à deux secondes pour 500 lignes, le délai de la vraie base est de huit) :
+   une ligne modifiée dans ces dix secondes APRÈS la création de son devis est
+   celle de la copie. Les deux dates viennent de la BASE. */
+const COPIE_MS = 10000;
+
+/**
+ * LA DATE D'UNE LIGNE RECOPIÉE PAR UNE NOUVELLE VERSION (relecture BASE-2 de
+ * 2c-5b, 30/12/2026). La base date chaque ligne du moment où elle est ÉCRITE
+ * — la copie de `refaire_devis` comprise. La mémoire des prix, qui propose
+ * d'abord le plus récent, faisait alors passer un VIEUX prix (celui de
+ * l'ancien devis, recopié ce matin) devant celui que l'artisan a écrit
+ * ailleurs entre-temps : un appui l'envoyait à un autre client. La règle est
+ * « le dernier prix que l'artisan a ÉCRIT » ; recopier n'est pas écrire.
+ *
+ * Une ligne d'une version, jamais retouchée depuis la copie, reprend donc la
+ * date de la ligne dont elle vient : la même phrase au même prix, dans le devis
+ * remplacé — lui-même peut-être une version, d'où la remontée. L'ancien n'est
+ * plus lisible (supprimé, ou hors des lignes lues) : le DÉBUT du jour où il
+ * avait été validé (`remplaceJour`, copié par la base) — son prix a été écrit
+ * ce jour-là au plus tard, et dans le doute un prix recopié passe derrière un
+ * prix écrit le même jour. La même phrase y est, à un AUTRE prix : l'artisan
+ * l'a changée, la ligne garde sa date. Toute autre ligne aussi.
+ *
+ * `lignes` : les lignes de la mémoire, chacune avec son devis (`creeLe`,
+ * `remplaceId`, `remplaceJour`). Rend la MÊME liste quand aucune ne vient
+ * d'une version, et les mêmes objets pour ce qui ne change pas (les clés
+ * préparées d'une ligne vivent sur elle).
+ */
+export function daterLesLignesRecopiees(lignes) {
+  const liste = Array.isArray(lignes) ? lignes : [];
+  if (!liste.some((l) => l && l.devis && l.devis.remplaceId)) return liste;
+  const parDevis = new Map();
+  liste.forEach((l) => {
+    if (!l || !l.devis || !l.devis.id) return;
+    const id = String(l.devis.id);
+    if (!parDevis.has(id)) parDevis.set(id, []);
+    parDevis.get(id).push(l);
+  });
+  const dates = new Map();
+  const dateDe = (l) => {
+    if (dates.has(l)) return dates.get(l);
+    /* Posée AVANT de remonter : une boucle de liens, que la base ne permet
+       pas, ne tournerait pas sans fin. */
+    dates.set(l, l.modifieLe ?? null);
+    const d = l.devis;
+    const ecart = d && d.remplaceId && d.remplaceJour ? horodatage(l.modifieLe) - horodatage(d.creeLe) : NaN;
+    if (!(ecart >= 0 && ecart <= COPIE_MS)) return dates.get(l);
+    const memePhrase = (parDevis.get(String(d.remplaceId)) || []).filter((x) => preparee(x).cle === preparee(l).cle);
+    const sources = memePhrase.filter((x) => x.prixUnitaireCentimes === l.prixUnitaireCentimes);
+    if (sources.length > 0) {
+      dates.set(l, sources.map(dateDe).reduce((a, b) => (horodatage(b) > horodatage(a) ? b : a)));
+    } else if (memePhrase.length === 0) dates.set(l, `${d.remplaceJour}T00:00:00.000Z`);
+    return dates.get(l);
+  };
+  return liste.map((l) => {
+    if (!l) return l;
+    const date = dateDe(l);
+    return date === (l.modifieLe ?? null) ? l : { ...l, modifieLe: date };
+  });
+}
+
 /**
  * Ce que l'artisan a déjà écrit, à proposer quand il tape une désignation.
  *
@@ -2185,8 +2247,11 @@ export function ligneDepuisBase(l) {
     modifieLe: l.modifie_le ?? null,
   };
   if (l.devis) {
+    /* Les trois derniers : ce qui date une ligne RECOPIÉE par une nouvelle
+       version (`daterLesLignesRecopiees`). */
     x.devis = {
       id: l.devis.id, objet: l.devis.objet ?? null, source: l.devis.source ?? null, modifieLe: l.devis.modifie_le ?? null,
+      creeLe: l.devis.created_at ?? null, remplaceId: l.devis.remplace_id ?? null, remplaceJour: l.devis.remplace_jour ?? null,
     };
   }
   return x;
@@ -9141,10 +9206,14 @@ export const TEXTES_DE_LA_VALIDATION = Object.freeze({
      de confirmation, les quatre étapes de la chaîne. Le bouton porte le
      nom décidé par le propriétaire (Q1, 10/12/2026) ; « de ce compte » :
      le compteur des numéros part avec le compte (G-1). Textes reproposés
-     après la perte de la construction du 16/12, à montrer au propriétaire. */
+     après la perte de la construction du 16/12, à montrer au propriétaire.
+     Le corps de la confirmation, CHANGÉ le 30/12/2026 (relecture ED-1 de
+     2c-5b) : il disait « vous pourrez seulement le supprimer », faux depuis
+     qu'un devis validé se corrige par une nouvelle version — et c'est la
+     dernière phrase qu'on lit avant de valider une faute. */
   valider: 'Valider et numéroter',
   confirmationTitre: 'Valider et numéroter ce devis ?',
-  confirmationCorps: 'Il prendra le prochain numéro de vos devis de %, avec la date du % : c’est cette date qui sera imprimée dessus, et sa durée de validité (%) court à partir d’elle. Ensuite, il ne se modifiera plus : vous pourrez seulement le supprimer, et son numéro ne sera redonné à aucun autre devis de ce compte.',
+  confirmationCorps: 'Il prendra le prochain numéro de vos devis de %, avec la date du % : c’est cette date qui sera imprimée dessus, et sa durée de validité (%) court à partir d’elle. Ensuite, il ne se modifiera plus : pour le changer, vous ferez une nouvelle version, avec un autre numéro. Vous pourrez le supprimer, et son numéro ne sera redonné à aucun autre devis de ce compte.',
   confirmationEssai: 'Opus est en essai : chaque page de ce devis portera « Document d’essai — sans valeur », et le gardera.',
   confirmer: 'Valider et numéroter',
   annuler: 'Annuler',

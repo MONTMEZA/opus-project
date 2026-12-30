@@ -425,14 +425,16 @@ await ctx.addInitScript(({ pause, pausePostes, pauseLieux }) => {
   /* LES ANNONCES À VOICEOVER, relevées une fois branchées (voir le
      démarrage). */
   window.__opusAnnonces = [];
-  /* UN SEUL EXPORT REMPLAÇABLE (2c-5b, étape 5) : `faireUneNouvelleVersion`,
-     d'`api.js`. Metro pose chaque export en accesseur NON configurable ; la
-     section « 2c-5b » doit tenir, couper ou perdre CET appel (une réponse
-     perdue ne se simule pas autrement en démonstration). Rien d'autre ne
+  /* DEUX EXPORTS REMPLAÇABLES (2c-5b, étape 5, puis 30/12) :
+     `faireUneNouvelleVersion` et `rangementDuDevis`, d'`api.js`. Metro pose chaque export en accesseur NON configurable ; la
+     section « 2c-5b » doit tenir, couper ou perdre le premier (une réponse
+     perdue ne se simule pas autrement en démonstration), et faire échouer le
+     second (ce qui n'a pas été repris, illisible : ED-2). Rien d'autre ne
      change, et rien n'est ajouté à l'application pour elle. */
   const definir = Object.defineProperty;
+  const remplacables = ['faireUneNouvelleVersion', 'rangementDuDevis'];
   Object.defineProperty = function definirProprieteOpus(o, k, d) {
-    return definir(o, k, k === 'faireUneNouvelleVersion' && d && typeof d.get === 'function' ? { ...d, configurable: true } : d);
+    return definir(o, k, remplacables.includes(k) && d && typeof d.get === 'function' ? { ...d, configurable: true } : d);
   };
   /* UN MODULE DE L'APPLICATION, par son chemin — tel que Metro l'a chargé
      en développement (`__r.getModules()`). Pour LIRE la base de
@@ -11971,8 +11973,8 @@ await section('2c-3b-4b : « Valider et numéroter » — le bouton (44 × 361 �
     await page.getByText(T4B.titre, { exact: true }).first().waitFor({ timeout: 4000 });
     const { date, annee } = jourDeParis4b();
     const CORPS = `Il prendra le prochain numéro de vos devis de ${annee}, avec la date du ${date} : c’est cette date qui sera imprimée `
-      + 'dessus, et sa durée de validité (30 jours) court à partir d’elle. Ensuite, il ne se modifiera plus : vous pourrez seulement le '
-      + 'supprimer, et son numéro ne sera redonné à aucun autre devis de ce compte.';
+      + 'dessus, et sa durée de validité (30 jours) court à partir d’elle. Ensuite, il ne se modifiera plus : pour le changer, vous ferez une '
+      + 'nouvelle version, avec un autre numéro. Vous pourrez le supprimer, et son numéro ne sera redonné à aucun autre devis de ce compte.';
     const tf = net(await texteLu());
     const noms = await page.locator('[aria-modal="true"] button, [aria-modal="true"] [role="button"]').evaluateAll((es) => es.map((e) => (e.getAttribute('aria-label') || e.innerText || '').trim()).filter(Boolean));
     const iV = noms.lastIndexOf(T4B.valider);
@@ -12661,6 +12663,9 @@ const T5B = {
   accepte: 'Une nouvelle version est en préparation : tant que ce devis est noté accepté, elle ne se valide pas.',
   refusBase: (n) => `Le devis n° ${n}, auquel celui-ci fait suite, est noté accepté : cette nouvelle version ne se valide pas. Supprimez ce brouillon, `
     + `ou retirez d’abord la réponse notée sur le devis n° ${n}. Rien n’a été validé.`,
+  nonVerifiee: (n) => `Opus n’a pas pu vérifier si toutes les réponses du devis n° ${n} ont été reprises.`,
+  ancienAccepte: (n) => `Le devis n° ${n}, auquel celui-ci fait suite, est noté accepté.`,
+  accepteValidee: (n) => `Une version plus récente est validée (n° ${n}) : si votre client l’a déjà, il peut encore l’accepter tant qu’elle est valable.`,
 };
 /* L'INSTANT DE CHAQUE VALIDATION SE LIT DANS LA PAGE, après son rechargement —
    pas dans `GRAINES_4A`, fabriquées au lancement de la mesure. Une graine de
@@ -12714,6 +12719,23 @@ const poserAppel5b = (mode) => page.evaluate(([m, phrase, refus]) => {
   return api.faireUneNouvelleVersion !== w.vrai;
 }, [mode, T5B.coupure, T5B.lienAutre]);
 const appels5b = () => page.evaluate(() => (window.__version5b ? window.__version5b.appels.slice() : []));
+/* LA LECTURE DE CE QUI N'A PAS ÉTÉ REPRIS, RATÉE OU TENUE : « ratee » rend un
+   échec sans rien demander ; « tenir » attend qu'on lâche, puis lit pour de
+   vrai ; `null` lit pour de vrai. */
+const poserLecture5b = (mode) => page.evaluate((m) => {
+  const api = window.__opusModule('src/lib/api.js');
+  const w = window.__lecture5b || (window.__lecture5b = { vrai: api.rangementDuDevis, appels: 0, mode: null, lacher: null });
+  w.mode = m;
+  w.appels = 0;
+  const faux = async (...args) => {
+    w.appels += 1;
+    if (w.mode === 'ratee') return { ok: false, erreur: new Error('Failed to fetch') };
+    if (w.mode === 'tenir') await new Promise((f) => { w.lacher = f; });
+    return w.vrai(...args);
+  };
+  Object.defineProperty(api, 'rangementDuDevis', { configurable: true, enumerable: true, get: () => faux });
+  return api.rangementDuDevis !== w.vrai;
+}, mode);
 const lacher5b = () => page.evaluate(() => { if (window.__version5b && window.__version5b.lacher) window.__version5b.lacher(); });
 /* Les devis tels que la base de démonstration les rend (une LECTURE). */
 const enBase5b = () => page.evaluate(async () => {
@@ -13189,6 +13211,120 @@ await section('2c-5b : la version VALIDÉE dans la séance où elle naît — re
   } catch (e) {
     throw new Error(`${etape} : ${e && e.message}`);
   } finally {
+    await page.setViewportSize(tailleAvant).catch(() => {});
+    await attendre(300);
+  }
+});
+
+await section('2c-5b : après la relecture du 30/12 — la lecture de ce qui n’a pas été repris, RATÉE, se dit et se relance (« Réessayer ») ; l’ancien noté accepté et sa version validée : deux offres du même travail, dites sur la fiche et dans le mode de la réponse, des deux côtés (à 320 × 568 et 393 × 852)', async () => {
+  const tailleAvant = page.viewportSize();
+  let etape = 'la démonstration neuve';
+  const REESSAYER = 'Réessayer de lire ce qui n’a pas été repris';
+  const N_FAITE = N_FIN_PROCHE_4A;
+  const revenirALaVersion = async () => {
+    await allerAMesDevis({ caseVoulue: null });
+    await ouvrirLaFicheDepuisMesDevis(N_FAITE);
+    await toucher(bouton(T5B.ouvrir));
+    exiger(await jusqua(async () => dansLaSaisie(), 8000), 'la version s’ouvre dans la saisie');
+    await attendre(900);
+  };
+  try {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await demonstrationNeuve5b();
+    exiger(await poserAppel5b(null), 'l’appel de la version se relève');
+
+    etape = 'la version faite, sa lecture ratée';
+    await allerAMesDevis({ caseVoulue: null });
+    await ouvrirLaFicheDepuisMesDevis(N_FAITE);
+    await toucher(bouton(T5B.faire));
+    await attendreModales(1);
+    await attendre(350);
+    await oublierAnnonces();
+    exiger(await poserLecture5b('ratee'), 'la lecture du rangement se remplace (l’export d’`api.js`)');
+    await toucher(boutonDeLaFeuille(T5B.oui));
+    exiger(await jusqua(async () => (await dansLaSaisie()) && (await modales()) === 0, 10000), 'la version s’ouvre dans la saisie');
+    const RATEE = T5B.nonVerifiee(N_FAITE);
+    const vuRatee = await jusqua(async () => (await texteLu()).includes(RATEE), 8000);
+    await attendre(500);
+    for (const [W, H] of TAILLES_5B) {
+      await page.setViewportSize({ width: W, height: H });
+      await attendre(500);
+      const t = await texteLu();
+      const pR = await boite5b(page.getByText(RATEE, { exact: true }).first());
+      const bR = await boite5b(page.getByRole('button', { name: REESSAYER, exact: true }).first());
+      const rem = await boite5b(page.locator('[aria-label^="Pour le remettre"], [aria-label^="Liste de ce qu’il manque"]').first());
+      verifier(`${W} × ${H}, la lecture RATÉE se dit : « ${RATEE} », au-dessus de « Réessayer » (${bR && Math.round(bR.height)} points), lui-même au-dessus de « Pour le remettre » ; aucune des trois phrases ne `
+        + 'fait croire que tout est repris', !!vuRatee && t.includes(de5b(DEVIS_DEMO_IDS.finProche)) && !t.includes(T5B.signature) && !t.includes(T5B.urgence)
+        && !!pR && !!bR && !!rem && pR.y + pR.height <= bR.y + 0.5 && bR.height >= TOUCHE - 0.5 && bR.width >= TOUCHE - 0.5 && bR.y + bR.height <= rem.y + 0.5
+        && bR.x >= 0 && bR.x + bR.width <= W && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), JSON.stringify({ pR, bR, rem }));
+      await capture(`2c5b-lecture-ratee-${W}`);
+    }
+    verifier('…et VoiceOver l’entend à l’ouverture', (await annonces()).some((a) => a.includes(RATEE)), JSON.stringify(await annonces()));
+
+    etape = '« Réessayer »';
+    await poserLecture5b('tenir');
+    await oublierAnnonces();
+    await toucher(page.getByRole('button', { name: REESSAYER, exact: true }).first());
+    await attendre(300);
+    const enRoute = await page.getByRole('button', { name: REESSAYER, exact: true }).first().evaluate((e) => e.disabled || e.getAttribute('aria-disabled') === 'true').catch(() => null);
+    const pendant = (await texteLu()).includes(RATEE);
+    await page.evaluate(() => window.__lecture5b.lacher());
+    const relue = await jusqua(async () => (await texteLu()).includes(T5B.signature), 8000);
+    await attendre(300);
+    const t2 = await texteLu();
+    const dits = await annonces();
+    verifier('« Réessayer » : la phrase reste et le bouton attend pendant la relecture ; réussie, le bouton et la phrase s’en vont, ce qui n’a pas été repris paraît, annoncé ; UNE lecture',
+      enRoute === true && pendant && !!relue && !t2.includes(RATEE) && t2.includes(T5B.urgence) && (await page.getByRole('button', { name: REESSAYER, exact: true }).count()) === 0
+      && dits.some((a) => a.includes(T5B.signature) && a.includes(T5B.urgence)) && (await page.evaluate(() => window.__lecture5b.appels)) === 1, JSON.stringify({ enRoute, pendant, dits }));
+    await poserLecture5b(null);
+    await revenirALaVersion();
+    verifier('rouverte, la lecture réussie ne montre aucun « Réessayer »', (await page.getByRole('button', { name: REESSAYER, exact: true }).count()) === 0
+      && (await texteLu()).includes(T5B.signature));
+
+    etape = 'l’ancien noté accepté, sa version validée';
+    await page.setViewportSize({ width: 320, height: 568 });
+    await attendre(400);
+    await allerAMesDevis({ caseVoulue: null });
+    await ouvrirLaFicheDepuisMesDevis(N_ANCIENNE_5B);
+    await toucher(bouton('Changer la réponse notée'));
+    await toucher(page.getByRole('radio', { name: 'Accepté', exact: true }).first());
+    await attendre(300);
+    const VALIDEE = T5B.accepteValidee(N_VERSION_5B);
+    const pV = await boite5b(page.getByText(VALIDEE, { exact: true }).first());
+    const rQ = await boite5b(page.getByRole('radio', { name: 'Aujourd’hui', exact: true }).first());
+    verifier(`« Accepté » sur un devis dont la version est VALIDÉE : « ${VALIDEE} », lue avant de dire quand — jamais « ${T5B.accepte.slice(0, 48)}… »`,
+      !!pV && !!rQ && pV.y < rQ.y && !(await texteLu()).includes(T5B.accepte), JSON.stringify({ pV, rQ }));
+    await capture('2c5b-accepte-version-validee-320');
+    await toucher(page.getByRole('radio', { name: 'Aujourd’hui', exact: true }).first());
+    await toucher(page.getByRole('radio', { name: 'Par écrit (e-mail, SMS…)', exact: true }).first());
+    await toucher(page.getByRole('button', { name: 'Enregistrer', exact: true }).first());
+    /* Sa validité est finie depuis un an : le mode le dit et demande de
+       confirmer. */
+    await toucher(bouton('Le noter accepté'));
+    await bouton(T5B.ouvrir).waitFor({ timeout: 8000 });
+    await attendre(500);
+    await toucher(bouton(T5B.ouvrir));
+    exiger(await jusqua(async () => surLaFiche5b(N_VERSION_5B), 8000), 'la fiche de la version s’ouvre');
+    const ACCEPTE = T5B.ancienAccepte(N_ANCIENNE_5B);
+    const vuA = await jusqua(async () => (await texteLu()).includes(ACCEPTE), 8000);
+    for (const [W, H] of TAILLES_5B) {
+      await page.setViewportSize({ width: W, height: H });
+      await attendre(500);
+      const t = await texteLu();
+      const pA = await boite5b(page.getByText(ACCEPTE, { exact: true }).first());
+      verifier(`${W} × ${H}, la fiche de la version : « ${ACCEPTE} » (${pA && Math.round(pA.height)} points, deux lignes au plus), à la place de « Fait suite au n°… »`,
+        !!vuA && !!pA && pA.height <= 44 && pA.x >= 0 && pA.x + pA.width <= W && !t.includes('Fait suite au n°'), JSON.stringify({ pA }));
+      await capture(`2c5b-fiche-ancien-accepte-${W}`);
+    }
+    await toucher(bouton('Changer la réponse notée'));
+    await toucher(page.getByRole('radio', { name: 'Accepté', exact: true }).first());
+    await attendre(300);
+    verifier(`et sous « Accepté », pour la version : « ${ACCEPTE} »`, (await page.getByText(ACCEPTE, { exact: true }).count()) >= 1 && !(await texteLu()).includes(VALIDEE));
+  } catch (e) {
+    throw new Error(`${etape} : ${e && e.message}`);
+  } finally {
+    await poserLecture5b(null).catch(() => {});
+    await poserAppel5b(null).catch(() => {});
     await page.setViewportSize(tailleAvant).catch(() => {});
     await attendre(300);
   }

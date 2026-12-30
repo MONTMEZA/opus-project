@@ -46,7 +46,10 @@
  * brouillon qui fait suite à un devis validé (`phrasesDeLaVersion`,
  * reponse-devis.js, que la saisie calcule) : de quel devis il vient, puis ce
  * que l'ancien avait et qui n'a pas été repris. Sous le bandeau, AU-DESSUS de
- * « Pour le remettre » ; vide, donc absent, pour un brouillon ordinaire.
+ * « Pour le remettre » ; vide, donc absent, pour un brouillon ordinaire. Quand
+ * cette lecture a ÉCHOUÉ, une phrase le dit et « Réessayer » ne relance
+ * qu'elle (`onRelireVersion`, `null` sinon) : un silence passerait pour « tout
+ * est repris » (relectures ED-2 et CODE-1, 30/12/2026).
  */
 import React, {
   forwardRef, useImperativeHandle, useRef, useState,
@@ -98,6 +101,7 @@ const texte = (v) => (v == null ? '' : String(v));
 
 const EnteteDevis = forwardRef(function EnteteDevis({
   devis, client = null, avisRegime = null, erreurs = {}, phraseLieu = null, ligneRemise = null, version = [],
+  onRelireVersion = null, versionEnRelecture = false,
   aQuelTitre = null, onRepondreAQuelTitre = null, onOuiATitrePrive = null,
   onEnregistrer, onFrappe = null, onChoisirClient, onNouveauClient, onMonEntreprise, onRelireRegime,
 }, ref) {
@@ -201,10 +205,19 @@ const EnteteDevis = forwardRef(function EnteteDevis({
 
       {/* LA NOUVELLE VERSION D'UN DEVIS (2c-5b) : de quel devis elle vient, et
           ce qui n'a pas été repris. Chaque phrase se tait dès que l'artisan
-          a répondu — c'est la saisie qui les recalcule. */}
+          a répondu — c'est la saisie qui les recalcule. Une lecture ratée se
+          dit, et se relance ici. */}
       {version.length > 0 && (
         <View style={s.version}>
           {version.map((p, i) => <Text key={p.cle} style={i === 0 ? s.versionDe : s.versionTexte}>{p.phrase}</Text>)}
+          {!!onRelireVersion && (
+            <BtnOutline
+              label="Réessayer"
+              accessibilityLabel="Réessayer de lire ce qui n’a pas été repris"
+              disabled={versionEnRelecture}
+              onPress={onRelireVersion}
+            />
+          )}
         </View>
       )}
 

@@ -61,7 +61,8 @@ function leRangementDe(reponse) {
 }
 
 /** LA LIGNE DE LA CARTE : « Nouvelle version en cours. », « Une version plus
- *  récente existe. », ou « Fait suite au n° … du … » — ou rien. */
+ *  récente existe. », ou « Fait suite au n° … du … » — ou rien ; et d'abord
+ *  l'ancien devis noté ACCEPTÉ, sur la fiche de sa version (ED-3). */
 export function LigneDeLaVersion({ reponse = null }) {
   const ligne = ligneDeLaVersion(leRangementDe(reponse));
   if (!ligne) return null;

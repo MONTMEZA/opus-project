@@ -4874,7 +4874,8 @@ async function memoireDesLignesSupabase() {
   const { data, error } = await lectureDevis('La lecture de vos prix déjà écrits', (signal) => avecSignal(
     supabase.from('devis_lignes')
       .select('id, type, designation, unite, prix_unitaire_centimes, offert, main_oeuvre, '
-        + 'fourniture_non_comprise, modifie_le, devis:devis_id!inner(id, objet, source, modifie_le)')
+        + 'fourniture_non_comprise, modifie_le, '
+        + 'devis:devis_id!inner(id, objet, source, modifie_le, created_at, remplace_id, remplace_jour)')
       .eq('devis.pro_id', currentUserId)
       .in('type', ['poste', 'option'])
       .order('modifie_le', { ascending: false })

@@ -5572,14 +5572,17 @@ let jugerSelonLaRegleDe2c5 = () => ['la règle de vocabulaire de 2c-5 n’a pas 
     'versionCorpsSimple', 'versionOui', 'versionAttente', 'versionCoupure', 'versionPrete', 'versionBasePasPrete', 'versionIdentifiant',
     'plusRecente', 'enCours', 'numeroDeLaVersion', 'faitSuiteAu', 'faitSuiteSupprime', 'versionDe', 'versionDeSupprime', 'versionBloquee',
     'neufNonRecopie', 'signatureRetiree', 'urgencesRetirees', 'urgenceRetiree', 'accepteAvecVersion', 'suppressionVersion',
-    'suppressionVersionSeule'];
+    'suppressionVersionSeule',
+    /* Les trois du correcteur de 2c-5b (30/12 : ED-2, CODE-1 et ED-3) — à
+       montrer au propriétaire, et les deux dernières au juriste (J-C5). */
+    'versionNonVerifiee', 'ancienAccepte', 'accepteAvecVersionValidee'];
   const clesReponse = Object.keys(TR);
   const nonEcrites = clesReponse.filter((k) => !CLES_DE_LA_REPONSE.includes(k));
   const fantomesCles = CLES_DE_LA_REPONSE.filter((k) => !clesReponse.includes(k));
   verifier(`2c-5 : les ${CLES_DE_LA_REPONSE.length} clés de \`TEXTES_DE_LA_REPONSE\` sont écrites en toutes lettres dans le contrôle — une clé `
     + 'nouvelle se classe, et la règle de vocabulaire de 2c-5 la juge',
-  CLES_DE_LA_REPONSE.length === 86 && clesReponse.length === 86 && nonEcrites.length === 0 && fantomesCles.length === 0
-    && new Set(CLES_DE_LA_REPONSE).size === 86, `non écrites : ${nonEcrites.join(', ')} ; fantômes : ${fantomesCles.join(', ')}`);
+  CLES_DE_LA_REPONSE.length === 89 && clesReponse.length === 89 && nonEcrites.length === 0 && fantomesCles.length === 0
+    && new Set(CLES_DE_LA_REPONSE).size === 89, `non écrites : ${nonEcrites.join(', ')} ; fantômes : ${fantomesCles.join(', ')}`);
   const feuilles = (prefixe, x) => (typeof x === 'string' ? [[prefixe, x]]
     : Object.entries(x || {}).flatMap(([k, v]) => feuilles(`${prefixe}.${k}`, v)));
   const TEXTES_2C5 = [
@@ -5589,9 +5592,9 @@ let jugerSelonLaRegleDe2c5 = () => ['la règle de vocabulaire de 2c-5 n’a pas 
     ...Object.entries(PHRASES_2C5).map(([nom, [, , phrase]]) => [`§6 ${nom}`, phrase]),
   ];
   const sansTexte = TEXTES_2C5.filter(([, t]) => typeof t !== 'string' || !t.trim()).map(([n]) => n);
-  verifier(`2c-5 : chacun des ${TEXTES_2C5.length} noms de la liste FERMÉE \`TEXTES_2C5\` a son texte (118 textes de la réponse et de la nouvelle version + 4 phrases `
+  verifier(`2c-5 : chacun des ${TEXTES_2C5.length} noms de la liste FERMÉE \`TEXTES_2C5\` a son texte (121 textes de la réponse et de la nouvelle version + 4 phrases `
     + 'd’OP035 + 6 d’OP036 + 6 phrases de §6) — un nom sans texte rougit',
-  sansTexte.length === 0 && TEXTES_2C5.length === 118 + 4 + 6 + 6, `${TEXTES_2C5.length} ; sans texte : ${sansTexte.join(', ')}`);
+  sansTexte.length === 0 && TEXTES_2C5.length === 121 + 4 + 6 + 6, `${TEXTES_2C5.length} ; sans texte : ${sansTexte.join(', ')}`);
 
   /* LA RÈGLE : une frontière de mot à la main (`\b` ne voit pas une lettre
      accentuée), le drapeau `u`, la casse ignorée. Chaque ligne du tableau
@@ -5869,6 +5872,14 @@ console.log('\nÉtape 2c-5b — la nouvelle version d’un devis : la version, s
   verifier('aucun texte légal ne promet que la page du nouveau devis nomme l’ancien (2c-5c) : « fait suite » ne se lit que dans « Ce que nous '
     + 'collectons » et « Combien de temps », une fois chacun',
   ouFaitSuite.slice().sort().join(' · ') === ['Ce que nous collectons', 'Combien de temps'].join(' · '), ouFaitSuite.join(' · ') || 'nulle part');
+
+  /* « NOUVELLE VERSION » NE SE LIT QU'À TROIS ENDROITS (banc de l'écran,
+     30/12/2026) : une promesse écrite avec d'autres mots que « fait suite »
+     passait au vert dans dix-sept sections, dont « Ce qui est interdit » et
+     « Fermer son compte ». Une quatrième phrase se décide ici. */
+  const ouVersion = tousTextes.flatMap(([titre, t]) => [...t.matchAll(/nouvelles?\s+versions?/giu)].map(() => titre));
+  verifier('« nouvelle version » ne se lit que dans « Vos devis », « Ce que nous collectons » et « Combien de temps » (leurs trois phrases)',
+    ouVersion.slice().sort().join(' · ') === ['Ce que nous collectons', 'Combien de temps', 'Vos devis'].join(' · '), ouVersion.join(' · ') || 'nulle part');
 
   /* LA RÈGLE DE VOCABULAIRE DE 2c-5, sur les trois phrases (la CGU entière
      est jugée AUSSI par la règle de 4b, plus haut) ; et la règle prêtée est

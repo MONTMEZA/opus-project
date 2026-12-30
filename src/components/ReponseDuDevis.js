@@ -171,8 +171,10 @@ export function ModeDeLaReponse({
   const hierOuvert = hierPermis(rangement);
   const accordLe = choix.suite === 'accepte' ? jourDeLAccord(rangement, choix) : null;
   const ecriture = attente === 'ecriture';
-  /* 2c-5b : une nouvelle version de CE devis est encore en brouillon — tant
-     que ce devis est noté accepté, la base refusera de la valider (OP036). */
+  /* 2c-5b : un AUTRE devis du même travail est en jeu — une nouvelle version de
+     CE devis encore en brouillon (tant qu'il est noté accepté, la base
+     refusera de la valider, OP036), une version déjà validée, ou l'ancien,
+     lui-même noté accepté (relecture ED-3). */
   const versionBloquee = avertissementAccepteAvecVersion(rangement);
 
   const poser = (patch) => {

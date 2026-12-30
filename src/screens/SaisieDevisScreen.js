@@ -129,7 +129,7 @@ import {
   validerLigne, validerDevis, nettoyerDevis, trierLignes, sousTotaux, totalLigne,
   lignesDeLaPiece, titreQuiRecoit, pieceDeLaLigne, ligneVierge, ordreEntre, renumeroter,
   monter, descendre, tauxLisible, tauxProposes, tauxHorairePropose, coherenceRegime,
-  devisDepuisClient, milliemesLisibles, texteNet,
+  devisDepuisClient, milliemesLisibles, texteNet, daterLesLignesRecopiees,
   fusionnerAvecLaFile, proprietesDeLaRangee,
   rangeesDesTotaux, resumeDesConditions, suffixeDuPied, libellesDesTotaux, phraseEchecDuDevis,
   demandeDuDevis, vibrerPourLaCarte, nomsDesRefus,
@@ -190,7 +190,7 @@ import { faitsDuDevis, VERSION_INSTANTANE, VERSIONS_DU_RENDU } from '../lib/inst
 import { posteDepuisLaLigne, postesLus, phraseSuppressionDuBrouillon } from '../lib/postes';
 /* 2c-5b : ce que dit le haut du brouillon d'une NOUVELLE VERSION, et le début
    de sa suppression — deux règles pures, que `verifier-devis` fait tourner. */
-import { phrasesDeLaVersion, debutDeLaSuppressionDUneVersion } from '../lib/reponse-devis';
+import { phrasesDeLaVersion, debutDeLaSuppressionDUneVersion, lectureDeLaVersion } from '../lib/reponse-devis';
 
 /* Ce que nomme la bande de la garde quand un champ de l'en-tête a été REFUSÉ
    par l'écran (relecture « données » des étapes 4 à 7, I1). */
@@ -987,8 +987,15 @@ export default function SaisieDevisScreen({
      que l'ancien devis avait et qui n'a pas été repris, et s'il est noté
      accepté (57.5, la clé `ancien`). Perdu avec la réponse du premier appel,
      il se relit ici. `null` : un brouillon ordinaire, pas encore lu, ou une
-     lecture ratée — l'en-tête ne dit alors que de quel devis il vient. */
+     lecture ratée. */
   const [rangementVersion, setRangementVersion] = useState(null);
+  /* …ET CE QUE VAUT CETTE LECTURE (relectures ED-2 et CODE-1, 30/12) : `null`
+     (rien à lire, ou la première est en route), `'lue'`, `'illisible'`, ou
+     `'relecture'` (« Réessayer » en route : la phrase reste, le bouton
+     attend). Ratée, elle ne se tait plus : la confirmation a promis de dire
+     ce qui n'a pas été repris. */
+  const [lectureVersion, setLectureVersion] = useState(null);
+  const generationVersion = useRef(0);
   const refListe = useRef(null);
 
   const fileRef = useRef(null);
@@ -1304,6 +1311,28 @@ export default function SaisieDevisScreen({
       });
   };
 
+  /* 2c-5b — CE QUE L'ANCIEN DEVIS AVAIT, lu à l'ouverture d'une version et sur
+     « Réessayer » (`relue`). Ne lève jamais : tout ce qui n'est pas une réponse
+     complète de la base est « illisible » (`lectureDeLaVersion`), et se dit.
+     Une relecture annonce son issue à VoiceOver : le bouton qu'on vient de
+     toucher disparaît quand elle réussit. */
+  const lireLaVersion = ({ relue = false } = {}) => {
+    generationVersion.current += 1;
+    const g = generationVersion.current;
+    if (relue) setLectureVersion('relecture');
+    api.rangementDuDevis(devisIdInitial).then((x) => x, () => null).then((x) => {
+      if (!monte.current || g !== generationVersion.current) return;
+      const lecture = lectureDeLaVersion(x);
+      setRangementVersion(lecture.rangement);
+      setLectureVersion(lecture.etat);
+      if (relue || lecture.etat === 'illisible') {
+        retour.annoncer(phrasesDeLaVersion({
+          devis: devisRef.current, lignes: lignesRef.current, rangement: lecture.rangement, illisible: lecture.etat === 'illisible',
+        }).map((p) => p.phrase).join(' '));
+      }
+    });
+  };
+
   /* ------------------------------------------------------------------ */
   /*  L'OUVERTURE — le devis lu en base, ou un brouillon neuf              */
   /* ------------------------------------------------------------------ */
@@ -1479,12 +1508,8 @@ export default function SaisieDevisScreen({
         poserTotaux(totauxDuDevisLu(r));
         /* 2c-5b : ce brouillon fait suite à un devis validé — ce qui n'a pas
            été repris se lit à part, sans retenir l'ouverture : ratée, cette
-           lecture n'empêche rien. */
-        if (r.devis.remplaceId) {
-          api.rangementDuDevis(r.devis.id).then((x) => {
-            if (vivant && x && x.ok === true) setRangementVersion(x.rangement);
-          }, () => {});
-        }
+           lecture n'empêche rien, et l'en-tête le DIT. */
+        if (r.devis.remplaceId) lireLaVersion();
       } else {
         f = api.fileDuDevis({ devisId: devisIdInitial, devis: devisRef.current, horloge: 0 });
       }
@@ -2882,19 +2907,24 @@ export default function SaisieDevisScreen({
   const options = useMemo(() => tri.filter((l) => l.type === 'option'), [tri]);
   const sous = useMemo(() => sousTotaux(lignes), [lignes]);
 
-  /* La mémoire : les lignes de MES devis, plus celles de ce brouillon. */
+  /* La mémoire : les lignes de MES devis, plus celles de ce brouillon —
+     chacune à la date où l'artisan a ÉCRIT son prix : une ligne recopiée par
+     une nouvelle version garde celle de l'ancien devis
+     (`daterLesLignesRecopiees`, relecture BASE-2 de 2c-5b). */
   const memoireComplete = useMemo(() => {
     if (memoire === null) return null;
     const lue = Array.isArray(memoire) ? memoire : [];
     const ici = new Set(lignes.map((l) => l.id));
     const devisCourant = {
       id: devisIdInitial, objet: devis.objet || null, source: devis.source || null, modifieLe: devis.modifieLe || null,
+      creeLe: devis.createdAt || null, remplaceId: devis.remplaceId || null, remplaceJour: devis.remplaceJour || null,
     };
-    return [
+    return daterLesLignesRecopiees([
       ...lue.filter((l) => !ici.has(l.id)),
       ...lignes.filter((l) => TYPES_CHIFFRES.includes(l.type)).map((l) => ({ ...l, devis: devisCourant })),
-    ];
-  }, [memoire, lignes, devisIdInitial, devis.objet, devis.source, devis.modifieLe]);
+    ]);
+  }, [memoire, lignes, devisIdInitial, devis.objet, devis.source, devis.modifieLe, devis.createdAt, devis.remplaceId,
+    devis.remplaceJour]);
 
   /* « POUR LE REMETTRE » : ce que la base a rendu, rangé en trois parties
      comptées (`lireMotifsDeRemise`, devis.js), avec la table des sections
@@ -3175,7 +3205,11 @@ export default function SaisieDevisScreen({
       onMonEntreprise={() => onMonEntreprise('tva')}
       onRelireRegime={onRelireRegime}
       ligneRemise={ligneRemise('haut')}
-      version={phrasesDeLaVersion({ devis, lignes, rangement: rangementVersion })}
+      version={phrasesDeLaVersion({
+        devis, lignes, rangement: rangementVersion, illisible: lectureVersion === 'illisible' || lectureVersion === 'relecture',
+      })}
+      onRelireVersion={lectureVersion === 'illisible' || lectureVersion === 'relecture' ? () => lireLaVersion({ relue: true }) : null}
+      versionEnRelecture={lectureVersion === 'relecture'}
     />
   );
 

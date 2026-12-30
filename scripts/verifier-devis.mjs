@@ -19091,7 +19091,7 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
        plan §A.6), à montrer au propriétaire. */
     valider: 'Valider et numéroter',
     confirmationTitre: 'Valider et numéroter ce devis ?',
-    confirmationCorps: 'Il prendra le prochain numéro de vos devis de %, avec la date du % : c’est cette date qui sera imprimée dessus, et sa durée de validité (%) court à partir d’elle. Ensuite, il ne se modifiera plus : vous pourrez seulement le supprimer, et son numéro ne sera redonné à aucun autre devis de ce compte.',
+    confirmationCorps: 'Il prendra le prochain numéro de vos devis de %, avec la date du % : c’est cette date qui sera imprimée dessus, et sa durée de validité (%) court à partir d’elle. Ensuite, il ne se modifiera plus : pour le changer, vous ferez une nouvelle version, avec un autre numéro. Vous pourrez le supprimer, et son numéro ne sera redonné à aucun autre devis de ce compte.',
     confirmationEssai: 'Opus est en essai : chaque page de ce devis portera « Document d’essai — sans valeur », et le gardera.',
     confirmer: 'Valider et numéroter',
     annuler: 'Annuler',
@@ -20655,8 +20655,8 @@ console.log('\n2c-3b-4b (étape F) — valider et numéroter : la décision, la 
   /* ---------------------------------------------------------------- */
   {
     const CORPS_15_06 = 'Il prendra le prochain numéro de vos devis de 2026, avec la date du 15/06/2026 : c’est cette date qui sera imprimée '
-      + 'dessus, et sa durée de validité (30 jours) court à partir d’elle. Ensuite, il ne se modifiera plus : vous pourrez seulement le '
-      + 'supprimer, et son numéro ne sera redonné à aucun autre devis de ce compte.';
+      + 'dessus, et sa durée de validité (30 jours) court à partir d’elle. Ensuite, il ne se modifiera plus : pour le changer, vous ferez une '
+      + 'nouvelle version, avec un autre numéro. Vous pourrez le supprimer, et son numéro ne sera redonné à aucun autre devis de ce compte.';
     const ESSAI = 'Opus est en essai : chaque page de ce devis portera « Document d’essai — sans valeur », et le gardera.';
     const c = V.confirmationDeLaValidation(avec());
     const micro = V.confirmationDeLaValidation(avec((e) => { e.validation.statut = 'micro'; }));
@@ -25880,17 +25880,22 @@ console.log('\n2c-5a — la réponse notée et « Mes devis » en cases, ce qui 
     "urgenceRetiree": "La marque « réparation urgente » d’une ligne n’a pas été reprise : marquez-la de nouveau si l’urgence demeure.",
     "accepteAvecVersion": "Une nouvelle version est en préparation : tant que ce devis est noté accepté, elle ne se valide pas.",
     "suppressionVersion": "Définitif : ce brouillon et toutes ses lignes partent. Le devis n° % ne change pas.",
-    "suppressionVersionSeule": "Définitif : ce brouillon et toutes ses lignes partent."
+    "suppressionVersionSeule": "Définitif : ce brouillon et toutes ses lignes partent.",
+    "versionNonVerifiee": "Opus n’a pas pu vérifier si toutes les réponses du devis n° % ont été reprises.",
+    "ancienAccepte": "Le devis n° %, auquel celui-ci fait suite, est noté accepté.",
+    "accepteAvecVersionValidee": "Une version plus récente est validée (n° %) : si votre client l’a déjà, il peut encore l’accepter tant qu’elle est valable."
   };
   /* …et, DEPUIS 2c-5b (5b.a, le 29/12/2026), les vingt-neuf textes de LA
      NOUVELLE VERSION et trois mentions de carte — ceux du plan de 2c-5b
      (§3.1), à montrer au propriétaire. `suppressionVersionSeule` est la
      première phrase de `suppressionVersion`, seule quand l'ancien n'existe
      plus. */
-  /* Les QUATRE dernières (correction de la relecture de 2c-5a, 27/12 :
-     DROIT-A1 et E-1) sont écrites par le correcteur, et non par le cahier :
-     à montrer au propriétaire — et les trois premières au juriste, avec
-     J-C15. */
+  /* `changerAccepteTardif` à `jourChange` (correction de la relecture de
+     2c-5a, 27/12 : DROIT-A1 et E-1) sont écrites par le correcteur, et non
+     par le cahier : à montrer au propriétaire — et les trois premières au
+     juriste, avec J-C15. Les TROIS dernières aussi (correction de la
+     relecture de 2c-5b, 30/12 : ED-2, CODE-1 et ED-3) : les deux qui parlent
+     d'un devis noté accepté sont à relire avec J-C5. */
   const ecart = (a, b, chemin = '') => {
     if (typeof a !== 'object' || a === null || typeof b !== 'object' || b === null) return a === b ? null : `${chemin} : « ${a} » au lieu de « ${b} »`;
     const cles = [...new Set([...Object.keys(a), ...Object.keys(b)])];
@@ -27043,18 +27048,34 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
   /* La ligne de la fiche — UNE seule —, le numéro au-dessus du bouton, la
      phrase sous « Accepté ». */
   const ACCEPTE_5B = 'Une nouvelle version est en préparation : tant que ce devis est noté accepté, elle ne se valide pas.';
+  /* ED-3 (30/12) : l'autre offre est dehors — la version déjà validée, ou
+     l'ancien déjà noté accepté. */
+  const VALIDEE_5B = 'Une version plus récente est validée (n° DEV-2031-0009) : si votre client l’a déjà, il peut encore l’accepter tant qu’elle est valable.';
+  const ANCIEN_ACCEPTE_5B = 'Le devis n° DEV-2030-0007, auquel celui-ci fait suite, est noté accepté.';
+  const AVANT_5B = { accepte: true, neuf: false, signature: false, urgences: 0 };
   for (const [quoi, r, ligne, numero, avertit] of [
     ['pas lu', null, null, null, null],
     ['rien', rang5(), null, null, null],
     ['une version en brouillon', rang5({ version_plus_recente: V_BROUILLON }), 'Nouvelle version en cours.', null, ACCEPTE_5B],
-    ['une version validée', rang5({ version_plus_recente: V_VALIDEE }), 'Une version plus récente existe.', 'DEV-2031-0009, validée le 18/01/2031.', null],
-    ['une version validée au jour illisible', rang5({ version_plus_recente: { ...V_VALIDEE, jour: null } }), 'Une version plus récente existe.', null, null],
+    ['une version validée', rang5({ version_plus_recente: V_VALIDEE }), 'Une version plus récente existe.', 'DEV-2031-0009, validée le 18/01/2031.', VALIDEE_5B],
+    ['une version validée au jour illisible', rang5({ version_plus_recente: { ...V_VALIDEE, jour: null } }), 'Une version plus récente existe.', null, VALIDEE_5B],
+    ['une version validée sans numéro lisible : rien sous « Accepté »', rang5({ version_plus_recente: { ...V_VALIDEE, numero: null } }), 'Une version plus récente existe.', null, null],
     ['fait suite à un ancien', rang5({ fait_suite_a: ANCIEN }), 'Fait suite au n° DEV-2030-0007 du 31/12/2030.', null, null],
     ['fait suite à un ancien supprimé', rang5({ fait_suite_a: { ...ANCIEN, existe: false } }), 'Fait suite au n° DEV-2030-0007 (supprimé).', null, null],
     ['fait suite, « existe » pas rendu : jamais « supprimé »', rang5({ fait_suite_a: { id: 'a1', numero: 'DEV-2030-0007', jour: '2030-12-31' } }),
       'Fait suite au n° DEV-2030-0007 du 31/12/2030.', null, null],
     ['au milieu d’une chaîne : ce qui vient APRÈS', rang5({ fait_suite_a: ANCIEN, version_plus_recente: V_VALIDEE }), 'Une version plus récente existe.',
-      'DEV-2031-0009, validée le 18/01/2031.', null],
+      'DEV-2031-0009, validée le 18/01/2031.', VALIDEE_5B],
+    ['l’ancien noté ACCEPTÉ : sur la fiche de sa version, et avant de la noter acceptée à son tour', rang5({ fait_suite_a: ANCIEN, ancien: AVANT_5B }),
+      ANCIEN_ACCEPTE_5B, null, ANCIEN_ACCEPTE_5B],
+    ['l’ancien PAS noté accepté', rang5({ fait_suite_a: ANCIEN, ancien: { ...AVANT_5B, accepte: false } }), 'Fait suite au n° DEV-2030-0007 du 31/12/2030.', null, null],
+    ['« accepté » dit autrement que `true` : rien d’inventé', rang5({ fait_suite_a: ANCIEN, ancien: { ...AVANT_5B, accepte: 'oui' } }),
+      'Fait suite au n° DEV-2030-0007 du 31/12/2030.', null, null],
+    ['l’ancien SUPPRIMÉ, même rendu accepté', rang5({ fait_suite_a: { ...ANCIEN, existe: false }, ancien: AVANT_5B }), 'Fait suite au n° DEV-2030-0007 (supprimé).', null, null],
+    ['au milieu d’une chaîne, l’ancien accepté : il passe DEVANT, le bouton dit la suite', rang5({ fait_suite_a: ANCIEN, ancien: AVANT_5B, version_plus_recente: V_VALIDEE }),
+      ANCIEN_ACCEPTE_5B, 'DEV-2031-0009, validée le 18/01/2031.', `${ANCIEN_ACCEPTE_5B} ${VALIDEE_5B}`],
+    ['au milieu d’une chaîne, l’ancien accepté et une version en brouillon', rang5({ fait_suite_a: ANCIEN, ancien: AVANT_5B, version_plus_recente: V_BROUILLON }),
+      ANCIEN_ACCEPTE_5B, null, `${ANCIEN_ACCEPTE_5B} ${ACCEPTE_5B}`],
     ['un brouillon', rang5({ zone: 'brouillon', fait_suite_a: ANCIEN }), null, null, null],
   ]) {
     vaut5(`la ligne, ${quoi}`, () => REPONSE.ligneDeLaVersion(r), ligne);
@@ -27113,6 +27134,7 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     signature: 'Le paiement « À la signature » n’a pas été repris : choisissez-le de nouveau dans « Conditions », s’il est permis.',
     une: 'La marque « réparation urgente » d’une ligne n’a pas été reprise : marquez-la de nouveau si l’urgence demeure.',
     deux: 'La marque « réparation urgente » de 2 lignes n’a pas été reprise : marquez-les de nouveau si l’urgence demeure.',
+    ratee: 'Opus n’a pas pu vérifier si toutes les réponses du devis n° DEV-2030-0007 ont été reprises.',
   };
   const lignes5 = [{ urgence: false }, { urgence: false }];
   for (const [quoi, entree, phrases] of [
@@ -27133,10 +27155,28 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     ['l’ancien supprimé : rien de ce qu’il avait, même rendu', { devis: devis5, lignes: lignes5, rangement: rang5({ zone: 'brouillon',
       fait_suite_a: { ...ANCIEN, existe: false }, ancien: { accepte: true, neuf: true, signature: true, urgences: 2 } }) }, [PH.supprime]],
     ['« existe » pas rendu : jamais « supprimé »', { devis: devis5, lignes: lignes5, rangement: rang5({ zone: 'brouillon', fait_suite_a: { ...ANCIEN, existe: undefined } }) }, [PH.de]],
+    ['la lecture RATÉE se dit (ED-2, CODE-1), jamais « supprimé »', { devis: devis5, lignes: lignes5, rangement: null, illisible: true }, [PH.de, PH.ratee]],
+    ['un devis ordinaire, même « illisible »', { devis: { ...devis5, remplaceId: null, remplaceNumero: null, remplaceJour: null }, lignes: lignes5, rangement: null, illisible: true }, []],
   ]) vaut5(`le haut du brouillon, ${quoi}`, () => REPONSE.phrasesDeLaVersion(entree).map((x) => x.phrase), phrases);
   vaut5('le haut du brouillon, les clés (celles des textes)', () => REPONSE.phrasesDeLaVersion({ devis: devis5, lignes: lignes5,
     rangement: avant5({ accepte: true, neuf: true, signature: true, urgences: 1 }) }).map((x) => x.cle),
   ['versionDe', 'versionBloquee', 'neufNonRecopie', 'signatureRetiree', 'urgenceRetiree']);
+  /* CE QUE VAUT LA LECTURE (`lectureDeLaVersion`) : « lue » seulement quand la
+     base a dit ce que l'ancien avait, ou qu'il n'existe plus. */
+  const LUE5 = avant5({ signature: true });
+  const SUPPRIME5 = rang5({ zone: 'brouillon', fait_suite_a: { ...ANCIEN, existe: false } });
+  const RATEE5 = { etat: 'illisible', rangement: null };
+  for (const [quoi, entree, attendu] of [
+    ['lue', { ok: true, rangement: LUE5 }, { etat: 'lue', rangement: LUE5 }],
+    ['l’ancien supprimé', { ok: true, rangement: SUPPRIME5 }, { etat: 'lue', rangement: SUPPRIME5 }],
+    ['un échec', { ok: false, erreur: { message: 'Failed to fetch' } }, RATEE5],
+    ['un échec qui porterait un rangement', { ok: false, rangement: LUE5 }, RATEE5],
+    ['une exception', null, RATEE5],
+    ['rien', undefined, RATEE5],
+    ['une case inconnue', { ok: true, rangement: { ...LUE5, zone: 'caduc' } }, RATEE5],
+    ['sans la clé `ancien` alors que l’ancien existe', { ok: true, rangement: rang5({ zone: 'brouillon', fait_suite_a: ANCIEN }) }, RATEE5],
+    ['sans le devis auquel il fait suite', { ok: true, rangement: rang5({ zone: 'brouillon' }) }, RATEE5],
+  ]) vaut5(`la lecture de la version, ${quoi}`, () => REPONSE.lectureDeLaVersion(entree), attendu);
   /* « Supprimer ce brouillon », quand il est une version. */
   for (const [quoi, entree, phrase] of [
     ['un brouillon ordinaire', { devis: { ...devis5, remplaceId: null, remplaceNumero: null }, rangement: rang5({ zone: 'brouillon' }) }, null],
@@ -27148,14 +27188,15 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
   verifier('5b.g les règles de la nouvelle version, chaque phrase attendue en toutes lettres : le bouton (rien tant que rien n’est lu ; « Ouvrir » '
     + 'dès qu’une version existe, même sur un devis noté accepté), ce qu’il ouvre (avec son STATUT) et sa place (en premier quand le client a '
     + 'demandé des modifications) ; le corps de la confirmation (le dernier jour et le lendemain, refusé, une '
-    + 'fin illisible) ; UNE ligne sur la fiche ; les mentions des cartes et ce que VoiceOver en dit ; les phrases du haut du brouillon, qui '
+    + 'fin illisible) ; UNE ligne sur la fiche, l’ancien noté accepté d’abord ; ce que dit « Accepté » d’un autre devis du même travail ; une lecture '
+    + 'ratée qui se DIT ; les mentions des cartes et ce que VoiceOver en dit ; les phrases du haut du brouillon, qui '
     + 'se taisent dès qu’une réponse est donnée (« Non » en est une) ; jamais « supprimé » sans que la base l’ait dit',
   fautesG5.length === 0, fautesG5.slice(0, 4).join(' | '));
   verifier('5b.g bis aucune de ces phrases ne promet que la PAGE du devis nomme l’ancien (elle ne le fera qu’en 2c-5c) : ni « page », ni '
     + '« imprim », ni « document » dans un texte de la nouvelle version',
   Object.entries(T5).filter(([k, v]) => typeof v === 'string' && (/^version|Version$/.test(k)
     || ['plusRecente', 'enCours', 'faitSuiteAu', 'faitSuiteSupprime', 'neufNonRecopie', 'signatureRetiree', 'urgencesRetirees', 'urgenceRetiree', 'accepteAvecVersion',
-      'suppressionVersionSeule'].includes(k))).every(([, v]) => !/(?<![\p{L}_])(?:pages?|imprim\p{L}*|documents?)(?![\p{L}_])/iu.test(v))
+      'suppressionVersionSeule', 'ancienAccepte', 'accepteAvecVersionValidee'].includes(k))).every(([, v]) => !/(?<![\p{L}_])(?:pages?|imprim\p{L}*|documents?)(?![\p{L}_])/iu.test(v))
     && [...Object.values(R5)].every((v) => !/(?<![\p{L}_])(?:pages?|imprim\p{L}*|documents?)(?![\p{L}_])/iu.test(v)));
 
   /* g ter. LES MÊMES JOURS DANS TROIS FUSEAUX (`--version-2c5b`, en tête de ce
@@ -27546,21 +27587,28 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     luV === ATTENDU_5BI && !/new Date\(|Date\.now\(|\bapi\b/.test(luV), luV === ATTENDU_5BI ? '' : `premier écart au caractère ${k} : …${luV.slice(Math.max(0, k - 50), k + 70)}…`);
 
     /* i bis. LA SAISIE ET SON EN-TÊTE : le rangement du brouillon lu à
-          l'ouverture, une fois, SANS bloquer (un échec tait les phrases) ; les
+          l'ouverture, une fois, SANS bloquer (un échec se DIT, avec un
+          « Réessayer » : corrigé le 30/12, ED-2 et CODE-1) ; les
           phrases composées par `reponse-devis.js`, posées sous le bandeau,
           au-dessus de « Pour le remettre » ; le début de la suppression. */
     const SAI5 = net5b(sansCommentairesJs(lire('src/screens/SaisieDevisScreen.js')));
     const ENT5 = net5b(sansCommentairesJs(lire('src/components/EnteteDevis.js')));
     const fautesI = [];
     const unefois = (quoi, texte, forme) => { const c = texte.split(net5b(forme)).length - 1; if (c !== 1) fautesI.push(`${quoi} : ${c} fois`); };
-    unefois('la lecture du rangement', SAI5, `poserTotaux(totauxDuDevisLu(r)); if (r.devis.remplaceId) {
-      api.rangementDuDevis(r.devis.id).then((x) => { if (vivant && x && x.ok === true) setRangementVersion(x.rangement); }, () => {}); } } else {`);
-    unefois('les phrases', SAI5, 'version={phrasesDeLaVersion({ devis, lignes, rangement: rangementVersion })}');
+    unefois('la lecture du rangement', SAI5, 'poserTotaux(totauxDuDevisLu(r)); if (r.devis.remplaceId) lireLaVersion(); } else {');
+    unefois('les phrases', SAI5, `version={phrasesDeLaVersion({ devis, lignes, rangement: rangementVersion,
+      illisible: lectureVersion === 'illisible' || lectureVersion === 'relecture', })}
+      onRelireVersion={lectureVersion === 'illisible' || lectureVersion === 'relecture' ? () => lireLaVersion({ relue: true }) : null}
+      versionEnRelecture={lectureVersion === 'relecture'}`);
+    if ((SAI5.match(/\blireLaVersion\b/g) || []).length !== 3) fautesI.push(`lireLaVersion : ${(SAI5.match(/\blireLaVersion\b/g) || []).length} fois`);
+    if ((SAI5.match(/api\.rangementDuDevis\(/g) || []).length !== 1) fautesI.push('le rangement est lu ailleurs que dans `lireLaVersion`');
     unefois('la suppression', SAI5, 'debut: debutDeLaSuppressionDUneVersion({ devis, rangement: rangementVersion })');
     unefois('l’état', SAI5, 'const [rangementVersion, setRangementVersion] = useState(null);');
     if ((SAI5.match(/setRangementVersion/g) || []).length !== 2) fautesI.push(`setRangementVersion : ${(SAI5.match(/setRangementVersion/g) || []).length} fois`);
     unefois('le bloc de l’en-tête', ENT5, `{version.length > 0 && ( <View style={s.version}>
-      {version.map((p, i) => <Text key={p.cle} style={i === 0 ? s.versionDe : s.versionTexte}>{p.phrase}</Text>)} </View> )}`);
+      {version.map((p, i) => <Text key={p.cle} style={i === 0 ? s.versionDe : s.versionTexte}>{p.phrase}</Text>)}
+      {!!onRelireVersion && ( <BtnOutline label="Réessayer" accessibilityLabel="Réessayer de lire ce qui n’a pas été repris"
+      disabled={versionEnRelecture} onPress={onRelireVersion} /> )} </View> )}`);
     const iBandeau = ENT5.indexOf('{BANDEAU_CHIFFRAGE}');
     const iBloc = ENT5.indexOf('version.length > 0');
     const iRemise = ENT5.indexOf('{ligneRemise}');
@@ -27573,12 +27621,12 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     /* La carte de la fiche : UNE ligne, la dernière. */
     const FIC5 = net5b(sansCommentairesJs(lire('src/screens/FicheDevisValide.js')));
     unefois('la ligne de la fiche', FIC5, '<LigneDeLaReponse reponse={reponseDuClient} jamaisRange={jamaisRange} avis={avisReponse} /> <LigneDeLaVersion reponse={reponseDuClient} /> </View>');
-    verifier('5b.i bis les branchements : la saisie lit le rangement de SON brouillon une fois, sans bloquer l’ouverture, quand il est une version ; ses '
-      + 'phrases au-dessus de « Pour le remettre » ; la suppression dit que l’ancien ne change pas ; la phrase d’un devis noté « Accepté » qui a '
+    verifier('5b.i bis les branchements : la saisie lit le rangement de SON brouillon une fois, sans bloquer l’ouverture, quand il est une version ; '
+      + 'une lecture ratée se dit et se relance ; ses phrases au-dessus de « Pour le remettre » ; la suppression dit que l’ancien ne change pas ; la phrase d’un devis noté « Accepté » qui a '
       + 'une version en préparation ; la ligne de la fiche, dernière de la carte',
     fautesI.length === 0, fautesI.join(' | '));
     /* i ter. LA MESURE AU NAVIGATEUR SE TIENT COMME LA RÈGLE (la leçon de
-          4b.18) : ses trois sections existent, une fois chacune, avant celle du
+          4b.18) : ses quatre sections existent, une fois chacune, avant celle du
           vert ; ses textes, écrits en toutes lettres, sont ceux de
           l'application ; et le nombre de ses vérifications, de ses
           préconditions, de ses `return` et de ses `catch` qui relancent est
@@ -27599,6 +27647,7 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
         prete: T5.versionPrete, pasDeVersion: T5.pasDeVersion, enCours: T5.enCours, plusRecente: T5.plusRecente, neuf: T5.neufNonRecopie, signature: T5.signatureRetiree,
         urgence: T5.urgenceRetiree, bloquee: poser5(T5.versionBloquee, N5), lienAutre: R5.OP036_lien_autre, accepte: T5.accepteAvecVersion,
         refusBase: poser5(R5.OP036_ancien_accepte, N5, N5),
+        nonVerifiee: poser5(T5.versionNonVerifiee, N5), ancienAccepte: poser5(T5.ancienAccepte, N5), accepteValidee: poser5(T5.accepteAvecVersionValidee, N5),
       };
       const lues5 = Object.fromEntries(Object.entries(copies5).map(([k, v]) => [k, typeof v === 'function' ? v(k === 'court' || k === 'fini' ? '09/02/2031' : N5) : v]));
       if (json(Object.keys(lues5).sort()) !== json(Object.keys(ATT5).sort())) fautesM.push(`les clés : ${Object.keys(lues5).join(', ')}`);
@@ -27609,6 +27658,7 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
       'la fiche d’un devis validé — « Faire une nouvelle version »': { verifier: 9, exiger: 3, retours: 1, relance: 1 },
       'préparer la nouvelle version — l’attente': { verifier: 12, exiger: 1, retours: 2, relance: 1 },
       'la version VALIDÉE dans la séance où elle naît': { verifier: 17, exiger: 8, retours: 0, relance: 1 },
+      'après la relecture du 30/12 — la lecture de ce qui n’a pas été repris, RATÉE': { verifier: 7, exiger: 5, retours: 0, relance: 1 },
     };
     for (const [titre, attendu] of Object.entries(COMPTES_5B)) {
       const parts = M5.split(`\nawait section('2c-5b : ${titre}`);
@@ -27620,7 +27670,7 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
       if (json(lu5) !== json(attendu)) fautesM.push(`« ${titre} » : ${json(lu5)} au lieu de ${json(attendu)}`);
       if (!(debut5 < iVert5)) fautesM.push(`« ${titre} » n’est pas avant la section du vert`);
     }
-    verifier('5b.i ter la mesure au navigateur (`mesure-devis`, trois sections « 2c-5b ») : ses textes sont ceux de l’application, mot pour mot ; elle '
+    verifier('5b.i ter la mesure au navigateur (`mesure-devis`, quatre sections « 2c-5b ») : ses textes sont ceux de l’application, mot pour mot ; elle '
       + 'TOURNE — ses vérifications, ses préconditions et ses `return` comptés ici —, avant la section du vert',
     fautesM.length === 0, fautesM.slice(0, 4).join(' | '));
   }
@@ -27661,6 +27711,257 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
       + '« Revenir au devis », jamais « Réessayer » ; un seul appel, rien de fabriqué ni de rangé, le verrou rendu ; la réponse changée, la même '
       + 'chaîne valide', refus && !!l3 && l3.r.genre === 'ok' && l3.r.numero === 'DEV-2031-0002' && ERR.estUnRefusDefinitif(erreurL) === true,
     leveL ? leveL.message : json([l1 && l1.r, l1 && l1.journal, l3 && l3.r && l3.r.genre]));
+  }
+
+  /* m. CE QUE LE BANC DE L'ÉCRAN A TROUVÉ AU VERT (30/12/2026,
+        `banc-ecran.md`) : neuf défauts posés un par un, que rien de
+        `npm run verifier` ne voyait. Une vérification par trou. */
+  {
+    const arbreM = (f) => ts.createSourceFile(f, lire(f), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+    const imprM = (n, sf) => net5b(impr5b.printNode(ts.EmitHint.Unspecified, n, sf));
+    const tousM = (sf, pred) => { const v = []; (function c(n) { if (pred(n)) v.push(n); ts.forEachChild(n, c); }(sf)); return v; };
+    const FICm = arbreM('src/screens/FicheDevisValide.js'); const ENTm = arbreM('src/components/EnteteDevis.js');
+    const LISm = arbreM('src/screens/DevisScreen.js'); const REPm = arbreM('src/components/ReponseDuDevis.js');
+    const styleM = (sf, nom) => tousM(sf, (n) => ts.isPropertyAssignment(n) && ts.isObjectLiteralExpression(n.initializer) && n.name.getText(sf) === nom
+      && ts.isCallExpression(n.parent.parent) && /StyleSheet\.create/.test(n.parent.parent.expression.getText(sf))).map((n) => imprM(n.initializer, sf));
+
+    const ATT_M1 = "(devis, depuis) => { ouvertureFiche.current += 1; setOrigineDevis(depuis); setTitreCarteDevis(null); generationReponse.current += 1; "
+      + "setReponseFiche(devis && devis.rangement && typeof devis.rangement === 'object' ? { id: devis.id, etat: 'lu', rangement: devis.rangement } : { id: devis.id, etat: "
+      + "'lecture', rangement: null }); lireLeRangementDeLaFiche(devis.id, { discret: !!(devis && devis.rangement) }); setDevisValideOuvert({ id: devis.id, numero: "
+      + "devis.numero ?? null, objet: devis.objet ?? null, remisLe: devis.remisLe ?? null, etatLu: devis.etat === 'valide' || devis.etat === 'a_ranger' ? devis.etat : null, }); "
+      + "setScreen('devisValide'); }";
+    verifier('5b.m 1 `poserFicheDuDevis` ENTIÈRE : toute fiche posée relit SON rangement (une version ouverte depuis l’ancien n’en porte pas)',
+      net5b(corps5b(sf5b, 'poserFicheDuDevis')) === ATT_M1, net5b(corps5b(sf5b, 'poserFicheDuDevis')).slice(0, 200));
+
+    const [ficheM] = tousM(FICm, (n) => ts.isFunctionDeclaration(n) && n.name && n.name.text === 'FicheDevisValide');
+    const PROPS_M = ['devis', 'onSupprime', 'onRevenir', 'aRanger', 'onDocumentRange', 'reponseDuClient', 'onEcrireLaReponse', 'onFaireUneVersion',
+      'onOuvrirLaVersion', 'onNouveauDevis'];
+    const recusM = ficheM && ficheM.parameters.length === 1 && ts.isObjectBindingPattern(ficheM.parameters[0].name)
+      ? ficheM.parameters[0].name.elements.map((e) => e.getText(FICm)) : [];
+    const reditsM = ficheM ? tousM(ficheM.body, (n) => (ts.isVariableDeclaration(n) || ts.isParameter(n) || ts.isBindingElement(n) || ts.isFunctionDeclaration(n))
+      && n.name && ts.isIdentifier(n.name) && PROPS_M.includes(n.name.text)).map((n) => n.name.text) : ['?'];
+    verifier('5b.m 2 la fiche reçoit ses dix paramètres, écrits ici, et n’en redéclare aucun (un rappel masqué laisse un bouton qui ne fait rien)',
+      json(recusM.map((x) => x.split(' ')[0])) === json(PROPS_M) && recusM.every((x) => !x.includes(':')) && reditsM.length === 0, json({ recusM, reditsM }));
+
+    const blocM = tousM(ENTm, (n) => ts.isJsxExpression(n) && n.expression && ts.isBinaryExpression(n.expression) && imprM(n.expression.left, ENTm) === 'version.length > 0');
+    const remiseM = tousM(ENTm, (n) => ts.isJsxExpression(n) && n.expression && ts.isIdentifier(n.expression) && n.expression.text === 'ligneRemise');
+    const STYLES_M = {
+      version: '{ backgroundColor: C.surface, borderLeftWidth: 3, borderLeftColor: C.accentTexte, padding: S.md, gap: S.sm, marginBottom: S.md, }',
+      versionDe: '{ fontFamily: F.inter6, fontSize: T.corps, color: C.ink, lineHeight: interligne(T.corps) }',
+      versionTexte: '{ fontFamily: F.inter, fontSize: T.corps, color: C.ink, lineHeight: interligne(T.corps) }',
+    };
+    const stylesM = Object.keys(STYLES_M).filter((k) => json(styleM(ENTm, k)) !== json([STYLES_M[k]]));
+    verifier('5b.m 3 le bloc « Nouvelle version du devis n° … » : frère de « Pour le remettre » (aucune condition de plus que ses phrases), et ses trois '
+      + 'styles, écrits ici (de l’encre sur du blanc)',
+    blocM.length === 1 && remiseM.length === 1 && blocM[0].parent === remiseM[0].parent && stylesM.length === 0, json({ blocs: blocM.length, stylesM }));
+
+    const mentionM = tousM(LISm, (n) => ts.isJsxExpression(n) && n.expression && imprM(n.expression, LISm) === '!!mention && <Text style={s.mention} numberOfLines={1}>{mention}</Text>');
+    verifier('5b.m 4 la mention d’une carte s’ÉCRIT, brouillon ou validé (`!!mention` seul), parmi les textes de la carte, dans son style écrit ici',
+      mentionM.length === 1 && ts.isJsxElement(mentionM[0].parent) && imprM(mentionM[0].parent.openingElement, LISm) === '<View style={s.textes}>'
+        && json(styleM(LISm, 'mention')) === json(['{ fontFamily: F.inter6, fontSize: T.petit, color: C.ink, lineHeight: interligne(T.petit), maxWidth: 170, marginTop: S.xs, }']),
+      json([mentionM.length, styleM(LISm, 'mention')]));
+
+    const bloqueeM = tousM(REPm, (n) => ts.isJsxExpression(n) && n.expression && imprM(n.expression, REPm) === '!!versionBloquee && <Text style={s.phrase}>{versionBloquee}</Text>');
+    let gardeM = bloqueeM.length === 1 ? bloqueeM[0].parent : null;
+    while (gardeM && !(ts.isBinaryExpression(gardeM) && gardeM.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken)) gardeM = gardeM.parent;
+    verifier('5b.m 5 « Une nouvelle version est en préparation : tant que ce devis est noté accepté… » : sous « Accepté » seulement, en tête de son bloc',
+      !!gardeM && imprM(gardeM.left, REPm) === "choix.suite === 'accepte'" && ts.isJsxElement(bloqueeM[0].parent)
+        && bloqueeM[0].parent.children.filter((c) => !ts.isJsxText(c) || c.text.trim())[0] === bloqueeM[0], gardeM ? imprM(gardeM.left, REPm) : `${bloqueeM.length} fois`);
+
+    const refsM = tousM(sf5b, (n) => ts.isIdentifier(n) && n.text === 'faireUneNouvelleVersion' && !(ts.isVariableDeclaration(n.parent) && n.parent.name === n))
+      .map((n) => (ts.isPropertyAccessExpression(n.parent) ? imprM(n.parent, sf5b)
+        : (ts.isJsxExpression(n.parent) && ts.isJsxAttribute(n.parent.parent) ? `${n.parent.parent.name.getText(sf5b)}={…}` : ts.SyntaxKind[n.parent.kind]))).sort();
+    verifier('5b.m 6 `faireUneNouvelleVersion` n’est nommée dans OpusApp que par le rappel de la fiche et par ses deux appels à la base : aucun effet, '
+      + 'aucune autre porte ne prépare une version', json(refsM) === json(['api.faireUneNouvelleVersion', 'api.faireUneNouvelleVersion', 'onFaireUneVersion={…}']), json(refsM));
+
+    const LEXm = lire('scripts/lire-exports.mjs').replace(/\/\*[\s\S]*?\*\//g, '');
+    const listeM = (nom) => (LEXm.match(new RegExp(`${nom} = [\\s\\S]*?\\n\\]`)) || [''])[0];
+    verifier('5b.m 7 `lire-exports` cherche le bouton « Préparer la nouvelle version » dans le paquet publié, et la graine de la paire validée comme marque de développement',
+      listeM('ORACLES_UTF16').includes(`'${T5.versionOui}'`) && listeM('MARQUES_DE_DEVELOPPEMENT').includes("marque: 'Porte coulissante en applique, fournie et posée'"), 'une marque manque');
+
+    const contrainteM = ERR.messageClair({ code: '23514', message: 'new row for relation "devis" violates check constraint "devis_remplace_check"' }, '');
+    verifier('5b.m 8 la phrase de `devis_remplace_check`, en toutes lettres', /un devis n’est pas sa propre nouvelle version\./i.test(contrainteM), contrainteM);
+
+    /* …ET LES SECONDES GARDES : sans elles, 5b.h et 5b.i étaient chacune la
+       SEULE vérification de `npm run verifier` devant treize défauts. */
+    const ATT_M9 = "async (devisId) => { const ancien = String(devisId); if (!VERROU_DES_DEVIS.prendre(ancien)) return { ok: false, phrase: TEXTES_DE_LA_VALIDATION.gesteEnCours, definitif: false }; "
+      + "const ouverture = ouvertureFiche.current; const nouveau = versionsEnRoute.current.get(ancien) || nouvelIdentifiant(); let issue; try { if (!nouveau) issue = { ok: false, definitif: true, phrase: "
+      + "TEXTES_DE_LA_REPONSE.versionIdentifiant }; else { versionsEnRoute.current.set(ancien, nouveau); issue = await api.faireUneNouvelleVersion(ancien, nouveau); if (issue && issue.coupure) issue = await "
+      + "api.faireUneNouvelleVersion(ancien, nouveau); } } catch (e) { issue = null; } finally { VERROU_DES_DEVIS.rendre(ancien); } if (!issue) issue = { ok: false, coupure: true, phrase: "
+      + "TEXTES_DE_LA_REPONSE.versionCoupure }; const faite = issue.ok === true; if (faite || issue.definitif || issue.identifiantPris) versionsEnRoute.current.delete(ancien); const memeFiche = "
+      + "ecranRef.current === 'devisValide' && ouvertureFiche.current === ouverture; if (devisLusRef.current && (faite || (issue.coupure && !memeFiche))) chargerDevis(); if (memeFiche) { if (!faite) "
+      + "lireLeRangementDeLaFiche(ancien, { discret: true }); return issue; } if (!faite) showErreur(issue.phrase); else showBanner(issue.statut === 'remis' ? TEXTES_DE_LA_REPONSE.plusRecente : "
+      + "TEXTES_DE_LA_REPONSE.versionPrete); return { ...issue, quittee: true }; }";
+    verifier('5b.m 9 (seconde garde de 5b.h) `faireUneNouvelleVersion` (OpusApp), figée ENTIÈRE', net5b(corps5b(sf5b, 'faireUneNouvelleVersion')) === ATT_M9,
+      net5b(corps5b(sf5b, 'faireUneNouvelleVersion')).slice(0, 200));
+    const VERm = arbreM('src/components/VersionDuDevis.js');
+    const ATT = { zone: 'en_attente', jour: '2031-01-18', fin_validite: '2031-02-09', suite: null, version_plus_recente: null, fait_suite_a: null };
+    const fautesG = [];
+    const banc = ({ rangement = ATT, rendre = async () => ({ ok: true, id: 'n1', statut: 'brouillon' }) } = {}) => {
+      const t = []; const enCours = { current: false };
+      const poser = (nom) => (x) => t.push([nom, typeof x === 'function' ? x(null) : x]);
+      const retour = { decision: () => {}, annoncer: () => {}, reussite: () => {}, echec: () => {} };
+      const noms = ['rangement', 'reponse', 'corpsDeLaVersion', 'setEchec', 'setFeuille', 'setOccupe', 'enCours', 'retour', 'TR', 'onFaire', 'onOuvrir', 'issueDeLaVersion'];
+      const valeurs = [rangement, { id: 'D1', etat: 'lu', rangement }, REPONSE.corpsDeLaVersion, poser('echec'), poser('feuille'), poser('occupe'), enCours, retour, T5,
+        async (id) => { t.push(['faire', id]); return rendre(); }, (v) => t.push(['ouvrir', v]), REPONSE.issueDeLaVersion];
+      const f = (nom) => new Function(...noms, `return (${net5b(corps5b(VERm, nom))});`)(...valeurs);
+      return { t, enCours, demander: f('demander'), fermer: f('fermer'), preparer: f('preparer') };
+    };
+    const dit = (quoi, vrai, x) => { if (!vrai) fautesG.push(`${quoi} : ${json(x)}`); };
+    try {
+      const a = banc(); a.demander(); dit('« Faire » ouvre la confirmation, sans appel', a.t.some(([n, v]) => n === 'feuille' && typeof v === 'string' && v.includes('09/02/2031')) && !a.t.some(([n]) => n === 'faire'), a.t);
+      const b = banc(); b.enCours.current = true; b.fermer(); dit('la croix inerte pendant l’appel', b.t.length === 0, b.t); b.enCours.current = false; b.fermer(); dit('la croix ferme', json(b.t) === json([['feuille', null]]), b.t);
+      const c = banc(); await Promise.all([c.preparer(), c.preparer()]);
+      dit('deux appuis, UN appel ; la version s’ouvre après la feuille fermée, avec son statut ; le verrou rendu', c.t.filter(([n]) => n === 'faire').length === 1 && json(c.t.at(-1)) === json(['ouvrir', { id: 'n1', statut: 'brouillon' }])
+        && c.t.findLastIndex(([n, v]) => n === 'feuille' && v === null) < c.t.length - 1 && c.t.some(([n, v]) => n === 'feuille' && v === null) && c.enCours.current === false, c.t);
+      const q = banc({ rendre: async () => ({ ok: true, id: 'n1', statut: 'brouillon', quittee: true }) }); await q.preparer(); dit('la fiche quittée : rien ne s’ouvre', !q.t.some(([n]) => n === 'ouvrir') && q.enCours.current === false, q.t);
+      const r = banc({ rendre: async () => ({ ok: false, definitif: true, phrase: 'NON', nouveauDevis: true }) }); await r.preparer(); dit('un refus se dit, définitif', json(r.t.at(-1)) === json(['echec', { phrase: 'NON', definitif: true, nouveauDevis: true }]) && r.enCours.current === false, r.t);
+      const l = banc({ rendre: async () => { throw new TypeError('Failed to fetch'); } }); await l.preparer(); const e = l.t.at(-1); dit('une exception se dit comme une coupure, à réessayer', e[0] === 'echec' && e[1].phrase === T5.versionCoupure && e[1].definitif === false && l.enCours.current === false, l.t);
+    } catch (e) { fautesG.push(`lève : ${e.message}`); }
+    /* les branchements : chaque bouton, sa condition, son geste */
+    const boutons = tousM(VERm, (n) => ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)).map((n) => {
+      const at = Object.fromEntries(n.attributes.properties.filter(ts.isJsxAttribute).map((x) => [x.name.getText(VERm), x.initializer ? (ts.isJsxExpression(x.initializer) ? imprM(x.initializer.expression, VERm) : x.initializer.text) : true]));
+      let p = n.parent; while (p && !ts.isJsxExpression(p)) p = p.parent;
+      const g = p && ts.isBinaryExpression(p.expression) ? imprM(p.expression.left, VERm) : '';
+      return at.onPress || at.onFermer ? [at.label || at.titre, at.onPress || at.onFermer, at.disabled || '', g] : null;
+    }).filter(Boolean);
+    const ATTENDUS = [
+      ['Nouveau devis', 'onNouveauDevis', 'disabled', '!!dit && dit.nouveauDevis'],
+      ['Réessayer', 'preparer', 'disabled', "!!dit && !dit.definitif && quoi === 'faire'"],
+      ['TR.faireVersion', 'demander', 'disabled', "!dit && quoi === 'faire'"],
+      ['TR.ouvrirVersion', '() => onOuvrir(version)', 'disabled', '!!version'],
+      ['TR.versionTitre', 'fermer', '', '!!feuille'],
+      ['occupe ? TR.versionAttente : TR.versionOui', 'preparer', 'occupe', '!!feuille'],
+      ['TR.annuler', 'fermer', 'occupe', '!!feuille'],
+    ];
+    if (json(boutons) !== json(ATTENDUS)) fautesG.push(`les boutons : ${json(boutons.find((x, i) => json(x) !== json(ATTENDUS[i])) || boutons.length)}`);
+    const lu = (() => { const f = tousM(VERm, (n) => ts.isFunctionDeclaration(n) && n.name && n.name.text === 'leRangementDe'); return f.length === 1 ? new Function('rangementLu', `${imprM(f[0], VERm)}; return leRangementDe;`)(REPONSE.rangementLu) : () => '?'; })();
+    if (lu(null) !== null || lu({ etat: 'lecture', rangement: null }) !== null || lu({ etat: 'illisible', rangement: ATT }) !== null || !lu({ etat: 'lu', rangement: ATT })) fautesG.push('un rangement pas lu est pris pour lu');
+    verifier('5b.m 10 (seconde garde de 5b.i) `VersionDuDevis.js`, ses trois gestes EXÉCUTÉS et ses sept boutons branchés : la confirmation avant tout appel, un '
+      + 'seul appel pour deux appuis, la croix inerte, rien ne s’ouvre si la fiche est quittée, « Réessayer » jamais après un refus définitif, le verrou rendu à '
+      + 'chaque issue', fautesG.length === 0, fautesG.slice(0, 3).join(' | '));
+    verifier('5b.m 11 une réponse de `refaire_devis` sans `statut` : un brouillon (la saisie le relit), jamais une fiche validée',
+      (() => { const i = REPONSE.issueDeLaVersion({ data: { id: 'n1', existante: false } }); return i.ok === true && i.statut === 'brouillon'; })());
+  }
+
+  /* n. LA LECTURE DE CE QUI N'A PAS ÉTÉ REPRIS, FAITE TOURNER (30/12, ED-2 et
+        CODE-1 ; le banc de l'écran, S6 : « c'est à ce moment-là qu'il faut la
+        faire tourner ») : le VRAI corps de `lireLaVersion`
+        (SaisieDevisScreen), pris dans l'arbre et exécuté avec des doublures.
+        Ratée, elle se DIT — jamais posée comme un rangement vide — ;
+        « Réessayer » garde la phrase et ferme son bouton le temps de la
+        relecture, puis annonce l'issue ; une réponse arrivée trop tard (écran
+        quitté, relecture plus récente) ne change rien. */
+  {
+    const SAIn = ts.createSourceFile('SaisieDevisScreen.js', lire('src/screens/SaisieDevisScreen.js'), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+    const srcN = corps5b(SAIn, 'lireLaVersion');
+    const NOMS_N = ['generationVersion', 'setLectureVersion', 'api', 'devisIdInitial', 'monte', 'lectureDeLaVersion', 'setRangementVersion', 'retour',
+      'phrasesDeLaVersion', 'devisRef', 'lignesRef'];
+    const fautesN = [];
+    const RANG = avant5({ signature: true });
+    const jouerN = async (reponses, { quitte = false, croisees = false } = {}) => {
+      const t = []; const attentes = [];
+      const monte = { current: true };
+      const faire = new Function(...NOMS_N, `return (${srcN});`)({ current: 0 }, (x) => t.push(['lecture', x]),
+        { rangementDuDevis: (id) => { t.push(['appel', id]); const r = reponses.shift(); return new Promise((ok, ko) => { attentes.push(() => (r instanceof Error ? ko(r) : ok(r))); }); } },
+        'D1', monte, REPONSE.lectureDeLaVersion, (x) => t.push(['rangement', x]), { annoncer: (m) => t.push(['annonce', m]) }, REPONSE.phrasesDeLaVersion,
+        { current: devis5 }, { current: lignes5 });
+      const souffler = async () => { for (let i = 0; i < 8; i += 1) await null; };
+      faire();
+      if (croisees) { faire({ relue: true }); attentes[1](); await souffler(); attentes[0](); await souffler(); return t; }
+      if (quitte) monte.current = false;
+      attentes[0](); await souffler();
+      if (reponses.length > 0) { faire({ relue: true }); attentes[1](); await souffler(); }
+      return t;
+    };
+    const attendreN = async (quoi, scenario, attendu) => {
+      let t; try { t = await jouerN(...scenario); } catch (e) { t = [`lève ${e.message}`]; }
+      if (json(t) !== json(attendu)) fautesN.push(`${quoi} : ${json(t).slice(0, 400)}`);
+    };
+    const RATEE = [['rangement', null], ['lecture', 'illisible'], ['annonce', `${PH.de} ${PH.ratee}`]];
+    if (srcN) {
+      await attendreN('lue : rien à annoncer', [[{ ok: true, rangement: RANG }]], [['appel', 'D1'], ['rangement', RANG], ['lecture', 'lue']]);
+      await attendreN('un échec', [[{ ok: false, erreur: null }]], [['appel', 'D1'], ...RATEE]);
+      await attendreN('une exception', [[new TypeError('Failed to fetch')]], [['appel', 'D1'], ...RATEE]);
+      await attendreN('ratée, puis relue', [[{ ok: false }, { ok: true, rangement: RANG }]],
+        [['appel', 'D1'], ...RATEE, ['lecture', 'relecture'], ['appel', 'D1'], ['rangement', RANG], ['lecture', 'lue'], ['annonce', `${PH.de} ${PH.signature}`]]);
+      await attendreN('ratée deux fois', [[{ ok: false }, { ok: false }]], [['appel', 'D1'], ...RATEE, ['lecture', 'relecture'], ['appel', 'D1'], ...RATEE]);
+      await attendreN('l’écran quitté : rien', [[{ ok: false }], { quitte: true }], [['appel', 'D1']]);
+      await attendreN('la première réponse, arrivée APRÈS la relecture, est ignorée', [[{ ok: false }, { ok: true, rangement: RANG }], { croisees: true }],
+        [['appel', 'D1'], ['lecture', 'relecture'], ['appel', 'D1'], ['rangement', RANG], ['lecture', 'lue'], ['annonce', `${PH.de} ${PH.signature}`]]);
+    }
+    verifier('5b.n la lecture de ce qui n’a pas été repris (`lireLaVersion`, la saisie), le VRAI corps exécuté : un échec, une exception ou une réponse '
+      + 'sans la clé `ancien` se DISENT (« Opus n’a pas pu vérifier… ») ; « Réessayer » ne relance qu’elle, sa phrase gardée, son issue annoncée ; une '
+      + 'réponse périmée ne change rien', !!srcN && fautesN.length === 0, fautesN.slice(0, 3).join(' | ') || 'introuvable, ou déclarée deux fois');
+  }
+
+  /* o. LA MÉMOIRE DES PRIX NE RAJEUNIT PAS UN PRIX RECOPIÉ (30/12, BASE-2) :
+        une ligne qu'une nouvelle version a recopiée garde la date de celle
+        dont elle vient ; retouchée, elle prend la sienne. Jugé sur ce qu'un
+        appui RECOPIE (`memoireDesLignes`) et sur le dernier prix d'un poste de
+        « Ma base de postes » (`suggestionsPourLaFrappe`) ; puis sur le jumeau
+        de la démonstration, et sur les deux branchements. */
+  {
+    const PO5 = await import('../src/lib/postes.js');
+    const DV = (id, creeLe, plus = {}) => ({ id, objet: id, source: 'manuelle', modifieLe: creeLe, creeLe, remplaceId: null, remplaceJour: null, ...plus });
+    const LG = (id, devis, prix, modifieLe, plus = {}) => ({ id, type: 'poste', designation: 'Pose de faïence', unite: 'm2', prixUnitaireCentimes: prix, offert: false,
+      mainOeuvre: false, fournitureNonComprise: false, modifieLe, devis, ...plus });
+    const V0 = DV('v0', '2031-01-02T09:00:00.000000+00:00');
+    const AUTRE = DV('autre', '2031-01-05T09:00:00.000000+00:00');
+    const V1 = DV('v1', '2031-01-10T09:00:00.000000+00:00', { remplaceId: 'v0', remplaceJour: '2031-01-03' });
+    const V2 = DV('v2', '2031-01-20T09:00:00.000000+00:00', { remplaceId: 'v1', remplaceJour: '2031-01-12' });
+    const l0 = LG('l0', V0, 100000, '2031-01-02T09:05:00.000000+00:00');
+    const lA = LG('lA', AUTRE, 120000, '2031-01-05T09:05:00.000000+00:00');
+    const l1 = LG('l1', V1, 100000, '2031-01-10T09:00:01.500000+00:00');
+    const l2 = LG('l2', V2, 100000, '2031-01-20T09:00:00.200000+00:00');
+    const dates = (ls) => Object.fromEntries(D.daterLesLignesRecopiees(ls).map((l) => [l.id, l.modifieLe]));
+    const prix = (ls) => { const [p] = D.memoireDesLignes(D.daterLesLignesRecopiees(ls), 'faience'); return p ? [p.prixUnitaireCentimes, p.prix.map((x) => x.prixUnitaireCentimes)] : null; };
+    const fautesO = [];
+    const vautO = (quoi, f, attendu) => { let r; try { r = f(); } catch (e) { r = `LEVÉE : ${e.message}`; } if (json(r) !== json(attendu)) fautesO.push(`${quoi} : ${json(r)} au lieu de ${json(attendu)}`); };
+    vautO('sans version, la même liste', () => { const ls = [l0, lA]; return D.daterLesLignesRecopiees(ls) === ls; }, true);
+    vautO('la mémoire sans la règle proposerait l’ancien prix (le témoin)', () => D.memoireDesLignes([l0, lA, l1], 'faience')[0].prixUnitaireCentimes, 100000);
+    vautO('une version : le prix écrit APRÈS l’ancien devis reste premier', () => prix([l1, lA, l0]), [120000, [120000, 100000]]);
+    vautO('une chaîne de versions : la date remonte jusqu’à la ligne écrite', () => [prix([l2, l1, lA, l0]), dates([l2, l1, lA, l0]).l2], [[120000, [120000, 100000]], l0.modifieLe]);
+    vautO('l’ancien n’est plus lisible : le début du jour de sa validation', () => [prix([l1, lA]), dates([l1, lA]).l1], [[120000, [120000, 100000]], '2031-01-03T00:00:00.000Z']);
+    vautO('retouchée plus tard, au même prix : sa date à elle', () => prix([{ ...l1, modifieLe: '2031-01-10T09:02:00.000000+00:00' }, lA, l0]), [100000, [100000, 120000]]);
+    vautO('un AUTRE prix, même dans les secondes de la copie : écrit par l’artisan', () => prix([{ ...l1, prixUnitaireCentimes: 130000 }, lA, l0]), [130000, [130000, 120000, 100000]]);
+    vautO('un devis ordinaire, sa première ligne aussitôt créée : sa date', () => dates([lA, { ...l0, modifieLe: V0.creeLe }, l1]).l0, V0.creeLe);
+    vautO('des dates illisibles ne changent rien', () => dates([l0, { ...l1, devis: { ...V1, creeLe: null } }, { ...l2, modifieLe: null }]),
+      { l0: l0.modifieLe, l1: l1.modifieLe, l2: null });
+    vautO('un lien en boucle ne tourne pas sans fin', () => { const a = LG('a', DV('da', V1.creeLe, { remplaceId: 'db', remplaceJour: '2031-01-01' }), 5, l1.modifieLe);
+      const b2 = LG('b', DV('db', V1.creeLe, { remplaceId: 'da', remplaceJour: '2031-01-01' }), 5, l1.modifieLe); return Object.keys(dates([a, b2])).length; }, 2);
+    const POSTE5 = { id: 'p1', designation: 'Pose de faïence', unite: 'm2', fournitureNonComprise: false, mainOeuvre: false, prixReferenceCentimes: null, modifieLe: '2031-01-01T09:00:00+00:00' };
+    vautO('le dernier prix d’un poste de la base', () => PO5.suggestionsPourLaFrappe({ postes: [POSTE5], memoire: D.daterLesLignesRecopiees([l1, lA, l0]), texte: 'faience' })
+      .map((x) => [x.source, x.dernierPrix]), [['base', 120000]]);
+    /* Le jumeau de la démonstration : un devis validé à 1 000 €, un autre à
+       1 200 €, puis la nouvelle version du premier. */
+    try {
+      let t = Date.UTC(2031, 0, 10, 9, 0, 0);
+      const P = DEMO.PRO_DEMO_DEVIS;
+      const b = DEMO.creerBaseDevisDemo({ maintenant: () => new Date((t += 20000)), donnees: { devis: [], lignes: [], postes: [] },
+        validation: { apercuDe: async (pro, d) => ({ motifs: [], empreinte: `apercu:${d.id}`, statut: 'essai', instantane: { annee: 2031 } }),
+          rendusAcceptes: async () => [{ instantane: 3, composition: 5, gabarit: 6 }], blocageDe: async () => false, fichierAbsentDe: async () => null } });
+      let g = 1;
+      for (const [id, prixDe] of [['d-1', 100000], ['d-2', 120000]]) {
+        await b.ecrire(P, { quoi: 'devis', action: 'inserer', id, generation: (g += 1), valeurs: { source: 'manuelle', validiteJours: 30 } });
+        await b.ecrire(P, { quoi: 'ligne', action: 'inserer', id: `l-${id}`, generation: (g += 1), valeurs: { devisId: id, ordre: 1000, type: 'poste', designation: 'Pose de faïence', unite: 'm2',
+          quantiteMilliemes: 1000, prixUnitaireCentimes: prixDe, tauxTvaCentiemes: 2000 } });
+        if (id === 'd-1') await b.valider(P, { devisId: id, empreinte: `apercu:${id}`, composition: 5, gabarit: 6 });
+      }
+      await b.refaire(P, 'd-1', 'd-3');
+      const lues = await b.memoire(P);
+      vautO('la démonstration : la version recopie, la mémoire garde 1 200 € devant', () => [lues.length, prix(lues), D.memoireDesLignes(lues, 'faience')[0].prixUnitaireCentimes],
+        [3, [120000, [120000, 100000]], 100000]);
+    } catch (e) { fautesO.push(`la démonstration lève : ${e.message}`); }
+    const corpsM = net5b(sansCommentairesJs(lire('src/lib/api.js')));
+    const SAIo = net5b(sansCommentairesJs(lire('src/screens/SaisieDevisScreen.js')));
+    if (!corpsM.includes("'devis:devis_id!inner(id, objet, source, modifie_le, created_at, remplace_id, remplace_jour)'")) fautesO.push('la lecture de la base ne demande pas ce qui date une version');
+    if (!SAIo.includes(net5b(`creeLe: devis.createdAt || null, remplaceId: devis.remplaceId || null, remplaceJour: devis.remplaceJour || null, };
+      return daterLesLignesRecopiees([ ...lue.filter((l) => !ici.has(l.id)),
+      ...lignes.filter((l) => TYPES_CHIFFRES.includes(l.type)).map((l) => ({ ...l, devis: devisCourant })), ]); }, [`))) fautesO.push('la saisie ne date pas la mémoire, brouillon ouvert compris');
+    verifier('5b.o la mémoire des prix, après une nouvelle version (BASE-2) : un prix RECOPIÉ garde la date où il a été écrit — dans la chaîne des versions, et '
+      + 'quand l’ancien n’est plus lisible — ; un prix retouché prend la sienne ; ce qu’un appui recopie, le dernier prix d’un poste, le jumeau de la '
+      + 'démonstration, et les deux branchements', fautesO.length === 0, fautesO.slice(0, 3).join(' | '));
   }
 }
 
