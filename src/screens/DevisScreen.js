@@ -137,7 +137,7 @@ const CarteDevis = React.memo(function CarteDevis({
           numero, objet, client, libelleTotal, total, reduction, aRanger: etat === 'a_ranger', mention,
         })
         : libelleCarteDevis({
-          objet, client, libelleTotal, total, reduction,
+          objet, client, libelleTotal, total, reduction, mention,
         })}
       style={({ pressed }) => [s.carte, pressed && APPUI.discret]}
     >
@@ -335,7 +335,10 @@ export default function DevisScreen({
       reduction={Number(item.remiseHtCentimes) > 0}
       modifie={depuisLisible(item.modifieLe)}
       commence={dateFrancaise(item.createdAt)}
-      mention={estValide(item) ? mentionDeLaCarte(item.rangement) : null}
+      /* 2c-5b : un BROUILLON aussi porte sa mention quand il est la nouvelle
+         version d'un devis (« Fait suite à DEV-… ») ; un brouillon ordinaire
+         n'en a pas (`mentionDeLaCarte` rend `null`). */
+      mention={mentionDeLaCarte(item.rangement)}
       onOuvrir={ouvrir}
     />
   );

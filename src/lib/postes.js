@@ -1205,13 +1205,21 @@ export const PHRASE_RETRAIT_DU_POSTE = 'Il ne sera plus proposé comme poste de 
  * ajouté avant que le devis soit en base n'a pas de lien d'origine (la
  * saisie ne l'attend pas) — il ne compte pas ici. Le texte opposable, lui,
  * ne dépend d'aucun lien.
+ *
+ * `debut` (2c-5b) : ce qui se dit À LA PLACE de la première phrase quand le
+ * brouillon est la nouvelle version d'un devis validé
+ * (`debutDeLaSuppressionDUneVersion`, reponse-devis.js) : « Rien n’avait été
+ * envoyé au client » tromperait celui qui a envoyé l'ANCIEN. Les postes, eux,
+ * se disent toujours derrière. Sans `debut`, la phrase d'avant, inchangée.
  */
-export function phraseSuppressionDuBrouillon({ postes = null, postesEtat = 'vide', devisId = null } = {}) {
-  const debut = 'Définitif : le brouillon et toutes ses lignes partent. Rien n’avait été envoyé au client.';
+export function phraseSuppressionDuBrouillon({
+  postes = null, postesEtat = 'vide', devisId = null, debut = null,
+} = {}) {
+  const premiere = debut || 'Définitif : le brouillon et toutes ses lignes partent. Rien n’avait été envoyé au client.';
   const lus = postesLus(postes, postesEtat);
-  if (!lus) return `${debut} S’il y en a, les postes que vous en avez rangés dans votre base de postes restent.`;
+  if (!lus) return `${premiere} S’il y en a, les postes que vous en avez rangés dans votre base de postes restent.`;
   const siens = devisId != null && lus.some((x) => x && x.devisOrigineId != null && String(x.devisOrigineId) === String(devisId));
-  return siens ? `${debut} Les postes que vous en avez rangés dans votre base de postes restent.` : debut;
+  return siens ? `${premiere} Les postes que vous en avez rangés dans votre base de postes restent.` : premiere;
 }
 
 /** Ce que dit la feuille d'un poste qui n'est plus dans la base RELUE. */

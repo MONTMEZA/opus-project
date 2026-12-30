@@ -87,6 +87,12 @@ import VoletEnvoi from '../components/VoletEnvoi';
 import LigneDeValidite, {
   LigneDeLaReponse, BoutonDeLaReponse, PhraseDeLaSuppression, ModeDeLaReponse,
 } from '../components/ReponseDuDevis';
+/* 2c-5b (le plan, §2, étape 5) : LA NOUVELLE VERSION — sa ligne dans la
+   carte, et son bouton, qui tient lui-même sa confirmation, son attente et
+   son échec. L'unique import de plus : la fiche ne gagne ni effet, ni état,
+   ni `api.<nom>` ; l'appel et l'ouverture passent par les rappels
+   d'`OpusApp`. */
+import { LigneDeLaVersion, BoutonDeLaVersion } from '../components/VersionDuDevis';
 import { TEXTES_DE_L_ECRAN } from '../lib/etapes-apercu';
 import { FOND_PAR_ETAT } from './DevisScreen';
 import * as api from '../lib/api';
@@ -142,9 +148,14 @@ const octetsDuBloc = (bloc) => {
  * saisie)` — noter, changer ou retirer la réponse du client, par `OpusApp`
  * (le verrou du devis, puis la relecture de « Mes devis ») ; il rend
  * l'issue de l'écriture, avec la ligne écrite.
+ * 2c-5b : `onFaireUneVersion(id)` — la base prépare la nouvelle version, et
+ * rend l'issue ; `onOuvrirLaVersion({ id, statut, numero })` — la porte unique
+ * d'un devis en base ; `onNouveauDevis()` — un devis vide, après un refus dont
+ * c'est la suite.
  */
 export default function FicheDevisValide({
   devis, onSupprime, onRevenir, aRanger = null, onDocumentRange = null, reponseDuClient = null, onEcrireLaReponse = null,
+  onFaireUneVersion = null, onOuvrirLaVersion = null, onNouveauDevis = null,
 }) {
   const id = devis && devis.id ? devis.id : null;
   const [relire, setRelire] = useState(0);
@@ -779,6 +790,8 @@ export default function FicheDevisValide({
           )}
           {/* 2c-5a (§5.3) : la réponse notée, sous le total, sans appui. */}
           <LigneDeLaReponse reponse={reponseDuClient} jamaisRange={jamaisRange} avis={avisReponse} />
+          {/* 2c-5b : la version, UNE ligne sans appui (son bouton est plus bas). */}
+          <LigneDeLaVersion reponse={reponseDuClient} />
         </View>
         <Text style={s.phrase}>{TX.ficheFige}</Text>
         {fiche.essai && <Text style={s.phrase}>{TX.ficheEssai}</Text>}
@@ -789,6 +802,17 @@ export default function FicheDevisValide({
         {!!doc.phraseSuivante && <Text style={s.phrase}>{doc.phraseSuivante}</Text>}
         {doc.envoyer && <BtnMain block label={TE.bouton} disabled={occupee} onPress={envoyer} />}
         {!!doc.bouton && <BtnMain block label={doc.bouton} disabled={occupee} onPress={ranger} />}
+        {/* 2c-5b : LA NOUVELLE VERSION, ici quand le client a demandé des
+            modifications (c'est alors le geste attendu), sinon après la
+            réponse : le composant décide de sa place, jamais les deux. */}
+        <BoutonDeLaVersion
+          enPremier
+          reponse={reponseDuClient}
+          disabled={occupee}
+          onFaire={onFaireUneVersion}
+          onOuvrir={onOuvrirLaVersion}
+          onNouveauDevis={onNouveauDevis}
+        />
         {!!doc.rouvrir && <BtnOutline label={doc.rouvrir} disabled={occupee} onPress={rouvrir} />}
         {doc.reessayer && <BtnOutline label={TX.ficheReessayer} onPress={() => setRelire((n) => n + 1)} />}
         {!!echecDocument && <Text style={s.erreur}>{echecDocument}</Text>}
@@ -798,6 +822,13 @@ export default function FicheDevisValide({
             avant « Supprimer » ; absent tant que le document n'a jamais été
             rangé. */}
         <BoutonDeLaReponse reponse={reponseDuClient} jamaisRange={jamaisRange} disabled={occupee} onPress={ouvrirLaReponse} />
+        <BoutonDeLaVersion
+          reponse={reponseDuClient}
+          disabled={occupee}
+          onFaire={onFaireUneVersion}
+          onOuvrir={onOuvrirLaVersion}
+          onNouveauDevis={onNouveauDevis}
+        />
         {/* L'ÉCHEC SE LIT AU-DESSUS DU BOUTON (relecture ÉCRAN-2 de 2c-3b-4a,
             mesuré à 320 × 568) : posé dessous, il tombait sous la barre
             d'onglets, coupé ou invisible, et seule la pastille changeait. */}

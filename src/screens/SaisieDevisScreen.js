@@ -188,6 +188,9 @@ import { validerEtRanger, VERROU_DES_DEVIS, issueDUneErreurDeLaChaine } from '..
    cet import n'y ajoute rien. */
 import { faitsDuDevis, VERSION_INSTANTANE, VERSIONS_DU_RENDU } from '../lib/instantane-devis';
 import { posteDepuisLaLigne, postesLus, phraseSuppressionDuBrouillon } from '../lib/postes';
+/* 2c-5b : ce que dit le haut du brouillon d'une NOUVELLE VERSION, et le début
+   de sa suppression — deux règles pures, que `verifier-devis` fait tourner. */
+import { phrasesDeLaVersion, debutDeLaSuppressionDUneVersion } from '../lib/reponse-devis';
 
 /* Ce que nomme la bande de la garde quand un champ de l'en-tête a été REFUSÉ
    par l'écran (relecture « données » des étapes 4 à 7, I1). */
@@ -980,6 +983,12 @@ export default function SaisieDevisScreen({
   const [garde, setGarde] = useState(null);
   const gardeRef = useRef(null);
   const [confirmeSuppression, setConfirmeSuppression] = useState(false);
+  /* 2c-5b — LE RANGEMENT D'UNE NOUVELLE VERSION, lu à CHAQUE ouverture : ce
+     que l'ancien devis avait et qui n'a pas été repris, et s'il est noté
+     accepté (57.5, la clé `ancien`). Perdu avec la réponse du premier appel,
+     il se relit ici. `null` : un brouillon ordinaire, pas encore lu, ou une
+     lecture ratée — l'en-tête ne dit alors que de quel devis il vient. */
+  const [rangementVersion, setRangementVersion] = useState(null);
   const refListe = useRef(null);
 
   const fileRef = useRef(null);
@@ -1468,6 +1477,14 @@ export default function SaisieDevisScreen({
            MÊME photo : `totauxDuDevisLu` (devis.js), que l'aperçu lit aussi
            (2c-1, item 16) — une écriture, pas deux objets écrits à la main. */
         poserTotaux(totauxDuDevisLu(r));
+        /* 2c-5b : ce brouillon fait suite à un devis validé — ce qui n'a pas
+           été repris se lit à part, sans retenir l'ouverture : ratée, cette
+           lecture n'empêche rien. */
+        if (r.devis.remplaceId) {
+          api.rangementDuDevis(r.devis.id).then((x) => {
+            if (vivant && x && x.ok === true) setRangementVersion(x.rangement);
+          }, () => {});
+        }
       } else {
         f = api.fileDuDevis({ devisId: devisIdInitial, devis: devisRef.current, horloge: 0 });
       }
@@ -3158,6 +3175,7 @@ export default function SaisieDevisScreen({
       onMonEntreprise={() => onMonEntreprise('tva')}
       onRelireRegime={onRelireRegime}
       ligneRemise={ligneRemise('haut')}
+      version={phrasesDeLaVersion({ devis, lignes, rangement: rangementVersion })}
     />
   );
 
@@ -3181,7 +3199,9 @@ export default function SaisieDevisScreen({
       onOuvrirConditions={ouvrirConditions}
       onSupprimer={supprimer}
       confirmeSuppression={confirmeSuppression}
-      phraseSuppression={phraseSuppressionDuBrouillon({ postes, postesEtat, devisId: devisIdInitial })}
+      phraseSuppression={phraseSuppressionDuBrouillon({
+        postes, postesEtat, devisId: devisIdInitial, debut: debutDeLaSuppressionDUneVersion({ devis, rangement: rangementVersion }),
+      })}
       rangeeRemise={ligneRemise('bas')}
       resumeChantier={resumeChantier}
       onOuvrirChantier={ouvrirChantier}

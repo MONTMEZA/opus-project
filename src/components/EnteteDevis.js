@@ -41,6 +41,12 @@
  * vient de `resumeAQuelTitre` (devis.js), que la saisie calcule : l'en-tête
  * ne décide rien, ne contient aucune `FeuilleBas`, et ne reçoit que deux
  * rappels.
+ *
+ * 2c-5b — « NOUVELLE VERSION DU DEVIS N° … » : `version`, les phrases d'un
+ * brouillon qui fait suite à un devis validé (`phrasesDeLaVersion`,
+ * reponse-devis.js, que la saisie calcule) : de quel devis il vient, puis ce
+ * que l'ancien avait et qui n'a pas été repris. Sous le bandeau, AU-DESSUS de
+ * « Pour le remettre » ; vide, donc absent, pour un brouillon ordinaire.
  */
 import React, {
   forwardRef, useImperativeHandle, useRef, useState,
@@ -91,7 +97,7 @@ export const BANDEAU_CHIFFRAGE = 'Chiffrage — ce brouillon ne part pas encore.
 const texte = (v) => (v == null ? '' : String(v));
 
 const EnteteDevis = forwardRef(function EnteteDevis({
-  devis, client = null, avisRegime = null, erreurs = {}, phraseLieu = null, ligneRemise = null,
+  devis, client = null, avisRegime = null, erreurs = {}, phraseLieu = null, ligneRemise = null, version = [],
   aQuelTitre = null, onRepondreAQuelTitre = null, onOuiATitrePrive = null,
   onEnregistrer, onFrappe = null, onChoisirClient, onNouveauClient, onMonEntreprise, onRelireRegime,
 }, ref) {
@@ -192,6 +198,15 @@ const EnteteDevis = forwardRef(function EnteteDevis({
             calcul, et ne s'additionne à rien. */}
         {!!budget && <Text style={s.origine}>{`Budget indiqué par le client : ${budget}`}</Text>}
       </View>
+
+      {/* LA NOUVELLE VERSION D'UN DEVIS (2c-5b) : de quel devis elle vient, et
+          ce qui n'a pas été repris. Chaque phrase se tait dès que l'artisan
+          a répondu — c'est la saisie qui les recalcule. */}
+      {version.length > 0 && (
+        <View style={s.version}>
+          {version.map((p, i) => <Text key={p.cle} style={i === 0 ? s.versionDe : s.versionTexte}>{p.phrase}</Text>)}
+        </View>
+      )}
 
       {/* « POUR LE REMETTRE » — SOUS le bandeau, visible à l'ouverture
           (lot 2b-1). La saisie la fabrique : l'en-tête ne fait que la poser. */}
@@ -419,6 +434,14 @@ const s = StyleSheet.create({
     backgroundColor: C.surface, borderLeftWidth: 3, borderLeftColor: C.accent2,
     padding: S.md, gap: S.xs, marginBottom: S.md,
   },
+  /* La nouvelle version (2c-5b) : le même bloc de structure, le filet de ce
+     qui attend une réponse. */
+  version: {
+    backgroundColor: C.surface, borderLeftWidth: 3, borderLeftColor: C.accentTexte,
+    padding: S.md, gap: S.sm, marginBottom: S.md,
+  },
+  versionDe: { fontFamily: F.inter6, fontSize: T.corps, color: C.ink, lineHeight: interligne(T.corps) },
+  versionTexte: { fontFamily: F.inter, fontSize: T.corps, color: C.ink, lineHeight: interligne(T.corps) },
   demandeTitre: { fontFamily: F.oswald6, fontSize: T.petit, color: C.accent2 },
   demandeTexte: { fontFamily: F.inter, fontSize: T.corps, color: C.ink, lineHeight: interligne(T.corps) },
   demandeNote: { fontFamily: F.inter, fontSize: T.petit, color: C.muted, lineHeight: interligne(T.petit) },

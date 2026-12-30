@@ -3168,15 +3168,24 @@ try {
     const sansPostes = P.phraseSuppressionDuBrouillon({ postes: POSTES, postesEtat: 'ok', devisId: 'un-autre-devis' });
     const pasLue = P.phraseSuppressionDuBrouillon({ postes: POSTES, postesEtat: 'echec', devisId: devisDeLaChape });
     const debut = 'Définitif : le brouillon et toutes ses lignes partent. Rien n’avait été envoyé au client.';
+    /* 2c-5b (étape 5), CHANGÉ EN LE DISANT : le brouillon d'une NOUVELLE
+       VERSION dit, à la place de cette première phrase, que l'ancien devis ne
+       change pas (`debut`, composé par `reponse-devis.js`) ; ce que
+       deviennent les postes s'écrit pareil après. Sans `debut` — tout autre
+       brouillon —, la phrase est celle d'avant. */
+    const D_VERSION = 'Le début d’une nouvelle version.';
+    const version = P.phraseSuppressionDuBrouillon({ postes: POSTES, postesEtat: 'ok', devisId: devisDeLaChape, debut: D_VERSION });
     verifier('« Supprimer ce brouillon » dit ce qui RESTE (TEXTES8) : un poste rangé depuis ce devis → « Les postes que vous en '
       + 'avez rangés … restent » ; aucun → rien de plus ; base pas lue → « S’il y en a… » — et la saisie affiche ce que la '
       + 'fonction rend',
     devisDeLaChape != null && avecPostes === `${debut} Les postes que vous en avez rangés dans votre base de postes restent.`
       && sansPostes === debut && pasLue === `${debut} S’il y en a, les postes que vous en avez rangés dans votre base de postes restent.`
       && /\{confirmeSuppression && <Text style=\{s\.aide\}>\{phraseSuppression\}<\/Text>\}/.test(EC.saisie)
-      && /phraseSuppression=\{phraseSuppressionDuBrouillon\(\{ postes, postesEtat, devisId: devisIdInitial \}\)\}/.test(EC.saisie)
+      && version === `${D_VERSION} Les postes que vous en avez rangés dans votre base de postes restent.`
+      && P.phraseSuppressionDuBrouillon({ postes: POSTES, postesEtat: 'ok', devisId: 'un-autre-devis', debut: null }) === debut
+      && /phraseSuppression=\{phraseSuppressionDuBrouillon\(\{\s*postes, postesEtat, devisId: devisIdInitial, debut: debutDeLaSuppressionDUneVersion\(\{ devis, rangement: rangementVersion \}\),\s*\}\)\}/.test(EC.saisie)
       && !/toutes ses lignes partent/.test(EC.saisie),
-    json({ avecPostes, sansPostes, pasLue }));
+    json({ avecPostes, sansPostes, pasLue, version }));
 
     /* TEXTES9 : les motifs qui désignent un client sans connaître sa fiche,
        et la fiche demandée à l'ouverture de la feuille d'ajout. */

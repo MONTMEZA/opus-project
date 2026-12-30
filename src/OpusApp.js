@@ -4231,6 +4231,12 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
   const ouvertureFiche = useRef(0);
   const devisLusRef = useRef(false);
   useEffect(() => { devisLusRef.current = devisLus; }, [devisLus]);
+  /* 2c-5b — L'IDENTIFIANT CHOISI POUR LA NOUVELLE VERSION de chaque devis
+     (l'ancien vers le neuf), gardé tant qu'on ne sait pas si elle a été
+     préparée : « Réessayer » renvoie LE MÊME, et une première requête restée
+     en route ne fait pas un second brouillon. La base s'en passe (elle rend la
+     version qui existe) : le perdre est sans danger. */
+  const versionsEnRoute = useRef(new Map());
   /* Le devis ouvert dans la saisie : `{ devisId }` pour un brouillon en
      base, `{ valeurs, demande, urgence, demandeSource, client }` pour un
      brouillon neuf pré-rempli. */
@@ -4739,9 +4745,18 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
   /* La saisie s'inscrit ici (et se désinscrit en partant). */
   const inscrireGarde = useCallback((g) => { gardeSortie.current = g; }, []);
 
+  /* 2c-5b : l'identifiant d'un devis qu'on vient de supprimer ne resservira
+     pas à une autre version. */
+  const oublierLaVersion = (id) => {
+    for (const [ancien, nouveau] of versionsEnRoute.current) {
+      if (String(nouveau) === String(id)) versionsEnRoute.current.delete(ancien);
+    }
+  };
+
   /* Un brouillon supprimé depuis la saisie : il sort de la liste, et l'on
      revient d'où l'on venait — SANS la garde, il n'y a plus rien à garder. */
   const devisSupprime = (id) => {
+    oublierLaVersion(id);
     rangerDevis({ id }, { retire: true });
     showBanner('Le brouillon a été supprimé.');
     revenirDuDevis();
@@ -4755,6 +4770,7 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
      (§6.5) le dit avec son numéro — qui ne sera redonné à aucun autre devis
      de ce compte —, et l'on revient d'où l'on venait (la liste est relue). */
   const devisValideSupprime = (id, numero) => {
+    oublierLaVersion(id);
     rangerDevis({ id }, { retire: true });
     showBanner(issueDeLaSuppression({ ok: true }, numero).phrase);
     revenirDuDevis();
@@ -4883,6 +4899,57 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
       showErreur(issue && issue.phrase ? issue.phrase : messageClair(issue ? issue.erreur : null, 'La réponse de votre client'));
     }
     return issue;
+  };
+
+  /* 2c-5b — « FAIRE UNE NOUVELLE VERSION », le rappel de la fiche : la BASE
+     recopie ce devis validé en un brouillon relié à lui, ou rend la version
+     qui existe déjà. L'ancien ne change pas. Rend l'issue telle quelle
+     (`issueDeLaVersion`) ; c'est la fiche qui l'ouvre, par la porte unique.
+     - Le verrou de l'ANCIEN devis : un envoi, un rangement, une réponse ou
+       une suppression de CE devis en cours, et la version attend.
+     - Une coupure ne dit pas si la base a préparé la version : un second
+       appel part tout de suite, avec LE MÊME identifiant (la règle de
+       `validerEtRanger`), puis on dit qu'on ne sait pas, et le rangement de la
+       fiche est relu — la version y est, le bouton devient « Ouvrir ».
+     - L'identifiant s'oublie à la réussite, à un refus définitif, et quand
+       il est déjà pris (23505) : le garder rendrait le même refus.
+     - La fiche QUITTÉE pendant l'appel (la leçon CODE-2 de 2c-5a) : rien ne
+       s'ouvre — on n'arrache pas l'écran où l'artisan est allé —, un bandeau
+       le dit, et « Mes devis » est relu. */
+  const faireUneNouvelleVersion = async (devisId) => {
+    const ancien = String(devisId);
+    if (!VERROU_DES_DEVIS.prendre(ancien)) return { ok: false, phrase: TEXTES_DE_LA_VALIDATION.gesteEnCours, definitif: false };
+    const ouverture = ouvertureFiche.current;
+    const nouveau = versionsEnRoute.current.get(ancien) || nouvelIdentifiant();
+    let issue;
+    try {
+      if (!nouveau) issue = { ok: false, definitif: true, phrase: TEXTES_DE_LA_REPONSE.versionIdentifiant };
+      else {
+        versionsEnRoute.current.set(ancien, nouveau);
+        issue = await api.faireUneNouvelleVersion(ancien, nouveau);
+        if (issue && issue.coupure) issue = await api.faireUneNouvelleVersion(ancien, nouveau);
+      }
+    } catch (e) {
+      issue = null;
+    } finally {
+      VERROU_DES_DEVIS.rendre(ancien);
+    }
+    /* L'appel ne lève jamais ; s'il levait, on ne saurait pas : la même
+       phrase qu'une coupure, le même identifiant au prochain essai. */
+    if (!issue) issue = { ok: false, coupure: true, phrase: TEXTES_DE_LA_REPONSE.versionCoupure };
+    const faite = issue.ok === true;
+    if (faite || issue.definitif || issue.identifiantPris) versionsEnRoute.current.delete(ancien);
+    const memeFiche = ecranRef.current === 'devisValide' && ouvertureFiche.current === ouverture;
+    /* Sur la fiche, une coupure ne relit que son rangement (« Mes devis » se
+       relit au retour) : hors ligne, l'échec de la liste couvrirait celui-ci. */
+    if (devisLusRef.current && (faite || (issue.coupure && !memeFiche))) chargerDevis();
+    if (memeFiche) {
+      if (!faite) lireLeRangementDeLaFiche(ancien, { discret: true });
+      return issue;
+    }
+    if (!faite) showErreur(issue.phrase);
+    else showBanner(issue.statut === 'remis' ? TEXTES_DE_LA_REPONSE.plusRecente : TEXTES_DE_LA_REPONSE.versionPrete);
+    return { ...issue, quittee: true };
   };
 
   /* 2c-5a, E-1 (correction du 27/12) — LE JOUR D'UNE FICHE QUI RESTE
@@ -6014,6 +6081,12 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
 
         {screen === 'devisValide' && !!devisValideOuvert && (
           <FicheDevisValide
+            /* 2c-5b : on passe désormais d'une fiche à une AUTRE (« Ouvrir la
+               nouvelle version » d'un devis déjà validé) sans changer
+               d'écran. Sans clé, l'état de l'ancienne — un échec, « à
+               ranger », le mode de la réponse, un document ouvert — resterait
+               sur la nouvelle. */
+            key={`fiche-${devisValideOuvert.id}`}
             devis={devisValideOuvert}
             onSupprime={devisValideSupprime}
             onRevenir={revenirDuDevis}
@@ -6021,6 +6094,9 @@ export default function OpusApp({ onSortie, messageInitial = null }) {
             onDocumentRange={documentRange}
             reponseDuClient={reponseFiche && devisValideOuvert && String(reponseFiche.id) === String(devisValideOuvert.id) ? reponseFiche : null}
             onEcrireLaReponse={ecrireLaReponse}
+            onFaireUneVersion={faireUneNouvelleVersion}
+            onOuvrirLaVersion={(v) => ouvrirUnDevis(v, origineDevis)}
+            onNouveauDevis={() => ouvrirDevis({ valeurs: { source: 'manuelle' } }, origineDevis)}
           />
         )}
 

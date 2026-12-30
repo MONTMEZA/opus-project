@@ -425,6 +425,15 @@ await ctx.addInitScript(({ pause, pausePostes, pauseLieux }) => {
   /* LES ANNONCES À VOICEOVER, relevées une fois branchées (voir le
      démarrage). */
   window.__opusAnnonces = [];
+  /* UN SEUL EXPORT REMPLAÇABLE (2c-5b, étape 5) : `faireUneNouvelleVersion`,
+     d'`api.js`. Metro pose chaque export en accesseur NON configurable ; la
+     section « 2c-5b » doit tenir, couper ou perdre CET appel (une réponse
+     perdue ne se simule pas autrement en démonstration). Rien d'autre ne
+     change, et rien n'est ajouté à l'application pour elle. */
+  const definir = Object.defineProperty;
+  Object.defineProperty = function definirProprieteOpus(o, k, d) {
+    return definir(o, k, k === 'faireUneNouvelleVersion' && d && typeof d.get === 'function' ? { ...d, configurable: true } : d);
+  };
   /* UN MODULE DE L'APPLICATION, par son chemin — tel que Metro l'a chargé
      en développement (`__r.getModules()`). Pour LIRE la base de
      démonstration par `api.mesPostes()`, et écouter les annonces. */
@@ -12614,6 +12623,571 @@ await section('2c-5a : « Mes devis » en cases (six cases de 44 points, la band
     await page.getByRole('button', { name: 'Noter la réponse de votre client', exact: true }).first().waitFor({ timeout: 8000 });
     await toucher(page.getByLabel('Revenir en arrière', { exact: true }).first());
     await attendre(1200);
+  } finally {
+    await page.setViewportSize(tailleAvant).catch(() => {});
+    await attendre(300);
+  }
+});
+
+/* ======================================================================== */
+/*  2c-5b, ÉTAPE 5 (plan, §3.3) — « FAIRE UNE NOUVELLE VERSION », AU         */
+/*  NAVIGATEUR, EN DÉMONSTRATION, AVEC DE VRAIS ÉVÉNEMENTS TACTILES. Chaque  */
+/*  phrase est écrite ICI, en toutes lettres : une mesure qui importerait le */
+/*  texte qu'elle juge ne vérifierait rien. Une démonstration NEUVE à chaque */
+/*  section (la page rechargée) : les sections d'avant notent, suppriment et */
+/*  valident. Avant la section du vert, qui reste l'avant-dernière.          */
+/* ======================================================================== */
+const T5B = {
+  faire: 'Faire une nouvelle version',
+  ouvrir: 'Ouvrir la nouvelle version',
+  titre: 'Faire une nouvelle version de ce devis ?',
+  corps: 'Opus prépare un brouillon avec les mêmes lignes et les mêmes conditions ; si une réponse n’est pas reprise, il vous le dit en haut du '
+    + 'brouillon. Vous le modifiez, puis vous le validez : il aura un nouveau numéro, et la date de ce jour-là.',
+  court: (jour) => `Ce devis-ci ne change pas : si votre client l’a déjà, il peut encore l’accepter jusqu’au ${jour}, et vous restez tenu par lui.`,
+  fini: (jour) => `Ce devis-ci ne change pas ; il était valable jusqu’au ${jour}.`,
+  simple: 'Ce devis-ci ne change pas.',
+  oui: 'Préparer la nouvelle version',
+  attente: 'Préparation de la nouvelle version…',
+  coupure: 'Opus ne sait pas si la nouvelle version a été préparée : vérifiez votre réseau, puis réessayez. Elle ne sera pas préparée deux fois.',
+  prete: 'La nouvelle version est prête : elle est dans vos brouillons.',
+  pasDeVersion: 'Noté accepté : pour des travaux en plus, faites un nouveau devis.',
+  enCours: 'Nouvelle version en cours.',
+  plusRecente: 'Une version plus récente existe.',
+  neuf: 'Votre réponse à « Pour les droits de votre client » n’a pas été recopiée : répondez de nouveau dans « Le chantier ».',
+  signature: 'Le paiement « À la signature » n’a pas été repris : choisissez-le de nouveau dans « Conditions », s’il est permis.',
+  urgence: 'La marque « réparation urgente » d’une ligne n’a pas été reprise : marquez-la de nouveau si l’urgence demeure.',
+  bloquee: (n) => `Le devis n° ${n} est noté accepté : tant qu’il l’est, cette nouvelle version ne se valide pas.`,
+  lienAutre: 'Une fiche ou une demande liée à ce devis n’est plus à vous : faites plutôt un nouveau devis. Rien n’a été préparé.',
+  accepte: 'Une nouvelle version est en préparation : tant que ce devis est noté accepté, elle ne se valide pas.',
+  refusBase: (n) => `Le devis n° ${n}, auquel celui-ci fait suite, est noté accepté : cette nouvelle version ne se valide pas. Supprimez ce brouillon, `
+    + `ou retirez d’abord la réponse notée sur le devis n° ${n}. Rien n’a été validé.`,
+};
+/* L'INSTANT DE CHAQUE VALIDATION SE LIT DANS LA PAGE, après son rechargement —
+   pas dans `GRAINES_4A`, fabriquées au lancement de la mesure. Une graine de
+   deux jours est validée « il y a 90 minutes » : une mesure lancée à 1 h 26 et
+   qui recharge la page à 1 h 33 (heure de Paris) passe le minuit de cette
+   validation, et l'attendu avait un jour de retard (constaté le 30/12/2026).
+   Le JOUR, lui, se calcule toujours ici. */
+let INSTANTS_5B = {};
+const demonstrationNeuve5b = async () => {
+  await demonstrationNeuve4b();
+  INSTANTS_5B = await page.evaluate(async () => {
+    const r = await window.__opusModule('src/lib/api.js').mesDevis();
+    return Object.fromEntries((r.devis || []).filter((d) => d.remisLe).map((d) => [d.id, d.remisLe]));
+  });
+};
+const jourValide5b = (id) => jourDeParis4a(INSTANTS_5B[id]);
+/* La fin de validité d'une graine, calculée ICI : le jour de Paris de sa
+   validation, plus ses jours — JJ/MM/AAAA. */
+const finDeValidite5b = (id) => {
+  const [j, m, a] = jourValide5b(id).split('/').map(Number);
+  const jours = GRAINES_4A.devis.find((d) => d.id === id).validiteJours;
+  const f = new Date(Date.UTC(a, m - 1, j) + jours * 86400000);
+  return `${String(f.getUTCDate()).padStart(2, '0')}/${String(f.getUTCMonth() + 1).padStart(2, '0')}/${f.getUTCFullYear()}`;
+};
+const N_A_MODIFIER_5B = NUMEROS_4A[DEVIS_DEMO_IDS.aModifier];
+const N_ANCIENNE_5B = NUMEROS_4A[DEVIS_DEMO_IDS.versionAncienne];
+const N_VERSION_5B = NUMEROS_4A[DEVIS_DEMO_IDS.versionValidee];
+const de5b = (id) => `Nouvelle version du devis n° ${NUMEROS_4A[id]} du ${jourValide5b(id)}.`;
+/* L'APPEL, TENU, COUPÉ OU PERDU : l'export d'`api.js` remplacé dans la page.
+   « tenir » attend qu'on lâche ; « coupure » ne fait RIEN et rend l'issue
+   d'une coupure ; « perdue » FAIT la version, puis rend la même issue — une
+   réponse perdue en route, ce que l'artisan ne peut pas distinguer ;
+   « refus » rend un refus DÉFINITIF de la base dont la suite est un nouveau
+   devis (OP036, `lien_autre`, qu'aucune graine ne provoque). Chaque
+   appel garde ses deux arguments : l'identifiant proposé ne change pas. */
+const poserAppel5b = (mode) => page.evaluate(([m, phrase, refus]) => {
+  const api = window.__opusModule('src/lib/api.js');
+  const w = window.__version5b || (window.__version5b = { vrai: api.faireUneNouvelleVersion, appels: [], mode: null, lacher: null });
+  w.mode = m;
+  w.appels.length = 0;
+  const faux = async (...args) => {
+    w.appels.push(args);
+    const mode2 = w.mode;
+    if (mode2 === 'tenir') await new Promise((r) => { w.lacher = r; });
+    if (mode2 === 'coupure') return { ok: false, coupure: true, phrase };
+    if (mode2 === 'refus') return { ok: false, definitif: true, code: 'OP036', detail: 'lien_autre', phrase: refus, nouveauDevis: true };
+    const issue = await w.vrai(...args);
+    return mode2 === 'perdue' ? { ok: false, coupure: true, phrase } : issue;
+  };
+  Object.defineProperty(api, 'faireUneNouvelleVersion', { configurable: true, enumerable: true, get: () => faux });
+  return api.faireUneNouvelleVersion !== w.vrai;
+}, [mode, T5B.coupure, T5B.lienAutre]);
+const appels5b = () => page.evaluate(() => (window.__version5b ? window.__version5b.appels.slice() : []));
+const lacher5b = () => page.evaluate(() => { if (window.__version5b && window.__version5b.lacher) window.__version5b.lacher(); });
+/* Les devis tels que la base de démonstration les rend (une LECTURE). */
+const enBase5b = () => page.evaluate(async () => {
+  const r = await window.__opusModule('src/lib/api.js').mesDevis();
+  return (r.devis || r.liste || []).map((d) => ({ id: d.id, statut: d.statut, numero: d.numero || null, objet: d.objet || null }));
+});
+const brouillonsEnBase5b = async () => (await enBase5b()).filter((d) => d.statut === 'brouillon').length;
+const TAILLES_5B = [[320, 568], [393, 852]];
+const surLaFiche5b = async (numero) => (await page.getByText(`DEVIS ${numero}`, { exact: true }).count()) > 0;
+const boite5b = async (loc) => loc.boundingBox({ timeout: 3000 }).catch(() => null);
+
+await section('2c-5b : la fiche d’un devis validé — « Faire une nouvelle version » et sa confirmation dans ses trois formes, « Ouvrir la nouvelle version », la phrase d’un devis noté accepté, UNE ligne dans la carte ; rien ne s’écrit avant « Préparer la nouvelle version » (à 320 × 568 et 393 × 852)', async () => {
+  const tailleAvant = page.viewportSize();
+  let etape = 'la démonstration neuve';
+  try {
+    await demonstrationNeuve5b();
+    exiger(await poserAppel5b(null), 'l’appel de la version se relève (l’export d’`api.js` se remplace)');
+    const avant = await enBase5b();
+    exiger(avant.length >= 40, `la démonstration rend ses devis (${avant.length})`);
+    for (const [W, H] of TAILLES_5B) {
+      await page.setViewportSize({ width: W, height: H });
+      await attendre(500);
+      let k = 0;
+      for (const [quoi, id, suite] of [
+        ['la validité court encore', DEVIS_DEMO_IDS.finProche, T5B.court(finDeValidite5b(DEVIS_DEMO_IDS.finProche))],
+        ['la validité est finie', DEVIS_DEMO_IDS.sansSuite, T5B.fini(finDeValidite5b(DEVIS_DEMO_IDS.sansSuite))],
+        ['noté refusé', DEVIS_DEMO_IDS.refuse, T5B.simple],
+      ]) {
+        etape = `${W} × ${H}, la confirmation, ${quoi}`;
+        await allerAMesDevis({ caseVoulue: null });
+        await ouvrirLaFicheDepuisMesDevis(NUMEROS_4A[id]);
+        const b = await boite5b(bouton(T5B.faire));
+        const noter5b = await boite5b(page.getByRole('button', { name: /^(Noter la réponse de votre client|Changer la réponse notée)$/ }).first());
+        const sup = await boite5b(bouton('Supprimer ce devis'));
+        verifier(`${W} × ${H}, ${quoi} : « Faire une nouvelle version », ${b && Math.round(b.height)} points, après la réponse et avant « Supprimer ce devis »`,
+          !!b && b.height >= TOUCHE - 0.5 && !!noter5b && !!sup && b.y > noter5b.y && sup.y > b.y, JSON.stringify({ b, noter5b, sup }));
+        await toucher(bouton(T5B.faire));
+        await attendreModales(1);
+        await attendre(400);
+        const f = await texteDeLaFeuille();
+        verifier(`${W} × ${H}, la confirmation, ${quoi} : son titre et son corps, mot pour mot (« … ${suite.slice(0, 46)}… »)`,
+          f.replace(/\s+/g, ' ').includes(`${T5B.titre} `) && f.includes(`${T5B.corps} ${suite}`), f);
+        const oui = await boite5b(boutonDeLaFeuille(T5B.oui));
+        const non = await boite5b(boutonDeLaFeuille('Annuler'));
+        const deborde = await page.evaluate(() => {
+          const m = [...document.querySelectorAll('[aria-modal="true"]')].pop();
+          return m ? [...m.querySelectorAll('div')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== 'visible').length : -1;
+        });
+        verifier(`${W} × ${H}, la confirmation, ${quoi} : ses deux boutons à l’écran sans défiler (${oui && Math.round(oui.height)} et ${non && Math.round(non.height)} points), rien ne déborde`,
+          !!oui && !!non && oui.height >= TOUCHE - 0.5 && non.height >= TOUCHE - 0.5 && oui.y >= 0 && non.y > oui.y && non.y + non.height <= H && deborde === 0,
+          JSON.stringify({ oui, non, deborde }));
+        if (k === 0) await capture(`2c5b-confirmation-${W}`);
+        /* Les trois sorties, une par forme : « Annuler », la croix, le voile. */
+        if (k === 0) await toucher(boutonDeLaFeuille('Annuler'));
+        else if (k === 1) await toucher(croixDeLaFeuille());
+        else await toucherLeVoile();
+        exiger(await attendreModales(0), `la feuille se ferme (${['« Annuler »', 'la croix', 'le voile'][k]})`);
+        k += 1;
+      }
+      etape = `${W} × ${H}, un devis noté accepté`;
+      await allerAMesDevis({ caseVoulue: null });
+      await ouvrirLaFicheDepuisMesDevis(N_ACCEPTES_4A[0]);
+      let t = await texteLu();
+      verifier(`${W} × ${H}, noté accepté : « ${T5B.pasDeVersion} », aucun bouton`, t.includes(T5B.pasDeVersion)
+        && (await page.getByRole('button', { name: /nouvelle version/ }).count()) === 0);
+      etape = `${W} × ${H}, un devis « à modifier » qui a sa version en brouillon`;
+      await allerAMesDevis({ caseVoulue: null });
+      await ouvrirLaFicheDepuisMesDevis(N_A_MODIFIER_5B);
+      t = await texteLu();
+      const bo = await boite5b(bouton(T5B.ouvrir));
+      const ch = await boite5b(bouton('Changer la réponse notée'));
+      const li = await boite5b(page.getByText(T5B.enCours, { exact: true }).first());
+      verifier(`${W} × ${H}, « à modifier » avec une version : « ${T5B.enCours} » sur UNE ligne (${li && Math.round(li.height)} points), et « Ouvrir la nouvelle version » (${bo && Math.round(bo.height)}) `
+        + 'AVANT « Changer la réponse notée » ; pas de numéro, pas de « Faire »',
+      !!li && li.height <= 24 && !!bo && bo.height >= TOUCHE - 0.5 && !!ch && bo.y < ch.y && !/, validée le/.test(t)
+        && (await page.getByRole('button', { name: T5B.faire, exact: true }).count()) === 0, JSON.stringify({ li, bo, ch }));
+      await capture(`2c5b-fiche-ancien-${W}`);
+      etape = `${W} × ${H}, la paire validée`;
+      await allerAMesDevis({ caseVoulue: null });
+      await ouvrirLaFicheDepuisMesDevis(N_ANCIENNE_5B);
+      t = await texteLu();
+      const NUM5 = `${N_VERSION_5B}, validée le ${jourValide5b(DEVIS_DEMO_IDS.versionValidee)}.`;
+      verifier(`${W} × ${H}, l’ancien d’une version validée : « ${T5B.plusRecente} », « ${NUM5} », « Ouvrir la nouvelle version »`,
+        t.includes(T5B.plusRecente) && t.includes(NUM5) && (await bouton(T5B.ouvrir).count()) === 1, t.slice(0, 500));
+      /* D'UNE FICHE À L'AUTRE, sans passer par « Mes devis » : la clé. Un
+         échec posé sur l'ancienne ne reste pas sur la neuve. */
+      await page.evaluate(() => globalThis.__opusSuppressionDemo('document'));
+      await toucher(bouton('Supprimer ce devis'));
+      await attendreModales(1);
+      await attendre(300);
+      await toucher(boutonDeLaFeuille('Supprimer définitivement'));
+      const vuEchec = await jusqua(async () => (await texteLu()).includes(ECHEC_DOCUMENT_4A), 8000);
+      await page.evaluate(() => globalThis.__opusSuppressionDemo(null));
+      await toucher(bouton(T5B.ouvrir));
+      const passe = await jusqua(async () => surLaFiche5b(N_VERSION_5B), 8000);
+      await attendre(700);
+      t = await texteLu();
+      const suiteAu = `Fait suite au n° ${N_ANCIENNE_5B} du ${jourValide5b(DEVIS_DEMO_IDS.versionAncienne)}.`;
+      verifier(`${W} × ${H}, « Ouvrir la nouvelle version » d’une version VALIDÉE ouvre SA fiche (jamais la saisie) : « ${suiteAu} », et l’échec de `
+        + 'l’ancienne n’y est plus',
+      !!vuEchec && !!passe && t.includes(suiteAu) && !t.includes(BANDEAU) && !t.includes(ECHEC_DOCUMENT_4A) && !(await surLaFiche5b(N_ANCIENNE_5B)), t.slice(0, 500));
+      const b1 = await boite5b(bouton(T5B.faire));
+      const b2 = await boite5b(bouton('Changer la réponse notée'));
+      verifier(`${W} × ${H}, sa version notée « à modifier », sans version à elle : « Faire une nouvelle version » vient AVANT « Changer la réponse notée »`,
+        !!b1 && !!b2 && b1.y < b2.y, JSON.stringify({ b1, b2 }));
+      await jugerCibles(`la fiche d’une version validée, à ${W} × ${H}`);
+      await toucher(parLibelle('Revenir en arrière'));
+      await jusqua(async () => (await page.getByText('Nouveau devis', { exact: true }).count()) > 0, 8000);
+    }
+    const apres = await enBase5b();
+    verifier('rien n’a été écrit : aucun appel de la version, les mêmes devis en base', (await appels5b()).length === 0
+      && JSON.stringify(apres) === JSON.stringify(avant), `${apres.length} devis`);
+  } catch (e) {
+    throw new Error(`${etape} : ${e && e.message}`);
+  } finally {
+    await page.evaluate(() => { if (globalThis.__opusSuppressionDemo) globalThis.__opusSuppressionDemo(null); }).catch(() => {});
+    await page.setViewportSize(tailleAvant).catch(() => {});
+    await attendre(300);
+  }
+});
+
+await section('2c-5b : préparer la nouvelle version — l’attente (la croix et le voile inertes), le brouillon et ses phrases, qui se taisent une à une ; une coupure, puis « Réessayer » avec le MÊME identifiant ; une réponse PERDUE, puis reprise : une seule version ; la fiche quittée : rien ne s’ouvre, un bandeau', async () => {
+  const tailleAvant = page.viewportSize();
+  let etape = 'la démonstration neuve';
+  const ouvrirLaConfirmation = async () => {
+    await toucher(bouton(T5B.faire));
+    await attendreModales(1);
+    await attendre(350);
+  };
+  try {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await demonstrationNeuve5b();
+    exiger(await poserAppel5b('coupure'), 'l’appel de la version se remplace');
+    await oublierAnnonces();
+    const avant = await brouillonsEnBase5b();
+
+    etape = 'une coupure';
+    await allerAMesDevis({ caseVoulue: null });
+    await ouvrirLaFicheDepuisMesDevis(N_FIN_PROCHE_4A);
+    await ouvrirLaConfirmation();
+    await toucher(boutonDeLaFeuille(T5B.oui));
+    const vuC = await jusqua(async () => (await texteLu()).includes(T5B.coupure), 8000);
+    const c1 = await appels5b();
+    const pC = await boite5b(page.getByText(T5B.coupure, { exact: true }).first());
+    const bC = await boite5b(bouton('Réessayer'));
+    verifier(`une coupure : deux appels avec le MÊME identifiant (${c1.map((x) => String(x[1]).slice(0, 8)).join(', ')}), la feuille refermée, « ${T5B.coupure} » au-dessus de « Réessayer », `
+      + 'annoncée ; « Faire une nouvelle version » s’efface, rien en base',
+    !!vuC && c1.length === 2 && c1[0][0] === DEVIS_DEMO_IDS.finProche && !!c1[0][1] && c1[0][1] === c1[1][1] && (await modales()) === 0
+      && !!pC && !!bC && pC.y + pC.height <= bC.y + 0.5 && bC.height >= TOUCHE - 0.5
+      && (await annonces()).includes(T5B.coupure) && (await bouton(T5B.faire).count()) === 0 && (await brouillonsEnBase5b()) === avant,
+    JSON.stringify({ c1, pC, bC, annonces: await annonces() }));
+    await capture('2c5b-coupure-320');
+
+    etape = '« Réessayer », l’attente';
+    /* La liste des appels repart de zéro à chaque mode posé : on garde
+       l'identifiant de la coupure. */
+    const garde = c1[0] && c1[0][1];
+    await poserAppel5b('tenir');
+    await oublierAnnonces();
+    await toucher(bouton('Réessayer'));
+    await attendreModales(1);
+    await attendre(300);
+    const attente = await page.evaluate((nom) => {
+      const m = [...document.querySelectorAll('[aria-modal="true"]')].pop();
+      const b = m ? [...m.querySelectorAll('button')].find((x) => (x.innerText || '').trim() === nom) : null;
+      return b ? { ferme: b.disabled || b.getAttribute('aria-disabled') === 'true' } : null;
+    }, T5B.attente);
+    await toucher(croixDeLaFeuille());
+    const apresCroix = await modales();
+    await toucherLeVoile();
+    const apresVoile = await modales();
+    verifier(`« Réessayer » rouvre la feuille sur « ${T5B.attente} », le bouton fermé, annoncé ; la croix puis le voile ne ferment RIEN pendant l’appel`,
+      !!attente && attente.ferme && apresCroix === 1 && apresVoile === 1 && (await annonces()).includes(T5B.attente), JSON.stringify({ attente, apresCroix, apresVoile }));
+    await capture('2c5b-attente-320');
+    await lacher5b();
+    const ouvert = await jusqua(async () => (await dansLaSaisie()) && (await modales()) === 0, 10000);
+    await attendre(900);
+    const c2 = await appels5b();
+    let t = await texteLu();
+    verifier('la version préparée OUVRE son brouillon : le même identifiant encore, un brouillon de plus en base, le total de l’ancien (171,60 €)',
+      !!ouvert && c2.length === 1 && c2[0][1] === garde && (await brouillonsEnBase5b()) === avant + 1 && t.includes('171,60 €')
+      && (await enBase5b()).some((d) => d.id === garde && d.statut === 'brouillon'), JSON.stringify({ c2, garde }));
+
+    etape = 'les phrases du brouillon';
+    const ordre = [de5b(DEVIS_DEMO_IDS.finProche), T5B.signature, T5B.urgence];
+    const places = ordre.map((p) => t.indexOf(p));
+    const pDe = await boite5b(page.getByText(ordre[0], { exact: true }).first());
+    const pRemise = await boite5b(page.locator('[aria-label^="Pour le remettre"], [aria-label^="Liste de ce qu’il manque"]').first());
+    const large = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    verifier(`le haut du brouillon, dans l’ordre : « ${ordre[0]} », le paiement à la signature, la réparation urgente — rien du bâtiment neuf (l’ancien n’avait pas de réponse) — au-dessus `
+      + 'de « Pour le remettre », sans déborder à 320',
+    places.every((x) => x >= 0) && places[0] < places[1] && places[1] < places[2] && !t.includes(T5B.neuf) && large
+      && !!pDe && !!pRemise && pDe.y < pRemise.y, JSON.stringify({ places, pDe, pRemise }));
+    await capture('2c5b-brouillon-320');
+    await page.setViewportSize({ width: 393, height: 852 });
+    await attendre(500);
+    await capture('2c5b-brouillon-393');
+    /* Une réponse donnée fait taire SA phrase, et elle seule. */
+    await toucher(rangee('Remplacement de quatre mètres de gouttière en zinc'));
+    await parLibelle(RETOUR_CARTE).waitFor({ timeout: 6000 });
+    await toucher(page.getByRole('switch', { name: /^Réparation urgente/ }).first());
+    await fermerCarte();
+    await attendre(700);
+    t = await texteLu();
+    verifier('la ligne marquée « réparation urgente » de nouveau : SA phrase se tait, celle de la signature reste',
+      !t.includes(T5B.urgence) && t.includes(T5B.signature) && t.includes(ordre[0]), t.slice(0, 600));
+    await toucher(page.getByRole('button', { name: /^Conditions : / }).first());
+    await bouton('À la signature').waitFor({ timeout: 6000 });
+    await toucher(bouton('À la signature'));
+    await toucher(parLibelle(RETOUR_CONDITIONS_DEVIS));
+    await attendre(700);
+    t = await texteLu();
+    verifier('« À la signature » choisi de nouveau : il ne reste que la première phrase', t.includes(ordre[0]) && !t.includes(T5B.signature) && !t.includes(T5B.urgence),
+      t.slice(0, 600));
+    await attendre(1200);
+    await allerAMesDevis();
+    await attendre(500);
+    const cartes = (await cartesDeMesDevis()).filter((c) => net(c.libelle).includes(`Fait suite à ${N_FIN_PROCHE_4A}`));
+    const mention = await page.evaluate((m) => {
+      const e = [...document.querySelectorAll('div[dir="auto"]')].find((x) => x.innerText.trim() === m);
+      return e ? { large: e.scrollWidth <= e.clientWidth, haut: Math.round(e.getBoundingClientRect().height) } : null;
+    }, `Fait suite à ${N_FIN_PROCHE_4A}`);
+    verifier(`« Mes devis » → « Brouillons » : la carte dit « Fait suite à ${N_FIN_PROCHE_4A} », VoiceOver aussi, sans être coupée`,
+      cartes.length === 1 && /^Ouvrir le brouillon Réparation d’une gouttière, M\. Rossi, /.test(net(cartes[0].libelle)) && !!mention && mention.large && mention.haut <= 24,
+      JSON.stringify({ cartes: cartes.map((c) => net(c.libelle)), mention }));
+    await capture('2c5b-mes-devis-393');
+
+    etape = 'une réponse PERDUE';
+    await poserAppel5b('perdue');
+    await allerAMesDevis({ caseVoulue: null });
+    await ouvrirLaFicheDepuisMesDevis(N_VALIDE_4A);
+    await ouvrirLaConfirmation();
+    await toucher(boutonDeLaFeuille(T5B.oui));
+    const vuO = await jusqua(async () => (await bouton(T5B.ouvrir).count()) === 1 && (await modales()) === 0, 10000);
+    await attendre(400);
+    t = await texteLu();
+    const enB = await enBase5b();
+    verifier(`une réponse PERDUE en route (deux fois) : la fiche relue porte « ${T5B.enCours} » et « Ouvrir la nouvelle version » — plus « Opus ne sait pas… », qui n’est plus vrai — ; UNE seule version en base`,
+      !!vuO && t.includes(T5B.enCours) && !t.includes(T5B.coupure) && (await bouton('Réessayer').count()) === 0
+      && enB.filter((d) => d.statut === 'brouillon' && d.objet === 'Remplacement du ballon d’eau chaude').length === 1 && (await brouillonsEnBase5b()) === avant + 2,
+      t.slice(0, 500));
+    await poserAppel5b(null);
+    await toucher(bouton(T5B.ouvrir));
+    const reprise = await jusqua(async () => dansLaSaisie(), 8000);
+    await attendre(800);
+    t = await texteLu();
+    verifier(`« Ouvrir la nouvelle version » ouvre le brouillon perdu : « ${de5b(DEVIS_DEMO_IDS.valide)} », sans aucun appel de plus`,
+      !!reprise && t.includes(de5b(DEVIS_DEMO_IDS.valide)) && t.includes('1 210,00 €') && (await appels5b()).length === 0, t.slice(0, 500));
+
+    etape = 'un refus définitif';
+    await poserAppel5b('refus');
+    await allerAMesDevis({ caseVoulue: null });
+    await ouvrirLaFicheDepuisMesDevis(N_A_RANGER_4A);
+    await ouvrirLaConfirmation();
+    await toucher(boutonDeLaFeuille(T5B.oui));
+    const vuD = await jusqua(async () => (await texteLu()).includes(T5B.lienAutre), 8000);
+    const cR = await appels5b();
+    verifier('un refus DÉFINITIF dont la suite est un nouveau devis : UN appel, sa phrase, « Nouveau devis » — ni « Réessayer », ni « Faire une nouvelle version »',
+      !!vuD && cR.length === 1 && (await modales()) === 0 && (await bouton('Nouveau devis').count()) === 1 && (await bouton('Réessayer').count()) === 0
+      && (await bouton(T5B.faire).count()) === 0 && (await brouillonsEnBase5b()) === avant + 2, JSON.stringify(cR));
+    await poserAppel5b(null);
+    await toucher(bouton('Nouveau devis'));
+    const neuf5b = await jusqua(async () => dansLaSaisie(), 8000);
+    await attendre(600);
+    t = await texteLu();
+    verifier('…« Nouveau devis » ouvre un devis VIDE, qui ne dit venir d’aucun autre', !!neuf5b && !/Nouvelle version du devis/.test(t) && (await appels5b()).length === 0
+      && (await brouillonsEnBase5b()) === avant + 2, t.slice(0, 300));
+
+    etape = 'la fiche quittée pendant l’appel';
+    /* Sous une `Modal`, la barre du bas ne se touche pas : on l'actionne par
+       le DOM — ce que ferait un retour système. Rien ne doit s'ouvrir. */
+    await allerAMesDevis({ caseVoulue: null });
+    await ouvrirLaFicheDepuisMesDevis(N_DU_JOUR_4A);
+    await poserAppel5b('tenir');
+    await ouvrirLaConfirmation();
+    await toucher(boutonDeLaFeuille(T5B.oui));
+    await jusqua(async () => (await appels5b()).length === 1, 4000);
+    await page.evaluate(() => { [...document.querySelectorAll('[role="tab"]')].find((e) => /^Accueil/.test(e.getAttribute('aria-label') || '')).click(); });
+    await attendre(700);
+    await oublierAnnonces();
+    await lacher5b();
+    const vuB = await jusqua(async () => (await texte()).includes(T5B.prete), 8000, 100);
+    const vert = await page.locator('[aria-label^="Confirmation : "]').count();
+    await attendre(900);
+    verifier(`la fiche QUITTÉE pendant l’appel : « ${T5B.prete} » en bandeau de confirmation, et RIEN ne s’ouvre (ni saisie, ni fiche) ; le brouillon est en base`,
+      !!vuB && vert >= 1 && !(await dansLaSaisie()) && !(await surLaFiche5b(N_DU_JOUR_4A)) && (await brouillonsEnBase5b()) === avant + 3);
+    await poserAppel5b(null);
+  } catch (e) {
+    throw new Error(`${etape} : ${e && e.message}`);
+  } finally {
+    await lacher5b().catch(() => {});
+    await poserAppel5b(null).catch(() => {});
+    await page.setViewportSize(tailleAvant).catch(() => {});
+    await attendre(300);
+  }
+});
+
+await section('2c-5b : la version VALIDÉE dans la séance où elle naît — refusée tant que l’ancien est noté accepté, puis numérotée ; les deux fiches, qui se nomment l’une l’autre ; la suppression de l’une et de l’autre ; aucune erreur de page', async () => {
+  const tailleAvant = page.viewportSize();
+  const erreursAvant = erreursPage.length;
+  let etape = 'la démonstration neuve';
+  const ANCIEN = N_FIN_PROCHE_4A;
+  const versLAncien = async () => {
+    await sansBandeau4b();
+    await allerAMesDevis({ caseVoulue: null });
+    await ouvrirLaFicheDepuisMesDevis(ANCIEN);
+  };
+  const faireLaVersion = async () => {
+    await toucher(bouton(T5B.faire));
+    await attendreModales(1);
+    await attendre(350);
+    await toucher(boutonDeLaFeuille(T5B.oui));
+    exiger(await jusqua(async () => (await dansLaSaisie()) && (await modales()) === 0, 10000), 'la version s’ouvre dans la saisie');
+    await attendre(900);
+  };
+  const fermerLApercu = async () => {
+    await toucher(page.getByRole('button', { name: 'Revenir au devis', exact: true }).first());
+    await attendre(900);
+  };
+  try {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await demonstrationNeuve5b();
+    const JOUR_ANCIEN = jourValide5b(DEVIS_DEMO_IDS.finProche);
+    exiger(await poserAppel5b(null), 'les appels de la version se relèvent');
+    const avant = await enBase5b();
+    const nbBrouillons = avant.filter((d) => d.statut === 'brouillon').length;
+
+    etape = 'la version, et « Mon entreprise » complétée par l’écran';
+    await versLAncien();
+    await faireLaVersion();
+    const idVersion = (await appels5b())[0][1];
+    await completerLEntreprise4b();
+    verifier('la version est complète : « ce devis — aucun point · votre entreprise — aucun point »',
+      !!await jusqua(async () => (await libelleLigne()) === 'Pour le remettre : ce devis — aucun point · votre entreprise — aucun point. Ouvrir la liste', DELAI_ECRITURE + 4000),
+      await libelleLigne());
+
+    etape = 'l’ancien noté accepté';
+    await versLAncien();
+    await toucher(bouton('Noter la réponse de votre client'));
+    await toucher(page.getByRole('radio', { name: 'Accepté', exact: true }).first());
+    await attendre(300);
+    const pAcc = await boite5b(page.getByText(T5B.accepte, { exact: true }).first());
+    const rQuand = await boite5b(page.getByRole('radio', { name: 'Aujourd’hui', exact: true }).first());
+    verifier(`« Accepté » sur un devis qui a une version en préparation : « ${T5B.accepte} », lue avant de dire quand`, !!pAcc && !!rQuand && pAcc.y < rQuand.y,
+      JSON.stringify({ pAcc, rQuand }));
+    await capture('2c5b-accepte-avec-version-393');
+    await toucher(page.getByRole('radio', { name: 'Aujourd’hui', exact: true }).first());
+    await toucher(page.getByRole('radio', { name: 'Par écrit (e-mail, SMS…)', exact: true }).first());
+    await toucher(page.getByRole('button', { name: 'Enregistrer', exact: true }).first());
+    await bouton('Changer la réponse notée').waitFor({ timeout: 8000 });
+    await attendre(500);
+    let t = await texteLu();
+    verifier('noté accepté, il garde « Ouvrir la nouvelle version » (elle existe) — jamais « pour des travaux en plus, faites un nouveau devis »',
+      (await bouton(T5B.ouvrir).count()) === 1 && !t.includes(T5B.pasDeVersion) && /Vous l’avez noté accepté le/.test(t), t.slice(0, 500));
+    await toucher(bouton(T5B.ouvrir));
+    exiger(await jusqua(async () => dansLaSaisie(), 8000), 'la version s’ouvre');
+    await attendre(900);
+    t = await texteLu();
+    verifier(`le brouillon le dit : « ${T5B.bloquee(ANCIEN)} »`, t.includes(T5B.bloquee(ANCIEN)), t.slice(0, 600));
+
+    etape = 'la validation refusée';
+    await ouvrirLApercu4b();
+    await jusqua(async () => (await boutonValider4b().count()) === 1, 8000);
+    await confirmerLaValidation4b();
+    const bandeauR = await jusqua(async () => (await page.locator('[aria-label^="Erreur : "]').evaluateAll((es) => es.map((e) => e.getAttribute('aria-label'))))
+      .some((l) => net(l).includes(T5B.refusBase(ANCIEN))), 10000, 100);
+    const vuR = await jusqua(async () => (await texteLu()).includes(T4B.nonValide), 8000);
+    await sansBandeau4b();
+    await toucher(page.getByRole('button', { name: /^Ce que montre cet aperçu/ }).first());
+    await attendre(600);
+    const detailR = (await texteLu()).includes(T5B.refusBase(ANCIEN));
+    verifier(`la validation est REFUSÉE par la base : « ${T5B.refusBase(ANCIEN).slice(0, 110)}… » en bandeau, puis dans « Ce que montre cet aperçu » ; ni « Valider et numéroter », ni « Refaire l’aperçu », ni « Réessayer » ; la version reste un brouillon`,
+      !!bandeauR && !!vuR && detailR && (await boutonValider4b().count()) === 0 && (await bouton(T4B.refaire).count()) === 0 && (await bouton('Réessayer').count()) === 0
+      && (await enBase5b()).some((d) => d.id === idVersion && d.statut === 'brouillon'), `bandeau ${bandeauR}, zone ${vuR}, détail ${detailR}`);
+    await capture('2c5b-validation-refusee-393');
+    await fermerLApercu();
+
+    etape = 'la réponse retirée, la version validée';
+    await versLAncien();
+    await toucher(bouton('Changer la réponse notée'));
+    await toucher(bouton('Retirer la réponse notée'));
+    await attendre(300);
+    await toucher(page.getByRole('button', { name: 'Retirer la réponse', exact: true }).first());
+    await bouton('Noter la réponse de votre client').waitFor({ timeout: 8000 });
+    await attendre(500);
+    await toucher(bouton(T5B.ouvrir));
+    exiger(await jusqua(async () => dansLaSaisie(), 8000), 'la version s’ouvre de nouveau');
+    await attendre(900);
+    verifier('la phrase « est noté accepté » a disparu du brouillon', !(await texteLu()).includes(T5B.bloquee(ANCIEN)));
+    await ouvrirLApercu4b();
+    await jusqua(async () => (await boutonValider4b().count()) === 1, 8000);
+    const page5b = await page.locator('iframe').first().evaluate((f) => f.contentDocument ? f.contentDocument.body.innerText : (f.getAttribute('srcdoc') || '')).catch(() => '');
+    const srcPage = await page.locator('iframe').first().getAttribute('srcdoc').catch(() => null);
+    verifier('sa page ne nomme pas l’ancien (elle ne le fera qu’en 2c-5c)', !!(srcPage || page5b) && !(srcPage || page5b).includes(ANCIEN) && !/fait suite/i.test(srcPage || page5b));
+    const erreursAvantLaChaine = erreursPage.length;
+    await confirmerLaValidation4b();
+    const PHRASE = `Devis validé : ${N_SUIVANT_4A}. Son document se fabrique sur iPhone`;
+    const fin = await jusqua(async () => (await texte()).includes(PHRASE), 15000, 100);
+    const nouvelles = erreursPage.slice(erreursAvantLaChaine).filter((e) => !/play\(\)|Failed to load resource/.test(e));
+    verifier(`la version VALIDÉE dans la séance où elle naît : « ${PHRASE}… », le numéro qui SUIT (le refus n’en a pas pris), aucune erreur de page`,
+      !!fin && nouvelles.length === 0, nouvelles.slice(0, 3).join(' | ') || (await texte()).slice(0, 400));
+    await jusqua(async () => surLaFiche5b(N_SUIVANT_4A), 8000);
+    await jusqua(async () => (await texteLu()).includes('Fait suite au n°'), 6000);
+    t = await texteLu();
+    verifier(`sa FICHE : « Document à ranger », « Fait suite au n° ${ANCIEN} du ${JOUR_ANCIEN}. »`,
+      t.includes(`DEVIS ${N_SUIVANT_4A}`) && t.includes('Document à ranger') && t.includes(`Fait suite au n° ${ANCIEN} du ${JOUR_ANCIEN}.`), t.slice(0, 600));
+    await capture('2c5b-fiche-version-393');
+
+    etape = 'l’ancien, une fois la version validée';
+    await versLAncien();
+    t = await texteLu();
+    const NUM = `${N_SUIVANT_4A}, validée le ${jourDeParis4b().date}.`;
+    verifier(`l’ancien : toujours validé, au même total ; « ${T5B.plusRecente} », « ${NUM} », « Ouvrir la nouvelle version »`,
+      t.includes(`DEVIS ${ANCIEN}`) && t.includes('171,60 €') && t.includes(T5B.plusRecente) && t.includes(NUM) && (await bouton(T5B.ouvrir).count()) === 1, t.slice(0, 700));
+    await toucher(bouton(T5B.ouvrir));
+    verifier('« Ouvrir la nouvelle version » mène à la fiche de la version, jamais à la saisie',
+      !!await jusqua(async () => surLaFiche5b(N_SUIVANT_4A), 8000) && !(await dansLaSaisie()));
+
+    etape = 'la version supprimée';
+    await toucher(bouton('Supprimer ce devis'));
+    await attendreModales(1);
+    await attendre(300);
+    await toucher(boutonDeLaFeuille('Supprimer définitivement'));
+    exiger(await jusqua(async () => (await texte()).includes(`Devis ${N_SUIVANT_4A} supprimé.`), 8000), 'la version est supprimée');
+    await versLAncien();
+    t = await texteLu();
+    verifier('la version supprimée, l’ancien propose de nouveau « Faire une nouvelle version », et sa carte ne dit plus rien d’elle',
+      (await bouton(T5B.faire).count()) === 1 && (await bouton(T5B.ouvrir).count()) === 0 && !t.includes(T5B.plusRecente) && !t.includes(T5B.enCours), t.slice(0, 500));
+
+    etape = 'une seconde version, supprimée en brouillon';
+    await faireLaVersion();
+    const appels = await appels5b();
+    const second = appels[appels.length - 1][1];
+    await toucher(bouton('Supprimer ce brouillon'));
+    await attendre(400);
+    t = await texteLu();
+    const DEFINITIF = `Définitif : ce brouillon et toutes ses lignes partent. Le devis n° ${ANCIEN} ne change pas.`;
+    verifier(`une seconde version, un identifiant NEUF ; « Supprimer ce brouillon » dit : « ${DEFINITIF} »`,
+      second !== idVersion && t.includes(DEFINITIF) && !t.includes('Rien n’avait été envoyé au client'), t.slice(-500));
+    await toucher(bouton('Confirmer la suppression de ce brouillon'));
+    exiger(await jusqua(async () => !(await dansLaSaisie()), 8000), 'le brouillon est supprimé');
+    await versLAncien();
+    verifier('l’ancien propose de nouveau « Faire une nouvelle version »', (await bouton(T5B.faire).count()) === 1
+      && (await brouillonsEnBase5b()) === nbBrouillons);
+
+    etape = 'l’ancien supprimé, sa version en brouillon';
+    await faireLaVersion();
+    await versLAncien();
+    await toucher(bouton('Supprimer ce devis'));
+    await attendreModales(1);
+    await attendre(300);
+    await toucher(boutonDeLaFeuille('Supprimer définitivement'));
+    exiger(await jusqua(async () => (await texte()).includes(`Devis ${ANCIEN} supprimé.`), 8000), 'l’ancien est supprimé');
+    await sansBandeau4b();
+    await allerAMesDevis();
+    await attendre(500);
+    await toucher(page.locator('button[aria-label^="Ouvrir le brouillon Réparation d’une gouttière"]').first());
+    exiger(await jusqua(async () => dansLaSaisie(), 8000), 'le brouillon s’ouvre');
+    await attendre(900);
+    t = await texteLu();
+    const SUPPRIME = `Nouvelle version du devis n° ${ANCIEN} du ${JOUR_ANCIEN} (supprimé d’Opus).`;
+    verifier(`l’ancien supprimé : le brouillon reste, et dit « ${SUPPRIME} », rien de plus`,
+      t.includes(SUPPRIME) && !t.includes(T5B.signature) && !t.includes(T5B.urgence), t.slice(0, 600));
+    await toucher(bouton('Supprimer ce brouillon'));
+    await attendre(400);
+    t = await texteLu();
+    verifier('…et sa suppression ne promet plus rien de l’ancien', t.includes('Définitif : ce brouillon et toutes ses lignes partent.') && !t.includes('ne change pas'), t.slice(-400));
+    await toucher(bouton('Confirmer la suppression de ce brouillon'));
+    await jusqua(async () => !(await dansLaSaisie()), 8000);
+    await attendre(600);
+    const delaSection = erreursPage.slice(erreursAvant).filter((e) => !/play\(\)|Failed to load resource/.test(e));
+    verifier('toute la section : aucune erreur de page ni de console', delaSection.length === 0, delaSection.slice(0, 3).join(' | '));
+  } catch (e) {
+    throw new Error(`${etape} : ${e && e.message}`);
   } finally {
     await page.setViewportSize(tailleAvant).catch(() => {});
     await attendre(300);

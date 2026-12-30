@@ -811,6 +811,25 @@ export function ligneDeLaVersion(rangement) {
   return jour ? remplir(T.faitSuiteAu, numero, jour) : null;
 }
 
+/** LA VERSION QU'OUVRE « Ouvrir la nouvelle version » : ce que la porte unique
+ *  d'`OpusApp` demande — l'identifiant et le STATUT rendus par la base (une
+ *  version déjà validée ouvre sa fiche, jamais la saisie), et son numéro (la
+ *  barre de retour le dit). `null` sans version. */
+export function versionAOuvrir(rangement) {
+  const v = versionPlusRecente(rangementLu(rangement));
+  return v ? { id: v.id, statut: v.statut, numero: texteLisible(v.numero) } : null;
+}
+
+/** Où va le bouton de la version sur la fiche : juste après « Envoyer à votre
+ *  client » quand la réponse NOTÉE est « Modifications demandées » (c'est
+ *  alors le geste attendu), sinon après la réponse. La réponse notée, pas la
+ *  case : la case attend la relecture, et le bouton changerait de place sous
+ *  le doigt après avoir noté. */
+export function versionEnPremier(rangement) {
+  const r = rangementLu(rangement);
+  return !!(r && r.suite && typeof r.suite === 'object' && r.suite.suite === 'a_modifier');
+}
+
 /** « DEV-…, validée le …. », au-dessus du bouton « Ouvrir la nouvelle
  *  version », pour une version VALIDÉE ; `null` sinon (un brouillon n'a pas
  *  de numéro). */

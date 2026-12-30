@@ -892,6 +892,12 @@ console.log('\nLa réponse notée (2c-5a) : ce qu’elle charge');
   const mode = importsDe('src/components/ReponseDuDevis.js');
   verifier(`\`ReponseDuDevis.js\` ne charge que ${MODES.length} modules, écrits ici (aucun module natif, aucun chargement dynamique)`,
     JSON.stringify([...mode].sort()) === JSON.stringify([...MODES].sort()), mode.join(', '));
+  /* 2c-5b (étape 5) : la nouvelle version, sur la fiche — de même. Ni
+     `api.js` (l'appel passe par le rappel d'`OpusApp`), ni module natif. */
+  const VERSION = ['react', 'react-native', '../theme', './ui', './FeuilleBas', '../lib/retour', '../lib/reponse-devis'];
+  const version = importsDe('src/components/VersionDuDevis.js');
+  verifier(`\`VersionDuDevis.js\` ne charge que ${VERSION.length} modules, écrits ici (ni \`api.js\`, ni module natif, ni chargement dynamique)`,
+    JSON.stringify([...version].sort()) === JSON.stringify([...VERSION].sort()), version.join(', '));
 }
 
 console.log('');

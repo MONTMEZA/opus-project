@@ -59,7 +59,7 @@ import {
   TEXTES_DE_LA_REPONSE, SUITES, FACONS, ligneDeValidite, ligneDeLaReponse, boutonDeLaReponse,
   etatInitialDeLaReponse, bornesDuCalendrier, hierPermis, jourDeLAccord, manqueDeLaReponse, accordTardif,
   phraseTardif, confirmationDuChangement, confirmationDuRetrait, phraseDeLaSuppression, rangementLu,
-  reponseDansLeRangement,
+  reponseDansLeRangement, avertissementAccepteAvecVersion,
 } from '../lib/reponse-devis';
 
 const TR = TEXTES_DE_LA_REPONSE;
@@ -171,6 +171,9 @@ export function ModeDeLaReponse({
   const hierOuvert = hierPermis(rangement);
   const accordLe = choix.suite === 'accepte' ? jourDeLAccord(rangement, choix) : null;
   const ecriture = attente === 'ecriture';
+  /* 2c-5b : une nouvelle version de CE devis est encore en brouillon — tant
+     que ce devis est noté accepté, la base refusera de la valider (OP036). */
+  const versionBloquee = avertissementAccepteAvecVersion(rangement);
 
   const poser = (patch) => {
     if (enCours.current || ecriture) return;
@@ -330,6 +333,7 @@ export function ModeDeLaReponse({
         ))}
         {choix.suite === 'accepte' && (
           <View style={s.bloc}>
+            {!!versionBloquee && <Text style={s.phrase}>{versionBloquee}</Text>}
             <Text style={s.question}>{TR.quand}</Text>
             <Option
               choisi={choix.quand === 'aujourdhui'}

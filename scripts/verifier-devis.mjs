@@ -1385,6 +1385,8 @@ console.log('\n  5. les lignes rangées, les demandes, le régime, les phrases d
     /* 2c-5a (constructeur 3) : le bloc de la réponse du client sur la fiche,
        et son mode plein écran. */
     'src/components/ReponseDuDevis.js',
+    /* 2c-5b (étape 5) : la nouvelle version, sur la fiche. */
+    'src/components/VersionDuDevis.js',
     /* 2b-6, relecture (banc des sabotages, S44 et S44c) : la liste était
        écrite à la main, et rien ne disait qu'elle était COMPLÈTE — retirer
        la carte « Énergie et label RGE » de la liste, puis y écrire « un an »
@@ -8306,7 +8308,15 @@ console.log('\n  35. le lot 2a — les conditions, FAITES TOURNER');
          brouillons, et `mesure-devis` en dépend. */
       /* 2c-5a (ECRAN-10), CHANGÉ EN LE DISANT : la MENTION de la case entre
          dans l'étiquette d'un devis validé. */
-      && /accessibilityLabel=\{valide\s*\?\s*libelleCarteDevisValide\(\{\s*numero, objet, client, libelleTotal, total, reduction, aRanger: etat === 'a_ranger', mention,\s*\}\)\s*:\s*libelleCarteDevis\(\{\s*objet, client, libelleTotal, total, reduction,\s*\}\)\}/.test(ecranDevis)
+      && /accessibilityLabel=\{valide\s*\?\s*libelleCarteDevisValide\(\{\s*numero, objet, client, libelleTotal, total, reduction, aRanger: etat === 'a_ranger', mention,\s*\}\)\s*:\s*libelleCarteDevis\(\{\s*objet, client, libelleTotal, total, reduction, mention,\s*\}\)\}/.test(ecranDevis)
+      /* 2c-5b (étape 5), CHANGÉ EN LE DISANT : VoiceOver dit aussi la mention
+         d'un brouillon — « Fait suite à … » —, et chaque carte la reçoit du
+         rangement de SON devis, brouillon compris (en 2c-5a, les validés
+         seulement). */
+      && n(D.libelleCarteDevis({ objet: 'Toit', total: 100, mention: 'Fait suite à DEV-2030-0007' }))
+        === 'Ouvrir le brouillon Toit, client à choisir, Total 1,00 €, Fait suite à DEV-2030-0007'
+      && (ecranDevis.match(/mention=\{mentionDeLaCarte\(item\.rangement\)\}/g) || []).length === 1
+      && (ecranDevis.match(/mention=\{/g) || []).length === 1
       && n(D.libelleCarteDevisValide({ numero: 'DEV-2026-0003', objet: 'Toit', total: 100, mention: 'Accord du 05/01/2027' }))
         === 'Ouvrir le devis validé DEV-2026-0003, Toit, Total 1,00 €, Accord du 05/01/2027'
       && n(D.libelleCarteDevisValide({ numero: 'DEV-2026-0001', objet: 'Ballon', client: 'M. X', libelleTotal: 'Total TTC', total: 151630, aRanger: true }))
@@ -19329,8 +19339,14 @@ console.log('\n2c-3b-4a (étape B) — « Mes devis », la porte unique, ce que 
     + 'NUMÉRO, et le retour passe par `revenirDuDevis` (la liste est relue) ; 4b : `aRanger` et `onDocumentRange`',
     /* 2c-5a (constructeur 3, T20), CHANGÉ EN LE DISANT : la fiche reçoit
        AUSSI la réponse du client lue par `OpusApp` (`reponseDuClient`, la
-       sienne seulement) et le rappel qui l'écrit (`onEcrireLaReponse`). */
-    /\{screen === 'devisValide' && !!devisValideOuvert && \(\s*<FicheDevisValide\s+devis=\{devisValideOuvert\}\s+onSupprime=\{devisValideSupprime\}\s+onRevenir=\{revenirDuDevis\}\s+aRanger=\{devisARanger\}\s+onDocumentRange=\{documentRange\}\s+reponseDuClient=\{reponseFiche && devisValideOuvert && String\(reponseFiche\.id\) === String\(devisValideOuvert\.id\) \? reponseFiche : null\}\s+onEcrireLaReponse=\{ecrireLaReponse\}\s+\/>\s*\)\}/.test(APP_B)
+       sienne seulement) et le rappel qui l'écrit (`onEcrireLaReponse`).
+       2c-5b (étape 5), CHANGÉ EN LE DISANT : une CLÉ, l'identifiant du devis
+       ouvert — on passe désormais d'une fiche à une autre sans changer
+       d'écran, et l'état de l'ancienne resterait sur la nouvelle —, et
+       trois rappels : faire la version, l'ouvrir par la porte unique (à
+       l'origine de la fiche), et le « Nouveau devis » d'un refus. */
+    /\{screen === 'devisValide' && !!devisValideOuvert && \(\s*<FicheDevisValide\s+key=\{`fiche-\$\{devisValideOuvert\.id\}`\}\s+devis=\{devisValideOuvert\}\s+onSupprime=\{devisValideSupprime\}\s+onRevenir=\{revenirDuDevis\}\s+aRanger=\{devisARanger\}\s+onDocumentRange=\{documentRange\}\s+reponseDuClient=\{reponseFiche && devisValideOuvert && String\(reponseFiche\.id\) === String\(devisValideOuvert\.id\) \? reponseFiche : null\}\s+onEcrireLaReponse=\{ecrireLaReponse\}\s+onFaireUneVersion=\{faireUneNouvelleVersion\}\s+onOuvrirLaVersion=\{\(v\) => ouvrirUnDevis\(v, origineDevis\)\}\s+onNouveauDevis=\{\(\) => ouvrirDevis\(\{ valeurs: \{ source: 'manuelle' \} \}, origineDevis\)\}\s+\/>\s*\)\}/.test(APP_B)
+    && (APP_B.match(/<FicheDevisValide\b/g) || []).length === 1
     && /if \(screen === 'devisValide'\) \{ revenirDuDevis\(\); return; \}/.test(APP_B)
     && /\(devisValideOuvert && devisValideOuvert\.numero\) \|\| 'Devis validé'/.test(APP_B));
 
@@ -20053,7 +20069,13 @@ console.log('\n2c-3b-4a (étape D) — la porte unique et la suppression lues da
        leur échec, et AVANT l'échec de la suppression et « Supprimer ce
        devis » — l'ordre du cahier : Envoyer (plein), Rouvrir (bordé), Noter
        (bordé), Supprimer. */
-    const DOCUMENT = /\{fiche\.aRanger && <Text style=\{s\.phrase\}>\{TX\.ficheARanger\}<\/Text>\}\s*\{!!doc\.phrase && <Text style=\{doc\.reessayer \? s\.erreur : s\.phrase\}>\{doc\.phrase\}<\/Text>\}\s*\{!!doc\.phraseSuivante && <Text style=\{s\.phrase\}>\{doc\.phraseSuivante\}<\/Text>\}\s*\{doc\.envoyer && <BtnMain block label=\{TE\.bouton\} disabled=\{occupee\} onPress=\{envoyer\} \/>\}\s*\{!!doc\.bouton && <BtnMain block label=\{doc\.bouton\} disabled=\{occupee\} onPress=\{ranger\} \/>\}\s*\{!!doc\.rouvrir && <BtnOutline label=\{doc\.rouvrir\} disabled=\{occupee\} onPress=\{rouvrir\} \/>\}\s*\{doc\.reessayer && <BtnOutline label=\{TX\.ficheReessayer\} onPress=\{\(\) => setRelire\(\(n\) => n \+ 1\)\} \/>\}\s*\{!!echecDocument && <Text style=\{s\.erreur\}>\{echecDocument\}<\/Text>\}\s*\{reessayerRouvrir && <BtnOutline label=\{TE\.reessayer\} disabled=\{occupee\} onPress=\{rouvrir\} \/>\}\s*<BoutonDeLaReponse reponse=\{reponseDuClient\} jamaisRange=\{jamaisRange\} disabled=\{occupee\} onPress=\{ouvrirLaReponse\} \/>\s*\{!!echec && <Text style=\{s\.erreur\}>\{echec\}<\/Text>\}\s*<Pressable\s+onPress=\{ouvrirFeuille\}/;
+    /* 2c-5b (étape 5, plan §3.1), CHANGÉ EN LE DISANT : « Faire une nouvelle
+       version » / « Ouvrir la nouvelle version » (`BoutonDeLaVersion`) a DEUX
+       places, dont une seule se montre (`versionEnPremier`, tenue en 5b.g) :
+       juste après « Envoyer » ou « Ranger » (`enPremier` : le client a
+       demandé des modifications), et après « Changer la réponse notée ».
+       « Envoyer à votre client » reste le premier bouton de la fiche. */
+    const DOCUMENT = /\{fiche\.aRanger && <Text style=\{s\.phrase\}>\{TX\.ficheARanger\}<\/Text>\}\s*\{!!doc\.phrase && <Text style=\{doc\.reessayer \? s\.erreur : s\.phrase\}>\{doc\.phrase\}<\/Text>\}\s*\{!!doc\.phraseSuivante && <Text style=\{s\.phrase\}>\{doc\.phraseSuivante\}<\/Text>\}\s*\{doc\.envoyer && <BtnMain block label=\{TE\.bouton\} disabled=\{occupee\} onPress=\{envoyer\} \/>\}\s*\{!!doc\.bouton && <BtnMain block label=\{doc\.bouton\} disabled=\{occupee\} onPress=\{ranger\} \/>\}\s*<BoutonDeLaVersion\s+enPremier\s+reponse=\{reponseDuClient\}\s+disabled=\{occupee\}\s+onFaire=\{onFaireUneVersion\}\s+onOuvrir=\{onOuvrirLaVersion\}\s+onNouveauDevis=\{onNouveauDevis\}\s+\/>\s*\{!!doc\.rouvrir && <BtnOutline label=\{doc\.rouvrir\} disabled=\{occupee\} onPress=\{rouvrir\} \/>\}\s*\{doc\.reessayer && <BtnOutline label=\{TX\.ficheReessayer\} onPress=\{\(\) => setRelire\(\(n\) => n \+ 1\)\} \/>\}\s*\{!!echecDocument && <Text style=\{s\.erreur\}>\{echecDocument\}<\/Text>\}\s*\{reessayerRouvrir && <BtnOutline label=\{TE\.reessayer\} disabled=\{occupee\} onPress=\{rouvrir\} \/>\}\s*<BoutonDeLaReponse reponse=\{reponseDuClient\} jamaisRange=\{jamaisRange\} disabled=\{occupee\} onPress=\{ouvrirLaReponse\} \/>\s*<BoutonDeLaVersion\s+reponse=\{reponseDuClient\}\s+disabled=\{occupee\}\s+onFaire=\{onFaireUneVersion\}\s+onOuvrir=\{onOuvrirLaVersion\}\s+onNouveauDevis=\{onNouveauDevis\}\s+\/>\s*\{!!echec && <Text style=\{s\.erreur\}>\{echec\}<\/Text>\}\s*<Pressable\s+onPress=\{ouvrirFeuille\}/;
     verifier('D.7 l’échec de la suppression s’écrit AU-DESSUS de « Supprimer ce devis » (ÉCRAN-2, MESURÉ à 320 × 568 : dessous, il tombait '
       + 'sous la barre d’onglets), une seule fois, entre le document (4b : sa phrase, son bouton, son échec SOUS lui) et le bouton',
     iEchec > 0 && srcF.indexOf(ECHEC, iEchec + 1) < 0 && iBouton > iEchec && DOCUMENT.test(srcF),
@@ -25611,6 +25633,11 @@ console.log('\n2c-4b — l’oracle des chemins : quelles pièces la page cite, 
              par `OpusApp`, l'écriture passe par son rappel). */
           "../components/ReponseDuDevis : (défaut) LigneDeValidite, BoutonDeLaReponse, LigneDeLaReponse, ModeDeLaReponse, "
           + "PhraseDeLaSuppression",
+          /* 2c-5b (étape 5), RECOPIÉ EN LE DISANT : la ligne et le bouton de
+             la nouvelle version, un fichier à part. Toujours aucun effet ni
+             aucun `api.<nom>` de plus : la fiche ne reçoit que trois
+             rappels. */
+          "../components/VersionDuDevis : BoutonDeLaVersion, LigneDeLaVersion",
           "../lib/etapes-apercu : TEXTES_DE_L_ECRAN",
           "./DevisScreen : FOND_PAR_ETAT",
           "../lib/api : * as api",
@@ -27034,6 +27061,27 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     vaut5(`le numéro, ${quoi}`, () => REPONSE.numeroDeLaVersion(r), numero);
     vaut5(`sous « Accepté », ${quoi}`, () => REPONSE.avertissementAccepteAvecVersion(r), avertit);
   }
+  /* Étape 5 : ce que rend la PORTE pour « Ouvrir la nouvelle version » — le
+     STATUT fait la porte (un brouillon va à la saisie, une version validée à
+     SA fiche : E16) —, et la place du bouton (la note, jamais la case). */
+  for (const [quoi, r, ouvre, enPremier] of [
+    ['pas lu', null, null, false],
+    ['rien', rang5(), null, false],
+    ['une version en brouillon', rang5({ version_plus_recente: V_BROUILLON }), { id: 'n1', statut: 'brouillon', numero: null }, false],
+    ['une version validée', rang5({ version_plus_recente: V_VALIDEE }), { id: 'n1', statut: 'remis', numero: 'DEV-2031-0009' }, false],
+    ['une version sans identifiant', rang5({ version_plus_recente: { ...V_BROUILLON, id: '' } }), null, false],
+    ['à modifier', rang5({ zone: 'a_modifier', suite: reponse5('a_modifier') }), null, true],
+    ['à modifier, noté à l’instant (la case attend la relecture)', rang5({ suite: reponse5('a_modifier') }), null, true],
+    ['à modifier, encore à ranger', rang5({ zone: 'a_ranger', suite: reponse5('a_modifier') }), null, true],
+    ['à modifier, une version en brouillon', rang5({ zone: 'a_modifier', suite: reponse5('a_modifier'), version_plus_recente: V_BROUILLON }),
+      { id: 'n1', statut: 'brouillon', numero: null }, true],
+    ['une réponse retirée, la case pas relue', rang5({ zone: 'a_modifier' }), null, false],
+    ['noté accepté', rang5({ zone: 'accepte', suite: reponse5('accepte') }), null, false],
+    ['noté refusé', rang5({ zone: 'refuse', suite: reponse5('refuse') }), null, false],
+  ]) {
+    vaut5(`ce qui s’ouvre, ${quoi}`, () => REPONSE.versionAOuvrir(r), ouvre);
+    vaut5(`la place du bouton, ${quoi}`, () => REPONSE.versionEnPremier(r), enPremier);
+  }
   /* Les cartes : la mention, puis ce que VoiceOver dit d'un BROUILLON. */
   for (const [quoi, r, mention] of [
     ['un brouillon ordinaire', rang5({ zone: 'brouillon' }), null],
@@ -27098,7 +27146,8 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
       'Définitif : ce brouillon et toutes ses lignes partent.'],
   ]) vaut5(`la suppression, ${quoi}`, () => REPONSE.debutDeLaSuppressionDUneVersion(entree), phrase);
   verifier('5b.g les règles de la nouvelle version, chaque phrase attendue en toutes lettres : le bouton (rien tant que rien n’est lu ; « Ouvrir » '
-    + 'dès qu’une version existe, même sur un devis noté accepté) ; le corps de la confirmation (le dernier jour et le lendemain, refusé, une '
+    + 'dès qu’une version existe, même sur un devis noté accepté), ce qu’il ouvre (avec son STATUT) et sa place (en premier quand le client a '
+    + 'demandé des modifications) ; le corps de la confirmation (le dernier jour et le lendemain, refusé, une '
     + 'fin illisible) ; UNE ligne sur la fiche ; les mentions des cartes et ce que VoiceOver en dit ; les phrases du haut du brouillon, qui '
     + 'se taisent dès qu’une réponse est donnée (« Non » en est une) ; jamais « supprimé » sans que la base l’ait dit',
   fautesG5.length === 0, fautesG5.slice(0, 4).join(' | '));
@@ -27286,6 +27335,333 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
     + 'l’ordre de la page, renumérotées) ; les deux « Oui » et l’urgence effacés, « Non » gardé ; l’ancien intact ; la version refusée tant que '
     + 'l’ancien est noté accepté, sans consommer de rang ; l’ancien supprimé ; l’identifiant d’un autre devis (23505)',
   fautesB.length === 0, fautesB.slice(0, 5).join(' | '));
+
+  /* ---------------------------------------------------------------- */
+  /*  ÉTAPE 5 — L'ÉCRAN (la colle). Dix-huit des vingt trous trouvés    */
+  /*  sur 2c-5a étaient là : d'où, dans le MÊME commit que l'écran, le   */
+  /*  geste EXÉCUTÉ (h), le composant figé ENTIER et ses branchements   */
+  /*  (i), la chaîne de validation jouée avec le refus nouveau (l).      */
+  /* ---------------------------------------------------------------- */
+  const APP5b = lire('src/OpusApp.js');
+  const sf5b = ts.createSourceFile('OpusApp.js', APP5b, ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX);
+  const impr5b = ts.createPrinter({ removeComments: true });
+  /* La SEULE déclaration d'un nom dans un fichier, imprimée sans
+     commentaires — jamais recopiée ici. Deux déclarations : rien (la seconde
+     serait celle qui sert). */
+  const corps5b = (sf, nom) => {
+    const vus = [];
+    (function chercher(n) {
+      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === nom && n.initializer) vus.push(n.initializer);
+      ts.forEachChild(n, chercher);
+    }(sf));
+    return vus.length === 1 ? impr5b.printNode(ts.EmitHint.Unspecified, vus[0], sf) : null;
+  };
+  const net5b = (x) => String(x || '').replace(/\s+/g, ' ').trim();
+
+  /* h. LE GESTE, FAIT TOURNER : le VRAI corps de `faireUneNouvelleVersion`
+        (`OpusApp.js`), pris dans l'arbre et exécuté avec des doublures de ce
+        qu'il lit autour de lui (la méthode de 2c-5a.n) — un nom qu'on ne lui
+        donne pas lève, et la vérification rougit. Chaque scénario écrit ce
+        qu'il attend EN TOUTES LETTRES : ce qui part à la base, ce que
+        rend le geste, le bandeau, les relectures, l'identifiant gardé. */
+  {
+    const VD5 = await import('../src/lib/validation-devis.js');
+    const NOMS_H = ['VERROU_DES_DEVIS', 'TEXTES_DE_LA_VALIDATION', 'ouvertureFiche', 'versionsEnRoute', 'nouvelIdentifiant', 'TEXTES_DE_LA_REPONSE',
+      'api', 'ecranRef', 'devisLusRef', 'chargerDevis', 'lireLeRangementDeLaFiche', 'showErreur', 'showBanner'];
+    const srcH = corps5b(sf5b, 'faireUneNouvelleVersion');
+    const srcOubli = corps5b(sf5b, 'oublierLaVersion');
+    const srcPorte = corps5b(sf5b, 'ouvrirUnDevis');
+    const fabriqueH = srcH ? new Function(...NOMS_H, `return (${srcH});`) : null;
+    const NEUVE = { ok: true, id: 'n-base', statut: 'brouillon', existante: false };
+    const COUPEE = { ok: false, coupure: true, phrase: COUPURE_5B };
+    const PLUS_TARD = { ok: false, definitif: false, code: '40P01', phrase: 'La base est occupée.' };
+    const PRIS = { ok: false, identifiantPris: true, code: '23505', phrase: COUPURE_5B };
+    const REFUSEE = { ok: false, definitif: true, code: 'OP036', detail: 'accepte', phrase: R5.OP036_accepte, nouveauDevis: true };
+    const PRETE = 'La nouvelle version est prête : elle est dans vos brouillons.';
+    /* `reponses` : ce que rend la base, appel par appel (la dernière se
+       répète ; une `Error` lève). `quitter` : pendant l'appel, l'écran change
+       (« ecran ») ou une AUTRE fiche s'ouvre (« autre »). */
+    const jouerH = async ({ reponses = [NEUVE], quitter = null, lus = true, pris = false, identifiants = ['i-1', 'i-2', 'i-3'], enRoute = new Map(), fois = 1 } = {}) => {
+      const t = { appels: [], listes: 0, relectures: [], bandeaux: [], erreurs: [], enRoute };
+      const verrou = VD5.creerVerrouDesDevis();
+      if (pris) verrou.prendre('D1');
+      const ecran = { current: 'devisValide' };
+      const ouverture = { current: 7 };
+      let k = 0;
+      const apiH = {
+        faireUneNouvelleVersion: async (...args) => {
+          t.appels.push(args);
+          if (!verrou.tient('D1')) t.sansVerrou = true;
+          if (quitter === 'ecran') ecran.current = 'home';
+          if (quitter === 'autre') ouverture.current += 1;
+          const r = reponses[Math.min(k, reponses.length - 1)];
+          k += 1;
+          if (r instanceof Error) throw r;
+          return r;
+        },
+      };
+      let n = 0;
+      const issues = [];
+      let leve = null;
+      try {
+        const faire = fabriqueH(verrou, D.TEXTES_DE_LA_VALIDATION, ouverture, { current: enRoute },
+          () => { const x = identifiants[n] === undefined ? null : identifiants[n]; n += 1; return x; }, REPONSE.TEXTES_DE_LA_REPONSE, apiH, ecran,
+          { current: lus }, () => { t.listes += 1; }, (id, o) => { t.relectures.push([id, o && o.discret === true]); },
+          (m) => { t.erreurs.push(m); }, (m) => { t.bandeaux.push(m); });
+        for (let i = 0; i < fois; i += 1) issues.push(await faire('D1'));
+      } catch (e) { leve = String(e && e.message ? e.message : e); }
+      t.verrouRendu = pris ? verrou.tient('D1') : verrou.prendre('D1');
+      return { issues, leve, t };
+    };
+    const fautesH = [];
+    const attendreH = async (quoi, scenario, attendu) => {
+      let r; try { r = await jouerH(scenario); } catch (e) { r = { leve: `le banc : ${e.message}`, issues: [], t: {} }; }
+      const recu = {
+        appels: r.t.appels, issues: r.issues, listes: r.t.listes, relectures: r.t.relectures, bandeaux: r.t.bandeaux, erreurs: r.t.erreurs,
+        gardes: r.t.enRoute ? [...r.t.enRoute.entries()] : null,
+      };
+      const att = { listes: 0, relectures: [], bandeaux: [], erreurs: [], gardes: [], ...attendu };
+      if (r.leve) fautesH.push(`${quoi} : lève ${r.leve}`);
+      for (const c of Object.keys(att)) if (json(recu[c]) !== json(att[c])) fautesH.push(`${quoi}, ${c} : ${json(recu[c])} au lieu de ${json(att[c])}`);
+      if (r.t.sansVerrou) fautesH.push(`${quoi} : un appel SANS le verrou du devis`);
+      if (!r.t.verrouRendu) fautesH.push(`${quoi} : le verrou ${scenario.pris ? 'd’un AUTRE geste a été rendu' : 'n’est pas rendu'}`);
+    };
+    /* La fiche encore là. */
+    await attendreH('la version neuve', {}, { appels: [['D1', 'i-1']], issues: [NEUVE], listes: 1 });
+    await attendreH('« Mes devis » jamais lu', { lus: false }, { appels: [['D1', 'i-1']], issues: [NEUVE] });
+    await attendreH('un autre geste tient le devis', { pris: true }, { appels: [], issues: [{ ok: false, phrase: D.TEXTES_DE_LA_VALIDATION.gesteEnCours, definitif: false }] });
+    await attendreH('une coupure, puis la version (le MÊME identifiant)', { reponses: [COUPEE, { ...NEUVE, id: 'i-1', existante: true }] },
+      { appels: [['D1', 'i-1'], ['D1', 'i-1']], issues: [{ ...NEUVE, id: 'i-1', existante: true }], listes: 1 });
+    await attendreH('deux coupures : on ne sait pas, le rangement relu, l’identifiant GARDÉ, la liste pas relue (hors ligne, son échec couvrirait celui-ci)',
+      { reponses: [COUPEE] }, { appels: [['D1', 'i-1'], ['D1', 'i-1']], issues: [COUPEE], relectures: [['D1', true]], gardes: [['D1', 'i-1']] });
+    await attendreH('« Réessayer » après deux coupures : le même identifiant', { reponses: [COUPEE, COUPEE, NEUVE], fois: 2 },
+      { appels: [['D1', 'i-1'], ['D1', 'i-1'], ['D1', 'i-1']], issues: [COUPEE, NEUVE], relectures: [['D1', true]], listes: 1 });
+    await attendreH('un refus définitif : l’identifiant oublié', { reponses: [REFUSEE], fois: 2 },
+      { appels: [['D1', 'i-1'], ['D1', 'i-2']], issues: [REFUSEE, REFUSEE], relectures: [['D1', true], ['D1', true]] });
+    await attendreH('un refus à réessayer : le même identifiant', { reponses: [PLUS_TARD, NEUVE], fois: 2 },
+      { appels: [['D1', 'i-1'], ['D1', 'i-1']], issues: [PLUS_TARD, NEUVE], relectures: [['D1', true]], listes: 1 });
+    await attendreH('l’identifiant déjà pris (23505) : un neuf la fois suivante', { reponses: [PRIS, NEUVE], fois: 2 },
+      { appels: [['D1', 'i-1'], ['D1', 'i-2']], issues: [PRIS, NEUVE], relectures: [['D1', true]], listes: 1 });
+    await attendreH('après la réussite, l’identifiant ne ressert pas', { reponses: [NEUVE], fois: 2 },
+      { appels: [['D1', 'i-1'], ['D1', 'i-2']], issues: [NEUVE, NEUVE], listes: 2 });
+    await attendreH('un téléphone sans hasard sûr : rien ne part', { identifiants: [] },
+      { appels: [], issues: [{ ok: false, definitif: true, phrase: 'Cet appareil ne sait pas préparer une nouvelle version : mettez Opus à jour. Rien n’a été préparé.' }],
+        relectures: [['D1', true]] });
+    await attendreH('l’appel lève : la même phrase qu’une coupure', { reponses: [new Error('imprévu')] },
+      { appels: [['D1', 'i-1']], issues: [COUPEE], relectures: [['D1', true]], gardes: [['D1', 'i-1']] });
+    await attendreH('l’appel ne rend rien', { reponses: [undefined] },
+      { appels: [['D1', 'i-1']], issues: [COUPEE], relectures: [['D1', true]], gardes: [['D1', 'i-1']] });
+    /* La fiche QUITTÉE pendant l'appel : rien ne s'ouvre (`quittee`), un
+       bandeau le dit, « Mes devis » est relu, la fiche d'un autre devis n'est
+       pas touchée. */
+    for (const quitter of ['ecran', 'autre']) {
+      await attendreH(`la fiche quittée (${quitter})`, { quitter }, { appels: [['D1', 'i-1']], issues: [{ ...NEUVE, quittee: true }], bandeaux: [PRETE], listes: 1 });
+      await attendreH(`la fiche quittée (${quitter}), la version déjà VALIDÉE : jamais « prête »`, { quitter, reponses: [{ ok: true, id: 'n', statut: 'remis', existante: true }] },
+        { appels: [['D1', 'i-1']], issues: [{ ok: true, id: 'n', statut: 'remis', existante: true, quittee: true }], bandeaux: ['Une version plus récente existe.'], listes: 1 });
+      await attendreH(`la fiche quittée (${quitter}), deux coupures`, { quitter, reponses: [COUPEE] },
+        { appels: [['D1', 'i-1'], ['D1', 'i-1']], issues: [{ ...COUPEE, quittee: true }], erreurs: [COUPURE_5B], listes: 1, gardes: [['D1', 'i-1']] });
+      await attendreH(`la fiche quittée (${quitter}), un refus`, { quitter, reponses: [REFUSEE] },
+        { appels: [['D1', 'i-1']], issues: [{ ...REFUSEE, quittee: true }], erreurs: [R5.OP036_accepte] });
+    }
+    verifier('5b.h « Faire une nouvelle version » (`faireUneNouvelleVersion`, OpusApp), le VRAI corps exécuté sur vingt et un scénarios : sous le '
+      + 'verrou de l’ANCIEN devis, rendu à chaque issue ; une coupure se retente UNE fois avec le même identifiant, puis se dit sans rien '
+      + 'prétendre ; l’identifiant gardé tant qu’on ne sait pas, oublié à la réussite, au refus définitif et quand il est pris ; la fiche '
+      + 'quittée : rien ne s’ouvre, un bandeau, « Mes devis » relu ; aucun jour lu au téléphone',
+    !!fabriqueH && fautesH.length === 0 && !/new Date\(|Date\.now\(/.test(srcH || ''), fautesH.slice(0, 4).join(' | ') || (srcH ? '' : 'le geste est introuvable, ou déclaré deux fois'));
+
+    /* h bis. L'identifiant d'un devis SUPPRIMÉ ne ressert pas ; et la porte
+          unique : le STATUT décide — une version déjà validée va à SA fiche,
+          jamais à la saisie. */
+    const oublis = [];
+    if (srcOubli) {
+      const carte = new Map([['D1', 'i-1'], ['D2', 'i-2'], ['D3', 'i-1']]);
+      new Function('versionsEnRoute', `return (${srcOubli});`)({ current: carte })('i-1');
+      oublis.push([...carte.entries()]);
+    }
+    const portes = [];
+    if (srcPorte) {
+      const porte = new Function('ouvrirDevis', 'ouvrirFicheDuDevis', `return (${srcPorte});`)(async (o, d) => { portes.push(['saisie', o, d]); }, async (o, d) => { portes.push(['fiche', o, d]); });
+      for (const v of [{ id: 'n1', statut: 'brouillon', numero: null }, { id: 'n1', statut: 'remis', numero: 'DEV-2031-0009' }, { id: 'n1' }, null]) await porte(v, 'devis');
+    }
+    const premiere = (nom) => { const m = new RegExp(`const ${nom} = \\([^)]*\\) => \\{ oublierLaVersion\\(id\\);`).exec(net5b(sansCommentairesJs(APP5b))); return !!m; };
+    verifier('5b.h bis l’identifiant d’un devis supprimé (brouillon ou validé) est oublié AVANT tout ; la porte unique suit le STATUT de la version : '
+      + 'un brouillon à la saisie, une version validée à SA fiche (E16), un statut inconnu nulle part',
+    json(oublis) === json([[['D2', 'i-2']]]) && premiere('devisSupprime') && premiere('devisValideSupprime')
+      && json(portes) === json([['saisie', { id: 'n1', statut: 'brouillon' }, 'devis'], ['fiche', { id: 'n1', statut: 'remis', numero: 'DEV-2031-0009' }, 'devis']]),
+    json({ oublis, portes }));
+  }
+
+  /* i. LE COMPOSANT, FIGÉ ENTIER (`VersionDuDevis.js`), et ses BRANCHEMENTS.
+        Il ne tourne pas sous `node` (il charge React Native) : ce qu'il
+        montre et ce que fait chaque appui — la confirmation AVANT tout
+        appel (E11), la feuille inerte pendant l'attente, l'échec au-dessus du
+        bouton, rien qui s'ouvre quand la fiche est quittée — se mesure au
+        navigateur (`mesure-devis`, section « 2c-5b »), et se tient ici. Un
+        contrôle qui fige une forme fige aussi son défaut : cette forme dit
+        que rien n'a BOUGÉ, pas que c'est juste. La retoucher se DÉCIDE : on
+        recopie la forme entière, et on le dit dans le message du commit. */
+  {
+    const FV = 'src/components/VersionDuDevis.js';
+    const luV = impr5b.printFile(ts.createSourceFile(FV, lire(FV), ts.ScriptTarget.Latest, true, ts.ScriptKind.JSX)).replace(/\s+/g, ' ').trim();
+    const ATTENDU_5BI = "import React, { useRef, useState } from 'react'; import { View, Text, StyleSheet } from 'react-native'; import { C, F, "
+      + "T, S, interligne, } from '../theme'; import { BtnMain, BtnOutline } from './ui'; import FeuilleBas from "
+      + "'./FeuilleBas'; import * as retour from '../lib/retour'; import { TEXTES_DE_LA_REPONSE, rangementLu, "
+      + "boutonDeLaVersion, corpsDeLaVersion, ligneDeLaVersion, numeroDeLaVersion, versionAOuvrir, versionEnPremier, "
+      + "issueDeLaVersion, } from '../lib/reponse-devis'; const TR = TEXTES_DE_LA_REPONSE; function leRangementDe(reponse) { "
+      + "return reponse && reponse.etat === 'lu' ? rangementLu(reponse.rangement) : null; } export function LigneDeLaVersion({ "
+      + "reponse = null }) { const ligne = ligneDeLaVersion(leRangementDe(reponse)); if (!ligne) return null; return <Text "
+      + "style={s.ligne}>{ligne}</Text>; } export function BoutonDeLaVersion({ reponse = null, enPremier = false, disabled = "
+      + "false, onFaire, onOuvrir, onNouveauDevis, }) { const rangement = leRangementDe(reponse); const quoi = "
+      + "boutonDeLaVersion(rangement); const [feuille, setFeuille] = useState(null); const [occupe, setOccupe] = "
+      + "useState(false); const [echec, setEchec] = useState(null); const enCours = useRef(false); const demander = () => { "
+      + "const corps = corpsDeLaVersion(rangement); if (!corps) return; setEchec(null); setFeuille(corps); }; const fermer = () "
+      + "=> { if (enCours.current) return; setFeuille(null); }; const preparer = async () => { if (enCours.current || !reponse) "
+      + "return; enCours.current = true; setEchec(null); setFeuille((f) => f || corpsDeLaVersion(rangement)); setOccupe(true); "
+      + "retour.decision(); retour.annoncer(TR.versionAttente); let issue; try { issue = await onFaire(reponse.id); } catch (e) "
+      + "{ issue = issueDeLaVersion({ error: e }); } enCours.current = false; setOccupe(false); setFeuille(null); if (issue && "
+      + "issue.quittee) return; if (issue && issue.ok === true) { retour.reussite(); onOuvrir({ id: issue.id, statut: "
+      + "issue.statut }); return; } const phrase = (issue && issue.phrase) || TR.versionCoupure; setEchec({ phrase, definitif: "
+      + "!!(issue && issue.definitif), nouveauDevis: !!(issue && issue.nouveauDevis) }); retour.echec(); "
+      + "retour.annoncer(phrase); }; if (!feuille && (!quoi || versionEnPremier(rangement) !== enPremier)) return null; const "
+      + "version = quoi === 'ouvrir' ? versionAOuvrir(rangement) : null; const numero = quoi === 'ouvrir' ? "
+      + "numeroDeLaVersion(rangement) : null; const dit = quoi === 'ouvrir' ? null : echec; return (<> {!!dit && <Text "
+      + "style={s.erreur} accessibilityLiveRegion=\"polite\">{dit.phrase}</Text>} {!!dit && dit.nouveauDevis && <BtnOutline "
+      + "label=\"Nouveau devis\" disabled={disabled} onPress={onNouveauDevis}/>} {!!dit && !dit.definitif && quoi === 'faire' && "
+      + "<BtnOutline label=\"Réessayer\" disabled={disabled} onPress={preparer}/>} {!dit && quoi === 'faire' && <BtnOutline "
+      + "label={TR.faireVersion} disabled={disabled} onPress={demander}/>} {!dit && quoi === 'pasDeVersion' && <Text "
+      + "style={s.phrase}>{TR.pasDeVersion}</Text>} {!!numero && <Text style={s.ligne}>{numero}</Text>} {!!version && "
+      + "<BtnOutline label={TR.ouvrirVersion} disabled={disabled} onPress={() => onOuvrir(version)}/>} {!!feuille && "
+      + "(<FeuilleBas titre={TR.versionTitre} onFermer={fermer}> <Text style={s.phrase}>{corpsDeLaVersion(rangement) || "
+      + "feuille}</Text> <View style={s.boutons}> <BtnMain block label={occupe ? TR.versionAttente : TR.versionOui} "
+      + "disabled={occupe} onPress={preparer}/> <BtnOutline label={TR.annuler} disabled={occupe} onPress={fermer}/> </View> "
+      + "</FeuilleBas>)} </>); } const s = StyleSheet.create({ ligne: { fontFamily: F.inter, fontSize: T.petit, color: C.ink, "
+      + "lineHeight: interligne(T.petit) }, phrase: { fontFamily: F.inter, fontSize: T.corps, color: C.ink, lineHeight: "
+      + "interligne(T.corps) }, erreur: { fontFamily: F.inter, fontSize: T.petit, color: C.bad, lineHeight: interligne(T.petit) "
+      + "}, boutons: { gap: S.sm, marginTop: S.md }, });";
+    let k = 0;
+    while (k < luV.length && luV[k] === ATTENDU_5BI[k]) k += 1;
+    verifier('5b.i `VersionDuDevis.js` ENTIER, imprimé sans commentaires : la confirmation avant tout appel, la croix et le voile inertes pendant '
+      + 'l’attente, « Réessayer » jamais après un refus définitif, « Nouveau devis » quand la phrase de la base le dit, rien qui s’ouvre quand la '
+      + 'fiche est quittée, aucune date, aucun appel à la base',
+    luV === ATTENDU_5BI && !/new Date\(|Date\.now\(|\bapi\b/.test(luV), luV === ATTENDU_5BI ? '' : `premier écart au caractère ${k} : …${luV.slice(Math.max(0, k - 50), k + 70)}…`);
+
+    /* i bis. LA SAISIE ET SON EN-TÊTE : le rangement du brouillon lu à
+          l'ouverture, une fois, SANS bloquer (un échec tait les phrases) ; les
+          phrases composées par `reponse-devis.js`, posées sous le bandeau,
+          au-dessus de « Pour le remettre » ; le début de la suppression. */
+    const SAI5 = net5b(sansCommentairesJs(lire('src/screens/SaisieDevisScreen.js')));
+    const ENT5 = net5b(sansCommentairesJs(lire('src/components/EnteteDevis.js')));
+    const fautesI = [];
+    const unefois = (quoi, texte, forme) => { const c = texte.split(net5b(forme)).length - 1; if (c !== 1) fautesI.push(`${quoi} : ${c} fois`); };
+    unefois('la lecture du rangement', SAI5, `poserTotaux(totauxDuDevisLu(r)); if (r.devis.remplaceId) {
+      api.rangementDuDevis(r.devis.id).then((x) => { if (vivant && x && x.ok === true) setRangementVersion(x.rangement); }, () => {}); } } else {`);
+    unefois('les phrases', SAI5, 'version={phrasesDeLaVersion({ devis, lignes, rangement: rangementVersion })}');
+    unefois('la suppression', SAI5, 'debut: debutDeLaSuppressionDUneVersion({ devis, rangement: rangementVersion })');
+    unefois('l’état', SAI5, 'const [rangementVersion, setRangementVersion] = useState(null);');
+    if ((SAI5.match(/setRangementVersion/g) || []).length !== 2) fautesI.push(`setRangementVersion : ${(SAI5.match(/setRangementVersion/g) || []).length} fois`);
+    unefois('le bloc de l’en-tête', ENT5, `{version.length > 0 && ( <View style={s.version}>
+      {version.map((p, i) => <Text key={p.cle} style={i === 0 ? s.versionDe : s.versionTexte}>{p.phrase}</Text>)} </View> )}`);
+    const iBandeau = ENT5.indexOf('{BANDEAU_CHIFFRAGE}');
+    const iBloc = ENT5.indexOf('version.length > 0');
+    const iRemise = ENT5.indexOf('{ligneRemise}');
+    if (!(iBandeau > 0 && iBloc > iBandeau && iRemise > iBloc)) fautesI.push(`l’ordre : bloc ${iBloc}, remise ${iRemise}, bandeau ${iBandeau}`);
+    /* La réponse « Accepté » d'un devis qui a une version en préparation : la
+       phrase en tête du bloc « Accepté ». */
+    const REP5 = net5b(sansCommentairesJs(lire('src/components/ReponseDuDevis.js')));
+    unefois('sous « Accepté »', REP5, 'const versionBloquee = avertissementAccepteAvecVersion(rangement);');
+    unefois('sous « Accepté », affichée', REP5, '{!!versionBloquee && <Text style={s.phrase}>{versionBloquee}</Text>}');
+    /* La carte de la fiche : UNE ligne, la dernière. */
+    const FIC5 = net5b(sansCommentairesJs(lire('src/screens/FicheDevisValide.js')));
+    unefois('la ligne de la fiche', FIC5, '<LigneDeLaReponse reponse={reponseDuClient} jamaisRange={jamaisRange} avis={avisReponse} /> <LigneDeLaVersion reponse={reponseDuClient} /> </View>');
+    verifier('5b.i bis les branchements : la saisie lit le rangement de SON brouillon une fois, sans bloquer l’ouverture, quand il est une version ; ses '
+      + 'phrases au-dessus de « Pour le remettre » ; la suppression dit que l’ancien ne change pas ; la phrase d’un devis noté « Accepté » qui a '
+      + 'une version en préparation ; la ligne de la fiche, dernière de la carte',
+    fautesI.length === 0, fautesI.join(' | '));
+    /* i ter. LA MESURE AU NAVIGATEUR SE TIENT COMME LA RÈGLE (la leçon de
+          4b.18) : ses trois sections existent, une fois chacune, avant celle du
+          vert ; ses textes, écrits en toutes lettres, sont ceux de
+          l'application ; et le nombre de ses vérifications, de ses
+          préconditions, de ses `return` et de ses `catch` qui relancent est
+          écrit ici (un `return` glissé en tête la ferait imprimer son titre
+          et rien d'autre). Changer l'un d'eux se décide, ici. */
+    const M5 = lire('scripts/mesure-devis.mjs');
+    const fautesM = [];
+    const mT5 = M5.match(/\nconst T5B = (\{\n[\s\S]*?\n\});\n/);
+    let copies5 = null;
+    try { copies5 = mT5 ? new Function(`return (${mT5[1]});`)() : null; } catch (e) { fautesM.push(`les copies ne se lisent pas : ${e.message}`); }
+    if (!copies5) fautesM.push('la copie T5B est absente');
+    else {
+      const N5 = 'DEV-2031-0007';
+      const poser5 = (t, ...v) => v.reduce((x, y) => x.replace('%', () => y), t);
+      const ATT5 = {
+        faire: T5.faireVersion, ouvrir: T5.ouvrirVersion, titre: T5.versionTitre, corps: T5.versionCorps, court: poser5(T5.versionCorpsCourt, '09/02/2031'),
+        fini: poser5(T5.versionCorpsFini, '09/02/2031'), simple: T5.versionCorpsSimple, oui: T5.versionOui, attente: T5.versionAttente, coupure: T5.versionCoupure,
+        prete: T5.versionPrete, pasDeVersion: T5.pasDeVersion, enCours: T5.enCours, plusRecente: T5.plusRecente, neuf: T5.neufNonRecopie, signature: T5.signatureRetiree,
+        urgence: T5.urgenceRetiree, bloquee: poser5(T5.versionBloquee, N5), lienAutre: R5.OP036_lien_autre, accepte: T5.accepteAvecVersion,
+        refusBase: poser5(R5.OP036_ancien_accepte, N5, N5),
+      };
+      const lues5 = Object.fromEntries(Object.entries(copies5).map(([k, v]) => [k, typeof v === 'function' ? v(k === 'court' || k === 'fini' ? '09/02/2031' : N5) : v]));
+      if (json(Object.keys(lues5).sort()) !== json(Object.keys(ATT5).sort())) fautesM.push(`les clés : ${Object.keys(lues5).join(', ')}`);
+      for (const [k, v] of Object.entries(ATT5)) if (lues5[k] !== v) fautesM.push(`« ${k} » : ${json(lues5[k])}`);
+    }
+    const iVert5 = M5.indexOf("\nawait section('Pour le remettre passe au VERT");
+    const COMPTES_5B = {
+      'la fiche d’un devis validé — « Faire une nouvelle version »': { verifier: 9, exiger: 3, retours: 1, relance: 1 },
+      'préparer la nouvelle version — l’attente': { verifier: 12, exiger: 1, retours: 2, relance: 1 },
+      'la version VALIDÉE dans la séance où elle naît': { verifier: 17, exiger: 8, retours: 0, relance: 1 },
+    };
+    for (const [titre, attendu] of Object.entries(COMPTES_5B)) {
+      const parts = M5.split(`\nawait section('2c-5b : ${titre}`);
+      if (parts.length !== 2) { fautesM.push(`« ${titre} » : ${parts.length - 1} section(s)`); continue; }
+      const debut5 = parts[0].length;
+      const corps5 = M5.slice(debut5, M5.indexOf('\n});\n', debut5) + 4).replace(/\/\*[\s\S]*?\*\//g, '');
+      const lu5 = { verifier: (corps5.match(/\bverifier\(/g) || []).length, exiger: (corps5.match(/\bexiger\(/g) || []).length,
+        retours: (corps5.match(/\breturn\b/g) || []).length, relance: (corps5.match(/throw new Error\(`\$\{etape\} : /g) || []).length };
+      if (json(lu5) !== json(attendu)) fautesM.push(`« ${titre} » : ${json(lu5)} au lieu de ${json(attendu)}`);
+      if (!(debut5 < iVert5)) fautesM.push(`« ${titre} » n’est pas avant la section du vert`);
+    }
+    verifier('5b.i ter la mesure au navigateur (`mesure-devis`, trois sections « 2c-5b ») : ses textes sont ceux de l’application, mot pour mot ; elle '
+      + 'TOURNE — ses vérifications, ses préconditions et ses `return` comptés ici —, avant la section du vert',
+    fautesM.length === 0, fautesM.slice(0, 4).join(' | '));
+  }
+
+  /* l. LA VALIDATION D'UNE VERSION DONT L'ANCIEN EST NOTÉ ACCEPTÉ, par la
+        VRAIE chaîne (`validerEtRanger`) : la base refuse (OP036,
+        `ancien_accepte`), la rangée de l'aperçu montre SA phrase et
+        « Revenir au devis » — jamais « Réessayer », qui rendrait la même
+        chose —, un seul appel, rien de fabriqué, d'envoyé ni de rangé, et le
+        verrou rendu. Puis la réponse changée : la même chaîne valide. */
+  {
+    const V5 = await import('../src/lib/validation-devis.js');
+    const PHRASE_L = R5.OP036_ancien_accepte.split('%').join('DEV-2030-0007');
+    const jouerL = async (reponseDeLaBase) => {
+      const journal = [];
+      const verrou = V5.creerVerrouDesDevis();
+      const pas = (nom, r) => async () => { journal.push(nom); return r; };
+      const BLOC = { devisId: 'DV', proId: 'PRO', instantane: { emetteur: { logo_chemin: null } } };
+      const r = await V5.validerEtRanger({
+        devisId: 'DV', proId: 'PRO', plateforme: 'ios', etat: { validation: { empreinte: '0123456789abcdef0123456789abcdef' } }, verrou, aRanger: [],
+        purger: () => {}, enregistrer: async () => ({ ok: true }), interrompu: () => false, valider: async () => { journal.push('valider'); return reponseDeLaBase; },
+        relireLeDevisValide: pas('relire', { ok: true, devis: { id: 'DV', proId: 'PRO', statut: 'remis', numero: 'DEV-2031-0002' }, bloc: BLOC }),
+        lireLeLogo: pas('logo', null), generation: () => 1, fabriquer: pas('fabriquer', { ok: true, uri: 'file:///x.pdf', octets: 10 }), envoyer: pas('envoyer', { ok: true }),
+        ranger: pas('ranger', { ok: true, deja: false }), effacerLaPaire: () => {}, etapes: () => {},
+      });
+      return { r, journal, libre: verrou.prendre('DV') };
+    };
+    const erreurL = { code: 'OP036', message: PHRASE_L, details: 'ancien_accepte', hint: null };
+    let l1 = null; let l2 = null; let l3 = null; let leveL = null;
+    try {
+      l1 = await jouerL({ ok: false, code: 'OP036', erreur: erreurL });
+      l2 = await jouerL({ ok: false, code: 'OP036', definitif: true, erreur: erreurL });
+      l3 = await jouerL({ ok: true, numero: 'DEV-2031-0002', remisLe: '2031-01-18T10:00:00+00:00', annee: 2031, rang: 2, deja: false });
+    } catch (e) { leveL = e; }
+    const refus = [l1, l2].every((x) => x && x.r.genre === 'refus' && x.r.suite === 'revenir' && x.r.code === 'OP036' && x.r.phrase === PHRASE_L && x.r.numerote === false
+      && json(x.journal) === json(['valider']) && x.libre);
+    verifier('5b.l la version d’un devis noté ACCEPTÉ, validée par la vraie chaîne : la phrase de la base (« Le devis n° … est noté accepté… »), '
+      + '« Revenir au devis », jamais « Réessayer » ; un seul appel, rien de fabriqué ni de rangé, le verrou rendu ; la réponse changée, la même '
+      + 'chaîne valide', refus && !!l3 && l3.r.genre === 'ok' && l3.r.numero === 'DEV-2031-0002' && ERR.estUnRefusDefinitif(erreurL) === true,
+    leveL ? leveL.message : json([l1 && l1.r, l1 && l1.journal, l3 && l3.r && l3.r.genre]));
+  }
 }
 
 console.log('');
