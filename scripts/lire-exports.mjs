@@ -139,6 +139,15 @@ const ORACLES_UTF16 = [
      fiche d'un devis validé affiche) — DANS le `.hbc` iOS publié, en
      UTF-16. */
   'Qu’a répondu votre client ?',
+  /* 2c-5b (plan, étape 7) : le bouton de la confirmation de « Faire une
+     nouvelle version » (`TEXTES_DE_LA_REPONSE.versionOui`, le même fichier,
+     affiché par `VersionDuDevis.js`) — DANS le `.hbc` iOS publié. Ce texte-là
+     et pas « Faire une nouvelle version » : Hermes ne range en UTF-16 qu'une
+     chaîne qui a un caractère hors ASCII. Le nom du bouton n'a aucun accent :
+     il est rangé un octet par caractère, et la recherche en UTF-16 n'y
+     trouverait que le TITRE de la confirmation, qui commence par les mêmes
+     mots (MESURÉ sur le paquet du 30/12) — un bouton disparu passerait. */
+  'Préparer la nouvelle version',
 ];
 const nonAscii = (t) => [...t].some((c) => c.codePointAt(0) > 127);
 const CHERCHES = [...new Set([...ORACLES_UTF16, ...Object.values(TEXTES_DU_TAMPON).filter(nonAscii)])];

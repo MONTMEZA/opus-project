@@ -1141,6 +1141,73 @@ console.log('\nLes refus d’une réponse notée (OP035, 2c-5a)');
   verifier('…et la contre-épreuve : une coupure n’est PAS un refus définitif', !estUnRefusDefinitif(coupure) && estUnProblemeDeReseau(coupure));
 }
 
+/* 2c-5b (plan, étape 7) : LES REFUS D'UNE NOUVELLE VERSION, OP036. La même
+   règle que pour OP035, juste au-dessus : la base écrit sa phrase (section 58
+   de `schema.sql`, trois levées dans le déclencheur, trois dans
+   `refaire_devis`), l'application la rend TELLE QUELLE, et aucun de ces refus
+   ne propose « Réessayer » : le même appel rendrait la même réponse. Avant
+   2c-5b, OP036 était rangé parmi les codes qu'on réessaie (rien ne le
+   levait) : le laisser là aurait fait toucher « Réessayer » sans fin à
+   quelqu'un dont le devis est noté accepté.
+   Les six phrases sont écrites ICI en toutes lettres. Et l'issue que l'écran
+   lit (`issueDeLaVersion`, `reponse-devis.js`) est FAITE TOURNER : c'est elle,
+   pas `estUnRefusDefinitif`, qui choisit le bouton. (`verifier-devis`, 5b.f et
+   5b.j, tient l'octet pour octet et chaque autre issue ; ce bloc-ci répond à
+   une seule question : que lit quelqu'un à qui la base dit non ?) */
+console.log('\nLes refus d’une nouvelle version (OP036, 2c-5b)');
+{
+  const { REFUS_NOUVELLE_VERSION, messageClair, estUnRefusDefinitif, estUnProblemeDeReseau } = await import('../src/lib/erreurs.js');
+  const { issueDeLaVersion } = await import('../src/lib/reponse-devis.js');
+  const OP036 = {
+    OP036_non_valide: 'On ne fait une nouvelle version que d’un devis validé. Rien n’a été préparé.',
+    OP036_accepte: 'Vous avez noté ce devis accepté : si votre client l’a accepté, c’est un contrat, qui ne se change qu’avec son accord. '
+      + 'Pour des travaux en plus, faites un nouveau devis : il ne remplace pas celui-ci. Rien n’a été préparé.',
+    OP036_ancien_accepte: 'Le devis n° %, auquel celui-ci fait suite, est noté accepté : cette nouvelle version ne se valide pas. '
+      + 'Supprimez ce brouillon, ou retirez d’abord la réponse notée sur le devis n° %. Rien n’a été validé.',
+    OP036_lien_autre: 'Une fiche ou une demande liée à ce devis n’est plus à vous : faites plutôt un nouveau devis. Rien n’a été préparé.',
+    OP036_demande_pleine: 'La demande ou l’urgence liée à ce devis a déjà vingt devis : la nouvelle version ne peut pas y être liée. '
+      + 'Faites plutôt un nouveau devis. Rien n’a été préparé.',
+    OP036_blocage: 'Ce devis est rattaché à une demande ou à une urgence à laquelle vous ne pouvez plus répondre : la nouvelle version '
+      + 'ne peut pas y être rattachée. Rien n’a été préparé.',
+  };
+  const cles = Object.keys(OP036);
+  const ecarts = cles.filter((k) => REFUS_NOUVELLE_VERSION[k] !== OP036[k]);
+  verifier('les six phrases d’OP036 de `REFUS_NOUVELLE_VERSION`, mot pour mot (devis pas validé, noté accepté, l’ancien noté accepté, lien '
+    + 'd’un autre, demande pleine, blocage) — et rien d’autre dans `REFUS_NOUVELLE_VERSION`',
+  ecarts.length === 0 && JSON.stringify(Object.keys(REFUS_NOUVELLE_VERSION).sort()) === JSON.stringify([...cles].sort()), ecarts.join(', '));
+
+  /* Dans le SQL, sans ses commentaires : une phrase restée dans un
+     commentaire ne serait levée par personne. La phrase ENTIÈRE, suivie de
+     SON détail avant l'ordre suivant : deux phrases permutées se voient. */
+  const sql = lire('supabase/schema.sql').replace(/^[ \t]*--.*$/gm, '');
+  const absentes = cles.filter((k) => {
+    const i = sql.indexOf(`raise exception '${OP036[k]}'`);
+    const suite = i < 0 ? '' : sql.slice(i, sql.indexOf(';', i));
+    return !suite.includes(`errcode = 'OP036'`) || !suite.includes(`detail = '${k.slice(6)}'`);
+  });
+  const levees = (sql.match(/errcode = 'OP036'/g) || []).length;
+  verifier('…et chacune est levée par la base, entière et sous SON détail (section 58) ; la base lève OP036 six fois, pas une de plus',
+    absentes.length === 0 && levees === 6, `${absentes.join(', ')} · ${levees} levée(s)`);
+
+  const rendues = cles.map((k) => {
+    const texte = OP036[k].split('%').join('DEV-2099-0001');
+    const e = Object.assign(new Error(texte), { code: 'OP036', details: k.slice(6) });
+    const issue = issueDeLaVersion({ data: null, error: e });
+    return { k, texte, definitif: estUnRefusDefinitif(e), reseau: estUnProblemeDeReseau(e), clair: messageClair(e, ''), issue };
+  });
+  const fautes = rendues.filter((r) => !r.definitif || r.reseau || r.clair !== r.texte).map((r) => `${r.k} : ${r.clair}`);
+  verifier('…chaque refus OP036 est DÉFINITIF (jamais « Réessayer »), n’est pas pris pour une coupure, et `messageClair` rend la phrase de '
+    + 'la base telle quelle', fautes.length === 0, fautes.slice(0, 2).join(' | '));
+  const issues = rendues.filter(({ issue: i, texte }) => i.ok !== false || i.definitif !== true || i.coupure === true
+    || i.identifiantPris === true || i.phrase !== texte).map((r) => `${r.k} : ${JSON.stringify({ ...r.issue, erreur: undefined })}`);
+  verifier('…et l’issue que lit l’écran (`issueDeLaVersion`) la dit définitive, avec la même phrase : ni « Réessayer », ni « Opus ne sait '
+    + 'pas si… », pour un devis que la base refuse', issues.length === 0, issues.slice(0, 2).join(' | '));
+  const coupure = issueDeLaVersion({ data: null, error: new TypeError('Failed to fetch') });
+  verifier('…et la contre-épreuve : une coupure, elle, n’est PAS définitive, et ne dit jamais « Rien n’a été préparé » (personne ne le sait)',
+    coupure.ok === false && coupure.coupure === true && coupure.definitif !== true && !/Rien n’a été préparé/i.test(coupure.phrase),
+    JSON.stringify({ ...coupure, erreur: undefined }));
+}
+
 console.log('');
 if (echecs) {
   console.error(`✘ ${echecs} vérification(s) en échec.\n`);
