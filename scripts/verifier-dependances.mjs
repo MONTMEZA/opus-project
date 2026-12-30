@@ -42,13 +42,14 @@
  *   2. **aucune alerte ne touche un paquet qui part sur le téléphone.**
  *      Tant que tout passe par les outils d'Expo (`@expo/cli`,
  *      `@expo/config-plugins`, `@expo/metro`, `@expo/config`) ou par une
- *      dépendance de développement, il n'y a rien à faire. Le jour où une alerte apparaît ailleurs —
+ *      dépendance de développement, ou ne tourne qu'au navigateur
+ *      (`AU_NAVIGATEUR`), il n'y a rien à faire. Le jour où une alerte apparaît ailleurs —
  *      `react-native`, `@supabase/supabase-js`, `expo-image` — ce contrôle
  *      rougit, et là il faut agir.
  *
  *   npm run verifier-dependances
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 let echecs = 0;
@@ -192,6 +193,49 @@ const importeParLApplication = (nom) => {
 const estUnOutil = (chemin) => chemin.some((hop) => OUTILS.includes(hop) && !importeParLApplication(hop))
   || (DEV.includes(chemin[0]) && !importeParLApplication(chemin[0]));
 
+/* CE QUI NE TOURNE QU'AU NAVIGATEUR — une seconde famille, ajoutée le
+   30/12/2026, et à ne pas confondre avec les outils. Ce jour-là, vers 1 h 45
+   (heure de Paris), le contrôle a rougi sans qu'une ligne du projet ait
+   bougé : un avis neuf, de gravité « moyenne » (GHSA-xmcr-vgrj-vxj8 : une
+   recherche de texte qui peut devenir très lente, en reconnaissant un vieux
+   navigateur), sur `ua-parser-js`, par `expo-device > ua-parser-js` et
+   `react-native-web > fbjs > ua-parser-js`. Ce paquet lit le nom du
+   NAVIGATEUR. Il n'y en a pas dans l'application installée :
+     - `expo-device` ne le charge que dans `ExpoDevice.web.js`, la version que
+       Metro ne prend QUE pour le navigateur ;
+     - `react-native-web` remplace React Native au navigateur, et là seulement.
+   Mesuré sur les paquets iOS et Android exportés (`--clear`) : `UAParser`,
+   `Archos`, `Naver`, `Ulefone`, `Zeki`, « Xperia Tablet », « Sogou Mobile »,
+   `Konqueror`, `UA_MAX_LENGTH`, `IEMobile` (tous présents dans le code
+   d'`ua-parser-js`) et `UserAgentData` (celui de `fbjs`) : 0 occurrence
+   chacun. Témoin `accentTexte` : 1.
+
+   POURQUOI PAS UNE LIGNE DE PLUS DANS `OUTILS` : `expo-device` est une
+   dépendance de l'APPLICATION ; rangé là, TOUT avis à venir sur lui serait tu.
+   Seuls ces deux CHEMINS entiers sont reconnus, et chacun a sa condition,
+   relue à chaque passage : aucun fichier de `src/` n'importe `ua-parser-js`,
+   `fbjs` ni `react-native-web`, et dans `expo-device`, seuls des fichiers
+   `.web.js` nomment `ua-parser-js`. Le jour où l'un des deux change, le
+   contrôle rougit de nouveau.
+
+   Une version corrigée existe (0.7.42 et 1.0.42, du 03/12/2026) : elle viendra
+   avec une mise à jour ordinaire. `npm audit fix` n'a PAS été lancé. */
+const fichiersJs = (dossier) => (existsSync(dossier) ? readdirSync(dossier, { withFileTypes: true }).flatMap((e) => {
+  const f = `${dossier}/${e.name}`;
+  return e.isDirectory() ? (e.name === 'node_modules' ? [] : fichiersJs(f)) : (/\.(js|mjs|cjs)$/.test(e.name) ? [f] : []);
+}) : []);
+const AU_NAVIGATEUR = {
+  'expo-device > ua-parser-js': () => {
+    const qui = fichiersJs('node_modules/expo-device/build').filter((f) => readFileSync(f, 'utf8').includes('ua-parser-js'));
+    return !importeParLApplication('ua-parser-js') && qui.length > 0 && qui.every((f) => f.endsWith('.web.js'));
+  },
+  'react-native-web > fbjs > ua-parser-js': () => !['ua-parser-js', 'fbjs', 'react-native-web'].some(importeParLApplication),
+};
+const neTourneQuAuNavigateur = (chemin) => {
+  const condition = AU_NAVIGATEUR[chemin.join(' > ')];
+  return !!condition && condition();
+};
+
 /* 2c-1 (cahier §8.2, relu) : L'APERÇU D'UN DEVIS PART SUR LE TÉLÉPHONE.
    `@cantoo/pdf-lib` (le tampon de chaque page), `expo-print` (la mise en
    page) et `react-native-webview` (l'afficheur) sont des dépendances de
@@ -295,8 +339,9 @@ console.log('\nAucune alerte ne touche ce qui part sur le téléphone');
 
         chemins.forEach((p) => {
           const outil = estUnOutil(p);
-          console.log(`      ${outil ? '·' : '⚠'} ${p.join(' > ')}`);
-          if (!outil) dansLApplication.push(p.join(' > '));
+          const navigateur = !outil && neTourneQuAuNavigateur(p);
+          console.log(`      ${outil || navigateur ? '·' : '⚠'} ${p.join(' > ')}${navigateur ? ' (au navigateur seulement)' : ''}`);
+          if (!outil && !navigateur) dansLApplication.push(p.join(' > '));
         });
       });
 
@@ -305,7 +350,7 @@ console.log('\nAucune alerte ne touche ce qui part sur le téléphone');
         `${introuvables.join(', ')} : sans chemin, rien ne dit s’il part sur `
         + 'le téléphone. Le contrôle n’a rien vérifié pour lui.');
 
-      verifier('tout passe par les outils, rien par l’application',
+      verifier('tout passe par les outils ou ne tourne qu’au navigateur : rien ne part sur le téléphone',
         dansLApplication.length === 0,
         `${dansLApplication.join('\n      ')}\n      → CELLE-CI compte : le paquet `
         + 'part sur le téléphone. Chercher une version corrigée, pas un `--force`.');
@@ -318,5 +363,5 @@ if (echecs) {
   console.error(`✘ ${echecs} vérification(s) en échec.\n`);
   process.exit(1);
 }
-console.log('✔ Les alertes restent dans les outils qui tournent sur l’ordinateur. '
+console.log('✔ Aucune alerte ne part sur le téléphone : des outils de l’ordinateur, ou le navigateur. '
   + '`npm audit fix --force` : JAMAIS.\n');
