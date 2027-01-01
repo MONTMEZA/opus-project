@@ -1,0 +1,15 @@
+-- Second regard : MON relevé, objet par objet (noms et md5 ; aucun contenu). Joué à l'identique sur la vraie base (SupabaseLecture) et sur mon imitation d'avant.
+with c as (select c.* from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r'),
+a as (select p.proname || '/' || p.pronargs as k, left(md5(p.prosrc), 8) as corps,
+  left(md5(concat_ws('|', pg_get_function_arguments(p.oid), pg_get_function_result(p.oid), p.provolatile::text, p.prosecdef, p.proisstrict, p.proparallel::text, p.proconfig::text, p.proowner::regrole::text, (select string_agg(x::text, ',' order by x::text collate "C") from unnest(p.proacl) x))), 8) as reste,
+  coalesce(left(md5(obj_description(p.oid, 'pg_proc')), 8), '-') as com from pg_proc p where p.pronamespace = 'public'::regnamespace),
+t as (select c.relname as k,
+  left(md5((select string_agg(concat_ws('|', x.attnum, x.attname, format_type(x.atttypid, x.atttypmod), x.attnotnull, (select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d where d.adrelid = c.oid and d.adnum = x.attnum), (select string_agg(y::text, ',' order by y::text collate "C") from unnest(x.attacl) y)), chr(10) order by x.attname collate "C") from pg_attribute x where x.attrelid = c.oid and x.attnum > 0 and not x.attisdropped)), 8) as colonnes,
+  left(md5((select string_agg(concat_ws('|', x.attname, format_type(x.atttypid, x.atttypmod), x.attnotnull, (select string_agg(y::text, ',' order by y::text collate "C") from unnest(x.attacl) y)), chr(10) order by x.attname collate "C") from pg_attribute x where x.attrelid = c.oid and x.attnum > 0 and not x.attisdropped)), 8) as sans_rang,
+  coalesce(left(md5((select string_agg(k.conname || k.convalidated || pg_get_constraintdef(k.oid), chr(10) order by k.conname collate "C") from pg_constraint k where k.conrelid = c.oid)), 8), '-') as contraintes,
+  coalesce(left(md5((select string_agg(pg_get_indexdef(i.indexrelid) || i.indisvalid, chr(10) order by i.indexrelid::regclass::text collate "C") from pg_index i where i.indrelid = c.oid)), 8), '-') as index,
+  coalesce(left(md5((select string_agg(concat_ws('|', o.policyname, o.permissive, o.roles::text, o.cmd, o.qual, o.with_check), chr(10) order by o.policyname collate "C") from pg_policies o where o.schemaname = 'public' and o.tablename = c.relname)), 8), '-') as politiques,
+  coalesce(left(md5((select string_agg(g.tgenabled::text || pg_get_triggerdef(g.oid), chr(10) order by g.tgname collate "C") from pg_trigger g where g.tgrelid = c.oid and not g.tgisinternal)), 8), '-') as declencheurs,
+  left(md5(concat_ws('|', c.relrowsecurity, c.relforcerowsecurity, c.relowner::regrole::text, c.relreplident::text, (select string_agg(replace(y::text, 'arwdDxtm', 'arwdDxt'), ',' order by y::text collate "C") from unnest(c.relacl) y))), 8) as droits
+  from c)
+select string_agg(x, ' ' order by x collate "C") as releve from (select 'F:' || concat_ws(':', k, corps, reste, com) as x from a union all select 'T:' || concat_ws(':', k, colonnes, sans_rang, contraintes, index, politiques, declencheurs, droits) from t) z;
