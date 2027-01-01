@@ -39,7 +39,7 @@ Ce que ça dit :
   relevé d'avant 2c-5a, le 28/12).
 
 **Il se rejoue juste avant l'envoi, Opus fermé** : si quelqu'un se sert d'Opus
-d'ici là, les lignes 104 et 110 à 251 le diront (`LISEZ-MOI.md`, geste 3).
+d'ici là, les lignes 110 à 251 le diront (`LISEZ-MOI.md`, geste 3).
 
 | n | ce qui est mesuré | valeur | juste |
 |---|---|---|---|

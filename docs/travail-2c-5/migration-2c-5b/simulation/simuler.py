@@ -250,6 +250,7 @@ def sessions():
     r = g.psql('avant_donnees', fichier=f, role='sans_stats', nu=True)
     L = dict(l.split('\t') for l in r.stdout.rstrip('\n').split('\n')) if r.returncode == 0 else {'err': r.stderr}
     dit(L.get('1') == 'false' and int(L.get('4', 0)) >= 1, 'le même, lu par un rôle qui ne voit pas les autres : la ligne 4 les COMPTE (elle rendait 0 en 2c-5a), la ligne 1 dit `false`', L)
+    g.val('avant_donnees', 'revoke usage on schema storage from sans_stats')   # la base est recopiée ensuite : rien ne doit y rester
     p.wait()
 
 
