@@ -109,6 +109,9 @@ def construire(base, commit, icu=False):
     for quoi in ('tables', 'sequences', 'functions'):
         val(base, f'alter default privileges for role postgres in schema public grant all on {quoi} to anon, authenticated, service_role')
     val(base, 'alter publication supabase_realtime owner to postgres')
+    # Ce que `postgres` peut sur les schémas de Supabase, relevé sur la vraie base le 01/01/2027.
+    val(base, 'grant anon, authenticated, service_role to postgres')
+    val(base, 'grant usage on schema auth, storage to postgres; grant all on storage.objects, storage.buckets, auth.users to postgres with grant option')
     superu(True)
     for _ in (1, 2):
         jouer(base, fichier=schema_de(commit))

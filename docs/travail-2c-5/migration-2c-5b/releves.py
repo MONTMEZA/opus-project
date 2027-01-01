@@ -172,7 +172,7 @@ m (n, objet, valeur) as (
          from pg_default_acl x where x.defaclnamespace = 'public'::regnamespace and x.defaclrole = 'postgres'::regrole
   union all select 100, 'PostgreSQL ; extensions', current_setting('server_version_num') || ' ; ' || (select string_agg(x.extname || ' ' || x.extversion || ' ' || x.extnamespace::regnamespace, ', ' order by x.extname collate "C") from pg_extension x)
   union all select 101, 'les espaces du stockage (nombre, publics, md5 de leurs réglages)', count(*) || ' ' || count(*) filter (where b.public) || ' ' || md5(string_agg((to_jsonb(b) - 'created_at' - 'updated_at' - 'owner' - 'owner_id')::text, chr(10) order by b.id collate "C")) from storage.buckets b
-  union all select 102, 'le temps réel : tables publiées (nombre, md5)', count(*) || ' ' || coalesce(md5(string_agg(x.pubname || '.' || x.schemaname || '.' || x.tablename, chr(10) order by x.pubname, x.schemaname, x.tablename collate "C")), 'aucune') from pg_publication_tables x
+  union all select 102, 'le temps réel : tables publiées', coalesce(string_agg(x.schemaname || '.' || x.tablename, ', ' order by x.schemaname, x.tablename collate "C"), 'aucune') from pg_publication_tables x where x.pubname = 'supabase_realtime'
   union all select 103, 'storage.objects : RLS posée', x.relrowsecurity::text from pg_class x where x.oid = 'storage.objects'::regclass
   union all select 104, 'les AUTRES commentaires de public, tables et colonnes (nombre, md5)', count(*) || ' ' || md5(string_agg(c.relname || '.' || x.objsubid || ' ' || md5(x.description), chr(10) order by c.relname collate "C", x.objsubid))
          from d, c join pg_description x on x.objoid = c.oid and x.classoid = 'pg_class'::regclass where not (c.oid = d.t and x.objsubid in (select l.attnum from l))

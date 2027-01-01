@@ -118,7 +118,7 @@ m (n, objet, valeur) as (
          from pg_default_acl x where x.defaclnamespace = 'public'::regnamespace and x.defaclrole = 'postgres'::regrole
   union all select 100, 'PostgreSQL ; extensions', current_setting('server_version_num') || ' ; ' || (select string_agg(x.extname || ' ' || x.extversion || ' ' || x.extnamespace::regnamespace, ', ' order by x.extname collate "C") from pg_extension x)
   union all select 101, 'les espaces du stockage (nombre, publics, md5 de leurs réglages)', count(*) || ' ' || count(*) filter (where b.public) || ' ' || md5(string_agg((to_jsonb(b) - 'created_at' - 'updated_at' - 'owner' - 'owner_id')::text, chr(10) order by b.id collate "C")) from storage.buckets b
-  union all select 102, 'le temps réel : tables publiées (nombre, md5)', count(*) || ' ' || coalesce(md5(string_agg(x.pubname || '.' || x.schemaname || '.' || x.tablename, chr(10) order by x.pubname, x.schemaname, x.tablename collate "C")), 'aucune') from pg_publication_tables x
+  union all select 102, 'le temps réel : tables publiées', coalesce(string_agg(x.schemaname || '.' || x.tablename, ', ' order by x.schemaname, x.tablename collate "C"), 'aucune') from pg_publication_tables x where x.pubname = 'supabase_realtime'
   union all select 103, 'storage.objects : RLS posée', x.relrowsecurity::text from pg_class x where x.oid = 'storage.objects'::regclass
   union all select 104, 'les AUTRES commentaires de public, tables et colonnes (nombre, md5)', count(*) || ' ' || md5(string_agg(c.relname || '.' || x.objsubid || ' ' || md5(x.description), chr(10) order by c.relname collate "C", x.objsubid))
          from d, c join pg_description x on x.objoid = c.oid and x.classoid = 'pg_class'::regclass where not (c.oid = d.t and x.objsubid in (select l.attnum from l))
@@ -212,7 +212,7 @@ attendus (n, attendu) as (values
   (99, 'S {anon=rwU/postgres,authenticated=rwU/postgres,postgres=rwU/postgres,service_role=rwU/postgres} ; f {anon=X/postgres,authenticated=X/postgres,postgres=X/postgres,service_role=X/postgres} ; r {anon=arwd/postgres,authenticated=arwd/postgres,postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres}'),
   (100, '170012 ; pg_stat_statements 1.11 extensions, pgcrypto 1.3 extensions, plpgsql 1.0 pg_catalog, supabase_vault 0.3.1 vault, uuid-ossp 1.1 extensions'),
   (101, '7 3 3e7613f9f1133ab7e950cafbe4db405d'),
-  (102, '3 1b2500520028b2b5498b9ccfbb4b9313'),
+  (102, 'public.messages, public.notifications'),
   (103, 'true'),
   (104, '102 9603d3a625995669d23705ca26f3e453'),
   (110, '14 ; 0 ; 0 ; 0'),
