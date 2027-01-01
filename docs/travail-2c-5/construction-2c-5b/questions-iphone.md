@@ -3,12 +3,14 @@
 Écrites dans la nuit du 29 au 30/12/2026 par le constructeur 7. Elles
 REMPLACENT `../construction/questions-iphone-2c-5a.md` et le brouillon de la
 préparation 3 (§8) : sa réponse du 29/12 est « Oui, et un seul essai ».
+**Passées au 01/01/2027** : les numéros et l'attestation, rien d'autre (la fin de
+ce fichier dit quoi).
 
 **Pour l'orchestrateur — ne rien envoyer avant** : la migration B appliquée sur
 la vraie base, son essai avec des comptes jetables fait, GitHub vert. Puis
-relire, le jour où on les pose : la date (les numéros changent le 1er janvier),
-et le compteur de son compte, par sa forme. Tout ce qui suit la ligne est écrit
-pour lui, mot pour mot.
+relire, le jour où on les pose, le compteur 2027 de son compte, par sa forme :
+le 01/01/2027, il n'existe pas encore, donc ses deux numéros seront 0001 et 0002.
+Tout ce qui suit la ligne est écrit pour lui, mot pour mot.
 
 ---
 
@@ -27,14 +29,16 @@ votre compte principal.
 
 **Cet essai prend DEUX numéros de devis, pour toujours.** Ils ne seront jamais
 redonnés, même si vous supprimez les deux devis à la fin. Le prochain numéro de
-votre compte est `DEV-2026-0003` jusqu'au 31 décembre, et `DEV-2027-0001` à partir du
-1er janvier ; le second devis prend le suivant. C'est normal.
+votre compte est `DEV-2027-0001` (le compte repart à 1 chaque 1er janvier) ; le
+second devis prend `DEV-2027-0002`. C'est normal.
 
-**Votre attestation décennale.** Elle est valable au 1er janvier 2027, mais plus
-au 26 janvier. Pour cet essai, répondez **« Non »** à « Ces travaux peuvent-ils
-engager votre garantie décennale ? », dans « Le chantier » : le devis se validera
-quand même. Pour vos vrais devis, demandez la nouvelle attestation à votre
-assureur dès maintenant, et rangez-la dans « Mon entreprise ».
+**Votre attestation décennale.** Celle qui est rangée dans Opus ne sera
+probablement plus valable le jour de cet essai. Pour cet essai, répondez
+**« Non »** à « Ces travaux peuvent-ils engager votre garantie décennale ? », dans
+« Le chantier » : le devis se validera, qu'elle soit finie ou non. Pour vos vrais
+devis, c'est urgent : une fois l'attestation finie, un devis qui ne répond pas
+« Non » à cette question ne se valide plus. Demandez la nouvelle attestation à
+votre assureur dès maintenant, et rangez-la dans « Mon entreprise ».
 
 **Le devis d'essai.** « Mes devis » → « Nouveau devis » — jamais un de vos vrais
 brouillons. Mettez-y au moins deux lignes de travaux, de noms différents, et
@@ -152,3 +156,12 @@ n'est pas un défaut : « Réessayer », et les phrases reviennent.
 **Si une réponse est non** : à la 8, un message en anglais ou « Rien n'a été
 préparé » serait faux (Opus ne le sait pas) ; à la 9 ou à la 10, deux brouillons
 seraient un défaut grave ; à la 11, « il manque … » est la famille du 21/12.
+
+**Changé le 01/01/2027** : les deux numéros (`DEV-2027-0001` et `DEV-2027-0002` ;
+relevé par la forme le jour même : aucun compteur 2027 sur la vraie base, son
+compteur 2026 vaut toujours 2), et le paragraphe de l'attestation, relevée par la
+forme, sans en recopier la date : elle ne vaudra plus le jour de l'essai. « Non » à
+la question décennale ne laisse AUCUN point dans les deux cas ; « Oui », ou pas de
+réponse, en laisse un dès qu'elle est finie (MESURÉ avec la vraie
+`motifs_refus_remise`, sur un PostgreSQL 16 privé, la veille et le jour de la fin).
+Les quatorze questions n'ont pas bougé d'un mot.
