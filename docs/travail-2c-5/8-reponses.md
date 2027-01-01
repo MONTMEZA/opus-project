@@ -74,3 +74,26 @@ l'étape 6 de 2c-5b, mot pour mot :
 
 > Une nouvelle version garde le numéro et la date du devis auquel elle fait
 > suite, même si vous le supprimez.
+
+## Les textes de l'écran de 2c-5b, le 01/01/2027
+
+Quatre captures (la confirmation, le brouillon préparé, la fiche de l'ancien,
+« Mes devis ») et cinq phrases lui ont été montrées le 30/12/2026 ; à « Ces
+textes vous conviennent-ils ? », sa réponse, mot pour mot : « oui les textes me
+vont, j'attend ton retour ».
+
+Ce que cela couvre : ce que les captures portent, et ces cinq phrases —
+« … si votre client l’a déjà, il peut encore l’accepter jusqu’au …, et vous
+restez tenu par lui. » ; les réponses non reprises, en haut du brouillon ; le
+refus d'un devis noté accepté (`OP036_accepte`) ; le refus d'un blocage
+(`OP036_blocage`) ; « Une version plus récente est validée (n° …)… ».
+
+Ce que cela ne couvre PAS, parce qu'il ne l'a pas vu : la nouvelle fin de la
+confirmation « Valider et numéroter » (« … vous ferez une nouvelle version, avec
+un autre numéro… »), « Opus n’a pas pu vérifier si toutes les réponses du devis
+n° … ont été reprises. », « Le devis n° …, auquel celui-ci fait suite, est noté
+accepté. », les autres refus d'OP036, les phrases d'une coupure réseau, et les
+textes de 2c-5a. Il les verra, pour la plupart, à l'essai sur l'iPhone.
+
+Ce n'est pas un accord pour la migration B : elle se demande à part, Opus fermé
+sur les deux iPhone.
