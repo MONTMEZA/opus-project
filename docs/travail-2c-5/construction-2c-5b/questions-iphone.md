@@ -32,13 +32,13 @@ redonnés, même si vous supprimez les deux devis à la fin. Le prochain numéro
 votre compte est `DEV-2027-0001` (le compte repart à 1 chaque 1er janvier) ; le
 second devis prend `DEV-2027-0002`. C'est normal.
 
-**Votre attestation décennale.** Celle qui est rangée dans Opus ne sera
-probablement plus valable le jour de cet essai. Pour cet essai, répondez
+**Votre attestation décennale.** Celle qui est rangée dans Opus n'est plus valable,
+sauf si vous en avez rangé une nouvelle depuis. Pour cet essai, répondez
 **« Non »** à « Ces travaux peuvent-ils engager votre garantie décennale ? », dans
-« Le chantier » : le devis se validera, qu'elle soit finie ou non. Pour vos vrais
-devis, c'est urgent : une fois l'attestation finie, un devis qui ne répond pas
-« Non » à cette question ne se valide plus. Demandez la nouvelle attestation à
-votre assureur dès maintenant, et rangez-la dans « Mon entreprise ».
+« Le chantier » : le devis se validera dans les deux cas. Pour vos vrais devis,
+c'est urgent : tant que la nouvelle n'est pas rangée, un devis qui ne répond pas
+« Non » à cette question ne se valide pas. Demandez-la à votre assureur dès
+maintenant, et rangez-la dans « Mon entreprise ».
 
 **Le devis d'essai.** « Mes devis » → « Nouveau devis » — jamais un de vos vrais
 brouillons. Mettez-y au moins deux lignes de travaux, de noms différents, et
@@ -160,8 +160,9 @@ seraient un défaut grave ; à la 11, « il manque … » est la famille du 21/1
 **Changé le 01/01/2027** : les deux numéros (`DEV-2027-0001` et `DEV-2027-0002` ;
 relevé par la forme le jour même : aucun compteur 2027 sur la vraie base, son
 compteur 2026 vaut toujours 2), et le paragraphe de l'attestation, relevée par la
-forme, sans en recopier la date : elle ne vaudra plus le jour de l'essai. « Non » à
-la question décennale ne laisse AUCUN point dans les deux cas ; « Oui », ou pas de
-réponse, en laisse un dès qu'elle est finie (MESURÉ avec la vraie
-`motifs_refus_remise`, sur un PostgreSQL 16 privé, la veille et le jour de la fin).
-Les quatorze questions n'ont pas bougé d'un mot.
+forme, sans en recopier la date : elle ne vaut plus. À relire le jour où on les pose :
+s'il en a rangé une nouvelle, sa première phrase reste vraie. « Non » à la question
+décennale ne laisse AUCUN point dans les deux cas ; « Oui », ou pas de réponse, en
+laisse un dès qu'elle est finie (MESURÉ avec la vraie `motifs_refus_remise`, sur un
+PostgreSQL 16 privé : le dernier jour de l'attestation, puis le lendemain). Les
+quatorze questions n'ont pas bougé d'un mot.

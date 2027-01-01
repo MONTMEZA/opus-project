@@ -15,7 +15,7 @@ répétition tourne sur un atelier local (§ 9). Les outils sont dans
 | | quoi | par où |
 |---|---|---|
 | a | **l'accord du propriétaire**, Opus FERMÉ sur les DEUX iPhone (le sien, celui de son frère) jusqu'à la fin du § 6 : une seule ouverture change le relevé de fin | la conversation |
-| b | la **migration B** (section 58, 24 ordres) appliquée et relevée | `PLAN-2C-5B.md` § 5, `relecture-base.md` § 5 |
+| b | la **migration B** (section 58, 24 ordres) appliquée et relevée | `../migration-2c-5b/LISEZ-MOI.md`, gestes 1 à 6 (cet essai est le 7) |
 | c | **l'heure** : au moins **90 minutes avant minuit à Paris** (`0-avant` le refuse sinon). L'essai tient dans un seul jour, celui de Paris : les validités, les accords notés et les numéros s'y comptent. Lire `date` avant de commencer : cette machine s'ENDORT parfois des heures sans redémarrer (§ 8) | — |
 | d | la **clé publiable** | `SupabaseLecture.get_publishable_keys`, posée au § 2, jamais dans le journal ni dans le dépôt |
 | e | le SQL des **deux preuves SIRET d'essai**, qui ne touche que ces deux lignes | `Supabase.execute_sql` (§ 3) — le seul geste d'écriture hors de l'application |
@@ -221,12 +221,15 @@ un faux serveur pour les comptes, le stockage et la fonction `compte`.
 | l'essai entier d'un trait, l'orchestrateur joué par `local/repeter.sh` | **224 vérifications justes sur 224**, puis 44 (les relevés) et 13 (le journal) ; 6 min 08 s ; 878 requêtes, dont 148 écritures au corps gardé |
 | **le même, en 2027** (le 02/01 à 0 h 06 à Paris, encore le 01/01 en UTC) | 224 sur 224, puis 44 et 13 ; 5 min 46 s ; 878 requêtes. Six numéros, de `DEV-2027-0001` à `DEV-2027-0006` ; les jours sont ceux de Paris (validé le 02/01/2027, valable jusqu'au 16/02/2027). Lancée à 23 h 36 puis à 0 h 05, elle avait été REFUSÉE, comme prévu |
 | **les deux relevés, et les cinq requêtes du § 7, sur la VRAIE base**, en lecture seule (01/01/2027) | tous passent par `SupabaseLecture` ; la cellule collée telle quelle se lit (`0-depart` : 3 sur 3, une fois `migration_2c5b` vraie — elle est fausse tant que la migration B n'est pas posée). Aucun compte `e2c5b-…`, les deux SIREN fictifs libres, et les **deux preuves SIRET d'essai sont là**, expirées, l'une avec un n° de TVA publié |
-| **quatorze coupures** (`repeter.sh coupures`) : le lanceur, le navigateur et Expo tués, `/dev/shm` vidé, au milieu de neuf pas et du ménage | tout reprend ; les 224 vérifications ont TOUTES été jouées ; 13 min 39 s |
+| **quatorze coupures** (`repeter.sh coupures`) : le lanceur, le navigateur et Expo tués, `/dev/shm` vidé, au milieu de neuf pas et du ménage | tout reprend ; les 224 vérifications ont TOUTES été jouées ; 13 min 39 s ; rejouées en 2027 : de même, 11 min 26 s |
 | deux abandons : les preuves SIRET oubliées ; l'essai arrêté au milieu des devis | le ménage prouvé, les secrets effacés, le code 1 |
 | **la base cassée de 25 façons** (`contre-epreuves.sh base`) | chacune vue, sous l'identifiant attendu |
 | **l'application cassée de 5 façons** (`… application`) | chacune vue, sous l'identifiant attendu |
 | le journal abîmé de 8 façons (`… journal`) | chacune vue |
 | une variable oubliée (sept façons), les scripts lancés depuis le dépôt | rien ne part |
+
+Les trois contre-épreuves et les deux abandons n'ont pas été rejoués en 2027 : aucun
+script n'a changé depuis.
 
 Trois vérifications étaient AVEUGLES, et ce sont les contre-épreuves qui l'ont dit :
 la RLS à l'insertion (une ligne relue est refusée par la règle de LECTURE, avec la même
