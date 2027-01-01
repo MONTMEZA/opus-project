@@ -1,6 +1,7 @@
 # L'essai de 2c-5b (« Faire une nouvelle version ») sur la vraie base — mode d'emploi
 
-Préparé et répété le 30/12/2026. **Rien n'a touché la vraie base** : la
+Préparé et répété le 30/12/2026 ; refermé et répété de nouveau en 2027 (le 02/01 à
+Paris), sans qu'un script ait eu à changer. **Rien n'a touché la vraie base** : la
 répétition tourne sur un atelier local (§ 9). Les outils sont dans
 `outils.tar.gz` ; la copie de TRAVAIL, où l'on lance tout, est
 `/tmp/claude-0/s/356276643999/scratchpad/essai-2c-5b/` (`W` ci-dessous).
@@ -15,12 +16,16 @@ répétition tourne sur un atelier local (§ 9). Les outils sont dans
 |---|---|---|
 | a | **l'accord du propriétaire**, Opus FERMÉ sur les DEUX iPhone (le sien, celui de son frère) jusqu'à la fin du § 6 : une seule ouverture change le relevé de fin | la conversation |
 | b | la **migration B** (section 58, 24 ordres) appliquée et relevée | `PLAN-2C-5B.md` § 5, `relecture-base.md` § 5 |
-| c | **l'heure** : au moins **90 minutes avant minuit à Paris** (`0-avant` le refuse sinon). L'essai tient dans un seul jour, donc dans une seule ANNÉE : autour du 1er janvier, ne pas le commencer le soir | — |
+| c | **l'heure** : au moins **90 minutes avant minuit à Paris** (`0-avant` le refuse sinon). L'essai tient dans un seul jour, celui de Paris : les validités, les accords notés et les numéros s'y comptent. Lire `date` avant de commencer : cette machine s'ENDORT parfois des heures sans redémarrer (§ 8) | — |
 | d | la **clé publiable** | `SupabaseLecture.get_publishable_keys`, posée au § 2, jamais dans le journal ni dans le dépôt |
 | e | le SQL des **deux preuves SIRET d'essai**, qui ne touche que ces deux lignes | `Supabase.execute_sql` (§ 3) — le seul geste d'écriture hors de l'application |
 | f | les relevés de départ et de fin | `SupabaseLecture.execute_sql` (§ 3 et § 6) |
 | g | **les journaux du serveur, LE JOUR MÊME** : Supabase ne les garde qu'un jour (le contrôle de 2c-5a est arrivé trop tard) | `SupabaseLecture.query_logs` (§ 7) |
 | h | le contrôle du journal par un **second agent**, le jour même | § 7 |
+
+La machine doit porter `node_modules` dans le dépôt (sur une machine neuve :
+`npm ci`) et le Chromium de Playwright (`/opt/pw-browsers`). PostgREST et
+PostgreSQL ne servent qu'à l'atelier (§ 9).
 
 ## 2. Poser les réglages, UNE fois
 
@@ -86,7 +91,10 @@ Il joue dans l'ordre, s'arrête au PREMIER échec, et note ce qui est fait.
 Les faits « non repris » (bâtiment neuf, « À la signature », urgences) se jugent à
 l'ÉCRAN et dans `rangement_du_devis` : `refaire_devis` ne les rend plus.
 
-A prend **six numéros DEV à lui**, jamais ceux du propriétaire.
+A prend **six numéros DEV à lui**, sur SON compteur : de `DEV-2027-0001` à
+`DEV-2027-0006` en 2027 (les scripts lisent l'année au calendrier de Paris, aucun ne
+l'écrit). Ceux du propriétaire ne bougent pas : son compteur est dans les empreintes
+du relevé (`devis_compteurs`).
 
 ## 5. Le ménage — TOUJOURS, où que l'essai se soit arrêté
 
@@ -170,6 +178,7 @@ demander aussi SON relevé de fin.
 | « le clone n'a pas le code du HEAD du dépôt » | un commit a changé `src/` pendant l'essai : `./scripts/expo.sh arreter`, puis reprendre — et le DIRE au compte rendu |
 | « le serveur des comptes demande d'attendre (429) » | l'essai fait une trentaine de connexions, et Supabase les compte par adresse : le script attend une minute et redemande, tout seul. AU NAVIGATEUR (« connexion impossible ») : attendre cinq minutes, reprendre |
 | « trop près de minuit », « moins de quinze minutes avant minuit » | attendre minuit passé ; `0-depart` n'est pas rejoué. Un pas refait le lendemain le dit |
+| l'heure saute de plusieurs heures entre deux lignes | la machine s'est ENDORMIE (le 01/01/2027, de 14 h 46 à 22 h 36 UTC, sans redémarrer). Lire `date` : s'il reste moins de quinze minutes avant minuit, attendre ; si les preuves SIRET ont passé leurs huit heures et que A et B ne sont pas encore nés, rejouer leur SQL (§ 3) ; puis la même commande |
 | un appui au navigateur qui ne prend pas | l'écran est dans `/dev/shm/essai2c5b/exception-*.png` : à regarder, jamais à garder (ce peut être le Fil, donc de vraies publications). Reprendre |
 
 **Après un redémarrage de la machine** : `/dev/shm` est vide, `W` est resté. Rien à
@@ -210,9 +219,11 @@ un faux serveur pour les comptes, le stockage et la fonction `compte`.
 | | résultat |
 |---|---|
 | l'essai entier d'un trait, l'orchestrateur joué par `local/repeter.sh` | **224 vérifications justes sur 224**, puis 44 (les relevés) et 13 (le journal) ; 6 min 08 s ; 878 requêtes, dont 148 écritures au corps gardé |
+| **le même, en 2027** (le 02/01 à 0 h 06 à Paris, encore le 01/01 en UTC) | 224 sur 224, puis 44 et 13 ; 5 min 46 s ; 878 requêtes. Six numéros, de `DEV-2027-0001` à `DEV-2027-0006` ; les jours sont ceux de Paris (validé le 02/01/2027, valable jusqu'au 16/02/2027). Lancée à 23 h 36 puis à 0 h 05, elle avait été REFUSÉE, comme prévu |
+| **les deux relevés, et les cinq requêtes du § 7, sur la VRAIE base**, en lecture seule (01/01/2027) | tous passent par `SupabaseLecture` ; la cellule collée telle quelle se lit (`0-depart` : 3 sur 3, une fois `migration_2c5b` vraie — elle est fausse tant que la migration B n'est pas posée). Aucun compte `e2c5b-…`, les deux SIREN fictifs libres, et les **deux preuves SIRET d'essai sont là**, expirées, l'une avec un n° de TVA publié |
 | **quatorze coupures** (`repeter.sh coupures`) : le lanceur, le navigateur et Expo tués, `/dev/shm` vidé, au milieu de neuf pas et du ménage | tout reprend ; les 224 vérifications ont TOUTES été jouées ; 13 min 39 s |
 | deux abandons : les preuves SIRET oubliées ; l'essai arrêté au milieu des devis | le ménage prouvé, les secrets effacés, le code 1 |
-| **la base cassée de 24 façons** (`contre-epreuves.sh base`) | chacune vue, sous l'identifiant attendu |
+| **la base cassée de 25 façons** (`contre-epreuves.sh base`) | chacune vue, sous l'identifiant attendu |
 | **l'application cassée de 5 façons** (`… application`) | chacune vue, sous l'identifiant attendu |
 | le journal abîmé de 8 façons (`… journal`) | chacune vue |
 | une variable oubliée (sept façons), les scripts lancés depuis le dépôt | rien ne part |
@@ -229,7 +240,10 @@ formes de leurs refus sont celles mesurées sur la vraie base du 07/12 au 28/12.
 
 Pour le refaire : PostgREST 12.2.12
 (`https://github.com/PostgREST/postgrest/releases/download/v12.2.12/postgrest-v12.2.12-linux-static-x86-64.tar.xz`,
-SHA-256 du programme `16dbc82f…376cec1`) dans `/dev/shm/e2c5b/dl/postgrest`, puis
+SHA-256 du programme
+`16dbc82fd830db6a28a03231ec99fcd28139fd4558bebe402586d9534376cec1` ; une copie a
+survécu dans `/tmp/claude-0/s/356276643999/scratchpad/dl/ex/postgrest`) dans
+`/dev/shm/e2c5b/dl/postgrest`, exécutable, puis
 `./local/repeter.sh`, `./local/repeter.sh coupures`, `./local/contre-epreuves.sh`.
 
 ## 10. Ce que cet essai ne peut PAS prouver — à écrire au compte rendu
