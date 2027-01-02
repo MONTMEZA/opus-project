@@ -118,9 +118,12 @@ export function finEchueDeLAttestation(assurances, jour = jourDuTelephone(), { p
 ### 2.2 Chaque combinaison
 
 MESURÉ : 14 situations × 3 réponses = 42, par la vraie `composerLApercu`, le vrai miroir et
-`piecesCiteesParLaPage`, sur une photo rendue par la vraie base. La colonne « base » est
-celle de la lecture 1 (mesurée par la vraie fonction). « Passe » : aucun point au rang 11,
-aucun crochet de plus, le bouton « Valider et numéroter » est là.
+`piecesCiteesParLaPage`, sur une photo rendue par la vraie fonction SQL
+(`cas-instantane.json`, cas 1). La colonne « base » est
+celle de la lecture 1 (mesurée par la vraie fonction). « Passe » : aucun point au rang 11
+et aucun crochet de plus (MESURÉ) — donc le bouton « Valider et numéroter » est là (DÉDUIT
+des règles 6 et 9 de `peutValider` ; la lecture 2 l'a joué sur ses propres 42 cases). En
+tout : 30 cases passent, 12 bloquent.
 
 **« Oui », ou pas de réponse :**
 
@@ -189,7 +192,7 @@ l'en-tête de « Mon entreprise » ne doit pas bouger.
 - elle reste vraie si l'ancien est refusé, fini ou supprimé : la base a copié son numéro
   et son jour ;
 - MESURÉ (Chromium, à l'échelle de l'iPhone) : 6 exemples × 3 présentations × avec et sans
-  logo = **36 pages jugées avec la phrase ET des assurances finies, aucune page de plus** ;
+  logo = **36 devis composés avec la phrase ET des assurances finies : aucune page de plus** ;
   la phrase tient sur une ligne.
 
 ---
@@ -311,7 +314,8 @@ dépend.
 *Preuves, par un script, chiffres dans le message du commit* : (a) recomposé sous l'ancien
 numéro, chaque document SANS assurance finie et sans version égale l'ancien ; (b) les pages
 changent dans les sept cas nommés au §1 et, parmi ceux de E0, dans ceux qui portent une
-assurance finie, **et nulle part ailleurs** ; (c) la parité à zéro écart ; (d) H.6 vert, aucun code changé.
+assurance finie, **et nulle part ailleurs** ; (c) la parité à zéro écart ; (d) H.6 vert,
+aucun code changé.
 
 ### E3 — L'alerte, l'envoi
 
@@ -334,6 +338,11 @@ assurance finie, **et nulle part ailleurs** ; (c) la parité à zéro écart ; (
   `alerte={avis.some((a) => a.alerte)}` aux deux lignes.
 - **L'envoi** : deux textes (§6). `alerteDecennale` et `piecesADonner` inchangées.
 - **La démonstration** suit toute seule (le miroir) ; ses données ne changent pas.
+- **Rien n'est à écrire au même moment dans deux fichiers** : le fait naît dans la
+  composition, et la feuille, le dépliant et la page le LISENT. Seul l'avis B le recalcule
+  (`finEchueDeLAttestation`, sur les assurances que l'écran tient) : « Pour le remettre »
+  parle avant qu'un aperçu existe. Si les assurances n'ont pas été lues, il se tait — la
+  feuille, elle, ne se trompe pas.
 
 ### E4 — Les contrôles restants, l'ensemble
 
@@ -456,7 +465,7 @@ refuse nommée** (un plantage ne compte pas). Ceux marqués B se jouent aussi pa
 |---|---|---|
 | S1 B | `v_att_echue` jamais lue (finie bloque encore) | parité, 49-remise 21 |
 | S2 B | `v_dec_sans_date is true or` retiré : finie + sans date passe | cas 113 et 243, 49-remise 21 b |
-| S3 B | `<=` au lieu de `<` : finit aujourd'hui = finie | la combinaison « finit aujourd'hui », 49-remise |
+| S3 B | `>` au lieu de `>=` : une attestation qui finit AUJOURD'HUI bloque | la combinaison « finit aujourd'hui », 49-remise |
 | S4 B | `current_date` (UTC) au lieu du jour de Paris | 21 b récrit |
 | S5 B | le filtre « décennale » retiré : une RC pro finie compte | cas 242, 49-remise |
 | S6 B | le filtre de l'entreprise retiré | 49-remise, l'enveloppe `security definer` |
@@ -506,6 +515,9 @@ refuse nommée** (un plantage ne compte pas). Ceux marqués B se jouent aussi pa
 | S50 B | rien de joint se valide | essai 55 (OP030) |
 | S51 | la mesure de la section neuve neutralisée (`return` en tête) | la forme figée de la section (leçon T-C2) |
 | S52 | « Expirée », « garantie » ou « artisan » dans un texte neuf | les règles de mots |
+
+Et une **mutation équivalente, à ne pas prendre pour un trou** : `<=` au lieu de `<` dans
+`v_att_echue` (une attestation qui finit aujourd'hui est déjà « valable », lue avant).
 
 Plus **huit neutralisations** (S1, S13, S19, S23, S24, S29, S42, S45 : le défaut posé ET
 sa vérification retirée), pour savoir lesquelles n'ont qu'une garde.
