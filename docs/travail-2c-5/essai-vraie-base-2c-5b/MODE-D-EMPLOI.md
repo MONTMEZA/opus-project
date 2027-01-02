@@ -1,7 +1,8 @@
 # L'essai de 2c-5b (« Faire une nouvelle version ») sur la vraie base — mode d'emploi
 
-Préparé et répété le 30/12/2026 ; refermé et répété de nouveau en 2027 (le 02/01 à
-Paris), sans qu'un script ait eu à changer. **Rien n'a touché la vraie base** : la
+Préparé et répété le 30/12/2026, répété de nouveau en 2027 ; corrigé et entièrement
+rejoué le 02/01/2027 : le lanceur voit désormais une machine qui s'endort, et un
+ménage coupé au mauvais moment se répare. **Rien n'a touché la vraie base** : la
 répétition tourne sur un atelier local (§ 9). Les outils sont dans
 `outils.tar.gz` ; la copie de TRAVAIL, où l'on lance tout, est
 `/tmp/claude-0/s/356276643999/scratchpad/essai-2c-5b/` (`W` ci-dessous).
@@ -107,8 +108,9 @@ pendant qu'ils existent), relit EN BASE tous les identifiants à chercher ensuit
 les versions, que l'application nomme elle-même, comprises —, écrit
 `releves/3-fin-identifiants.sql`, puis supprime P, B et A par le chemin de
 l'application (`preparer_suppression_compte`, puis la fonction `compte`), et
-vérifie que chacun ne se connecte plus. Un journal en défaut n'arrête jamais le
-ménage. Relancé, il reprend compte par compte.
+vérifie que chacun ne se connecte plus : un compte n'est noté « fait » qu'une fois
+cette connexion refusée. Un journal en défaut n'arrête jamais le ménage. Relancé, il
+reprend compte par compte.
 
 ## 6. La fin
 
@@ -123,7 +125,8 @@ empreintes de lignes, chaque espace du stockage), juge les dix lignes du relevé
 identifiants, contrôle le journal une dernière fois (dont : les 224 vérifications de
 la répétition ont TOUTES été jouées, `scripts/attendus.json`), arrête Expo par son
 numéro, archive, et **n'efface les secrets que si le ménage est prouvé** ; sinon il
-dit ce qui manque et les garde. Une ligne `fin.table.siret_limites` ou
+dit ce qui manque et les garde. `journal.fin.sommeils` liste les sommeils de la
+machine, s'il y en a eu : au compte rendu. Une ligne `fin.table.siret_limites` ou
 `fin.preuves_essai` différente est normale : elle est observée, pas jugée.
 
 Copier `W/livrable/journal.tar.gz` dans ce dossier et le commiter : le journal, les
@@ -173,7 +176,7 @@ demander aussi SON relevé de fin.
 | ce qu'on lit | ce que c'est |
 |---|---|
 | `p1.refaire_devis` en **404** (PGRST202) | PostgREST n'a pas rechargé son cache après la migration : attendre une minute, reprendre |
-| « inscription de A refusée » | les preuves SIRET n'ont pas été réécrites (§ 3), ou ont expiré (huit heures) : rejouer leur SQL |
+| « inscription de A refusée » | les preuves SIRET n'ont pas été réécrites (§ 3), ou ont expiré (huit heures) : rejouer leur SQL. L'inscription refusée a laissé un **500** au journal (c'est ainsi que le serveur des comptes dit un refus de la base) : `journal.fin.5xx` rougira à la fin, et `fin` rendra 1. C'est attendu : le dire au compte rendu, rien à rejouer |
 | « la page de … ne répond pas », « Expo … » | `./scripts/expo.sh arreter`, puis reprendre |
 | « le clone n'a pas le code du HEAD du dépôt » | un commit a changé `src/` pendant l'essai : `./scripts/expo.sh arreter`, puis reprendre — et le DIRE au compte rendu |
 | « le serveur des comptes demande d'attendre (429) » | l'essai fait une trentaine de connexions, et Supabase les compte par adresse : le script attend une minute et redemande, tout seul. AU NAVIGATEUR (« connexion impossible ») : attendre cinq minutes, reprendre |
@@ -219,18 +222,20 @@ un faux serveur pour les comptes, le stockage et la fonction `compte`.
 
 | | résultat |
 |---|---|
-| l'essai entier d'un trait, l'orchestrateur joué par `local/repeter.sh` | **224 vérifications justes sur 224**, puis 44 (les relevés) et 13 (le journal) ; 6 min 08 s ; 878 requêtes, dont 148 écritures au corps gardé |
-| **le même, en 2027** (le 02/01 à 0 h 06 à Paris, encore le 01/01 en UTC) | 224 sur 224, puis 44 et 13 ; 5 min 46 s ; 878 requêtes. Six numéros, de `DEV-2027-0001` à `DEV-2027-0006` ; les jours sont ceux de Paris (validé le 02/01/2027, valable jusqu'au 16/02/2027). Lancée à 23 h 36 puis à 0 h 05, elle avait été REFUSÉE, comme prévu |
+| l'essai entier d'un trait, l'orchestrateur joué par `local/repeter.sh` | **224 vérifications justes sur 224**, puis 44 (les relevés) et 13 (le journal) ; 5 min 34 s ; 878 requêtes, dont 148 écritures (le 30/12/2026, avant les corrections : de même) |
+| **le même à 0 h 06 à Paris** (le 02/01/2027, encore le 01/01 en UTC), avant les corrections | 224 sur 224, puis 44 et 13. Six numéros, de `DEV-2027-0001` à `DEV-2027-0006` ; les jours sont ceux de Paris (validé le 02/01/2027, valable jusqu'au 16/02/2027). Lancée à 23 h 36 puis à 0 h 05, elle avait été REFUSÉE, comme prévu |
+| **minuit, pour CHAQUE pas** (l'horloge du lanceur posée à 23 h 50, 23 h 46, 23 h 45, 23 h 40, 0 h 02 et midi, à Paris) | refusé à 23 h 46 et 23 h 50 (code 3, rien n'est parti), permis aux quatre autres ; le ménage, à 23 h 55, n'est pas refusé. Éprouvé devant le premier pas ; la même ligne garde les treize autres |
+| **une machine qui s'ENDORT** (`repeter.sh sommeil`) : les preuves SIRET expirées au départ, puis tout ce qui est local gelé six fois, de 75 à 200 s, avec des jetons de deux minutes et demie | 23 min. Preuves expirées : aucun compte ne naît, code 3. Six sommeils vus, dits et notés ; trois arrêts sur « JWT expired » et un ménage coupé, chaque fois repris par la MÊME commande ; les 224 vérifications jouées, les relevés 44 sur 44, le journal 12 sur 13 — le seul défaut nommé est le 500 des preuves expirées (§ 8). La première fois, elle a trouvé un défaut des outils : endormi entre la suppression d'un compte et la preuve qu'il ne se connecte plus, le ménage notait ce compte « fait », et le relancer ne réparait rien |
 | **les deux relevés, et les cinq requêtes du § 7, sur la VRAIE base**, en lecture seule (01/01/2027) | tous passent par `SupabaseLecture` ; la cellule collée telle quelle se lit (`0-depart` : 3 sur 3, une fois `migration_2c5b` vraie — elle est fausse tant que la migration B n'est pas posée). Aucun compte `e2c5b-…`, les deux SIREN fictifs libres, et les **deux preuves SIRET d'essai sont là**, expirées, l'une avec un n° de TVA publié |
-| **quatorze coupures** (`repeter.sh coupures`) : le lanceur, le navigateur et Expo tués, `/dev/shm` vidé, au milieu de neuf pas et du ménage | tout reprend ; les 224 vérifications ont TOUTES été jouées ; 13 min 39 s ; rejouées en 2027 : de même, 11 min 26 s |
+| **quatorze coupures** (`repeter.sh coupures`) : le lanceur, le navigateur et Expo tués, `/dev/shm` vidé, au milieu de neuf pas et du ménage | tout reprend ; les 224 vérifications ont TOUTES été jouées ; 10 min 54 s (le 30/12/2026 et le 01/01/2027 : de même) |
 | deux abandons : les preuves SIRET oubliées ; l'essai arrêté au milieu des devis | le ménage prouvé, les secrets effacés, le code 1 |
 | **la base cassée de 25 façons** (`contre-epreuves.sh base`) | chacune vue, sous l'identifiant attendu |
-| **l'application cassée de 5 façons** (`… application`) | chacune vue, sous l'identifiant attendu |
+| **l'application cassée de 5 façons** (`… application`) | chacune vue, sous l'identifiant attendu (une première passe en avait vu quatre : l'atelier avait rendu un 503 juste après une remise en état, `local/photo.sh` attend maintenant de vraies lectures) |
 | le journal abîmé de 8 façons (`… journal`) | chacune vue |
-| une variable oubliée (sept façons), les scripts lancés depuis le dépôt | rien ne part |
+| un réglage absent ou faux (sept façons), les scripts lancés depuis le dépôt — rejoué SANS réseau | code 2, rien ne part |
 
-Les trois contre-épreuves et les deux abandons n'ont pas été rejoués en 2027 : aucun
-script n'a changé depuis.
+Sauf mention contraire, chaque ligne est du 02/01/2027, avec les outils de cette
+archive : tout a été rejoué après la correction du lanceur et du ménage.
 
 Trois vérifications étaient AVEUGLES, et ce sont les contre-épreuves qui l'ont dit :
 la RLS à l'insertion (une ligne relue est refusée par la règle de LECTURE, avec la même
@@ -248,7 +253,8 @@ SHA-256 du programme
 `16dbc82fd830db6a28a03231ec99fcd28139fd4558bebe402586d9534376cec1` ; une copie a
 survécu dans `/tmp/claude-0/s/356276643999/scratchpad/dl/ex/postgrest`) dans
 `/dev/shm/e2c5b/dl/postgrest`, exécutable, puis
-`./local/repeter.sh`, `./local/repeter.sh coupures`, `./local/contre-epreuves.sh`.
+`./local/repeter.sh`, `… coupures`, `… sommeil`, `… abandon1`, `… abandon2`, puis
+`./local/contre-epreuves.sh preparer`, `journal`, `base`, `application`.
 
 ## 10. Ce que cet essai ne peut PAS prouver — à écrire au compte rendu
 
