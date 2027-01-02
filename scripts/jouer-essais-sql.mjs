@@ -1253,8 +1253,11 @@ const COMME_V = ['begin', 'set local role authenticated', `set local request.jwt
 /* L'empreinte se LIT dans la session (critique m-4 : un prototype la portait
    en dur, et elle porte le jour et l'année). Les arguments sont évalués AVANT
    l'appel : l'aperçu est calculé sur le cliché de la session, avant toute
-   attente de verrou. */
-const validerV = (d) => `select public.valider_devis('${d}', public.apercu_du_devis('${d}') ->> 'empreinte', 5, 6)`;
+   attente de verrou. La PAIRE (composition, gabarit) se lit de même dans
+   `rendus_acceptes()` (2c-5c, E0a) : une version de la page qui monte ne
+   touche pas ces procédures. */
+const validerV = (d) => `select public.valider_devis('${d}', public.apercu_du_devis('${d}') ->> 'empreinte', r.composition, r.gabarit) `
+  + 'from jsonb_to_record(public.rendus_acceptes() -> 0) as r(composition integer, gabarit integer)';
 const ligneV = `insert into public.devis_lignes (devis_id, ordre, type, designation, quantite_milliemes, unite, `
   + `prix_unitaire_centimes, taux_tva_centiemes, generation) values ('${V_D1}', 2000, 'poste', `
   + `'Ligne écrite pendant la validation', 1000, 'u', 1000, 0, 100)`;

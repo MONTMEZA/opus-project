@@ -2006,14 +2006,15 @@ valeurs-jugees: 473
 | — | t
 |
 | ROLLBACK
-| --- 21 b. LE JOUR DE PARIS, ÉPROUVÉ ET NON LU (relecture BASE, M5) — la fonction tourne sous un AUTRE fuseau :
-|           Kiritimati (UTC+14), une attestation valable jusqu’au jour de Paris → — ; puis UTC−12 (Etc/GMT+12), une
-|           attestation qui finissait HIER à Paris → devis_attestation. Avec `current_date`, l’un des deux rougit À TOUTE
-|           HEURE : le premier quand Paris a passé midi environ, le second avant (attendu : t, —, devis_attestation, t)
+| --- 21 b. LE JOUR DE PARIS, ÉPROUVÉ ET NON LU (relecture BASE, M5) — la fonction tourne sous un AUTRE fuseau, une
+|           attestation SANS DATE jointe à côté : Kiritimati (UTC+14), l’autre finit AUJOURD’HUI à Paris → — ; puis UTC−12
+|           (Etc/GMT+12), l’autre finissait HIER à Paris → devis_attestation_date. Avec `current_date`, l’un des deux rougit
+|           À TOUTE HEURE : le premier quand Paris a passé midi environ, le second avant (attendu : t, —, devis_attestation_date, t)
 | BEGIN
 | INSERT 0 1
 | INSERT 0 1
 | DELETE 1
+| INSERT 0 1
 | INSERT 0 1
 | SET
 | SET
@@ -2043,7 +2044,7 @@ valeurs-jugees: 473
 |
 | cles | motifs_attendu_t
 | ----
-| devis_attestation | t
+| devis_attestation_date | t
 |
 | la_paire_departage_a_cette_heure_attendu_t
 | ----

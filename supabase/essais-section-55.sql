@@ -52,7 +52,8 @@
 --        remettre » dans l'ordre de `motifs_refus_remise` ;
 --    2   A valide D1 (committé) : le numéro de l'année de Paris, rang 1 ; le
 --        devis « remis » et ses quatre colonnes ; le bloc (14 clés, version
---        3, l'empreinte vue, « essai », 5, 6) ; le compteur à 1 ; 2 e et 2 f :
+--        3, l'empreinte vue, « essai », la paire acceptée) ; le compteur à
+--        1 ; 2 e et 2 f :
 --        l'EXPORT de A porte ce bloc et ce compteur, celui de B rien
 --        (relecture CTL-5 : aucun essai n'exécutait le contenu de ces deux
 --        clés) ;
@@ -62,7 +63,7 @@
 --    4   une AUTRE empreinte sur D1 validé : OP003, avec son numéro ;
 --    5   D2 : le rang 2 ;
 --    6   OP028 : (4, 5) ; 6 bis : (5, 5), les versions de l'application
---        d'aujourd'hui, refusées ; (5, 6) accepté ;
+--        d'avant 2c-3b-2, refusées ; la paire acceptée, validée ;
 --    7   OP029 : D3 changé après l'aperçu ;
 --    8   OP030 : « 1 point », puis « 2 points » (DR-M2) ;
 --    9   le figeage, en `authenticated` : le devis, ses lignes (insérer,
@@ -133,6 +134,18 @@
 
 \set QUIET on
 \pset pager off
+
+-- LA PAIRE (composition, gabarit) QUE LA BASE ACCEPTE SE LIT, elle ne s'écrit
+-- pas (2c-5c, E0a) : une version de la page qui monte change
+-- `rendus_acceptes()` seul, et cet essai continue d'éprouver ce qu'il
+-- éprouve. `:RENDU` : les deux nombres, séparés par une virgule ; psql ne
+-- remplace rien à l'intérieur d'une chaîne : dans un `format('…')`, c'est
+-- `%s` et `:'RENDU'`.
+-- Restent écrits EN DUR, exprès : la liste fermée des rendus (cas 1), les
+-- paires REFUSÉES (cas 6, 6 bis et 23 f), et celles qu'une main pose dans
+-- `devis_figes` (cas 9 h, 11 g à 11 h).
+select (r ->> 'composition') || ', ' || (r ->> 'gabarit') as "RENDU"
+  from jsonb_array_elements(public.rendus_acceptes()) r limit 1 \gset
 
 \o /dev/null
 select pg_sleep(case when r.reste < 15 then r.reste + 15 else 0 end)
@@ -362,7 +375,7 @@ set local request.jwt.claim.sub = :A;
 \set QUIET on
 select public.apercu_du_devis(:D1)::text as a1 \gset
 select (:'a1')::jsonb ->> 'empreinte' as e1 \gset
-select public.valider_devis(:D1, :'e1', 5, 6)::text as v1 \gset
+select public.valider_devis(:D1, :'e1', :RENDU)::text as v1 \gset
 \set QUIET off
 \echo '--- 2 a. la réponse : le numéro de l année de Paris, rang 1, pas « déjà » (attendu : t | t | t | t)'
 select (:'v1')::jsonb ->> 'numero' = 'DEV-' || extract(year from now() at time zone 'Europe/Paris')::int || '-0001' as numero_attendu_t,
@@ -377,14 +390,14 @@ select statut = 'remis' as remis_attendu_t,
        remis_le = now() as date_attendu_t,
        generation > 2 as horloge_attendu_t
   from public.devis where id = :D1;
-\echo '--- 2 c. le bloc : 14 clés, version 3, l instantané et l empreinte VUS, « essai », 5, 6, aucun document (attendu : 1 | 14 | t | t | t | t | t | t | t)'
+\echo '--- 2 c. le bloc : 14 clés, version 3, l instantané et l empreinte VUS, « essai », la paire acceptée, aucun document (attendu : 1 | 14 | t | t | t | t | t | t | t)'
 select (select count(*) from public.devis_figes where devis_id = :D1) as blocs_attendu_1,
        (select count(*) from jsonb_object_keys(f.instantane)) as cles_attendu_14,
        f.instantane -> 'version' = '3'::jsonb as version_attendu_t,
        f.instantane = (:'a1')::jsonb -> 'instantane' as instantane_vu_attendu_t,
        f.empreinte = :'e1' as empreinte_vue_attendu_t,
        f.statut_document = 'essai' as essai_attendu_t,
-       f.composition = 5 and f.gabarit = 6 as versions_attendu_t,
+       (f.composition, f.gabarit) = (:RENDU) as versions_attendu_t,
        f.pro_id = :A as entreprise_attendu_t,
        f.document_chemin is null as sans_document_attendu_t
   from public.devis_figes f where f.devis_id = :D1;
@@ -427,7 +440,7 @@ begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
 \set QUIET on
-select public.valider_devis(:D1, :'e1', 5, 6)::text as v1bis \gset
+select public.valider_devis(:D1, :'e1', :RENDU)::text as v1bis \gset
 \set QUIET off
 select (:'v1bis')::jsonb -> 'deja' = 'true'::jsonb as deja_attendu_t,
        (:'v1bis')::jsonb ->> 'numero' = d.numero as meme_numero_attendu_t,
@@ -458,7 +471,7 @@ set local request.jwt.claim.sub = :A;
 select t.code = 'OP003' as code_attendu_t,
        t.message = 'Ce devis est déjà validé (n° ' || d.numero || ') : il ne se modifie plus.' as phrase_numero_attendu_t,
        d.generation = :g1 as rien_recrit_attendu_t
-  from public.essai_55_tente(format('select public.valider_devis(%L, %L, 5, 6)', :D1, :AUCUNE)) t,
+  from public.essai_55_tente(format('select public.valider_devis(%L, %L, %s)', :D1, :AUCUNE, :'RENDU')) t,
        public.devis d where d.id = :D1;
 rollback;
 
@@ -471,7 +484,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = :A;
 \set QUIET on
 select public.apercu_du_devis(:D2) ->> 'empreinte' as e2 \gset
-select public.valider_devis(:D2, :'e2', 5, 6)::text as v2 \gset
+select public.valider_devis(:D2, :'e2', :RENDU)::text as v2 \gset
 \set QUIET off
 select (:'v2')::jsonb ->> 'numero' = 'DEV-' || extract(year from now() at time zone 'Europe/Paris')::int || '-0002' as numero_attendu_t,
        (select rang from public.devis where id = :D2) = 2 as rang_deux_attendu_t,
@@ -512,16 +525,16 @@ rollback;
 \echo '--- 6 bis a. le code et la phrase (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP028' as code_attendu_t,
        :'LAST_ERROR_MESSAGE' = :'PH_OP028' as phrase_attendu_t;
-\echo '--- 6 bis b. D3 avec (5, 6) : validé, le bloc garde 5 et 6 (attendu : t | t)'
+\echo '--- 6 bis b. D3 avec la paire acceptée : validé, le bloc garde les deux nombres (attendu : t | t)'
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
 \set QUIET on
 select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
-select public.valider_devis(:D3, :'e3', 5, 6)::text as v3 \gset
+select public.valider_devis(:D3, :'e3', :RENDU)::text as v3 \gset
 \set QUIET off
 select (:'v3')::jsonb -> 'deja' = 'false'::jsonb as valide_attendu_t,
-       (select composition = 5 and gabarit = 6 from public.devis_figes where devis_id = :D3) as versions_attendu_t;
+       (select (composition, gabarit) = (:RENDU) from public.devis_figes where devis_id = :D3) as versions_attendu_t;
 rollback;
 
 
@@ -537,7 +550,7 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 update public.devis set objet = 'Salle de bain et cuisine', generation = 10 where id = :D3;
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 7 a. le code et la phrase (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP029' as code_attendu_t,
@@ -563,7 +576,7 @@ set local role authenticated;
 \set QUIET off
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 7 b bis. le code et la phrase (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP029' as code_attendu_t,
@@ -582,7 +595,7 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 8 a. le code et la phrase au singulier (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP030' as code_attendu_t,
@@ -597,7 +610,7 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 8 b bis. le code et la phrase au pluriel (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP030' as code_attendu_t,
@@ -699,7 +712,7 @@ set local request.jwt.claim.sub = :A;
 update public.devis set quote_request_id = :QA, sos_request_id = :SQ, generation = 10 where id = :D2;
 \set QUIET on
 select public.apercu_du_devis(:D2) ->> 'empreinte' as e2 \gset
-select public.valider_devis(:D2, :'e2', 5, 6)::text as v2 \gset
+select public.valider_devis(:D2, :'e2', :RENDU)::text as v2 \gset
 \set QUIET off
 \echo '--- 10 a. D2, lié à la demande de P et à l urgence de Q, validé : rang 2 (attendu : t | t | t)'
 select rang = 2 as rang_deux_attendu_t, quote_request_id = :QA as demande_attendu_t, sos_request_id = :SQ as urgence_attendu_t
@@ -732,7 +745,7 @@ select (select count(*) from public.devis_lignes where devis_id = :D2) as lignes
 update public.devis set client_id = :C2, pour_qui_client = :C2, generation = 20 where id = :D3;
 \set QUIET on
 select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
-select public.valider_devis(:D3, :'e3', 5, 6)::text as v3 \gset
+select public.valider_devis(:D3, :'e3', :RENDU)::text as v3 \gset
 \set QUIET off
 \echo '--- 10 f. D3, requalifié sur C2 puis validé, reçoit le rang 3 : le 2 n est jamais redonné (attendu : t | t)'
 select rang = 3 as rang_trois_attendu_t,
@@ -898,7 +911,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = :A;
 \set QUIET on
 select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
-select public.valider_devis(:D3, :'e3', 5, 6) ->> 'numero' as n3 \gset
+select public.valider_devis(:D3, :'e3', :RENDU) ->> 'numero' as n3 \gset
 \set QUIET off
 select :'n3' = 'DEV-' || extract(year from now() at time zone 'Europe/Paris')::int || '-0002' as rang_deux_attendu_t,
        (select f.empreinte = :'e3' from public.devis_figes f where f.devis_id = :D3) as vrai_bloc_attendu_t;
@@ -913,7 +926,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = :B;
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D1, :AUCUNE, 5, 6) is not null as rendu;
+select public.valider_devis(:D1, :AUCUNE, :RENDU) is not null as rendu;
 rollback;
 \echo '--- 12 a bis. le code, la phrase, et AUCUN numéro dans la phrase (attendu : t | t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP027' as code_attendu_t,
@@ -925,7 +938,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = :B;
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :AUCUNE, 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :AUCUNE, :RENDU) is not null as rendu;
 rollback;
 \echo '--- 12 b bis. le code et la phrase (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP027' as code_attendu_t,
@@ -967,7 +980,7 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 13 a. le code et la phrase, qui ne nomme pas le blocage (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP031' as code_attendu_t,
@@ -987,7 +1000,7 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 13 bis a. le code et la phrase (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP031' as code_attendu_t,
@@ -999,7 +1012,7 @@ set local request.jwt.claim.sub = :A;
 update public.devis set quote_request_id = :QA, sos_request_id = :SQ, generation = 10 where id = :D3;
 \set QUIET on
 select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
-select public.valider_devis(:D3, :'e3', 5, 6)::text as v3 \gset
+select public.valider_devis(:D3, :'e3', :RENDU)::text as v3 \gset
 \set QUIET off
 select (:'v3')::jsonb -> 'deja' = 'false'::jsonb as valide_attendu_t;
 rollback;
@@ -1019,7 +1032,7 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 13 quater a. le code et la phrase (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP031' as code_attendu_t,
@@ -1038,7 +1051,7 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 14 a bis. le code et la phrase du LOGO (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP032' as code_attendu_t,
@@ -1055,7 +1068,7 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 14 b bis. le code et la phrase du LOGO (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP032' as code_attendu_t,
@@ -1072,7 +1085,7 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 14 c bis. le code et la phrase du LOGO (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP032' as code_attendu_t,
@@ -1087,7 +1100,7 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 14 d bis. le code et la phrase des AUTRES fichiers, qui nomme « une attestation d assurance » (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP032' as code_attendu_t,
@@ -1101,7 +1114,7 @@ set local request.jwt.claim.sub = :A;
 update public.emetteur set logo_chemin = :LOGO where pro_id = :A;
 \set QUIET on
 select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
-select public.valider_devis(:D3, :'e3', 5, 6)::text as v3 \gset
+select public.valider_devis(:D3, :'e3', :RENDU)::text as v3 \gset
 \set QUIET off
 select (:'v3')::jsonb -> 'deja' = 'false'::jsonb as valide_attendu_t,
        (select instantane -> 'emetteur' ->> 'logo_chemin' = :LOGO from public.devis_figes where devis_id = :D3) as logo_fige_attendu_t;
@@ -1117,7 +1130,7 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 14 g bis. le code et la phrase des AUTRES fichiers (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP032' as code_attendu_t,
@@ -1138,7 +1151,7 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 14 h bis. le code et la phrase du CERTIFICAT (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP032' as code_attendu_t,
@@ -1166,7 +1179,7 @@ select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 \set LAST_ERROR_SQLSTATE ''
 \set LAST_ERROR_MESSAGE ''
-select public.valider_devis(:D3, :'e3', 5, 6) is not null as rendu;
+select public.valider_devis(:D3, :'e3', :RENDU) is not null as rendu;
 rollback;
 \echo '--- 14 i bis. le code et la phrase du JUSTIFICATIF (attendu : t | t)'
 select :'LAST_ERROR_SQLSTATE' = 'OP032' as code_attendu_t,
@@ -1189,7 +1202,7 @@ update public.devis set energie_travaux = array['chaudiere'], energie_sous_trait
        energie_sous_traitants = array['5c550000-0000-4000-8000-000000000001']::uuid[], generation = 10 where id = :D3;
 \set QUIET on
 select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
-select public.valider_devis(:D3, :'e3', 5, 6)::text as v3 \gset
+select public.valider_devis(:D3, :'e3', :RENDU)::text as v3 \gset
 \set QUIET off
 select (:'v3')::jsonb -> 'deja' = 'false'::jsonb as valide_attendu_t,
        (select instantane -> 'labels' -> 0 ->> 'justificatif_chemin' = 'a5500000-0000-4000-8000-00000000000a/certificat.pdf'
@@ -1212,7 +1225,7 @@ rollback;
 \echo '--- 15 b. la validation (attendu : ERROR 42501)'
 begin;
 set local role anon;
-select public.valider_devis(:D1, :AUCUNE, 5, 6) is not null as rendu;
+select public.valider_devis(:D1, :AUCUNE, :RENDU) is not null as rendu;
 rollback;
 \echo '--- 15 c. les blocs (attendu : ERROR 42501)'
 begin;
@@ -1322,11 +1335,11 @@ set local request.jwt.claim.sub = :B;
 select t.code = 'OP027' as code_attendu_t,
        position('instantane_du_devis' in t.contexte) > 0 as contexte_instantane_attendu_t,
        (select count(*) from public.devis_figes) = 0 as rien_de_valide_attendu_t
-  from public.essai_55_tente(format('select public.essai_valider_sans_garde(%L, %L, 5, 6)', :D3, :AUCUNE)) t;
+  from public.essai_55_tente(format('select public.essai_valider_sans_garde(%L, %L, %s)', :D3, :AUCUNE, :'RENDU')) t;
 \echo '--- 17 b. la même, B sur D1 VALIDÉ de A, une empreinte fausse : la phrase porte le numéro de A — il FUIT ; c est ce que la garde protège (attendu : t | t)'
 select t.code = 'OP003' as code_attendu_t,
        t.message = 'Ce devis est déjà validé (n° ' || :'n1_attendu' || ') : il ne se modifie plus.' as numero_fuit_attendu_t
-  from public.essai_55_tente(format('select public.essai_valider_sans_garde(%L, %L, 5, 6)', :D1, :AUCUNE)) t;
+  from public.essai_55_tente(format('select public.essai_valider_sans_garde(%L, %L, %s)', :D1, :AUCUNE, :'RENDU')) t;
 rollback;
 -- 17 c : la chaîne de TROIS copies (le filtre des assurances retiré de
 -- l'instantané ; l'aperçu qui l'appelle ; la validation qui appelle cet
@@ -1352,11 +1365,11 @@ select public.essai_apercu_x(:D3) ->> 'empreinte' as ex \gset
 select jsonb_array_length(public.essai_apercu_x(:D3) -> 'instantane' -> 'assurances') as assurances_vues_attendu_1,
        t.code = 'OP029' as code_attendu_t,
        t.message = :'PH_OP029' as phrase_attendu_t
-  from public.essai_55_tente(format('select public.essai_valider_x(%L, %L, 5, 6)', :D3, :'ex')) t;
+  from public.essai_55_tente(format('select public.essai_valider_x(%L, %L, %s)', :D3, :'ex', :'RENDU')) t;
 reset role;
 \set QUIET on
 select public.essai_apercu_x(:D3) ->> 'empreinte' as ex2 \gset
-select public.essai_valider_x(:D3, :'ex2', 5, 6)::text as vx \gset
+select public.essai_valider_x(:D3, :'ex2', :RENDU)::text as vx \gset
 \set QUIET off
 \echo '--- 17 c bis. l empreinte « sans RLS » (le propriétaire, le jeton de A gardé) : validé, et le bloc porte l assurance de B (attendu : t | 2 | t)'
 select (:'vx')::jsonb -> 'deja' = 'false'::jsonb as valide_attendu_t,
@@ -1404,7 +1417,7 @@ set local request.jwt.claim.sub = :A;
 savepoint s18;
 \set QUIET on
 select public.essai_aper_hiver_avant(:D3) ->> 'empreinte' as eh \gset
-select public.essai_vali_hiver_avant(:D3, :'eh', 5, 6)::text as vh \gset
+select public.essai_vali_hiver_avant(:D3, :'eh', :RENDU)::text as vh \gset
 \set QUIET off
 \echo '--- 18 b. une microseconde avant minuit à Paris, le 31/12/2025 : DEV-2025-0001, remis le 31/12/2025 à Paris (attendu : t | t | t)'
 select (:'vh')::jsonb ->> 'numero' = 'DEV-2025-0001' as numero_2025_attendu_t,
@@ -1414,7 +1427,7 @@ select (:'vh')::jsonb ->> 'numero' = 'DEV-2025-0001' as numero_2025_attendu_t,
 rollback to savepoint s18;
 \set QUIET on
 select public.essai_aper_hiver_minuit(:D3) ->> 'empreinte' as eh \gset
-select public.essai_vali_hiver_minuit(:D3, :'eh', 5, 6)::text as vh \gset
+select public.essai_vali_hiver_minuit(:D3, :'eh', :RENDU)::text as vh \gset
 \set QUIET off
 \echo '--- 18 c. à minuit à Paris : un numéro de 2026, remis le 01/01/2026 à Paris (attendu : t | t | t)'
 select (:'vh')::jsonb ->> 'numero' like 'DEV-2026-%' as numero_2026_attendu_t,
@@ -1427,7 +1440,7 @@ rollback to savepoint s18;
 -- 2c-3a).
 \set QUIET on
 select public.essai_aper_ete_avant(:D3) ->> 'empreinte' as eh \gset
-select public.essai_vali_ete_avant(:D3, :'eh', 5, 6)::text as vh \gset
+select public.essai_vali_ete_avant(:D3, :'eh', :RENDU)::text as vh \gset
 \set QUIET off
 \echo '--- 18 d. en été, une microseconde avant minuit à Paris : remis le 14/07/2025 (attendu : t | t)'
 select (:'vh')::jsonb ->> 'numero' = 'DEV-2025-0001' as numero_2025_attendu_t,
@@ -1436,7 +1449,7 @@ select (:'vh')::jsonb ->> 'numero' = 'DEV-2025-0001' as numero_2025_attendu_t,
 rollback to savepoint s18;
 \set QUIET on
 select public.essai_aper_ete_minuit(:D3) ->> 'empreinte' as eh \gset
-select public.essai_vali_ete_minuit(:D3, :'eh', 5, 6)::text as vh \gset
+select public.essai_vali_ete_minuit(:D3, :'eh', :RENDU)::text as vh \gset
 \set QUIET off
 \echo '--- 18 e. en été, à minuit à Paris : remis le 15/07/2025 (attendu : t | t)'
 select (:'vh')::jsonb ->> 'numero' = 'DEV-2025-0001' as numero_2025_attendu_t,
@@ -1462,20 +1475,20 @@ set local role authenticated;
 set local request.jwt.claim.sub = :A;
 \set QUIET on
 select public.apercu_du_devis(:D2) ->> 'empreinte' as e2 \gset
-select public.valider_devis(:D2, :'e2', 5, 6) ->> 'numero' as n2 \gset
+select public.valider_devis(:D2, :'e2', :RENDU) ->> 'numero' as n2 \gset
 \set QUIET off
 \echo '--- 19 a. D2 validé (rang 2), puis supprimé : le compteur reste à 2 (attendu : DELETE 1)'
 delete from public.devis where id = :D2;
 savepoint s19;
 \set QUIET on
 select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
-select public.essai_valider_max(:D3, :'e3', 5, 6) ->> 'numero' as n3max \gset
+select public.essai_valider_max(:D3, :'e3', :RENDU) ->> 'numero' as n3max \gset
 \set QUIET off
 \echo '--- 19 b. la copie « max(rang) + 1 » REDONNE à D3 le numéro du devis supprimé (attendu : t)'
 select :'n3max' = :'n2' as numero_redonne_attendu_t;
 rollback to savepoint s19;
 \set QUIET on
-select public.valider_devis(:D3, :'e3', 5, 6) ->> 'numero' as n3 \gset
+select public.valider_devis(:D3, :'e3', :RENDU) ->> 'numero' as n3 \gset
 \set QUIET off
 \echo '--- 19 c. la vraie fonction ne le redonne pas : rang 3 (attendu : t | t)'
 select :'n3' <> :'n2' as pas_redonne_attendu_t,
@@ -1531,7 +1544,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = :A;
 \set QUIET on
 select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
-select public.valider_devis(:D3, :'e3', 5, 6)::text as v3 \gset
+select public.valider_devis(:D3, :'e3', :RENDU)::text as v3 \gset
 \set QUIET off
 \echo '--- 21 a. D3 reçoit le rang 10 000, sur cinq chiffres ; devis_remis_check l accepte (attendu : t | t)'
 select rang = 10000 as rang_attendu_t,
@@ -1661,7 +1674,7 @@ update public.emetteur set logo_chemin = 'a5500000-0000-4000-8000-00000000000a/l
 select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 select t.code as code_attendu_aucune
-  from public.essai_55_tente(format('select public.valider_devis(%L, %L, 5, 6)', :D3, :'e3')) t;
+  from public.essai_55_tente(format('select public.valider_devis(%L, %L, %s)', :D3, :'e3', :'RENDU')) t;
 rollback;
 \echo '--- 23 b. un logo PNG de 2 097 152 octets, la borne de l espace logos : D3 validé (attendu : aucune)'
 begin;
@@ -1674,7 +1687,7 @@ update public.emetteur set logo_chemin = :LOGO where pro_id = :A;
 select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 select t.code as code_attendu_aucune
-  from public.essai_55_tente(format('select public.valider_devis(%L, %L, 5, 6)', :D3, :'e3')) t;
+  from public.essai_55_tente(format('select public.valider_devis(%L, %L, %s)', :D3, :'e3', :'RENDU')) t;
 rollback;
 \echo '--- 23 c. l attestation présente dans logos, ABSENTE de documents : refusée (attendu : OP032 | t)'
 begin;
@@ -1687,14 +1700,14 @@ set local request.jwt.claim.sub = :A;
 select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 select t.code as code_attendu_op032, t.message = :'PH_OP032_ATT' as phrase_attendu_t
-  from public.essai_55_tente(format('select public.valider_devis(%L, %L, 5, 6)', :D3, :'e3')) t;
+  from public.essai_55_tente(format('select public.valider_devis(%L, %L, %s)', :D3, :'e3', :'RENDU')) t;
 rollback;
 \echo '--- 23 d. une empreinte VIDE : OP029, jamais une erreur en anglais (attendu : OP029 | t)'
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
 select t.code as code_attendu_op029, t.message = :'PH_OP029' as phrase_attendu_t
-  from public.essai_55_tente(format('select public.valider_devis(%L, null, 5, 6)', :D3)) t;
+  from public.essai_55_tente(format('select public.valider_devis(%L, null, %s)', :D3, :'RENDU')) t;
 rollback;
 \echo '--- 23 e. un point manque ET l empreinte est périmée : OP030 d abord (attendu : OP030)'
 begin;
@@ -1702,7 +1715,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = :A;
 update public.devis set delai_execution = null, generation = 10 where id = :D3;
 select t.code as code_attendu_op030
-  from public.essai_55_tente(format('select public.valider_devis(%L, %L, 5, 6)', :D3, :AUCUNE)) t;
+  from public.essai_55_tente(format('select public.valider_devis(%L, %L, %s)', :D3, :AUCUNE, :'RENDU')) t;
 rollback;
 \echo '--- 23 f. (4, 6) : le bon gabarit, une composition hors de la liste (attendu : OP028)'
 begin;
@@ -1725,7 +1738,7 @@ update public.devis set quote_request_id = :QA, generation = 10 where id = :D3;
 select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
 \set QUIET off
 select t.code as code_attendu_aucune
-  from public.essai_55_tente(format('select public.valider_devis(%L, %L, 5, 6)', :D3, :'e3')) t;
+  from public.essai_55_tente(format('select public.valider_devis(%L, %L, %s)', :D3, :'e3', :'RENDU')) t;
 rollback;
 
 -- La relecture SEC-2 de 2c-3b-1 (MESURÉ) : la cascade D11 laissait
@@ -1815,7 +1828,7 @@ update public.devis set quote_request_id = :QA, generation = 10 where id = :D3;
 \set QUIET on
 select modifie_le::text as mv3 from public.devis where id = :D3 \gset
 select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
-select public.valider_devis(:D3, :'e3', 5, 6)::text as v3 \gset
+select public.valider_devis(:D3, :'e3', :RENDU)::text as v3 \gset
 select modifie_le::text as m3, total_ttc_centimes as t3 from public.devis where id = :D3 \gset
 \set QUIET off
 select :'m3'::timestamptz > :'mv3'::timestamptz as date_de_validation_posee_attendu_t;

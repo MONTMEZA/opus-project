@@ -226,7 +226,8 @@
 --  `devis_ligne_urgence_check`, et `devis_ligne_forme_check` nommée devant
 --  elle) ; 20 : `devis_acompte_signature`, toutes les branches de la règle ;
 --  21 : les trois clés du rang 11, le jour de PARIS éprouvé sous deux AUTRES
---  fuseaux (21 b) ; 22 : la décennale d'une AUTRE entreprise, par une
+--  fuseaux (21 b ; depuis 2c-5c, à côté d'une attestation sans date) ;
+--  22 : la décennale d'une AUTRE entreprise, par une
 --  enveloppe `security definer` (I2 : sous la RLS, l'oubli du filtre
 --  `a.pro_id = v_pro` passerait au vert) ; 23 : D4-c, l'urgence est un fait
 --  de ligne, jamais l'origine ; 24 : les onze rangs à la fois, le contrat de
@@ -1987,14 +1988,21 @@ update public.devis set engage_decennale = false, generation = 8 where id = :D1;
 execute motifs(:D1, '—');
 rollback;
 
-\echo '--- 21 b. LE JOUR DE PARIS, ÉPROUVÉ ET NON LU (relecture BASE, M5) — la fonction tourne sous un AUTRE fuseau :'
-\echo '          Kiritimati (UTC+14), une attestation valable jusqu’au jour de Paris → — ; puis UTC−12 (Etc/GMT+12), une'
-\echo '          attestation qui finissait HIER à Paris → devis_attestation. Avec `current_date`, l’un des deux rougit À TOUTE'
-\echo '          HEURE : le premier quand Paris a passé midi environ, le second avant (attendu : t, —, devis_attestation, t)'
+-- 2c-5c (E0a) : À CÔTÉ D'UNE ATTESTATION SANS DATE, exprès. « Prévenir sans
+-- bloquer » va laisser passer une attestation FINIE jointe seule : seule à
+-- être là, elle rendrait « — » qu'elle finisse aujourd'hui ou hier, et ce cas
+-- n'éprouverait plus aucune des deux bornes. La « sans date », elle, demande
+-- toujours sa date tant qu'aucune n'est valable : ce cas reste la garde de
+-- `>=` (S3) et du jour de Paris (S4), avant comme après cette règle.
+\echo '--- 21 b. LE JOUR DE PARIS, ÉPROUVÉ ET NON LU (relecture BASE, M5) — la fonction tourne sous un AUTRE fuseau, une'
+\echo '          attestation SANS DATE jointe à côté : Kiritimati (UTC+14), l’autre finit AUJOURD’HUI à Paris → — ; puis UTC−12'
+\echo '          (Etc/GMT+12), l’autre finissait HIER à Paris → devis_attestation_date. Avec `current_date`, l’un des deux rougit'
+\echo '          À TOUTE HEURE : le premier quand Paris a passé midi environ, le second avant (attendu : t, —, devis_attestation_date, t)'
 begin;
 execute fiche_a('franchise');
 execute frais_a;
 delete from public.emetteur_assurances where pro_id = :A;
+execute assurance_a('decennale', :A || '/attestation-sans-date.pdf', null);
 execute assurance_a('decennale', :A || '/attestation-jour.pdf', (now() at time zone 'Europe/Paris')::date);
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
@@ -2006,11 +2014,12 @@ select pg_temp.v(current_setting('TimeZone') = 'Pacific/Kiritimati') as fuseau_k
 select current_date as jour_du_fuseau, (now() at time zone 'Europe/Paris')::date as jour_de_paris;
 execute motifs(:D1, '—');
 reset role;
-update public.emetteur_assurances set valide_jusquau = (now() at time zone 'Europe/Paris')::date - 1 where pro_id = :A;
+update public.emetteur_assurances set valide_jusquau = (now() at time zone 'Europe/Paris')::date - 1
+ where pro_id = :A and valide_jusquau is not null;
 set local role authenticated;
 set local timezone = 'Etc/GMT+12';
 select current_date as jour_du_fuseau, (now() at time zone 'Europe/Paris')::date as jour_de_paris;
-execute motifs(:D1, 'devis_attestation');
+execute motifs(:D1, 'devis_attestation_date');
 select pg_temp.v((now() at time zone 'Pacific/Kiritimati')::date <> (now() at time zone 'Europe/Paris')::date
               or (now() at time zone 'Etc/GMT+12')::date <> (now() at time zone 'Europe/Paris')::date)
          as la_paire_departage_a_cette_heure_attendu_t;

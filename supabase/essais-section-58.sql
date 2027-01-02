@@ -79,6 +79,17 @@
 \set QUIET on
 \pset pager off
 
+-- LA PAIRE (composition, gabarit) QUE LA BASE ACCEPTE SE LIT, elle ne s'écrit
+-- pas (2c-5c, E0a) : une version de la page qui monte change
+-- `rendus_acceptes()` seul, et cet essai continue d'éprouver ce qu'il
+-- éprouve. `:RENDU` : les deux nombres, séparés par une virgule ; psql ne
+-- remplace rien à l'intérieur d'une chaîne : dans un `format('…')`, c'est
+-- `%s` et `:'RENDU'`.
+-- Restent écrites en dur, exprès, les paires qu'une main pose dans
+-- `devis_figes` (le chemin de l'éditeur SQL).
+select (r ->> 'composition') || ', ' || (r ->> 'gabarit') as "RENDU"
+  from jsonb_array_elements(public.rendus_acceptes()) r limit 1 \gset
+
 \set A       '''a5800000-0000-4000-8000-00000000000a'''
 \set B       '''a5800000-0000-4000-8000-00000000000b'''
 \set P       '''a5800000-0000-4000-8000-00000000000e'''
@@ -335,8 +346,8 @@ set local role authenticated;
 set local request.jwt.claim.sub = :A;
 select public.apercu_du_devis(:S1) ->> 'empreinte' as e1, public.apercu_du_devis(:S2) ->> 'empreinte' as e2,
        public.apercu_du_devis(:S3) ->> 'empreinte' as e3 \gset
-select public.valider_devis(:S1, :'e1', 5, 6) ->> 'numero' as num_s1, public.valider_devis(:S2, :'e2', 5, 6) is not null as v2,
-       public.valider_devis(:S3, :'e3', 5, 6) is not null as v3 \gset
+select public.valider_devis(:S1, :'e1', :RENDU) ->> 'numero' as num_s1, public.valider_devis(:S2, :'e2', :RENDU) is not null as v2,
+       public.valider_devis(:S3, :'e3', :RENDU) is not null as v3 \gset
 insert into storage.objects (bucket_id, name, owner)
 select 'devis', :A || '/' || x || '.pdf', :A::uuid from unnest(array[:S1, :S2, :S3]) x;
 commit;
@@ -344,7 +355,7 @@ begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :B;
 select public.apercu_du_devis(:SB) ->> 'empreinte' as eb \gset
-select public.valider_devis(:SB, :'eb', 5, 6) is not null as vb \gset
+select public.valider_devis(:SB, :'eb', :RENDU) is not null as vb \gset
 commit;
 update storage.objects
    set metadata = jsonb_build_object('eTag', :ETAG, 'size', 123456, 'mimetype', 'application/pdf')
@@ -841,7 +852,7 @@ select dernier as compteur from public.devis_compteurs where pro_id = :A and ann
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
 select (t.code, t.detail) = ('OP036', 'ancien_accepte') as refusee_attendu_t, t.message = format(:'PH_ANCIEN', :'num_s1', :'num_s1') as phrase_attendu_t
-  from public.essai_58_tente(format('select public.valider_devis(%L, %L, 5, 6)', :N1, :'en')) t;
+  from public.essai_58_tente(format('select public.valider_devis(%L, %L, %s)', :N1, :'en', :'RENDU')) t;
 reset role;
 select (select statut from public.devis where id = :N1) = 'brouillon' and not exists (select 1 from public.devis_figes where devis_id = :N1)
          as reste_un_brouillon_attendu_t,
@@ -850,7 +861,7 @@ select (select statut from public.devis where id = :N1) = 'brouillon' and not ex
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
 delete from public.devis_suites where devis_id = :S1;
-select (public.valider_devis(:N1, :'en', 5, 6) ->> 'rang')::integer = :compteur + 1 as rang_suivant_attendu_t;
+select (public.valider_devis(:N1, :'en', :RENDU) ->> 'rang')::integer = :compteur + 1 as rang_suivant_attendu_t;
 insert into public.devis_suites (devis_id, pro_id, suite, accord_le, accord_moyen)
 values (:S1, :A, 'accepte', (now() at time zone 'Europe/Paris')::date, 'papier');
 select public.rangement_du_devis(:S1) ->> 'zone' = 'accepte' as accord_note_apres_attendu_t,
@@ -866,8 +877,8 @@ set local request.jwt.claim.sub = :A;
 select public.refaire_devis(:S1, :N1) is not null as f1, public.refaire_devis(:S2, :N2) is not null as f2 \gset
 insert into public.devis_suites (devis_id, pro_id, suite) values (:S1, :A, 'a_modifier'), (:S2, :A, 'refuse');
 select public.apercu_du_devis(:N1) ->> 'empreinte' as en1, public.apercu_du_devis(:N2) ->> 'empreinte' as en2 \gset
-select public.valider_devis(:N1, :'en1', 5, 6) -> 'deja' = 'false'::jsonb as a_modifier_attendu_t;
-select public.valider_devis(:N2, :'en2', 5, 6) -> 'deja' = 'false'::jsonb as refuse_attendu_t;
+select public.valider_devis(:N1, :'en1', :RENDU) -> 'deja' = 'false'::jsonb as a_modifier_attendu_t;
+select public.valider_devis(:N2, :'en2', :RENDU) -> 'deja' = 'false'::jsonb as refuse_attendu_t;
 rollback;
 
 
@@ -886,7 +897,7 @@ select r -> 'fait_suite_a' = jsonb_build_object('id', :S1, 'numero', :'num_s1', 
        not (r ? 'ancien') as sans_ancien_attendu_t
   from (select public.rangement_du_devis(:N1) as r) x;
 select public.apercu_du_devis(:N1) ->> 'empreinte' as en \gset
-select public.valider_devis(:N1, :'en', 5, 6) -> 'deja' = 'false'::jsonb as se_valide_attendu_t;
+select public.valider_devis(:N1, :'en', :RENDU) -> 'deja' = 'false'::jsonb as se_valide_attendu_t;
 rollback;
 \echo '--- 7 b. l’ancien supprimé quand la nouvelle est VALIDÉE : aucun OP003, elle ne bouge pas ; refaire l’ancien disparu rend la version, son état compris (attendu : t | t | t)'
 begin;
@@ -894,7 +905,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = :A;
 select public.refaire_devis(:S1, :N1) is not null as fait \gset
 select public.apercu_du_devis(:N1) ->> 'empreinte' as en \gset
-select public.valider_devis(:N1, :'en', 5, 6) is not null as valide \gset
+select public.valider_devis(:N1, :'en', :RENDU) is not null as valide \gset
 select public.refaire_devis(:S1, null) = jsonb_build_object('id', :N1, 'statut', 'remis', 'existante', true) as deja_validee_attendu_t;
 select md5(n::text) as avant from public.devis n where n.id = :N1 \gset
 delete from public.devis where id = :S1;
@@ -907,7 +918,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = :A;
 select public.refaire_devis(:S1, :N1) is not null as fait \gset
 select public.apercu_du_devis(:N1) ->> 'empreinte' as en \gset
-select public.valider_devis(:N1, :'en', 5, 6) ->> 'numero' as num_n1 \gset
+select public.valider_devis(:N1, :'en', :RENDU) ->> 'numero' as num_n1 \gset
 select public.refaire_devis(:N1, :N2) = jsonb_build_object('id', :N2, 'statut', 'brouillon', 'existante', false) as la_troisieme_attendu_t;
 select public.refaire_devis(:S1, null) ->> 'id' = :N1 as la_premiere_rend_la_deuxieme_attendu_t;
 delete from public.devis where id = :N1;
@@ -942,7 +953,7 @@ set local role authenticated;
 set local request.jwt.claim.sub = :A;
 select public.refaire_devis(:S1, :N1) is not null as f1, public.refaire_devis(:S2, :N2) is not null as f2 \gset
 select public.apercu_du_devis(:N1) ->> 'empreinte' as en \gset
-select public.valider_devis(:N1, :'en', 5, 6) is not null as valide \gset
+select public.valider_devis(:N1, :'en', :RENDU) is not null as valide \gset
 insert into public.devis_suites (devis_id, pro_id, suite) values (:S1, :A, 'refuse');
 select public.preparer_suppression_compte() is not null as parti \gset
 reset role;

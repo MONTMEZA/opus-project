@@ -297,9 +297,14 @@ commit;
 /* ---------------------------------------------------------------------------
    LA SUITE — chaque geste, dans l'ordre. `faits` : ce que le geste DÉCLARE
    (un blocage posé, un fichier retiré) ; le nombre de points et les rendus
-   acceptés sont LUS dans la base, au moment du geste.
+   acceptés sont LUS dans la base, au moment du geste — et, depuis 2c-5c
+   (E0a), LA PAIRE qu'une validation envoie aussi : `LUE` est le premier
+   rendu accepté, remplacé par ses deux nombres dans le fichier. Une version
+   de la page qui monte ne demande plus de retoucher ce script. Seule une
+   paire REFUSÉE exprès s'écrit en dur (0, 0).
    --------------------------------------------------------------------------- */
-const VALIDES = { composition: 5, gabarit: 6 };
+const LUE = 'la paire acceptée';
+const VALIDES = { composition: LUE, gabarit: LUE };
 const SUITE = [
   { geste: 'liste', acteur: 'A', args: { limite: 201 } },
   { geste: 'valider', acteur: 'A', devis: 'D1', args: { empreinte: 'apercu', ...VALIDES } },
@@ -708,7 +713,9 @@ SUITE.forEach((g, k) => {
   if (g.geste === 'valider') {
     const aLui = g.acteur === 'A' && g.devis !== 'INVENTE';
     s += `select coalesce((select f.empreinte from public.devis_figes f where f.devis_id = ${q(D)}), '') as figee ${BS}gset\n`;
-    s += 'select public.rendus_acceptes()::text as rendus ' + `${BS}gset\n`;
+    s += "select r::text as rendus, r -> 0 ->> 'composition' as composition, r -> 0 ->> 'gabarit' as gabarit "
+      + `from (select public.rendus_acceptes() as r) x ${BS}gset\n`;
+    const nombre = (cle) => (g.args[cle] === LUE ? `:${cle}` : String(g.args[cle]));
     s += commeClient(g.acteur);
     if (aLui) {
       s += `select jsonb_array_length(r -> 'motifs') as nmotifs, r ->> 'empreinte' as emp from (select public.apercu_du_devis(${q(D)}) as r) x ${BS}gset\n`;
@@ -719,7 +726,7 @@ SUITE.forEach((g, k) => {
     if (!emp) throw new Error(`empreinte inconnue : ${g.args.empreinte}`);
     s += ligneDeSortie(n, `jsonb_build_object('motifs', :nmotifs, 'rendus', :'rendus'::jsonb, 'annee_paris', ${anneeParis}, `
       + `'tente', public.cas_tente(format('select public.valider_devis(%L::uuid, %L, %s, %s)', ${q(D)}, ${emp}, `
-      + `${g.args.composition}, ${g.args.gabarit})))`);
+      + `${nombre('composition')}, ${nombre('gabarit')})))`);
   } else if (g.geste === 'liste') {
     s += commeClient(g.acteur);
     /* 2c-5a : la case de chaque ligne (`rangement.zone`) et les nombres des
@@ -838,8 +845,8 @@ SUITE.forEach((g, k) => {
     }
     s += 'insert into public.devis_figes (devis_id, pro_id, instantane, empreinte, statut_document, composition, gabarit, '
       + 'document_chemin, document_octets, document_etag, document_range_le) '
-      + `select ${q(P)}, ${q(IDS.A)}, '{}'::jsonb, md5(${q(`passe ${g.devis}`)}), 'essai', 5, 6, ${q(nom)}, ${PDF1.octets}, ${q(PDF1.etag)}, `
-      + `d.remis_le from public.devis d where d.id = ${q(P)};\n`;
+      + `select ${q(P)}, ${q(IDS.A)}, '{}'::jsonb, md5(${q(`passe ${g.devis}`)}), 'essai', r.composition, r.gabarit, ${q(nom)}, ${PDF1.octets}, ${q(PDF1.etag)}, `
+      + `d.remis_le from public.devis d, jsonb_to_record(public.rendus_acceptes() -> 0) as r(composition integer, gabarit integer) where d.id = ${q(P)};\n`;
     s += `insert into storage.objects (bucket_id, name, owner, metadata) values ('devis', ${q(nom)}, ${q(IDS.A)}, `
       + `jsonb_build_object('eTag', ${q(PDF1.etag)}, 'size', ${PDF1.octets}, 'mimetype', ${q(PDF1.mimetype)}));\n`;
     s += 'set local session_replication_role = origin;\n';
@@ -1072,6 +1079,8 @@ const casDe = (sortieBrute) => {
     if (g.devis) c.devis = g.devis;
     if (g.args) c.args = g.args;
     if (g.geste === 'valider') {
+      /* La paire LUE, par ses nombres : ce que l'application enverrait. */
+      c.args = Object.fromEntries(Object.entries(g.args).map(([cle, v]) => [cle, v === LUE ? r.rendus[0][cle] : v]));
       c.faits = { motifs: r.motifs, rendus: r.rendus, blocage: !!(g.faits && g.faits.blocage),
         fichier: (g.faits && g.faits.fichier) || null };
     }

@@ -103,6 +103,15 @@
 \set QUIET on
 \pset pager off
 
+-- LA PAIRE (composition, gabarit) QUE LA BASE ACCEPTE SE LIT, elle ne s'écrit
+-- pas (2c-5c, E0a) : une version de la page qui monte change
+-- `rendus_acceptes()` seul, et cet essai continue d'éprouver ce qu'il
+-- éprouve. `:RENDU` : les deux nombres, séparés par une virgule ; psql ne
+-- remplace rien à l'intérieur d'une chaîne : dans un `format('…')`, c'est
+-- `%s` et `:'RENDU'`.
+select (r ->> 'composition') || ', ' || (r ->> 'gabarit') as "RENDU"
+  from jsonb_array_elements(public.rendus_acceptes()) r limit 1 \gset
+
 \set A       '''a5600000-0000-4000-8000-00000000000a'''
 \set B       '''a5600000-0000-4000-8000-00000000000b'''
 \set P       '''a5600000-0000-4000-8000-00000000000e'''
@@ -240,15 +249,15 @@ set local request.jwt.claim.sub = :A;
 select public.apercu_du_devis(:D1) ->> 'empreinte' as e1,
        public.apercu_du_devis(:D3) ->> 'empreinte' as e3,
        public.apercu_du_devis(:D4) ->> 'empreinte' as e4 \gset
-select public.valider_devis(:D1, :'e1', 5, 6) is not null as v1,
-       public.valider_devis(:D3, :'e3', 5, 6) is not null as v3,
-       public.valider_devis(:D4, :'e4', 5, 6) is not null as v4 \gset
+select public.valider_devis(:D1, :'e1', :RENDU) is not null as v1,
+       public.valider_devis(:D3, :'e3', :RENDU) is not null as v3,
+       public.valider_devis(:D4, :'e4', :RENDU) is not null as v4 \gset
 commit;
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :B;
 select public.apercu_du_devis(:DB) ->> 'empreinte' as eb \gset
-select public.valider_devis(:DB, :'eb', 5, 6) is not null as vb \gset
+select public.valider_devis(:DB, :'eb', :RENDU) is not null as vb \gset
 commit;
 
 -- A ENVOIE LE DOCUMENT DE D1, B CELUI DE DB — la ligne, sous leur rôle ;

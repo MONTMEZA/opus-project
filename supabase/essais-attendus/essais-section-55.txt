@@ -464,7 +464,7 @@ valeurs-jugees: 294
 | t | t | t | t | t | t
 | (1 row)
 |
-| --- 2 c. le bloc : 14 clés, version 3, l instantané et l empreinte VUS, « essai », 5, 6, aucun document (attendu : 1 | 14 | t | t | t | t | t | t | t)
+| --- 2 c. le bloc : 14 clés, version 3, l instantané et l empreinte VUS, « essai », la paire acceptée, aucun document (attendu : 1 | 14 | t | t | t | t | t | t | t)
 | blocs_attendu_1 | cles_attendu_14 | version_attendu_t | instantane_vu_attendu_t | empreinte_vue_attendu_t | essai_attendu_t | versions_attendu_t | entreprise_attendu_t | sans_document_attendu_t
 | ----
 | 1 | 14 | t | t | t | t | t | t | t
@@ -569,7 +569,7 @@ valeurs-jugees: 294
 | t | t
 | (1 row)
 |
-| --- 6 bis b. D3 avec (5, 6) : validé, le bloc garde 5 et 6 (attendu : t | t)
+| --- 6 bis b. D3 avec la paire acceptée : validé, le bloc garde les deux nombres (attendu : t | t)
 | BEGIN
 | SET
 | SET

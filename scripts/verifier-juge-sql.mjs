@@ -671,10 +671,14 @@ console.log('\nCe qui décide d’un rouge, figé (étape 0 de 2c-3a)');
      procédure verte sans rien éprouver, et rien ne le voyait. Changer l'une
      d'elles se DÉCIDE : le script, puis cette copie, dans le même commit.
      2c-5b (étape 2 du plan) : `refaireV`, `reponseDeVersion` et les deux
-     branches `refaire-…` y entrent ; rien d'autre n'y change. */
+     branches `refaire-…` y entrent ; rien d'autre n'y change.
+     2c-5c (E0a, 02/01/2027), CHANGÉ EN LE DISANT : `validerV` lit la paire
+     (composition, gabarit) dans `rendus_acceptes()` au lieu de l'écrire ;
+     rien d'autre n'y change. */
   const PROCEDURES = [
     "const COMME_V = ['begin', 'set local role authenticated', `set local request.jwt.claim.sub = '${V_A}'`];",
-    "const validerV = (d) => `select public.valider_devis('${d}', public.apercu_du_devis('${d}') ->> 'empreinte', 5, 6)`;",
+    "const validerV = (d) => `select public.valider_devis('${d}', public.apercu_du_devis('${d}') ->> 'empreinte', r.composition, r.gabarit) `",
+    "+ 'from jsonb_to_record(public.rendus_acceptes() -> 0) as r(composition integer, gabarit integer)';",
     "const ligneV = `insert into public.devis_lignes (devis_id, ordre, type, designation, quantite_milliemes, unite, `",
     "+ `prix_unitaire_centimes, taux_tva_centiemes, generation) values ('${V_D1}', 2000, 'poste', `",
     "+ `'Ligne écrite pendant la validation', 1000, 'u', 1000, 0, 100)`;",
