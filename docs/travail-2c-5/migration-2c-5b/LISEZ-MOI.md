@@ -8,8 +8,10 @@ propriétaire (« Oui, Opus est fermé »), en UN appel, la garde acceptant le t
 `releve-avant.sql` juste avant : **137 justes sur 137** ; `releve-apres.sql` aussitôt
 après : **137 justes sur 137** (la première fois qu'il tourne sur la vraie base) ;
 PostgREST, avec la seule clé publiable : **401 · 42501** « permission denied for
-function refaire_devis ». L'essai (geste 7) suit ; le `git pull` n'est permis
-qu'après lui. Ce qui suit est resté tel qu'écrit AVANT l'envoi.
+function refaire_devis ». **L'essai (geste 7) est joué le même jour**, de 14 h 00 à 14 h 08 : 224
+vérifications justes sur 224, le ménage prouvé (44 et 13), les journaux du serveur lus
+aussitôt. **Le `git pull` est permis depuis (geste 8)** ; les titres « NE PAS FAIRE
+git pull AVANT LA MIGRATION B » ne valent plus. Ce qui suit est resté tel qu'écrit AVANT l'envoi.
 
 | fichier | ce que c'est |
 |---|---|

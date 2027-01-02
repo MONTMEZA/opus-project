@@ -97,3 +97,11 @@ textes de 2c-5a. Il les verra, pour la plupart, à l'essai sur l'iPhone.
 
 Ce n'est pas un accord pour la migration B : elle se demande à part, Opus fermé
 sur les deux iPhone.
+
+## L'accord pour la migration B et son essai, le 02/01/2027
+
+À la question « Êtes-vous d'accord pour que j'applique la mise à jour « nouvelle
+version » sur votre vraie base Supabase, que j'y réécrive les deux lignes de SIRET
+d'essai, et que j'y crée puis supprime trois comptes jetables, avec Opus fermé sur les
+deux iPhone ? », sa réponse, mot pour mot : « Oui, Opus est fermé ». Appliquée le jour
+même à 13 h 56, l'essai joué de 14 h 00 à 14 h 08.
