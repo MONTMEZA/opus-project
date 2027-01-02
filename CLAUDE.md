@@ -227,6 +227,19 @@ dans `src/lib/frappe.js` fait rougir le contrôle (code 1). Elle ne lit que
 les fichiers de `src/` (`importeParLApplication`, lu) : ni `App.js`, ni
 `index.js`, ni le code que React Native met lui-même dans le paquet.
 
+**Et le 30/12/2026, vers 1 h 45 (heure de Paris), par un avis « moyenne »** :
+`ua-parser-js` (GHSA-xmcr-vgrj-vxj8), qui lit le nom d'un NAVIGATEUR, par
+`expo-device > ua-parser-js` et `react-native-web > fbjs > ua-parser-js`.
+Mesuré sur les paquets iOS et Android exportés (`--clear`) : dix chaînes de son
+code et une de `fbjs`, 0 occurrence chacune, témoin à 1 ; `expo-device` ne le
+charge que dans `ExpoDevice.web.js`. **Il n'a PAS rejoint les outils** :
+`expo-device` est une dépendance de l'application, et l'y mettre aurait fait
+taire tout avis à venir sur elle. D'où une seconde famille, `AU_NAVIGATEUR`
+(`b71c874`) : ces deux chemins ENTIERS, et eux seuls, tant que `src/` n'importe
+ni `ua-parser-js`, ni `fbjs`, ni `react-native-web`, et que seuls des fichiers
+`.web.js` d'`expo-device` le nomment. Son trou connu (CTL-1,
+`docs/A-FAIRE.md`) : un `import '…'` sans nom lui échappe.
+
 > **Et le contrôle passait au vert dans le conteneur de travail sans RIEN
 > voir.** `npm ls` y rendait un arbre vide : aucun chemin trouvé, donc
 > aucun chemin « dans l'application ». Il lit désormais l'arbre dans le
@@ -1298,6 +1311,13 @@ deux se lancent. Voir « Les essais SQL tournent tout seuls ».
 > 115 gestes). `FIGES` vaut `{ essais: 38, procedures: 10, parites: 3 }`. Un
 > passage à cheval sur minuit à Paris peut rougir sans défaut (la parité et
 > l'essai 57) : le rejouer.
+
+> **Depuis le 29/12/2026 (2c-5b) : 54 entrées.** 39 essais (l'essai 58 en
+> plus), **12** procédures à deux sessions (`refaire-deux-fois`,
+> `refaire-contre-suppression`), 3 parités (`parite-cas-validation` passe à
+> 208 gestes). `FIGES` vaut `{ essais: 39, procedures: 12, parites: 3 }`.
+> L'essai 58, lui, ne rougit sans défaut qu'à cheval sur le minuit de Paris
+> d'un 1er janvier.
 
 **Deux règles de livraison depuis 2c-3b-2 (11-12/12/2026)** : une page de
 devis qui change (une version de la composition ou du gabarit qui monte)
@@ -8716,6 +8736,13 @@ demande est le texte d'un AUTRE client : une suggestion qui en vient se
 nomme par sa date (« votre devis du 12/10/2026 ») — à confirmer avec le
 propriétaire.
 
+> **Depuis le 30/12/2026 (2c-5b), recopier n'est pas écrire.** Une ligne
+> recopiée par « Faire une nouvelle version » et jamais retouchée garde, dans
+> cette mémoire, la date de la ligne dont elle vient
+> (`daterLesLignesRecopiees`, `devis.js`) : sans cela, un vieux prix recopié
+> passait devant un prix tapé depuis. Voir « « Faire une nouvelle version »
+> d'un devis — étape 2c-5b ».
+
 #### Ce que tient la base, ce que tient l'écran
 
 **La base tient ce qui compte** : totaux et ventilation (recalcul complet,
@@ -11357,6 +11384,8 @@ une seconde écriture de la règle. Aucun module natif : `git pull` puis
   > étape 2c-3b ».
   > **Depuis le 28/12/2026 (2c-5a), OP035 est pris** (la réponse notée),
   > OP036 réservé à 2c-5b : le prochain code libre est **OP037**.
+  > **Depuis le 02/01/2027 (2c-5b), OP036 est pris** (une nouvelle version
+  > refusée) : **OP037** est le premier code libre.
 - **Trois natures, et l'écran dit laquelle** : « La loi » ; « Par
   prudence » (Opus ne sait pas encore, il compte le cas le plus protecteur) ;
   « Règle d'Opus », plus stricte que la loi, choisie par le propriétaire.
@@ -15615,6 +15644,10 @@ poids (TECHNIQUE-1, à prendre avant M2) et une passe typographique
 > (Recommandé) »)** : `PLAFOND_HBC_IOS` passe de 8 227 733 à **8 327 733**
 > octets (`9f5122d`) ; la règle des 15 000 octets ne change pas. 2c-5a pèse
 > 8 270 116 octets, **57 617 sous l'alarme**.
+>
+> **Depuis le 30/12/2026 (2c-5b)** : 8 302 952 octets, **24 781 sous
+> l'alarme**. La règle des 15 000 octets ne mord pas encore ; 2c-5c remesure
+> le poids AVANT d'écrire une ligne.
 
 #### Ce qu'il ne faut pas redécouvrir
 
@@ -17448,6 +17481,8 @@ essais (cahier §0.3) ; **une migration passe TOUJOURS avant le `git pull`.**
 > supprimé) ; le prochain devis validé de ce compte portera `DEV-2026-0003`
 > en 2026, et `DEV-2027-0001` à partir du 1er janvier. Voir « Donner le
 > devis au client — étape 2c-4 ».
+> **Depuis le 01/01/2027**, l'année a tourné : le prochain numéro de ce compte
+> est `DEV-2027-0001` (son compteur 2026 est resté à 2).
 
 #### Deux règles de livraison, qui valent pour toute retouche de la page après 2c-3b-2
 
@@ -17655,6 +17690,7 @@ Rien de visible : des gardes, posées AVANT qu'un devis ne se fige.
   libre est OP035**. Les phrases sont dans `REFUS_VALIDATION`.
   > **Depuis le 28/12/2026 (2c-5a)** : OP035 est pris, OP036 réservé à
   > 2c-5b, le prochain code libre est **OP037**.
+  > **Depuis le 02/01/2027 (2c-5b)**, OP036 est pris ; OP037 reste libre.
 - **L'essai 55** (44 refus annoncés, 266 valeurs jugées) et **cinq
   procédures à deux sessions** de plus (`validation-meme-devis`,
   `validation-deux-devis`, `validation-contre-ligne`,
@@ -17880,6 +17916,7 @@ TECHNIQUE-1). L'alarme n'est pas relevée.
 > ce n'est pas décidé.
 > **Depuis le 27/12/2026 (2c-5a)** : l'alarme est à 8 327 733 octets, la
 > marge à 57 617.
+> **Depuis le 30/12/2026 (2c-5b)** : la marge est de 24 781 octets.
 
 **Les avertissements.** `7405b0a` disait : « L'effacement de
 devis-valides/ à la déconnexion et à la suppression du compte viendra avec
@@ -17931,6 +17968,10 @@ Ce que l'essai a vu, et qui reste (`docs/A-FAIRE.md`, « Après l'étape
   selon toute vraisemblance, `agent_propositions` (DÉDUIT, la colonne
   n'est pas dans les journaux) ; et rien ne prouve que ce soit le même
   `PATCH` qu'en M2, vu en ouvrant le profil de l'artisan ;
+  > **Depuis le 02/01/2027 (l'essai de 2c-5b), la colonne est MESURÉE** pour
+  > cet essai-là : ce `PATCH` n'écrit que `agent_propositions`, sur la fiche
+  > jetable (son filtre et son corps sont au journal). Que ceux des essais
+  > d'avant étaient les mêmes reste DÉDUIT.
 - **une connexion temps réel**, `GET /realtime/v1/websocket` au statut 101,
   à 00:18:20 UTC, envoyée par HeadlessChrome, absente du journal de l'essai
   (qui ne compte que ce qui passe par `page.route`) ; le service temps
@@ -18823,6 +18864,7 @@ reprenant à la question 4. Ses réponses, mot pour mot : **« 4 oui / 5 oui /
 > **27/12/2026** : l'essai de 2c-4b sur l'iPhone a pris `DEV-2026-0002` ;
 > le prochain portera `DEV-2026-0003` en 2026, `DEV-2027-0001` à partir du
 > 1er janvier.
+> **Depuis le 01/01/2027**, c'est `DEV-2027-0001`.
 
 Ce que ces réponses ne disent PAS : VoiceOver ; « Ranger le document »
 depuis la fiche sur l'iPhone (la chaîne a rangé d'elle-même, le bandeau
@@ -19380,6 +19422,14 @@ de client créée (il a donc repris une fiche existante, DÉDUIT) ;
 > est à demander à son assureur sans attendre. Un devis validé avant la fin
 > garde l'ancienne : envoyé après, le volet dira qu'elle a pris fin (Q4,
 > `alerteDecennale`).
+>
+> **Depuis le 02/01/2027**, relevé par la forme, sans recopier aucune date :
+> **l'attestation décennale rangée dans « Mon entreprise » n'est plus
+> valable.** Un devis de son compte ne se valide plus que si l'on répond
+> « Non » à la question décennale ; or, de ses trois brouillons, un répond
+> « Oui » et deux ne répondent pas, ce qui vaut « Oui ». La nouvelle est à
+> demander à son assureur et à ranger. Et l'année a tourné : son prochain
+> numéro est `DEV-2027-0001`.
 
 Ce que ces réponses ne disent PAS : VoiceOver ; si l'avis « À vérifier » sur
 la fin de son attestation s'est affiché ; les noms des fichiers dans
@@ -19448,6 +19498,11 @@ ne se validera plus.
 > base, pas encore sur l'iPhone ; 2c-5b (« Faire une nouvelle version ») se
 > construit. Section suivante.
 
+> **Depuis le 02/01/2027**, 2c-5b aussi est construite, migrée et essayée sur la
+> vraie base ; les deux s'essaieront ENSEMBLE sur l'iPhone. Et l'attestation
+> décennale rangée dans « Mon entreprise » n'est plus valable (la note datée,
+> sous « Ce que l'essai a consommé »).
+
 ### La réponse du client, et « Mes devis » en six cases — étape 2c-5a (27-28/12/2026)
 
 La base : `supabase/schema.sql` section 57 (et l'export, 42),
@@ -19502,6 +19557,9 @@ paquet nouveau ; aucune page de devis ne change** (aucune version ne monte).
   `non_valide`, `non_range`, `avant`, `futur` ; **OP036 est réservé à 2c-5b, et
   le prochain code libre est OP037**. L'export gagne `reponses_a_mes_devis`
   (54 clés).
+  > **Depuis le 02/01/2027 (2c-5b)** : OP036 est pris, OP037 est le premier
+  > code libre ; `rangement_du_devis` et `mes_devis_en_liste` ont été
+  > recréées, avec les deux liens de version.
 - **Ce que noter n'est PAS : une preuve.** C'est la déclaration de l'artisan,
   l'écran et la CGU le disent. Un accord arrivé APRÈS la fin de validité est
   noté, pas refusé (Q3), après une phrase qui explique que le contrat ne se
@@ -19511,6 +19569,8 @@ paquet nouveau ; aucune page de devis ne change** (aucune version ne monte).
   parité `parite-cas-validation` passe à 115 gestes. `npm run essais-sql` :
   **51 entrées**. `VERSION = '2026-12-27'` (aucun écran ne fait encore
   ré-accepter les conditions).
+  > **Depuis 2c-5b** : 208 gestes, 54 entrées, `VERSION = '2026-12-30'` ;
+  > toujours aucun écran qui fasse ré-accepter.
 
 #### Les décisions du propriétaire
 
@@ -19526,8 +19586,8 @@ paquet nouveau ; aucune page de devis ne change** (aucune version ne monte).
 | 27/12 | la phrase de la CGU « Vos devis » | « Oui, cette phrase (Recommandé) » | « Vous pouvez noter la réponse de votre client à un devis validé… Opus ne garde aucun devis au-delà de votre compte. », juste avant celle du 22/12 |
 | 28/12 | la migration et l'essai, Opus fermé sur les deux iPhone | « Oui, Opus est fermé » | les deux, le soir même |
 | 29/12 | l'essai de 2c-5a sur son iPhone | « Essai plus tard » | — |
-| 29/12 | construire 2c-5b sans attendre cet essai ? | « Oui, et un seul essai (Recommandé) » | 2c-5b se construit ; 2c-5a et 2c-5b s'essaieront ENSEMBLE |
-| 29/12 | la phrase de la CGU de 2c-5b | « Oui, cette phrase (Recommandé) » | approuvée (`docs/travail-2c-5/8-reponses.md`), à écrire avec 2c-5b |
+| 29/12 | construire 2c-5b sans attendre cet essai ? | « Oui, et un seul essai (Recommandé) » | 2c-5b (construite depuis : section suivante) ; 2c-5a et 2c-5b s'essaieront ENSEMBLE |
+| 29/12 | la phrase de la CGU de 2c-5b | « Oui, cette phrase (Recommandé) » | approuvée (`docs/travail-2c-5/8-reponses.md`), écrite avec 2c-5b le 30/12 |
 
 **À lui rappeler** : 28 devis par case revient sur sa réponse du 15/12
 (« Plus tard » pour les 200 places de « Mes devis »). C'est écrit dans « À
@@ -19606,6 +19666,7 @@ n'a PAS été vérifié », plus bas).
 > passer ce lien aux DEUX endroits de la liste** — `b.zone`, qui coupe et
 > compte, et `rangement_de`, qui affiche : mesuré sur une copie, l'un sans
 > l'autre range 28 cartes dans une case qui n'est pas la leur (BASE-R2).
+> **Fait depuis 2c-5b** (section 57.6), et tenu par l'essai 58 et la parité.
 
 > **Une migration qui ajoute une table emporte l'export ET le balayage des
 > portes.** La section 57 jouée seule (mesuré) laisse sa fonction de
@@ -19632,7 +19693,7 @@ Et, plus brièvement :
 - **la garde md5 d'une migration protège le transport, pas la
   construction** : six fautes au md5 recalculé passent, le relevé d'après les
   voit. Et la ligne « sessions illisibles » d'un relevé ne peut pas rougir
-  (SR-1, à corriger pour 2c-5b) ;
+  (SR-1, corrigé dans les outils de la migration de 2c-5b) ;
 - **les journaux de Supabase ne vivent qu'un jour** : le contrôle d'un essai
   se fait le jour même ;
 - **le mystère des connexions temps réel** des quatre essais précédents a
@@ -19683,6 +19744,13 @@ L'essai prendra au moins un numéro pour toujours (`DEV-2026-0003`, ou
 ne plus être valable dès le 02/01/2027 : répondre « Non » à la question
 décennale du devis d'essai, ou ranger d'abord la nouvelle.
 
+> **Depuis le 02/01/2027, ce paragraphe a vieilli** : la migration de 2c-5b est
+> passée, donc **le `git pull` est permis**. Quatorze questions, pour 2c-5a et
+> 2c-5b ensemble, remplacent les seize
+> (`docs/travail-2c-5/construction-2c-5b/questions-iphone.md`) ; l'essai prendra
+> DEUX numéros (`DEV-2027-0001` et `0002`) ; et l'attestation n'est plus
+> valable : le devis d'essai répond « Non ».
+
 #### Ce qui n'a PAS été vérifié
 
 - **sur l'iPhone** : tout — le pouce, le calendrier, VoiceOver, le passage
@@ -19696,7 +19764,7 @@ décennale du devis d'essai, ou ranger d'abord la nouvelle.
   (l'essai l'a relue en base, par une autre session, et dans « Mes devis » au
   retour) ;
 - **les textes de 2c-5a restent à montrer au propriétaire** : ceux de l'écran
-  (`TEXTES_DE_LA_REPONSE`, 86 textes), les quatre phrases d'OP035 et les
+  (`TEXTES_DE_LA_REPONSE`, 86 clés ; 89 depuis 2c-5b), les quatre phrases d'OP035 et les
   phrases de la politique de confidentialité. `7-questions.md` promettait de
   les lui montrer avant de les écrire ; le dépôt ne garde son accord que pour
   la phrase de la CGU. Quatorze d'entre eux ne figuraient même pas dans le
@@ -19715,6 +19783,190 @@ l'instantané et la composition (les deux règles de livraison de 2c-3b-2
 s'appliquent). Puis, à part, la signature du client dans Opus. **Avant le
 premier VRAI devis** : la ré-acceptation des conditions (et, avec elle, la
 suppression à un an), et la réponse d'un juriste à J-V1.
+
+> **Depuis le 02/01/2027, 2c-5b est faite**, migrée et essayée sur la vraie
+> base : section suivante. Reste 2c-5c.
+
+### « Faire une nouvelle version » d'un devis — étape 2c-5b (29/12/2026-02/01/2027)
+
+La base : `supabase/schema.sql` section 58 (`tient_la_version_du_devis`,
+`refaire_devis`), 49.4 nonies, 49.5, 49.7 et 49.8 (trois colonnes de `devis`, leur
+contrainte, leur droit, l'index), 57.5 et 57.6 recréées ;
+`supabase/essais-section-58.sql` et deux procédures à deux sessions. L'écran :
+`src/components/VersionDuDevis.js` (nouveau), `FicheDevisValide.js`,
+`OpusApp.js` (`faireUneNouvelleVersion`), `SaisieDevisScreen.js`,
+`EnteteDevis.js`, `ReponseDuDevis.js`, `DevisScreen.js`. Ce que `node` fait
+tourner : `src/lib/reponse-devis.js`, `src/lib/devis.js`
+(`daterLesLignesRecopiees`). Et `src/lib/api.js`, `src/data/devis-demo.js`,
+`src/data/legal.js`. Commits `0b4429a` à `63ce763` (29 et 30/12), `d9083af` (la
+migration), `05e0d9c` (l'essai). Le plan qui sert (`PLAN-2C-5B.md`, il CORRIGE le
+cahier v2 de 2c-5), le banc, les relectures, la migration et l'essai :
+`docs/travail-2c-5/` (`LISEZ-MOI.md`). **Aucun module natif, aucun paquet nouveau ;
+aucune page de devis ne change** (aucune version ne monte : c'est 2c-5c).
+
+#### Ce qui est construit
+
+- **Sur la fiche d'un devis validé, « Faire une nouvelle version »** (juste sous
+  « Envoyer » quand il est « À modifier », sinon avant « Supprimer »). Une
+  confirmation dit que ce devis-ci ne change pas, et jusqu'à quel jour le client
+  peut encore l'accepter, « et vous restez tenu par lui » ; puis la BASE prépare
+  un brouillon fait des mêmes lignes et des mêmes conditions, qui prendra son
+  propre numéro à SA validation. Une version existe déjà : « Ouvrir la nouvelle
+  version ». Le devis est noté accepté : aucune version, une phrase (« pour des
+  travaux en plus, faites un nouveau devis »).
+- **Ce qui n'est PAS repris, et que le haut du brouillon DIT** : un « Oui » au
+  bâtiment neuf, « À la signature », et chaque « réparation urgente » — des
+  réponses qui retirent une protection au client : elles se redonnent. Un « Non »
+  et « Dès le 8e jour », eux, se reprennent.
+- **Les liens** : la fiche de la version dit « Fait suite au n° … du … », celle
+  de l'ancien « Une version plus récente existe » ; « Mes devis » le dit sur les
+  deux cartes.
+- **La base** : `refaire_devis(p_devis, p_nouveau)`, `security invoker`,
+  l'identifiant choisi par le téléphone ; 35 colonnes de l'en-tête et 11 par
+  ligne ; rien pour `anon`. Le numéro et le jour de l'ancien sont copiés par un
+  DÉCLENCHEUR, jamais reçus du téléphone ; le lien ne se change plus, et survit
+  à la suppression de l'ancien (pas de clé étrangère). **Une seule version à la
+  fois** (`idx_devis_remplace`, unique et PARTIEL) ; une version d'une version
+  est permise. L'ancien devis n'est jamais écrit.
+- **OP036**, six détails : `non_valide`, `accepte`, `ancien_accepte` (l'ancien
+  noté accepté ENTRE-TEMPS : la validation de la version est refusée),
+  `lien_autre`, `demande_pleine`, `blocage`. Le premier code libre est **OP037**.
+- La fin de la confirmation « Valider et numéroter » change ; `VERSION = '2026-12-30'`.
+
+#### Les décisions du propriétaire
+
+| date | question | sa réponse, mot pour mot | ce qu'elle a construit |
+|---|---|---|---|
+| 27/12 | Q5 — la page de la nouvelle version | « « Fait suite à » (Recommandé) » | rien encore : 2c-5c ; en 2c-5b, l'écran seul le dit |
+| 29/12 | construire sans attendre l'essai de 2c-5a ? | « Oui, et un seul essai (Recommandé) » | 2c-5a et 2c-5b s'essaient ensemble |
+| 29/12 | la phrase de la CGU « Vos devis » | « Oui, cette phrase (Recommandé) » | « « Faire une nouvelle version » prépare un nouveau brouillon à partir d’un devis validé : il prend un nouveau numéro quand vous le validez, et l’ancien devis ne change pas ; tant qu’il est valable, votre client, s’il l’a déjà, peut encore l’accepter. » |
+| 29/12 | la phrase de « Combien de temps » | « Oui, cette phrase (Recommandé) » | « Une nouvelle version garde le numéro et la date du devis auquel elle fait suite, même si vous le supprimez. » |
+| 01/01 | quatre captures et cinq phrases de l'écran | « oui les textes me vont, j'attend ton retour » | gardées telles quelles ; `8-reponses.md` dit ce que cela ne couvre PAS |
+| 02/01 | la migration et l'essai, Opus fermé sur les deux iPhone | « Oui, Opus est fermé » | les deux, le jour même |
+
+#### Ce qu'il ne faut pas redécouvrir
+
+> **Une copie tient sa source sous un verrou, et la FICHE d'abord.** MESURÉ à
+> deux sessions : l'ancien supprimé pendant la copie laissait une version à
+> 0 ligne ; le verrouiller seul interbloquait avec la suppression du compte
+> (40P01). Donc la fiche `for key share`, PUIS l'ancien : l'ordre de
+> `valider_devis` (CON-1). Le cahier n'avait vu ni l'un ni l'autre.
+
+> **Ce qui existe déjà passe avant tout refus.** Au vingtième devis d'une même
+> demande, un second appui aurait été refusé à tort (OP017) alors que la
+> version était faite. Et après une réponse PERDUE, Opus redemande avec le MÊME
+> identifiant : la base rend la même version (MESURÉ sur la vraie base). L'écran
+> ne dit jamais « rien n'a été préparé » après une coupure : il ne le sait pas.
+
+> **Un `false` choisi n'est pas un vide.** Remettre à vide « Dès le 8e jour »
+> aurait changé la page d'un client « pour son entreprise » (DROIT-6) :
+> `nullif(x, true)` n'efface que le « Oui ».
+
+> **Une information qui doit être DITE se relit à chaque ouverture**, elle ne
+> voyage pas dans la réponse du geste : à la première coupure, « les urgences
+> n'ont pas été reprises » se perdait. Elle vit dans `rangement_du_devis` (clé
+> `ancien`) — pas dans la liste, qu'elle faisait passer de 81-96 ms à 216-247 ms
+> pour 5 000 devis. Et la confirmation PROMET de le dire : une lecture ratée
+> doit donc le dire aussi, avec « Réessayer » (ED-2).
+
+> **Recopier n'est pas écrire** (BASE-2). La base date chaque ligne du moment où
+> elle est écrite, copie comprise : un vieux prix de 1 000 €, recopié ce matin,
+> passait devant 1 200 € tapés depuis, et un appui l'aurait envoyé à un autre
+> client. Toute règle « le plus récent » se relit quand une fonction se met à
+> écrire à la place de l'artisan.
+
+> **Un geste nouveau rend faux un texte VOISIN.** « Ensuite, il ne se modifiera
+> plus : vous pourrez seulement le supprimer » était juste depuis le 16/12 (ED-1).
+> Aucun contrôle ne le trouve : on relit les écrans d'à côté. Et deux offres
+> dehors, dont une acceptée, se disent aux DEUX bouts (ED-3).
+
+> **Un contrôle qui lit un texte ne dit pas qu'il se VOIT** (BE-1) : écrit en
+> blanc sur blanc, il passait les 60 contrôles ET la mesure au navigateur. Ni
+> qu'il est à sa PLACE (BE-2), ni que le bouton FAIT quelque chose (BE-4 :
+> `onFaireUneVersion = null`). Fermé par des formes entières, styles compris
+> (5b.m), et par de vrais corps exécutés (5b.n, 5b.o). **Le prix : toute retouche
+> de `VersionDuDevis.js`, même d'un style, fait rougir 5b.i** : elle se décide.
+
+> **Une migration emporte aussi les COMMENTAIRES changés** (BASE-1) : deux
+> `comment on` avaient été oubliés du plan (24 ordres, pas 22) ; la vraie base
+> aurait décrit une règle périmée. Et un relevé de départ doit pouvoir ROUGIR :
+> « sessions illisibles » lisait une valeur qui ne pouvait pas mal tourner (SR-1).
+
+> **Une contre-épreuve trouve des vérifications AVEUGLES dans l'ESSAI aussi.**
+> Joué d'abord sur un atelier local cassé exprès de 38 façons ; trois
+> vérifications n'auraient rien vu : une insertion RELUE est refusée par la règle
+> de LECTURE, avec la phrase attendue de la règle d'écriture ; une fonction
+> ouverte à un visiteur rend le même 42501, venu de la table ; une horloge à
+> l'heure ne montre rien (le téléphone de l'essai RETARDE de trois minutes). **Et
+> une colonne REMPLIE n'est pas une colonne COPIÉE** : aucun devis recopié n'avait
+> de lien vers une demande, et le mode d'emploi laissait croire le contraire (R1).
+
+Et, plus brièvement :
+
+- **une année écrite en dur dans une mesure rougit au 1er janvier** (C19), un jour
+  calculé au LANCEMENT d'une mesure, après minuit : `faketime`, à chaque étape ;
+- **`verifier-legal` refuse toute phrase qui dit que la PAGE nomme l'ancien
+  devis** : c'est faux aujourd'hui, ce sera vrai en 2c-5c — à changer là, en le
+  disant ;
+- **la machine de travail s'endort et redémarre** : un script long garde son état
+  sur le disque, regarde si l'heure a SAUTÉ, et ne tient un compte pour supprimé
+  qu'une fois sa reconnexion refusée ;
+- **un texte changé AVEC toutes ses copies passe** (BE-11, la limite C2) : seule
+  une relecture humaine le voit.
+
+#### Vérifié, et comment
+
+| | relevé |
+|---|---|
+| `npm run verifier` | 60 sur 60, code 0 ; `verifier-devis` 956 vérifications, `verifier-legal` 373 ; le linter à 32, le cliquet |
+| `npm run essais-sql` | les 54 essais (39, 12 procédures, 3 parités) ; l'essai 58 : 4 refus, 177 valeurs ; la parité : 208 gestes |
+| `mesure-devis`, passage complet | 1 468 justes, 0 en échec ; `mesure-apercu` 565 (avant les corrections) |
+| le banc | la base : 152 défauts, 143 refusés, 9 verts dont deux vrais trous ; l'écran : 103 défauts, 15 verts aux contrôles, dont 8 que rien ne voyait |
+| les trois relectures | aucun grave ; dix moyens, tous corrigés ; l'épreuve : 50 défauts, les 50 refusés ; les mineurs dans `docs/A-FAIRE.md`, « Après l'étape 2c-5b » |
+| le poids (`.hbc` iOS) | **8 302 952 octets, 24 781 sous l'alarme** de 8 327 733 |
+| GitHub | les deux jobs verts sur `63ce763`, `d9083af`, `05e0d9c` et `471c64b` |
+
+**La migration** : `lot_2c_5b_nouvelle_version`, version `20270102125648` en UTC,
+**appliquée le 02/01/2027 à 13 h 56 (heure de Paris)**. 24 ordres, 20 213 octets,
+gardés par leur md5 (`2e6eca3f…`) ; simulée, relue par un second regard ; relevés
+137 sur 137, avant et après ; aucune ligne réécrite. **Les titres « NE PAS FAIRE
+git pull » de 2c-5b ne valent plus** : `git pull`, puis `npx expo start -c`.
+
+**L'essai sur la vraie base** : le même jour, de 14 h 00 à 14 h 08, trois comptes
+jetables à Brest, **224 vérifications justes sur 224**, 890 requêtes, base revenue
+à l'identique, aucun numéro du propriétaire consommé. Contrôlé le jour même par un
+second agent, journaux du serveur compris : « fidèle, avec réserves », une moyenne
+(R1) (`docs/travail-2c-5/essai-vraie-base-2c-5b/rapport.md`).
+
+#### PAS ENCORE ESSAYÉ SUR L'IPHONE
+
+Au 02/01/2027, ni 2c-5a ni 2c-5b n'a été vue sur un téléphone. Quatorze questions
+les couvrent ensemble
+(`docs/travail-2c-5/construction-2c-5b/questions-iphone.md`). L'essai prendra DEUX
+numéros pour toujours (`DEV-2027-0001` et `0002`) ; le devis d'essai répond « Non »
+à la question décennale, l'attestation rangée n'étant plus valable.
+
+#### Ce qui n'a PAS été vérifié
+
+- **sur l'iPhone** : tout ;
+- **sur la vraie base** : la copie d'un devis lié à une DEMANDE ou à une urgence
+  (tenue par l'essai 58 et la parité, sur PostgreSQL 16) ; une offre finie ; deux
+  appels vraiment simultanés ; `lien_autre` et `demande_pleine` ; une zone ou une
+  réserve recopiée ; la franchise ;
+- **à montrer au propriétaire** : la fin de « Valider et numéroter », les textes
+  que `8-reponses.md` dit non couverts, ceux de 2c-5a ; et, vu sur une capture,
+  « Pour le remettre ✓ … aucun point », en vert, sous « cette nouvelle version ne
+  se valide pas » (chacune est vraie, ensemble elles se contredisent à l'œil) ;
+- **le droit** : aucun juriste n'a lu un seul de ces textes, dont « et vous restez
+  tenu par lui » et deux offres dehors pour le même travail (J-C5).
+
+#### La suite
+
+L'essai commun sur l'iPhone ; puis **2c-5c** : la page « Ce devis fait suite au
+devis n° … du … », qui monte l'instantané et la composition, avec SA migration
+(les deux règles de livraison de 2c-3b-2), le poids remesuré d'abord. Puis, à part,
+la signature du client. **Avant le premier VRAI devis** : la ré-acceptation des
+conditions, et la réponse d'un juriste à J-V1.
 
 ## L'icône d'Opus — le logo du propriétaire (02/11/2026)
 
