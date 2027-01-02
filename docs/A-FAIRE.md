@@ -3183,9 +3183,11 @@ Le détail : `docs/PLAN-DEVIS.md` 10.19.
   traités comme un particulier. Pas de question sur le moment de la
   signature : le cas le plus protecteur reste. **Fait le 10/11/2026**
   (« À quel titre ? »).
-- [ ] **2c : le tri des devis remis** — « en attente », « à modifier »,
+- [x] **2c : le tri des devis remis** — « en attente », « à modifier »,
   « accepté », « refusé », dans des zones à part, réversible ; « à modifier »
-  fait une nouvelle version, jamais une retouche du devis remis.
+  fait une nouvelle version, jamais une retouche du devis remis. **Fait** : les
+  cases le 28/12/2026 (2c-5a), la nouvelle version le 02/01/2027 (2c-5b) ;
+  l'essai sur l'iPhone n'est pas fini.
 - [ ] **Après 2c, un lot à part : la signature par le client dans Opus**,
   et l'artisan prévenu quand le client ouvre le devis — après l'avis du
   juriste (régime à distance, preuve de la signature, client sans compte).
@@ -3660,6 +3662,9 @@ détail est au §1.5 du cahier) :
   réponse VALABLE « à quel titre » (jamais redérivée de `client_id`, qu'une
   cascade peut vider) ; le chantier et la date du « Oui ». Et il tranche :
   une nouvelle version redemande-t-elle la confirmation du chantier neuf ?
+  > **02/01/2027** — la dernière question est tranchée (2c-5b) : oui, le « Oui »
+  > « pour les droits de votre client » se redonne ; celui de « Pour la TVA » est
+  > repris.
 - [ ] **Toute migration qui touche la fonction `tva`** : la base, puis la
   fonction, puis `git pull`.
 
@@ -5636,6 +5641,9 @@ dans le relevé de la correction, dans le dossier de travail de la session)
   pour une AUTRE assurance échue (une RC pro), pour une décennale échue
   sur un devis « Non » à la décennale, ou pour une décennale échue à côté
   d'une autre encore valable (LU, `document-devis.js`).
+  > **02/01/2027** — depuis le 16/12, ce crochet BLOQUE la validation (la règle 9
+  > de `peutValider`) : c'est ce qui a arrêté l'essai sur l'iPhone. Voir « Après
+  > l'étape 2c-5b », « Ce qui vous attend ».
 - [ ] **1.4 — Face à un client « professionnel »**, les deux adresses
   (l'établissement, le siège) disent « [pour un particulier : …] » alors que
   la liste les compte toujours, par prudence (R. 123-237) : poser « [à
@@ -6888,8 +6896,9 @@ publie », appliquée à l'envoi : l'agent écrit, l'artisan envoie).
   > n° … », dans la page) viendra après (`docs/PLAN-DEVIS.md` 10.36, et
   > « Après l'étape 2c-5a », tout en bas).
   > **02/01/2027** : 2c-5b est construite, migrée et essayée sur la vraie base ;
-  > 2c-5a et 2c-5b attendent UN essai sur votre iPhone, ensemble. Reste 2c-5c
-  > (`docs/PLAN-DEVIS.md` 10.37, et « Après l'étape 2c-5b », tout en bas).
+  > l'essai de 2c-5a et 2c-5b sur votre iPhone, ensemble, est commencé ce jour-là
+  > et arrêté à la question 2 (`docs/travail-2c-5/essai-iphone-2c-5.md`). Reste
+  > 2c-5c (`docs/PLAN-DEVIS.md` 10.37, et « Après l'étape 2c-5b », tout en bas).
 
 **Pas vérifié, à savoir** : M1 a été essayé en bloc sur votre iPhone le
 02/12, mais rien en détail — ni la rangée au pouce, ni le dépliant, ni
@@ -7332,6 +7341,7 @@ ne lit vos brouillons. Les sept questions du cahier (§10.2) :
   détacher une déclaration de TVA jointe ; « Revenir au devis » qui ramène
   en haut ; une nouvelle version redemande-t-elle la confirmation du
   bâtiment neuf ?
+  > **02/01/2027** — la quatrième est tranchée par 2c-5b : oui, elle se redonne.
 
 *Ce que 2c-3b devra construire, déjà relevé (cahier §2.2, et le banc)*
 
@@ -8065,6 +8075,10 @@ aucun écran ne valide encore un devis (ce sera 2c-3b-4b).
   > **24/12/2026** : 2c-4b ne recompte pas les crochets à l'envoi (T15 du
   > cahier 2c-4 v3) : un devis validé par un client modifié partirait tel
   > quel. Reste ouvert côté base.
+  > **02/01/2027** : ne PAS le fermer côté base tel quel. Le cas mesuré ici, une
+  > assurance échue, est celui que « Prévenir sans bloquer » demande de laisser
+  > passer pour la décennale : voir « Après l'étape 2c-5b », « Ce qui vous
+  > attend ».
 - [ ] **SEC-3 (mineur, et plus large qu'écrit) — OP032 refuse pour un fichier
   que la page ne cite pas** : l'attestation manquante d'une RC pro, même
   VALABLE, ou le certificat d'un signe de qualité échu, bloquent la
@@ -9058,6 +9072,9 @@ dans le cahier archivé) :
 - [ ] **CONTRE-SEC-1 côté BASE** : l'application refuse une page qui porte
   un crochet à compléter, mais un appel direct à `valider_devis` (un client
   modifié) passe encore. Une migration.
+  > **02/01/2027 — à ne PAS construire tel quel** : votre réponse « Prévenir sans
+  > bloquer » change la règle pour une attestation échue. À trancher dans le
+  > cahier de 2c-5c (« Après l'étape 2c-5b », « Ce qui vous attend »).
 - [ ] **SEC-3** (OP032 refuse pour un fichier que la page ne cite pas) et
   **CTL-8** (la phrase d'OP029 oublie une cause) : deux migrations ; ne
   mordent pas aujourd'hui.
@@ -10192,6 +10209,10 @@ compte, pour toujours ; et son attestation décennale est valable au
 « Oui » — ou ne répond pas — à la question décennale ne se valide plus sans
 une attestation valable.
 
+> **02/01/2027** : c'est pire que cela. Tant qu'elle garde sa date dans « Mon
+> entreprise », un devis « Non » ne se valide pas non plus : « Après l'étape
+> 2c-5b », « Ce qui vous attend ».
+
 2c-4b — le bouton « Envoyer à votre client » sur la fiche d'un devis validé,
 le volet qui prépare le document et ses pièces, puis la feuille de partage
 de l'iPhone — a été construite le 22/12 (de `5eaf377` à `5da8223`), puis
@@ -10796,8 +10817,12 @@ encore sur la vraie base ») :
   `docs/travail-2c-5/construction-2c-5b/questions-iphone.md`. Il s'est arrêté à la
   validation du devis d'essai, à cause de l'attestation dépassée (ci-dessous). Le
   contournement : « Mon entreprise » → l'assurance décennale → « Effacer la
-  date », enregistrer, puis refaire l'aperçu. L'essai prend DEUX numéros pour
-  toujours, `DEV-2027-0001` et `0002`.
+  date », enregistrer, puis refaire l'aperçu. **Il ne marche que pour un devis
+  « Non » à la question décennale** (c'est le cas de votre devis d'essai) : avec
+  « Oui », ou sans réponse, « Pour le remettre » demande alors une attestation
+  jointe ET sa date de fin. Le paragraphe des questions sur l'attestation dit que
+  « Non » suffit : c'est faux. L'essai prend DEUX numéros pour toujours,
+  `DEV-2027-0001` et `0002`.
 - [ ] **Votre nouvelle attestation décennale — urgent.** Celle qui est rangée dans
   « Mon entreprise » n'est plus valable depuis le 02/01/2027 (relevé par la forme,
   aucune date recopiée). Demandez la nouvelle à votre assureur. Le jour où vous la
@@ -10805,10 +10830,15 @@ encore sur la vraie base ») :
   côté, l'ancienne bloquerait encore tous vos devis, jusqu'à la correction (le
   point suivant). Un devis déjà validé garde l'ancienne.
 - [ ] **À corriger dans Opus, avec 2c-5c : une attestation échue bloque TOUS les
-  devis** (MESURÉ le 02/01/2027, `essai-iphone-2c-5.md`). Elle laisse un « [à
-  compléter : la nouvelle attestation …] » sur chaque page, et une page qui porte
-  un crochet ne se valide pas — même avec « Non » à la question décennale. Votre
-  réponse du même jour : **« Prévenir sans bloquer »**. À construire : « Non »
+  devis** (MESURÉ le 02/01/2027, `essai-iphone-2c-5.md`). Elle laisse toujours un
+  « [à compléter : …] » sur la page — la nouvelle attestation avec « Non », celle à
+  joindre avec « Oui » ou sans réponse —, et une page qui porte un crochet ne se
+  valide pas. C'était noté ici depuis le 30/11 (« Après l'étape 2c-1 », 1.3).
+  **Une RC professionnelle, ou une autre assurance, à date passée bloque tout de la
+  même façon**, même avec une décennale en cours (MESURÉ). Votre
+  réponse du même jour : **« Prévenir sans bloquer »**. Elle ne portait que sur la
+  décennale : la RC professionnelle et les autres sont à vous montrer, avec les
+  mots de l'alerte. À construire : « Non »
   suffit ; l'ancienne rangée à côté de la nouvelle ne bloque plus ; « Oui » avec
   une attestation jointe et dépassée valide, avec une alerte bien visible ; « Oui »
   sans aucune attestation jointe, Opus bloque toujours. À vous montrer avant de l'écrire : les
@@ -10880,6 +10910,9 @@ cela couvre, et ce que cela ne couvre pas, est écrit dans
   `avisDecennaleFinie`, `avisDecennalesFinies`, `src/lib/envoi-devis.js`) ;
   « Faire une nouvelle version » suffit désormais, sauf pour un devis noté
   accepté. **C'est le cas que vous vivrez en janvier avec votre attestation.**
+  > **02/01/2027 — pas encore vrai pour vous** : la nouvelle version naît, mais ne
+  > se valide que si la nouvelle attestation REMPLACE l'ancienne (« Ce qui vous
+  > attend »). Ces trois phrases sont à revoir avec 2c-5c.
 - [ ] **ED-5** : l'ancien SUPPRIMÉ avant d'avoir répondu, le brouillon ne dit
   plus ce qui n'a pas été repris (la base relit l'ancien, qui n'existe plus).
   Les réponses effacées laissent le cas le plus protecteur pour le client
@@ -11000,6 +11033,9 @@ cela couvre, et ce que cela ne couvre pas, est écrit dans
 - [ ] **« Prévenir sans bloquer » part avec elle** (« Ce qui vous attend ») : la
   page change, donc la même migration. La base change aussi : le rang 11 de
   `motifs_refus_remise`, donc la parité de la remise (DÉDUIT, pas encore planifié).
+  Elle touche P1 du 12/11 ET la décision du 15/12 (CONTRE-SEC-1, « L'application
+  refuse ») : dire au cahier ce que chacune devient, et ne pas fermer
+  CONTRE-SEC-1 côté base sans cela.
 - [ ] **Le bloc « nouvelle version » de `verifier-legal` est à CHANGER**, en le
   disant : il refuse aujourd'hui toute phrase qui dit que la page nomme l'ancien
   devis.

@@ -2262,7 +2262,9 @@ l'original à l'identique et durablement).
 >
 > **02/01/2027** : 2c-5b est construite, migrée et essayée sur la vraie base
 > (10.37). L'ancien devis ne passe pas dans un état « remplacé » : il ne change
-> pas, et garde sa case ; c'est la nouvelle version qui porte le lien.
+> pas, et c'est la nouvelle version qui porte le lien. Il garde sa case, sauf un
+> « À modifier » dont la validité est finie et dont la nouvelle version est
+> validée : il passe en « Sans suite » (`zone_de`, `schema.sql` 57.1).
 
 **Contenu.** La contrainte de statut refaite en
 `('brouillon','remis','accepte','refuse','expire')` — **sans accents sur les
@@ -3680,7 +3682,9 @@ les relectures l'ont rendu nécessaire : l'horloge (OP015, OP016), OP017,
    numéro est hors bornes (**OP016**). Prouvé à deux sessions. **Le contrat
    que le lot 2 doit tenir**, écrit en 49.5 bis : un ordre = une ligne ; une
    ligne se modifie par `update`, **jamais par `upsert`** ; **une migration
-   qui récrit un devis fait monter son horloge**.
+   qui récrit un devis fait monter son horloge**. (Depuis 2c-5b, `refaire_devis`
+   écrit toutes ses lignes en UN ordre : permis par 49.5 bis, avec un numéro
+   DISTINCT par ligne, croissant dans l'ordre d'écriture.)
 
    > **Une écriture qui part dans l'ordre n'arrive pas forcément dans
    > l'ordre.** La file du téléphone n'envoie qu'une requête à la fois ; un
@@ -4014,7 +4018,8 @@ Ce que 2b-3, 2b-4 et 2c doivent savoir :
   rétractation selon la réponse (au juriste, J9) ; et tranche si une
   nouvelle version d'un devis redemande la confirmation du chantier neuf.
   > **Tranché le 29/12/2026 (2c-5b, 10.37)** : oui. Un « Oui » au bâtiment
-  > neuf n'est pas repris dans une nouvelle version : il se redonne.
+  > neuf « pour les droits de votre client » n'est pas repris dans une nouvelle
+  > version : il se redonne. Celui de « Pour la TVA », lui, est repris.
 - **Le moment de la signature reste sans question** : le cas le plus
   protecteur vaut pour tous les devis.
 - **Une migration qui touche la fonction `tva` suit l'ordre : la base, puis
@@ -5353,6 +5358,8 @@ saura le refaire.
   relecture, les textes à montrer, la décision sur `verifier-adresse`, et,
   avant le premier vrai devis, l'écran de ré-acceptation des conditions et
   la réponse d'un juriste à J-V1.
+  > **02/01/2027** : CONTRE-SEC-1 côté base ne se construit PAS tel quel :
+  > « Prévenir sans bloquer » change la règle pour une attestation échue (10.37).
 
 **La suite** : **2c-4, donner le devis au client** — la feuille de partage
 de l'iPhone (`react-native-share`, dans Opus Dev depuis le 26/11, pas encore
@@ -5520,6 +5527,8 @@ paquet du partage (sa part n'est pas mesurée à part).
   donc ne plus l'être dès le 02/01/2027) : sans la nouvelle, rangée dans
   « Mon entreprise », un devis qui répond « Oui » — ou ne répond pas — à la
   question décennale ne se validera plus ;
+  > **02/01/2027** : elle n'est plus valable, et un devis « Non » ne se valide pas
+  > non plus tant qu'elle garde sa date (10.37).
 - **« Validé » veut dire « PDF produit et rangé », jamais « envoyé »** (Q2) :
   2c-5 ne pourra s'appuyer sur aucune date d'envoi ;
 - **la page garde « à joindre » / « à annexer »** : la jonction passe par
@@ -5731,7 +5740,8 @@ encore construit : 2c-5c).
   signature. 35 colonnes de l'en-tête et 11 par ligne sont recopiées ; le numéro
   et le jour de l'ancien viennent de la base, jamais du téléphone. **OP036**, six
   détails ; aucune fonction `security definer`, rien pour `anon` ;
-- **ce qui n'est pas repris** : un « Oui » au bâtiment neuf, « À la signature », et
+- **ce qui n'est pas repris** : un « Oui » au bâtiment neuf « pour les droits de
+  votre client » (celui de « Pour la TVA » l'est), « À la signature », et
   la marque « réparation urgente » de chaque ligne. Le haut du brouillon le dit, à
   chaque ouverture, et le dit aussi quand il n'a pas pu le vérifier ;
 - **un devis noté accepté n'a pas de nouvelle version** : c'est un contrat (C. civ.
@@ -5747,8 +5757,9 @@ encore construit : 2c-5c).
   58, deux procédures à deux sessions, la parité à 208 gestes (54 entrées), les
   vérifications 5b.a à 5b.o ;
 - **le banc et les relectures** : 255 défauts remis un par un (152 pour la base et
-  les fonctions, 103 pour l'écran), dix trous de contrôle (deux à la base, huit à
-  l'écran) que rien ne voyait ; trois relectures, aucun grave, dix moyens, corrigés par
+  les fonctions, 103 pour l'écran), dix trous de contrôle : deux à la base, et huit
+  à l'écran que rien ne voyait ; puis trois relectures ; aucun grave, dix moyens
+  (six du banc de l'écran, quatre des relectures), corrigés par
   `bcea868` et `638794b` ; 50 défauts pour les éprouver, les 50 refusés. Les
   mineurs : `docs/A-FAIRE.md`, « Après l'étape 2c-5b ».
 
@@ -5782,12 +5793,15 @@ dates, GitHub vert sur `63ce763`, `d9083af` et `05e0d9c`. Le `.hbc` iOS :
   la deuxième (`essai-iphone-2c-5.md`). Il prendra deux numéros pour toujours
   (`DEV-2027-0001` et `0002`) ;
 - **une attestation échue bloque TOUS les devis du compte** (MESURÉ le 02/01/2027) :
-  son marqueur « [à compléter : la nouvelle attestation …] » (2c-1) est sur chaque
-  page, et une page qui porte un crochet ne se valide pas (la règle 9 de
-  `peutValider`, 15/12), même avec « Non » à la décennale, même la nouvelle rangée
-  à côté. Contournement : effacer la date de l'ancienne. La réponse du propriétaire,
-  « Prévenir sans bloquer », change P1 du 12/11 (10.21) pour une attestation JOINTE
-  à date passée ; sans aucune, Opus bloque toujours ;
+  elle laisse toujours un crochet sur la page (2c-1) — « la nouvelle attestation … »
+  avec « Non », celui de l'attestation à joindre avec « Oui » ou sans réponse —, et
+  une page qui porte un crochet ne se valide pas (la règle 9 de `peutValider`,
+  15/12), même la nouvelle rangée à côté. Une RC professionnelle échue fait de même.
+  Contournement : effacer la date de l'ancienne — **pour un devis « Non » seulement** ;
+  avec « Oui » ou sans réponse, il faut en plus la nouvelle, jointe, avec sa date. La
+  réponse du propriétaire, « Prévenir sans bloquer », change P1 du 12/11 (10.21) pour
+  une attestation JOINTE à date passée, et touche la décision du 15/12 (CONTRE-SEC-1,
+  10.34), née d'une assurance échue ; sans aucune attestation, Opus bloque toujours ;
 - **OP037 est le premier code libre** ;
 - **la copie d'un devis lié à une demande n'a pas été éprouvée sur la vraie base**
   (la réserve R1) : à jouer avec l'essai de 2c-5c ;
