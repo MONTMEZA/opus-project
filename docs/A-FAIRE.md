@@ -10997,8 +10997,9 @@ cela couvre, et ce que cela ne couvre pas, est écrit dans
 
 ### (e) Ce que personne n'a encore vérifié
 
-- [ ] **L'iPhone** : l'essai est commencé, rien n'est encore confirmé (« Ce qui
-  vous attend »).
+- [ ] **L'iPhone** : l'essai est fait (02/01/2027). Restent, jamais vus : la
+  confirmation avant de changer un « Accepté », VoiceOver, un écran de 320 points,
+  le passage de minuit.
 - [x] **La vraie base** : la migration, une version faite par l'application au
   navigateur, la réponse perdue, la mémoire des prix (BASE-2 : 52 €, le dernier
   prix ÉCRIT, et pas les 45 € recopiés) — le 02/01/2027.
