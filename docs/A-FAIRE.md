@@ -6887,6 +6887,9 @@ publie », appliquée à l'envoi : l'agent écrit, l'artisan envoie).
   > version ») se construit ; **2c-5c** (« Ce devis fait suite au devis
   > n° … », dans la page) viendra après (`docs/PLAN-DEVIS.md` 10.36, et
   > « Après l'étape 2c-5a », tout en bas).
+  > **02/01/2027** : 2c-5b est construite, migrée et essayée sur la vraie base ;
+  > 2c-5a et 2c-5b attendent UN essai sur votre iPhone, ensemble. Reste 2c-5c
+  > (`docs/PLAN-DEVIS.md` 10.37, et « Après l'étape 2c-5b », tout en bas).
 
 **Pas vérifié, à savoir** : M1 a été essayé en bloc sur votre iPhone le
 02/12, mais rien en détail — ni la rangée au pouce, ni le dépliant, ni
@@ -9179,6 +9182,8 @@ essai) :
   > suppression automatique des devis jamais acceptés au bout d'un an** : elle
   > se fera dans cette même étape, avec l'écran de ré-acceptation. Elle ne
   > touchera pas la base de postes (« Au lot 4 », plus haut).
+  > **02/01/2027** : la `VERSION` est au 30/12 avec 2c-5b (deux phrases de
+  > plus, approuvées le 29/12) ; rien ne fait encore ré-accepter.
 - [ ] **La réponse d'un juriste à J-V1** (« … un devis de fourniture et pose
   est-il une vente ou un service ? ») : toujours « Pas encore ». Et les trois
   drapeaux `MENTIONS_RELUES_*`, vides.
@@ -9196,6 +9201,8 @@ essai) :
   > date recopiée) : elle est valable au 01/01/2027, mais plus au
   > 26/01/2027 : elle peut donc ne plus l'être dès le 02/01/2027. Toujours
   > à faire, sans attendre ; voir (h) de « Après l'étape 2c-4b ».
+  > **02/01/2027** — elle n'est PLUS valable : voir « Après l'étape 2c-5b »,
+  > « Ce qui vous attend ».
 - [ ] **Le compteur de 2026** : votre essai du 21/12 a consommé
   `DEV-2026-0001` (validé, puis supprimé) ; le prochain devis validé de votre
   compte prendra `DEV-2026-0002`, et le rang repart à 1 au 1er janvier.
@@ -9811,6 +9818,8 @@ en faux plafond isolé. « Placo : 25 € » serait faux même anonyme.
   > **27/12/2026** — relevée par la forme (aucune date recopiée) : valable
   > au 01/01/2027, plus au 26/01/2027 : elle peut ne plus l'être dès le
   > 02/01/2027. Toujours à faire ; voir (h) de « Après l'étape 2c-4b ».
+  > **02/01/2027** — elle n'est PLUS valable : voir « Après l'étape 2c-5b »,
+  > « Ce qui vous attend ».
 - [x] **La clé Anthropic est refusée** (25/11, « invalid x-api-key » dans les
   journaux de la fonction `ai`, quatre appels) : le propriétaire crée une
   nouvelle clé et la range dans Supabase → Edge Functions → Secrets
@@ -10479,10 +10488,13 @@ Ce qu'il laisse :
   `devis_decennale` sans réponse). Elle peut ne plus être valable dès le
   02/01/2027 : à demander à l'assureur sans attendre. Voir aussi (h) de
   « Après l'étape 2c-3b-4b » et « Décidé le 25/11/2026 ».
+  > **02/01/2027** — elle n'est PLUS valable : voir « Après l'étape 2c-5b »,
+  > « Ce qui vous attend ».
 - **Le compteur** (dit au propriétaire avant l'essai) : `DEV-2026-0002` est
   pris pour toujours (le compteur 2026 de son compte vaut 2, relevé par la
   forme) ; le prochain devis validé de ce compte portera `DEV-2026-0003` en
   2026, et `DEV-2027-0001` à partir du 1er janvier.
+  > **02/01/2027** : l'année a tourné, ce sera `DEV-2027-0001`.
 
 La suite : 2c-5, en remesurant d'abord le poids du paquet iOS (marge
 d'environ 26 000 octets sous l'alarme de 8 227 733).
@@ -10500,8 +10512,8 @@ et moyens sont corrigés (`corrections-2c-5a.md`, dans le même dossier) ;
 ce qui suit est ce qui reste : les mineurs, que la règle « Accélérer » ne
 fait pas corriger, et ce que les corrections laissent ouvert.
 
-**Où on en est, le 29/12/2026** (mis à jour ce jour-là : le 27/12, cette
-section disait « rien de 2c-5a n'existe encore sur la vraie base ») :
+**Où on en est, le 02/01/2027** (cette liste a été mise à jour le 29/12, puis
+ce jour-là) :
 
 - [x] **la migration** `lot_2c_5a_reponse_du_client` : appliquée le 28/12 à
   18 h 25 (heure de Paris), relevée avant et après, 55 lignes justes sur 55
@@ -10510,17 +10522,10 @@ section disait « rien de 2c-5a n'existe encore sur la vraie base ») :
   225 vérifications justes sur 225, base revenue à l'identique ; contrôlé :
   « fidèle, avec réserves »
   (`docs/travail-2c-5/essai-vraie-base-2c-5a/rapport.md`) ;
-- [ ] **l'essai sur votre iPhone** : seize questions prêtes
-  (`docs/travail-2c-5/construction/questions-iphone-2c-5a.md`). Vous avez
-  répondu « Essai plus tard », puis « Oui, et un seul essai » (29/12) :
-  2c-5a et 2c-5b s'essaieront ENSEMBLE. **D'ici là, ne faites plus de
-  `git pull`** : la migration de 2c-5b doit passer d'abord, et on vous dira
-  quand. L'essai prendra au moins un numéro pour toujours (`DEV-2026-0003`,
-  ou `DEV-2027-0001` à partir du 1er janvier) ;
-- [ ] **votre nouvelle attestation décennale**, à ranger dans « Mon
-  entreprise » : toujours à faire, et la vôtre peut ne plus être valable dès
-  le 02/01/2027 (« Après l'étape 2c-4b », (h)). Une fois la vôtre finie, un devis,
-  même d'essai, ne se validera qu'avec « Non » à la question décennale.
+- [ ] **l'essai sur votre iPhone** : avec celui de 2c-5b, en une seule fois
+  (votre réponse du 29/12) ; **le `git pull` est permis depuis le 02/01/2027**.
+  Tout est dans « Après l'étape 2c-5b », « Ce qui vous attend », qui dit aussi
+  où en est votre attestation décennale.
 
 ### (a) À montrer au propriétaire, puis au juriste
 
@@ -10621,12 +10626,11 @@ section disait « rien de 2c-5a n'existe encore sur la vraie base ») :
   tas borné à 201) et écrit des fichiers temporaires au-delà de quelques
   milliers de devis sous le `work_mem` de la vraie base (2 184 kB, mesuré) ;
   sans effet aujourd'hui (3 devis).
-- [ ] **BASE-R2** : la case est calculée DEUX fois dans la liste
-  (`zone_de` pour couper et compter, `rangement_de` pour afficher) ; égales
-  tant que 2c-5b ne passe pas `p_plus_recente` : un piège pour 2c-5b.
-  **2c-5b doit passer le lien de version aux DEUX endroits** (`b.zone` et
-  l'appel de `rangement_de`) : mesuré par la même relecture sur une copie,
-  l'un sans l'autre range 28 cartes dans une case qui n'est pas la leur.
+- [x] **BASE-R2** : la case est calculée DEUX fois dans la liste (`zone_de`
+  pour couper et compter, `rangement_de` pour afficher). **Réglé par 2c-5b**,
+  qui passe le lien de version aux DEUX endroits (section 57.6), tenu par
+  l'essai 58 et la parité ; l'un sans l'autre rangeait 28 cartes dans une case
+  qui n'est pas la leur (MESURÉ sur une copie). Les deux calculs restent.
 - [ ] **BASE-R3 / CTL-4** : la parité `cas-validation` et l'essai 57
   rougissent s'ils passent à cheval sur minuit à Paris (quelques secondes par
   jour) — un « Run failed » sans défaut.
@@ -10635,7 +10639,7 @@ section disait « rien de 2c-5a n'existe encore sur la vraie base ») :
   d'avant reçoit au plus 28 devis par case sans le dire (aucun effet
   aujourd'hui : 3 brouillons). C'est l'état de votre iPhone depuis le
   28/12 (DÉDUIT : votre dernier `git pull` connu est celui du 27/12),
-  jusqu'à celui qu'on vous demandera.
+  jusqu'au prochain, permis depuis le 02/01/2027.
 - [ ] **E-3** : la grille déborde en texte agrandi (AX1 et au-delà : les
   rangées se chevauchent ; la case a une hauteur fixe).
 - [x] **E-4** : quitter pendant l'écriture ramenait dans l'ancienne case —
@@ -10718,19 +10722,17 @@ section disait « rien de 2c-5a n'existe encore sur la vraie base ») :
 
 ### (d) Ce que la migration et l'essai sur la vraie base ont laissé
 
-- [ ] **SR-1, à corriger dans les outils AVANT la migration de 2c-5b** : la
-  ligne « sessions illisibles » des relevés ne peut pas rougir. PostgreSQL
-  cache aussi `backend_type` d'une session qu'on n'a pas le droit de lire, et
-  la mesure filtre justement sur lui (mesuré : 0 avec le filtre, 1 sans).
-  Sans danger le 28/12 : le rôle de lecture voyait toutes les sessions. Les
-  deux autres remarques du second regard (SR-2, SR-3) sont dans
+- [x] **SR-1** : la ligne « sessions illisibles » des relevés ne pouvait pas
+  rougir — PostgreSQL cache aussi `backend_type` d'une session qu'on n'a pas le
+  droit de lire, et la mesure filtrait sur lui. **Corrigé dans les outils de la
+  migration de 2c-5b** (`migration-2c-5b/releves.py`) : repartir de ceux-là,
+  jamais de ceux de 2c-5a. Les deux autres remarques (SR-2, SR-3) sont dans
   `docs/travail-2c-5/migration-2c-5a/second-regard.md`.
-- [ ] **Pour l'essai de 2c-5b, trois règles tirées du contrôle** : faire
-  contrôler le journal LE JOUR MÊME (ceux de Supabase ne vivent qu'un jour :
-  le second contrôleur ne les a eus que de seconde main) ; journaliser aussi
-  ce que `curl` ENVOIE, pas seulement ce que le serveur répond (37 écritures
-  sans leur corps) ; ranger dans l'archive le relevé des identifiants
-  restants et la preuve de la version servie.
+- [x] **Trois règles tirées du contrôle, tenues par l'essai de 2c-5b** et à
+  garder pour les suivants : contrôler le journal LE JOUR MÊME (ceux de
+  Supabase ne vivent qu'un jour) ; journaliser aussi ce que `curl` ENVOIE ;
+  ranger dans l'archive le relevé des identifiants restants et la preuve de la
+  version servie.
 - [ ] **Côté base, jamais éprouvé sur la vraie base** : la règle RLS de
   `devis_suites` à l'INSERTION (quand un autre écrit au nom de l'artisan, le
   déclencheur refuse avant elle) ; `pro_id` (un commentaire du script dit
@@ -10775,34 +10777,58 @@ constat grave ; les moyens sont corrigés (`corrections.md`, même dossier). Ce
 qui suit est ce qui reste : les mineurs, que la règle « Accélérer » ne fait pas
 corriger, et ce que les corrections laissent ouvert.
 
-**Où on en est** : le code est sur la branche, **rien n'existe encore sur la
-vraie base ni sur votre iPhone**. L'ordre ne change pas : la migration B, puis
-son essai avec des comptes jetables, puis seulement votre `git pull`.
-**Jusque-là, ne faites pas de `git pull`.**
+**Où on en est, le 02/01/2027** (le 30/12, cette section disait « rien n'existe
+encore sur la vraie base ») :
 
-### (a) AVANT la migration B
+- [x] **la migration B** `lot_2c_5b_nouvelle_version` : appliquée le 02/01/2027 à
+  13 h 56 (heure de Paris), relevée avant et après, 137 lignes justes sur 137
+  chaque fois (`docs/travail-2c-5/migration-2c-5b/LISEZ-MOI.md`) ;
+- [x] **l'essai sur la vraie base** : le même jour de 14 h 00 à 14 h 08, 224
+  vérifications justes sur 224, base revenue à l'identique ; contrôlé le jour
+  même : « fidèle, avec réserves »
+  (`docs/travail-2c-5/essai-vraie-base-2c-5b/rapport.md`) ;
+- [ ] **l'essai sur votre iPhone**, 2c-5a et 2c-5b ENSEMBLE : ci-dessous.
 
-- [ ] **BASE-1 : la migration porte 24 ordres, pas 22.** Le plan
-  (`PLAN-2C-5B.md`, §5) et la préparation 1 (§7.1) oublient deux
-  `comment on function` : `schema.sql` change aussi le commentaire de
-  `rangement_du_devis` et celui de `mes_devis_en_liste`. Construite avec 22
-  ordres, la migration laisserait deux commentaires en retard, et le relevé
-  d'après comparerait deux md5 faux (MESURÉ sur 1 559 lignes de catalogue). La
-  liste des 24, dans l'ordre (environ 20 Ko), et chaque valeur à relire
-  APRÈS : `relecture-base.md`, §5.
-- [ ] **Depuis les corrections, une version de l'application tirée AVANT la
-  migration B perdrait aussi la mémoire des prix** : sa lecture demande
-  `remplace_id` et `remplace_jour`, deux colonnes que la migration B pose
-  (LU : PostgREST refuserait la requête ; l'écran dirait que la lecture a
-  échoué, sans rien casser d'autre). Une raison de plus de garder l'ordre.
-- [ ] **SR-1** (« Après l'étape 2c-5a », (d)) : la ligne « sessions
-  illisibles » des relevés ne peut pas rougir ; à corriger dans les outils
-  avant de s'en servir de nouveau.
+### Ce qui vous attend
+
+- [ ] **L'essai sur l'iPhone.** Sur le PC : `cd C:\dev\opus`, `git pull`, puis
+  `npx expo start -c` ; rien à installer. Les quatorze questions sont dans
+  `docs/travail-2c-5/construction-2c-5b/questions-iphone.md`. L'essai prend DEUX
+  numéros pour toujours, `DEV-2027-0001` et `0002` (relire d'abord le compteur
+  2027 de ce compte, par sa forme).
+- [ ] **Votre nouvelle attestation décennale — urgent.** Celle qui est rangée dans
+  « Mon entreprise » n'est plus valable depuis le 02/01/2027 (relevé par la
+  forme, aucune date recopiée). Tant que la nouvelle n'y est pas, un devis ne se
+  valide qu'avec « Non » à la question décennale (la réponse vide vaut « Oui »).
+  De vos trois brouillons, un répond « Oui » et deux ne répondent pas. Un devis
+  déjà validé garde l'ancienne. Pour un vrai devis, ne répondez pas « Non » pour
+  passer : demandez la nouvelle à votre assureur (le devis d'essai, lui, répond
+  « Non »).
+- [ ] **28 devis par case**, et **les textes jamais montrés** : (a) de « Après
+  l'étape 2c-5a », et (b) ci-dessous.
+- [ ] **Avant votre premier vrai devis** : l'écran de ré-acceptation des
+  conditions, et la réponse d'un juriste à J-V1 (« Après l'étape 2c-3b-4b »,
+  (h)).
+
+### (a) AVANT la migration B — fait
+
+- [x] **BASE-1** : la migration a porté 24 ordres, pas 22 (deux commentaires de
+  fonctions oubliés par le plan).
+- [x] **L'ordre a été tenu** : la base d'abord, le `git pull` ensuite (la mémoire
+  des prix lit deux colonnes que la migration pose).
+- [x] **SR-1** : corrigé dans les outils.
 
 ### (b) À montrer au propriétaire, puis au juriste
 
-- [ ] **Quatre textes écrits le 30/12 par le correcteur**, que personne n'a
-  approuvés :
+Le 30/12, quatre captures et cinq phrases ont été montrées au propriétaire ; sa
+réponse, le 01/01/2027 : « oui les textes me vont, j'attend ton retour ». Ce que
+cela couvre, et ce que cela ne couvre pas, est écrit dans
+`docs/travail-2c-5/8-reponses.md`.
+
+- [ ] **Jamais montrés** : les quatre autres refus d'OP036 (`non_valide`,
+  `ancien_accepte`, `lien_autre`, `demande_pleine`), les phrases d'une coupure
+  (« Opus ne sait pas si la nouvelle version a été préparée… »), et trois des
+  quatre textes écrits le 30/12 par le correcteur :
   - la fin de la confirmation « Valider et numéroter » (ED-1) : « Ensuite, il
     ne se modifiera plus : pour le changer, vous ferez une nouvelle version,
     avec un autre numéro. Vous pourrez le supprimer, et son numéro ne sera
@@ -10811,19 +10837,18 @@ son essai avec des comptes jetables, puis seulement votre `git pull`.
     n’a pas pu vérifier si toutes les réponses du devis n° … ont été
     reprises. », puis « Réessayer » ;
   - sur la fiche d'une version, et sous « Accepté » (ED-3) : « Le devis n° …,
-    auquel celui-ci fait suite, est noté accepté. » ;
-  - sous « Accepté », pour l'ancien (ED-3) : « Une version plus récente est
-    validée (n° …) : si votre client l’a déjà, il peut encore l’accepter tant
-    qu’elle est valable. »
-  Les autres textes de 2c-5b sont ceux du §3 du plan ; les trois de l'étape 2
-  écrits pendant la construction sont nommés en tête de
-  `TEXTES_DE_LA_REPONSE` (`src/lib/reponse-devis.js`).
-- [ ] **BE-11 : « … et vous restez tenu par lui », la phrase de la
-  confirmation qui porte le droit** (C. civ. 1116), n'a été montrée à
-  personne, et la machine ne peut pas la garder : un texte changé AVEC toutes
-  ses copies passe tous les contrôles (la limite connue C2). La lui montrer, et
-  ranger sa réponse dans `docs/travail-2c-5/8-reponses.md`, comme les deux
-  phrases légales.
+    auquel celui-ci fait suite, est noté accepté. »
+  Le quatrième (« Une version plus récente est validée (n° …)… », ED-3) lui a
+  été montré et lui va. La plupart des autres se verront à l'essai sur l'iPhone.
+- [x] **BE-11 : « … et vous restez tenu par lui »** (C. civ. 1116) : montrée, et
+  acceptée le 01/01/2027. La machine ne peut pas la garder (un texte changé AVEC
+  toutes ses copies passe : la limite C2) ; `8-reponses.md` en est la trace.
+- [ ] **Vu sur les captures de l'essai, à lui montrer** : sur un brouillon dont
+  l'ancien est noté accepté, « Pour le remettre ✓ … aucun point », en vert, juste
+  sous « cette nouvelle version ne se valide pas ». Chacune est vraie — la liste
+  « Pour le remettre » ne regarde que le devis et l'entreprise —, mais ensemble
+  elles se contredisent à l'œil. Et le bandeau ROUGE d'une validation réussie au
+  navigateur (connu depuis 2c-3b-4b ; jamais sur l'iPhone).
 - [ ] **Au juriste, avec J-C5** : deux offres pour le même travail, dont l'une
   est acceptée (ED-3) — que doit dire l'artisan au client, et la seconde
   tombe-t-elle ? Opus dit aujourd'hui ce qui est noté, jamais ce qui tombe.
@@ -10863,7 +10888,9 @@ son essai avec des comptes jetables, puis seulement votre `git pull`.
   même phrase. À juger sur un vrai chantier ; sinon, changer la phrase au
   second appel.
 - [ ] **ED-12** : des lignes qui commencent par « : », des guillemets seuls en
-  fin de ligne — la passe typographique (ECRAN-1 de M1), pas ici.
+  fin de ligne — la passe typographique (ECRAN-1 de M1), pas ici. Revu sur la
+  vraie base le 02/01 : le mode de la réponse (« … est validée (n° …) » puis
+  « : ») et, sur chaque fiche d'un devis d'essai, « ses pages portent « ».
 - [ ] **CODE-3** : une version supprimée pendant que « Mes devis » se relit
   encore y laisse une carte fantôme jusqu'à la lecture suivante (MESURÉ, une
   lecture retenue 6,5 s). Une ligne à changer dans `revenirDuDevis`.
@@ -10927,11 +10954,36 @@ son essai avec des comptes jetables, puis seulement votre `git pull`.
 
 ### (e) Ce que personne n'a encore vérifié
 
-- [ ] **L'iPhone** : rien de 2c-5b n'y a été vu. Les quatorze questions sont
-  prêtes (`construction-2c-5b/questions-iphone.md`).
-- [ ] **La vraie base** : ni la migration B, ni la lecture de la mémoire des prix
-  avec ses trois colonnes de plus, ni une version faite par l'application. La
-  règle de BASE-2 est éprouvée sous `node`, en démonstration, et une fois sur
-  un PostgreSQL 16 privé.
+- [ ] **L'iPhone** : rien de 2c-5b n'y a été vu (« Ce qui vous attend »).
+- [x] **La vraie base** : la migration, une version faite par l'application au
+  navigateur, la réponse perdue, la mémoire des prix (BASE-2 : 52 €, le dernier
+  prix ÉCRIT, et pas les 45 € recopiés) — le 02/01/2027.
+- [ ] **La copie d'un devis lié à une DEMANDE** (le lien et l'origine), la
+  réserve R1 du contrôle, moyenne : sur la vraie base, les seuls devis recopiés
+  n'avaient aucun lien ; celui qui en avait un n'a reçu que le refus du blocage.
+  Tenue par l'essai 58 et la parité, sur PostgreSQL 16. **À jouer au prochain
+  essai sur la vraie base (2c-5c)** : demander la version AVANT de bloquer ; et,
+  avec elle, un devis lié à une urgence, une zone et une réserve.
+- [ ] **Pour les outils du prochain essai** (les réserves mineures du contrôle) :
+  garder telles quelles les réponses reçues par `curl` (le journal n'a que le
+  côté « obtenu »), écrire le nom de l'index d'un 23505, chercher TOUS les
+  identifiants à la fin (cinq avaient été oubliés ; cherchés par le contrôleur :
+  0 ligne). Et le §10 du `MODE-D-EMPLOI.md` dit à tort que seul le lien vers une
+  urgence manque : le compte rendu, lui, dit juste.
+- [ ] **Jamais vus affichés sur la vraie base** : neuf phrases (§8 du contrôle),
+  dont celles d'une offre finie, et le refus `blocage`, vu par l'API seulement.
 - [ ] **« Réessayer » en haut du brouillon** : mesuré au navigateur, la lecture
   coupée étant SIMULÉE ; jamais sur une vraie coupure.
+
+### (f) Avant 2c-5c
+
+- [ ] **Remesurer le poids du paquet iOS d'abord** : 24 781 octets de marge sous
+  l'alarme de 8 327 733 (MESURÉ le 30/12). 2c-5b en a pris environ 33 000. Sous
+  15 000, on vous prévient AVANT de continuer.
+- [ ] **Une page qui change part AVEC sa migration, appliquée AVANT le
+  `git pull`**, et le message du commit dit le nombre de devis « à ranger » (les
+  deux règles de 2c-3b-2). Ici, c'est `instantane_du_devis` qui change : une
+  vraie migration, pas une ligne.
+- [ ] **Le bloc « nouvelle version » de `verifier-legal` est à CHANGER**, en le
+  disant : il refuse aujourd'hui toute phrase qui dit que la page nomme l'ancien
+  devis.
