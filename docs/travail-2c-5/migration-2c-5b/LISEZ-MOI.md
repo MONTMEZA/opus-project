@@ -1,6 +1,7 @@
 # La migration B de 2c-5b — « Faire une nouvelle version »
 
-Construite et simulée le 01/01/2027, sur le `schema.sql` du dernier commit.
+Construite et simulée le 01/01/2027, sur le `schema.sql` du dernier commit ; resimulée
+en entier le 02/01 (99 verdicts, tous justes), sans qu'un octet de ce qu'on envoie ait bougé.
 **PAS ENCORE APPLIQUÉE.** Elle passe AVANT le `git pull` des commits
 « NE PAS FAIRE git pull AVANT LA MIGRATION B — 2c-5b ».
 
@@ -12,16 +13,22 @@ Construite et simulée le 01/01/2027, sur le `schema.sql` du dernier commit.
 | `releve-avant.md` | le relevé d'avant, joué le 01/01/2027 à 23 h 44 (Paris) : **137 justes sur 137** |
 | `construire.py` | prend chaque morceau dans `schema.sql` ; `--verifier` dit si les deux fichiers sont encore ceux de `schema.sql` |
 | `releves.py`, `attendus/` | fabriquent les deux relevés (`refaire`) |
-| `simulation/` | `grappe.py` et `simuler.py` (la migration, la garde, les verrous, les gestes) ; `essais.py` (les essais SQL du dépôt sur l'imitation migrée) ; `ancienne_application.py` |
+| `simulation/` | `grappe.py` et `simuler.py` (la migration, la garde, les verrous, les lectures courtes, les gestes) ; `essais.py` (les essais SQL du dépôt sur l'imitation migrée) ; `ancienne_application.py` |
 
 ## Les gestes de l'orchestrateur, dans cet ordre
 
 1. **L'accord du propriétaire, et Opus FERMÉ sur les DEUX iPhone** (le sien,
-   celui de son frère), jusqu'à la fin de l'essai. Une simple LECTURE de « Mes
-   devis » au même instant ferait renoncer la migration — et attendrait derrière
-   elle (verrous, plus bas).
+   celui de son frère), jusqu'à la fin de l'essai. Pas à cause des verrous — une
+   lecture de l'application ne gêne pas la migration (plus bas) — mais des RELEVÉS :
+   une ouverture peut écrire (une vue, une visite), et les lignes 110 à 251 accuseraient
+   la migration, ou l'essai. **Aucun autre agent ne lit la base pendant les gestes 3 à 5.**
+   Dans le même message, lui dire pour son **attestation décennale** (geste 8).
 2. `python3 -B docs/travail-2c-5/migration-2c-5b/construire.py --verifier` → « ✔ ».
    S'il refuse, `schema.sql` a bougé : tout est à resimuler.
+   **Lire `date`, puis jouer les gestes 3, 4 et 5 D'UN TRAIT** (quelques minutes). Cette
+   machine s'endort parfois des heures sans redémarrer : si l'heure a sauté entre le 3
+   et le 4, rejouer le 3 ; entre le 4 et le 5, jouer le 5 quand même — ses lignes 110 à
+   251 diront si quelqu'un a écrit entre-temps.
 3. **`releve-avant.sql`**, entier, par `SupabaseLecture.execute_sql`.
    `BILAN 137 justes sur 137`. Sinon, les lignes fausses sont en tête :
    - **1 à 5** (sessions, verrous) : quelqu'un est connecté ; attendre, rejouer.
@@ -39,7 +46,9 @@ Construite et simulée le 01/01/2027, sur le `schema.sql` du dernier commit.
      une faute de recopie, rien n'est appliqué ; recommencer depuis le fichier ;
    - « Migration 2c-5b REFUSÉE : autre chose porte déjà le nom idx_devis_remplace » :
      s'arrêter, rien n'est appliqué, le terrain n'est pas celui qui a été simulé ;
-   - `55P03` (verrou) ou `40P01` : rien n'est appliqué ; vérifier qu'Opus est fermé,
+   - `55P03` (verrou) ou `40P01` : rien n'est appliqué. Une transaction est restée
+     OUVERTE près de cinq secondes : rejouer `releve-avant.sql`, dont les lignes 2 à 5 la
+     comptent (un relevé, un éditeur SQL, un autre agent), attendre qu'elle finisse, puis
      renvoyer le même texte (il est rejouable) ;
    - une expiration sans réponse : NE PAS renvoyer avant d'avoir rejoué
      `releve-apres.sql`, qui dit si elle est passée.
@@ -56,7 +65,13 @@ Construite et simulée le 01/01/2027, sur le `schema.sql` du dernier commit.
    (son propre relevé de départ, ses comptes jetables, pas à cheval sur minuit).
 8. **SEULEMENT ENSUITE**, le propriétaire fait `git pull` puis `npx expo start -c`.
    Aucun module natif, aucune reconstruction. 2c-5a et 2c-5b s'essaient alors
-   ensemble sur son iPhone (sa décision du 29/12).
+   ensemble sur son iPhone (sa décision du 29/12). Lui dire, sans attendre ce geste :
+   **l'attestation décennale rangée dans « Mon entreprise » n'est plus valable** (relu par la
+   forme le 02/01/2027 à 0 h 55, à Paris : une attestation, jointe, finie). Un devis ne se
+   valide plus que si l'on répond « Non » à la question décennale ; or, de ses trois
+   brouillons, un répond « Oui » et deux ne répondent pas. C'est à demander à son assureur
+   dès maintenant. Le devis de l'essai, lui, répond « Non »
+   (`../construction-2c-5b/questions-iphone.md`) : il se valide dans les deux cas.
 
 À noter ensuite ici et dans la documentation : l'heure de Paris, la version rendue
 par le connecteur, le bilan des deux relevés ; et que les avertissements des
@@ -136,12 +151,19 @@ saute jamais.**
 
 | ce que tient l'autre session | la migration |
 |---|---|
-| **une simple lecture de `devis`, ou de « Mes devis »** ; un devis, une ligne de devis, une réponse en cours d'écriture ; ACCESS EXCLUSIVE sur `devis_figes`, `devis_suites` ou `storage.objects` | **renonce en 5,0 s (55P03), rien d'appliqué** ; le même texte renvoyé passe |
+| une lecture de `devis` ou de « Mes devis », un devis, une ligne de devis ou une réponse en cours d'écriture, **dans une transaction laissée OUVERTE plus de cinq secondes** ; ACCESS EXCLUSIVE sur `devis_figes`, `devis_suites` ou `storage.objects` | **renonce en 5,0 s (55P03), rien d'appliqué** ; le même texte renvoyé passe |
+| la même lecture, ouverte 0,5 s, 2 s, 4 s | attend sa fin, puis passe (0,52 s, 2,02 s, 4,02 s) ; ouverte 6 s, elle renonce |
+| **seize sessions qui lisent « Mes devis » et une fiche, et notent une réponse, sans arrêt** (environ 800 tours par seconde), trois fois | **passe en 28 à 42 ms** ; le tour le plus gêné a pris 94 ms ; aucun échec |
 | une lecture de `devis_lignes`, `devis_suites` ou `emetteur` ; une écriture de fiche pro ou de client ; un envoi dans le stockage | passe, 18 à 44 ms |
 
-Elle tient ACCESS EXCLUSIVE sur `devis` jusqu'à son `commit`. **Même refusée, elle
-gêne** : une lecture de devis arrivée pendant qu'elle attend a attendu 4,3 s. Plus
-stricte que la migration A, qu'une lecture ne gênait pas : d'où le geste 1.
+Elle tient ACCESS EXCLUSIVE sur `devis` jusqu'à son `commit`, et **elle gêne en
+attendant** : derrière une transaction restée ouverte, une lecture de devis arrivée
+ensuite a attendu 4,3 s. Plus stricte que la migration A, qu'une lecture tenue ouverte ne
+gênait pas ; ce verrou est celui d'`alter table … add column`, rien à changer dans le texte.
+
+**« Une simple lecture fait renoncer », écrit ici le 01/01 et dans `second-regard.md`, était
+trop fort** : les deux mesures tenaient la lecture ouverte huit secondes. Par PostgREST,
+chaque requête d'Opus ouvre et ferme SA transaction, en quelques millisecondes.
 
 ## L'application d'avant, sur la base migrée
 

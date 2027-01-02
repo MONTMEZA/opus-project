@@ -325,6 +325,37 @@ def verrous():
     dit(r.returncode == 0 and g.dump('sab') == reference(), 'après un renoncement, le MÊME texte renvoyé passe', r.stderr[:300])
 
 
+def lectures_courtes():
+    """L'étape 7 tient sa lecture OUVERTE huit secondes. Celles d'Opus durent quelques millisecondes : PostgREST
+    ouvre et ferme une transaction par requête. Ici, on mesure où est vraiment la limite."""
+    print('\n7 bis. DES LECTURES COURTES, comme celles de l’application')
+    d0 = reference()
+    print('   Une seule lecture de `devis`, ouverte tant de secondes quand la migration part :')
+    for tenue, passe in ((0.5, True), (2, True), (4, True), (6, False)):
+        g.creer('court', 'avant_donnees')
+        p = subprocess.Popen([str(g.BIN / 'psql'), '-X', '-U', 'postgres', '-d', 'court', '-c', 'begin', '-c', 'select count(*) from public.devis', '-c', f'select pg_sleep({tenue + .6})', '-c', 'commit'], env=g.env(), stdout=subprocess.DEVNULL)
+        time.sleep(.6)
+        r, ms = envoyer('court')
+        p.wait()
+        ok = (r.returncode == 0 and g.dump('court') == d0) if passe else (r.returncode != 0 and g.dump('court') != d0)
+        dit(ok, f'{tenue} s', f'{"PASSE" if passe else "RENONCE"} après {ms / 1000:.2f} s')
+    print('   Un flux continu : seize sessions qui lisent « Mes devis » et une fiche, et notent, sans arrêt (pgbench) :')
+    f = g.DIR / 'flux.sql'
+    f.write_text(f"begin;\nset local role authenticated;\nset local request.jwt.claim.sub = '{A}';\nselect count(*) from public.mes_devis_en_liste();\ncommit;\n"
+                 f"begin;\nset local role authenticated;\nset local request.jwt.claim.sub = '{A}';\nselect public.rangement_du_devis('{D['S1']}');\ncommit;\n"
+                 f"begin;\nupdate public.devis_suites set suite = suite where devis_id = '{D['S2']}';\ncommit;\n")
+    f.chmod(0o644)
+    for k in (1, 2, 3):   # (`-d` de pgbench 16 veut dire « debug » : sa sortie bloquait le client, transaction ouverte)
+        g.creer('flux', 'avant_donnees')
+        p = subprocess.Popen([str(g.BIN / 'pgbench'), '-n', '-U', 'postgres', '-c', '16', '-j', '4', '-T', '6', '-f', str(f), '-l', '--log-prefix', str(g.DIR / f'flux{k}'), 'flux'], env=g.env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=str(g.DIR))
+        time.sleep(3)
+        r, ms = envoyer('flux')
+        out, err = p.communicate()
+        fait = [l for l in out.split('\n') if 'actually processed' in l or 'failed' in l]
+        pire = max(int(l.split()[2]) for x in g.DIR.glob(f'flux{k}.*') for l in x.read_text().split('\n') if l) / 1000
+        dit(r.returncode == 0 and g.dump('flux') == d0 and 'ERROR' not in err, f'passage {k}', f'la migration {"PASSE" if r.returncode == 0 else "RENONCE"} en {ms} ms ; {" ; ".join(x.strip().replace("number of transactions actually processed:", "tours :").replace("number of failed transactions:", "en échec :") for x in fait)} ; le tour le plus lent a pris {pire:.0f} ms')
+
+
 def gestes():
     print('\n8. LES GESTES SUR LA BASE MIGRÉE, avec ses données')
     b = 'gestes'
@@ -360,7 +391,7 @@ def gestes():
     dit(r.returncode == 0 and 'ERROR' not in r.stderr and g.val(b, f"select count(*) from devis where pro_id = '{A}'") == '0', 'le compte de A part, avec ses versions')
 
 
-ETAPES = [bases, migration, proche, sabotages, contre_epreuves, sessions, verrous, gestes]
+ETAPES = [bases, migration, proche, sabotages, contre_epreuves, sessions, verrous, lectures_courtes, gestes]
 
 if __name__ == '__main__':
     choix = sys.argv[1:] or ['tout']
