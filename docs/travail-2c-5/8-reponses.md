@@ -128,3 +128,14 @@ les mots de l'alerte ; une attestation jointe SANS date ; ce que la page imprime
 assurance échue ; et une RC professionnelle, ou une autre assurance, à date passée, qui
 bloque aujourd'hui de la même façon (MESURÉ) : la question ne parlait que de la
 décennale.
+
+## La pastille « Validé », le 02/01/2027 (pendant l'essai sur l'iPhone)
+
+À l'étape 6, il a lu la pastille noire « Validé », en haut de la carte d'un devis refusé,
+comme « accepté ». Proposé : la pastille affiche où en est le devis AVEC LE CLIENT
+(« En attente », « À modifier », « Accepté », « Refusé », « Sans suite ») ; la date
+« validé le … » reste écrite dessous ; l'affichage seul change, avec la correction de
+l'attestation. Sa réponse, mot pour mot : **« Afficher la réponse »**.
+
+Elle CHANGE, pour la pastille seule, ses réponses du 10/12 (« Mes devis » affiche
+« Validé ») et du 15/12 (« Validé en noir »).
