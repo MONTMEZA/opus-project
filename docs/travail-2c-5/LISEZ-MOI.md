@@ -54,17 +54,31 @@ question de la purge à un an des devis jamais acceptés.
   réserves », toutes mineures) ; `journal.tar.gz`, le journal ;
   `outils.tar.gz` et `MODE-D-EMPLOI.md`, les scripts et leur usage.
 
-- `construction-2c-5b/` : la préparation de 2c-5b, depuis le 29/12
-  (`preparation-1-base.md`, `preparation-2-ecran.md`,
-  `preparation-3-controles.md`) : ce que le constructeur doit changer au
-  cahier, mesuré avant de construire.
+- `construction-2c-5b/` : 2c-5b (« Faire une nouvelle version ») construite les
+  29 et 30/12 (commits `0b4429a` à `19076da`, puis les corrections `bcea868`,
+  `638794b`, `63ce763`). `PLAN-2C-5B.md` est **le plan qui sert** : il corrige le
+  cahier v2, et cette correction est elle-même corrigée sur un point (la
+  migration porte 24 ordres, pas 22). À côté : trois préparations, sept
+  passations, les deux moitiés du banc, les trois relectures, `corrections.md`
+  (à lire en premier), et `questions-iphone.md`, **les quatorze questions de
+  l'essai commun de 2c-5a et 2c-5b** (elles remplacent celles de
+  `construction/`).
+- `migration-2c-5b/` : la migration B, construite et simulée le 01/01/2027,
+  relue par un second regard le 02/01 (« conforme »), **appliquée le 02/01/2027
+  à 13 h 56** (heure de Paris), 137 lignes justes sur 137 avant comme après.
+- `essai-vraie-base-2c-5b/` : l'essai de 2c-5b sur la vraie base, **joué le
+  02/01/2027 de 14 h 00 à 14 h 08** (heure de Paris), 224 vérifications justes
+  sur 224. `rapport.md` est le compte rendu, à lire en premier ;
+  `controle-du-journal.md`, le contrôle par un second agent, le jour même
+  (« fidèle, avec réserves », une moyenne) ; `journal.tar.gz`, `outils.tar.gz` et
+  `MODE-D-EMPLOI.md`, le journal, les scripts et leur usage — son §10 dit à tort
+  que seul le lien vers une urgence n'est pas recopié : voir la réserve R1.
 
-**Où on en est, le 29/12/2026.** 2c-5a est construite, migrée et essayée sur
-la vraie base ; **pas encore sur l'iPhone** (« Essai plus tard »). Le
-propriétaire a choisi **un seul essai pour 2c-5a et 2c-5b ensemble**
-(`8-reponses.md`, « Les deux réponses du 29/12/2026 ») : 2c-5b (« Faire une
-nouvelle version ») se construit, et **il ne fait plus de `git pull` avant
-qu'on le lui dise**, puisque la migration de 2c-5b devra passer d'abord. La
-migration de 2c-5a, elle, est en place : les titres « NE PAS FAIRE git
-pull » des commits `f46e30d` à `42323ad` ne valent plus pour elle. 2c-5c (la
-page « Ce devis fait suite au devis n° … ») vient après.
+**Où on en est, le 02/01/2027.** 2c-5a et 2c-5b sont construites, migrées et
+essayées sur la vraie base ; **aucune des deux n'a été vue sur l'iPhone**. Le
+propriétaire les essaiera ENSEMBLE, en une fois (sa réponse du 29/12). **Le
+`git pull` est permis depuis le 02/01/2027** : les titres « NE PAS FAIRE git
+pull » des commits de 2c-5a et de 2c-5b ne valent plus. L'essai prendra deux
+numéros pour toujours (`DEV-2027-0001` et `0002` de son compte). Reste ensuite
+2c-5c, la page « Ce devis fait suite au devis n° … du … », qui montera
+l'instantané et la composition.
