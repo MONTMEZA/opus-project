@@ -11,12 +11,12 @@ faits dans un clone jeté ensuite. Les mots de l'alerte et le droit sont dans
 
 ## 0. En bref
 
-1. **Deux choses bloquent, et il faut lever les DEUX** : le rang 11 de « Pour le
-   remettre » (la base et son miroir), et le crochet de la page (D8 et le marqueur du
-   rang 11), que la règle 9 de `peutValider` refuse. Lever l'une sans l'autre ne change
-   rien pour lui (MESURÉ).
+1. **Deux choses bloquent.** À « Non », la page seule : le crochet D8, que la règle 9 de
+   `peutValider` refuse. À « Oui » ou sans réponse, les DEUX : le rang 11 de « Pour le
+   remettre » (la base et son miroir) et le crochet de la page. En lever une seule laisse
+   le devis bloqué (MESURÉ).
 2. **Sur 42 cases jouées, 13 ne sont bloquées QUE par D8** : la liste est vide, sa ligne
-   est VERTE, l'écran dit « Rien ne manque de ce qu’Opus vérifie aujourd’hui. », et le
+   devient VERTE si rien d'autre ne manque, l'écran dit « Rien ne manque de ce qu’Opus vérifie aujourd’hui. », et le
    bouton n'est pas là. C'est ce qu'il a vu. Après la décision : 28 passent, 14 bloquent
    encore.
 3. **Le vrai piège est le SILENCE.** Quand le rang 11 se taira, plus rien ne parlera :
@@ -25,14 +25,16 @@ faits dans un clone jeté ensuite. Les mots de l'alerte et le droit sont dans
 4. **Une seule source pour les trois endroits** (la page, la feuille, l'envoi) : un
    4e état, « échue », rendu par `etatDeLAttestation`. La page doit CITER l'attestation
    finie : sinon l'envoi partirait sans elle, et sans alerte.
-5. **Retirer D8 ne change que 3 documents sur 317** du corpus de B.15 (MESURÉ : 2 du jeu
-   de base, 1 des pièces), et aucune des onze empreintes de « Détails ».
+5. **Retirer D8 ne change que 3 documents sur 317** du corpus de B.15, et 6 avec
+   l'attestation finie citée (MESURÉ) ; aucune des onze empreintes de « Détails ».
 6. **La phrase « fait suite » ne tient pas sur une ligne** dans la colonne du numéro
    (MESURÉ) : deux lignes, 9,2 mm, et **une page de plus** pour « 5 postes » en
    « Compact » avec un logo. « Fait suite au n° … du … » tient sur une ligne, sans page
    de plus. C'est une question pour lui, pas un détail.
+   De même, l'alerte de la feuille doit être COURTE : à 320 × 568, au-delà de deux lignes,
+   le bouton « Annuler » sort de l'écran (MESURÉ, §3.1).
 7. Cette phrase « sous le numéro » change le code du gabarit : `VERSION_GABARIT` monte
-   aussi. Le triplet final est **{4, 6, 7}**, pas {4, 6, 6} comme le cahier v2 l'écrit.
+   aussi. Le cahier v2 laissait le choix entre {4, 6, 6} et {4, 6, 7} : c'est **{4, 6, 7}**.
 
 ## 1. Tout ce qui parle d'une attestation ou d'une assurance échue, dans `src/`
 
@@ -147,6 +149,11 @@ garder « sans date » bloquant (l'alerte a besoin d'une date, et l'écrire est 
 alors « échue » doit passer AVANT « sans date », ou le point doit dire quoi faire. À
 trancher dans le cahier, pour la base ET le miroir.
 
+**Deux finies jointes.** Le prototype citait les deux, donc l'envoi joindrait deux papiers
+finis. Mieux vaut ne citer que celle qui finit le plus tard : une seule date à dire, sur la
+page, dans la feuille et à l'envoi. Les attestations EN COURS, elles, partent toutes, comme
+aujourd'hui.
+
 **Un cas voisin, à prévenir plus fort** : finie jointe + en cours NON jointe. Le devis se
 validera en citant l'ANCIENNE, alors qu'il a déjà écrit la nouvelle et oublié le fichier.
 L'avis doit le dire (« la nouvelle est dans « Mon entreprise », mais sans son fichier »).
@@ -164,15 +171,31 @@ l'attestation citée), pas d'une relecture de « Mon entreprise » :
 `pourLaValidation` → `confirmationDeLaValidation` (`alerte`, nul sinon). Ainsi la feuille
 dit ce qui sera figé, avec la même date.
 
+**La place, mesurée** au navigateur, sur la vraie feuille (démonstration, « Muret de
+clôture »), l'alerte en tête, en gras, `C.bad` sur blanc :
+
+| | sans alerte | deux lignes (84 caractères) | M1 de la lecture 3 (281 caractères) |
+|---|---|---|---|
+| 393 × 852 (son iPhone) | « Annuler » finit à 820 | 820 : rien ne bouge en bas | 820 ; tout se voit, l'alerte tient sur 5 lignes |
+| 320 × 568 | « Annuler » finit à 536 | 536 : tout se voit encore | **« Valider » coupé en bas, « Annuler » caché** ; il faut défiler (454 points pour 384) |
+
+La feuille atteint sa hauteur maximale à 320 × 568 avec deux lignes d'alerte. Trois voies :
+une alerte courte dans la feuille et le texte long dans « Pour le remettre » (recommandé) ;
+raccourcir le paragraphe du numéro, qui prend huit lignes ; ou sortir les boutons du
+défilement de `FeuilleBas` — partagée par une quinzaine de feuilles, donc à éviter ici.
+VoiceOver lira le titre, puis l'alerte : c'est le bon ordre.
+
 Pas ailleurs dans l'aperçu : la rangée du bouton fait 45 points (un filet et 44), sans
-place ; une phrase au-dessus du document prendrait sur les 64 % mesurés à 320 × 568.
+place ; une phrase au-dessus du document prendrait sur les 64 % que le document garde à
+320 × 568 (80 % à 393 × 852), pour un plancher de 60.
 
 ### 3.2 « Pour le remettre » — l'endroit où il travaille
 
 - **Un avis neuf** (`avis_attestation_echue`), en tête de « À vérifier ». Mais « À
   vérifier » est au pied de la carte, en petit et en gris (`PourRemettre.js` l.468-475,
   584-585) : ce n'est pas « bien visible ». L'avis neuf demande un style à lui.
-- **La ligne verte.** Aujourd'hui elle dira « ce devis — aucun point · votre entreprise —
+- **La ligne verte** — il l'a demandée lui-même, le 25/11 (`PourRemettre.js` l.169-182).
+  Après la décision, elle dira « ce devis — aucun point · votre entreprise —
   aucun point », en vert, avec une attestation finie. Trois voies :
   (a) la laisser verte ; (b) ne pas l'allumer tant que l'avis est là (elle garde ses mots,
   sans le vert) ; (c) ajouter des mots à la ligne. **Recommandé : (b)** — rien n'est
@@ -226,6 +249,7 @@ Six exemples × trois présentations ; la colonne fait 78,9 mm sur le papier.
 |---|---|---|
 | « Ce devis fait suite au devis n° DEV-2026-0003 du 12/12/2026. » | **2** (la seconde : la date seule) | « 5 postes » avec logo en « Compact » : **4 → 5** ; les 17 autres inchangées |
 | la même sans « Ce devis », ou en 8,5 pt | 2 | 4 → 5 aussi |
+| la phrase entière, sur toute la largeur, juste au-dessus de « Client » | **1** (99 mm) | aucune de plus, dans les 18 cas |
 | « Fait suite au n° DEV-2026-0003 du 12/12/2026 » (les mots de la fiche, 2c-5b) | **1** (74,9 mm ; 76,2 avec un rang à cinq chiffres) | aucune de plus |
 
 Sans logo, l'en-tête ne grandit jamais : la colonne de gauche est plus haute. Une phrase sur
@@ -234,8 +258,8 @@ une ligne ajoute 4,6 mm en « Compact » avec logo, sur deux lignes 9,2 mm. L'iP
 
 **À lui demander** : il a approuvé « Ce devis fait suite au devis n° … du … » (Q5). Les
 mots courts disent la même chose, sont déjà ceux de la fiche, et ne coûtent pas de page.
-Une autre place (au-dessus de « Chantier ») laisserait la phrase entière sur une ligne,
-mais pas « sous son numéro » — PAS VÉRIFIÉ.
+Ou bien ses mots entiers, au-dessus de « Client » : une ligne aussi, mais plus « sous son
+numéro ». Les deux changent le gabarit de la même façon.
 
 ## 5. Les commits et les triplets
 
@@ -245,13 +269,16 @@ mais pas « sous son numéro » — PAS VÉRIFIÉ.
 - **D8 ne peut pas être dans C1** : il change des documents. Et la preuve de C2 n'est plus
   « aucun cas existant ne change », mais « **seuls changent les cas à assurance finie**,
   nommés un par un » (§6.1). Deux raisons de changer dans le même commit se confondent :
-  mieux vaut deux temps dans C2, composition d'abord (D8, l'attestation citée), puis le
+  mieux vaut prouver en deux temps, composition d'abord (D8, l'attestation citée), puis le
   gabarit (la phrase). Si l'on veut trois commits, il faut trois triplets, et les
   **décider avant la migration**.
-- **Le rang 11 change dans la MÊME migration.** Entre elle et le `git pull`, l'ancienne
-  application : l'aperçu refusé (`version_base`), rien ne se perd (déjà dit au cahier v2).
-  Après, l'application nouvelle et la base disent la même chose. L'ordre inverse (le
-  `git pull` d'abord) montrerait le bouton et la base refuserait (OP030).
+- **Le rang 11 (base et miroir), l'état « échue » et le marqueur de la page vont dans le
+  MÊME commit**, donc pas dans C1 : B.4 compare les marqueurs de la page à la liste rendue
+  par la base (`cas-remise.json`), et rougit dès que l'un change sans l'autre (MESURÉ dans
+  un sens). La migration se construit donc depuis le `schema.sql` du DERNIER commit.
+- Une seule migration porte tout. Entre elle et le `git pull`, l'ancienne application
+  refuse l'aperçu (`version_base`), rien ne se perd (déjà dit au cahier v2). Dans l'autre
+  ordre, l'application nouvelle dirait que la base n'est pas à jour (`base_en_retard`).
 - Compter les devis « à ranger » avant, et {3, 5, 6} reste dans la liste sans servir
   (BASE-20).
 
@@ -261,15 +288,16 @@ mais pas « sous son numéro » — PAS VÉRIFIÉ.
 
 **D8 retiré seul** : 6 vérifications de `verifier-apercu` — B.7 (×2), C.11 a, K.1 bis, B.15
 (×2) — et rien dans `verifier-devis`, `-mentions`, `-emetteur`, `-legal`, `-stockage`.
-Changent : **3 documents** (« une assurance échue (D8) », et deux des variantes de pièces),
-donc 9 pages dans chacune des deux références. H.6 reste vert : aucun exemple d'Opus Dev
+Changent : **3 documents** (« une assurance échue (D8) » ; la variante « une décennale échue
+la veille, une valable jusqu’au jour même » ; `cas-remise` 115, la finie à « Non »), donc 9
+pages dans chacune des deux références. H.6 reste vert : aucun exemple d'Opus Dev
 n'a d'assurance finie. Une fonction devient morte (`natureDansLaPhrase`) : le linter le dit.
 
 **Avec l'attestation finie citée et l'état « échue »** :
 
 | contrôle | ce qui rougit |
 |---|---|
-| `verifier-apercu` | les mêmes, plus B.4 (les cas 111 et 121 de `cas-remise.json`) |
+| `verifier-apercu` | les mêmes, plus B.4. **6 documents** changent : les 3 ci-dessus, la variante « échue, seule », et `cas-remise` 111 et 121 |
 | `verifier-devis` | la parité du miroir (cas 111 et 121), « d. » et les trois fuseaux (« absente » écrit en dur), et l'oracle des pièces : 4b.1 b, c, d et 4b.3 (la variante « échue, seule » attend « aucune pièce ») |
 | `verifier-mentions`, `-emetteur`, `-legal`, `-postes`, `-stockage`, `-etats` | **verts** |
 
