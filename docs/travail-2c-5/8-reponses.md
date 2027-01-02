@@ -157,3 +157,9 @@ finie ; la phrase entière sous le client. **Ce qu'ils ne montraient PAS**, et q
 envoyé dans la conversation le même jour, sans question : la phrase « Si vous êtes sûr que
 ces travaux… « Non » », celle de l'aperçu pour la décennale, celle de l'envoi, et « À lui
 dire, sans question ».
+
+Le même jour, après avoir lu dans la conversation la phrase de l'aperçu, celle de l'envoi
+et la question du formulaire (« Vous avez changé la date, pas le fichier… »), sa réponse,
+mot pour mot : **« ok les textes me vont, j'attend ton retour »**. Elle couvre ces
+trois-là. Pas encore montrés : « Si vous êtes sûr que ces travaux… « Non » », et les
+autres phrases de « À lui dire, sans question » (`QUESTIONS.md`).
