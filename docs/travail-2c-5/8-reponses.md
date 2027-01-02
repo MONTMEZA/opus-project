@@ -105,3 +105,24 @@ version » sur votre vraie base Supabase, que j'y réécrive les deux lignes de 
 d'essai, et que j'y crée puis supprime trois comptes jetables, avec Opus fermé sur les
 deux iPhone ? », sa réponse, mot pour mot : « Oui, Opus est fermé ». Appliquée le jour
 même à 13 h 56, l'essai joué de 14 h 00 à 14 h 08.
+
+## L'attestation décennale dépassée, le 02/01/2027 (pendant l'essai sur l'iPhone)
+
+La question, telle qu'il l'a lue : pour les devis où il répond « Oui » à la décennale
+avec une attestation dépassée —
+
+- « Prévenir sans bloquer (ce que je recommande) : vous validez quand même, avec une
+  alerte bien visible. C'est utile en janvier, quand l'assureur tarde à envoyer la
+  nouvelle. Mais la loi demande de joindre au devis une attestation de cette assurance,
+  et l'ancienne peut ne plus couvrir le chantier : ce serait sous votre responsabilité.
+  Si aucune attestation n'a jamais été rangée, Opus bloquerait toujours. » ;
+- « Continuer à bloquer : pas de devis avec décennale tant que la nouvelle n'est pas
+  rangée. »
+
+Sa réponse, mot pour mot : **« Prévenir sans bloquer »**. Elle CHANGE sa réponse P1 du
+12/11/2026 (« la remise est refusée sans attestation valable ») pour le seul cas d'une
+attestation JOINTE dont la date est passée. Annoncé avec elle, et valable dans les deux
+cas : « Non » suffit pour valider, et une ancienne attestation rangée à côté de la
+nouvelle ne bloque plus. Ce qu'elle ne tranche PAS, à lui montrer avant de l'écrire :
+les mots de l'alerte ; une attestation jointe SANS date ; ce que la page imprime d'une
+assurance échue.
