@@ -69,8 +69,9 @@ Trois précisions :
   sur un devis « Non » à la décennale.
 - **Service-public.fr** (fiche F2034, vérifiée le 10/04/2026) : l'attestation « doit être
   jointe aux devis et à la facture » ; « L’ouverture de chantier doit intervenir pendant
-  la période de validité du contrat » ; elle se remet au maître d'ouvrage **avant
-  l'ouverture du chantier** (AILLEURS). C'est l'appui de « donnez la nouvelle avant
+  la période de validité du contrat » ; « **Avant l'ouverture du chantier**, le
+  professionnel a l'obligation de remettre au maitre d'ouvrage […] une attestation »
+  (AILLEURS, relu sur la page elle-même). C'est l'appui de « donnez la nouvelle avant
   d’ouvrir le chantier ».
 - **Aucun texte trouvé ne parle d'un devis accompagné d'une attestation dont la date est
   passée** (L. 224-114 et L. 224-115 : le label RGE, sans rapport). Ce que cela vaut est
@@ -200,7 +201,7 @@ visible (281 caractères) :
 > d’ouvrir son chantier. Ouvrir ce chantier sans être assuré est en principe un délit
 > (code des assurances, L. 243-3).
 
-et, **seulement quand la question décennale n'a pas de réponse** (137 caractères) :
+et, **seulement quand la question décennale n'a pas de réponse** (136 caractères) :
 
 > Si ces travaux ne peuvent pas engager votre décennale, répondez « Non » dans « Le
 > chantier » : ce devis ne demandera plus d’attestation.
