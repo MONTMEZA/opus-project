@@ -139,3 +139,21 @@ l'attestation. Sa réponse, mot pour mot : **« Afficher la réponse »**.
 
 Elle CHANGE, pour la pastille seule, ses réponses du 10/12 (« Mes devis » affiche
 « Validé ») et du 15/12 (« Validé en noir »).
+
+## Les trois questions de 2c-5c, le 02/01/2027
+
+Posées dans une fenêtre à choix (`construction-2c-5c/QUESTIONS.md`), chaque choix avec son
+texte en aperçu.
+
+| question | sa réponse |
+|---|---|
+| 1. Les mots de l'avertissement, en haut de « Pour le remettre » | **« Le texte complet (Recommandé) »** |
+| 2. Une AUTRE assurance finie (RC professionnelle…) | **« Prévenir aussi (Recommandé) »** — cela CHANGE « L'application refuse » (15/12) pour ce seul cas |
+| 3. Où écrire « Ce devis fait suite au devis n° … du … » | **« Sous le client (Recommandé) »** — cela CHANGE « sous son numéro » (27/12) |
+
+**Ce que les aperçus montraient, mot pour mot** : la phrase rouge ; les quatre paragraphes de
+« Pour le remettre » ; la ligne imprimée et la phrase de l'aperçu d'une autre assurance
+finie ; la phrase entière sous le client. **Ce qu'ils ne montraient PAS**, et qui lui est
+envoyé dans la conversation le même jour, sans question : la phrase « Si vous êtes sûr que
+ces travaux… « Non » », celle de l'aperçu pour la décennale, celle de l'envoi, et « À lui
+dire, sans question ».
