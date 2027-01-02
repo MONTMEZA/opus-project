@@ -889,6 +889,54 @@ const SITUATIONS = [
 ];
 
 /* ---------------------------------------------------------------------------
+   2c-5c (E0a, 02/01/2027) — LE RANG 11, CHAQUE COMBINAISON : quatorze
+   situations de « Mon entreprise » × « Oui », sans réponse, « Non », soit les
+   cas 238 à 279, dans l'ordre du tableau du plan (§1.4 ; la situation s, la
+   réponse r : cas 237 + 3 (s − 1) + r). ENGENDRÉS PAR UNE BOUCLE, À LA FIN :
+   les 237 cas d'avant gardent leur numéro, leurs données et leur titre, qui
+   entrent dans l'empreinte de chaque page (`verifier-apercu`, B.15).
+
+   POURQUOI TOUTES : « Prévenir sans bloquer » (sa réponse du 02/01) va
+   laisser passer UNE sorte de situation — la seule attestation jointe est
+   finie. Une règle qui débloque s'éprouve sur ce qu'elle ne doit PAS
+   débloquer : rien de joint, une date qui manque, une RC pro, une ancienne
+   SANS fichier. Ces cas entrent AVANT elle : son diff ne montrera que ce
+   qu'elle change.
+
+   Les dates restent fixes (2001, 2999) ; deux attestations de la même sorte
+   n'ont jamais le même jour — sinon « la plus récente » ne se jugerait pas.
+   --------------------------------------------------------------------------- */
+const PASSEE_AVANT = '2001-03-31';
+const VALABLE_AVANT = '2999-06-30';
+const SITUATIONS_DU_RANG_11 = [
+  ['1. aucune assurance', []],
+  ['2. la décennale jointe, en cours', [assurance('decennale', true, VALABLE)]],
+  ['3. la décennale jointe, finie, seule', [assurance('decennale', true, PASSEE)]],
+  ['4. la décennale jointe, sans date', [assurance('decennale', true, null)]],
+  ['5. la décennale finie, NON jointe', [assurance('decennale', false, PASSEE)]],
+  ['6. la décennale en cours, NON jointe', [assurance('decennale', false, VALABLE)]],
+  ['7. une décennale finie et une en cours, jointes', [assurance('decennale', true, PASSEE), assurance('decennale', true, VALABLE)]],
+  ['8. une décennale finie, jointe, et une en cours NON jointe', [assurance('decennale', true, PASSEE), assurance('decennale', false, VALABLE)]],
+  ['9. une décennale finie et une sans date, jointes', [assurance('decennale', true, PASSEE), assurance('decennale', true, null)]],
+  ['10. deux décennales finies, jointes', [assurance('decennale', true, PASSEE), assurance('decennale', true, PASSEE_AVANT)]],
+  ['11. deux décennales en cours, jointes', [assurance('decennale', true, VALABLE), assurance('decennale', true, VALABLE_AVANT)]],
+  ['12. une RC pro finie et la décennale en cours, jointes', [assurance('rc_pro', true, PASSEE), assurance('decennale', true, VALABLE)]],
+  ['13. une RC pro finie, jointe, aucune décennale', [assurance('rc_pro', true, PASSEE)]],
+  ['14. la décennale finie et une RC pro en cours, jointes', [assurance('decennale', true, PASSEE), assurance('rc_pro', true, VALABLE)]],
+];
+const REPONSES_DU_RANG_11 = [['« Oui »', true], ['sans réponse', null], ['« Non »', false]];
+for (const [situation, assur] of SITUATIONS_DU_RANG_11) {
+  for (const [reponse, engage] of REPONSES_DU_RANG_11) {
+    SITUATIONS.push({ nom: `rang 11 · ${situation} · ${reponse}`, e: 'franchise', devis: { engage_decennale: engage }, assur, lignes: UN_POSTE_0 });
+  }
+}
+/* Le cas 280 : le rôle du 121 (les rangs 10 et 11 ensemble), SANS aucune
+   assurance. L'attestation du 121 est jointe et finie : il perdra son rang 11
+   avec la règle. */
+SITUATIONS.push({ nom: 'le rang 10 ET le rang 11 dans le même devis, sans AUCUNE assurance, dans l’ordre des rangs', e: 'franchise',
+  devis: { ...SIGNATURE, engage_decennale: true }, assur: [], lignes: UN_POSTE_0 });
+
+/* ---------------------------------------------------------------------------
    LE SQL : un décor commun, puis chaque situation dans son savepoint.
    --------------------------------------------------------------------------- */
 let sql = `\\set QUIET on
@@ -1380,6 +1428,63 @@ if (cas.some((c) => c.attendu.filter((m) => m.rang === 14).length > 1)) throw ne
       && c.attendu.some((m) => m.cle === 'devis_energie_mentions')],
   ];
   for (const [quoi, f] of gardes) if (!cas.some(f)) throw new Error(`aucun cas de l’énergie : ${quoi}`);
+}
+/* 2c-5c (E0a) : LES 42 COMBINAISONS DU RANG 11, TOUTES, À LEUR NUMÉRO — et
+   le cas 280. Ce que chacune contient est lu dans ce que la BASE a rendu (la
+   nature, le fichier, la date), et comparé à cette liste écrite ICI à
+   nouveau : une situation retirée de la boucle, doublée, déplacée, ou dont
+   une assurance a changé de sorte arrête la génération. */
+{
+  const sorte = (a) => `${a.nature} ${a.attestation_chemin === null ? 'sans fichier' : 'jointe'} `
+    + `${a.valide_jusquau === null ? 'sans date' : a.valide_jusquau <= '2001-12-31' ? 'finie' : 'en cours'}`;
+  /* Le troisième terme : ce qui ne change PAS avec « Prévenir sans bloquer »,
+     pour « Oui » puis sans réponse — les deux clés attendues, ou `[]`. Les
+     situations 3, 8, 10 et 14 (`null`) sont celles que la règle change : la
+     parité de `verifier-devis` et l'essai 49-remise les tiennent. */
+  const ATTENDUES = [
+    [1, [], ['devis_attestation', 'devis_decennale']],
+    [2, ['decennale jointe en cours'], []],
+    [3, ['decennale jointe finie'], null],
+    [4, ['decennale jointe sans date'], ['devis_attestation_date', 'devis_decennale']],
+    [5, ['decennale sans fichier finie'], ['devis_attestation', 'devis_decennale']],
+    [6, ['decennale sans fichier en cours'], ['devis_attestation', 'devis_decennale']],
+    [7, ['decennale jointe en cours', 'decennale jointe finie'], []],
+    [8, ['decennale jointe finie', 'decennale sans fichier en cours'], null],
+    [9, ['decennale jointe finie', 'decennale jointe sans date'], ['devis_attestation_date', 'devis_decennale']],
+    [10, ['decennale jointe finie', 'decennale jointe finie'], null],
+    [11, ['decennale jointe en cours', 'decennale jointe en cours'], []],
+    [12, ['decennale jointe en cours', 'rc_pro jointe finie'], []],
+    [13, ['rc_pro jointe finie'], ['devis_attestation', 'devis_decennale']],
+    [14, ['decennale jointe finie', 'rc_pro jointe en cours'], null],
+  ];
+  const DEBUT = 237;
+  if (cas.length < DEBUT + 43) throw new Error(`${cas.length} cas : les 42 combinaisons du rang 11 et le cas 280 n’y sont pas tous`);
+  if (cas.some((c, i) => /^rang 11 · /.test(c.nom) !== (i >= DEBUT && i < DEBUT + 42))) {
+    throw new Error('les cas « rang 11 · … » ne sont pas exactement les cas 238 à 279 : les 237 cas d’avant ont bougé, ou une combinaison manque');
+  }
+  for (const [s, sortes, cles] of ATTENDUES) {
+    [['« Oui »', true], ['sans réponse', null], ['« Non »', false]].forEach(([reponse, engage], r) => {
+      const c = cas[DEBUT + 3 * (s - 1) + r];
+      const ou = `cas ${c.n} (situation ${s}, ${reponse})`;
+      if (!c.nom.startsWith(`rang 11 · ${s}. `) || !c.nom.endsWith(` · ${reponse}`)) throw new Error(`${ou} : son titre est « ${c.nom} »`);
+      if (bruts[c.n].engage_decennale !== engage) throw new Error(`${ou} : la réponse rangée est ${bruts[c.n].engage_decennale}`);
+      if (c.assurances.some((a) => a.pro_id !== bruts[c.n].pro_id) || !egalTableau(c.assurances.map(sorte).sort(), sortes)) {
+        throw new Error(`${ou} : ses assurances sont ${JSON.stringify(c.assurances.map(sorte))}, attendu ${JSON.stringify(sortes)}`);
+      }
+      if (new Set(c.assurances.map((a) => `${a.nature} ${a.valide_jusquau}`)).size !== c.assurances.length) {
+        throw new Error(`${ou} : deux attestations de la même sorte finissent le même jour`);
+      }
+      /* Le reste du devis est complet : seul le rang 11 peut parler. */
+      if (c.attendu.some((m) => m.rang !== 11)) throw new Error(`${ou} : un autre rang que le 11 parle`);
+      const rendues = c.attendu.map((m) => m.cle);
+      const voulues = engage === false ? [] : cles === null ? null : cles.length ? [cles[r]] : [];
+      if (voulues && !egalTableau(rendues, voulues)) throw new Error(`${ou} : la base rend ${JSON.stringify(rendues)}, attendu ${JSON.stringify(voulues)}`);
+    });
+  }
+  const deux = cas[DEBUT + 42];
+  if (deux.assurances.length !== 0 || !egalTableau(deux.attendu.map((m) => m.rang), [10, 11])) {
+    throw new Error(`cas ${deux.n} : les rangs 10 et 11 ensemble, sans aucune assurance, attendus (rendu : ${deux.attendu.map((m) => m.cle).join(', ')})`);
+  }
 }
 /* (e) le format : chaque cas porte ses `labels` et ses `sousTraitants` (des
    listes, vides le plus souvent). */

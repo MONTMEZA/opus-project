@@ -15,7 +15,7 @@
  *      de l'application, et le DÉTERMINISME : trois fuseaux et deux horloges
  *      fausses, dans des processus à part, doivent rendre la même chose ;
  *   B. la composition — sa forme, les totaux de la BASE, la table des places
- *      des motifs, « marqueur ⇔ motif » sur les 237 cas de
+ *      des motifs, « marqueur ⇔ motif » sur les 280 cas de
  *      `supabase/cas-remise.json` (la liste rendue par la VRAIE fonction
  *      SQL), la parité des clés de l'entreprise, les mentions dues à un
  *      particulier, les assurances échues, les frais, le régime, les unités,
@@ -292,7 +292,7 @@ const EMPREINTES_VUES_SUR_L_IPHONE = Object.freeze({
 /* Les six codes vus sur l'iPhone le 30/11/2026 (2c-2) ; Ec, Ek et El ne le
    sont pas encore. */
 const EMPREINTES_VUES_LE_30_11 = Object.freeze(['E1', 'E5', 'E60', 'Eu', 'En', 'tampon']);
-const EMPREINTE_DES_PAGES_SANS_LOGO = '2ff2737eb391da9d4442049d0299d841ca91f45da489d40b0751c04f3f068d9b';
+const EMPREINTE_DES_PAGES_SANS_LOGO = '673a76e9e68448723867617c36942ec9642370375476d5ccdf1f36bce955d637';
 /* LA SECONDE RÉFÉRENCE, « AVEC LOGO » (M2, étape 2a ; cahier §3.6, ECT-21 b) :
    le SHA-256 de `scripts/donnees/apercu-pages-avec-logo.json` — les pages des
    cas dont la fiche a un `logo_chemin` (le logo imprimé, ou la page sans
@@ -309,7 +309,7 @@ const EMPREINTE_DES_PAGES_AVEC_LOGO = '867e1f15b90ca74de6c0763351d03a9c42587163d
    `--figer-reference-validees`, et seulement quand cette constante vaut
    `null` DANS LE DIFF. Figée le 11/12/2026, sans avoir été vue sur
    l'iPhone. */
-const EMPREINTE_DES_PAGES_VALIDEES = 'd89297b992d4ac6fd0fe31568808f740a377b53d5e47e627e2d95e41c0fe087a';
+const EMPREINTE_DES_PAGES_VALIDEES = '2820df604cc4a2596ab341470aa05b8d4c014730177c3fbb3ee8c06cea713245';
 /* Tv (2c-3b-2, cahier 2c-3b §4.8) : le témoin (`apercu-chromium-1.pdf`)
    marqué par le tampon d'un devis VALIDÉ (« Document d’essai — sans
    valeur », « DEV-2026-0001 »), en FNV-1a — huit caractères que
@@ -2162,11 +2162,14 @@ const docDuCasRemise = (k) => {
   });
 };
 
-section('B.4 Marqueur ⇔ motif, sur les 237 cas de supabase/cas-remise.json (la VRAIE fonction SQL, K11)');
+/* CHANGÉ EN LE DISANT le 02/01/2027 (2c-5c, E0a) : 237 → 280, les 42
+   combinaisons du rang 11 (cas 238 à 279) et le cas 280, ajoutés à la fin. */
+const CAS_DE_REMISE = 280;
+section(`B.4 Marqueur ⇔ motif, sur les ${CAS_DE_REMISE} cas de supabase/cas-remise.json (la VRAIE fonction SQL, K11)`);
 const DOCS_REMISE = [];
 {
   const CAS = JSON.parse(lire('supabase/cas-remise.json')).cas;
-  verifier('B.4 les 237 cas sont là', CAS.length === 237, String(CAS.length));
+  verifier(`B.4 les ${CAS_DE_REMISE} cas sont là`, CAS.length === CAS_DE_REMISE, String(CAS.length));
   const fautes = [];
   let apercus = 0;
   let refus = 0;
@@ -2569,7 +2572,7 @@ section('B.12 Les blocs de droit : la grille, la suite des genres, « à joindre
      réponse à « À quel titre ? », quels blocs de droit le client reçoit ;
      `droitsDuClient` (devis.js) l'écrit pour la composition. Deux écritures,
      dont une qui JUGE : elles se comparent ici, puis la composition est
-     comparée à `droitsDuClient` sur CHAQUE document (cas A et 237 cas de la
+     comparée à `droitsDuClient` sur CHAQUE document (cas A et 280 cas de la
      base). `verifier-mentions` juge la même grille sur son plan (947 cas
      depuis le 30/11 : l'acompte « vide » est une valeur de plus). */
   const GRILLE = JSON.parse(lire('scripts/donnees/grille-2c-2.json'));
@@ -2592,7 +2595,7 @@ section('B.12 Les blocs de droit : la grille, la suite des genres, « à joindre
       ['consommateur', 'non_professionnel', 'professionnel_hors_activite', 'professionnel', 'vide']), fautesGrille.slice(0, 6).join(' | '));
 
   /* LA COMPOSITION JUGÉE PAR LA GRILLE, document par document (cas A et
-     237 cas de la base). L'oracle est écrit ICI, À PART de `droitsDuClient`
+     280 cas de la base). L'oracle est écrit ICI, À PART de `droitsDuClient`
      (deux écritures, dont une qui juge : un oracle qui appellerait la
      fonction jugée ne verrait pas qu'on la casse — S13, S13 bis) : la
      grille dit ce que la RÉPONSE donne, puis les FAITS retirent (cahier
@@ -2860,7 +2863,7 @@ section('B.12 Les blocs de droit : la grille, la suite des genres, « à joindre
      défauts n'étaient vus QUE par les empreintes (B.15), qui ne disent pas
      quoi et se refigent. Chacun a désormais son ORACLE, écrit ici, à part
      des règles de `devis.js` qu'il juge, sur CHAQUE document (cas A et
-     237 cas de la base). */
+     280 cas de la base). */
   const jourDe = (v) => { const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(v == null ? '' : v)); return m ? m[1] : null; };
   const ecrit = (v) => typeof v === 'string' && v.trim() !== '';
   const textesDu = (b) => (b ? b.enveloppes.flat().map((e) => e.texte) : []);
@@ -4147,7 +4150,7 @@ function textesDuCorps(racine) {
 const textesImprimes = (d, presentation) => chaines(d).filter((x) => cheminsImprimes(x.chemin, presentation)
   && !/\.(genre|cle|ton)$/.test(x.chemin)).map((x) => x.texte);
 
-/* Les pages de tous les documents : ceux des cas A, et ceux des 237 cas de
+/* Les pages de tous les documents : ceux des cas A, et ceux des 280 cas de
    `cas-remise.json` — DANS LES TROIS PRÉSENTATIONS (M1, étape 2), Épuré
    d'abord pour chaque document : `PAGES[0]` est la page Épuré du premier
    cas, et une recherche par nom trouve Épuré. Le nom d'une page Classique
@@ -5254,7 +5257,7 @@ await sousGarde('C.9', async () => {
    part l'étaient) : un modèle qui aurait mis les blocs de droit à 7 pt
    passait au vert, alors que le commentaire du gabarit disait le contraire.
 
-   CE QUE CETTE SECTION FAIT. Pour chaque page rendue (les cas A et les 237
+   CE QUE CETTE SECTION FAIT. Pour chaque page rendue (les cas A et les 280
    cas de `cas-remise.json`), elle calcule la valeur que la FEUILLE de la page
    donne réellement à chaque élément concerné — la règle qui l'emporte (la
    spécificité, puis l'ordre), l'héritage, les `em`, les raccourcis
@@ -5868,7 +5871,8 @@ const FICHIER_REFERENCE = 'scripts/donnees/apercu-pages-sans-logo.json';
 const EN_TETE_REFERENCE = 'La page « Épuré » d’un devis sans logo est celle d’avant M1 (décision du 01/12/2026) ; ses pages « Compact » sont '
   + 'celles de M1, et ses pages « Classique » celles de M1 bis (Classique : les colonnes ajustées au devis, décision du 02/12/2026), '
   + 'figées le 02/12/2026 sans avoir été vues sur l’iPhone ce jour-là. Les cas « 2c-4b, les pièces : … » (les variantes des pièces, '
-  + 'cahier 2c-4 v3 §3.2) y sont entrés le 22/12/2026, sans qu’aucune page déjà là ne change, sans avoir été vus sur l’iPhone. '
+  + 'cahier 2c-4 v3 §3.2) y sont entrés le 22/12/2026, et les cas « cas-remise 238 » à « cas-remise 280 » (le rang 11, 2c-5c) le 02/01/2027, sans '
+  + 'qu’aucune page déjà là ne change, sans avoir été vus sur l’iPhone. '
   + 'Les changer est une décision du propriétaire. '
   + 'ENGENDRÉ par « npm run verifier-apercu -- --figer-reference », qui ne l’écrit que si EMPREINTE_DES_PAGES_SANS_LOGO '
   + 'vaut null dans scripts/verifier-apercu.mjs, où le SHA-256 de ce fichier est écrit en dur. Ni --figer ni rien d’autre ne le récrit.';
@@ -5885,7 +5889,7 @@ const sansRetourChariot = (t) => t.replace(/\r\n/g, '\n');
 const EMPREINTE_SHA256 = /^[0-9a-f]{64}$/;
 /* LES CAS QUE B.15 COMPOSE, écrits UNE fois : B.15 (`empreintesActuelles`)
    et C.11 a lisent la MÊME liste, dans le même ordre — les cas A, puis les
-   237 de `cas-remise.json`. */
+   280 de `cas-remise.json`. */
 function lesCasDeB15() {
   const liste = [];
   for (const c of CAS_A) {
@@ -12111,7 +12115,7 @@ await sousGarde('H.5', async () => {
    personne n'est obligé de monter ne prouve rien — et 2c-3 figera la version
    de chaque devis remis.
 
-   CE QUI EST FIGÉ, pour chaque cas (les cas A, et les 237 de
+   CE QUI EST FIGÉ, pour chaque cas (les cas A, et les 280 de
    `cas-remise.json`) : l'empreinte SHA-256 de ses DONNÉES (les lignes
    brutes, `maintenant` fixé), de son instantané, de son document composé et
    de sa page HTML (avec les VRAIES polices) — ou de son refus. Et pour
@@ -12428,7 +12432,7 @@ async function empreintesActuelles() {
   const cas = {};
   const doublons = [];
   const ranger = (nom, valeur) => { if (nom in cas) doublons.push(nom); cas[nom] = valeur; };
-  /* Les cas A, puis les 237 de `cas-remise.json` : la liste écrite UNE fois
+  /* Les cas A, puis les 280 de `cas-remise.json` : la liste écrite UNE fois
      (`lesCasDeB15`, section C.11 a), que la référence des pages lit aussi. */
   for (const c of lesCasDeB15()) ranger(c.nom, empreinteDe(c.donnees, c.r, c.logo));
   const tampons = {};
@@ -13316,8 +13320,10 @@ function lesCasValides() {
    316 moins 13 refus). CHANGÉ EN LE DISANT le 22/12/2026 (2c-4b, commit 1,
    cahier 2c-4 v3 §3.2, étape 1) : les 14 variantes des pièces entrent dans
    le corpus de B.15, et toutes ont une page — 330 cas, toujours 13 refus,
-   317 pages. */
-const CAS_DE_B15_AVEC_UNE_PAGE = 317;
+   317 pages. ET le 02/01/2027 (2c-5c, E0a) : les 43 cas ajoutés à
+   `cas-remise.json` (les 42 combinaisons du rang 11, et le cas 280) ont tous
+   une page — 373 cas, toujours 13 refus, 360 pages. */
+const CAS_DE_B15_AVEC_UNE_PAGE = 360;
 /* Le rang des pages validées du contrôle : « 0001 ». */
 const RANG_DU_CONTROLE = '0001';
 const numeroDuControle = (i) => `DEV-${i.annee}-${RANG_DU_CONTROLE}`;
@@ -13369,7 +13375,7 @@ section('K.1 La page validée = l’aperçu, à cinq remplacements près écrits
 await sousGarde('K.1', async () => {
   const liste = lesCasValides();
   const deB15 = liste.length - 1;
-  verifier(`K.1 les cas : les ${CAS_DE_B15_AVEC_UNE_PAGE} de B.15 qui ont une page (330 moins 13 refus, en dur : 316 jusqu’à 2c-4b, plus les 14 variantes des pièces), plus le cas « statut micro »`,
+  verifier(`K.1 les cas : les ${CAS_DE_B15_AVEC_UNE_PAGE} de B.15 qui ont une page (373 moins 13 refus, en dur : 317 jusqu’à 2c-5c, plus les 43 cas du rang 11), plus le cas « statut micro »`,
     deB15 === CAS_DE_B15_AVEC_UNE_PAGE && liste[liste.length - 1].nom === NOM_DU_CAS_MICRO, `${deB15} cas de B.15`);
   const fautes = [];
   const comptesFaux = [];
@@ -14090,7 +14096,8 @@ const EN_TETE_REFERENCE_VALIDEES = 'Les pages d’un devis VALIDÉ (2c-3b-2, cah
   + 'l’instantané, la ligne réservée à la place de « APERÇU », la boîte réservée quand plus aucune marque n’est visible, le titre '
   + '« Devis DEV-AAAA-0001 » — les cas de B.15 qui ont une page, plus le cas « statut micro », dans les trois présentations. Figées le '
   + '11/12/2026 sans avoir été vues sur l’iPhone ; les cas « 2c-4b, les pièces : … » (les variantes des pièces, cahier 2c-4 v3 §3.2) y '
-  + 'sont entrés le 22/12/2026, sans qu’aucune page déjà là ne change, sans avoir été vus sur l’iPhone. Les changer est une décision du '
+  + 'sont entrés le 22/12/2026, et les cas « cas-remise 238 » à « cas-remise 280 » (le rang 11, 2c-5c) le 02/01/2027, sans qu’aucune page déjà là ne '
+  + 'change, sans avoir été vus sur l’iPhone. Les changer est une décision du '
   + 'propriétaire. ENGENDRÉ par « npm run verifier-apercu -- '
   + '--figer-reference-validees », qui ne l’écrit que si EMPREINTE_DES_PAGES_VALIDEES vaut null dans scripts/verifier-apercu.mjs, où le '
   + 'SHA-256 de ce fichier est écrit en dur. Ni --figer, ni --figer-reference, ni rien d’autre ne le récrit.';
