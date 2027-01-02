@@ -549,6 +549,11 @@ const ASSURANCES = {
   jointe: [assurance('as-1', {})],
   sans_date: [assurance('as-1', { valide_jusquau: null })],
   absente: [assurance('as-2', { nature: 'rc_pro', numero_contrat: null })],
+  /* FINIE LA VEILLE du jour des cas (2c-5c, E0b) : hors de l'axe
+     `attestation`, pour les deux cas nommés « 2c-5c » seulement. Sans eux, ce
+     contrôle ne composait aucune assurance finie, et ne voyait donc rien de ce
+     que la page en dit. */
+  finie: [assurance('as-1', { valide_jusquau: '2026-11-25' })],
 };
 const TARIFS = Object.freeze({ pro_id: 'pro-1', frais_deplacement_centimes: 3500, frais_deplacement_texte: 'au-delà de 20 km', affiche: false });
 const CLIENT = Object.freeze({
@@ -853,7 +858,30 @@ const NOMMES = [
     { reponse: 'professionnel', neuf: false, urgence: 'aucune', acompte: 'huitieme', nature: 'arrhes' }],
   ['DROIT-3 — « Oui » au neuf, « À la signature » : le marqueur renvoie à « Conditions »',
     { reponse: 'consommateur', neuf: true, urgence: 'aucune', acompte: 'signature', nature: 'acompte' }],
+  /* 2c-5c, E0b : une attestation décennale jointe, mais FINIE. */
+  ['2c-5c — l’attestation décennale finie la veille, seule, « Oui » à la décennale',
+    { reponse: 'consommateur', neuf: false, urgence: 'aucune', attestation: 'finie', decennale: true }],
+  ['2c-5c — la même, « Non » à la décennale', { reponse: 'consommateur', neuf: false, urgence: 'aucune', attestation: 'finie', decennale: false }],
 ];
+/* CE QUE LA PAGE DIT DE L'ATTESTATION DÉCENNALE (2c-5c, E0b), écrit ICI en
+   toutes lettres, à part de la composition : selon l'attestation du cas et la
+   réponse à la question décennale (« Oui », ou rien, qui compte « Oui »). À
+   « Non », rien. La présence d'une mention ne suffisait pas à le voir : « à
+   joindre » et le marqueur la tiennent tous les deux.
+   `finie` dit la règle d'AUJOURD'HUI (une attestation finie compte comme
+   absente, et sa ligne porte un marqueur de plus à « Non ») : la règle
+   « prévenir sans bloquer » la changera, ici, en le disant. */
+const A_JOINDRE_ICI = 'Attestation d’assurance décennale de l’entreprise : à joindre à ce devis.';
+const PAS_DE_REPONSE_ICI = '[à compléter : l’attestation de votre assurance décennale, ou « Non » dans « Le chantier »]';
+const PAS_JOINTE_ICI = '[à compléter : l’attestation de votre assurance décennale]';
+const PAS_DE_DATE_ICI = '[à compléter : la date de fin de votre attestation décennale]';
+const NOUVELLE_ICI = '[à compléter : la nouvelle attestation de votre assurance décennale, la précédente était valable jusqu’au 25/11/2026]';
+const ATTESTATION_ATTENDUE = Object.freeze({
+  jointe: { oui: [A_JOINDRE_ICI], vide: [A_JOINDRE_ICI], non: [] },
+  sans_date: { oui: [PAS_DE_DATE_ICI], vide: [PAS_DE_REPONSE_ICI], non: [] },
+  absente: { oui: [PAS_JOINTE_ICI], vide: [PAS_DE_REPONSE_ICI], non: [] },
+  finie: { oui: [PAS_JOINTE_ICI], non: [NOUVELLE_ICI] },
+});
 /* S24 ter : l'option porte le taux de la PREMIÈRE ligne ; ici les postes
    sont à 20 %, donc l'option est mise à 10 % à part. */
 const PLAN = [
@@ -866,6 +894,8 @@ const fautesPresence = [];
 const fautesPrecision = [];
 const fautesEcheance = [];
 const branchesEcheance = {};
+const fautesAttestation = [];
+const branchesAttestation = {};
 const fautesPage = [];
 const refus = [];
 let pages = 0;
@@ -973,6 +1003,15 @@ for (const { nom, c } of PLAN) {
       COPIE_MARQUEURS_DROIT.acompteSignature.texte, COPIE_MARQUEURS_DROIT.acompteSignatureNeuf.texte];
     const vues = chainesDe(doc.conditions).filter((t) => toutes.includes(t));
     if (JSON.stringify(vues) !== JSON.stringify(attendue ? [attendue] : [])) fautesEcheance.push(`${nom} (${x}, ${branche}) : ${JSON.stringify(vues)}`);
+  }
+  /* L'attestation décennale : exactement le texte attendu, et lui seul. */
+  {
+    const reponse = c.decennale === true ? 'oui' : (c.decennale === false ? 'non' : 'vide');
+    const attendus = ATTESTATION_ATTENDUE[c.attestation][reponse];
+    const branche = `${c.attestation} · ${reponse}`;
+    branchesAttestation[branche] = (branchesAttestation[branche] || 0) + 1;
+    const vus = chainesDe(doc.informations).filter((t) => t.includes('à joindre à ce devis') || /^\[à compléter : .*attestation/.test(t));
+    if (JSON.stringify(vus) !== JSON.stringify(attendus)) fautesAttestation.push(`${nom} (${branche}) : ${JSON.stringify(vus)}`);
   }
   let docLogo = null;
   if (AVEC_LOGO_ICI.has(nom)) {
@@ -1094,6 +1133,11 @@ const BRANCHES_ECHEANCE = ['marqueur du neuf', 'marqueur ordinaire', 'à la sign
 verifier(`…et QUAND se paie la somme demandée d’avance, sur tout le plan (DROIT-3 et DROIT-6 du 30/11) : la phrase ou le marqueur attendus, `
   + `et rien d’autre — ${JSON.stringify(branchesEcheance)}`, fautesEcheance.length === 0 && BRANCHES_ECHEANCE.every((b) => branchesEcheance[b] > 0),
 fautesEcheance.slice(0, 8).join(' | ') || `branche jamais vue : ${BRANCHES_ECHEANCE.filter((b) => !(branchesEcheance[b] > 0)).join(', ')}`);
+const BRANCHES_ATTESTATION = Object.entries(ATTESTATION_ATTENDUE).flatMap(([etat, r]) => Object.keys(r).map((k) => `${etat} · ${k}`));
+verifier(`…et ce que la page dit de l’attestation décennale, sur tout le plan (2c-5c) : « à joindre », ou le marqueur de ce qui manque, et rien `
+  + `d’autre — jointe, sans date, absente, et finie la veille — ${JSON.stringify(branchesAttestation)}`,
+fautesAttestation.length === 0 && BRANCHES_ATTESTATION.length === 11 && BRANCHES_ATTESTATION.every((b) => branchesAttestation[b] > 0),
+fautesAttestation.slice(0, 8).join(' | ') || `branche jamais vue : ${BRANCHES_ATTESTATION.filter((b) => !(branchesAttestation[b] > 0)).join(', ')}`);
 section('7. Chaque page : les témoins dans le texte du HTML, et les invariants de page (les trois présentations)');
 verifier('les présentations du gabarit sont, en toutes lettres, « epure », « classique », « compact »',
   JSON.stringify([...PRESENTATIONS]) === JSON.stringify(PRESENTATIONS_ICI), JSON.stringify(PRESENTATIONS));

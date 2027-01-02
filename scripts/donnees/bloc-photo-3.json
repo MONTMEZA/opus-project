@@ -1,0 +1,410 @@
+{
+ "_lisez_moi": [
+  "UN DEVIS VALIDÉ AVANT la photo 4 (étape 2c-5c, E0b) : sa photo est en version 3, sa composition en 5, son gabarit en 6.",
+  "FIGÉ : ce fichier ne se régénère JAMAIS, et aucun script ne l’écrit. Son SHA-256 est en dur dans scripts/verifier-devis.mjs.",
+  "D’OÙ IL VIENT : la clé « instantane » est la situation 1 de supabase/cas-instantane.json au commit 7b6254c, telle que la fonction instantane_du_devis l’a rendue sur un PostgreSQL d’essai. Le reste (le numéro, les dates, l’empreinte, la taille et l’eTag du document) est inventé. Rien ne vient de la vraie base.",
+  "À QUOI IL SERT : la vraie base porte un devis validé en photo 3. Quand la photo passe en version 4, cas-instantane.json se régénère, et plus aucun autre fichier ne dirait si un tel devis s’ouvre et s’envoie encore."
+ ],
+ "devis": {
+  "id": "d3c00000-0000-4000-8000-000000000001",
+  "pro_id": "a3c00000-0000-4000-8000-00000000000a",
+  "statut": "remis",
+  "numero": "DEV-2026-0001",
+  "annee": 2026,
+  "rang": 1,
+  "remis_le": "2026-11-20T10:00:00+00:00",
+  "generation": 1795168800000,
+  "objet": "Rénovation « salle d’eau » 🧱 — crédence et faïence"
+ },
+ "bloc": {
+  "devis_id": "d3c00000-0000-4000-8000-000000000001",
+  "instantane": {
+   "jour": "2026-11-20",
+   "annee": 2026,
+   "devis": {
+    "id": "d3c00000-0000-4000-8000-000000000001",
+    "objet": "Rénovation « salle d’eau » 🧱 — crédence et faïence",
+    "client_id": "c3c00000-0000-4000-8000-0000000000a1",
+    "lieu_ville": "Lambesc",
+    "ventilation": [
+     {
+      "nb_lignes": 1,
+      "tva_centimes": 2137,
+      "base_centimes": 10687,
+      "remise_centimes": 563,
+      "taux_tva_centiemes": 2000
+     },
+     {
+      "nb_lignes": 1,
+      "tva_centimes": 0,
+      "base_centimes": 0,
+      "remise_centimes": 0,
+      "taux_tva_centiemes": 1000
+     },
+     {
+      "nb_lignes": 1,
+      "tva_centimes": 470,
+      "base_centimes": 8550,
+      "remise_centimes": 450,
+      "taux_tva_centiemes": 550
+     }
+    ],
+    "dechets_flux": [
+     "bois",
+     "platre"
+    ],
+    "lieu_adresse": "4 rue de l’Essai",
+    "dechets_lieux": [
+     "1c000000-0000-4000-8000-0000000000a2",
+     "1c000000-0000-4000-8000-0000000000b1",
+     "1c000000-0000-4000-8000-0000000000a1",
+     "1c000000-0000-4000-8000-0000000000ff",
+     "1c000000-0000-4000-8000-0000000000a2"
+    ],
+    "dechets_unite": "m3",
+    "acompte_nature": "arrhes",
+    "validite_jours": 30,
+    "delai_execution": "Trois semaines",
+    "energie_travaux": [
+     "isolation_combles",
+     "chaudiere"
+    ],
+    "remise_centimes": null,
+    "acompte_centimes": null,
+    "dechets_concerne": true,
+    "engage_decennale": true,
+    "lieu_code_postal": "13410",
+    "pour_qui_valable": "consommateur",
+    "remise_centiemes": 500,
+    "acompte_centiemes": 3000,
+    "chantier_neuf_tva": false,
+    "dechets_sur_place": [
+     "broyage"
+    ],
+    "total_ht_centimes": 19237,
+    "dechets_sans_depot": null,
+    "energie_sans_label": [
+     "chaudiere"
+    ],
+    "remise_ht_centimes": 1013,
+    "total_ttc_centimes": 21844,
+    "total_tva_centimes": 2607,
+    "chantier_neuf_conso": false,
+    "cout_devis_centimes": 2500,
+    "acompte_ttc_centimes": 6553,
+    "dechets_cout_centimes": 12000,
+    "acompte_a_la_signature": false,
+    "chantier_neuf_conso_le": null,
+    "energie_sous_traitance": true,
+    "energie_sous_traitants": [
+     "3c000000-0000-4000-8000-0000000000a2",
+     "3c000000-0000-4000-8000-0000000000b1",
+     "3c000000-0000-4000-8000-0000000000a1",
+     "3c000000-0000-4000-8000-0000000000ff",
+     "3c000000-0000-4000-8000-0000000000a2"
+    ],
+    "dechets_quantite_milliemes": 2500,
+    "retenue_garantie_centiemes": 500,
+    "total_ttc_options_centimes": 32390
+   },
+   "lieux": [
+    {
+     "id": "1c000000-0000-4000-8000-0000000000a2",
+     "ville": "Lambesc",
+     "adresse": "2 chemin des Essais",
+     "libelle": "Plateforme de tri",
+     "code_postal": "13410",
+     "raison_sociale": "Plateforme 🧱 de tri",
+     "type_installation": "autre"
+    },
+    {
+     "id": "1c000000-0000-4000-8000-0000000000a1",
+     "ville": "Lambesc",
+     "adresse": "1 chemin des Essais",
+     "libelle": null,
+     "code_postal": "13410",
+     "raison_sociale": "Déchèterie des Essais",
+     "type_installation": "decheterie_pro"
+    }
+   ],
+   "client": {
+    "nom": "Zoé Essai",
+    "type": "particulier",
+    "siret": null,
+    "ville": "Lambesc",
+    "adresse": "4 rue de l'Essai",
+    "code_postal": "13410"
+   },
+   "labels": [
+    {
+     "id": "2c000000-0000-4000-8000-0000000000a3",
+     "intitule": "Label chaudière ancien",
+     "organisme": "Organisme d’essai",
+     "reference": "R-3",
+     "categories": [
+      "chaudiere"
+     ],
+     "valide_jusquau": "2999-01-01",
+     "justificatif_chemin": null
+    },
+    {
+     "id": "2c000000-0000-4000-8000-0000000000a4",
+     "intitule": "Label combles créé",
+     "organisme": "Organisme d’essai",
+     "reference": null,
+     "categories": [
+      "isolation_combles"
+     ],
+     "valide_jusquau": "2999-01-01",
+     "justificatif_chemin": null
+    },
+    {
+     "id": "2c000000-0000-4000-8000-0000000000a1",
+     "intitule": "Label chaudière expiré",
+     "organisme": "Organisme d’essai",
+     "reference": null,
+     "categories": [
+      "chaudiere"
+     ],
+     "valide_jusquau": "2001-01-01",
+     "justificatif_chemin": null
+    },
+    {
+     "id": "2c000000-0000-4000-8000-0000000000a2",
+     "intitule": "Label combles et fenêtres",
+     "organisme": "Organisme d’essai",
+     "reference": "R-1",
+     "categories": [
+      "isolation_combles",
+      "fenetres"
+     ],
+     "valide_jusquau": "2999-01-01",
+     "justificatif_chemin": "a3c00000-0000-4000-8000-00000000000a/certificat-1.pdf"
+    }
+   ],
+   "lignes": [
+    {
+     "id": "f3c00000-0000-4000-8000-000001000001",
+     "type": "zone",
+     "ordre": 1000,
+     "unite": null,
+     "offert": false,
+     "urgence": false,
+     "designation": "Rez-de-chaussée",
+     "total_centimes": null,
+     "quantite_milliemes": null,
+     "taux_tva_centiemes": null,
+     "prix_unitaire_centimes": null,
+     "fourniture_non_comprise": false
+    },
+    {
+     "id": "f3c00000-0000-4000-8000-000001000002",
+     "type": "piece",
+     "ordre": 2000,
+     "unite": null,
+     "offert": false,
+     "urgence": false,
+     "designation": "Salle d’eau n° 1",
+     "total_centimes": null,
+     "quantite_milliemes": null,
+     "taux_tva_centiemes": null,
+     "prix_unitaire_centimes": null,
+     "fourniture_non_comprise": false
+    },
+    {
+     "id": "f3c00000-0000-4000-8000-000001000003",
+     "type": "poste",
+     "ordre": 3000,
+     "unite": "forfait",
+     "offert": true,
+     "urgence": false,
+     "designation": "Dépose de l’ancienne faïence 🧱",
+     "total_centimes": 0,
+     "quantite_milliemes": 1000,
+     "taux_tva_centiemes": 1000,
+     "prix_unitaire_centimes": 15000,
+     "fourniture_non_comprise": false
+    },
+    {
+     "id": "f3c00000-0000-4000-8000-000001000004",
+     "type": "poste",
+     "ordre": 3000,
+     "unite": "m2",
+     "offert": false,
+     "urgence": false,
+     "designation": "Carrelage au sol",
+     "total_centimes": 11250,
+     "quantite_milliemes": 2500,
+     "taux_tva_centiemes": 2000,
+     "prix_unitaire_centimes": 4500,
+     "fourniture_non_comprise": true
+    },
+    {
+     "id": "f3c00000-0000-4000-8000-000001000005",
+     "type": "poste",
+     "ordre": 4000,
+     "unite": "forfait",
+     "offert": false,
+     "urgence": true,
+     "designation": "Recherche de fuite",
+     "total_centimes": 9000,
+     "quantite_milliemes": 1000,
+     "taux_tva_centiemes": 550,
+     "prix_unitaire_centimes": 9000,
+     "fourniture_non_comprise": false
+    },
+    {
+     "id": "f3c00000-0000-4000-8000-000001000006",
+     "type": "option",
+     "ordre": 5000,
+     "unite": "m2",
+     "offert": false,
+     "urgence": false,
+     "designation": "Faïence murale créme",
+     "total_centimes": 9996,
+     "quantite_milliemes": 3333,
+     "taux_tva_centiemes": 550,
+     "prix_unitaire_centimes": 2999,
+     "fourniture_non_comprise": false
+    },
+    {
+     "id": "f3c00000-0000-4000-8000-000001000007",
+     "type": "reserve",
+     "ordre": 6000,
+     "unite": null,
+     "offert": false,
+     "urgence": false,
+     "designation": "Sous réserve de l’état du support.",
+     "total_centimes": null,
+     "quantite_milliemes": null,
+     "taux_tva_centiemes": null,
+     "prix_unitaire_centimes": null,
+     "fourniture_non_comprise": false
+    }
+   ],
+   "tarifs": {
+    "frais_deplacement_texte": "Au-delà de 20 km",
+    "frais_deplacement_centimes": 3500
+   },
+   "version": 3,
+   "emetteur": {
+    "email": "contact@exemple-opus.test",
+    "registre": "rcs",
+    "sav_texte": null,
+    "telephone": "04 42 00 00 00",
+    "regime_tva": "reel",
+    "logo_chemin": null,
+    "siege_ville": null,
+    "greffe_ville": "Aix-en-Provence",
+    "mediateur_nom": "Médiateur d’essai",
+    "siege_adresse": null,
+    "en_liquidation": false,
+    "mediateur_site": "https://mediateur.exemple-opus.test",
+    "denomination_ei": null,
+    "capital_centimes": 100000,
+    "capital_variable": null,
+    "locataire_gerant": false,
+    "mediateur_adresse": "1 rue de l’Essai, 13410 Lambesc",
+    "siege_code_postal": null,
+    "presentation_devis": null,
+    "reclamations_texte": "Par écrit.",
+    "etablissement_ville": null,
+    "etablissement_adresse": null,
+    "garantie_legale_texte": "Garantie de parfait achèvement.",
+    "modalites_paiement_texte": "Paiement à réception.",
+    "etablissement_code_postal": null,
+    "modalites_execution_texte": "Aux dates convenues.",
+    "garantie_commerciale_texte": null
+   },
+   "assurances": [
+    {
+     "nature": "rc_pro",
+     "libelle": null,
+     "couverture": "France",
+     "created_at": "2026-03-01T12:00:00.5+00:00",
+     "assureur_nom": "Assureur 2",
+     "numero_contrat": null,
+     "valide_jusquau": null,
+     "attestation_chemin": null,
+     "assureur_coordonnees": "2 rue de l’Essai"
+    },
+    {
+     "nature": "decennale",
+     "libelle": null,
+     "couverture": "France",
+     "created_at": "2026-03-01T12:00:00.5+00:00",
+     "assureur_nom": "Assureur 1",
+     "numero_contrat": "C-001",
+     "valide_jusquau": "2999-01-01",
+     "attestation_chemin": "a3c00000-0000-4000-8000-00000000000a/attestation-1.pdf",
+     "assureur_coordonnees": "1 rue de l’Essai"
+    },
+    {
+     "nature": "decennale",
+     "libelle": null,
+     "couverture": "Europe",
+     "created_at": "2026-03-02T08:00:00+00:00",
+     "assureur_nom": "Assureur 3",
+     "numero_contrat": "C-003",
+     "valide_jusquau": "2001-01-01",
+     "attestation_chemin": null,
+     "assureur_coordonnees": "3 rue de l’Essai"
+    }
+   ],
+   "entreprise": {
+    "tva": null,
+    "siren": "000049007",
+    "siret": "00004900700016",
+    "est_ei": false,
+    "source": "registre",
+    "adresse": "1 RUE DE L ESSAI 13410 LAMBESC",
+    "commune": "LAMBESC",
+    "est_siege": true,
+    "maj_insee": "2026-09-02",
+    "verifie_le": "2026-09-02",
+    "code_postal": "13410",
+    "denomination": "ESSAIS 49 A",
+    "nom_commercial": null,
+    "forme_juridique": "5499"
+   },
+   "preuve_tva": {
+    "siren": "000049007",
+    "numero": "FR78000049007",
+    "source": "declaration",
+    "declare_le": "2026-04-05T06:07:08.120479+00:00",
+    "reconnu_le": "2026-04-05T06:07:08.120479+00:00",
+    "declaration_texte": "Je certifie sur l’honneur que ce numéro est celui que l’administration fiscale a attribué à mon entreprise."
+   },
+   "sous_traitants": [
+    {
+     "id": "3c000000-0000-4000-8000-0000000000a2",
+     "siret": "00004910600016",
+     "label_detient": false,
+     "raison_sociale": "Sous-traitant sans label",
+     "label_categories": null,
+     "label_valide_jusquau": null,
+     "label_justificatif_chemin": null
+    },
+    {
+     "id": "3c000000-0000-4000-8000-0000000000a1",
+     "siret": "00004910600016",
+     "label_detient": true,
+     "raison_sociale": "Sous-traitant labellisé",
+     "label_categories": [
+      "isolation_combles"
+     ],
+     "label_valide_jusquau": "2999-01-01",
+     "label_justificatif_chemin": "a3c00000-0000-4000-8000-00000000000a/justificatif-1.pdf"
+    }
+   ]
+  },
+  "statut_document": "essai",
+  "composition": 5,
+  "gabarit": 6,
+  "empreinte": "fedcba9876543210fedcba9876543210",
+  "document_chemin": "a3c00000-0000-4000-8000-00000000000a/d3c00000-0000-4000-8000-000000000001.pdf",
+  "document_octets": 40000,
+  "document_etag": "\"0123456789abcdef0123456789abcdef\"",
+  "document_range_le": "2026-11-20T10:00:05+00:00"
+ }
+}

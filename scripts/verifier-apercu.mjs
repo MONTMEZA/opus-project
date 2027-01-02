@@ -13107,16 +13107,18 @@ await sousGarde('J.4', async () => {
     JSON.stringify([couvertureDeLaParite(sans), couvertureDeLaParite(deplace)]).slice(0, 300));
 });
 
+/* LA VERSION QUE LA BASE ÉCRIT DANS LA PHOTO, lue dans `schema.sql` — pour J.5
+   (elle est celle de l'application) et K.5 (chaque triplet accepté la porte). */
+const versionDeLaFonction = (schema) => {
+  const debut = schema.indexOf('create or replace function public.instantane_du_devis(');
+  const fin = debut < 0 ? -1 : schema.indexOf('$$;', debut);
+  if (debut < 0 || fin < 0 || schema.indexOf('create or replace function public.instantane_du_devis(', debut + 1) >= 0) return { erreur: 'la fonction introuvable, ou là deux fois' };
+  const corps = schema.slice(debut, fin);
+  const trouves = [...corps.matchAll(/'version'\s*,\s*([0-9]+)/g)].map((m) => Number(m[1]));
+  return trouves.length === 1 ? { version: trouves[0] } : { erreur: `${trouves.length} « 'version', N » dans la fonction` };
+};
 section('J.5 La version écrite dans la fonction de la base = VERSION_INSTANTANE');
 await sousGarde('J.5', async () => {
-  const versionDeLaFonction = (schema) => {
-    const debut = schema.indexOf('create or replace function public.instantane_du_devis(');
-    const fin = debut < 0 ? -1 : schema.indexOf('$$;', debut);
-    if (debut < 0 || fin < 0 || schema.indexOf('create or replace function public.instantane_du_devis(', debut + 1) >= 0) return { erreur: 'la fonction introuvable, ou là deux fois' };
-    const corps = schema.slice(debut, fin);
-    const trouves = [...corps.matchAll(/'version'\s*,\s*([0-9]+)/g)].map((m) => Number(m[1]));
-    return trouves.length === 1 ? { version: trouves[0] } : { erreur: `${trouves.length} « 'version', N » dans la fonction` };
-  };
   const schema = lire('supabase/schema.sql');
   const v = versionDeLaFonction(schema);
   verifier(`J.5 la fonction instantane_du_devis écrit « 'version', ${VERSION_INSTANTANE} » une seule fois (VERSION_INSTANTANE)`,
@@ -13825,14 +13827,20 @@ await sousGarde('K.2', async () => {
   const PHRASE_RECENTE = 'Ce devis a été validé avec une version d’Opus plus récente que celle de ce téléphone : mettez Opus à jour pour '
     + 'refaire ce document. Votre devis, lui, reste validé ; son numéro et ce qu’il contient sont gardés.';
   const refus = [];
+  /* DES NUMÉROS RELATIFS à ceux de l'application (2c-5c, E0b) : écrits en
+     dur, « plus récent » valait (photo 4, composition 6) — exactement les
+     versions que l'étape monte, et l'exemple serait devenu celui du jour.
+     Le vrai bloc d'une version passée, lui, est figé à part
+     (`scripts/donnees/bloc-photo-3.json`, jugé par `verifier-devis`). */
+  const [I, CO, G] = [VERSION_INSTANTANE, VERSION_COMPOSITION, VERSION_GABARIT];
   for (const [quoi, o, phrase] of [
-    ['instantané 2', { instantane: { ...base, version: 2 } }, PHRASE],
-    ['composition 4', { composition: 4 }, PHRASE],
-    ['gabarit 5', { gabarit: 5 }, PHRASE],
-    ['instantané 4', { instantane: { ...base, version: 4 } }, PHRASE_RECENTE],
-    ['composition 6', { composition: 6 }, PHRASE_RECENTE],
-    ['gabarit 7', { gabarit: 7 }, PHRASE_RECENTE],
-    ['composition 4 et gabarit 7 (plus récent sur un point)', { composition: 4, gabarit: 7 }, PHRASE_RECENTE],
+    [`instantané ${I - 1}`, { instantane: { ...base, version: I - 1 } }, PHRASE],
+    [`composition ${CO - 1}`, { composition: CO - 1 }, PHRASE],
+    [`gabarit ${G - 1}`, { gabarit: G - 1 }, PHRASE],
+    [`instantané ${I + 1}`, { instantane: { ...base, version: I + 1 } }, PHRASE_RECENTE],
+    [`composition ${CO + 1}`, { composition: CO + 1 }, PHRASE_RECENTE],
+    [`gabarit ${G + 1}`, { gabarit: G + 1 }, PHRASE_RECENTE],
+    [`composition ${CO - 1} et gabarit ${G + 1} (plus récent sur un point)`, { composition: CO - 1, gabarit: G + 1 }, PHRASE_RECENTE],
     /* Une version ABSENTE n'est ni plus ancienne ni plus récente : un bloc
        abîmé. La relecture voulait la refuser en `forme_base` ; la garde
        coûtait trop au paquet publié (la marge du .hbc iOS passait sous
@@ -13846,8 +13854,8 @@ await sousGarde('K.2', async () => {
       refus.push(`${quoi} : ${JSON.stringify(r).slice(0, 120)}`);
     }
   }
-  verifier('K.2 instantané 2, composition 4, gabarit 5 (plus anciens) ou absent : la phrase du cahier ; instantané 4, composition 6, gabarit 7 (plus '
-    + 'récents, même sur un seul point) : « mettez Opus à jour », sans « supprimer » — refus « versions », mot pour mot, rien de composé, les '
+  verifier(`K.2 instantané ${I - 1}, composition ${CO - 1}, gabarit ${G - 1} (plus anciens) ou absent : la phrase du cahier ; instantané ${I + 1}, `
+    + `composition ${CO + 1}, gabarit ${G + 1} (plus récents, même sur un seul point) : « mettez Opus à jour », sans « supprimer » — refus « versions », mot pour mot, rien de composé, les `
     + 'versions du bloc et de l’application dites', refus.length === 0 && PHRASE_DES_VERSIONS === PHRASE
     && PHRASE_DES_VERSIONS_PLUS_RECENTES === PHRASE_RECENTE && !PHRASE_RECENTE.includes('supprimer'), refus.join(' | '));
   /* Un statut du bloc inconnu de cette version : un refus `forme_base`
@@ -14063,7 +14071,37 @@ await sousGarde('K.8', async () => {
   fautes.join(' | '));
 });
 
-section('K.5 Les versions que la base accepte (rendus_acceptes(), schema.sql) CONTIENNENT celles de l’application');
+/* K.5 EXACT (2c-5c, E0b ; critique « base » du plan, BASE-1). Jusque-là, la
+   liste de `rendus_acceptes()` devait seulement CONTENIR le triplet de
+   l'application. Deux listes fausses passaient donc :
+   - l'ancien triplet laissé devant quand la PHOTO monte : `valider_devis`
+     prend le premier triplet de la bonne paire, puis compare sa photo —
+     toute validation serait refusée (OP033) ;
+   - une paire d'avant gardée à côté : un appel direct figerait un devis dont
+     aucune version d'Opus ne saurait refaire la page (c'est la raison écrite
+     en tête de 55.2 pour refuser { 3, 5, 5 }).
+   La liste est donc EXACTEMENT le triplet de l'application, et sa photo celle
+   que `instantane_du_devis` écrit dans le même `schema.sql`.
+   EN GARDER UN DE PLUS EST UNE DÉCISION (une montée du gabarit seul, le temps
+   qu'un téléphone se mette à jour) : il se NOMME ici, avec sa raison, et il
+   porte lui aussi la photo du jour : `{ triplet: { instantane, composition,
+   gabarit }, raison: '…' }`. */
+const TRIPLETS_EN_PLUS = Object.freeze([]);
+/* Ce qui ne va pas dans une liste de triplets acceptés (rien : la liste est
+   juste). `photo` : la version que la base écrit dans la photo. */
+function fautesDesTriplets(accepte, { application, photo, enPlus = [] }) {
+  const fautes = [];
+  const attendus = [application, ...enPlus.map((x) => x.triplet)];
+  if (!egal(accepte, attendus)) fautes.push(`la liste ${JSON.stringify(accepte)} n’est pas exactement ${JSON.stringify(attendus)}`);
+  for (const t of [...attendus, ...(Array.isArray(accepte) ? accepte : [])]) {
+    if (!t || t.instantane !== photo) fautes.push(`${JSON.stringify(t)} ne porte pas la photo ${photo} que la base rend : toute validation par lui serait refusée (OP033)`);
+  }
+  for (const x of enPlus) {
+    if (typeof x.raison !== 'string' || x.raison.trim().length < 20) fautes.push(`${JSON.stringify(x.triplet)} est gardé sans raison écrite`);
+  }
+  return fautes;
+}
+section('K.5 Les versions que la base accepte (rendus_acceptes(), schema.sql) sont EXACTEMENT celles de l’application, et leur photo celle que la base rend');
 await sousGarde('K.5', async () => {
   const schema = lire('supabase/schema.sql');
   const definitions = schema.match(/create\s+or\s+replace\s+function\s+public\.rendus_acceptes\s*\(/gi) || [];
@@ -14071,10 +14109,33 @@ await sousGarde('K.5', async () => {
     .exec(schema);
   let accepte = null;
   try { accepte = m ? JSON.parse(m[1]) : null; } catch { accepte = null; }
+  const photo = versionDeLaFonction(schema).version ?? null;
   const triplet = { instantane: VERSION_INSTANTANE, composition: VERSIONS_DU_RENDU.composition, gabarit: VERSIONS_DU_RENDU.gabarit };
-  verifier(`K.5 le littéral de rendus_acceptes() se lit (${m ? m[1] : 'introuvable'}), défini UNE fois, et contient ${JSON.stringify(triplet)} : `
-    + 'une application dont la base refuserait les versions ne doit pas partir',
-  definitions.length === 1 && Array.isArray(accepte) && accepte.some((x) => egal(x, triplet)), JSON.stringify([definitions.length, accepte]));
+  const fautes = fautesDesTriplets(accepte, { application: triplet, photo, enPlus: TRIPLETS_EN_PLUS });
+  verifier(`K.5 le littéral de rendus_acceptes() se lit (${m ? m[1] : 'introuvable'}), défini UNE fois, et vaut EXACTEMENT ${JSON.stringify(triplet)}`
+    + `${TRIPLETS_EN_PLUS.length ? `, plus les ${TRIPLETS_EN_PLUS.length} nommés ici avec leur raison` : ', et rien d’autre'} ; chaque triplet porte la photo `
+    + `que la base rend (version ${photo})`, definitions.length === 1 && fautes.length === 0, [`${definitions.length} définition(s)`, ...fautes].join(' | '));
+  /* LA CONTRE-ÉPREUVE, sur des listes FABRIQUÉES : chacune de celles que ce
+     contrôle doit refuser l'est, et les deux justes passent. */
+  const P = VERSION_INSTANTANE;
+  const avant = { ...triplet, composition: triplet.composition - 1 };
+  const juge = (liste, o = {}) => fautesDesTriplets(liste, { application: triplet, photo: P, ...o });
+  const RAISON = 'une raison écrite, pour la contre-épreuve seulement';
+  const refusees = [
+    ['illisible', null], ['vide', []], ['la paire d’avant seule', [avant]],
+    ['l’ancienne photo en tête', [{ ...triplet, instantane: P - 1 }, triplet]], ['l’ancienne photo derrière', [triplet, { ...triplet, instantane: P - 1 }]],
+    ['la paire d’avant gardée sans être nommée', [triplet, avant]], ['le même deux fois', [triplet, triplet]],
+    ['un numéro en texte', [{ ...triplet, gabarit: String(triplet.gabarit) }]],
+    ['la base rend une autre photo', [triplet], { photo: P + 1 }],
+    ['nommé sans raison', [triplet, avant], { enPlus: [{ triplet: avant, raison: '' }] }],
+    ['nommé, à une autre photo', [triplet, { ...avant, instantane: P - 1 }], { enPlus: [{ triplet: { ...avant, instantane: P - 1 }, raison: RAISON }] }],
+    ['nommé, et absent de la base', [triplet], { enPlus: [{ triplet: avant, raison: RAISON }] }],
+    ['nommé, mais devant celui de l’application', [avant, triplet], { enPlus: [{ triplet: avant, raison: RAISON }] }],
+  ].filter(([, liste, o]) => juge(liste, o).length === 0).map(([n]) => n);
+  const justes = [juge([triplet]), juge([triplet, avant], { enPlus: [{ triplet: avant, raison: RAISON }] })];
+  verifier('K.5 contre-épreuve : treize listes fausses refusées (vide, l’ancienne photo devant ou derrière, une paire de plus non nommée, en double, une '
+    + 'autre photo rendue par la base, un triplet nommé sans raison, à une autre photo, absent ou devant) ; les deux justes passent',
+  refusees.length === 0 && justes.every((f) => f.length === 0), JSON.stringify([refusees, justes]));
 });
 
 /* ================================================================== */

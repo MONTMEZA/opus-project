@@ -27976,6 +27976,126 @@ console.log('\n2c-5b — « Faire une nouvelle version » : les refus, l’issue
   }
 }
 
+/* ==========================================================================
+   2c-5c (E0b) — UN DEVIS VALIDÉ AVANT, DONT LA PHOTO EST EN VERSION 3
+
+   POURQUOI (critique « base » du plan, BASE-2). La vraie base porte un devis
+   validé, document rangé, photo 3, composition 5, gabarit 6. Une photo ne se
+   récrit jamais ; l'application, elle, avance. Quand la photo passe en
+   version 4, `cas-instantane.json` se régénère, et toutes les données de ces
+   contrôles avec lui : plus rien n'aurait lu une photo 3. Une garde de version
+   glissée un jour dans l'envoi aurait laissé ce devis derrière, au vert.
+
+   D'OÙ UN BLOC FIGÉ, `scripts/donnees/bloc-photo-3.json` — la situation 1 de
+   `cas-instantane.json` telle qu'elle était, un numéro et un document
+   inventés —, jamais régénéré : son SHA-256 est écrit ICI. Il s'envoie avec
+   les MÊMES pièces, sa carte et sa fiche se lisent, son PDF encore sur le
+   téléphone se reconnaît ; et sa page ne se refait que dans SES versions.
+   ========================================================================== */
+console.log('\n2c-5c (E0b) — un devis validé avant, en photo 3 : son bloc figé, FAIT TOURNER');
+{
+  const D3 = await import('../src/lib/devis.js');
+  const E3 = await import('../src/lib/envoi-devis.js');
+  const C3 = await import('../src/lib/composition-apercu.js');
+  const EMPREINTE_DU_BLOC_PHOTO_3 = '5bcccf9f85fc058fc2330c4a640572434f6e8d3998de35598339062a079c3a7e';
+  const PRO3 = 'a3c00000-0000-4000-8000-00000000000a';
+  const DEVIS3 = 'd3c00000-0000-4000-8000-000000000001';
+  const MD5_3 = '0123456789abcdef0123456789abcdef';
+  const texte3 = lire('scripts/donnees/bloc-photo-3.json').split(String.fromCharCode(13)).join('');
+  const temoin = JSON.parse(texte3);
+  const { devis: ligne3, bloc: bloc3 } = temoin;
+  const devis3 = D3.rowToDevis(ligne3);
+  verifier('5c.a scripts/donnees/bloc-photo-3.json est celui du 02/01/2027, au caractère près (son SHA-256 en dur, jamais régénéré) : un devis validé '
+    + 'en photo 3, composition 5, gabarit 6, document rangé',
+  createHash('sha256').update(texte3).digest('hex') === EMPREINTE_DU_BLOC_PHOTO_3 && bloc3.instantane.version === 3
+    && !('remplace_numero' in bloc3.instantane.devis) && bloc3.composition === 5 && bloc3.gabarit === 6 && ligne3.statut === 'remis'
+    && bloc3.document_chemin === `${PRO3}/${DEVIS3}.pdf`, createHash('sha256').update(texte3).digest('hex'));
+
+  /* b. L'ENVOI : les pièces, EN TOUTES LETTRES, clé par clé. */
+  const aLEnvoi = { ...bloc3, pro_id: devis3.proId, numero: devis3.numero };
+  const PIECES_3 = { ok: true,
+    fichiers: [
+      { genre: 'devis', espace: 'devis', chemin: `${PRO3}/${DEVIS3}.pdf`, libelle: 'DEV-2026-0001', ordre: 0, octetsAttendus: 40000, empreinteAttendue: MD5_3 },
+      { genre: 'decennale', espace: 'documents', chemin: `${PRO3}/attestation-1.pdf`, libelle: null, ordre: 1, rang: 1, fin: '2999-01-01' },
+      { genre: 'signe', espace: 'documents', chemin: `${PRO3}/certificat-1.pdf`, libelle: 'Label combles et fenêtres', ordre: 2, rang: 1 },
+      { genre: 'sous_traitant', espace: 'documents', chemin: `${PRO3}/justificatif-1.pdf`, libelle: 'Sous-traitant labellisé', ordre: 3, rang: 1 },
+    ],
+    sansFichier: [] };
+  const p3 = E3.piecesADonner(aLEnvoi);
+  verifier('5c.b un devis en photo 3 s’envoie : `piecesADonner` rend le devis, son attestation décennale en cours (jamais l’ancienne, sans fichier), le '
+    + 'certificat du label qui couvre les combles et le justificatif du sous-traitant — écrits en toutes lettres', json(p3) === json(PIECES_3), json(p3));
+  /* …et la CHAÎNE entière avec de faux outils : une garde posée ailleurs que
+     dans `piecesADonner` se verrait ici. */
+  {
+    const dossier = 'file:///cache/devis-envois/5e6f7081-92a3-44b5-8c6d-7e8f90a1b2c3/';
+    const objetDe = (chemin) => ({ octets: 1000 + chemin.length, etag: `"${createHash('md5').update(chemin).digest('hex')}"`, type: 'application/pdf' });
+    const disque = new Map();
+    const r = await E3.preparerLEnvoi({
+      plateforme: 'ios', demonstration: false, partageDansLApplication: () => true, essaiPermis: true, devisId: DEVIS3, proId: PRO3,
+      relireLeBloc: async () => ({ ok: true, bloc: aLEnvoi }), verrou: { prendre: () => true, rendre: () => {} },
+      effacerLesEnvois: () => 0, generation: () => 1, jour: () => '2027-01-02',
+      lireUnePiece: async (chemin) => ({ ok: true, objet: objetDe(chemin) }), relireLeDocument: async () => ({ ok: true, objet: null }),
+      adresseDuDocument: async (pro, devis) => ({ ok: true, url: `${pro}/${devis}.pdf` }), adresseDUnePiece: async (chemin) => ({ ok: true, url: chemin }),
+      dossierDUnEnvoi: () => dossier,
+      telecharger: async (url, ou, nom) => {
+        const o = url === bloc3.document_chemin ? { octets: 40000, etag: `"${MD5_3}"` } : objetDe(url);
+        disque.set(`${ou}${nom}`, o);
+        return { ok: true, uri: `${ou}${nom}`, octets: o.octets };
+      },
+      tailleDe: (uri) => disque.get(uri).octets, empreinteDe: (uri) => E3.empreinteDeLEtag(disque.get(uri).etag), effacerLeDossier: () => {},
+      signal: { aborted: false, addEventListener: () => {}, removeEventListener: () => {} }, surAvancement: () => {},
+    });
+    const noms = r && Array.isArray(r.fichiers) ? r.fichiers.map((f) => f.nom) : null;
+    verifier('5c.b …et la chaîne entière (`preparerLEnvoi`, de faux outils) le prépare : quatre fichiers, aucun qui manque, aucune alerte',
+      !!r && r.genre === 'pret' && json(noms) === json(['Devis DEV-2026-0001 (essai).pdf', 'Devis DEV-2026-0001 - Attestation decennale.pdf',
+        'Devis DEV-2026-0001 - Justificatif label 1.pdf', 'Devis DEV-2026-0001 - Justificatif label sous-traitant 1.pdf'])
+        && r.manquantes.length === 0 && r.alerte === null, json([r && r.genre, r && r.cle, noms, r && r.manquantes]));
+  }
+
+  /* c. LA CARTE ET LA FICHE. La projection de « Mes devis » est celle
+     qu'écrit `api.js`, suivie ICI dans la photo 3, comme PostgREST la suit. */
+  const projection = (/const PROJECTION_DU_BLOC = '([^']+)'/.exec(lire('src/lib/api.js')) || [])[1] || '';
+  const projete = { devis_id: bloc3.devis_id };
+  for (const m of projection.matchAll(/(\w+):(instantane(?:->\w+)*->>\w+)/g)) {
+    projete[m[1]] = m[2].split(/->>?/).reduce((o, k) => (o == null ? null : o[k] ?? null), bloc3);
+  }
+  const [carte] = D3.avecLesBlocs([{ id: DEVIS3, numero: devis3.numero, etat: 'valide', client: { nom: 'Le nom du carnet, aujourd’hui' } }], [projete]);
+  const fiche = D3.ficheDuDevisValide({ devis: devis3, bloc: bloc3, etatLu: 'valide' });
+  /* Comparés sans les espaces insécables, et les accents recomposés (la
+     situation 1 porte exprès des accents décomposés) : ce sont les mots et les
+     nombres qui comptent ici. */
+  const aPlat = (x) => json(x).split(String.fromCharCode(0xa0)).join(' ').normalize('NFC');
+  const lus = { client: carte.fige && carte.fige.clientNom, total: D3.libelleDuTotalFige(carte.fige && carte.fige.regime), resume: D3.resumeDuBloc(bloc3, devis3),
+    fiche: [fiche.numero, fiche.date, fiche.client, fiche.objet, fiche.libelleTotal, fiche.total, fiche.essai, fiche.aRanger] };
+  const ATTENDU_3 = { client: 'Zoé Essai', total: 'Total TTC',
+    resume: { numero: 'DEV-2026-0001', jour: '2026-11-20', clientNom: 'Zoé Essai', regime: 'reel', presentation: null },
+    fiche: ['DEV-2026-0001', 'Validé le 20/11/2026 · valable 30 jours à compter de cette date', 'Zoé Essai',
+      'Rénovation « salle d’eau » 🧱 — crédence et faïence', 'Total TTC', '218,44 €', true, false] };
+  verifier('5c.c sa carte et sa fiche se lisent : le client, le total et le régime FIGÉS, par la projection qu’écrit `api.js` comme par le bloc entier ; le '
+    + 'numéro, la date, la validité, l’objet', aPlat(lus) === aPlat(ATTENDU_3), json(lus));
+  const voisin = { ...D3.voisinDuBloc(bloc3), octets: 40000 };
+  verifier('5c.c …et son PDF encore sur le téléphone se reconnaît (`estLeVoisinDuBloc`, ses trois versions à lui) : « Ranger » le renverrait tel quel',
+    json(voisin.versions) === json({ instantane: 3, composition: 5, gabarit: 6 }) && D3.estLeVoisinDuBloc(voisin, bloc3) === true, json(voisin));
+
+  /* d. SA PAGE. Dans SES versions, elle se compose (c'est un vrai bloc, pas
+     une coquille) ; dès que l'application en a d'autres, elle est REFUSÉE,
+     avec la phrase d'un bloc plus ancien, rien de composé. Le contrôle suit
+     les versions de l'application : il passe de l'un à l'autre le jour où
+     l'une monte, sans qu'on y touche. */
+  const { VERSION_INSTANTANE: I3, VERSIONS_DU_RENDU: R3 } = await import('../src/lib/instantane-devis.js');
+  const sesVersions = I3 === 3 && R3.composition === 5 && R3.gabarit === 6;
+  const PHRASE_3 = 'Cette version d’Opus ne sait pas refaire ce document : il a été validé avec une autre version. Votre devis, lui, reste validé ; son '
+    + 'numéro et ce qu’il contient sont gardés. Une version d’Opus qui sait refaire ce document n’existe plus sur ce téléphone : vous pouvez le garder '
+    + 'tel quel, ou le supprimer.';
+  const page = C3.composerLeDevisValide({ bloc: bloc3, devis: devis3, logo: null }, { inter400: 'QQ==', inter700: 'QQ==', oswald600: 'QQ==' });
+  verifier(sesVersions
+    ? '5c.d l’application est encore dans SES versions (3, 5, 6) : sa page se compose, à son numéro, sans « APERÇU »'
+    : `5c.d l’application est passée à (${I3}, ${R3.composition}, ${R3.gabarit}) : sa page ne se refait pas — la phrase d’un bloc plus ancien, mot pour mot, rien de composé`,
+  sesVersions ? page.ok === true && page.numeroAffiche === 'DEV-2026-0001' && page.html.includes('Devis DEV-2026-0001') && !page.html.includes('APERÇU')
+    : page.ok === false && page.raison === 'versions' && page.phrase === PHRASE_3 && !('html' in page) && !('document' in page)
+      && json(page.versions.bloc) === json({ instantane: 3, composition: 5, gabarit: 6 }), json({ ...page, html: undefined, document: undefined }).slice(0, 400));
+}
+
 console.log('');
 if (echecs) {
   console.error(`✘ ${echecs} vérification(s) en échec.\n`);
