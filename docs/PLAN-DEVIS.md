@@ -2259,6 +2259,10 @@ l'original à l'identique et durablement).
 > « Refaire » devient « Faire une nouvelle version » (2c-5b, en
 > construction) ; la suppression à un an attend l'étape de la ré-acceptation
 > des conditions (Q6).
+>
+> **02/01/2027** : 2c-5b est construite, migrée et essayée sur la vraie base
+> (10.37). L'ancien devis ne passe pas dans un état « remplacé » : il ne change
+> pas, et garde sa case ; c'est la nouvelle version qui porte le lien.
 
 **Contenu.** La contrainte de statut refaite en
 `('brouillon','remis','accepte','refuse','expire')` — **sans accents sur les
@@ -4009,6 +4013,8 @@ Ce que 2b-3, 2b-4 et 2c doivent savoir :
   imprime la certification du taux réduit ; décide de l'impression de la
   rétractation selon la réponse (au juriste, J9) ; et tranche si une
   nouvelle version d'un devis redemande la confirmation du chantier neuf.
+  > **Tranché le 29/12/2026 (2c-5b, 10.37)** : oui. Un « Oui » au bâtiment
+  > neuf n'est pas repris dans une nouvelle version : il se redonne.
 - **Le moment de la signature reste sans question** : le cas le plus
   protecteur vaut pour tous les devis.
 - **Une migration qui touche la fonction `tva` suit l'ordre : la base, puis
@@ -4350,6 +4356,9 @@ incomplet).
 > client, « Mes devis » en six cases) est migrée et essayée sur la vraie base
 > le 28/12 ; 2c-5b (« Faire une nouvelle version ») se construit ; 2c-5c (la
 > page « fait suite au devis n° … ») viendra après.
+
+> **02/01/2027** : 2c-5b est migrée et essayée sur la vraie base (10.37) ;
+> l'iPhone reste à faire pour 2c-5a et 2c-5b, ensemble. Reste 2c-5c.
 
 | question | réponse du propriétaire | ce qu'elle change |
 |---|---|---|
@@ -5647,6 +5656,8 @@ GitHub).
   (`docs/travail-2c-5/construction/questions-iphone-2c-5a.md`, seize
   questions). **D'ici là, le propriétaire ne fait plus de `git pull`** : la
   migration de 2c-5b passera d'abord ;
+  > **02/01/2027** : elle est passée, **le `git pull` est permis** ; quatorze
+  > questions communes remplacent les seize (10.37).
 - **2c-5b passe le lien de version aux DEUX endroits de la liste** (`b.zone`,
   qui coupe et compte, et `rangement_de`, qui affiche) : BASE-R2. Les
   paramètres de `rangement_de` l'attendent déjà, vides ; en ajouter
@@ -5654,6 +5665,7 @@ GitHub).
 - **OP036 est réservé à 2c-5b** ; le prochain code libre est OP037 ;
 - **SR-1** : la ligne « sessions illisibles » des relevés ne peut pas rougir ;
   à corriger avant la migration de 2c-5b ;
+  > **02/01/2027** : ces trois points sont faits (BASE-R2, OP036, SR-1).
 - **28 devis par case revient sur sa réponse du 15/12** (« Plus tard » pour les
   200 places) : à lui rappeler ;
 - **tous les textes de 2c-5a, sauf la phrase des CGU, restent à lui montrer**
@@ -5676,3 +5688,112 @@ lot à part, la signature du client dans Opus ; et une petite étape pour la
 ré-acceptation des conditions, avec la suppression au bout d'un an (Q6).
 **Aucun vrai devis pour un vrai client avant cette ré-acceptation et la réponse
 d'un juriste à J-V1.**
+
+> **02/01/2027** : 2c-5b est faite et en place sur la vraie base (10.37).
+
+### 10.37 « Faire une nouvelle version » d'un devis — 2c-5b, construite les 29 et 30/12/2026, migrée et essayée sur la vraie base le 02/01/2027 (pas encore sur l'iPhone)
+
+**Pourquoi cette étape** : un devis validé ne se modifie jamais (OP003). Quand un
+client demandait un changement, l'artisan recopiait tout à la main dans un
+nouveau devis — ses lignes, ses conditions, les déchets, le label —, et rien ne
+disait que les deux parlaient du même travail. C'est le « Refaire » de l'ancien
+lot 4. La BASE prépare maintenant la copie : un brouillon neuf, relié à l'ancien,
+qui prend son propre numéro à SA validation. L'ancien ne change pas : son offre
+court toujours.
+
+**Le plan** (`17792f7`, le 29/12) : trois préparations (la base, l'écran, les
+contrôles), prototypes joués sur un PostgreSQL 16 privé, puis
+`docs/travail-2c-5/construction-2c-5b/PLAN-2C-5B.md`, qui CORRIGE le cahier v2 de
+2c-5 sur vingt points (C1 à C20) — dont une version qui naissait VIDE si l'ancien
+était supprimé pendant la copie, et l'interblocage qu'aurait créé sa correction
+posée seule. Sept étapes, une seule relecture (« Accélérer »).
+
+**Les décisions du propriétaire** (`docs/travail-2c-5/8-reponses.md`) : le 29/12,
+construire sans attendre l'essai de 2c-5a, **« Oui, et un seul essai
+(Recommandé) »** ; la phrase des CGU et celle de « Combien de temps », **« Oui,
+cette phrase (Recommandé) »**, deux fois ; le 01/01/2027, les textes de l'écran,
+quatre captures et cinq phrases : **« oui les textes me vont, j'attend ton
+retour »** ; le 02/01/2027, pour la migration et l'essai : **« Oui, Opus est
+fermé »**.
+
+**Ce qui est fait** :
+
+- **la base** (`0b4429a`) : trois colonnes de `devis` (`remplace_id`,
+  `remplace_numero`, `remplace_jour`), vides et sans défaut, sans clé étrangère ;
+  un index unique PARTIEL (une seule version à la fois) ; la section 58 de
+  `schema.sql`, `refaire_devis` et `tient_la_version_du_devis`, toutes deux
+  `security invoker` ; `rangement_du_devis` et `mes_devis_en_liste` recréées, même
+  signature. 35 colonnes de l'en-tête et 11 par ligne sont recopiées ; le numéro
+  et le jour de l'ancien viennent de la base, jamais du téléphone. **OP036**, six
+  détails ; aucune fonction `security definer`, rien pour `anon` ;
+- **ce qui n'est pas repris** : un « Oui » au bâtiment neuf, « À la signature », et
+  la marque « réparation urgente » de chaque ligne. Le haut du brouillon le dit, à
+  chaque ouverture, et le dit aussi quand il n'a pas pu le vérifier ;
+- **un devis noté accepté n'a pas de nouvelle version** : c'est un contrat (C. civ.
+  1193). Noté accepté ENTRE-TEMPS, la validation de sa version est refusée, sans
+  prendre de numéro ;
+- **l'écran** : « Faire une nouvelle version » sur la fiche, une confirmation qui
+  dit que l'ancien ne change pas et jusqu'à quand le client peut l'accepter,
+  « Ouvrir la nouvelle version » quand elle existe, les deux fiches et les deux
+  cartes reliées ;
+- **la mémoire des prix** : une ligne recopiée garde la date de la ligne dont elle
+  vient (BASE-2) ;
+- **les textes légaux** : `VERSION = '2026-12-30'` ; **les contrôles** : l'essai
+  58, deux procédures à deux sessions, la parité à 208 gestes (54 entrées), les
+  vérifications 5b.a à 5b.o ;
+- **le banc et les relectures** : 255 défauts remis un par un (152 pour la base et
+  les fonctions, 103 pour l'écran), dix trous de contrôle (deux à la base, huit à
+  l'écran) que rien ne voyait ; trois relectures, aucun grave, dix moyens, corrigés par
+  `bcea868` et `638794b` ; 50 défauts pour les éprouver, les 50 refusés. Les
+  mineurs : `docs/A-FAIRE.md`, « Après l'étape 2c-5b ».
+
+**Livrée dans l'ordre** : construite et relue les 29 et 30/12 (de `0b4429a` à
+`63ce763`, marqués « NE PAS FAIRE git pull » : cela ne vaut plus) ; la migration
+construite depuis `schema.sql`, simulée, relue par un second regard
+(« conforme ») ; **appliquée le 02/01/2027 à 13 h 56 (heure de Paris)**,
+`lot_2c_5b_nouvelle_version`, version `20270102125648` en UTC : 24 ordres, 20 213
+octets gardés par leur md5, relevé 137 sur 137 avant comme après, aucune ligne
+réécrite. Aucune fonction Edge à redéployer, aucun module natif, aucun paquet
+nouveau, aucune page de devis changée.
+
+**L'essai sur la vraie base**, le même jour de 14 h 00 à 14 h 08, au navigateur et
+par `curl`, avec trois comptes jetables à Brest, six numéros pris sur LEUR
+compteur : **224 vérifications justes sur 224**, la base revenue à son état de
+départ, aucun numéro du propriétaire consommé. Contrôlé le jour même par un second
+agent, journaux du serveur compris : « fidèle, avec réserves », une moyenne
+(`docs/travail-2c-5/essai-vraie-base-2c-5b/`). MESURÉ là : une réponse perdue rend
+la même version au second essai ; un téléphone qui retarde de trois minutes peut
+écrire dans le brouillon ; l'ancien supprimé, sa version ne bouge pas d'un octet.
+
+**Vérifié** : `npm run verifier` (60), `npm run essais-sql` (54 sur 54), le linter à
+32, `mesure-devis` complet (1 468 justes), les contrôles rejoués sous d'autres
+dates, GitHub vert sur `63ce763`, `d9083af` et `05e0d9c`. Le `.hbc` iOS :
+**8 302 952 octets, 24 781 sous l'alarme** de 8 327 733.
+
+**Ce que la suite doit savoir** :
+
+- **l'iPhone reste à faire**, avec 2c-5a, en une fois
+  (`docs/travail-2c-5/construction-2c-5b/questions-iphone.md`, quatorze
+  questions) : `git pull`, puis `npx expo start -c`. Il prendra deux numéros pour
+  toujours (`DEV-2027-0001` et `0002`) ;
+- **l'attestation décennale du compte principal n'est plus valable** : un devis ne
+  s'y valide qu'avec « Non » à la question décennale tant que la nouvelle n'est pas
+  rangée ;
+- **OP037 est le premier code libre** ;
+- **la copie d'un devis lié à une demande n'a pas été éprouvée sur la vraie base**
+  (la réserve R1) : à jouer avec l'essai de 2c-5c ;
+- **les textes qu'il n'a pas vus** sont listés dans `docs/A-FAIRE.md`, « Après
+  l'étape 2c-5b », (b) ;
+- **au juriste**, en plus de J-V1 et des quatorze questions de 2c-5 : deux offres
+  dehors pour le même travail, dont une acceptée (J-C5) ; ce que vaut un accord
+  tardif face au refus d'une nouvelle version (J-C15) ; le prix du devis lui-même,
+  recopié pour le même client (ED-11).
+
+**La suite** : l'essai sur l'iPhone, puis **2c-5c**, « Ce devis fait suite au devis
+n° … du … » sur la page. Elle change `instantane_du_devis`, monte l'instantané puis
+la composition : sa migration passe AVANT le `git pull`, les devis « à ranger » se
+comptent avant, et le poids se remesure d'abord. Le contrôle qui refuse aujourd'hui
+toute phrase disant que la page nomme l'ancien devis (`verifier-legal`) changera
+avec elle. Puis la signature du client dans Opus, dans un lot à part, et la petite
+étape de la ré-acceptation des conditions (Q3 du 10/12, Q6 du 27/12). **Aucun vrai
+devis pour un vrai client avant elle et la réponse d'un juriste à J-V1.**
