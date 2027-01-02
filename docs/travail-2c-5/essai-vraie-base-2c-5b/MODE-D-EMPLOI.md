@@ -16,7 +16,7 @@ répétition tourne sur un atelier local (§ 9). Les outils sont dans
 |---|---|---|
 | a | **l'accord du propriétaire**, Opus FERMÉ sur les DEUX iPhone (le sien, celui de son frère) jusqu'à la fin du § 6 : une seule ouverture change le relevé de fin | la conversation |
 | b | la **migration B** (section 58, 24 ordres) appliquée et relevée | `../migration-2c-5b/LISEZ-MOI.md`, gestes 1 à 6 (cet essai est le 7) |
-| c | **l'heure** : au moins **90 minutes avant minuit à Paris** (`0-avant` le refuse sinon). L'essai tient dans un seul jour, celui de Paris : les validités, les accords notés et les numéros s'y comptent. Lire `date` avant de commencer : cette machine s'ENDORT parfois des heures sans redémarrer (§ 8) | — |
+| c | **l'heure** : au moins **90 minutes avant minuit à Paris** (`0-avant` le refuse sinon). L'essai tient dans un seul jour, celui de Paris : les validités, les accords notés et les numéros s'y comptent. Cette machine s'ENDORT parfois des heures sans redémarrer : le lanceur le voit, le dit et le note (§ 8) ; AVANT lui, c'est à vous de lire `date` | — |
 | d | la **clé publiable** | `SupabaseLecture.get_publishable_keys`, posée au § 2, jamais dans le journal ni dans le dépôt |
 | e | le SQL des **deux preuves SIRET d'essai**, qui ne touche que ces deux lignes | `Supabase.execute_sql` (§ 3) — le seul geste d'écriture hors de l'application |
 | f | les relevés de départ et de fin | `SupabaseLecture.execute_sql` (§ 3 et § 6) |
@@ -177,8 +177,9 @@ demander aussi SON relevé de fin.
 | « la page de … ne répond pas », « Expo … » | `./scripts/expo.sh arreter`, puis reprendre |
 | « le clone n'a pas le code du HEAD du dépôt » | un commit a changé `src/` pendant l'essai : `./scripts/expo.sh arreter`, puis reprendre — et le DIRE au compte rendu |
 | « le serveur des comptes demande d'attendre (429) » | l'essai fait une trentaine de connexions, et Supabase les compte par adresse : le script attend une minute et redemande, tout seul. AU NAVIGATEUR (« connexion impossible ») : attendre cinq minutes, reprendre |
-| « trop près de minuit », « moins de quinze minutes avant minuit » | attendre minuit passé ; `0-depart` n'est pas rejoué. Un pas refait le lendemain le dit |
-| l'heure saute de plusieurs heures entre deux lignes | la machine s'est ENDORMIE (le 01/01/2027, de 14 h 46 à 22 h 36 UTC, sans redémarrer). Lire `date` : s'il reste moins de quinze minutes avant minuit, attendre ; si les preuves SIRET ont passé leurs huit heures et que A et B ne sont pas encore nés, rejouer leur SQL (§ 3) ; puis la même commande |
+| « il reste … minutes avant minuit à Paris », « trop près de minuit » | aucun pas ne part à moins de quinze minutes de minuit (le lanceur le tient). Attendre 0 h 05, puis la même commande ; `0-depart` n'est pas rejoué. Le ménage, lui, ne se refuse jamais |
+| `p0.depart.recent` fausse | le relevé de départ a plus de trois heures : refaire les DEUX gestes du § 3 (le relevé, puis les preuves SIRET), et la même commande |
+| **« ■■■ L'HEURE A SAUTÉ de … »** | la machine s'est ENDORMIE (le 01/01/2027, de 14 h 48 à 22 h 35 UTC, sans redémarrer). Le pas continue, ou s'arrête sur un jeton périmé (401, « JWT expired ») ou une réponse perdue : **la même commande reprend**. Si A et B n'étaient pas encore nés et que huit heures ont passé, « inscription de A refusée » : rejouer le SQL des preuves (§ 3). Après des HEURES : le dire au propriétaire (Opus reste fermé jusqu'au § 6), et lire les journaux du serveur sans attendre (§ 7 : ils ne vivent qu'un jour). Chaque sommeil est noté dans `journal/sommeils.jsonl`, que le contrôle final liste : à mettre au compte rendu |
 | un appui au navigateur qui ne prend pas | l'écran est dans `/dev/shm/essai2c5b/exception-*.png` : à regarder, jamais à garder (ce peut être le Fil, donc de vraies publications). Reprendre |
 
 **Après un redémarrage de la machine** : `/dev/shm` est vide, `W` est resté. Rien à
