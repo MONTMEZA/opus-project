@@ -69,3 +69,25 @@ vraie migration, pas une ligne, à passer AVANT le `git pull`.
 Il pensait que celle du 22/12 valait aussi pour la validation. La question lui a été
 posée le 02/01/2027 ; sa réponse, le jour même : **« Prévenir sans bloquer »**
 (`8-reponses.md`). Pas encore construit : 2c-5c.
+
+## Reprise, le 02/01/2027 de 15 h 05 à 15 h 13
+
+Après « Effacer la date », le devis s'est validé (`DEV-2027-0001`, 15 h 05, document
+rangé à 15 h 05 : relevé par la forme). Ses réponses, mot pour mot : **« 1 oui / 2 oui /
+3 oui / 4 oui / 5 oui / 6 je le voix changer de cathegorie mais sur le devis il y a
+toujour ecris accepter / »**, puis une capture de « Mes devis », case « Refusés ».
+
+**La 6 n'est pas un défaut des données** : la base porte la bonne réponse (accepté, à
+modifier, puis refusé, chacune écrite), la carte est dans la bonne case, et sa dernière
+ligne dit « Refusé (noté le …) ». Ce qu'il lit « accepté », c'est **la pastille noire
+« Validé »**, en haut de la carte : elle dit que LUI a validé le devis, pas que le client
+l'a accepté. Dans la case « Refusés », au-dessus d'un devis refusé, elle dit le contraire
+de ce qu'on voit.
+
+**La leçon** : « Validé » a été choisi le 10/12, quand un devis validé n'avait pas encore
+de réponse. 2c-5a a ajouté six réponses autour d'un mot qui en a l'air d'une septième.
+Une étape qui ajoute un ÉTAT relit les mots des états d'avant, sur l'écran où ils se
+croisent.
+
+**La question 7 n'a pas été jouée hors réseau** : « Refusé » s'est écrit à 15 h 13 min 08,
+réseau présent. À rejouer : remettre « Modifications demandées », PUIS le mode avion.
