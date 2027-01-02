@@ -436,12 +436,14 @@ const TARIFS_35 = Object.freeze({ pro_id: 'pro-1', frais_deplacement_centimes: 3
    validé (`annee`, `rang`, `numero`) et sa date (`remis_le`), que SEULE la
    validation de la base pose — vides pour un brouillon, c'est-à-dire pour
    tous les cas de ce fichier. Une vraie ligne de la base les porte ; les
-   DONNÉES d'un cas les taisent quand elles sont vides. */
+   DONNÉES d'un cas les taisent quand elles sont vides. 2c-5c (E1) : les trois
+   colonnes de 49.4 nonies aussi, depuis que la photo en lit deux. */
 const AJOUTS_VIDES_DU_DEVIS = Object.freeze({
   dechets_concerne: null, dechets_quantite_milliemes: null, dechets_unite: null, dechets_flux: null, dechets_sur_place: null,
   dechets_lieux: null, dechets_sans_depot: null, dechets_cout_centimes: null, energie_travaux: null, energie_sans_label: null,
   energie_sous_traitance: null, energie_sous_traitants: null,
   annee: null, rang: null, numero: null, remis_le: null,
+  remplace_id: null, remplace_numero: null, remplace_jour: null,
 });
 /* LES ENTRÉES QUE L'INSTANTANÉ A GAGNÉES EN 2c-2 (les trois listes), et leur
    valeur vide : lues, et sans ligne. */
@@ -474,19 +476,22 @@ const AJOUTS_VIDES_DES_CAS_REMISE = Object.freeze({
 /* LE JUMEAU POUR `supabase/cas-instantane.json` (2c-3b-1, cahier 2c-3b §3.6) :
    ce fichier range les LECTURES brutes du téléphone (`lectures.devis` est
    un `select *` de `devis`, aux noms de la base), et `generer-cas-instantane`
-   y a rangé les quatre colonnes de 49.4 octies, à `null` — les 36 cas sont
+   y a rangé les quatre colonnes de 49.4 octies, à `null` — tous les cas sont
    des brouillons. Aucune empreinte ne lit ces cas (la parité les compare à
    la sortie de la base, J.1) : le registre ne retire rien. Il DÉCLARE ce
    que ces colonnes valent dans chaque cas, et J.1 l'exige — un numéro, une
    date ou un rang posés sur un cas de la parité diraient qu'un générateur
    a joué une validation que le miroir ne sait pas encore lire. Et, depuis
-   2c-5b, les trois colonnes de 49.4 nonies, vides elles aussi : aucun des
-   36 cas n'est une nouvelle version, et l'instantané ne les porte pas (la
-   page ne dit pas « fait suite à » : c'est 2c-5c). */
+   2c-5b, les trois colonnes de 49.4 nonies, vides elles aussi — SAUF, depuis
+   2c-5c (E1, la photo en version 4), dans UN cas nommé, celui qui EST une
+   nouvelle version : J.1 exige qu'il soit le seul, et que les trois y soient
+   remplies. */
 const AJOUTS_VIDES_DES_LECTURES_INSTANTANE = Object.freeze({
   annee: null, rang: null, numero: null, remis_le: null,
   remplace_id: null, remplace_numero: null, remplace_jour: null,
 });
+const COLONNES_DU_DEVIS_REMPLACE = Object.freeze(['remplace_id', 'remplace_numero', 'remplace_jour']);
+const CAS_D_UNE_NOUVELLE_VERSION = 'une nouvelle version d’un devis validé, qui dit le numéro et le jour de l’ancien (validé à minuit et demi, à Paris)';
 /* LE REGISTRE DES AJOUTS VIDES (étape 0 de M2, critique ECT-21 a) : chaque
    `AJOUTS_VIDES_*` de ce fichier y est nommé, et B.15 exige, EN DUR, que
    chacune de leurs valeurs soit `null` ou `[]`. Sans cela, déclarer
@@ -1197,8 +1202,16 @@ section('A.1 Les clés de l’instantané = supabase/champs-instantane.json, dan
      entreprise » que M2 ajoute (`presentation_devis`, `logo_chemin`), et
      AUCUN chemin `logo.*` : les octets du logo ne sont pas une entrée de
      l'instantané (§3.4), la base ne sait pas les lire. */
-  verifier('A.1 la liste compte 148 chemins (110 en 2c-1, + 14 du devis, + 21 des trois listes, + 1 de la preuve de TVA, '
-    + '+ 2 de « Mon entreprise » en M2)', CHEMINS_DU_FICHIER.length === 148, String(CHEMINS_DU_FICHIER.length));
+  /* 2c-5c (E1, la photo en version 4) : 150 — le numéro et le jour du devis
+     auquel une nouvelle version fait suite. Jamais son identifiant. */
+  verifier('A.1 la liste compte 150 chemins (110 en 2c-1, + 14 du devis, + 21 des trois listes, + 1 de la preuve de TVA, '
+    + '+ 2 de « Mon entreprise » en M2, + 2 du devis remplacé en 2c-5c)', CHEMINS_DU_FICHIER.length === 150, String(CHEMINS_DU_FICHIER.length));
+  verifier('A.1 2c-5c : devis.remplace_numero et devis.remplace_jour suivent devis.energie_sous_traitants, et aucun chemin ne porte '
+    + '`remplace_id`, l’identifiant de l’ancien devis',
+  egal(CHEMINS_DU_FICHIER.filter((x) => x.includes('remplace')), ['devis.remplace_numero', 'devis.remplace_jour'])
+    && egal(CHEMINS_DU_FICHIER.slice(CHEMINS_DU_FICHIER.indexOf('devis.energie_sous_traitants') + 1,
+      CHEMINS_DU_FICHIER.indexOf('devis.energie_sous_traitants') + 3), ['devis.remplace_numero', 'devis.remplace_jour']),
+  CHEMINS_DU_FICHIER.filter((x) => x.includes('remplace')).join(', '));
   const deM2 = ['emetteur.presentation_devis', 'emetteur.logo_chemin'];
   const champsM2 = deM2.map((c) => (FICHIER.champs || []).find((x) => x.chemin === c));
   verifier('A.1 M2 : emetteur.presentation_devis et emetteur.logo_chemin sont dans la liste, après emetteur.reclamations_texte, leur source '
@@ -1592,12 +1605,16 @@ section('A.6 Le déterminisme (K7) : trois fuseaux, deux horloges fausses');
      ne change pas d'un caractère (C.11 a, la référence avec logo, H.6 ;
      B.15 : seuls les instantanés, qui portent les versions, changent). La
      composition reste à 5 (`documentDuDevis` rend le même document au
-     caractère près), l'instantané à 3. */
-  verifier('A.6 les versions portées par l’instantané = VERSION_COMPOSITION et VERSION_GABARIT ; 2c-3b-2 : VERSION_INSTANTANE = 3 '
-    + '(les deux colonnes de « Mon entreprise »), VERSION_COMPOSITION = 5 (le logo) et VERSION_GABARIT = 6 (la page d’un devis '
+     caractère près), l'instantané à 3.
+     2c-5c, ÉTAPE E1 (02/01/2027, plan v2 §4) : l'instantané monte SEUL à 4 —
+     le numéro et le jour du devis auquel une nouvelle version fait suite —,
+     la composition reste à 5 et le gabarit à 6 : sous une composition qui ne
+     monte pas, B.15 refuse tout document et toute page qui changerait. */
+  verifier('A.6 les versions portées par l’instantané = VERSION_COMPOSITION et VERSION_GABARIT ; 2c-5c (E1) : VERSION_INSTANTANE = 4 '
+    + '(le devis auquel une nouvelle version fait suite), VERSION_COMPOSITION = 5 (le logo) et VERSION_GABARIT = 6 (la page d’un devis '
     + 'validé : le rang, la date, la ligne et la boîte réservées), en dur',
-    VERSIONS_DU_RENDU.composition === VERSION_COMPOSITION && VERSIONS_DU_RENDU.gabarit === VERSION_GABARIT && VERSION_INSTANTANE === 3
-      && VERSION_COMPOSITION === 5 && VERSION_GABARIT === 6 && RESULTATS_A[0].r.instantane.version === 3
+    VERSIONS_DU_RENDU.composition === VERSION_COMPOSITION && VERSIONS_DU_RENDU.gabarit === VERSION_GABARIT && VERSION_INSTANTANE === 4
+      && VERSION_COMPOSITION === 5 && VERSION_GABARIT === 6 && RESULTATS_A[0].r.instantane.version === 4
       && RESULTATS_A[0].r.instantane.versions.composition === VERSION_COMPOSITION
       && RESULTATS_A[0].r.instantane.versions.gabarit === VERSION_GABARIT,
     JSON.stringify([VERSIONS_DU_RENDU, VERSION_GABARIT]));
@@ -4344,11 +4361,16 @@ await sousGarde('C.2', async () => {
      date du « Oui » au neuf, les trois identifiants des listes, les deux
      chemins de justificatif, le chemin de l'attestation. Et l'adresse du
      COMPTE (`users.email`), posée à côté des entrées, n'entre même pas dans
-     l'instantané. */
+     l'instantané.
+     2c-5c (E1) : le numéro et le jour du devis remplacé sont DANS la photo, et
+     la composition 5 ne les lit pas — ils sortent d'ici le jour où
+     `imprime` dit « oui » (la composition 6). L'IDENTIFIANT de ce devis,
+     lui, n'entre pas dans la photo, et n'y entrera pas. */
   const INV = (k) => `INVERSE-${k}-zq`;
   const ci = cas('poison inverse (2c-2)', {
     devis: { chantier_neuf_conso: false, chantier_neuf_conso_le: INV('neuf'), dechets_concerne: true, dechets_lieux: [INV('lieu')],
-      energie_travaux: ['isolation_combles'], energie_sous_traitance: true, energie_sous_traitants: [INV('st')] },
+      energie_travaux: ['isolation_combles'], energie_sous_traitance: true, energie_sous_traitants: [INV('st')],
+      remplace_id: INV('remplace-id'), remplace_numero: INV('remplace-numero'), remplace_jour: INV('remplace-jour') },
     preuveTva: { ...PREUVE, source: 'declaration', declare_le: '2026-11-09T10:00:00+00:00', declaration_texte: INV('declaration') },
     assurances: [{ ...DECENNALE_VALABLE, attestation_chemin: `pro-1/${INV('attestation')}.pdf` }],
     /* Les noms par défaut des témoins CONTIENNENT leur identifiant : ils sont
@@ -4359,14 +4381,19 @@ await sousGarde('C.2', async () => {
       label_justificatif_chemin: `pro-1/${INV('justificatif-st')}.pdf` })],
   });
   const ri = resultat({ ...ci, entrees: { ...ci.entrees, compte: { email: INV('compte@exemple-opus.test') } } });
-  const cles = ['neuf', 'lieu', 'st', 'declaration', 'attestation', 'label', 'justificatif', 'justificatif-st'];
+  const cles = ['neuf', 'lieu', 'st', 'declaration', 'attestation', 'label', 'justificatif', 'justificatif-st', 'remplace-id',
+    'remplace-numero', 'remplace-jour'];
   const docI = ri.document ? JSON.stringify(ri.document) : '';
   const pageI = ri.document ? devisHtml(ri.document, POLICES_ESSAI) : '';
   const sortis = cles.filter((k) => docI.includes(INV(k)) || pageI.includes(INV(k)));
   const textesI = ri.document ? texteDeLaPage(ri.document).map((x) => x.texte).join('\n') : '';
-  verifier('C.2 le poison INVERSE : ce que `imprime` dit « non » (déclaration sur l’honneur, date du neuf, trois identifiants, trois chemins) '
-    + 'ne sort ni dans le document ni dans la page ; l’adresse du compte n’entre pas dans l’instantané',
+  verifier('C.2 le poison INVERSE : ce que `imprime` dit « non » (déclaration sur l’honneur, date du neuf, trois identifiants, trois chemins ; '
+    + '2c-5c, E1 : le numéro et le jour du devis remplacé) ne sort ni dans le document ni dans la page ; l’adresse du compte et '
+    + 'l’identifiant du devis remplacé n’entrent pas dans l’instantané',
   Boolean(ri.document) && sortis.length === 0 && !JSON.stringify(ri.instantane || {}).includes('compte@exemple-opus.test')
+    && !JSON.stringify(ri.instantane || {}).includes(INV('remplace-id'))
+    /* …et la photo de ce cas PORTE bien les deux autres : sinon l'essai ne prouve rien. */
+    && ri.instantane.devis.remplace_numero === INV('remplace-numero') && ri.instantane.devis.remplace_jour === INV('remplace-jour')
     /* …et la page de ce cas imprime BIEN le lieu, le signe et le sous-traitant choisis par leur identifiant : sinon l'essai ne prouve rien. */
     && textesI.includes('Recyclage témoin') && textesI.includes('Sous-traitant témoin'),
   `${ri.leve || ''} sortis : ${sortis.join(', ')}`);
@@ -12928,6 +12955,14 @@ const SITUATIONS_DE_LA_PARITE = Object.freeze([
       && c.base.entreprise && c.base.entreprise.verifie_le === jour,
     true,
   ]),
+  /* 2c-5c (E1, la photo en version 4) : LA SEULE situation qui soit une
+     nouvelle version — le numéro et le jour de l'ancien, en toutes lettres,
+     tels que le DÉCLENCHEUR de la base les a copiés ; l'ancien est validé à
+     22 h 30 UTC un 14 juillet, donc le 15 à Paris ; son identifiant est dans
+     la lecture, jamais dans la photo. */
+  [CAS_D_UNE_NOUVELLE_VERSION, (c) => typeof c.lectures.devis.remplace_id === 'string' && c.lectures.devis.remplace_id !== c.lectures.devis.id
+    && c.base.devis.remplace_numero === 'DEV-2026-0012' && c.base.devis.remplace_jour === '2026-07-15'
+    && !JSON.stringify(c.base).includes(c.lectures.devis.remplace_id)],
 ]);
 /* LE JUGE DE LA COUVERTURE (J.4) : ce qui manque à un fichier — une
    situation absente, en trop, ou dont la propriété ne tient pas. Un bord se
@@ -12971,17 +13006,22 @@ await sousGarde('J.1', async () => {
   /* LE REGISTRE JUMEAU (2c-3b-1) : `lectures.devis` est un `select *` — il
      porte les colonnes du schéma, les quatre de 49.4 octies et (2c-5b) les
      trois de 49.4 nonies comprises, et chacune des clés du registre y vaut
-     sa valeur vide, dans chaque cas. */
+     sa valeur vide, dans chaque cas. CHANGÉ EN LE DISANT le 02/01/2027
+     (2c-5c, E1) : sauf les trois du devis remplacé, dans le SEUL cas qui est
+     une nouvelle version — là, toutes les trois doivent être REMPLIES. */
   const nouvelles = Object.entries(AJOUTS_VIDES_DES_LECTURES_INSTANTANE);
+  const estUneVersion = (c, k) => c.nom === CAS_D_UNE_NOUVELLE_VERSION && COLONNES_DU_DEVIS_REMPLACE.includes(k);
   const horsRegistre = LES_CAS_INSTANTANE.flatMap((c) => nouvelles
     .filter(([k, v]) => !(c.lectures && c.lectures.devis && Object.prototype.hasOwnProperty.call(c.lectures.devis, k)
-      && canon(c.lectures.devis[k]) === canon(v)))
+      && (estUneVersion(c, k) ? typeof c.lectures.devis[k] === 'string' : canon(c.lectures.devis[k]) === canon(v))))
     .map(([k]) => `cas ${c.n} : ${k} = ${JSON.stringify(c.lectures && c.lectures.devis ? c.lectures.devis[k] : undefined)}`));
+  const versions = LES_CAS_INSTANTANE.filter((c) => c.nom === CAS_D_UNE_NOUVELLE_VERSION);
   verifier(`J.1 les lectures du devis des ${LES_CAS_INSTANTANE.length} cas portent les ${nouvelles.length} colonnes de 49.4 octies `
     + '(annee, rang, numero, remis_le) et de 49.4 nonies (remplace_id, remplace_numero, remplace_jour), chacune à sa valeur vide '
-    + '(AJOUTS_VIDES_DES_LECTURES_INSTANTANE) : la parité ne joue que des brouillons, dont aucun n’est une nouvelle version',
-  LES_CAS_INSTANTANE.length > 0 && nouvelles.length === 7 && horsRegistre.length === 0,
-  horsRegistre.slice(0, 5).join(' | '));
+    + '(AJOUTS_VIDES_DES_LECTURES_INSTANTANE) — la parité ne joue que des brouillons —, sauf les trois dernières, REMPLIES dans le seul '
+    + 'cas qui est une nouvelle version',
+  LES_CAS_INSTANTANE.length > 0 && nouvelles.length === 7 && horsRegistre.length === 0 && versions.length === 1,
+  `${horsRegistre.slice(0, 5).join(' | ')} — ${versions.length} cas d’une nouvelle version`);
 });
 
 section('J.2 instantaneDeLaBase : le même instantané (ou le même refus) que le miroir ; la version dans les deux sens, la forme, le statut');
@@ -13003,10 +13043,22 @@ await sousGarde('J.2', async () => {
     try { return instantaneDeLaBase(faits, { statut, mode }); } catch (e) { return { leve: String(e && e.message) }; }
   };
   const fabriques = [
-    ['version 2 → base_en_retard (la migration n’est pas passée)', avec((x) => { x.version = 2; }), (r) => r.ok === false && r.raison === 'base_en_retard' && r.version === 2],
-    ['version 4 → version_base (l’application est en retard)', avec((x) => { x.version = 4; }), (r) => r.ok === false && r.raison === 'version_base' && r.version === 4],
-    ['version « 3 » en texte → forme_base', avec((x) => { x.version = '3'; }), (r) => r.ok === false && r.raison === 'forme_base'],
-    ['version 3,5 → forme_base', avec((x) => { x.version = 3.5; }), (r) => r.ok === false && r.raison === 'forme_base'],
+    /* CHANGÉ EN LE DISANT le 02/01/2027 (2c-5c, E1) : des numéros RELATIFS à
+       celui de l'application — « 4 », écrit en dur comme « plus récent », est
+       devenu le numéro juste. La photo en version 3 d'une base d'avant la
+       migration, elle, est éprouvée telle quelle, juste après. */
+    [`version ${VERSION_INSTANTANE - 1} → base_en_retard (la migration n’est pas passée)`, avec((x) => { x.version = VERSION_INSTANTANE - 1; }),
+      (r) => r.ok === false && r.raison === 'base_en_retard' && r.version === VERSION_INSTANTANE - 1],
+    [`version ${VERSION_INSTANTANE + 1} → version_base (l’application est en retard)`, avec((x) => { x.version = VERSION_INSTANTANE + 1; }),
+      (r) => r.ok === false && r.raison === 'version_base' && r.version === VERSION_INSTANTANE + 1],
+    ['la photo ENTIÈRE d’une base d’avant 2c-5c (version 3, sans les deux clés du devis remplacé) → base_en_retard, jamais forme_base',
+      avec((x) => { x.version = 3; delete x.devis.remplace_numero; delete x.devis.remplace_jour; }),
+      (r) => r.ok === false && r.raison === 'base_en_retard' && r.version === 3],
+    ['la version du jour SANS les deux clés du devis remplacé → forme_base',
+      avec((x) => { delete x.devis.remplace_numero; delete x.devis.remplace_jour; }), (r) => r.ok === false && r.raison === 'forme_base'],
+    [`version « ${VERSION_INSTANTANE} » en texte → forme_base`, avec((x) => { x.version = String(VERSION_INSTANTANE); }),
+      (r) => r.ok === false && r.raison === 'forme_base'],
+    [`version ${VERSION_INSTANTANE},5 → forme_base`, avec((x) => { x.version = VERSION_INSTANTANE + 0.5; }), (r) => r.ok === false && r.raison === 'forme_base'],
     ['`lignes` absent → forme_base', avec((x) => { delete x.lignes; }), (r) => r.ok === false && r.raison === 'forme_base'],
     ['une clé en trop → forme_base', avec((x) => { x.statut = 'essai'; }), (r) => r.ok === false && r.raison === 'forme_base'],
     ['`annee` en texte → forme_base', avec((x) => { x.annee = String(x.annee); }), (r) => r.ok === false && r.raison === 'forme_base'],
@@ -13129,7 +13181,7 @@ await sousGarde('J.5', async () => {
     && versionDeLaFonction(autre).version === VERSION_INSTANTANE + 1, JSON.stringify(versionDeLaFonction(autre)));
 });
 
-section('J.6 Les chemins : ceux de la base sur le cas complet, plus les quatre du téléphone = les 148 de champs-instantane.json');
+section(`J.6 Les chemins : ceux de la base sur le cas complet, plus les quatre du téléphone = les ${CHEMINS_DU_FICHIER.length} de champs-instantane.json`);
 await sousGarde('J.6', async () => {
   const complet = LES_CAS_INSTANTANE.find((c) => String(c.nom).startsWith('le devis complet'));
   const r = complet ? instantaneDeLaBase(complet.base, { statut: 'essai', mode: 'apercu' }) : { ok: false };

@@ -9,7 +9,7 @@ essai: essais-section-49-instantane
 
 [partie essai]
 erreurs: 13
-valeurs-jugees: 121
+valeurs-jugees: 130
 [erreurs]
 | @ --- 3 a. B appelle l instantané du devis de A (attendu : ERROR OP027)
 |   OP027 Ce devis n’existe pas, ou il n’est pas le vôtre.
@@ -71,8 +71,8 @@ valeurs-jugees: 121
 | version_attendu_t = t
 | liste_attendu_t = t
 | ordre_puis_id_attendu_t = t
-| rendus_attendu_144 = 144
-| attendus_attendu_144 = 144
+| rendus_attendu_146 = 146
+| attendus_attendu_146 = 146
 | en_trop_attendu_vide =
 | en_moins_attendu_vide =
 | code_attendu_t = t
@@ -159,6 +159,15 @@ valeurs-jugees: 121
 | ventilation_du_premier_attendu_t = t
 | sa_ligne_seule_attendu_t = t
 | son_taux_seul_attendu_t = t
+| origine_attendu_t = t
+| lien_attendu_t = t
+| numero_attendu_t = t
+| jour_de_paris_attendu_t = t
+| sans_la_cle_attendu_t = t
+| nulle_part_attendu_t = t
+| ordinaire_attendu_t = t
+| ancien_attendu_t = t
+| identique_attendu_t = t
 [sortie]
 |
 | ##### 0. LE DÉCOR ET LA DONNÉE #####
@@ -200,7 +209,7 @@ valeurs-jugees: 121
 |
 |
 | ##### 1. A LIT SON INSTANTANÉ #####
-| --- 1. un objet de 14 clés, la version 3, et ces clés-là (attendu : t | 14 | t | t)
+| --- 1. un objet de 14 clés, la version 4, et ces clés-là (attendu : t | 14 | t | t)
 | BEGIN
 | SET
 | SET
@@ -222,13 +231,13 @@ valeurs-jugees: 121
 | ROLLBACK
 |
 | ##### 2. LES CHEMINS : ceux de champs-instantane.json, moins les quatre du téléphone #####
-| --- 2. en trop : aucun ; en moins : aucun (attendu : 144 | 144 | (vide) | (vide))
+| --- 2. en trop : aucun ; en moins : aucun (attendu : 146 | 146 | (vide) | (vide))
 | BEGIN
 | SET
 | SET
-| rendus_attendu_144 | attendus_attendu_144 | en_trop_attendu_vide | en_moins_attendu_vide
+| rendus_attendu_146 | attendus_attendu_146 | en_trop_attendu_vide | en_moins_attendu_vide
 | ----
-| 144 | 144 |  |
+| 146 | 146 |  |
 | (1 row)
 |
 | ROLLBACK
@@ -653,6 +662,41 @@ valeurs-jugees: 121
 | sa_ligne_seule_attendu_t | son_taux_seul_attendu_t
 | ----
 | t | t
+| (1 row)
+|
+| ROLLBACK
+|
+| ##### 18. UN DEVIS QUI EST UNE NOUVELLE VERSION (2c-5c, la photo en version 4) #####
+| BEGIN
+| SET
+| INSERT 0 1
+| SET
+| SET
+| SET
+| INSERT 0 1
+| --- 18 a. le témoin : les déclencheurs jouent de nouveau, et la nouvelle version porte bien l identifiant de l ancien (attendu : t | t)
+| origine_attendu_t | lien_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 18 b. sa photo dit le numéro et le jour de PARIS de l ancien, et son identifiant n y est nulle part (attendu : t | t | t | t)
+| numero_attendu_t | jour_de_paris_attendu_t | sans_la_cle_attendu_t | nulle_part_attendu_t
+| ----
+| t | t | t | t
+| (1 row)
+|
+| --- 18 c. un devis ordinaire, et l ancien lui-même : les deux clés sont là, vides (attendu : t | t)
+| ordinaire_attendu_t | ancien_attendu_t
+| ----
+| t | t
+| (1 row)
+|
+| --- 18 d. l ancien supprimé, la photo de la nouvelle version ne change pas d un caractère (attendu : DELETE 1, puis t)
+| DELETE 1
+| identique_attendu_t
+| ----
+| t
 | (1 row)
 |
 | ROLLBACK

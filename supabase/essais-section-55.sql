@@ -332,7 +332,7 @@ select (select array_agg(k order by k collate "C") from jsonb_object_keys(r) k)
        r ->> 'empreinte' = public.empreinte_de_l_apercu(r -> 'instantane', r ->> 'statut') as empreinte_attendu_t,
        r ->> 'empreinte' ~ '^[0-9a-f]{32}$' as forme_empreinte_attendu_t,
        r ->> 'statut' = 'essai' as statut_essai_attendu_t,
-       r -> 'rendus' = '[{"instantane": 3, "composition": 5, "gabarit": 6}]'::jsonb as rendus_attendu_t,
+       r -> 'rendus' = '[{"instantane": 4, "composition": 5, "gabarit": 6}]'::jsonb as rendus_attendu_t,
        r -> 'instantane' = public.instantane_du_devis(:D1) as instantane_attendu_t,
        r -> 'motifs' = '[]'::jsonb as aucun_motif_attendu_t
   from (select public.apercu_du_devis(:D1) as r) x;
@@ -391,10 +391,10 @@ select statut = 'remis' as remis_attendu_t,
        remis_le = now() as date_attendu_t,
        generation > 2 as horloge_attendu_t
   from public.devis where id = :D1;
-\echo '--- 2 c. le bloc : 14 clés, version 3, l instantané et l empreinte VUS, « essai », la paire acceptée, aucun document (attendu : 1 | 14 | t | t | t | t | t | t | t)'
+\echo '--- 2 c. le bloc : 14 clés, version 4, l instantané et l empreinte VUS, « essai », la paire acceptée, aucun document (attendu : 1 | 14 | t | t | t | t | t | t | t)'
 select (select count(*) from public.devis_figes where devis_id = :D1) as blocs_attendu_1,
        (select count(*) from jsonb_object_keys(f.instantane)) as cles_attendu_14,
-       f.instantane -> 'version' = '3'::jsonb as version_attendu_t,
+       f.instantane -> 'version' = '4'::jsonb as version_attendu_t,
        f.instantane = (:'a1')::jsonb -> 'instantane' as instantane_vu_attendu_t,
        f.empreinte = :'e1' as empreinte_vue_attendu_t,
        f.statut_document = 'essai' as essai_attendu_t,

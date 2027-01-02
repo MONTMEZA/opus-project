@@ -32,9 +32,9 @@
 --        sous-traitant, une fiche client, un devis à une ligne) — sans lui,
 --        un filtre `pro_id` retiré resterait invisible au cas 9 (critique
 --        BS-2 du cahier, mesurée : 4 filtres sur 9 seulement) ;
---    1   A lit son instantané : 14 clés, la version 3 ; ses lignes dans
+--    1   A lit son instantané : 14 clés, la version 4 ; ses lignes dans
 --        l'ordre `ordre, id` (deux lignes au même `ordre`) ;
---    2   les CHEMINS de la sortie = les 148 de champs-instantane.json moins
+--    2   les CHEMINS de la sortie = les 150 de champs-instantane.json moins
 --        les quatre que le téléphone ajoute (`statut`, `mode`,
 --        `versions.composition`, `versions.gabarit`), dans les deux sens.
 --        Aucun chemin « jamais » (le téléphone, l'e-mail, les notes d'un
@@ -78,7 +78,11 @@
 --    17  A a DEUX devis : l'instantané de l'un ne porte ni les lignes ni la
 --        ventilation de l'autre — en invoker, la RLS laisse A lire les deux,
 --        et les filtres `devis_id = d.id` sont la seule barrière (banc
---        final, SB-lignes et SB-ventil).
+--        final, SB-lignes et SB-ventil) ;
+--    18  (2c-5c, la version 4) un devis qui est une NOUVELLE VERSION : la
+--        photo dit le numéro et le jour de Paris de l'ancien, jamais son
+--        identifiant ; l'ancien supprimé, la photo ne change pas d'un
+--        caractère. Un devis ordinaire porte les deux clés, vides.
 --
 --  Le cas 13 du cahier v1 est retiré : le cas 2 le contient (BS-6, PT-7).
 --  Les SIRET sont FICTIFS, ceux de l'essai 49 ; les comptes sont préfixés
@@ -94,6 +98,8 @@
 \set D       '''d3a00000-0000-4000-8000-000000000001'''
 \set DB      '''d3a00000-0000-4000-8000-000000000002'''
 \set DA2     '''d3a00000-0000-4000-8000-000000000003'''
+\set DA3     '''d3a00000-0000-4000-8000-000000000004'''
+\set ANCIEN  '''d3a00000-0000-4000-8000-000000000005'''
 \set INVENTE '''d3a00000-0000-4000-8000-0000000000ff'''
 
 -- --------------------------------------------------------------------------
@@ -298,13 +304,13 @@ select (select count(distinct created_at) from public.emetteur_labels
 
 \echo ''
 \echo '##### 1. A LIT SON INSTANTANÉ #####'
-\echo '--- 1. un objet de 14 clés, la version 3, et ces clés-là (attendu : t | 14 | t | t)'
+\echo '--- 1. un objet de 14 clés, la version 4, et ces clés-là (attendu : t | 14 | t | t)'
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
 select jsonb_typeof(r) = 'object' as objet_attendu_t,
        (select count(*) from jsonb_object_keys(r)) as cles_attendu_14,
-       r -> 'version' = '3'::jsonb as version_attendu_t,
+       r -> 'version' = '4'::jsonb as version_attendu_t,
        (select array_agg(k order by k collate "C") from jsonb_object_keys(r) k)
          = array['annee', 'assurances', 'client', 'devis', 'emetteur', 'entreprise', 'jour', 'labels', 'lieux',
                  'lignes', 'preuve_tva', 'sous_traitants', 'tarifs', 'version'] as liste_attendu_t
@@ -331,7 +337,7 @@ rollback;
 -- d'objets `[]`, une liste de valeurs simples est une FEUILLE (comme
 -- `devis.energie_travaux`). Le devis du décor remplit chaque liste et chaque
 -- objet : un chemin manquant ne peut pas venir d'une liste vide.
-\echo '--- 2. en trop : aucun ; en moins : aucun (attendu : 144 | 144 | (vide) | (vide))'
+\echo '--- 2. en trop : aucun ; en moins : aucun (attendu : 146 | 146 | (vide) | (vide))'
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
@@ -358,8 +364,8 @@ attendus as (
   select c ->> 'chemin' as chemin from jsonb_array_elements((:'champs')::jsonb -> 'champs') c
    where c ->> 'chemin' not in ('statut', 'mode', 'versions.composition', 'versions.gabarit')
 )
-select (select count(*) from feuilles) as rendus_attendu_144,
-       (select count(*) from attendus) as attendus_attendu_144,
+select (select count(*) from feuilles) as rendus_attendu_146,
+       (select count(*) from attendus) as attendus_attendu_146,
        (select coalesce(string_agg(chemin, ', ' order by chemin collate "C"), '')
           from (select chemin from feuilles except select chemin from attendus) x) as en_trop_attendu_vide,
        (select coalesce(string_agg(chemin, ', ' order by chemin collate "C"), '')
@@ -848,6 +854,40 @@ select (select array_agg(e ->> 'id' order by n) from jsonb_array_elements(r -> '
           from jsonb_array_elements(r -> 'devis' -> 'ventilation') with ordinality x(e, n)) = array[550]
          as son_taux_seul_attendu_t
   from (select public.instantane_du_devis(:DA2) as r) x;
+rollback;
+
+
+\echo ''
+\echo '##### 18. UN DEVIS QUI EST UNE NOUVELLE VERSION (2c-5c, la photo en version 4) #####'
+-- L'ANCIEN est posé à la main, déjà validé : le 14 juillet à 22 h 30 UTC,
+-- donc le 15 à minuit et demi, à Paris — le jour que la photo doit dire.
+-- Sous `replica`, parce que seule `valider_devis` sait valider ; le retour à
+-- `origin` est vérifié avant d'écrire la nouvelle version, dont le
+-- déclencheur de la section 58 copie le numéro et le jour.
+begin;
+set local session_replication_role = replica;
+insert into public.devis (id, pro_id, source, objet, statut, annee, rang, numero, remis_le, generation)
+values (:ANCIEN, :A, 'manuelle', 'Le devis remplacé', 'remis', 2026, 12, 'DEV-2026-0012', '2026-07-14 22:30:00+00', 1);
+set local session_replication_role = origin;
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+insert into public.devis (id, pro_id, source, objet, remplace_id, generation) values (:DA3, :A, 'manuelle', 'La nouvelle version', :ANCIEN, 1);
+\echo '--- 18 a. le témoin : les déclencheurs jouent de nouveau, et la nouvelle version porte bien l identifiant de l ancien (attendu : t | t)'
+select current_setting('session_replication_role') = 'origin' as origine_attendu_t,
+       (select remplace_id from public.devis where id = :DA3) = :ANCIEN as lien_attendu_t;
+\echo '--- 18 b. sa photo dit le numéro et le jour de PARIS de l ancien, et son identifiant n y est nulle part (attendu : t | t | t | t)'
+select r -> 'devis' -> 'remplace_numero' = '"DEV-2026-0012"'::jsonb as numero_attendu_t,
+       r -> 'devis' -> 'remplace_jour' = '"2026-07-15"'::jsonb as jour_de_paris_attendu_t,
+       not (r -> 'devis' ? 'remplace_id') as sans_la_cle_attendu_t,
+       position(:ANCIEN in r::text) = 0 as nulle_part_attendu_t
+  from (select public.instantane_du_devis(:DA3) as r) x;
+\echo '--- 18 c. un devis ordinaire, et l ancien lui-même : les deux clés sont là, vides (attendu : t | t)'
+select (public.instantane_du_devis(:D) -> 'devis') @> '{"remplace_numero": null, "remplace_jour": null}'::jsonb as ordinaire_attendu_t,
+       (public.instantane_du_devis(:ANCIEN) -> 'devis') @> '{"remplace_numero": null, "remplace_jour": null}'::jsonb as ancien_attendu_t;
+\echo '--- 18 d. l ancien supprimé, la photo de la nouvelle version ne change pas d un caractère (attendu : DELETE 1, puis t)'
+select md5(public.instantane_du_devis(:DA3)::text) as avant \gset
+delete from public.devis where id = :ANCIEN;
+select md5(public.instantane_du_devis(:DA3)::text) = :'avant' as identique_attendu_t;
 rollback;
 
 

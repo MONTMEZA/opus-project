@@ -16808,13 +16808,21 @@ comment on function public.motifs_refus_remise(uuid) is
 --  49.10 L'INSTANTANÉ D'UN DEVIS, CALCULÉ PAR LA BASE (lot 2c, étape 2c-3a)
 -- --------------------------------------------------------------------------
 --  `instantane_du_devis(p_devis)` rend les FAITS qu'un aperçu imprime — la
---  forme de `instantaneDuDevis` (src/lib/instantane-devis.js, version 3),
+--  forme de `instantaneDuDevis` (src/lib/instantane-devis.js, version 4),
 --  MOINS ce que la base ne sait pas encore : `statut` (STATUT,
 --  src/data/legal.js), `mode` et `versions` (les numéros du code qui
 --  compose). L'application les ajoute pour l'APERÇU. Elle LIT, et rien
 --  d'autre : aucune écriture, aucun numéro, aucun figeage (2c-3b). La remise
 --  de 2c-3b figera ce calcul — avec un statut et des versions que la BASE
 --  tiendra, jamais ceux qu'un téléphone enverrait.
+--
+--  VERSION 4 (2c-5c, 02/01/2027) : deux clés de plus dans `devis`, et elles
+--  seules — `remplace_numero` et `remplace_jour`, le numéro du devis auquel
+--  une nouvelle version fait suite, et le jour de Paris de SA validation
+--  (49.4 nonies, copiés par la base, 58.1). Vides sur tout autre devis.
+--  JAMAIS `remplace_id` : l'identifiant de l'ancien ne sert à aucune page, et
+--  il le désignerait encore une fois supprimé. Un devis validé avant garde sa
+--  photo en version 3 : une photo figée ne se récrit jamais.
 --
 --  - `plpgsql`, corps en texte : aucune dépendance enregistrée (cas 27d de
 --    l'essai 49) ; `stable` : une seule photo de la base, et `now()` est
@@ -16865,7 +16873,8 @@ begin
          x.acompte_a_la_signature, x.chantier_neuf_conso, x.chantier_neuf_conso_le, x.chantier_neuf_tva,
          x.dechets_quantite_milliemes, x.dechets_unite, x.dechets_flux, x.dechets_sur_place,
          x.dechets_lieux, x.dechets_sans_depot, x.dechets_cout_centimes,
-         x.energie_sans_label, x.energie_sous_traitance, x.energie_sous_traitants
+         x.energie_sans_label, x.energie_sous_traitance, x.energie_sous_traitants,
+         x.remplace_numero, x.remplace_jour
     into d
     from public.devis x
    where x.id = p_devis
@@ -16887,7 +16896,7 @@ begin
   -- 3. L'instantané. L'objet `devis` est fait de DEUX appels : une fonction
   --    ne prend pas plus de 100 arguments, et 2c-3b ajoutera des colonnes.
   select jsonb_build_object(
-    'version', 3,
+    'version', 4,
     'devis',
       jsonb_build_object(
         'id', d.id, 'objet', d.objet, 'lieu_adresse', d.lieu_adresse,
@@ -16916,6 +16925,7 @@ begin
         'energie_sans_label', d.energie_sans_label,
         'energie_sous_traitance', d.energie_sous_traitance,
         'energie_sous_traitants', d.energie_sous_traitants,
+        'remplace_numero', d.remplace_numero, 'remplace_jour', d.remplace_jour,
         'pour_qui_valable', v_valable,
         'ventilation', (
           select coalesce(jsonb_agg(jsonb_build_object(
@@ -17043,7 +17053,7 @@ grant execute on function public.instantane_du_devis(uuid) to authenticated;
 
 comment on function public.instantane_du_devis(uuid) is
   'L''instantané du devis p_devis : les faits qu''un aperçu imprime, dans la forme de '
-  'instantaneDuDevis (src/lib/instantane-devis.js, version 3), sans statut, mode ni versions '
+  'instantaneDuDevis (src/lib/instantane-devis.js, version 4), sans statut, mode ni versions '
   '(l''application les ajoute pour l''aperçu). Lecture seule, security invoker ; les tables de '
   '« Mon entreprise », l''entreprise et le client filtrés par l''entreprise du devis, les lignes et la '
   'ventilation par le devis gardé ; le jour est celui de Paris, posé par la base. Réservée au '
@@ -19613,8 +19623,31 @@ comment on table public.devis_compteurs is
 --  d'aujourd'hui est REFUSÉE (OP028) : c'est le cas 6 bis de l'essai 55.
 --
 --  TOUTE MONTÉE DE VERSION de la page après 2c-3b-2 est donc une livraison
---  AVEC migration : une ligne ici (la paire ajoutée, l'ancienne gardée),
---  appliquée AVANT le `git pull`.
+--  AVEC migration : une ligne ici, appliquée AVANT le `git pull`. Ce que
+--  devient l'ANCIEN triplet dépend de ce qui monte (2c-5c, 02/01/2027) :
+--    - la composition ou le gabarit montent, la PHOTO non : le nouveau triplet
+--      s'AJOUTE et l'ancien reste. Un téléphone pas encore à jour reçoit la
+--      même photo, compose sa page comme avant, et valide encore ;
+--    - QUAND LA PHOTO MONTE, L'ANCIEN TRIPLET SORT. La base ne rend plus que
+--      la photo nouvelle : avec l'ancien triplet, personne ne valide plus
+--      rien. Une application d'avant le lirait mal dit (OP033, « une erreur
+--      d'Opus », au lieu d'OP028, « mettez Opus à jour ») ; et à paire égale,
+--      laissé DEVANT, il ferait refuser TOUTE validation : `valider_devis`
+--      (55.7) prend le premier triplet de la bonne paire, puis lui compare la
+--      photo.
+--  Et un triplet INTERMÉDIAIRE — la photo nouvelle avec une composition que
+--  plus aucune application n'aura — ne va jamais sur la vraie base : par un
+--  appel direct, il laisserait valider un devis dont aucune version d'Opus ne
+--  saurait refaire la page (la raison de refuser {3, 5, 5}, plus haut).
+--
+--  {4, 5, 6} CI-DESSOUS EST JUSTEMENT CELUI-LÀ : une étape de CONSTRUCTION de
+--  2c-5c, où la photo monte SEULE pour prouver qu'aucune page ne change. La
+--  composition monte à l'étape suivante, et le triplet avec elle, dans la
+--  MÊME migration. Cette ligne-ci ne s'applique jamais telle quelle.
+--
+--  Un devis validé AVANT garde sa photo et ses versions, hors de cette liste :
+--  elle dit ce qui peut encore SE VALIDER, pas ce qui l'a été. Son document
+--  s'ouvre et s'envoie ; il ne se refabrique plus.
 -- --------------------------------------------------------------------------
 create or replace function public.statut_d_opus()
 returns text
@@ -19630,7 +19663,7 @@ returns jsonb
 language sql
 stable
 set search_path = public
-as $$ select '[{"instantane": 3, "composition": 5, "gabarit": 6}]'::jsonb $$;
+as $$ select '[{"instantane": 4, "composition": 5, "gabarit": 6}]'::jsonb $$;
 revoke all on function public.rendus_acceptes() from public, anon;
 grant execute on function public.rendus_acceptes() to authenticated;
 
@@ -19658,7 +19691,8 @@ grant execute on function public.empreinte_de_l_apercu(jsonb, text) to authentic
 -- --------------------------------------------------------------------------
 --  55.4 Le bloc figé — la « photo » complète, gardée TELLE QUELLE.
 --
---  L'instantané tel que la base l'a rendu (14 clés, version 3), l'empreinte,
+--  L'instantané tel que la base l'a rendu (14 clés, version 4 ; 3 pour un
+--  devis validé avant 2c-5c, et pour toujours), l'empreinte,
 --  le statut d'Opus du jour, les deux versions envoyées par le téléphone (et
 --  trouvées dans la liste fermée), et les quatre colonnes du DOCUMENT, vides
 --  jusqu'au rangement (section 56, lot 2c-3b-3).
@@ -21022,9 +21056,9 @@ comment on function public.mes_devis_en_liste(integer) is
 --  l'écrit, et `fige_le_devis` le refuserait. Son offre court toujours
 --  jusqu'à la fin de sa validité (une version plus récente ne la retire
 --  pas), son document reste rangé, son numéro n'est jamais redonné.
---  `tient_le_devis`, `fige_le_devis`, `valider_devis` et
---  `instantane_du_devis` ne changent pas : la page d'une nouvelle version est
---  celle d'un devis ordinaire.
+--  `tient_le_devis`, `fige_le_devis` et `valider_devis` ne changent pas.
+--  `instantane_du_devis` (49.10), lui, rend depuis 2c-5c le numéro et le jour
+--  de l'ancien avec les faits du devis — jamais son identifiant.
 --
 --  UNE SEULE NOUVELLE VERSION À LA FOIS (l'index unique `idx_devis_remplace`,
 --  49.8) : un second appui, un second appareil ou une réponse perdue rendent

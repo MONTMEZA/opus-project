@@ -164,6 +164,12 @@ const TA2 = '3c000000-0000-4000-8000-0000000000a2';
 const TB1 = '3c000000-0000-4000-8000-0000000000b1';
 const TX = '3c000000-0000-4000-8000-0000000000ff';
 const DEVIS_DE_B = 'd3c00000-0000-4000-8000-0000000000b0';
+/* 2c-5c (E1, la photo en version 4) : LE DEVIS VALIDÉ que la dernière
+   situation remplace — à A, le douzième de 2026, validé le 14 juillet à
+   22 h 30 UTC, c'est-à-dire le 15 à minuit et demi, à Paris. C'est ce jour-là,
+   celui de PARIS, que la base doit copier (58.1) et que la photo doit
+   rendre ; une session en UTC, comme celle-ci, dirait « le 14 ». */
+const DEVIS_REMPLACE = 'd3c00000-0000-4000-8000-0000000000a0';
 const idDevis = (n) => `d3c00000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const idLigne = (n, i) => `f3c00000-0000-4000-8000-${String(n).padStart(6, '0')}${String(i).padStart(6, '0')}`;
 
@@ -218,6 +224,7 @@ const T = {
   verifieLe: '2026-09-02 08:15:30.120479+00',
   chantierNeuf: '2026-05-04 07:08:09.1+00',
   retireeLe: '2026-08-01 12:00:00+00',
+  remisDuRemplace: '2026-07-14 22:30:00+00',
 };
 
 /* LES TEXTES DU DÉCOR. */
@@ -338,6 +345,16 @@ const SITUATIONS = [
     maintenant: Date.parse(instant),
     dates: [`update public.entreprise_registre set verifie_le = '${instant}' where pro_id = '${A}' and retiree_le is null;`],
   })),
+  /* 2c-5c (E1) — À LA FIN, pour que les 36 autres gardent leur rang et donc
+     leurs identifiants. L'ANCIEN est posé sous `replica` : seule
+     `valider_devis` sait valider, et elle demanderait un devis complet, son
+     aperçu et son bloc ; la photo n'en lit rien. LE NOUVEAU, lui, naît par le
+     chemin d'un client, avec le SEUL identifiant de l'ancien : le numéro et
+     le jour, c'est le déclencheur de la section 58 qui les copie. */
+  { nom: 'une nouvelle version d’un devis validé, qui dit le numéro et le jour de l’ancien (validé à minuit et demi, à Paris)',
+    dates: [`insert into public.devis (id, pro_id, source, objet, statut, annee, rang, numero, remis_le, generation)
+values ('${DEVIS_REMPLACE}', '${A}', 'manuelle', 'Le devis remplacé', 'remis', 2026, 12, 'DEV-2026-0012', '${T.remisDuRemplace}', 1);`],
+    devis: { remplace_id: DEVIS_REMPLACE } },
 ];
 
 /* LES VOLATILS (cahier §5.1, 4) : table → colonnes que l'instantané n'emploie
@@ -684,6 +701,15 @@ const casBis = casDe(sorties[1]);
     const b = cas.find((c) => c.maintenant === Date.parse(instant));
     garde(`le bord ${instant}`, !!b && b.base.entreprise && b.base.entreprise.verifie_le === b.base.jour);
   }
+  /* 2c-5c (E1) : la nouvelle version dit le numéro et le jour de PARIS de
+     l'ancien, jamais son identifiant ; aucun autre cas n'en dit un. */
+  const suite = parNom('une nouvelle version d’un devis validé');
+  garde('la nouvelle version : le numéro et le jour de Paris de l’ancien, que la base a copiés', suite.lectures.devis.remplace_id === DEVIS_REMPLACE
+    && suite.base.devis.remplace_numero === 'DEV-2026-0012' && suite.base.devis.remplace_jour === '2026-07-15');
+  garde('la nouvelle version : l’identifiant de l’ancien n’est nulle part dans la photo', !JSON.stringify(suite.base).includes(DEVIS_REMPLACE)
+    && !('remplace_id' in suite.base.devis));
+  garde('les autres cas : ni numéro ni jour d’un ancien devis, et les deux clés sont là, vides', cas.every((c) => c === suite
+    || (c.base.devis.remplace_numero === null && c.base.devis.remplace_jour === null && c.lectures.devis.remplace_id === null)));
   garde('les bords : l’année change à Paris (2025 → 2026)', cas.some((c) => c.base.annee === 2025)
     && cas.some((c) => c.maintenant === Date.parse('2025-12-31T23:00:00Z') && c.base.annee === 2026));
   if (gardes.length) throw new Error(`branches non atteintes : ${gardes.join(' | ')}`);

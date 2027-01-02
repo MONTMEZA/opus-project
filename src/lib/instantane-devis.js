@@ -24,9 +24,10 @@
  * client — une fiche passée avec ces champs ressort sans eux —, la source du
  * devis, le texte d'une demande ou d'une urgence (décision du 29/10), les
  * dates du devis (sa création, sa dernière modification), son numéro
- * d'écriture, un badge, un prix de référence — et, depuis 2c-2, les lignes de
- * « Mon entreprise » que le devis ne nomme pas, ni le `pro_id` ni le
- * `created_at` de celles qu'il nomme.
+ * d'écriture, l'IDENTIFIANT du devis auquel il fait suite (`remplace_id` : la
+ * photo dit son numéro et son jour, 2c-5c), un badge, un prix de référence —
+ * et, depuis 2c-2, les lignes de « Mon entreprise » que le devis ne nomme pas,
+ * ni le `pro_id` ni le `created_at` de celles qu'il nomme.
  *
  * CE FICHIER N'IMPORTE QUE DEUX FICHIERS PURS (`devis.js`, `formats.js`) :
  * `node` le fait tourner, dans trois fuseaux et sous deux horloges fausses,
@@ -54,8 +55,15 @@ import { jourAParis } from './formats.js';
  *  composition et le gabarit gardent leurs versions, et `verifier-apercu`
  *  (B.15) prouve qu'aucun document ni aucune page ancienne n'a changé. Aucun
  *  « fait » du logo (type, pixels, octets) n'entre ici : la base ne sait pas
- *  les poser ; les OCTETS du logo sont un paramètre de la composition. */
-export const VERSION_INSTANTANE = 3;
+ *  les poser ; les OCTETS du logo sont un paramètre de la composition.
+ *  4 depuis le 02/01/2027 (2c-5c, étape E1) : deux colonnes du devis de plus,
+ *  `remplace_numero` et `remplace_jour` — le numéro du devis auquel une
+ *  nouvelle version fait suite, et le jour de Paris de sa validation ; vides
+ *  sur tout autre devis. Montée SEULE, elle aussi : la composition ne les lit
+ *  pas encore, et aucun document ni aucune page n'a changé (B.15). Un devis
+ *  validé AVANT garde sa photo en version 3 : il s'ouvre et s'envoie, mais sa
+ *  page ne se refait plus (`composerLeDevisValide`). */
+export const VERSION_INSTANTANE = 4;
 
 /**
  * LES VERSIONS DU RENDU qu'un instantané porte (`versions`) : celle de la
@@ -150,6 +158,12 @@ const DEVIS = Object.freeze([
   ['energie_sans_label', 'energieSansLabel'],
   ['energie_sous_traitance', 'energieSousTraitance'],
   ['energie_sous_traitants', 'energieSousTraitants'],
+  /* LE DEVIS AUQUEL CELUI-CI FAIT SUITE (2c-5c, version 4) : son numéro et le
+     jour de sa validation, que la BASE a copiés à la création de la nouvelle
+     version (`schema.sql`, 49.4 nonies et 58.1) ; les deux ensemble, ou
+     aucun. Jamais son identifiant. */
+  ['remplace_numero', 'remplaceNumero'],
+  ['remplace_jour', 'remplaceJour'],
 ]);
 const VENTILATION = Object.freeze([
   ['taux_tva_centiemes', 'taux'],

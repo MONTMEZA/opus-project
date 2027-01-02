@@ -467,7 +467,7 @@ valeurs-jugees: 297
 | t | t | t | t | t | t
 | (1 row)
 |
-| --- 2 c. le bloc : 14 clés, version 3, l instantané et l empreinte VUS, « essai », la paire acceptée, aucun document (attendu : 1 | 14 | t | t | t | t | t | t | t)
+| --- 2 c. le bloc : 14 clés, version 4, l instantané et l empreinte VUS, « essai », la paire acceptée, aucun document (attendu : 1 | 14 | t | t | t | t | t | t | t)
 | blocs_attendu_1 | cles_attendu_14 | version_attendu_t | instantane_vu_attendu_t | empreinte_vue_attendu_t | essai_attendu_t | versions_attendu_t | entreprise_attendu_t | sans_document_attendu_t
 | ----
 | 1 | 14 | t | t | t | t | t | t | t

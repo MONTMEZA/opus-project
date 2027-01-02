@@ -9,7 +9,7 @@ essai: essais-section-58
 
 [partie essai]
 erreurs: 4
-valeurs-jugees: 177
+valeurs-jugees: 180
 [erreurs]
 | @ --- 3 a. un visiteur (attendu : ERROR permission denied for function refaire_devis)
 |   42501 permission denied for function refaire_devis
@@ -130,6 +130,8 @@ valeurs-jugees: 177
 | deja_validee_attendu_t = t
 | ne_bouge_pas_attendu_t = t
 | ancien_disparu_attendu_t = t
+| le_bloc_dit_l_ancien_attendu_t = t
+| sans_identifiant_attendu_t = t
 | la_troisieme_attendu_t = t
 | la_premiere_rend_la_deuxieme_attendu_t = t
 | milieu_supprime_attendu_t = t
@@ -197,6 +199,7 @@ valeurs-jugees: 177
 | anon_rien_attendu_t = t
 | liste_fermee_attendu_t = t
 | aucune_definer_attendu_t = t
+| photo_sans_identifiant_attendu_t = t
 [sortie]
 | NOTICE function public.essai_58_tente(text) does not exist, skipping
 | NOTICE function public.essai_58_ecarts(jsonb,jsonb) does not exist, skipping
@@ -823,7 +826,7 @@ valeurs-jugees: 177
 | (1 row)
 |
 | ROLLBACK
-| --- 7 b. l’ancien supprimé quand la nouvelle est VALIDÉE : aucun OP003, elle ne bouge pas ; refaire l’ancien disparu rend la version, son état compris (attendu : t | t | t)
+| --- 7 b. l’ancien supprimé quand la nouvelle est VALIDÉE : aucun OP003, elle ne bouge pas ; refaire l’ancien disparu rend la version, son état compris ; son bloc figé dit le numéro et le jour de l’ancien, jamais son identifiant (attendu : t | t | t | t | t)
 | BEGIN
 | SET
 | SET
@@ -833,9 +836,9 @@ valeurs-jugees: 177
 | (1 row)
 |
 | DELETE 1
-| ne_bouge_pas_attendu_t | ancien_disparu_attendu_t
+| ne_bouge_pas_attendu_t | ancien_disparu_attendu_t | le_bloc_dit_l_ancien_attendu_t | sans_identifiant_attendu_t
 | ----
-| t | t
+| t | t | t | t
 | (1 row)
 |
 | ROLLBACK
@@ -1105,10 +1108,10 @@ valeurs-jugees: 177
 | t | t | t
 | (1 row)
 |
-| --- 11 f. les SEULES fonctions qui nomment le lien, et aucune n’est `security definer` : `tient_le_devis`, `fige_le_devis`, `valider_devis` et `instantane_du_devis` ne le connaissent pas (attendu : t | t)
-| fonctions | liste_fermee_attendu_t | aucune_definer_attendu_t
+| --- 11 f. les SEULES fonctions qui nomment le lien, et aucune n’est `security definer` : `tient_le_devis`, `fige_le_devis` et `valider_devis` ne le connaissent pas ; la photo lit le numéro et le jour, jamais l’identifiant (attendu : t | t | t)
+| fonctions | liste_fermee_attendu_t | aucune_definer_attendu_t | photo_sans_identifiant_attendu_t
 | ----
-| mes_devis_en_liste, rangement_du_devis, refaire_devis, tient_la_version_du_devis | t | t
+| instantane_du_devis, mes_devis_en_liste, rangement_du_devis, refaire_devis, tient_la_version_du_devis | t | t | t
 | (1 row)
 |
 |

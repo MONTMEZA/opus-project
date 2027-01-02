@@ -899,10 +899,13 @@ select r -> 'fait_suite_a' = jsonb_build_object('id', :S1, 'numero', :'num_s1', 
 select public.apercu_du_devis(:N1) ->> 'empreinte' as en \gset
 select public.valider_devis(:N1, :'en', :RENDU) -> 'deja' = 'false'::jsonb as se_valide_attendu_t;
 rollback;
-\echo '--- 7 b. l’ancien supprimé quand la nouvelle est VALIDÉE : aucun OP003, elle ne bouge pas ; refaire l’ancien disparu rend la version, son état compris (attendu : t | t | t)'
+-- Et, depuis 2c-5c (la photo en version 4), le bloc FIGÉ dit le numéro et le
+-- jour de l'ancien, jamais son identifiant — pour toujours, l'ancien parti.
+\echo '--- 7 b. l’ancien supprimé quand la nouvelle est VALIDÉE : aucun OP003, elle ne bouge pas ; refaire l’ancien disparu rend la version, son état compris ; son bloc figé dit le numéro et le jour de l’ancien, jamais son identifiant (attendu : t | t | t | t | t)'
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = :A;
+select (remis_le at time zone 'Europe/Paris')::date as jour_s1 from public.devis where id = :S1 \gset
 select public.refaire_devis(:S1, :N1) is not null as fait \gset
 select public.apercu_du_devis(:N1) ->> 'empreinte' as en \gset
 select public.valider_devis(:N1, :'en', :RENDU) is not null as valide \gset
@@ -910,7 +913,10 @@ select public.refaire_devis(:S1, null) = jsonb_build_object('id', :N1, 'statut',
 select md5(n::text) as avant from public.devis n where n.id = :N1 \gset
 delete from public.devis where id = :S1;
 select (select md5(n::text) from public.devis n where n.id = :N1) = :'avant' as ne_bouge_pas_attendu_t,
-       public.refaire_devis(:S1, null) = jsonb_build_object('id', :N1, 'statut', 'remis', 'existante', true) as ancien_disparu_attendu_t;
+       public.refaire_devis(:S1, null) = jsonb_build_object('id', :N1, 'statut', 'remis', 'existante', true) as ancien_disparu_attendu_t,
+       (select (f.instantane #>> '{devis,remplace_numero}', f.instantane #>> '{devis,remplace_jour}') = (:'num_s1', :'jour_s1')
+          from public.devis_figes f where f.devis_id = :N1) as le_bloc_dit_l_ancien_attendu_t,
+       (select position(:S1 in f.instantane::text) = 0 from public.devis_figes f where f.devis_id = :N1) as sans_identifiant_attendu_t;
 rollback;
 \echo '--- 7 c. une chaîne de TROIS versions : refaire la première rend la deuxième ; celle du MILIEU supprimée, la première se refait et la troisième reste — chacune sa vie (attendu : t | t | t | 2)'
 begin;
@@ -1170,10 +1176,15 @@ select has_column_privilege('authenticated', 'public.devis', 'remplace_id', 'ins
          and not has_column_privilege('authenticated', 'public.devis', 'remplace_jour', 'insert, update') as les_copies_attendu_t,
        not exists (select 1 from unnest(array['remplace_id', 'remplace_numero', 'remplace_jour']) c
                     where has_column_privilege('anon', 'public.devis', c, 'select, insert, update, references')) as anon_rien_attendu_t;
-\echo '--- 11 f. les SEULES fonctions qui nomment le lien, et aucune n’est `security definer` : `tient_le_devis`, `fige_le_devis`, `valider_devis` et `instantane_du_devis` ne le connaissent pas (attendu : t | t)'
+-- CHANGÉ EN LE DISANT le 02/01/2027 (2c-5c, E1 — la photo en version 4) :
+-- `instantane_du_devis` entre dans la liste, parce que la photo dit le
+-- numéro et le jour de l'ancien. Elle ne nomme jamais l'IDENTIFIANT :
+-- il ne s'imprime pas, et figé il survivrait à la suppression de l'ancien.
+\echo '--- 11 f. les SEULES fonctions qui nomment le lien, et aucune n’est `security definer` : `tient_le_devis`, `fige_le_devis` et `valider_devis` ne le connaissent pas ; la photo lit le numéro et le jour, jamais l’identifiant (attendu : t | t | t)'
 select string_agg(proname, ', ' order by proname) as fonctions,
-       array_agg(proname order by proname) = array['mes_devis_en_liste', 'rangement_du_devis', 'refaire_devis', 'tient_la_version_du_devis']::name[] as liste_fermee_attendu_t,
-       bool_and(not prosecdef) as aucune_definer_attendu_t
+       array_agg(proname order by proname) = array['instantane_du_devis', 'mes_devis_en_liste', 'rangement_du_devis', 'refaire_devis', 'tient_la_version_du_devis']::name[] as liste_fermee_attendu_t,
+       bool_and(not prosecdef) as aucune_definer_attendu_t,
+       bool_and(position('remplace_id' in prosrc) = 0) filter (where proname = 'instantane_du_devis') as photo_sans_identifiant_attendu_t
   from pg_proc where pronamespace = 'public'::regnamespace and position('remplace_' in prosrc) > 0;
 
 \echo ''
