@@ -63,7 +63,8 @@
 --    4   une AUTRE empreinte sur D1 validé : OP003, avec son numéro ;
 --    5   D2 : le rang 2 ;
 --    6   OP028 : (4, 5) ; 6 bis : (5, 5), les versions de l'application
---        d'avant 2c-3b-2, refusées ; la paire acceptée, validée ;
+--        d'avant 2c-3b-2, refusées ; la paire acceptée, validée ; 6 bis c :
+--        l'ORDRE de la paire, sur deux nombres différents ;
 --    7   OP029 : D3 changé après l'aperçu ;
 --    8   OP030 : « 1 point », puis « 2 points » (DR-M2) ;
 --    9   le figeage, en `authenticated` : le devis, ses lignes (insérer,
@@ -535,6 +536,26 @@ select public.valider_devis(:D3, :'e3', :RENDU)::text as v3 \gset
 \set QUIET off
 select (:'v3')::jsonb -> 'deja' = 'false'::jsonb as valide_attendu_t,
        (select (composition, gabarit) = (:RENDU) from public.devis_figes where devis_id = :D3) as versions_attendu_t;
+rollback;
+-- 6 bis c : L'ORDRE DE LA PAIRE (relecture d'E0, 2c-5c). Depuis que `:RENDU` se
+-- lit, deux nombres ÉGAUX — (6, 6), la paire de 2c-5c — ne diraient plus si
+-- `valider_devis` lit ou range la composition à la place du gabarit (mesuré :
+-- les deux inversions n'étaient vues ni des essais 55 à 58, ni de la parité). La base
+-- n'accepte donc ici, le temps de la transaction, qu'une paire inventée aux
+-- deux nombres DIFFÉRENTS, à la photo du jour.
+\echo '--- 6 bis c. la base n accepte que (41, 42) : (42, 41) est refusée, (41, 42) valide, et le bloc garde 41 puis 42 (attendu : OP028 | t | t)'
+begin;
+\set QUIET on
+select format('create or replace function public.rendus_acceptes() returns jsonb language sql stable set search_path = public as %L',
+  format('select %L::jsonb', jsonb_build_array((public.rendus_acceptes() -> 0) || '{"composition": 41, "gabarit": 42}')::text)) \gexec
+set local role authenticated;
+set local request.jwt.claim.sub = :A;
+select public.apercu_du_devis(:D3) ->> 'empreinte' as e3 \gset
+select t.code as inversee from public.essai_55_tente(format('select public.valider_devis(%L, %L, 42, 41)', :D3, :'e3')) t \gset
+select public.valider_devis(:D3, :'e3', 41, 42)::text as v3 \gset
+\set QUIET off
+select :'inversee' as code_attendu_op028, (:'v3')::jsonb -> 'deja' = 'false'::jsonb as valide_attendu_t,
+       (select composition = 41 and gabarit = 42 from public.devis_figes where devis_id = :D3) as ordre_attendu_t;
 rollback;
 
 

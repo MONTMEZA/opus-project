@@ -9,7 +9,7 @@ essai: essais-section-55
 
 [partie essai]
 erreurs: 44
-valeurs-jugees: 294
+valeurs-jugees: 297
 [erreurs]
 | @ --- 3 bis. le superutilisateur insère un devis déjà « remis », numéroté : il naît brouillon ou pas du tout (attendu : ERROR OP003)
 |   OP003 Un devis naît brouillon : il ne se valide que par « Valider et numéroter ».
@@ -169,6 +169,9 @@ valeurs-jugees: 294
 | phrase_attendu_t = t
 | valide_attendu_t = t
 | versions_attendu_t = t
+| code_attendu_op028 = OP028
+| valide_attendu_t = t
+| ordre_attendu_t = t
 | code_attendu_t = t
 | phrase_attendu_t = t
 | code_attendu_t = t
@@ -576,6 +579,14 @@ valeurs-jugees: 294
 | valide_attendu_t | versions_attendu_t
 | ----
 | t | t
+| (1 row)
+|
+| ROLLBACK
+| --- 6 bis c. la base n accepte que (41, 42) : (42, 41) est refusée, (41, 42) valide, et le bloc garde 41 puis 42 (attendu : OP028 | t | t)
+| BEGIN
+| code_attendu_op028 | valide_attendu_t | ordre_attendu_t
+| ----
+| OP028 | t | t
 | (1 row)
 |
 | ROLLBACK

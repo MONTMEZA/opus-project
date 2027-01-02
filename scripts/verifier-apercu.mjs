@@ -450,7 +450,7 @@ const AJOUTS_VIDES_DES_ENTREES = Object.freeze({ lieux: [], labels: [], sousTrai
    `supabase/cas-remise.json` (CTL-1, relecture du 05/12). Ce fichier porte la
    SORTIE de `rowToDevis` (en camelCase) : le jour où `rowToDevis` lit une
    colonne de plus (le numéro et la date de remise, en 2c-3a), `generer-cas-
-   remise` la range dans les 237 cas, et B.15 les déclarait TOUS « données
+   remise` la range dans les 237 cas (280 depuis 2c-5c), et B.15 les déclarait TOUS « données
    changées » — sans échappatoire, puisque monter une version n'y fait rien.
    La sortie que le message conseillait (un cas renommé) fait refuser
    `--figer-reference` tant que la référence existe, donc pousse à la
@@ -2574,7 +2574,8 @@ section('B.12 Les blocs de droit : la grille, la suite des genres, « à joindre
      dont une qui JUGE : elles se comparent ici, puis la composition est
      comparée à `droitsDuClient` sur CHAQUE document (cas A et 280 cas de la
      base). `verifier-mentions` juge la même grille sur son plan (947 cas
-     depuis le 30/11 : l'acompte « vide » est une valeur de plus). */
+     depuis le 30/11 : l'acompte « vide » est une valeur de plus ; 949 depuis
+     2c-5c : une attestation finie, à « Oui » et à « Non »). */
   const GRILLE = JSON.parse(lire('scripts/donnees/grille-2c-2.json'));
   const avecDroit = GRILLE.lignes.filter((l) => l.droit);
   /* Des faits NEUTRES : rien ne retire un bloc (pas de neuf, pas tout

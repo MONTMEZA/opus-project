@@ -1004,13 +1004,16 @@ for (const { nom, c } of PLAN) {
     const vues = chainesDe(doc.conditions).filter((t) => toutes.includes(t));
     if (JSON.stringify(vues) !== JSON.stringify(attendue ? [attendue] : [])) fautesEcheance.push(`${nom} (${x}, ${branche}) : ${JSON.stringify(vues)}`);
   }
-  /* L'attestation décennale : exactement le texte attendu, et lui seul. */
+  /* L'attestation décennale : exactement le texte attendu, et lui seul —
+     TOUT texte des informations qui parle d'attestation (la relecture d'E0 :
+     « … : jointe. », écrit à côté du marqueur, passait). La ligne de
+     l'assurance elle-même n'en est pas : elle commence par « Assurance ». */
   {
     const reponse = c.decennale === true ? 'oui' : (c.decennale === false ? 'non' : 'vide');
     const attendus = ATTESTATION_ATTENDUE[c.attestation][reponse];
     const branche = `${c.attestation} · ${reponse}`;
     branchesAttestation[branche] = (branchesAttestation[branche] || 0) + 1;
-    const vus = chainesDe(doc.informations).filter((t) => t.includes('à joindre à ce devis') || /^\[à compléter : .*attestation/.test(t));
+    const vus = chainesDe(doc.informations).filter((t) => (/attestation/i.test(t) || t.includes('à joindre à ce devis')) && !t.startsWith('Assurance '));
     if (JSON.stringify(vus) !== JSON.stringify(attendus)) fautesAttestation.push(`${nom} (${branche}) : ${JSON.stringify(vus)}`);
   }
   let docLogo = null;
