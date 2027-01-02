@@ -2,8 +2,14 @@
 
 Construite et simulée le 01/01/2027, sur le `schema.sql` du dernier commit ; resimulée
 en entier le 02/01 (99 verdicts, tous justes), sans qu'un octet de ce qu'on envoie ait bougé.
-**PAS ENCORE APPLIQUÉE.** Elle passe AVANT le `git pull` des commits
-« NE PAS FAIRE git pull AVANT LA MIGRATION B — 2c-5b ».
+**APPLIQUÉE le 02/01/2027 à 13 h 56 (heure de Paris)** — migration
+`lot_2c_5b_nouvelle_version`, version `20270102125648` en UTC —, avec l'accord du
+propriétaire (« Oui, Opus est fermé »), en UN appel, la garde acceptant le texte reçu.
+`releve-avant.sql` juste avant : **137 justes sur 137** ; `releve-apres.sql` aussitôt
+après : **137 justes sur 137** (la première fois qu'il tourne sur la vraie base) ;
+PostgREST, avec la seule clé publiable : **401 · 42501** « permission denied for
+function refaire_devis ». L'essai (geste 7) suit ; le `git pull` n'est permis
+qu'après lui. Ce qui suit est resté tel qu'écrit AVANT l'envoi.
 
 | fichier | ce que c'est |
 |---|---|
