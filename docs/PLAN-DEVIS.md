@@ -4366,7 +4366,7 @@ incomplet).
 > page « fait suite au devis n° … ») viendra après.
 
 > **02/01/2027** : 2c-5b est migrée et essayée sur la vraie base (10.37) ;
-> l'essai sur l'iPhone, pour 2c-5a et 2c-5b ensemble, est commencé. Reste 2c-5c.
+> l'essai sur l'iPhone, pour 2c-5a et 2c-5b ensemble, est fait. Reste 2c-5c.
 
 | question | réponse du propriétaire | ce qu'elle change |
 |---|---|---|
@@ -5703,7 +5703,7 @@ d'un juriste à J-V1.**
 
 > **02/01/2027** : 2c-5b est faite et en place sur la vraie base (10.37).
 
-### 10.37 « Faire une nouvelle version » d'un devis — 2c-5b, construite les 29 et 30/12/2026, migrée et essayée sur la vraie base le 02/01/2027 (l'essai sur l'iPhone commencé le même jour, pas fini)
+### 10.37 « Faire une nouvelle version » d'un devis — 2c-5b, construite les 29 et 30/12/2026, migrée et essayée sur la vraie base le 02/01/2027 (et sur l'iPhone le même jour)
 
 **Pourquoi cette étape** : un devis validé ne se modifie jamais (OP003). Quand un
 client demandait un changement, l'artisan recopiait tout à la main dans un
@@ -5788,10 +5788,9 @@ dates, GitHub vert sur `63ce763`, `d9083af` et `05e0d9c`. Le `.hbc` iOS :
 
 **Ce que la suite doit savoir** :
 
-- **l'essai sur l'iPhone est commencé, pas fini** : quatorze questions pour 2c-5a
-  et 2c-5b (`docs/travail-2c-5/construction-2c-5b/questions-iphone.md`), arrêté à
-  la deuxième (`essai-iphone-2c-5.md`). Il prendra deux numéros pour toujours
-  (`DEV-2027-0001` et `0002`) ;
+- **l'essai sur l'iPhone est fait** (02/01/2027, `essai-iphone-2c-5.md`) : treize
+  « oui » sur quatorze ; la pastille « Validé », lue « accepté », dira la réponse du
+  client (2c-5c). Deux numéros pris : le prochain est `DEV-2027-0003` ;
 - **une attestation échue bloque TOUS les devis du compte** (MESURÉ le 02/01/2027) :
   elle laisse toujours un crochet sur la page (2c-1) — « la nouvelle attestation … »
   avec « Non », celui de l'attestation à joindre avec « Oui » ou sans réponse quand

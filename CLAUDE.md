@@ -19742,7 +19742,11 @@ consommé (son compteur 2026 vaut toujours 2). Contrôlé par un second agent :
 (`docs/travail-2c-5/essai-vraie-base-2c-5a/rapport.md`). La machine de
 travail a redémarré après le ménage : rien de perdu dans le dépôt.
 
-#### PAS ENCORE ESSAYÉ SUR L'IPHONE
+#### Sur l'iPhone : essayé le 02/01/2027, avec 2c-5b
+
+> **Quatorze réponses, treize « oui »** (section suivante). La quatorzième : la pastille
+> noire « Validé » se lit « accepté » au-dessus d'un devis refusé ; elle dira la réponse
+> du client (décidé le jour même, à construire en 2c-5c). Ce qui suit est d'AVANT.
 
 Au 29/12, rien de 2c-5a n'a été vu sur un téléphone. Seize questions sont
 prêtes (`docs/travail-2c-5/construction/questions-iphone-2c-5a.md`) ; elles se
@@ -19761,8 +19765,7 @@ décennale du devis d'essai, ou ranger d'abord la nouvelle.
 > passée, donc **le `git pull` est permis**. Quatorze questions, pour 2c-5a et
 > 2c-5b ensemble, remplacent les seize
 > (`docs/travail-2c-5/construction-2c-5b/questions-iphone.md`) ; l'essai prendra
-> DEUX numéros (`DEV-2027-0001` et `0002`). Il a commencé ce jour-là, et s'est
-> arrêté à la question 2 : section suivante, « L'essai sur l'iPhone ». **Et ses
+> DEUX numéros (`DEV-2027-0001` et `0002`). Fait ce jour-là : section suivante. **Et ses
 > deux conseils sur l'attestation étaient FAUX** : tant que l'ancienne garde sa
 > date dans « Mon entreprise », ni « Non », ni la nouvelle rangée À CÔTÉ ne
 > débloque la validation (MESURÉ). À la place de l'ancienne, oui.
@@ -19964,23 +19967,28 @@ aucun numéro du propriétaire consommé. Contrôlé le jour même, journaux du 
 compris : « fidèle, avec réserves », une moyenne (R1)
 (`docs/travail-2c-5/essai-vraie-base-2c-5b/rapport.md`).
 
-#### L'ESSAI SUR L'IPHONE — commencé le 02/01/2027, pas fini
+#### ESSAYÉ SUR L'IPHONE le 02/01/2027 (2c-5a et 2c-5b ensemble)
 
-Quatorze questions couvrent 2c-5a et 2c-5b
-(`docs/travail-2c-5/construction-2c-5b/questions-iphone.md`). Il s'est arrêté à la
-deuxième, la validation du devis d'essai, sur le défaut ci-dessus (leur paragraphe
-sur l'attestation est faux : ne pas le lui renvoyer). **Le contournement** : « Mon
-entreprise » → l'assurance décennale → « Effacer la date », enregistrer, refaire
-l'aperçu. **Il ne débloque qu'un devis « Non » à la question décennale** : sans date,
-un devis « Oui », ou sans réponse, reste refusé par « Pour le remettre », sauf si la
-nouvelle attestation, avec sa date, est rangée à côté (MESURÉ). La nouvelle reçue, la
-mettre à la PLACE de l'ancienne. L'essai prendra DEUX numéros pour toujours
-(`DEV-2027-0001` et `0002`). La suite est tenue dans
-`docs/travail-2c-5/essai-iphone-2c-5.md`.
+Par le propriétaire, dans Opus Dev, sur la vraie base, de 14 h 18 à 15 h 28. Arrêté à la
+question 2 par l'attestation échue (le défaut ci-dessus), repris, puis : « 1 oui / 2 oui /
+3 oui / 4 oui / 5 oui / 6 je le voix changer de cathegorie mais sur le devis il y a toujour
+ecris accepter », et « 7 oui / … / 14 oui ». Les journaux le confirment : hors réseau, rien
+n'est arrivé à la base ; UN seul `refaire_devis` après « Réessayer » ; aucune erreur. Le
+détail : `docs/travail-2c-5/essai-iphone-2c-5.md`.
+
+- **La 6 n'était pas un défaut des données** : il lisait « accepté » dans la pastille
+  « Validé ». **Une étape qui ajoute des ÉTATS relit les mots des états d'avant, sur
+  l'écran où ils se croisent.** Décidé : « Afficher la réponse » (2c-5c).
+- **Un blocage sans sortie pousse à écrire une date FAUSSE** : pour finir l'essai, il a
+  mis une date à venir sur l'ANCIENNE attestation, au lieu de l'effacer. Opus la croit en
+  cours : avec « Oui », un vrai devis partirait avec elle, sans alerte. Il est prévenu.
+- **Deux numéros pris pour toujours** : son prochain devis validé portera `DEV-2027-0003`.
+  `DEV-2027-0002` est encore dans « Mes devis » : c'est un devis d'ESSAI.
 
 #### Ce qui n'a PAS été vérifié
 
-- **sur l'iPhone** : au moment d'écrire ceci, rien n'est confirmé ;
+- **sur l'iPhone** : la confirmation avant de changer un « Accepté » (demandée, sans
+  réponse), VoiceOver, un écran de 320 points, le passage de minuit ;
 - **sur la vraie base** : la copie d'un devis lié à une DEMANDE ou à une urgence
   (tenue par l'essai 58 et la parité, sur PostgreSQL 16) ; une offre finie ; deux
   appels vraiment simultanés ; `lien_autre` et `demande_pleine` ; une zone ou une
@@ -19994,8 +20002,8 @@ mettre à la PLACE de l'ancienne. L'essai prendra DEUX numéros pour toujours
 
 #### La suite
 
-Finir l'essai sur l'iPhone ; puis **2c-5c** : la page « Ce devis fait suite au devis
-n° … du … » (l'instantané et la composition montent) ET « Prévenir sans bloquer »,
+**2c-5c** : la page « Ce devis fait suite au devis n° … du … » (l'instantané et la
+composition montent), « Prévenir sans bloquer » et la pastille qui dit la réponse,
 avec LEUR migration (les deux règles de livraison de 2c-3b-2), le poids remesuré
 d'abord. Puis, à part, la signature du client. **Avant le premier VRAI devis** : la
 ré-acceptation des conditions, et la réponse d'un juriste à J-V1.

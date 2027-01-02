@@ -6896,8 +6896,8 @@ publie », appliquée à l'envoi : l'agent écrit, l'artisan envoie).
   > n° … », dans la page) viendra après (`docs/PLAN-DEVIS.md` 10.36, et
   > « Après l'étape 2c-5a », tout en bas).
   > **02/01/2027** : 2c-5b est construite, migrée et essayée sur la vraie base ;
-  > l'essai de 2c-5a et 2c-5b sur votre iPhone, ensemble, est commencé ce jour-là
-  > et arrêté à la question 2 (`docs/travail-2c-5/essai-iphone-2c-5.md`). Reste
+  > l'essai de 2c-5a et 2c-5b sur votre iPhone, ensemble, est fait ce jour-là
+  > (`docs/travail-2c-5/essai-iphone-2c-5.md`). Reste
   > 2c-5c (`docs/PLAN-DEVIS.md` 10.37, et « Après l'étape 2c-5b », tout en bas).
 
 **Pas vérifié, à savoir** : M1 a été essayé en bloc sur votre iPhone le
@@ -10808,21 +10808,19 @@ encore sur la vraie base ») :
   vérifications justes sur 224, base revenue à l'identique ; contrôlé le jour
   même : « fidèle, avec réserves »
   (`docs/travail-2c-5/essai-vraie-base-2c-5b/rapport.md`) ;
-- [ ] **l'essai sur votre iPhone**, 2c-5a et 2c-5b ENSEMBLE : commencé le
-  02/01/2027, arrêté à la question 2 (`docs/travail-2c-5/essai-iphone-2c-5.md`).
+- [x] **l'essai sur votre iPhone**, 2c-5a et 2c-5b ENSEMBLE : fait le 02/01/2027,
+  treize « oui » sur quatorze ; la pastille « Validé » dira la réponse du client
+  (`docs/travail-2c-5/essai-iphone-2c-5.md`).
 
 ### Ce qui vous attend
 
-- [ ] **Finir l'essai sur l'iPhone.** Les quatorze questions sont dans
-  `docs/travail-2c-5/construction-2c-5b/questions-iphone.md`. Il s'est arrêté à la
-  validation du devis d'essai, à cause de l'attestation dépassée (ci-dessous). Le
-  contournement : « Mon entreprise » → l'assurance décennale → « Effacer la
-  date », enregistrer, puis refaire l'aperçu. **Il ne marche que pour un devis
-  « Non » à la question décennale** (c'est le cas de votre devis d'essai) : avec
-  « Oui », ou sans réponse, « Pour le remettre » demande alors une attestation
-  jointe ET sa date de fin. Le paragraphe des questions sur l'attestation dit que
-  « Non » suffit : c'est faux. L'essai prend DEUX numéros pour toujours,
-  `DEV-2027-0001` et `0002`.
+- [x] **Finir l'essai sur l'iPhone** : fait le 02/01/2027.
+- [ ] **Votre décennale, tout de suite.** Pour finir l'essai, vous avez mis une
+  nouvelle date sur l'ANCIENNE attestation : Opus la croit en cours, et la
+  joindrait à un vrai devis sans vous prévenir. Remettez sa vraie date, ou joignez
+  la nouvelle à sa place avec la date écrite dessus.
+- [ ] **`DEV-2027-0002` est un devis d'essai** : supprimez-le quand vous voulez.
+  Votre prochain devis validé portera `DEV-2027-0003`.
 - [ ] **Votre nouvelle attestation décennale — urgent.** Celle qui est rangée dans
   « Mon entreprise » n'est plus valable depuis le 02/01/2027 (relevé par la forme,
   aucune date recopiée). Demandez la nouvelle à votre assureur. Le jour où vous la

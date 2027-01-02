@@ -18,3 +18,11 @@ v1. Le plan n'en parle pas : ce morceau s'y ajoute avant la construction.
 - **À relire** : les 86 textes de 2c-5a et les phrases qui disent « Validé » en parlant de
   la pastille (la confirmation, l'aide de « Mes devis », les questions de l'iPhone, les
   contrôles et les mesures qui attendent « Validé »).
+
+# Et ce que la fin de l'essai apprend à « Prévenir sans bloquer »
+
+Pour finir l'essai, il a mis une date à venir sur l'ANCIENNE attestation (relevé par la
+forme le 02/01/2027 : la date a changé, le fichier non). Le plan doit donc regarder aussi
+le formulaire d'une assurance : quand la DATE change et pas le FICHIER (d'une attestation
+échue surtout), Opus devrait demander si le fichier est bien le nouveau — sans bloquer. À
+trancher au plan (petit, à l'écran seulement) ; les mots lui seront montrés.

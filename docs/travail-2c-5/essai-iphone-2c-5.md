@@ -72,8 +72,10 @@ posée le 02/01/2027 ; sa réponse, le jour même : **« Prévenir sans bloquer 
 
 ## Reprise, le 02/01/2027 de 15 h 05 à 15 h 13
 
-Après « Effacer la date », le devis s'est validé (`DEV-2027-0001`, 15 h 05, document
-rangé à 15 h 05 : relevé par la forme). Ses réponses, mot pour mot : **« 1 oui / 2 oui /
+Le devis s'est validé (`DEV-2027-0001`, 15 h 05, document rangé à 15 h 05 : relevé par
+la forme). **Il n'a pas effacé la date de sa décennale : il l'a CHANGÉE** (une écriture
+à 15 h 05 min 10 ; depuis, la date est à venir, de plus de 300 jours), et aucun fichier
+n'a été envoyé : l'attestation jointe est toujours celle du 20/10/2026. Ses réponses, mot pour mot : **« 1 oui / 2 oui /
 3 oui / 4 oui / 5 oui / 6 je le voix changer de cathegorie mais sur le devis il y a
 toujour ecris accepter / »**, puis une capture de « Mes devis », case « Refusés ».
 
@@ -91,3 +93,28 @@ croisent.
 
 **La question 7 n'a pas été jouée hors réseau** : « Refusé » s'est écrit à 15 h 13 min 08,
 réseau présent. À rejouer : remettre « Modifications demandées », PUIS le mode avion.
+
+## La fin, le 02/01/2027 de 15 h 17 à 15 h 28
+
+Ses réponses, mot pour mot : **« 7 oui / 8 oui / 9 oui / 10 oui / 11 oui / 12 oui / 13 oui
+/ 14 oui »**. Avec les cinq premières : treize « oui », et la 6, dont la seule remarque est
+la pastille « Validé » (ci-dessus). Ce que les journaux et la base en disent, par la forme :
+
+| question | relevé |
+|---|---|
+| 7 et 8 | rien n'est arrivé à la base entre « Modifications demandées » (15 h 17 min 48) et la sortie du mode avion : la coupure a bien coupé |
+| 9 et 10 | UN seul appel à `refaire_devis` (15 h 19 min 56, 200) : une seule version |
+| 11 | une ligne modifiée (15 h 23 min 44), puis `valider_devis` et `ranger_le_document` (200) : `DEV-2027-0002`, qui fait suite à `DEV-2027-0001` |
+| 13 | l'ancien est supprimé, son document aussi (15 h 28 min 05) ; **le NOUVEAU, lui, est toujours là** (un devis validé, un bloc figé, un document) : il le supprimera quand il voudra |
+| partout | aucune réponse 4xx ni 5xx à l'application, aucune erreur PostgreSQL venue d'elle |
+
+Ses trois vrais brouillons n'ont pas bougé. Le compteur 2027 de son compte vaut 2 : le
+prochain devis validé portera `DEV-2027-0003`.
+
+**Ce que ces réponses ne disent pas** : la confirmation de la 6 (demandée deux fois, sans
+réponse) ; VoiceOver ; un écran de 320 points ; le passage de minuit ; une offre finie.
+
+**À surveiller : sa décennale.** Opus croit en cours une attestation dont le FICHIER est
+l'ancien : avec « Oui » à la décennale, un vrai devis partirait avec elle, sans alerte. Il
+a été prévenu le jour même. C'est aussi une leçon pour « Prévenir sans bloquer » : un
+blocage sans sortie pousse à écrire une date fausse, et ce jour-là l'alerte se tait.

@@ -74,8 +74,8 @@ question de la purge à un an des devis jamais acceptés.
   `MODE-D-EMPLOI.md`, le journal, les scripts et leur usage — son §10 dit à tort
   que seul le lien vers une urgence n'est pas recopié : voir la réserve R1.
 
-- `essai-iphone-2c-5.md` : l'essai commun sur l'iPhone, **commencé le 02/01/2027**
-  et arrêté à la question 2 : une attestation décennale échue bloque la validation
+- `essai-iphone-2c-5.md` : l'essai commun sur l'iPhone, **fait le 02/01/2027**,
+  d'abord arrêté à la question 2 : une attestation décennale échue bloque la validation
   de TOUS les devis, même après « Non ». Le défaut mesuré, le contournement, et sa
   réponse, « Prévenir sans bloquer » (`8-reponses.md`). `questions-iphone.md`
   promettait que « Non » suffirait : c'est faux jusqu'à la correction (2c-5c), et
@@ -83,9 +83,9 @@ question de la purge à un an des devis jamais acceptés.
 
 **Où on en est, le 02/01/2027.** 2c-5a et 2c-5b sont construites, migrées et
 essayées sur la vraie base ; l'essai sur l'iPhone, pour les deux ENSEMBLE (sa
-réponse du 29/12), est commencé, pas fini. **Le
+réponse du 29/12), est fait le même jour. **Le
 `git pull` est permis depuis le 02/01/2027** : les titres « NE PAS FAIRE git
-pull » des commits de 2c-5a et de 2c-5b ne valent plus. L'essai prendra deux
+pull » des commits de 2c-5a et de 2c-5b ne valent plus. L'essai a pris deux
 numéros pour toujours (`DEV-2027-0001` et `0002` de son compte). Reste ensuite
 2c-5c, la page « Ce devis fait suite au devis n° … du … », qui montera
 l'instantané et la composition, avec la correction de l'attestation échue.
