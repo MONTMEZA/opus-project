@@ -1990,10 +1990,12 @@ rollback;
 
 -- 2c-5c (E0a) : À CÔTÉ D'UNE ATTESTATION SANS DATE, exprès. « Prévenir sans
 -- bloquer » va laisser passer une attestation FINIE jointe seule : seule à
--- être là, elle rendrait « — » qu'elle finisse aujourd'hui ou hier, et ce cas
--- n'éprouverait plus aucune des deux bornes. La « sans date », elle, demande
--- toujours sa date tant qu'aucune n'est valable : ce cas reste la garde de
--- `>=` (S3) et du jour de Paris (S4), avant comme après cette règle.
+-- être là, elle rendrait « — » qu'elle finisse aujourd'hui ou hier, et un
+-- `current_date` partout, dans « valable » comme dans « finie », passerait
+-- sans un mot, à toute heure (mesuré le 02/01/2027 sur un prototype de cette
+-- règle). La « sans date », elle, demande toujours sa date tant qu'aucune
+-- n'est valable : ce cas reste la garde de `>=` (S3) et du jour de Paris
+-- (S4), avant comme après cette règle.
 \echo '--- 21 b. LE JOUR DE PARIS, ÉPROUVÉ ET NON LU (relecture BASE, M5) — la fonction tourne sous un AUTRE fuseau, une'
 \echo '          attestation SANS DATE jointe à côté : Kiritimati (UTC+14), l’autre finit AUJOURD’HUI à Paris → — ; puis UTC−12'
 \echo '          (Etc/GMT+12), l’autre finissait HIER à Paris → devis_attestation_date. Avec `current_date`, l’un des deux rougit'
