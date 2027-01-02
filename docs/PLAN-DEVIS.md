@@ -4064,6 +4064,9 @@ jour » sur un de ses brouillons.
 | R2 — l'aide de l'urgence (13/11) | **la préciser** | « …le strict nécessaire pour répondre à l'urgence… » |
 | R3 — les sanctions (13/11) | **les compléter** | « …bien plus pour une société, et une interdiction d'exercer » |
 
+> **02/01/2027** : P1 change pour UN cas — une attestation JOINTE dont la date est
+> passée : « Prévenir sans bloquer ». Décidé, pas encore construit (10.37).
+
 Ce que 2b-4 et 2c doivent savoir :
 
 - **`motifs_refus_remise()` porte 16 clés sur 11 rangs**, signature
@@ -4358,7 +4361,7 @@ incomplet).
 > page « fait suite au devis n° … ») viendra après.
 
 > **02/01/2027** : 2c-5b est migrée et essayée sur la vraie base (10.37) ;
-> l'iPhone reste à faire pour 2c-5a et 2c-5b, ensemble. Reste 2c-5c.
+> l'essai sur l'iPhone, pour 2c-5a et 2c-5b ensemble, est commencé. Reste 2c-5c.
 
 | question | réponse du propriétaire | ce qu'elle change |
 |---|---|---|
@@ -5691,7 +5694,7 @@ d'un juriste à J-V1.**
 
 > **02/01/2027** : 2c-5b est faite et en place sur la vraie base (10.37).
 
-### 10.37 « Faire une nouvelle version » d'un devis — 2c-5b, construite les 29 et 30/12/2026, migrée et essayée sur la vraie base le 02/01/2027 (pas encore sur l'iPhone)
+### 10.37 « Faire une nouvelle version » d'un devis — 2c-5b, construite les 29 et 30/12/2026, migrée et essayée sur la vraie base le 02/01/2027 (l'essai sur l'iPhone commencé le même jour, pas fini)
 
 **Pourquoi cette étape** : un devis validé ne se modifie jamais (OP003). Quand un
 client demandait un changement, l'artisan recopiait tout à la main dans un
@@ -5714,7 +5717,9 @@ construire sans attendre l'essai de 2c-5a, **« Oui, et un seul essai
 cette phrase (Recommandé) »**, deux fois ; le 01/01/2027, les textes de l'écran,
 quatre captures et cinq phrases : **« oui les textes me vont, j'attend ton
 retour »** ; le 02/01/2027, pour la migration et l'essai : **« Oui, Opus est
-fermé »**.
+fermé »** ; puis, pendant l'essai sur l'iPhone, pour un devis « Oui » à la
+décennale dont l'attestation est dépassée : **« Prévenir sans bloquer »** (pas
+encore construit : 2c-5c).
 
 **Ce qui est fait** :
 
@@ -5772,13 +5777,17 @@ dates, GitHub vert sur `63ce763`, `d9083af` et `05e0d9c`. Le `.hbc` iOS :
 
 **Ce que la suite doit savoir** :
 
-- **l'iPhone reste à faire**, avec 2c-5a, en une fois
-  (`docs/travail-2c-5/construction-2c-5b/questions-iphone.md`, quatorze
-  questions) : `git pull`, puis `npx expo start -c`. Il prendra deux numéros pour
-  toujours (`DEV-2027-0001` et `0002`) ;
-- **l'attestation décennale du compte principal n'est plus valable** : un devis ne
-  s'y valide qu'avec « Non » à la question décennale tant que la nouvelle n'est pas
-  rangée ;
+- **l'essai sur l'iPhone est commencé, pas fini** : quatorze questions pour 2c-5a
+  et 2c-5b (`docs/travail-2c-5/construction-2c-5b/questions-iphone.md`), arrêté à
+  la deuxième (`essai-iphone-2c-5.md`). Il prendra deux numéros pour toujours
+  (`DEV-2027-0001` et `0002`) ;
+- **une attestation échue bloque TOUS les devis du compte** (MESURÉ le 02/01/2027) :
+  son marqueur « [à compléter : la nouvelle attestation …] » (2c-1) est sur chaque
+  page, et une page qui porte un crochet ne se valide pas (la règle 9 de
+  `peutValider`, 15/12), même avec « Non » à la décennale, même la nouvelle rangée
+  à côté. Contournement : effacer la date de l'ancienne. La réponse du propriétaire,
+  « Prévenir sans bloquer », change P1 du 12/11 (10.21) pour une attestation JOINTE
+  à date passée ; sans aucune, Opus bloque toujours ;
 - **OP037 est le premier code libre** ;
 - **la copie d'un devis lié à une demande n'a pas été éprouvée sur la vraie base**
   (la réserve R1) : à jouer avec l'essai de 2c-5c ;
@@ -5789,8 +5798,8 @@ dates, GitHub vert sur `63ce763`, `d9083af` et `05e0d9c`. Le `.hbc` iOS :
   tardif face au refus d'une nouvelle version (J-C15) ; le prix du devis lui-même,
   recopié pour le même client (ED-11).
 
-**La suite** : l'essai sur l'iPhone, puis **2c-5c**, « Ce devis fait suite au devis
-n° … du … » sur la page. Elle change `instantane_du_devis`, monte l'instantané puis
+**La suite** : finir l'essai sur l'iPhone, puis **2c-5c**, « Ce devis fait suite au
+devis n° … du … » sur la page, et « Prévenir sans bloquer ». Elle change `instantane_du_devis`, monte l'instantané puis
 la composition : sa migration passe AVANT le `git pull`, les devis « à ranger » se
 comptent avant, et le poids se remesure d'abord. Le contrôle qui refuse aujourd'hui
 toute phrase disant que la page nomme l'ancien devis (`verifier-legal`) changera

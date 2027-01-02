@@ -10787,23 +10787,35 @@ encore sur la vraie base ») :
   vérifications justes sur 224, base revenue à l'identique ; contrôlé le jour
   même : « fidèle, avec réserves »
   (`docs/travail-2c-5/essai-vraie-base-2c-5b/rapport.md`) ;
-- [ ] **l'essai sur votre iPhone**, 2c-5a et 2c-5b ENSEMBLE : ci-dessous.
+- [ ] **l'essai sur votre iPhone**, 2c-5a et 2c-5b ENSEMBLE : commencé le
+  02/01/2027, arrêté à la question 2 (`docs/travail-2c-5/essai-iphone-2c-5.md`).
 
 ### Ce qui vous attend
 
-- [ ] **L'essai sur l'iPhone.** Sur le PC : `cd C:\dev\opus`, `git pull`, puis
-  `npx expo start -c` ; rien à installer. Les quatorze questions sont dans
-  `docs/travail-2c-5/construction-2c-5b/questions-iphone.md`. L'essai prend DEUX
-  numéros pour toujours, `DEV-2027-0001` et `0002` (relire d'abord le compteur
-  2027 de ce compte, par sa forme).
+- [ ] **Finir l'essai sur l'iPhone.** Les quatorze questions sont dans
+  `docs/travail-2c-5/construction-2c-5b/questions-iphone.md`. Il s'est arrêté à la
+  validation du devis d'essai, à cause de l'attestation dépassée (ci-dessous). Le
+  contournement : « Mon entreprise » → l'assurance décennale → « Effacer la
+  date », enregistrer, puis refaire l'aperçu. L'essai prend DEUX numéros pour
+  toujours, `DEV-2027-0001` et `0002`.
 - [ ] **Votre nouvelle attestation décennale — urgent.** Celle qui est rangée dans
-  « Mon entreprise » n'est plus valable depuis le 02/01/2027 (relevé par la
-  forme, aucune date recopiée). Tant que la nouvelle n'y est pas, un devis ne se
-  valide qu'avec « Non » à la question décennale (la réponse vide vaut « Oui »).
-  De vos trois brouillons, un répond « Oui » et deux ne répondent pas. Un devis
-  déjà validé garde l'ancienne. Pour un vrai devis, ne répondez pas « Non » pour
-  passer : demandez la nouvelle à votre assureur (le devis d'essai, lui, répond
-  « Non »).
+  « Mon entreprise » n'est plus valable depuis le 02/01/2027 (relevé par la forme,
+  aucune date recopiée). Demandez la nouvelle à votre assureur. Le jour où vous la
+  rangez, METTEZ-LA À LA PLACE de l'ancienne (le fichier et la date) : rangée à
+  côté, l'ancienne bloquerait encore tous vos devis, jusqu'à la correction (le
+  point suivant). Un devis déjà validé garde l'ancienne.
+- [ ] **À corriger dans Opus, avec 2c-5c : une attestation échue bloque TOUS les
+  devis** (MESURÉ le 02/01/2027, `essai-iphone-2c-5.md`). Elle laisse un « [à
+  compléter : la nouvelle attestation …] » sur chaque page, et une page qui porte
+  un crochet ne se valide pas — même avec « Non » à la question décennale. Votre
+  réponse du même jour : **« Prévenir sans bloquer »**. À construire : « Non »
+  suffit ; l'ancienne rangée à côté de la nouvelle ne bloque plus ; « Oui » avec
+  une attestation jointe et dépassée valide, avec une alerte bien visible ; « Oui »
+  sans aucune attestation jointe, Opus bloque toujours. À vous montrer avant de l'écrire : les
+  mots de l'alerte, le cas d'une attestation SANS date, et ce que la page imprime
+  d'une assurance échue (`docs/travail-2c-5/8-reponses.md`). Au juriste, avec J-E3
+  (une attestation finie qui part) : la loi demande de joindre au devis une
+  attestation de cette assurance, et l'ancienne peut ne plus couvrir le chantier.
 - [ ] **28 devis par case**, et **les textes jamais montrés** : (a) de « Après
   l'étape 2c-5a », et (b) ci-dessous.
 - [ ] **Avant votre premier vrai devis** : l'écran de ré-acceptation des
@@ -10954,7 +10966,8 @@ cela couvre, et ce que cela ne couvre pas, est écrit dans
 
 ### (e) Ce que personne n'a encore vérifié
 
-- [ ] **L'iPhone** : rien de 2c-5b n'y a été vu (« Ce qui vous attend »).
+- [ ] **L'iPhone** : l'essai est commencé, rien n'est encore confirmé (« Ce qui
+  vous attend »).
 - [x] **La vraie base** : la migration, une version faite par l'application au
   navigateur, la réponse perdue, la mémoire des prix (BASE-2 : 52 €, le dernier
   prix ÉCRIT, et pas les 45 € recopiés) — le 02/01/2027.
@@ -10984,6 +10997,9 @@ cela couvre, et ce que cela ne couvre pas, est écrit dans
   `git pull`**, et le message du commit dit le nombre de devis « à ranger » (les
   deux règles de 2c-3b-2). Ici, c'est `instantane_du_devis` qui change : une
   vraie migration, pas une ligne.
+- [ ] **« Prévenir sans bloquer » part avec elle** (« Ce qui vous attend ») : la
+  page change, donc la même migration. La base change aussi : le rang 11 de
+  `motifs_refus_remise`, donc la parité de la remise (DÉDUIT, pas encore planifié).
 - [ ] **Le bloc « nouvelle version » de `verifier-legal` est à CHANGER**, en le
   disant : il refuse aujourd'hui toute phrase qui dit que la page nomme l'ancien
   devis.
