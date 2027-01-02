@@ -78,7 +78,8 @@ question de la purge à un an des devis jamais acceptés.
   et arrêté à la question 2 : une attestation décennale échue bloque la validation
   de TOUS les devis, même après « Non ». Le défaut mesuré, le contournement, et sa
   réponse, « Prévenir sans bloquer » (`8-reponses.md`). `questions-iphone.md`
-  promettait que « Non » suffirait : c'est faux jusqu'à la correction (2c-5c).
+  promettait que « Non » suffirait : c'est faux jusqu'à la correction (2c-5c), et
+  une note en tête de ce fichier le dit.
 
 **Où on en est, le 02/01/2027.** 2c-5a et 2c-5b sont construites, migrées et
 essayées sur la vraie base ; l'essai sur l'iPhone, pour les deux ENSEMBLE (sa

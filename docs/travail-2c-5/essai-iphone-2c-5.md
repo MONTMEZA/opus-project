@@ -44,17 +44,28 @@ n'avaient aucune assurance échue.
 
 **Le contournement donné** : « Mon entreprise » → Assurances → la décennale → « Effacer
 la date » → enregistrer, puis refaire l'aperçu. Réversible ; à remettre ensuite, ou
-mieux, la nouvelle attestation et sa date.
+mieux, la nouvelle attestation et sa date, à la PLACE de l'ancienne. **Il ne débloque
+qu'un devis « Non » à la décennale** (celui de l'essai l'est) : sans date, un devis
+« Oui » ou sans réponse reste refusé par « Pour le remettre », sauf si la nouvelle, avec
+sa date, est rangée à côté (MESURÉ le même jour).
 
-**À corriger** : la page change, donc la composition monte, donc une migration d'une
-ligne (`rendus_acceptes`) AVANT le `git pull` — avec 2c-5c, qui la monte déjà.
+**C'était écrit** : `docs/A-FAIRE.md` le notait depuis le 30/11 (« Après l'étape
+2c-1 », 1.3), et la décision du 15/12 est née d'une RC professionnelle échue. Le même
+blocage vient donc aussi d'une RC professionnelle, ou d'une autre assurance, à date
+passée, même avec une décennale en cours (MESURÉ).
+
+**À corriger, avec 2c-5c** : la page change, donc la composition monte ; et sa réponse
+(ci-dessous) change aussi le rang 11 de « Pour le remettre », dans la base. C'est une
+vraie migration, pas une ligne, à passer AVANT le `git pull`.
 
 ## Ce qu'il croyait décidé, et ce qui l'est
 
 | quand | sur quoi | sa réponse |
 |---|---|---|
 | 12/11/2026, P1 (2b-3) | VALIDER un devis qui engage la décennale sans attestation valable | A : la remise est refusée |
+| 15/12/2026, CONTRE-SEC-1 (2c-3b-4b) | VALIDER un devis dont la page porte un « [à compléter : …] » ; le cas mesuré était une assurance échue | « L'application refuse (Recommandé) » |
 | 22/12/2026, Q4 (2c-4) | ENVOYER un devis déjà validé dont l'attestation a fini depuis | B : « L'ancienne, avec une alerte » |
 
-Il pensait que la seconde valait aussi pour la première. La question lui est posée le
-02/01/2027 ; sa réponse s'écrira dans `8-reponses.md`.
+Il pensait que celle du 22/12 valait aussi pour la validation. La question lui a été
+posée le 02/01/2027 ; sa réponse, le jour même : **« Prévenir sans bloquer »**
+(`8-reponses.md`). Pas encore construit : 2c-5c.

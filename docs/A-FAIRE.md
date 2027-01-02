@@ -10832,7 +10832,7 @@ encore sur la vraie base ») :
 - [ ] **À corriger dans Opus, avec 2c-5c : une attestation échue bloque TOUS les
   devis** (MESURÉ le 02/01/2027, `essai-iphone-2c-5.md`). Elle laisse toujours un
   « [à compléter : …] » sur la page — la nouvelle attestation avec « Non », celle à
-  joindre avec « Oui » ou sans réponse —, et une page qui porte un crochet ne se
+  joindre avec « Oui » ou sans réponse quand elle est seule —, et une page qui porte un crochet ne se
   valide pas. C'était noté ici depuis le 30/11 (« Après l'étape 2c-1 », 1.3).
   **Une RC professionnelle, ou une autre assurance, à date passée bloque tout de la
   même façon**, même avec une décennale en cours (MESURÉ). Votre

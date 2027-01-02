@@ -125,4 +125,6 @@ attestation JOINTE dont la date est passée. Annoncé avec elle, et valable dans
 cas : « Non » suffit pour valider, et une ancienne attestation rangée à côté de la
 nouvelle ne bloque plus. Ce qu'elle ne tranche PAS, à lui montrer avant de l'écrire :
 les mots de l'alerte ; une attestation jointe SANS date ; ce que la page imprime d'une
-assurance échue.
+assurance échue ; et une RC professionnelle, ou une autre assurance, à date passée, qui
+bloque aujourd'hui de la même façon (MESURÉ) : la question ne parlait que de la
+décennale.

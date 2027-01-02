@@ -5794,7 +5794,8 @@ dates, GitHub vert sur `63ce763`, `d9083af` et `05e0d9c`. Le `.hbc` iOS :
   (`DEV-2027-0001` et `0002`) ;
 - **une attestation échue bloque TOUS les devis du compte** (MESURÉ le 02/01/2027) :
   elle laisse toujours un crochet sur la page (2c-1) — « la nouvelle attestation … »
-  avec « Non », celui de l'attestation à joindre avec « Oui » ou sans réponse —, et
+  avec « Non », celui de l'attestation à joindre avec « Oui » ou sans réponse quand
+  elle est seule —, et
   une page qui porte un crochet ne se valide pas (la règle 9 de `peutValider`,
   15/12), même la nouvelle rangée à côté. Une RC professionnelle échue fait de même.
   Contournement : effacer la date de l'ancienne — **pour un devis « Non » seulement** ;

@@ -3595,8 +3595,9 @@ function leverLecture(error) {
        `generation < N`. Une suppression partie tard ne supprime rien de
        ce qui a été retouché depuis ;
      - UN ORDRE = UNE LIGNE : chaque requête vise une ligne par son `id`.
-   Rien ne s'écrit sur `devis` ni `devis_lignes` ailleurs que dans cette
-   fonction : `verifier-devis` le tient.
+   Aucune autre écriture DIRECTE du téléphone sur `devis` ni `devis_lignes` :
+   `verifier-devis` le tient. `valider_devis` et `refaire_devis` y écrivent
+   aussi, mais dans la base (`supabase.rpc`).
    -------------------------------------------------------------------------- */
 async function ecrireDevisSupabase(op) {
   const { quoi, action, id, valeurs = {}, signal = null, generation, generationMax, brouillonSeulement = false } = op || {};

@@ -12,7 +12,7 @@ base, avec trois comptes jetables supprimés à la fin.
 | l'accord | « Oui, Opus est fermé » (le propriétaire, pour la migration, les deux preuves SIRET d'essai et les trois comptes) |
 | le code | `d9083af`, non modifié ; l'application servie est celle de ce commit (`preuve-paquet.json`, dans le journal) |
 | les comptes | un artisan A et un artisan B à Brest, inscrits sur les deux preuves SIRET d'essai déjà en base (SIRET fictifs, réécrites pour eux), et un particulier P ; adresses `…@exemple-opus.test` |
-| les outils | `outils.tar.gz`, répétés en entier sur un atelier local avant l'essai (224 sur 224, quatorze coupures, six sommeils, 38 sabotages tous vus) |
+| les outils | `outils.tar.gz`, répétés en entier sur un atelier local avant l'essai (224 sur 224, quatorze coupures, six sommeils, 38 contre-épreuves toutes vues : 30 défauts posés, 8 journaux abîmés) |
 | le résultat | **224 vérifications justes sur 224, du premier coup**, 890 requêtes, aucune reprise, aucun sommeil de la machine ; puis le ménage (8 sur 8), les relevés (44 sur 44) et le journal (13 sur 13) |
 | le contrôle | par un second agent, le jour même : **« fidèle, avec réserves »**, une moyenne, les autres mineures (`controle-du-journal.md`) |
 
@@ -31,7 +31,7 @@ deux VERSIONS, elles, sont validées au navigateur, par le vrai bouton.
 | 2. la nouvelle version de R1, au navigateur | la confirmation mot pour mot, avec la fin de validité (45 jours : le 16/02/2027) ; « Annuler » n'écrit rien ; UN appel, l'identifiant choisi par le téléphone ; l'en-tête, les six lignes dans l'ordre de la page (renuméroté 1000, 2000…), la ventilation et les totaux égaux à ceux de l'ancien ; les deux « Oui » et les deux urgences non repris, et DITS en haut du brouillon ; R1 inchangé |
 | 3. un téléphone qui RETARDE de trois minutes sur le serveur | ses premières écritures passent, aucun OP015 ; le prix changé et la ligne neuve se relisent par une autre session ; la réponse redonnée fait taire sa phrase |
 | 4. la réponse PERDUE (R2) | la base avait préparé la version, le relais a coupé : Opus redemande avec le MÊME identifiant, et la base rend la MÊME version ; une seule en base ; après un rechargement complet de la page, la carte et le brouillon disent les mêmes choses |
-| 4 bis. la mémoire des prix | une phrase à 45 € recopiée, puis la même écrite à 52 € ailleurs : l'appui recopie **52 €**, le dernier prix ÉCRIT (BASE-2) |
+| 4 bis. la mémoire des prix | une phrase écrite à 45 €, puis à 52 € ailleurs, PUIS le devis à 45 € recopié : la ligne la plus RÉCENTE en base est donc la copie à 45 €, et l'appui recopie quand même **52 €**, le dernier prix ÉCRIT (BASE-2) |
 | 5. un second appel, avec un AUTRE identifiant | la version qui existe, en brouillon comme validée ; rien de recopié une seconde fois |
 | 6. les refus | un devis noté accepté : **OP036** `accepte` ; un brouillon : `non_valide` ; un devis inventé, et le devis de A demandé par B puis par P : **OP027**, la MÊME phrase, même quand une version existe ; après chaque refus, rien d'écrit |
 | 7. l'ancien noté accepté ENTRE-TEMPS (R2) | « Accepté » prévient d'abord ; la validation de la version est refusée, **OP036** `ancien_accepte`, sans prendre de numéro ; la note retirée, la même version se valide au rang suivant |
@@ -41,7 +41,7 @@ deux VERSIONS, elles, sont validées au navigateur, par le vrai bouton.
 | 10. un blocage | P bloque A : la version de R4 est refusée, **OP036** `blocage`, rien d'écrit |
 | 11. l'ancien supprimé | R1 supprimé à l'écran : sa version validée ne bouge pas d'un octet, et garde le numéro et le jour de l'ancien (« … (supprimé) ») ; les DEUX réponses perdues d'une version de la version : le même identifiant, une seule version ; le compteur ne recule pas |
 | 12. l'export | 54 clés, les trois colonnes du lien dans `devis_emis` ; rien de A chez B ; chez P, seul l'identifiant de l'artisan à qui elle a écrit et qu'elle a bloqué |
-| 13. le ménage | P, B puis A supprimés par le chemin de l'application, cinq documents retirés, reconnexions refusées |
+| 13. le ménage | P, B puis A supprimés par le chemin de l'application, trois documents retirés (les deux autres étaient partis au pas 11), reconnexions refusées |
 
 **Les numéros** : A a pris **six numéros, `DEV-2027-0001` à `0006`, sur SON
 compteur**, parti avec lui. **Aucun numéro du propriétaire n'a été consommé.**
@@ -101,6 +101,9 @@ par « : » (la passe typographique).
 - **l'iPhone** : rien. Ni le pouce, ni VoiceOver, ni le vrai PDF (ceux de l'essai
   sont inventés, envoyés par `curl`). Les quatorze questions attendent :
   `../construction-2c-5b/questions-iphone.md` ;
+  > **Le même jour, après cet essai** : elles ont été envoyées, et l'essai sur
+  > l'iPhone s'est arrêté à la question 2 — une attestation échue bloque toute
+  > validation (`../essai-iphone-2c-5.md`). Les comptes d'ici n'en avaient aucune.
 - **la copie d'un devis lié à une demande** (R1, ci-dessus), ou à une urgence ;
 - **une validité finie**, et la version d'un devis dont l'offre est finie (une
   validité vaut un jour au moins) ;

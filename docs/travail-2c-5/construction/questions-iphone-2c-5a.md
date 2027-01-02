@@ -13,6 +13,10 @@ seulement après.
 > vraie base. Le numéro que prendra l'essai, et l'attestation décennale,
 > sont alors à relire (la date aura changé).
 
+> **Depuis le 02/01/2027 : REMPLACÉ** par les quatorze questions de
+> `../construction-2c-5b/questions-iphone.md` (lire d'abord sa note en tête). La
+> migration de 2c-5b est passée : **le `git pull` est permis**. Gardé pour la trace.
+
 ## Avant de commencer
 
 1. **Attends qu'on te le dise.** La migration de 2c-5b passe d'abord ; tant

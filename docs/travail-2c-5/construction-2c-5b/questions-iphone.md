@@ -12,6 +12,15 @@ relire, le jour où on les pose, le compteur 2027 de son compte, par sa forme :
 le 01/01/2027, il n'existe pas encore, donc ses deux numéros seront 0001 et 0002.
 Tout ce qui suit la ligne est écrit pour lui, mot pour mot.
 
+> **02/01/2027 — envoyées ; l'essai s'est arrêté à la question 2. NE PAS renvoyer
+> ce texte tel quel.** Son paragraphe « Votre attestation décennale » est FAUX :
+> tant que l'attestation échue garde sa date dans « Mon entreprise », « Non » ne
+> suffit pas — la page porte un crochet, et une page qui en porte un ne se valide
+> pas. Le dernier paragraphe de ce fichier (« ne laisse AUCUN point ») ne vaut que
+> pour « Pour le remettre ». À la reprise, donner le contournement
+> (`../essai-iphone-2c-5.md`), et repartir de la question 2. Le texte envoyé est
+> laissé ici tel qu'il l'a lu.
+
 ---
 
 ## Avant de commencer
